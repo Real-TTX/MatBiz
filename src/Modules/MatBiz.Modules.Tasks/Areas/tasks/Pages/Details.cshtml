@@ -4,7 +4,6 @@
     var t = Model.Task;
     var finished = TaskService.IsFinished(t.Status);
     var overdue = TaskService.IsOverdue(t, Model.Today);
-    var href = References.Href(t.ReferenceType, t.ReferenceId);
 }
 
 @section TopbarActions {
@@ -53,8 +52,8 @@
                 <dt>Bezug</dt>
                 <dd>
                     @if (t.ReferenceType is null) { @Ui.None }
-                    else if (href is null) { <span>@References.KindLabel(t.ReferenceType) @t.ReferenceId</span> }
-                    else { <a href="@href">@Ui.Icon(References.Icon(t.ReferenceType)) @References.KindLabel(t.ReferenceType): @(t.ReferenceLabel ?? t.ReferenceId?.ToString())</a> }
+                    else if (Model.Reference is not { } record || t.ReferenceId is not { } refId) { <span>@t.ReferenceType @t.ReferenceId @t.ReferenceLabel</span> }
+                    else { <a href="@record.Href(refId)">@Ui.Icon(record.Icon) @record.Label: @(t.ReferenceLabel ?? refId.ToString())</a> }
                 </dd>
                 @if (t.Status == TaskStatus.Cancelled)
                 {

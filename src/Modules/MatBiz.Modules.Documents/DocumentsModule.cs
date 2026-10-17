@@ -73,6 +73,7 @@ public sealed class DocumentsModule : MatBizModule
             .Menu("Dokumente", 40,
                 new MenuEntry("Dokumente", "/documents", "file-text", Permissions.Read))
 
+            .RecordPage("documents.document", "Dokument", "file-text", "/documents/Details?id={id}")
             .Database<DocumentsDbContext>(DocumentsDbContext.SchemaName)
             .DashboardTile<DocumentTile>()
             .Search<DocumentSearch>();

@@ -78,6 +78,14 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
   jedes Moduls (aus dem neuen SDK-Vertrag `IEventCatalog`); je Ereignis und Regel genau eine Aufgabe, auch bei wiederholter Zustellung
 - Kachel „Meine offenen Aufgaben“ (warnt bei Überfälligem), globale Suche, REST-API (`assignee=me`, `overdue`, Bezug), 4 Ereignisse
 
+**Benachrichtigungen (Phase 2)**
+- Jede Person wählt, über welche Ereignisse sie benachrichtigt werden will (nach Modul gruppiert, nur Module, die sie lesen darf); zugewiesene
+  Aufgaben meldet MatBiz immer – einmal, nicht bei jeder Änderung
+- Zähler am Menüeintrag, Liste „Ungelesen/Alle“, ein Klick öffnet den Datensatz und markiert gelesen; nie über die eigenen Änderungen;
+  gelesene Hinweise werden nach einer einstellbaren Zahl von Tagen entfernt
+- Neue SDK-Verträge für alle Module: **Datensatzseiten** (`RecordPage("crm.customer", …, "/crm/Customers/Details?id={id}")` → `IRecordLinks`),
+  **Rechte anderer** (`IPermissionDirectory`), **Menü-Zähler** (`IMenuBadge`)
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -253,6 +261,7 @@ src/Modules/MatBiz.Modules.Products  Artikel & Produkte
 src/Modules/MatBiz.Modules.Suppliers Lieferanten
 src/Modules/MatBiz.Modules.Documents Dokumente
 src/Modules/MatBiz.Modules.Tasks     Workflow & Aufgaben
+src/Modules/MatBiz.Modules.Notifications Benachrichtigungen
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

@@ -117,3 +117,45 @@ public static class PlatformEvents
     public static void UserCreated(PlatformDbContext db, User user)
         => db.Publish(PlatformCoreModule.Events.UserCreated, 1, new PlatformCoreModule.UserPayload(user.Id, user.DisplayName, user.Email, user.Role.ToString()));
 }
+
+/// <summary>The record pages of the modules that are on in the active tenant (<see cref="IRecordLinks"/>).</summary>
+public sealed class RecordLinks(ModuleRegistry registry, IPlatformContext platform) : IRecordLinks
+{
+    public MatBiz.Sdk.Modules.RecordPageDefinition? Find(string? type)
+        => registry.RecordPage(type) is { } page && registry.IsEnabled(page.ModuleId, platform.TenantId) ? page : null;
+}
+
+/// <summary>The rights of other people in the active tenant (<see cref="IPermissionDirectory"/>): the role's rights, the membership, the account being active.</summary>
+public sealed class PermissionDirectory(IDbContextFactory<PlatformDbContext> factory, PermissionService permissions, ModuleRegistry registry, IPlatformContext platform)
+    : IPermissionDirectory
+{
+    public async Task<bool> HasAsync(long userId, string permission, CancellationToken ct = default)
+        => await RoleAsync(userId, ct) is { } role && (role == MatBiz.Sdk.Security.PlatformRole.Admin || permissions.RoleHas(role, permission));
+
+    public async Task<bool> MaySeeEventsOfAsync(long userId, string moduleId, CancellationToken ct = default)
+    {
+        if (await RoleAsync(userId, ct) is not { } role)
+        {
+            return false;
+        }
+
+        return role == MatBiz.Sdk.Security.PlatformRole.Admin
+            || registry.Permissions.Any(p => p.ModuleId == moduleId && p.Key.EndsWith(".read", StringComparison.Ordinal) && permissions.RoleHas(role, p.Key));
+    }
+
+    /// <summary>The role of an active user who works in the active tenant, else null.</summary>
+    private async Task<MatBiz.Sdk.Security.PlatformRole?> RoleAsync(long userId, CancellationToken ct)
+    {
+        if (platform.TenantId is not { } tenant)
+        {
+            return null;
+        }
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var user = await db.User.AsNoTracking()
+            .Where(u => u.Id == userId && u.IsActive && (u.Role == MatBiz.Sdk.Security.PlatformRole.Admin || u.Memberships.Any(m => m.TenantId == tenant)))
+            .Select(u => new { u.Role })
+            .FirstOrDefaultAsync(ct);
+        return user?.Role;
+    }
+}

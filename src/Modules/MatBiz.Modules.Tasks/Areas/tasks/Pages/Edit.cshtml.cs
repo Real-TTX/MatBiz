@@ -16,7 +16,7 @@ namespace MatBiz.Modules.Tasks.Pages;
 /// the task is then about that record. The reason appears only for a cancelled task.
 /// </summary>
 [RequirePermission(TasksModule.Permissions.Write)]
-public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -75,6 +75,9 @@ public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUse
     public TaskItem? Task { get; private set; }
 
     public bool CanDelete => platform.Has(TasksModule.Permissions.Delete);
+
+    /// <summary>The page of the record a new task is about (where "Zurück" goes).</summary>
+    public string? ReferenceHref => links.Href(Input.ReferenceType, Input.ReferenceId);
 
     public List<SelectListItem> Statuses { get; } = Options.Of<TaskStatus>(Labels.Of);
 
@@ -161,7 +164,7 @@ public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUse
     {
         var title = Task is null ? "Neue Aufgabe" : Task.Title;
         ViewData["ActiveHref"] = "/tasks";
-        Head(title, Input.ReferenceLabel is null ? null : References.KindLabel(Input.ReferenceType) + ": " + Input.ReferenceLabel,
+        Head(title, Input.ReferenceType is null ? null : References.Describe(links, Input.ReferenceType, Input.ReferenceId, Input.ReferenceLabel),
             ("Workflow", null), ("Aufgaben", "/tasks"), (title, null));
         People = [.. (await users.MembersAsync(HttpContext.RequestAborted)).Select(u => new SelectListItem(u.Name, u.Id.ToString(CultureInfo.InvariantCulture)))];
     }

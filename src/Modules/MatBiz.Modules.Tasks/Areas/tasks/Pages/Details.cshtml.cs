@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Tasks.Pages;
 
 /// <summary>A task: what, until when, who, about which record; done or open again with one click; the comments.</summary>
 [RequirePermission(TasksModule.Permissions.Read)]
-public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -22,6 +22,9 @@ public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, I
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
     public DateOnly Today => tasks.Today;
+
+    /// <summary>The page of the record the task is about, when its module knows it and is on.</summary>
+    public MatBiz.Sdk.Modules.RecordPageDefinition? Reference => links.Find(Task.ReferenceType);
 
     public bool CanWrite => platform.Has(TasksModule.Permissions.Write);
 

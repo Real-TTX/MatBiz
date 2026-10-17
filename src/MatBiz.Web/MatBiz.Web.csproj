@@ -41,6 +41,7 @@
     <ProjectReference Include="..\Modules\MatBiz.Modules.Suppliers\MatBiz.Modules.Suppliers.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Documents\MatBiz.Modules.Documents.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Tasks\MatBiz.Modules.Tasks.csproj" />
+    <ProjectReference Include="..\Modules\MatBiz.Modules.Notifications\MatBiz.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

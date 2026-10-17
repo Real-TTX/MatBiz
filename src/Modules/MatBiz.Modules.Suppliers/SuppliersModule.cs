@@ -89,6 +89,7 @@ public sealed class SuppliersModule : MatBizModule
             .Menu("Einkauf", 30,
                 new MenuEntry("Lieferanten", "/suppliers", "building", Permissions.Read))
 
+            .RecordPage("suppliers.supplier", "Lieferant", "building", "/suppliers/Details?id={id}")
             .Database<SuppliersDbContext>(SuppliersDbContext.SchemaName)
             .DashboardTile<SupplierTile>()
             .Search<SupplierSearch>()

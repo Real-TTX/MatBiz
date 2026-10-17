@@ -85,6 +85,10 @@ public sealed class ModuleRegistry
 
     public EventDefinition? Event(string type) => _events.GetValueOrDefault(type);
 
+    /// <summary>The page of a kind of record (<c>crm.customer</c>), whatever the tenant.</summary>
+    public RecordPageDefinition? RecordPage(string? type)
+        => type is null ? null : _modules.SelectMany(m => m.Description.RecordPages).FirstOrDefault(p => p.Type == type);
+
     /// <summary>Every database of every module, the platform's first.</summary>
     public IEnumerable<DatabaseDefinition> Databases => _modules.SelectMany(m => m.Description.Databases);
 
@@ -364,6 +368,13 @@ public sealed class ModuleRegistry
         if (duplicateEvent is not null)
         {
             throw new InvalidOperationException($"Das Ereignis {duplicateEvent} ist doppelt deklariert.");
+        }
+
+        var pages = module.Description.RecordPages.Select(p => p.Type).ToList();
+        var duplicatePage = pages.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1)?.Key ?? pages.FirstOrDefault(t => RecordPage(t) is not null);
+        if (duplicatePage is not null)
+        {
+            throw new InvalidOperationException($"Die Datensatzart {duplicatePage} ist doppelt deklariert.");
         }
 
         foreach (var permission in module.Description.Permissions)

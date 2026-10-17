@@ -45,7 +45,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 10 | Lieferantenverwaltung | ✅ | Modul `suppliers`: Lieferanten, Sperre mit Grund, Zahlungsziel, Einkaufspreise je Artikel (Lesemodell aus den Artikel-Events), Recht „Einkaufskonditionen“ |
 | 11 | Dokumentenmanagement | ✅ | Modul `documents`: Dateien mit Versionen (SHA-256), Arten, Schlagwörtern; Ablage im Datenordner des Moduls (in der Sicherung mit Dateien), Endungs-Whitelist, Download immer als Anhang |
 | 12 | Workflow- & Aufgabenmanagement | ✅ | Modul `tasks`: Aufgaben mit Fälligkeit, Priorität, Zuständigkeit, Bezug und Kommentaren; Workflow-Regeln machen aus beliebigen Ereignissen Aufgaben (Vorlagen mit `{name}` …) |
-| 13 | Benachrichtigungen | ⬜ | Abonnent des Event-Busses |
+| 13 | Benachrichtigungen | ✅ | Modul `notifications`: Abonnements je Ereignis, zugewiesene Aufgaben, Zähler im Menü, Link zum Datensatz; nie über eigene Änderungen oder nicht lesbare Module |
 | 14 | Globale Suche | 🟡 | Vertrag `ISearchProvider` + Suchseite vorhanden, CRM und Artikel liefern Treffer |
 | 15 | Import & Export | 🟡 | CSV-Export in CRM und Artikeln; generischer Import offen |
 

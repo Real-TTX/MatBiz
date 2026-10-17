@@ -15,7 +15,7 @@ namespace MatBiz.Modules.Tasks.Pages;
 /// overdue.
 /// </summary>
 [RequirePermission(TasksModule.Permissions.Read)]
-public sealed class IndexModel(TaskService tasks, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class IndexModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -44,7 +44,7 @@ public sealed class IndexModel(TaskService tasks, IPlatformContext platform, IUs
         var names = await users.NamesAsync(result.Items.Select(t => t.AssigneeUserId).OfType<long>(), HttpContext.RequestAborted);
         Table = TableModel.Of("task-table", "Aufgaben", result.Items,
         [
-            (new TableColumn("Aufgabe"), t => Ui.NameWithSub(t.Title, $"/tasks/Details?id={t.Id}", t.ReferenceLabel is null ? "" : References.KindLabel(t.ReferenceType) + ": " + t.ReferenceLabel)),
+            (new TableColumn("Aufgabe"), t => Ui.NameWithSub(t.Title, $"/tasks/Details?id={t.Id}", t.ReferenceType is null ? "" : References.Describe(links, t.ReferenceType, t.ReferenceId, t.ReferenceLabel))),
             (new TableColumn("Fällig"), t => Due(t, today)),
             (new TableColumn("Priorität", HideOnPhone: true), t => t.Priority == TaskPriority.Normal ? Ui.Text("Normal") : Ui.Pill(Labels.Of(t.Priority), Labels.Tone(t.Priority))),
             (new TableColumn("Zuständig", HideOnPhone: true), t => Ui.Person(t.AssigneeUserId is { } a ? names.GetValueOrDefault(a) : null)),

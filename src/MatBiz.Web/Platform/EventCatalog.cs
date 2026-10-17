@@ -76,4 +76,6 @@ public static class EventCatalog
 public sealed class RegistryEventCatalog(ModuleRegistry registry) : MatBiz.Sdk.Contracts.IEventCatalog
 {
     public IReadOnlyList<EventDefinition> Events => [.. registry.Events];
+
+    public string ModuleName(string moduleId) => registry.Find(moduleId)?.Module.Name ?? moduleId;
 }

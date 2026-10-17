@@ -96,6 +96,7 @@ public sealed class ProductsModule : MatBizModule
                 new MenuEntry("Artikel", "/products", "box", Permissions.Read),
                 new MenuEntry("Kategorien", "/products/Categories", "tag", Permissions.Read))
 
+            .RecordPage("products.product", "Artikel", "box", "/products/Details?id={id}")
             .Database<ProductsDbContext>(ProductsDbContext.SchemaName)
             .DashboardTile<ProductTile>()
             .Search<ProductSearch>()

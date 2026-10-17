@@ -97,6 +97,15 @@ public sealed record MenuGroupDefinition(string Title, IReadOnlyList<MenuEntry> 
 /// <summary>A database of a module: its context type and its schema.</summary>
 public sealed record DatabaseDefinition(Type ContextType, string Schema);
 
+/// <summary>
+/// The page of one kind of record of a module (<c>crm.customer</c> → <c>/crm/Customers/Details?id={id}</c>): other modules link to a record by its type and
+/// id without knowing the module (tasks about a customer, a notification about a new article).
+/// </summary>
+public sealed record RecordPageDefinition(string Type, string Label, string Icon, string HrefTemplate, string ModuleId)
+{
+    public string Href(long id) => HrefTemplate.Replace("{id}", id.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+}
+
 /// <summary>An event handler of a module and the event types it receives (<c>*</c> for every type).</summary>
 public sealed record EventSubscription(Type HandlerType, string EventType, string ModuleId);
 
@@ -115,6 +124,7 @@ public sealed partial class ModuleBuilder(IMatBizModule module)
     private readonly List<Type> _search = [];
     private readonly List<Type> _shares = [];
     private readonly List<EventSubscription> _subscriptions = [];
+    private readonly List<RecordPageDefinition> _recordPages = [];
 
     public string ModuleId => module.Id;
 
@@ -135,6 +145,8 @@ public sealed partial class ModuleBuilder(IMatBizModule module)
     public IReadOnlyList<Type> ShareProviders => _shares;
 
     public IReadOnlyList<EventSubscription> Subscriptions => _subscriptions;
+
+    public IReadOnlyList<RecordPageDefinition> RecordPages => _recordPages;
 
     [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
     public static partial Regex IdPattern();
@@ -195,6 +207,19 @@ public sealed partial class ModuleBuilder(IMatBizModule module)
     public ModuleBuilder Share<T>() where T : class, IShareProvider
     {
         _shares.Add(typeof(T));
+        return this;
+    }
+
+    /// <summary>The page of one kind of record of this module; <paramref name="hrefTemplate"/> has <c>{id}</c> where the id of the record goes.</summary>
+    public ModuleBuilder RecordPage(string type, string label, string icon, string hrefTemplate)
+    {
+        RequirePrefix(type, "Die Datensatzart");
+        if (!hrefTemplate.StartsWith('/') || !hrefTemplate.Contains("{id}", StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Die Seite von {type} muss mit / beginnen und {{id}} enthalten.", nameof(hrefTemplate));
+        }
+
+        _recordPages.Add(new RecordPageDefinition(type, label, icon, hrefTemplate, module.Id));
         return this;
     }
 

@@ -96,6 +96,7 @@ public sealed class CrmModule : MatBizModule
                 new MenuEntry("Kunden", "/crm/Customers", "users", Permissions.Read),
                 new MenuEntry("Ansprechpartner", "/crm/Contacts", "user", Permissions.Read))
 
+            .RecordPage("crm.customer", "Kunde", "users", "/crm/Customers/Details?id={id}")
             .Database<CrmDbContext>(CrmDbContext.SchemaName)
             .DashboardTile<CustomerTile>()
             .Search<CustomerSearch>()

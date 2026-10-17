@@ -329,26 +329,16 @@ public sealed class TaskService(TasksDbContext db, ISettings settings, IUserDire
 }
 
 /// <summary>
-/// The records of other modules a task can be about, and the address of their pages (the only thing this module knows about them). An unknown
-/// type is shown as text without a link.
+/// The kinds of record a task can be about (<c>crm.customer</c>): their pages come from the modules themselves (<see cref="IRecordLinks"/>); an unknown
+/// kind, or one of a module that is off, is shown as text without a link.
 /// </summary>
 public static class References
 {
-    private static readonly Dictionary<string, (string Label, string Href, string Icon)> Known = new(StringComparer.Ordinal)
-    {
-        ["crm.customer"] = ("Kunde", "/crm/Customers/Details?id=", "users"),
-        ["products.product"] = ("Artikel", "/products/Details?id=", "box"),
-        ["suppliers.supplier"] = ("Lieferant", "/suppliers/Details?id=", "building"),
-        ["documents.document"] = ("Dokument", "/documents/Details?id=", "file-text"),
-    };
-
     public static bool IsValidType(string type) => type.Length <= 100 && type.Count(c => c == '.') == 1 && type.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '.' or '-');
 
-    public static string? Href(string? type, long? id) => type is not null && id is not null && Known.TryGetValue(type, out var k) ? k.Href + id.Value.ToString(CultureInfo.InvariantCulture) : null;
-
-    public static string KindLabel(string? type) => type is not null && Known.TryGetValue(type, out var k) ? k.Label : type ?? "";
-
-    public static string Icon(string? type) => type is not null && Known.TryGetValue(type, out var k) ? k.Icon : "link";
+    /// <summary>How a reference is called: "Kunde: Werft Kranich".</summary>
+    public static string Describe(IRecordLinks links, string? type, long? id, string? label)
+        => $"{links.Find(type)?.Label ?? type}: {label ?? id?.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>The record an event is about: <c>crm.customer.created</c> with <c>{ "id": 42 }</c> is the customer 42.</summary>
     public static string? TypeOfEvent(string eventType)

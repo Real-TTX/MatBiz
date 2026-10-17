@@ -54,6 +54,37 @@ public interface IUserDirectory
 public interface IEventCatalog
 {
     IReadOnlyList<MatBiz.Sdk.Modules.EventDefinition> Events { get; }
+
+    /// <summary>The name of a module for people ("Artikel & Produkte"), or its id when it is unknown.</summary>
+    string ModuleName(string moduleId) => moduleId;
+}
+
+/// <summary>The pages of the records of all modules (<see cref="MatBiz.Sdk.Modules.ModuleBuilder.RecordPage"/>) that are on in the active tenant.</summary>
+public interface IRecordLinks
+{
+    MatBiz.Sdk.Modules.RecordPageDefinition? Find(string? type);
+
+    /// <summary>The address of a record, or null when its kind is unknown or its module is off.</summary>
+    string? Href(string? type, long? id) => id is { } value && Find(type) is { } page ? page.Href(value) : null;
+}
+
+/// <summary>Rights of somebody else than the actor (who may be told about something), in the active tenant.</summary>
+public interface IPermissionDirectory
+{
+    /// <summary>Whether the user is active, works in the active tenant and has the right (administrators have all).</summary>
+    Task<bool> HasAsync(long userId, string permission, CancellationToken ct = default);
+
+    /// <summary>Whether the user may see what the events of a module are about: an administrator, or somebody with a reading right of it (<c>….read</c>).</summary>
+    Task<bool> MaySeeEventsOfAsync(long userId, string moduleId, CancellationToken ct = default);
+}
+
+/// <summary>A count (or a dot) at a menu entry of the module, for the signed-in person: unread messages, tasks due today. Register it in <c>ConfigureServices</c>.</summary>
+public interface IMenuBadge
+{
+    /// <summary>The menu entry it belongs to (its <c>Href</c>).</summary>
+    string Href { get; }
+
+    Task<MatBiz.Sdk.Ui.NavBadge?> GetAsync(CancellationToken ct);
 }
 
 /// <summary>The values of the settings a module declared (<see cref="SettingDefinition"/>): the tenant's value, else the global one, else the default.</summary>

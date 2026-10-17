@@ -121,6 +121,8 @@ services.AddSingleton<SettingsService>();
 services.AddSingleton<ISettings>(sp => sp.GetRequiredService<SettingsService>());
 services.AddSingleton<UserDirectory>();
 services.AddSingleton<IUserDirectory>(sp => sp.GetRequiredService<UserDirectory>());
+services.AddSingleton<IRecordLinks, RecordLinks>();
+services.AddSingleton<IPermissionDirectory, PermissionDirectory>();
 services.AddSingleton<IEventPublisher, PlatformEventPublisher>();
 services.AddSingleton<SessionCache>();
 services.AddSingleton<TwoFactorTicket>();

@@ -1,0 +1,30 @@
+@page
+@model MatBiz.Modules.Notifications.Pages.SettingsModel
+
+<form class="mat-form" method="post" novalidate>
+    <div class="mat-alert mat-alert--info">@Ui.Icon("info")<div class="mat-alert__body">
+        Aufgaben, die dir zugewiesen werden, meldet MatBiz immer. Über deine eigenen Änderungen wirst du nie benachrichtigt.
+    </div></div>
+    @foreach (var module in Model.Events.GroupBy(e => e.ModuleName))
+    {
+        <mb-card title="@module.Key" icon="bell">
+            <div class="mat-form__grid">
+                @foreach (var e in module)
+                {
+                    var id = "sub-" + e.Type.Replace('.', '-');
+                    <div class="mat-field mat-field--full">
+                        <label class="mat-switch" for="@id">
+                            <input type="checkbox" id="@id" name="EventTypes" value="@e.Type" @(e.Subscribed ? "checked" : "") />
+                            <span class="mat-switch__track"></span>
+                            <span>@e.Description <small class="mat-muted mat-mono">@e.Type</small></span>
+                        </label>
+                    </div>
+                }
+            </div>
+        </mb-card>
+    }
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+        <a class="mat-btn mat-btn--secondary" href="/notifications">@Ui.Icon("back")<span>Zurück</span></a>
+    </div>
+</form>

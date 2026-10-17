@@ -28,6 +28,6 @@
     }
     else
     {
-        <mb-buttons back-href="@(References.Href(Model.Input.ReferenceType, Model.Input.ReferenceId) ?? "/tasks")" />
+        <mb-buttons back-href="@(Model.ReferenceHref ?? "/tasks")" />
     }
 </form>

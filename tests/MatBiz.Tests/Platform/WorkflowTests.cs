@@ -28,10 +28,21 @@ public sealed class WorkflowTests
     public void The_record_of_an_event_is_its_type_without_the_last_part(string type, string? expected) => Assert.Equal(expected, References.TypeOfEvent(type));
 
     [Fact]
-    public void Known_records_have_the_address_of_their_page()
+    public void Modules_declare_the_pages_of_their_records()
     {
-        Assert.Equal("/crm/Customers/Details?id=7", References.Href("crm.customer", 7));
-        Assert.Null(References.Href("fremd.ding", 7));
-        Assert.Null(References.Href("crm.customer", null));
+        var registry = new MatBiz.Web.Platform.ModuleRegistry(
+        [
+            (new MatBiz.Web.Platform.PlatformCoreModule(), true, null), (new MatBiz.Modules.Crm.CrmModule(), false, null), (new MatBiz.Modules.Tasks.TasksModule(), false, null),
+        ]);
+        Assert.Equal("/crm/Customers/Details?id=7", registry.RecordPage("crm.customer")!.Href(7));
+        Assert.Equal("Aufgabe", registry.RecordPage("tasks.task")!.Label);
+        Assert.Null(registry.RecordPage("fremd.ding"));
+    }
+
+    [Fact]
+    public void A_record_page_belongs_to_its_module_and_has_a_place_for_the_id()
+    {
+        Assert.Throws<ArgumentException>(() => new MatBiz.Sdk.Modules.ModuleBuilder(new MatBiz.Modules.Tasks.TasksModule()).RecordPage("crm.customer", "Kunde", "users", "/x?id={id}"));
+        Assert.Throws<ArgumentException>(() => new MatBiz.Sdk.Modules.ModuleBuilder(new MatBiz.Modules.Tasks.TasksModule()).RecordPage("tasks.task", "Aufgabe", "x", "/tasks/Details"));
     }
 }

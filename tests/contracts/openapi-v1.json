@@ -891,6 +891,132 @@
         }
       }
     },
+    "/api/v1/notifications/notifications": {
+      "get": {
+        "tags": [
+          "Benachrichtigungen"
+        ],
+        "summary": "Die eigenen Benachrichtigungen, neueste zuerst (unread=true nur ungelesene).",
+        "operationId": "notifications.notifications.list",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Benachrichtigungen"
+        ],
+        "summary": "Eine Benachrichtigung als gelesen markieren.",
+        "operationId": "notifications.notifications.read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Benachrichtigungen"
+        ],
+        "summary": "Alle eigenen Benachrichtigungen als gelesen markieren.",
+        "operationId": "notifications.notifications.readAll",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/subscriptions": {
+      "get": {
+        "tags": [
+          "Benachrichtigungen"
+        ],
+        "summary": "Die Ereignisse, die man abonnieren kann, und welche abonniert sind.",
+        "operationId": "notifications.subscriptions.list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubscribableEvent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Benachrichtigungen"
+        ],
+        "summary": "Die eigenen Abonnements festlegen (die Liste ersetzt die bisherige).",
+        "operationId": "notifications.subscriptions.set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/products/products": {
       "get": {
         "tags": [
@@ -2803,6 +2929,97 @@
           "Mail"
         ]
       },
+      "NotificationDto": {
+        "required": [
+          "id",
+          "title",
+          "body",
+          "href",
+          "reason",
+          "eventType",
+          "recordType",
+          "recordId",
+          "isRead",
+          "createDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "recordType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recordId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "createDate": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationPage": {
+        "required": [
+          "items",
+          "unread"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationDto"
+            }
+          },
+          "unread": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PriceDto": {
         "required": [
           "id",
@@ -3238,6 +3455,47 @@
           "Inactive",
           "Discontinued"
         ]
+      },
+      "SubscribableEvent": {
+        "required": [
+          "type",
+          "description",
+          "moduleId",
+          "moduleName",
+          "subscribed"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "subscribed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubscriptionsInput": {
+        "required": [
+          "eventTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "SupplierDto": {
         "required": [
@@ -3839,6 +4097,9 @@
     },
     {
       "name": "Dokumente"
+    },
+    {
+      "name": "Benachrichtigungen"
     },
     {
       "name": "Artikel \u0026 Produkte"

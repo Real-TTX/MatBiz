@@ -39,3 +39,6 @@
 
 /* ---- a remote plugin's page in a sandboxed frame -------------------------------------------------------------------------------------- */
 .mb-frame { width: 100%; min-height: 70vh; border: 1px solid var(--mat-border); border-radius: var(--mat-radius); background: var(--mat-surface); }
+
+/* An unread notification: a bar of the accent at its start. */
+.mb-unread { box-shadow: inset 3px 0 0 var(--mat-accent); }

@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Modules.Notifications.Pages.IndexModel
+
+<partial name="_LinkTabs" model="Model.Tabs" />
+
+<div class="mat-list">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="mat-empty" id="notifications-empty">
+            <span class="mat-empty__icon">@Ui.Icon("bell")</span>
+            <div class="mat-empty__title">@(Model.All ? "Noch keine Benachrichtigungen" : "Alles gelesen")</div>
+            <p>Hier steht, was dich betrifft: dir zugewiesene Aufgaben und die Ereignisse, die du <a href="/notifications/Settings">abonniert</a> hast.</p>
+        </div>
+    }
+    else
+    {
+        <mb-card>
+            <ul class="mat-itemlist" id="notification-list">
+                @foreach (var n in Model.Items)
+                {
+                    <li class="mat-item mat-item--top @(n.ReadDate is null ? "mb-unread" : "")">
+                        <a class="mat-item__main" href="/notifications?handler=Open&amp;id=@n.Id">
+                            <span class="mat-item__lead">@Ui.Icon(n.Icon)</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@n.Title @if (n.ReadDate is null) { @Ui.Pill("neu", "accent") }</span>
+                                @if (n.Body is not null) { <span class="mat-item__text">@n.Body</span> }
+                                <span class="mat-item__text mat-hint" title="@Fmt.Moment(n.CreateDate)">@Fmt.Ago(n.CreateDate, Model.Now)</span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </mb-card>
+    }
+    <div class="mat-actions">
+        @if (Model.Unread > 0)
+        {
+            <form method="post" asp-page-handler="ReadAll">
+                <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>Alle als gelesen markieren</span></button>
+            </form>
+        }
+        <a class="mat-btn mat-btn--secondary" href="/notifications/Settings">@Ui.Icon("settings")<span>Abonnements</span></a>
+    </div>
+</div>

@@ -70,7 +70,8 @@ public sealed class ShellFactory(
     PlatformDbContext db,
     SignInService signIn,
     IMemoryCache cache,
-    IHttpContextAccessor accessor)
+    IHttpContextAccessor accessor,
+    IEnumerable<IMenuBadge> badges)
 {
     public async Task<ShellModel> BuildAsync()
     {
@@ -133,9 +134,13 @@ public sealed class ShellFactory(
             .SelectMany(m => m.Description.MenuGroups)
             .OrderBy(g => g.Order)
             .ThenBy(g => g.Title, StringComparer.Ordinal);
+        var shown = contributed.SelectMany(g => g.Entries).Where(Visible).Select(e => e.Href).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var counts = await BadgesAsync(shown);
         foreach (var group in contributed)
         {
-            var items = group.Entries.Where(Visible).Select(ToNavItem).ToList();
+            var items = group.Entries.Where(Visible).Select(ToNavItem)
+                .Select(i => i.Href is { } href && counts.TryGetValue(href, out var badge) ? i with { Badge = badge } : i)
+                .ToList();
             if (items.Count > 0)
             {
                 groups.Add(new NavGroup(group.Title, items));
@@ -149,6 +154,28 @@ public sealed class ShellFactory(
         }
 
         return new NavSet("work", "Arbeit", "dashboard", groups);
+    }
+
+    /// <summary>The badges of the modules for the menu entries that are shown (a module that is off is not asked); a badge that fails is left out.</summary>
+    private async Task<Dictionary<string, NavBadge>> BadgesAsync(HashSet<string> shown)
+    {
+        var result = new Dictionary<string, NavBadge>(StringComparer.Ordinal);
+        foreach (var provider in badges.Where(b => shown.Contains(b.Href)))
+        {
+            try
+            {
+                if (await provider.GetAsync(accessor.HttpContext?.RequestAborted ?? default) is { } badge)
+                {
+                    result[provider.Href] = badge;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The menu is drawn on every page: a broken counter must not break it.
+            }
+        }
+
+        return result;
     }
 
     private bool Visible(Sdk.Modules.MenuEntry entry) => entry.Permission is null || platform.Has(entry.Permission);

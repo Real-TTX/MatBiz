@@ -71,6 +71,7 @@ public sealed class TasksModule : MatBizModule
                 new MenuEntry("Aufgaben", "/tasks", "check-square", Permissions.Read),
                 new MenuEntry("Regeln", "/tasks/Rules", "zap", Permissions.Rules))
 
+            .RecordPage("tasks.task", "Aufgabe", "check-square", "/tasks/Details?id={id}")
             .Database<TasksDbContext>(TasksDbContext.SchemaName)
             .DashboardTile<TaskTile>()
             .Search<TaskSearch>()
