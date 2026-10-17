@@ -129,6 +129,7 @@ Code-Basis im SDK (`_Table`, `_Toolbar`, `_Pager`, `mb-tabs`, `mb-input`, `mb-se
 | Datenbank-Backup | Binäres `COPY` aller Modul-Schemas in einer Repeatable-Read-Transaktion statt `pg_dump` | kein Client-Paket im Image nötig, unabhängig von der Postgres-Version, bewährt in NextProject |
 | MatDesign-Registry | MatBiz ist dort noch mit Blau `#1b6ec2` und Port 8040 eingetragen | Änderung gehört ins Repo MatDesign (siehe „Offene Punkte“) |
 | Artikel im Lieferanten-Modul | Lesemodell aus den Artikel-Events; Artikel, die vor dem Einschalten von `suppliers` angelegt wurden, erscheinen dort erst nach ihrer nächsten Änderung | Datenhoheit (ADR-03); ein Nachladen aller Artikel bräuchte einen eigenen Vertrag (z. B. „Events erneut zustellen“) |
+| Dateien der Dokumente | im Datenordner des Moduls (`/data/modules/documents/files`), nicht in der Datenbank; ein gelöschtes Dokument behält seine Dateien (Soft Delete), endgültiges Aufräumen ist noch offen | große Dateien gehören nicht in Postgres; die Sicherung „mit Dateien“ nimmt den Ordner mit |
 | Unabhängige Modul-Deployments | Eingebaute Module werden mit dem Image ausgeliefert; unabhängig deploybar sind Module/Erweiterungen als **Plugin-Paket** | ein Monolith-Image ist die einfachste deploybare Einheit |
 
 ## 5. Offene Punkte / fehlende Voraussetzungen

@@ -1,0 +1,31 @@
+@page
+@model MatBiz.Modules.Documents.Pages.UploadModel
+
+<form class="mat-form" method="post" enctype="multipart/form-data" novalidate>
+    <mb-summary />
+    <mb-card title="Datei" icon="upload">
+        <div class="mat-field">
+            <label class="mat-label" for="document-file">Datei <span class="mat-req" aria-hidden="true">*</span></label>
+            <div class="mat-upload" data-upload data-max-files="1" data-max-size="@(Model.MaxMegabytes)MB">
+                <input class="mat-upload__input" type="file" id="document-file" name="Attachment" accept="@Model.Accept" required />
+            </div>
+            @if (ViewData.ModelState["File"]?.Errors.FirstOrDefault() is { } error)
+            {
+                <span class="mat-error" id="document-file-error" aria-live="polite">@error.ErrorMessage</span>
+            }
+            <span class="mat-hint">Höchstens @Model.MaxMegabytes MB. Jede spätere Datei wird eine neue Version dieses Dokuments.</span>
+        </div>
+    </mb-card>
+    <mb-card title="Dokument" icon="file-text">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Title" label="Titel" full="true" autocomplete="off" hint="Leer lassen: der Dateiname wird der Titel." />
+            <mb-select for="Input.Kind" label="Art" items="Model.Kinds" />
+            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt." />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" />
+        </div>
+    </mb-card>
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("upload")<span>Hochladen</span></button>
+        <a class="mat-btn mat-btn--secondary" href="/documents">@Ui.Icon("back")<span>Zurück</span></a>
+    </div>
+</form>

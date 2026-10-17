@@ -43,7 +43,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 8 | CRM & Kundenverwaltung | ✅ | Referenzmodul `crm` |
 | 9 | Artikel- & Produktverwaltung | ✅ | Modul `products`: Waren/Dienstleistungen, Kategorien, Preise, MwSt., Einheiten, EAN-Prüfung, Recht „Einkaufspreise“ |
 | 10 | Lieferantenverwaltung | ✅ | Modul `suppliers`: Lieferanten, Sperre mit Grund, Zahlungsziel, Einkaufspreise je Artikel (Lesemodell aus den Artikel-Events), Recht „Einkaufskonditionen“ |
-| 11 | Dokumentenmanagement | ⬜ | Speicher-Abstraktion (Volume/SMB) aus dem Backup wiederverwenden |
+| 11 | Dokumentenmanagement | ✅ | Modul `documents`: Dateien mit Versionen (SHA-256), Arten, Schlagwörtern; Ablage im Datenordner des Moduls (in der Sicherung mit Dateien), Endungs-Whitelist, Download immer als Anhang |
 | 12 | Workflow- & Aufgabenmanagement | ⬜ | baut auf Events auf |
 | 13 | Benachrichtigungen | ⬜ | Abonnent des Event-Busses |
 | 14 | Globale Suche | 🟡 | Vertrag `ISearchProvider` + Suchseite vorhanden, CRM und Artikel liefern Treffer |

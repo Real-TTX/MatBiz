@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Modules.Documents.Pages.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.IsFirst && Model.CanWrite)
+    {
+        <div class="mat-empty mat-empty--first" id="documents-first">
+            <span class="mat-empty__icon">@Ui.Icon("file-text")</span>
+            <div class="mat-empty__title">Noch keine Dokumente</div>
+            <p>Lade das erste Dokument hoch: Verträge, Angebote, Zertifikate, Bilder …</p>
+            <a class="mat-btn mat-btn--primary" href="/documents/Upload">@Ui.Icon("upload")<span>Hochladen</span></a>
+        </div>
+    }
+    else
+    {
+        <partial name="_Table" model="Model.Table" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/documents/Upload">@Ui.Icon("upload")<span>Hochladen</span></a>
+        }
+    </div>
+</div>

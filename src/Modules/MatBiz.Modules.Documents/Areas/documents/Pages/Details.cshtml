@@ -1,0 +1,98 @@
+@page
+@model MatBiz.Modules.Documents.Pages.DetailsModel
+@{
+    var d = Model.Document;
+}
+
+@section TopbarActions {
+    <div class="mat-topbar__actions">
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/documents/Details?id=@d.Id&handler=Download" aria-label="Herunterladen" data-tip="Herunterladen">@Ui.Icon("download")</a>
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/documents/Edit?id=@d.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        }
+    </div>
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@d.Title</h1>
+        <p class="mat-page__sub">@Labels.Of(d.Kind) · @d.FileName · @Fmt.FileSize(d.Size) · Version @d.CurrentVersion</p>
+    </div>
+</div>
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Dokument" icon="file-text">
+            <dl class="mat-kv">
+                <dt>Art</dt><dd>@Labels.Of(d.Kind)</dd>
+                <dt>Datei</dt><dd><a href="/documents/Details?id=@d.Id&handler=Download">@d.FileName</a></dd>
+                <dt>Größe</dt><dd>@Fmt.FileSize(d.Size)</dd>
+                <dt>Schlagwörter</dt><dd>@if (d.Tags.Count == 0) { @Ui.None } else { foreach (var t in d.Tags) { <span class="mat-tag">@t</span> } }</dd>
+                <dt>Beschreibung</dt><dd class="mb-prewrap">@Ui.TextOrNone(d.Description)</dd>
+                <dt>Angelegt</dt><dd>@Fmt.Moment(d.CreateDate)</dd>
+            </dl>
+        </mb-card>
+        @if (Model.CanWrite)
+        {
+            <form class="mat-form" method="post" asp-page-handler="Version" asp-route-id="@d.Id" enctype="multipart/form-data" novalidate>
+                <mb-card title="Neue Version" icon="upload">
+                    <div class="mat-field">
+                        <label class="mat-label" for="version-file">Datei <span class="mat-req" aria-hidden="true">*</span></label>
+                        <div class="mat-upload" data-upload data-max-files="1" data-max-size="@(Model.MaxMegabytes)MB">
+                            <input class="mat-upload__input" type="file" id="version-file" name="Attachment" accept="@Model.Accept" required />
+                        </div>
+                        @if (Model.FileError is not null)
+                        {
+                            <span class="mat-error" id="version-file-error" aria-live="polite">@Model.FileError</span>
+                        }
+                    </div>
+                    <div class="mat-form__grid">
+                        <mb-input for="Comment" label="Was ist neu?" full="true" autocomplete="off" />
+                    </div>
+                </mb-card>
+                <div class="mat-btn-row">
+                    <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("upload")<span>Version hochladen</span></button>
+                </div>
+            </form>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        <mb-card title="Versionen" icon="history">
+            <div class="mat-table-wrap">
+                <table class="mat-table" id="version-table">
+                    <caption class="mat-sr-only">Versionen</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="mat-num">Version</th>
+                            <th scope="col">Datei</th>
+                            <th scope="col" class="mat-num mat-hide-sm">Größe</th>
+                            <th scope="col" class="mat-hide-sm">Hochgeladen</th>
+                            <th scope="col"><span class="mat-sr-only">Aktionen</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in d.Versions)
+                        {
+                            <tr>
+                                <td data-label="Version" class="mat-num">@v.Number @if (v.Number == d.CurrentVersion) { @Ui.Pill("aktuell", "accent") }</td>
+                                <td data-label="Datei">
+                                    <div>@v.FileName</div>
+                                    @if (v.Comment is not null) { <div class="mat-hint">@v.Comment</div> }
+                                    <div class="mat-hint mat-mono" title="SHA-256">@v.Sha256[..12]…</div>
+                                </td>
+                                <td data-label="Größe" class="mat-num mat-hide-sm">@Fmt.FileSize(v.Size)</td>
+                                <td data-label="Hochgeladen" class="mat-hide-sm">@Fmt.Moment(v.CreateDate)<br />@Ui.Person(v.CreateUserId is { } u ? Model.Names.GetValueOrDefault(u) : null)</td>
+                                <td class="mat-table__cell-actions">
+                                    <div class="mat-table__actions">
+                                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/documents/Details?id=@d.Id&handler=Download&version=@v.Number" aria-label="Version @v.Number herunterladen" data-tip="Herunterladen">@Ui.Icon("download")</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </mb-card>
+    </div>
+</div>

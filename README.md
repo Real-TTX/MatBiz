@@ -63,6 +63,13 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
   „Einkaufskonditionen“; die Artikel kennt das Modul nur aus den Events von `products` (eigenes Lesemodell, kein Zugriff auf fremde Schemas)
 - Liste, CSV-Export, globale Suche, Kachel (gesperrte Lieferanten), Freigabelink ohne Preise und Bemerkungen, REST-API mit `…/products/{id}/sources`, 4 Ereignisse
 
+**Dokumente (Phase 2)**
+- Hochladen per Ziehen oder Auswählen, Titel/Art/Schlagwörter/Beschreibung; jede neue Datei wird eine **Version** (mit SHA-256, Kommentar, wer und wann),
+  dieselbe Datei zweimal hintereinander wird erkannt
+- Ablage unter `/data/modules/documents/files` mit selbst vergebenen Schlüsseln (nie unter dem Namen aus dem Browser), Teil der Sicherung „mit Dateien“
+- Nur erlaubte Endungen (Einstellung; HTML, SVG, Skripte und Programme nie), Höchstgröße als Einstellung, der Typ kommt aus der Endung, Download immer als Anhang
+- REST-API mit `multipart/form-data` (Hochladen, neue Version, Inhalt je Version), globale Suche, Kachel (Anzahl, Speicher, neu in 30 Tagen), 4 Ereignisse
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -236,6 +243,7 @@ src/MatBiz.Web                   Host und Plattformkern, Administration, MatUi (
 src/Modules/MatBiz.Modules.Crm   Referenzmodul CRM & Kunden
 src/Modules/MatBiz.Modules.Products  Artikel & Produkte
 src/Modules/MatBiz.Modules.Suppliers Lieferanten
+src/Modules/MatBiz.Modules.Documents Dokumente
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

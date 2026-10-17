@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The module "Dokumente": files with versions, kinds and tags, stored in the data folder of the module (/data/modules/documents),
+       described in its own schema (documents). It knows MatBiz.Sdk and nothing else of MatBiz. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Modules.Documents</RootNamespace>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\MatBiz.Sdk\MatBiz.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

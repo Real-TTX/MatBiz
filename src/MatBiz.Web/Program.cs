@@ -298,7 +298,11 @@ app.UseRequestLocalization();
 static bool IsApi(HttpContext http) => http.Request.Path.StartsWithSegments("/api");
 
 // The API answers problem details (with the correlation id); a page shows the error page with the id, so that a report can be found in the log.
-app.UseWhen(IsApi, branch => branch.UseExceptionHandler());
+// A request the server cannot read (a broken form, an upload beyond the limit) is the client's mistake: 400/413, not 500.
+app.UseWhen(IsApi, branch => branch.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+}));
 if (!app.Environment.IsDevelopment())
 {
     app.UseWhen(http => !IsApi(http), branch => branch.UseExceptionHandler("/Error"));

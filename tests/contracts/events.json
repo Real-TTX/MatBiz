@@ -172,6 +172,178 @@
     ]
   },
   {
+    "type": "documents.document.created",
+    "version": 1,
+    "moduleId": "documents",
+    "description": "Ein Dokument wurde hochgeladen.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "documents.document.deleted",
+    "version": 1,
+    "moduleId": "documents",
+    "description": "Ein Dokument wurde gel\u00F6scht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "documents.document.updated",
+    "version": 1,
+    "moduleId": "documents",
+    "description": "Titel, Art oder Beschreibung eines Dokuments wurden ge\u00E4ndert.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "documents.version.added",
+    "version": 1,
+    "moduleId": "documents",
+    "description": "Eine neue Version eines Dokuments wurde hochgeladen.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "platform.module.switched",
     "version": 1,
     "moduleId": "platform",

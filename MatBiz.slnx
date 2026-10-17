@@ -8,6 +8,7 @@
     <Project Path="src/Modules/MatBiz.Modules.Crm/MatBiz.Modules.Crm.csproj" />
     <Project Path="src/Modules/MatBiz.Modules.Products/MatBiz.Modules.Products.csproj" />
     <Project Path="src/Modules/MatBiz.Modules.Suppliers/MatBiz.Modules.Suppliers.csproj" />
+    <Project Path="src/Modules/MatBiz.Modules.Documents/MatBiz.Modules.Documents.csproj" />
   </Folder>
   <Folder Name="/plugins/">
     <Project Path="plugins/MatBiz.Plugins.Sample/MatBiz.Plugins.Sample.csproj" />

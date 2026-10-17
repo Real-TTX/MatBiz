@@ -1,0 +1,17 @@
+@page
+@model MatBiz.Modules.Documents.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    <mb-card title="Dokument" icon="file-text">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Title" label="Titel" required="true" full="true" autocomplete="off" />
+            <mb-select for="Input.Kind" label="Art" items="Model.Kinds" />
+            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt." />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="4" full="true" />
+        </div>
+    </mb-card>
+    <mb-buttons back-href="@($"/documents/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/documents/Edit?id={Model.Id}&handler=Delete" : null)"
+                delete-confirm="Dieses Dokument mit allen Versionen löschen?" />
+</form>
