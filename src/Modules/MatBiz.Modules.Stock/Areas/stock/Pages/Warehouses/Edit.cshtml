@@ -1,0 +1,19 @@
+@page
+@model MatBiz.Modules.Stock.Pages.Warehouses.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Error is not null)
+    {
+        <div class="mat-alert mat-alert--danger" role="alert" id="warehouse-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+    }
+    <mb-card title="Lager" icon="building">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Code" label="Kürzel" required="true" maxlength="20" hint="z. B. HL, NORD, WERKSTATT." autocomplete="off" />
+            <mb-input for="Input.Name" label="Name" required="true" autocomplete="off" />
+            <mb-textarea for="Input.Address" label="Anschrift" rows="2" full="true" />
+            <mb-switch for="Input.IsDefault" label="Standardlager (Wareneingänge und Auftragsabgänge)" full="true" />
+        </div>
+    </mb-card>
+    <mb-buttons back-href="/stock/Warehouses" />
+</form>

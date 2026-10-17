@@ -136,6 +136,7 @@ Code-Basis im SDK (`_Table`, `_Toolbar`, `_Pager`, `mb-tabs`, `mb-input`, `mb-se
 | Wer ein Ereignis sehen darf | Administrator oder jemand mit einem `….read`-Recht des Moduls (Konvention) | Ereignisse tragen kein eigenes Recht; die Konvention gilt für alle eingebauten Module |
 | Workflow-Regeln | einfache Regeln „Ereignis → Aufgabe“ mit Textvorlagen; keine Bedingungen, keine mehrstufigen Abläufe | der häufigste Fall zuerst; Bedingungen und Ketten sind der nächste Schritt (eigener Abschnitt in der Roadmap) |
 | Import | legt nur **neue** Datensätze an (kein Abgleich/Update über Nummern), Zeile für Zeile; was schon importiert ist, bleibt auch wenn spätere Zeilen scheitern; höchstens 10.000 Zeilen / 10 MB je Datei, synchron | der Prüflauf zeigt vorher alle Fehler; ein Update-Import braucht pro Ziel eine eindeutige Zuordnung (nächster Schritt) |
+| Lagerbestand | Journal (`StockMovement`, nie geändert) + Bestand je Artikel/Lager, atomar per `INSERT … ON CONFLICT DO UPDATE … RETURNING` fortgeschrieben; Abgänge aus abgeschlossenen Aufträgen dürfen ins Minus, Buchungen von Hand nicht; Zu- und Abgänge immer im Standardlager; keine Chargen/Seriennummern | der Lieferschein ist längst draußen, wenn der Auftrag abgeschlossen wird – der Fehlbestand muss sichtbar sein, nicht die Buchung verhindern |
 | Unabhängige Modul-Deployments | Eingebaute Module werden mit dem Image ausgeliefert; unabhängig deploybar sind Module/Erweiterungen als **Plugin-Paket** | ein Monolith-Image ist die einfachste deploybare Einheit |
 
 ## 5. Offene Punkte / fehlende Voraussetzungen

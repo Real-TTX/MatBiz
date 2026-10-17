@@ -44,9 +44,12 @@ public sealed record LineInput
     public decimal? VatRate { get; init; }
 }
 
-/// <summary>The payload of the sales events (version 1).</summary>
+/// <summary>An article line of a document in the events (free lines without an article are left out).</summary>
+public sealed record SalesItem(long ProductId, string? ProductNumber, decimal Quantity, string Unit);
+
+/// <summary>The payload of the sales events (version 1); <c>Items</c> are the article lines (added later, compatible).</summary>
 public sealed record SalesEventPayload(long Id, string Kind, string Number, string Status, long CustomerId, string CustomerNumber, string CustomerName,
-    decimal NetTotal, decimal VatTotal, decimal GrossTotal, string Currency, long? SourceId);
+    decimal NetTotal, decimal VatTotal, decimal GrossTotal, string Currency, long? SourceId, IReadOnlyList<SalesItem>? Items = null);
 
 /// <summary>The VAT of one rate on a document: the net sum of its lines and the tax on it.</summary>
 public sealed record VatGroup(decimal Rate, decimal Net, decimal Vat);
@@ -447,7 +450,8 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
     }
 
     public static SalesEventPayload Payload(SalesDocument d)
-        => new(d.Id, d.Kind.ToString(), d.Number, d.Status.ToString(), d.CustomerId, d.CustomerNumber, d.CustomerName, d.NetTotal, d.VatTotal, d.GrossTotal, d.Currency, d.SourceId);
+        => new(d.Id, d.Kind.ToString(), d.Number, d.Status.ToString(), d.CustomerId, d.CustomerNumber, d.CustomerName, d.NetTotal, d.VatTotal, d.GrossTotal, d.Currency, d.SourceId,
+            [.. d.Lines.Where(l => l.ProductId is not null).OrderBy(l => l.Position).Select(l => new SalesItem(l.ProductId!.Value, l.ProductNumber, l.Quantity, l.Unit))]);
 
     private Dictionary<string, string> Validate(SalesKind kind, DocumentInput input)
     {

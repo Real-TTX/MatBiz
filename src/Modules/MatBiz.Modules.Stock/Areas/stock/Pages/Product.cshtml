@@ -1,0 +1,148 @@
+@page
+@model MatBiz.Modules.Stock.Pages.ProductModel
+@{
+    var r = Model.Row;
+    var unit = r.Unit;
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@r.Name</h1>
+        <p class="mat-page__sub">
+            @if (Model.ProductHref is { } href) { <a href="@href">@r.Number</a> } else { <span>@r.Number</span> }
+            · @(r.OnHand < 0 ? Ui.Pill("Fehlbestand", "error") : r.IsLow ? Ui.Pill("Nachbestellen", "warn") : Ui.Pill("OK", "ok"))
+        </p>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="stock-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Bestand" icon="layers">
+            <dl class="mat-kv">
+                <dt>Bestand</dt><dd id="on-hand"><strong>@StockService.Quantity(r.OnHand) @unit</strong></dd>
+                <dt>Reserviert</dt><dd>@StockService.Quantity(r.Reserved) @unit</dd>
+                <dt>Verfügbar</dt><dd id="available">@StockService.Quantity(r.Available) @unit</dd>
+                <dt>Meldebestand</dt><dd>@(r.MinQuantity is { } min ? StockService.Quantity(min) + " " + unit : "–")</dd>
+                @foreach (var (warehouse, quantity) in Model.Levels)
+                {
+                    <dt>@warehouse.Code · @warehouse.Name</dt><dd>@StockService.Quantity(quantity) @unit</dd>
+                }
+            </dl>
+        </mb-card>
+        @if (Model.Reservations.Count > 0)
+        {
+            <mb-card title="Reserviert für Aufträge" icon="receipt">
+                <ul class="mat-itemlist">
+                    @foreach (var res in Model.Reservations)
+                    {
+                        <li class="mat-item"><div class="mat-item__main"><span class="mat-item__body">
+                            <span class="mat-item__title">@res.OrderNumber</span><span class="mat-item__text">@StockService.Quantity(res.Quantity) @unit</span>
+                        </span></div></li>
+                    }
+                </ul>
+            </mb-card>
+        }
+        @if (Model.CanManage)
+        {
+            <form class="mat-form" method="post" asp-page-handler="Minimum" asp-route-id="@r.ProductId" novalidate>
+                <mb-card title="Meldebestand" icon="alert">
+                    <div class="mat-form__grid">
+                        <mb-input name="Minimum" id="minimum" label="Meldebestand (alle Lager)" type="number" min="0" step="0.001" value="@(Model.Minimum is { } m ? Labels.Format(m) : "")"
+                                  hint="Fällt der Bestand darunter, meldet MatBiz das (Ereignis stock.level.low). Leer: nicht überwacht." full="true" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("save")<span>Speichern</span></button></div>
+                </mb-card>
+            </form>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        @if (Model.CanBook)
+        {
+            <mb-card title="Buchen" icon="edit">
+                <mb-tabs id="book" label="Art der Buchung">
+                    <mb-tab id="in" title="Zugang" icon="download">
+                        <form class="mat-form" method="post" asp-page-handler="Receive" asp-route-id="@r.ProductId" novalidate>
+                            <div class="mat-form__grid">
+                                <mb-select name="WarehouseId" id="in-warehouse" label="Lager" items="Model.Warehouses" />
+                                <mb-input name="Quantity" id="in-quantity" label="@($"Menge ({unit})")" type="number" min="0" step="0.001" required="true" />
+                                <mb-input name="Note" id="in-note" label="Grund" full="true" hint="z. B. Rücksendung, Fund, Anfangsbestand." />
+                            </div>
+                            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="book-in">@Ui.Icon("download")<span>Zugang buchen</span></button></div>
+                        </form>
+                    </mb-tab>
+                    <mb-tab id="out" title="Abgang" icon="upload">
+                        <form class="mat-form" method="post" asp-page-handler="Issue" asp-route-id="@r.ProductId" novalidate>
+                            <div class="mat-form__grid">
+                                <mb-select name="WarehouseId" id="out-warehouse" label="Lager" items="Model.Warehouses" />
+                                <mb-input name="Quantity" id="out-quantity" label="@($"Menge ({unit})")" type="number" min="0" step="0.001" required="true" />
+                                <mb-input name="Note" id="out-note" label="Grund" full="true" hint="z. B. Bruch, Eigenbedarf, Muster." />
+                            </div>
+                            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="book-out">@Ui.Icon("upload")<span>Abgang buchen</span></button></div>
+                        </form>
+                    </mb-tab>
+                    <mb-tab id="count" title="Inventur" icon="check-square">
+                        <form class="mat-form" method="post" asp-page-handler="Count" asp-route-id="@r.ProductId" novalidate>
+                            <div class="mat-form__grid">
+                                <mb-select name="WarehouseId" id="count-warehouse" label="Lager" items="Model.Warehouses" />
+                                <mb-input name="Quantity" id="count-quantity" label="@($"Gezählt ({unit})")" type="number" min="0" step="0.001" required="true" hint="Gebucht wird die Differenz zum Bestand." />
+                                <mb-input name="Note" id="count-note" label="Bemerkung" full="true" />
+                            </div>
+                            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="book-count">@Ui.Icon("check")<span>Zählung buchen</span></button></div>
+                        </form>
+                    </mb-tab>
+                    @if (Model.Warehouses.Count > 1)
+                    {
+                        <mb-tab id="move" title="Umbuchen" icon="arrow-right">
+                            <form class="mat-form" method="post" asp-page-handler="Transfer" asp-route-id="@r.ProductId" novalidate>
+                                <div class="mat-form__grid">
+                                    <mb-select name="WarehouseId" id="move-from" label="Von" items="Model.Warehouses" />
+                                    <mb-select name="ToWarehouseId" id="move-to" label="Nach" items="Model.Warehouses" />
+                                    <mb-input name="Quantity" id="move-quantity" label="@($"Menge ({unit})")" type="number" min="0" step="0.001" required="true" />
+                                    <mb-input name="Note" id="move-note" label="Bemerkung" />
+                                </div>
+                                <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="book-move">@Ui.Icon("arrow-right")<span>Umbuchen</span></button></div>
+                            </form>
+                        </mb-tab>
+                    }
+                </mb-tabs>
+            </mb-card>
+        }
+        <mb-card title="Letzte Bewegungen" icon="history">
+            @if (Model.Movements.Count == 0)
+            {
+                <p class="mat-hint">Noch keine Bewegungen.</p>
+            }
+            else
+            {
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="movement-table">
+                        <caption class="mat-sr-only">Bewegungen</caption>
+                        <thead><tr><th scope="col">Datum</th><th scope="col">Art</th><th scope="col" class="mat-hide-sm">Lager</th><th scope="col" class="mat-num">Menge</th><th scope="col" class="mat-num mat-hide-sm">Danach</th><th scope="col">Anlass</th></tr></thead>
+                        <tbody>
+                            @foreach (var m in Model.Movements)
+                            {
+                                var refHref = Model.ReferenceHref(m);
+                                <tr>
+                                    <td data-label="Datum">@Fmt.Date(m.MovementDate)</td>
+                                    <td data-label="Art">@Labels.Of(m.Kind)</td>
+                                    <td data-label="Lager" class="mat-hide-sm">@(Model.WarehouseById.GetValueOrDefault(m.WarehouseId)?.Code)</td>
+                                    <td data-label="Menge" class="mat-num">@Labels.Signed(m.Quantity)</td>
+                                    <td data-label="Danach" class="mat-num mat-hide-sm">@StockService.Quantity(m.Balance)</td>
+                                    <td data-label="Anlass">
+                                        @if (refHref is not null) { <a href="@refHref">@m.ReferenceLabel</a> } else { @Ui.TextOrNone(m.ReferenceLabel) }
+                                        @if (m.Note is not null) { <div class="mat-hint">@m.Note</div> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </mb-card>
+    </div>
+</div>

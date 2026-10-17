@@ -54,7 +54,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 |---|---|---|
 | 16 | Vertrieb & Auftragsmanagement | ✅ |
 | 17 | Einkauf & Bestellmanagement | ✅ |
-| 18 | Lager & Warenwirtschaft | ⬜ |
+| 18 | Lager & Warenwirtschaft | ✅ |
 | 19 | Rechnungsmanagement | ⬜ |
 | 20 | Finanzen & Buchhaltung | ⬜ |
 | 21 | Reporting & Business Intelligence | ⬜ |

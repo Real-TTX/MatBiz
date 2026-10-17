@@ -936,6 +936,11 @@
         "name": "sourceId",
         "type": "integer",
         "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -1003,6 +1008,11 @@
       {
         "name": "sourceId",
         "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
         "nullable": true
       }
     ]
@@ -1072,6 +1082,11 @@
         "name": "sourceId",
         "type": "integer",
         "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -1139,6 +1154,11 @@
       {
         "name": "sourceId",
         "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
         "nullable": true
       }
     ]
@@ -1208,6 +1228,11 @@
         "name": "sourceId",
         "type": "integer",
         "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -1275,6 +1300,11 @@
       {
         "name": "sourceId",
         "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
         "nullable": true
       }
     ]
@@ -1344,6 +1374,11 @@
         "name": "sourceId",
         "type": "integer",
         "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -1410,6 +1445,97 @@
       },
       {
         "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "stock.level.low",
+    "version": 1,
+    "moduleId": "stock",
+    "description": "Ein Artikel ist unter seinen Meldebestand gefallen.",
+    "fields": [
+      {
+        "name": "productId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "onHand",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "minQuantity",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "stock.movement.booked",
+    "version": 1,
+    "moduleId": "stock",
+    "description": "Eine Lagerbewegung wurde gebucht.",
+    "fields": [
+      {
+        "name": "movementId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "warehouseCode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "balance",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
         "type": "integer",
         "nullable": true
       }

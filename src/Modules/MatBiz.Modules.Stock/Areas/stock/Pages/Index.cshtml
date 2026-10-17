@@ -1,0 +1,20 @@
+@page
+@model MatBiz.Modules.Stock.Pages.IndexModel
+
+<div class="mat-list">
+    @if (!Model.KnowsProducts && Model.CanBook)
+    {
+        <div class="mat-alert mat-alert--info" id="catalog-hint">@Ui.Icon("info")<div class="mat-alert__body">
+            Das Lager kennt die Artikel, Wareneingänge und Aufträge aus deren Ereignissen. Was vor dem Einschalten geschah, lies einmal ein – jedes Ereignis wird nur einmal gebucht.
+            <form method="post" asp-page-handler="Catalog" class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Artikel und Bewegungen einlesen</span></button>
+            </form>
+        </div></div>
+    }
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--secondary" href="/stock/Movements">@Ui.Icon("history")<span>Lagerbewegungen</span></a>
+    </div>
+</div>

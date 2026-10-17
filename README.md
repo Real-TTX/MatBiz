@@ -114,6 +114,15 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - Druckansicht der Bestellung (mit unserer Kundennummer beim Lieferanten), Kachel „Bestellt, nicht geliefert“ (warnt bei überschrittenem
   Liefertermin), Suche, CSV-Export, REST-API, eigenes Recht „Wareneingang buchen“
 
+**Lager & Warenwirtschaft (Phase 3)**
+- Bestand je Artikel und **Lagerort** (das Standardlager „HL Hauptlager“ entsteht von selbst), **Reserviert** und **Verfügbar**, Meldebestand
+- Läuft über die Ereignisse der anderen Module: **Wareneingang** des Einkaufs bucht zu, **bestätigter Auftrag** reserviert, **abgeschlossener
+  Auftrag** bucht ab (auch ins Minus – der Fehlbestand wird gezeigt), stornierter gibt frei; Dienstleistungen werden nie gelagert; jedes Ereignis
+  wird genau einmal gebucht, auch beim Nachlesen der Vergangenheit
+- Von Hand: Zugang, Abgang (nie unter null), **Inventur** (die Differenz wird gebucht), **Umbuchung** zwischen Lagern
+- **Lagerjournal** jeder Bewegung mit Anlass (verlinkt auf Bestellung/Auftrag); unter Meldebestand erscheint das Ereignis `stock.level.low`
+  (abonnierbar in den Benachrichtigungen, nutzbar in Workflow-Regeln), Kachel „Unter Meldebestand“, CSV-Export, REST-API
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -293,6 +302,7 @@ src/Modules/MatBiz.Modules.Notifications Benachrichtigungen
 src/Modules/MatBiz.Modules.Transfer  Import & Export
 src/Modules/MatBiz.Modules.Sales     Vertrieb & Aufträge
 src/Modules/MatBiz.Modules.Purchasing Einkauf
+src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)
