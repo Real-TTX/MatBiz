@@ -1,0 +1,85 @@
+@page
+@model MatBiz.Modules.Invoicing.Pages.PrintModel
+@{
+    Layout = null;
+    var i = Model.Invoice;
+    var company = Model.Setting(InvoicingModule.Settings.CompanyName);
+    var address = Model.Setting(InvoicingModule.Settings.CompanyAddress);
+    var taxId = Model.Setting(InvoicingModule.Settings.CompanyTaxId);
+    var bank = Model.Setting(InvoicingModule.Settings.BankDetails);
+}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.Title @(i.Number ?? "Entwurf")</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/_content/MatBiz.Modules.Invoicing/print.css" />
+    <script src="/_content/MatBiz.Modules.Invoicing/print.js" defer></script>
+</head>
+<body>
+    <div class="tools"><button type="button" id="print">Drucken / als PDF speichern</button></div>
+    <div class="sheet">
+        <div class="head">
+            <div>
+                @if (company is not null || address is not null) { <div class="sender">@company@(address is null ? "" : " · " + address)</div> }
+                <div class="address">
+                    <strong>@i.CustomerName</strong><br />
+                    @if (i.Street is not null) { @i.Street<br /> }
+                    @i.PostalCode @i.City<br />
+                    @if (i.Country is not null && i.Country != "DE") { @i.Country }
+                </div>
+            </div>
+            <div class="meta">
+                @if (company is not null) { <div class="company">@company</div> }
+                <table>
+                    <tr><td>@(i.Kind == InvoiceKind.Invoice ? "Rechnungsnummer" : "Gutschriftnummer")</td><td><strong>@(i.Number ?? "Entwurf")</strong></td></tr>
+                    <tr><td>Datum</td><td>@Fmt.Date(i.InvoiceDate)</td></tr>
+                    <tr><td>Leistungsdatum</td><td>@Fmt.Date(i.ServiceDate ?? i.InvoiceDate)</td></tr>
+                    <tr><td>Kundennummer</td><td>@i.CustomerNumber</td></tr>
+                    @if (i.OrderNumber is not null) { <tr><td>Auftrag</td><td>@i.OrderNumber</td></tr> }
+                    @if (i.CustomerReference is not null) { <tr><td>Ihre Referenz</td><td>@i.CustomerReference</td></tr> }
+                    @if (i.CustomerVatId is not null) { <tr><td>Ihre USt-IdNr.</td><td>@i.CustomerVatId</td></tr> }
+                </table>
+            </div>
+        </div>
+
+        <h1>@Model.Title @(i.Number ?? "") @if (i.Status == InvoiceStatus.Draft) { <span class="stamp">ENTWURF</span> } else if (i.Status == InvoiceStatus.Cancelled) { <span class="stamp">STORNIERT</span> }</h1>
+        @if (i.Introduction is not null) { <p class="prewrap">@i.Introduction</p> }
+
+        <table class="lines">
+            <thead><tr><th class="num">Pos.</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Rabatt</th><th class="num">MwSt</th><th class="num">Betrag</th></tr></thead>
+            <tbody>
+                @foreach (var l in i.Lines)
+                {
+                    <tr>
+                        <td class="num">@l.Position</td>
+                        <td>@l.Description @if (l.ProductNumber is not null) { <div class="muted">Art.-Nr. @l.ProductNumber</div> }</td>
+                        <td class="num">@Fmt.Number(l.Quantity, l.Quantity == decimal.Truncate(l.Quantity) ? 0 : 3) @l.Unit</td>
+                        <td class="num">@Model.Money(l.UnitPrice)</td>
+                        <td class="num">@(l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", Fmt.Culture) + " %")</td>
+                        <td class="num">@l.VatRate.ToString("0.##", Fmt.Culture) %</td>
+                        <td class="num">@Model.Money(l.NetAmount)</td>
+                    </tr>
+                }
+            </tbody>
+            <tbody>
+                <tr class="sum"><td colspan="6" class="num">Summe netto</td><td class="num">@Model.Money(i.NetTotal)</td></tr>
+                @foreach (var g in Model.Vat)
+                {
+                    <tr class="sum"><td colspan="6" class="num">zzgl. @g.Rate.ToString("0.##", Fmt.Culture) % MwSt auf @Model.Money(g.Net)</td><td class="num">@Model.Money(g.Vat)</td></tr>
+                }
+                <tr class="sum total"><td colspan="6" class="num">Gesamtbetrag</td><td class="num">@Model.Money(i.GrossTotal)</td></tr>
+            </tbody>
+        </table>
+
+        @if (i.Terms is not null) { <p class="prewrap">@i.Terms</p> }
+        <div class="footer">
+            @if (company is not null || address is not null) { <div>@company@(address is null ? "" : "\n" + address)</div> }
+            @if (taxId is not null) { <div>USt-IdNr./Steuernummer@("\n")@taxId</div> }
+            @if (bank is not null) { <div>Bankverbindung@("\n")@bank</div> }
+        </div>
+    </div>
+</body>
+</html>

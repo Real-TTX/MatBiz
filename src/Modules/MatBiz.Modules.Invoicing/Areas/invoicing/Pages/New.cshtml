@@ -1,0 +1,36 @@
+@page
+@model MatBiz.Modules.Invoicing.Pages.NewModel
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="new-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<form class="mat-form" method="post" asp-page-handler="Order" novalidate>
+    <mb-card title="Aus einem Auftrag" icon="receipt" sub="Bestätigte oder abgeschlossene Aufträge ohne Rechnung; die Positionen werden übernommen.">
+        @if (Model.Orders.Count == 0)
+        {
+            <p class="mat-hint" id="no-orders">Es gibt keinen Auftrag, der noch abgerechnet werden müsste.</p>
+        }
+        else
+        {
+            <div class="mat-form__grid">
+                <mb-picker name="OrderId" id="order" label="Auftrag" items="Model.Orders" placeholder="Auftrag wählen" full="true" required="true" />
+            </div>
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="from-order">@Ui.Icon("receipt")<span>Rechnung aus Auftrag</span></button></div>
+        }
+    </mb-card>
+</form>
+
+<form class="mat-form" method="post" asp-page-handler="Customer" novalidate>
+    <mb-card title="Leer für einen Kunden" icon="users">
+        <div class="mat-form__grid">
+            <mb-picker name="CustomerId" id="customer" label="Kunde" items="Model.Customers" placeholder="Kunden wählen" full="true" required="true" />
+        </div>
+        <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="for-customer">@Ui.Icon("plus")<span>Leere Rechnung</span></button></div>
+    </mb-card>
+</form>
+
+<div class="mat-btn-row">
+    <a class="mat-btn mat-btn--secondary" href="/invoicing">@Ui.Icon("back")<span>Zurück</span></a>
+</div>

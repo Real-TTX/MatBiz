@@ -45,11 +45,17 @@ public sealed record LineInput
 }
 
 /// <summary>An article line of a document in the events (free lines without an article are left out).</summary>
-public sealed record SalesItem(long ProductId, string? ProductNumber, decimal Quantity, string Unit);
+public sealed record SalesItem(long ProductId, string? ProductNumber, decimal Quantity, string Unit,
+    string? Description = null, decimal? UnitPrice = null, decimal? DiscountPercent = null, decimal? VatRate = null);
+
+/// <summary>Every line of a document in the events, free lines too (for invoicing).</summary>
+public sealed record SalesLineItem(int Position, long? ProductId, string? ProductNumber, string Description, decimal Quantity, string Unit, decimal UnitPrice,
+    decimal DiscountPercent, decimal VatRate, decimal NetAmount);
 
 /// <summary>The payload of the sales events (version 1); <c>Items</c> are the article lines (added later, compatible).</summary>
 public sealed record SalesEventPayload(long Id, string Kind, string Number, string Status, long CustomerId, string CustomerNumber, string CustomerName,
-    decimal NetTotal, decimal VatTotal, decimal GrossTotal, string Currency, long? SourceId, IReadOnlyList<SalesItem>? Items = null);
+    decimal NetTotal, decimal VatTotal, decimal GrossTotal, string Currency, long? SourceId, IReadOnlyList<SalesItem>? Items = null,
+    IReadOnlyList<SalesLineItem>? Lines = null, string? CustomerReference = null);
 
 /// <summary>The VAT of one rate on a document: the net sum of its lines and the tax on it.</summary>
 public sealed record VatGroup(decimal Rate, decimal Net, decimal Vat);
@@ -451,7 +457,11 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
 
     public static SalesEventPayload Payload(SalesDocument d)
         => new(d.Id, d.Kind.ToString(), d.Number, d.Status.ToString(), d.CustomerId, d.CustomerNumber, d.CustomerName, d.NetTotal, d.VatTotal, d.GrossTotal, d.Currency, d.SourceId,
-            [.. d.Lines.Where(l => l.ProductId is not null).OrderBy(l => l.Position).Select(l => new SalesItem(l.ProductId!.Value, l.ProductNumber, l.Quantity, l.Unit))]);
+            [.. d.Lines.Where(l => l.ProductId is not null).OrderBy(l => l.Position)
+                .Select(l => new SalesItem(l.ProductId!.Value, l.ProductNumber, l.Quantity, l.Unit, l.Description, l.UnitPrice, l.DiscountPercent, l.VatRate))],
+            [.. d.Lines.OrderBy(l => l.Position).Select(l => new SalesLineItem(l.Position, l.ProductId, l.ProductNumber, l.Description, l.Quantity, l.Unit, l.UnitPrice,
+                l.DiscountPercent, l.VatRate, l.NetAmount))],
+            d.CustomerReference);
 
     private Dictionary<string, string> Validate(SalesKind kind, DocumentInput input)
     {

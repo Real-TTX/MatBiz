@@ -1,0 +1,197 @@
+@page
+@model MatBiz.Modules.Invoicing.Pages.DetailsModel
+@{
+    var i = Model.Invoice;
+    var overdue = InvoicingService.IsOverdue(i, Model.Today);
+}
+
+@section TopbarActions {
+    <div class="mat-topbar__actions">
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/invoicing/Print?id=@i.Id" target="_blank" rel="noopener" aria-label="Drucken" data-tip="Drucken">@Ui.Icon("printer")</a>
+    </div>
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@Labels.Of(i.Kind) @(i.Number ?? "(Entwurf)")</h1>
+        <p class="mat-page__sub">
+            @if (Model.CustomerHref is { } customerHref) { <a href="@customerHref">@i.CustomerName</a> } else { <span>@i.CustomerName</span> }
+            · @Fmt.Date(i.InvoiceDate) · @Ui.Pill(Labels.Of(i), Labels.Tone(i.Status)) @if (overdue) { @Ui.Pill("Überfällig", "error") }
+        </p>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="invoice-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+@if (Model.IsDraft)
+{
+    <div class="mat-alert mat-alert--info" id="draft-hint">@Ui.Icon("info")<div class="mat-alert__body">
+        Ein Entwurf hat noch keine Nummer und kann sich ändern. <strong>Ausstellen</strong> vergibt die nächste Rechnungsnummer und schreibt die Rechnung fest – danach
+        wird sie nur noch durch eine Gutschrift storniert.
+    </div></div>
+}
+
+<div class="mat-btn-row" id="steps">
+    @if (Model.IsDraft && Model.CanIssue)
+    {
+        <form method="post" asp-page-handler="Issue" asp-route-id="@i.Id">
+            <button type="submit" class="mat-btn mat-btn--primary" id="issue" data-confirm="Rechnung ausstellen? Danach ist sie festgeschrieben." data-confirm-ok="Ausstellen">@Ui.Icon("check")<span>Ausstellen</span></button>
+        </form>
+    }
+    @if (Model.CanWrite)
+    {
+        <form method="post" asp-page-handler="Delete" asp-route-id="@i.Id">
+            <button type="submit" class="mat-btn mat-btn--ghost" data-confirm="Diesen Entwurf löschen?" data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Entwurf löschen</span></button>
+        </form>
+    }
+    @if (Model.CanIssue && i is { Kind: InvoiceKind.Invoice, Status: InvoiceStatus.Issued })
+    {
+        <form method="post" asp-page-handler="Cancel" asp-route-id="@i.Id">
+            <button type="submit" class="mat-btn mat-btn--ghost" id="cancel" data-confirm="Diese Rechnung mit einer Gutschrift stornieren?" data-confirm-ok="Stornieren">@Ui.Icon("x")<span>Stornieren (Gutschrift)</span></button>
+        </form>
+    }
+</div>
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Kunde" icon="users">
+            <dl class="mat-kv">
+                <dt>Kunde</dt><dd>@i.CustomerName <span class="mat-muted">(@i.CustomerNumber)</span></dd>
+                <dt>Anschrift</dt><dd>@Ui.TextOrNone(string.Join(", ", new[] { i.Street, string.Join(" ", new[] { i.PostalCode, i.City }.Where(s => !string.IsNullOrWhiteSpace(s))) }.Where(s => !string.IsNullOrWhiteSpace(s))))</dd>
+                <dt>USt-IdNr.</dt><dd>@Ui.TextOrNone(i.CustomerVatId)</dd>
+                <dt>Auftrag</dt><dd>@if (i.OrderNumber is null) { @Ui.None } else if (Model.OrderHref is { } orderHref) { <a href="@orderHref">@i.OrderNumber</a> } else { @i.OrderNumber }</dd>
+                @if (i.CancelsNumber is not null)
+                {
+                    <dt>Storniert</dt><dd><a href="/invoicing/Details?id=@i.CancelsId">@i.CancelsNumber</a></dd>
+                }
+            </dl>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Beträge" icon="receipt">
+            <dl class="mat-kv">
+                <dt>Netto</dt><dd>@Model.Money(i.NetTotal)</dd>
+                <dt>MwSt</dt><dd>@Model.Money(i.VatTotal)</dd>
+                <dt>Brutto</dt><dd id="gross"><strong>@Model.Money(i.GrossTotal)</strong></dd>
+                @if (i.Kind == InvoiceKind.Invoice && !Model.IsDraft)
+                {
+                    <dt>Bezahlt</dt><dd>@Model.Money(i.PaidAmount)</dd>
+                    <dt>Offen</dt><dd id="open">@(InvoicingService.Open(i) == 0 ? Ui.Pill("nichts", "ok") : Ui.Text(Model.Money(InvoicingService.Open(i))))</dd>
+                    <dt>Fällig</dt><dd>@(i.DueDate is { } due ? Fmt.Date(due) : "–")</dd>
+                }
+            </dl>
+        </mb-card>
+    </div>
+</div>
+
+@if (Model.CanWrite)
+{
+    <form class="mat-form" method="post" asp-page-handler="Head" asp-route-id="@i.Id" novalidate>
+        <mb-card title="Rechnungskopf" icon="edit">
+            <div class="mat-form__grid">
+                <mb-input for="Header.InvoiceDate" label="Rechnungsdatum" type="date" />
+                <mb-input for="Header.ServiceDate" label="Leistungsdatum" type="date" hint="Leer: das Rechnungsdatum." />
+                <mb-input for="Header.DueDate" label="Fällig am" type="date" hint="Leer: nach dem Zahlungsziel der Einstellungen." />
+                <mb-input for="Header.CustomerReference" label="Referenz des Kunden" autocomplete="off" />
+                <mb-textarea for="Header.Introduction" label="Einleitung" rows="2" full="true" />
+                <mb-textarea for="Header.Terms" label="Zahlungsbedingungen" rows="2" full="true" hint="Leer: „Zahlbar bis … ohne Abzug“." />
+                <mb-textarea for="Header.Remarks" label="Bemerkungen" rows="2" full="true" hint="Intern; wird nie gedruckt." />
+            </div>
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("save")<span>Kopf speichern</span></button></div>
+        </mb-card>
+    </form>
+}
+
+<div id="lines">
+<mb-card title="Positionen" icon="box">
+    @if (i.Lines.Count == 0)
+    {
+        <p class="mat-hint" id="lines-empty">Noch keine Positionen.</p>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="line-table">
+                <caption class="mat-sr-only">Positionen</caption>
+                <thead><tr><th scope="col" class="mat-num">Pos.</th><th scope="col">Bezeichnung</th><th scope="col" class="mat-num">Menge</th><th scope="col" class="mat-num mat-hide-sm">Einzelpreis</th><th scope="col" class="mat-num mat-hide-sm">MwSt</th><th scope="col" class="mat-num">Netto</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                <tbody>
+                    @foreach (var l in i.Lines)
+                    {
+                        <tr>
+                            <td data-label="Pos." class="mat-num">@l.Position</td>
+                            <td data-label="Bezeichnung">@Ui.NameWithSub(l.Description, null, l.ProductNumber)</td>
+                            <td data-label="Menge" class="mat-num">@Fmt.Number(l.Quantity, l.Quantity == decimal.Truncate(l.Quantity) ? 0 : 3) @l.Unit</td>
+                            <td data-label="Einzelpreis" class="mat-num mat-hide-sm">@Model.Money(l.UnitPrice)@(l.DiscountPercent == 0 ? "" : $" −{l.DiscountPercent.ToString("0.##", Fmt.Culture)} %")</td>
+                            <td data-label="MwSt" class="mat-num mat-hide-sm">@l.VatRate.ToString("0.##", Fmt.Culture) %</td>
+                            <td data-label="Netto" class="mat-num">@Model.Money(l.NetAmount)</td>
+                            <td class="mat-table__cell-actions">
+                                @if (Model.CanWrite)
+                                {
+                                    <form method="post" asp-page-handler="RemoveLine" asp-route-id="@i.Id" asp-route-lineId="@l.Id">
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Position @l.Position entfernen" data-tip="Entfernen">@Ui.Icon("trash")</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><th scope="row" colspan="5" class="mat-num">Summe netto</th><td class="mat-num">@Model.Money(i.NetTotal)</td><td></td></tr>
+                    @foreach (var g in Model.Vat)
+                    {
+                        <tr><th scope="row" colspan="5" class="mat-num">MwSt @g.Rate.ToString("0.##", Fmt.Culture) % auf @Model.Money(g.Net)</th><td class="mat-num">@Model.Money(g.Vat)</td><td></td></tr>
+                    }
+                    <tr><th scope="row" colspan="5" class="mat-num"><strong>Summe brutto</strong></th><td class="mat-num"><strong>@Model.Money(i.GrossTotal)</strong></td><td></td></tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+    @if (Model.CanWrite)
+    {
+        <form class="mat-form" method="post" asp-page-handler="Line" asp-route-id="@i.Id" novalidate id="line-form">
+            <mb-summary />
+            <div class="mat-form__grid">
+                <mb-picker for="Line.ProductId" label="Artikel" items="Model.Products" placeholder="Artikel wählen (oder nur Text)" full="true" />
+                <mb-input for="Line.Description" label="Text" full="true" autocomplete="off" />
+                <mb-input for="Line.Quantity" label="Menge" type="number" min="0" step="0.001" />
+                <mb-input for="Line.UnitPrice" label="Einzelpreis netto" type="number" min="0" step="0.01" hint="Leer: der Preis des Artikels." />
+                <mb-input for="Line.DiscountPercent" label="Rabatt %" type="number" min="0" max="100" step="0.01" />
+            </div>
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("plus")<span>Position hinzufügen</span></button></div>
+        </form>
+    }
+</mb-card>
+</div>
+
+@if (Model.CanPay)
+{
+    <form class="mat-form" method="post" asp-page-handler="Payment" asp-route-id="@i.Id" novalidate id="payment-form">
+        <mb-card title="Zahlungseingang" icon="download">
+            <div class="mat-form__grid">
+                <mb-input name="Amount" id="amount" label="Betrag" type="number" min="0" step="0.01" required="true" value="@Model.Amount?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                <mb-input name="PaymentDate" id="payment-date" label="Datum" type="date" value="@Fmt.Iso(Model.Today)" />
+                <mb-input name="Method" id="method" label="Zahlungsart" hint="z. B. Überweisung, bar, Karte." />
+                <mb-input name="Reference" id="reference" label="Verwendungszweck" />
+            </div>
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="pay">@Ui.Icon("check")<span>Zahlung buchen</span></button></div>
+        </mb-card>
+    </form>
+}
+
+@if (i.Payments.Count > 0)
+{
+    <mb-card title="Zahlungen" icon="history">
+        <ul class="mat-itemlist" id="payment-list">
+            @foreach (var p in i.Payments)
+            {
+                <li class="mat-item"><div class="mat-item__main"><span class="mat-item__lead">@Ui.Icon("download")</span><span class="mat-item__body">
+                    <span class="mat-item__title">@Model.Money(p.Amount) · @Fmt.Date(p.PaymentDate)</span>
+                    <span class="mat-item__text">@string.Join(" · ", new[] { p.Method, p.Reference }.Where(x => x is not null))</span>
+                </span></div></li>
+            }
+        </ul>
+    </mb-card>
+}

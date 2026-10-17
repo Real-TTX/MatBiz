@@ -1,0 +1,23 @@
+@page
+@model MatBiz.Modules.Invoicing.Pages.IndexModel
+
+<div class="mat-list">
+    @if (!Model.KnowsCatalog && Model.CanWrite)
+    {
+        <div class="mat-alert mat-alert--info" id="catalog-hint">@Ui.Icon("info")<div class="mat-alert__body">
+            Rechnungen kennen Kunden, Artikel und Aufträge aus deren Ereignissen. Was vor dem Einschalten angelegt wurde, lies einmal ein.
+            <form method="post" asp-page-handler="Catalog" class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Kunden, Artikel und Aufträge einlesen</span></button>
+            </form>
+        </div></div>
+    }
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    @if (Model.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/invoicing/New">@Ui.Icon("plus")<span>Neue Rechnung</span></a>
+        </div>
+    }
+</div>

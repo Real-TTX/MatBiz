@@ -389,6 +389,338 @@
     ]
   },
   {
+    "type": "invoicing.invoice.cancelled",
+    "version": 1,
+    "moduleId": "invoicing",
+    "description": "Eine Rechnung wurde durch eine Gutschrift storniert.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "paidAmount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "cancelsId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "vat",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "invoicing.invoice.issued",
+    "version": 1,
+    "moduleId": "invoicing",
+    "description": "Eine Rechnung oder Gutschrift wurde ausgestellt (festgeschrieben).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "paidAmount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "cancelsId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "vat",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "invoicing.invoice.paid",
+    "version": 1,
+    "moduleId": "invoicing",
+    "description": "Eine Rechnung ist vollst\u00E4ndig bezahlt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "paidAmount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "cancelsId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "vat",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "invoicing.payment.received",
+    "version": 1,
+    "moduleId": "invoicing",
+    "description": "Eine Zahlung zu einer Rechnung ist eingegangen.",
+    "fields": [
+      {
+        "name": "paymentId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "invoiceId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "invoiceNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "paymentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "openAmount",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "platform.module.switched",
     "version": 1,
     "moduleId": "platform",
@@ -941,6 +1273,16 @@
         "name": "items",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1013,6 +1355,16 @@
       {
         "name": "items",
         "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
         "nullable": true
       }
     ]
@@ -1087,6 +1439,16 @@
         "name": "items",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1159,6 +1521,16 @@
       {
         "name": "items",
         "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
         "nullable": true
       }
     ]
@@ -1233,6 +1605,16 @@
         "name": "items",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1305,6 +1687,16 @@
       {
         "name": "items",
         "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
         "nullable": true
       }
     ]
@@ -1379,6 +1771,16 @@
         "name": "items",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1451,6 +1853,16 @@
       {
         "name": "items",
         "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "customerReference",
+        "type": "string",
         "nullable": true
       }
     ]

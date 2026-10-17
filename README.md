@@ -123,6 +123,15 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - **Lagerjournal** jeder Bewegung mit Anlass (verlinkt auf Bestellung/Auftrag); unter Meldebestand erscheint das Ereignis `stock.level.low`
   (abonnierbar in den Benachrichtigungen, nutzbar in Workflow-Regeln), Kachel „Unter Meldebestand“, CSV-Export, REST-API
 
+**Rechnungen (Phase 3)**
+- **Rechnung aus Auftrag** (bestätigt oder abgeschlossen, alle Positionen mit Preis, Rabatt und MwSt.) oder leer für einen Kunden; je Auftrag eine Rechnung
+- **Entwurf** ohne Nummer → **Ausstellen**: die nächste Nummer (`RE-00001`) in der Reihenfolge der Ausstellung, lückenlos; danach ist die Rechnung
+  festgeschrieben – korrigiert wird nur per **Gutschrift** (`GS-00001`, Storno mit negativen Mengen)
+- Leistungsdatum, Fälligkeit nach Zahlungsziel, **Zahlungseingänge** (auch in Teilen, nie mehr als offen), Status offen/teilweise/bezahlt/storniert,
+  **überfällige** Rechnungen markiert, Kachel „Offene Forderungen“
+- Druckansicht mit den Pflichtangaben (Absender, USt-IdNr./Steuernummer, Leistungsdatum, MwSt. je Satz, Bankverbindung aus den Einstellungen)
+- Ereignisse `invoicing.invoice.issued/paid/cancelled` und `invoicing.payment.received` mit Beträgen je Steuersatz – die Grundlage der Buchhaltung
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -303,6 +312,7 @@ src/Modules/MatBiz.Modules.Transfer  Import & Export
 src/Modules/MatBiz.Modules.Sales     Vertrieb & Aufträge
 src/Modules/MatBiz.Modules.Purchasing Einkauf
 src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
+src/Modules/MatBiz.Modules.Invoicing Rechnungen
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)
