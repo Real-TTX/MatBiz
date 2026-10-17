@@ -1,0 +1,28 @@
+/* The print view of quotes and orders (A4). Served by the module itself: /_content/MatBiz.Modules.Sales/print.css */
+@page { size: A4; margin: 18mm 18mm 20mm 22mm; }
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1a1d24; margin: 0; padding: 24px; background: #f4f3ef; }
+.sheet { max-width: 210mm; margin: 0 auto; background: #fff; padding: 18mm 18mm 20mm 22mm; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.sender { font-size: 8pt; color: #555; border-bottom: 1px solid #999; display: inline-block; margin-bottom: 4mm; }
+.head { display: flex; justify-content: space-between; gap: 12mm; margin-bottom: 12mm; }
+.address { line-height: 1.35; }
+.meta { text-align: right; }
+.meta td { padding: 0 0 0 6mm; }
+.meta td:first-child { color: #555; }
+.company { font-weight: 700; font-size: 13pt; color: #0a7570; margin-bottom: 2mm; }
+h1 { font-size: 16pt; margin: 0 0 4mm; }
+table.lines { width: 100%; border-collapse: collapse; margin: 6mm 0; }
+table.lines th { text-align: left; font-size: 9pt; color: #555; border-bottom: 1.5px solid #1a1d24; padding: 2mm 1.5mm; }
+table.lines td { border-bottom: 1px solid #ddd; padding: 2mm 1.5mm; vertical-align: top; }
+.num { text-align: right; white-space: nowrap; }
+.sum td { border: 0; padding: 1mm 1.5mm; }
+.total td { border-top: 1.5px solid #1a1d24; font-weight: 700; }
+.muted { color: #555; font-size: 9pt; }
+.tools { max-width: 210mm; margin: 0 auto 12px; text-align: right; }
+.tools button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 0; background: #17b0a7; color: #0b1020; cursor: pointer; }
+@media print {
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; padding: 0; max-width: none; }
+    .tools { display: none; }
+}
+.prewrap { white-space: pre-wrap; }

@@ -1,0 +1,23 @@
+@page
+@model MatBiz.Modules.Sales.Pages.IndexModel
+
+<div class="mat-list">
+    @if (!Model.KnowsCatalog && Model.CanWrite)
+    {
+        <div class="mat-alert mat-alert--info" id="catalog-hint">@Ui.Icon("info")<div class="mat-alert__body">
+            Der Vertrieb kennt Kunden und Artikel aus deren Ereignissen. Wurden sie angelegt, bevor das Modul eingeschaltet war, lies sie einmal ein.
+            <form method="post" asp-page-handler="Catalog" asp-route-art="@Model.Art" class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Kunden und Artikel einlesen</span></button>
+            </form>
+        </div></div>
+    }
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    @if (Model.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/sales/Edit?art=@Model.Art">@Ui.Icon("plus")<span>@(Model.Kind == SalesKind.Quote ? "Neues Angebot" : "Neuer Auftrag")</span></a>
+        </div>
+    }
+</div>

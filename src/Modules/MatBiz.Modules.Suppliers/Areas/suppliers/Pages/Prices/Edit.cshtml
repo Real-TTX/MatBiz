@@ -11,7 +11,8 @@
     @if (Model.Products.Count == 0)
     {
         <div class="mat-alert mat-alert--info" id="no-products">@Ui.Icon("info")<div class="mat-alert__body">
-            Es sind noch keine Artikel bekannt. Lege im Modul „Artikel &amp; Produkte“ einen Artikel an – er erscheint dann hier.
+            Es sind noch keine Artikel bekannt. Lege im Modul „Artikel &amp; Produkte“ einen Artikel an – oder lies die vorhandenen einmal ein.
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formaction="/suppliers/Prices/Edit?supplierId=@Model.SupplierId&amp;handler=Catalog" formnovalidate>@Ui.Icon("download")<span>Artikel einlesen</span></button></div>
         </div></div>
     }
     <mb-card title="Einkaufspreis" icon="receipt">

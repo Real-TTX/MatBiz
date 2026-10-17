@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using MatBiz.Modules.Suppliers.Data;
 using MatBiz.Modules.Suppliers.Services;
+using MatBiz.Sdk.Contracts;
 using MatBiz.Sdk.Security;
 using MatBiz.Sdk.Ui;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace MatBiz.Modules.Suppliers.Pages.Prices;
 
 /// <summary>Creates and changes a purchase price of a supplier. The articles come from the read model (the events of the module "products").</summary>
 [RequirePermission(SuppliersModule.Permissions.Prices)]
-public sealed class EditModel(SupplierService suppliers) : PageModelBase
+public sealed class EditModel(SupplierService suppliers, IEventReplay replay) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -100,6 +101,14 @@ public sealed class EditModel(SupplierService suppliers) : PageModelBase
 
         Flash("Der Einkaufspreis ist gespeichert.");
         return Redirect(Back);
+    }
+
+    /// <summary>Reads the articles that existed before this module was switched on (their stored events, once more).</summary>
+    public async Task<IActionResult> OnPostCatalogAsync()
+    {
+        var count = await replay.ReplayAsync(SuppliersModule.ModuleId, SuppliersModule.ProductEvents, HttpContext.RequestAborted);
+        Flash(count == 0 ? "Es gibt noch keine Artikel." : $"{Ui.Plural(count, "Ereignis", "Ereignisse")} eingelesen.");
+        return Redirect($"/suppliers/Prices/Edit?supplierId={SupplierId}");
     }
 
     private async Task<bool> LoadAsync()

@@ -145,6 +145,7 @@ services.AddScoped<DatabaseArchive>();
 services.AddScoped<BackupService>();
 services.AddSingleton<EventDispatcher>();
 services.AddHostedService(sp => sp.GetRequiredService<EventDispatcher>());
+services.AddSingleton<IEventReplay, EventReplay>();
 services.AddSingleton<WebhookSender>();
 services.AddHostedService(sp => sp.GetRequiredService<WebhookSender>());
 services.AddHostedService<BackupScheduler>();

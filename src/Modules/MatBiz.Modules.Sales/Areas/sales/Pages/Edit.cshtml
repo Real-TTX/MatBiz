@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Modules.Sales.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Art" value="@Model.Kind" />
+    <mb-summary />
+    @if (Model.Customers.Count == 0)
+    {
+        <div class="mat-alert mat-alert--info" id="no-customers">@Ui.Icon("info")<div class="mat-alert__body">
+            Es sind noch keine Kunden bekannt. Lege im CRM einen Kunden an oder lies die vorhandenen in der <a href="/sales?art=@Model.Kind">Liste</a> ein.
+        </div></div>
+    }
+    <mb-card title="@(Model.Kind == SalesKind.Quote ? "Angebot" : "Auftrag")" icon="@(Model.Kind == SalesKind.Quote ? "file-text" : "receipt")">
+        <div class="mat-form__grid">
+            <mb-picker for="Input.CustomerId" label="Kunde" items="Model.Customers" placeholder="Kunden wählen" full="true" required="true" />
+            <mb-input for="Input.DocumentDate" label="Datum" type="date" />
+            @if (Model.Kind == SalesKind.Quote)
+            {
+                <mb-input for="Input.ValidUntil" label="Gültig bis" type="date" hint="Leer: nach der Einstellung „Angebote gültig“." />
+            }
+            else
+            {
+                <mb-input for="Input.DeliveryDate" label="Liefertermin" type="date" />
+            }
+            <mb-input for="Input.CustomerReference" label="Referenz des Kunden" hint="z. B. seine Bestellnummer." autocomplete="off" />
+        </div>
+    </mb-card>
+    <mb-card title="Texte" icon="note">
+        <div class="mat-form__grid">
+            <mb-textarea for="Input.Introduction" label="Einleitung" rows="3" full="true" hint="Steht über den Positionen, z. B. „Vielen Dank für Ihre Anfrage …“." />
+            <mb-textarea for="Input.Terms" label="Zahlungsbedingungen" rows="2" full="true" />
+            <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="3" full="true" hint="Intern; wird nie gedruckt." />
+        </div>
+    </mb-card>
+    @if (Model.Document is not null)
+    {
+        <mb-buttons back-href="@($"/sales/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/sales/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diesen Beleg mit allen Positionen löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="@($"/sales?art={Model.Kind}")" />
+    }
+</form>

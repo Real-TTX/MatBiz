@@ -59,6 +59,16 @@ public interface IEventCatalog
     string ModuleName(string moduleId) => moduleId;
 }
 
+/// <summary>
+/// The events that happened before a module was there, once more: for a read model that is built from the events of other modules. Only the types
+/// the module subscribes to, only to its own handlers, only in the active tenant; the handlers must take an event twice without harm.
+/// </summary>
+public interface IEventReplay
+{
+    /// <summary>Delivers the stored events of <paramref name="eventTypes"/> again, oldest first; returns how many.</summary>
+    Task<int> ReplayAsync(string moduleId, IReadOnlyCollection<string> eventTypes, CancellationToken ct = default);
+}
+
 /// <summary>The pages of the records of all modules (<see cref="MatBiz.Sdk.Modules.ModuleBuilder.RecordPage"/>) that are on in the active tenant.</summary>
 public interface IRecordLinks
 {

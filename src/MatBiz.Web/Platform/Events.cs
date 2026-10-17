@@ -108,6 +108,82 @@ public sealed class EventDispatcher(IServiceScopeFactory scopes, ModuleRegistry 
         return batch.Count;
     }
 
+    /// <summary>
+    /// Delivers the stored events of <paramref name="eventTypes"/> of one tenant once more, oldest first, to the handlers of one module only (no other
+    /// module, no webhook): a module that was switched on later builds its read model from what happened before. Only types the module subscribes
+    /// to are delivered; its handlers must take an event twice without harm (they do, by contract). Returns how many events were delivered.
+    /// </summary>
+    public async Task<int> ReplayAsync(string moduleId, IReadOnlyCollection<string> eventTypes, long tenantId, CancellationToken ct)
+    {
+        if (registry.Find(moduleId) is not { } module || !registry.IsEnabled(moduleId, tenantId))
+        {
+            return 0;
+        }
+
+        var subscriptions = module.Description.Subscriptions;
+        var wanted = eventTypes.Where(t => subscriptions.Any(s => s.EventType == "*" || s.EventType == t)).ToHashSet(StringComparer.Ordinal);
+        if (wanted.Count == 0)
+        {
+            return 0;
+        }
+
+        var owners = registry.Events.Where(e => wanted.Contains(e.Type)).Select(e => e.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var outboxes = new List<(Type Context, string Source)>();
+        if (owners.Contains(PlatformCoreModule.ModuleId))
+        {
+            outboxes.Add((typeof(PlatformDbContext), PlatformCoreModule.ModuleId));
+        }
+
+        outboxes.AddRange(registry.Modules.Where(m => owners.Contains(m.Id)).SelectMany(m => m.Description.Databases.Select(d => (d.ContextType, m.Id))));
+        var count = 0;
+        foreach (var (contextType, source) in outboxes)
+        {
+            long after = 0;
+            while (true)
+            {
+                List<OutboxMessage> batch;
+                using (var read = scopes.CreateScope())
+                {
+                    var db = (ModuleDbContext)read.ServiceProvider.GetRequiredService(contextType);
+                    batch = await db.OutboxMessage.AsNoTracking()
+                        .Where(m => m.TenantId == tenantId && m.Id > after && wanted.Contains(m.Type))
+                        .OrderBy(m => m.Id)
+                        .Take(500)
+                        .ToListAsync(ct);
+                }
+
+                if (batch.Count == 0)
+                {
+                    break;
+                }
+
+                foreach (var message in batch)
+                {
+                    var envelope = ToEnvelope(message, source);
+                    using var scope = scopes.CreateScope();
+                    using var actor = scope.ServiceProvider.GetRequiredService<IPlatformContext>().RunAs(envelope.UserId, tenantId, "Erneute Zustellung " + envelope.Type);
+                    foreach (var subscription in subscriptions.Where(s => s.EventType == "*" || s.EventType == envelope.Type))
+                    {
+                        try
+                        {
+                            await ((IEventHandler)scope.ServiceProvider.GetRequiredService(subscription.HandlerType)).HandleAsync(envelope, ct);
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            logger.LogWarning(ex, "Replaying {Type} {Id} to {Module} failed.", envelope.Type, envelope.Id, moduleId);
+                        }
+                    }
+
+                    count++;
+                }
+
+                after = batch[^1].Id;
+            }
+        }
+
+        return count;
+    }
+
     public static TimeSpan Backoff(int attempt) => TimeSpan.FromSeconds(Math.Min(3600, 15 * Math.Pow(2, attempt - 1)));
 
     public static EventEnvelope ToEnvelope(OutboxMessage message, string source)
@@ -331,4 +407,11 @@ public static class WebhookSignature
 
     /// <summary>A new secret for a webhook: 32 random bytes, Base64 without padding.</summary>
     public static string NewSecret() => "whsec_" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+}
+
+/// <summary>The replay of stored events for the modules (<see cref="IEventReplay"/>), in the active tenant.</summary>
+public sealed class EventReplay(EventDispatcher dispatcher, IPlatformContext platform) : IEventReplay
+{
+    public Task<int> ReplayAsync(string moduleId, IReadOnlyCollection<string> eventTypes, CancellationToken ct = default)
+        => platform.TenantId is { } tenant ? dispatcher.ReplayAsync(moduleId, eventTypes, tenant, ct) : Task.FromResult(0);
 }

@@ -52,7 +52,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 ### Phase 3 – ERP-Kernfunktionen
 | # | Modul | Status |
 |---|---|---|
-| 16 | Vertrieb & Auftragsmanagement | ⬜ |
+| 16 | Vertrieb & Auftragsmanagement | ✅ |
 | 17 | Einkauf & Bestellmanagement | ⬜ |
 | 18 | Lager & Warenwirtschaft | ⬜ |
 | 19 | Rechnungsmanagement | ⬜ |

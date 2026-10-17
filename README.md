@@ -95,6 +95,16 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - REST-API: `GET /api/v1/transfer/exports/{type}`, `POST /api/v1/transfer/imports/{type}?dryRun=true` (multipart)
 - Neue SDK-Verträge: `IImportTarget`, `IExportSource`, `IModuleStatus`, Helfer `ImportValue` (Zahlen in deutscher und internationaler Schreibweise)
 
+**Vertrieb & Aufträge (Phase 3)**
+- **Angebote** (Entwurf → versendet → angenommen/abgelehnt) und **Aufträge** (offen → bestätigt → abgeschlossen, oder storniert mit Grund), Nummern
+  je Art und Mandant (`AN-00001`, `AU-00001`); aus einem Angebot wird mit einem Klick ein Auftrag mit denselben Positionen
+- Positionen aus Artikeln (Text, Einheit, Preis, MwSt. werden übernommen) oder frei, mit Menge und Rabatt; Summen netto, **MwSt. je Satz**, brutto
+- Kunde und Artikel werden in den Beleg kopiert – ein versendetes Angebot ändert sich nicht mehr, wenn sich Kunde oder Preis ändern
+- **Druckansicht** (A4, „als PDF speichern“) mit Absender, Anschrift, Positionen, Steuer und Zahlungsbedingungen
+- Kunden und Artikel kennt der Vertrieb aus deren Ereignissen; was vorher angelegt wurde, liest ein Klick nach (neuer Plattform-Vertrag
+  `IEventReplay`, auch im Lieferanten-Modul)
+- Kachel (Wert offener Angebote), globale Suche, CSV-Export, REST-API (Kopf, Positionen, Status, Angebot → Auftrag), 8 Ereignisse
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -272,6 +282,7 @@ src/Modules/MatBiz.Modules.Documents Dokumente
 src/Modules/MatBiz.Modules.Tasks     Workflow & Aufgaben
 src/Modules/MatBiz.Modules.Notifications Benachrichtigungen
 src/Modules/MatBiz.Modules.Transfer  Import & Export
+src/Modules/MatBiz.Modules.Sales     Vertrieb & Aufträge
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

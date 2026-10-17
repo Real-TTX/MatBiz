@@ -44,6 +44,21 @@
         "name": "country",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "vatId",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -92,6 +107,21 @@
         "name": "country",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "vatId",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -138,6 +168,21 @@
       },
       {
         "name": "country",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "vatId",
         "type": "string",
         "nullable": true
       }
@@ -595,6 +640,550 @@
       {
         "name": "category",
         "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.order.cancelled",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Auftrag wurde storniert.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.order.completed",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Auftrag wurde abgeschlossen.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.order.confirmed",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Auftrag wurde best\u00E4tigt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.order.created",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Auftrag wurde angelegt (auch aus einem Angebot).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.accepted",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Angebot wurde angenommen.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.created",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Angebot wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.rejected",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Angebot wurde abgelehnt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.sent",
+    "version": 1,
+    "moduleId": "sales",
+    "description": "Ein Angebot wurde versendet.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "customerNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "vatTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "sourceId",
+        "type": "integer",
         "nullable": true
       }
     ]

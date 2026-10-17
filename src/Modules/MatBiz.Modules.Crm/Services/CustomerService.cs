@@ -59,7 +59,8 @@ public sealed record ContactInput
 public sealed record NoteInput(NoteKind Kind, string Text, DateTime? OccurredUtc = null);
 
 /// <summary>The payload of the customer events (version 1). Adding a field is compatible; renaming or removing one needs version 2.</summary>
-public sealed record CustomerEventPayload(long Id, string Number, string Name, string Kind, string Status, string? Email, string? City, string? Country);
+public sealed record CustomerEventPayload(long Id, string Number, string Name, string Kind, string Status, string? Email, string? City, string? Country,
+    string? Street = null, string? PostalCode = null, string? VatId = null);
 
 public sealed record NoteEventPayload(long CustomerId, long NoteId, string Kind, string Text);
 
@@ -352,7 +353,7 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings)
     }
 
     public static CustomerEventPayload Payload(Customer c)
-        => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country);
+        => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country, c.Street, c.PostalCode, c.VatId);
 
     private void Apply(Customer customer, CustomerInput input)
     {

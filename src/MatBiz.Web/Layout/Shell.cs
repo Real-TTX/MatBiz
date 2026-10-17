@@ -136,7 +136,8 @@ public sealed class ShellFactory(
             .ThenBy(g => g.Title, StringComparer.Ordinal);
         var shown = contributed.SelectMany(g => g.Entries).Where(Visible).Select(e => e.Href).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var counts = await BadgesAsync(shown);
-        foreach (var group in contributed)
+        // Modules that name the same group (CRM and sales: "Vertrieb & Kunden") share it, in the place of the first one.
+        foreach (var group in contributed.GroupBy(g => g.Title, StringComparer.Ordinal).Select(g => (Title: g.Key, Entries: g.SelectMany(x => x.Entries))))
         {
             var items = group.Entries.Where(Visible).Select(ToNavItem)
                 .Select(i => i.Href is { } href && counts.TryGetValue(href, out var badge) ? i with { Badge = badge } : i)

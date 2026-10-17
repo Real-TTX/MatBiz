@@ -1,0 +1,81 @@
+@page
+@model MatBiz.Modules.Sales.Pages.PrintModel
+@{
+    Layout = null;
+    var d = Model.Document;
+}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.Title @d.Number</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/_content/MatBiz.Modules.Sales/print.css" />
+    <script src="/_content/MatBiz.Modules.Sales/print.js" defer></script>
+</head>
+<body>
+    <div class="tools"><button type="button" id="print">Drucken / als PDF speichern</button></div>
+    <div class="sheet">
+        <div class="head">
+            <div>
+                @if (Model.CompanyAddress is not null || Model.CompanyName is not null)
+                {
+                    <div class="sender">@Model.CompanyName@(Model.CompanyAddress is null ? "" : " · " + Model.CompanyAddress)</div>
+                }
+                <div class="address">
+                    <strong>@d.CustomerName</strong><br />
+                    @if (d.Street is not null) { @d.Street<br /> }
+                    @d.PostalCode @d.City<br />
+                    @if (d.Country is not null && d.Country != "DE") { @d.Country }
+                </div>
+            </div>
+            <div class="meta">
+                @if (Model.CompanyName is not null) { <div class="company">@Model.CompanyName</div> }
+                <table>
+                    <tr><td>@(d.Kind == SalesKind.Quote ? "Angebotsnummer" : "Auftragsnummer")</td><td><strong>@d.Number</strong></td></tr>
+                    <tr><td>Datum</td><td>@Fmt.Date(d.DocumentDate)</td></tr>
+                    <tr><td>Kundennummer</td><td>@d.CustomerNumber</td></tr>
+                    @if (d.CustomerReference is not null) { <tr><td>Ihre Referenz</td><td>@d.CustomerReference</td></tr> }
+                    @if (d.Kind == SalesKind.Quote && d.ValidUntil is { } until) { <tr><td>Gültig bis</td><td>@Fmt.Date(until)</td></tr> }
+                    @if (d.Kind == SalesKind.Order && d.DeliveryDate is { } delivery) { <tr><td>Liefertermin</td><td>@Fmt.Date(delivery)</td></tr> }
+                </table>
+            </div>
+        </div>
+
+        <h1>@Model.Title @d.Number</h1>
+        @if (d.Introduction is not null) { <p class="prewrap">@d.Introduction</p> }
+
+        <table class="lines">
+            <thead>
+                <tr><th class="num">Pos.</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Rabatt</th><th class="num">MwSt</th><th class="num">Betrag</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var l in d.Lines)
+                {
+                    <tr>
+                        <td class="num">@l.Position</td>
+                        <td>@l.Description @if (l.ProductNumber is not null) { <div class="muted">Art.-Nr. @l.ProductNumber</div> }</td>
+                        <td class="num">@Fmt.Number(l.Quantity, l.Quantity == decimal.Truncate(l.Quantity) ? 0 : 3) @l.Unit</td>
+                        <td class="num">@Model.Money(l.UnitPrice)</td>
+                        <td class="num">@(l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", Fmt.Culture) + " %")</td>
+                        <td class="num">@l.VatRate.ToString("0.##", Fmt.Culture) %</td>
+                        <td class="num">@Model.Money(l.NetAmount)</td>
+                    </tr>
+                }
+            </tbody>
+            <tbody>
+                <tr class="sum"><td colspan="6" class="num">Summe netto</td><td class="num">@Model.Money(d.NetTotal)</td></tr>
+                @foreach (var g in Model.Vat)
+                {
+                    <tr class="sum"><td colspan="6" class="num">zzgl. @g.Rate.ToString("0.##", Fmt.Culture) % MwSt auf @Model.Money(g.Net)</td><td class="num">@Model.Money(g.Vat)</td></tr>
+                }
+                <tr class="sum total"><td colspan="6" class="num">Gesamtbetrag</td><td class="num">@Model.Money(d.GrossTotal)</td></tr>
+            </tbody>
+        </table>
+
+        @if (d.Terms is not null) { <p class="prewrap">@d.Terms</p> }
+        @if (d.Kind == SalesKind.Quote && d.ValidUntil is { } valid) { <p class="muted">Dieses Angebot gilt bis zum @Fmt.Date(valid).</p> }
+    </div>
+</body>
+</html>
