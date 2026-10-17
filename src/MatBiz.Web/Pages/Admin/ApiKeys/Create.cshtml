@@ -1,0 +1,37 @@
+@page
+@model MatBiz.Web.Pages.Admin.ApiKeys.CreateModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+@if (Model.CreatedKey is { } key)
+{
+    <mb-card title="Der Schlüssel ist erstellt" icon="key">
+        <div class="mat-alert mat-alert--warning" role="alert">@Ui.Icon("alert")<div class="mat-alert__body">Kopiere den Schlüssel jetzt. Er wird nur dieses eine Mal angezeigt; gespeichert ist nur seine Prüfsumme.</div></div>
+        <p class="mb-secret" id="api-key">@key</p>
+        <p class="mat-hint">Aufruf: <span class="mat-mono">Authorization: Bearer @(key[..12])…</span> oder <span class="mat-mono">X-MatBiz-Key</span>.</p>
+        <div class="mat-btn-row">
+            <button type="button" class="mat-btn mat-btn--primary" data-copy="#api-key">@Ui.Icon("copy")<span>Schlüssel kopieren</span></button>
+            <a class="mat-btn mat-btn--secondary" href="/Admin/ApiKeys">@Ui.Icon("back")<span>Zur Liste</span></a>
+        </div>
+    </mb-card>
+}
+else
+{
+    <form class="mat-form" method="post" novalidate>
+        <mb-summary />
+        <mb-card title="Schlüssel" icon="plug">
+            <mb-input for="Input.Name" label="Name" hint="Wofür der Schlüssel ist, z. B. „Shop-Anbindung“." />
+            <mb-switch for="Input.Expires" label="Läuft ab" />
+            <mb-input for="Input.Days" label="Gültig (Tage)" type="number" min="1" max="3650" show-if="Input.Expires" show-value="true" />
+        </mb-card>
+        <mb-card title="Rechte" icon="key">
+            @for (var i = 0; i < Model.Groups.Count; i++)
+            {
+                var group = Model.Groups[i];
+                <mb-checks name="Input.Permissions" label="@group.Module" items="group.Items" descriptions="group.Hints" id="@($"perm-{i}")" />
+            }
+        </mb-card>
+        <mb-buttons save-text="Schlüssel erstellen" save-icon="key" back-href="/Admin/ApiKeys" />
+    </form>
+}

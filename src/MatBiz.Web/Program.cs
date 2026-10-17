@@ -12,7 +12,7 @@ using MatBiz.Web.Platform;
 using MatBiz.Web.Services;
 using MatBiz.Web.Services.Auth;
 using MatBiz.Web.Services.Backup;
-using MatBiz.Web.Ui;
+using MatBiz.Web.Layout;
 using MatPlatform;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -188,10 +188,12 @@ services.AddAuthorizationBuilder()
 services.AddRateLimiter(limiter =>
 {
     limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // Sign-in, second factor and share passwords: ten tries a minute per address on top of the lock-out per account.
-    limiter.AddPolicy("signin", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    // Sign-in, second factor and share passwords: 30 posts a minute per address (an office behind one address signs in together), on top of the
+    // lock-out per account after five wrong passwords. Showing the pages is not limited.
+    limiter.AddPolicy("signin", http => HttpMethods.IsPost(http.Request.Method)
+        ? RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) })
+        : RateLimitPartition.GetNoLimiter("view"));
 });
 
 var mvc = services.AddRazorPages(options =>

@@ -1,0 +1,15 @@
+@page
+@{
+    Layout = "_Bare";
+    ViewData["Title"] = "Neustart";
+}
+
+<div class="mat-auth__card" data-mb-wait-restart="/Admin/Plugins">
+    <div class="mat-auth__brand">
+        @Ui.Logo("lg")
+        <h1>MatBiz startet neu</h1>
+        <p class="mat-muted">Die Seite lädt sich von selbst, sobald MatBiz wieder da ist.</p>
+    </div>
+    <div class="mat-row mat-justify-center"><span class="mat-spinner" role="status" aria-label="Warte auf den Neustart"></span></div>
+    <p class="mb-auth__alt"><a href="/Admin/Plugins">Zu den Plugins</a></p>
+</div>

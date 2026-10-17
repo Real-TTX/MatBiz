@@ -1,0 +1,14 @@
+@page
+@model MatBiz.Modules.Crm.Pages.Contacts.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    @if (Model.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/crm/Contacts/Edit">@Ui.Icon("user-plus")<span>Neuer Ansprechpartner</span></a>
+        </div>
+    }
+</div>

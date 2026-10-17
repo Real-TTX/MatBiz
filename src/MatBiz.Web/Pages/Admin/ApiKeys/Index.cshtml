@@ -1,0 +1,31 @@
+@page
+@model MatBiz.Web.Pages.Admin.ApiKeys.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Admin/ApiKeys/Create">@Ui.Icon("plus")<span>Neuer Schlüssel</span></a>
+        <a class="mat-btn mat-btn--secondary" href="/openapi/v1.json" target="_blank" rel="noopener">@Ui.Icon("code")<span>OpenAPI-Beschreibung</span></a>
+    </div>
+</div>
+
+@if (Model.Revocable.Count > 0)
+{
+    <mb-card title="Schlüssel widerrufen" icon="trash">
+        <ul class="mat-itemlist mat-itemlist--compact">
+            @foreach (var (id, name) in Model.Revocable)
+            {
+                <li class="mat-item">
+                    <div class="mat-item__main"><span class="mat-item__body"><span class="mat-item__title">@name</span></span></div>
+                    <div class="mat-item__aside">
+                        <form method="post" asp-page-handler="Revoke" asp-route-id="@id">
+                            <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" data-confirm="Den Schlüssel „@name“ widerrufen? Integrationen damit funktionieren sofort nicht mehr." data-confirm-ok="Widerrufen">@Ui.Icon("trash")<span>Widerrufen</span></button>
+                        </form>
+                    </div>
+                </li>
+            }
+        </ul>
+    </mb-card>
+}

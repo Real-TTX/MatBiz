@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- A plugin of a third party, as an example: built against MatBiz.Sdk only, installed as a ZIP (plugin.json + this DLL) on Administration > Plugins.
+       It brings a page, an API endpoint, a dashboard tile, an event handler and a schema of its own. The SDK and the framework come from the host:
+       the package holds plugin.json and MatBiz.Plugins.Sample.dll only (scripts/package-plugin.ps1); a copy of the SDK in a package would be ignored. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Plugins.Sample</RootNamespace>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Version>1.0.1</Version>
+    <!-- A plugin keeps its own version; the version scheme of MatBiz (Directory.Build.props) does not apply to it. -->
+    <InformationalVersion>1.0.1</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MatBiz.Sdk\MatBiz.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,73 @@
+@page
+@model MatBiz.Web.Pages.Admin.Webhooks.EditModel
+
+@if (Model.NewSecret is { } secret)
+{
+    <mb-card title="Geheimnis des Webhooks" icon="key">
+        <div class="mat-alert mat-alert--warning" role="alert">@Ui.Icon("alert")<div class="mat-alert__body">Trage es beim Empfänger ein, um die Signatur zu prüfen. Es wird nur dieses eine Mal angezeigt.</div></div>
+        <p class="mb-secret" id="webhook-secret">@secret</p>
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="button" class="mat-btn mat-btn--secondary" data-copy="#webhook-secret">@Ui.Icon("copy")<span>Kopieren</span></button>
+        </div>
+    </mb-card>
+}
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    <mb-card title="Webhook" icon="webhook">
+        <mb-input for="Input.Name" label="Name" />
+        <mb-input for="Input.Url" label="Adresse" type="url" placeholder="https://example.com/matbiz/webhook" />
+        <mb-switch for="Input.IsActive" label="Aktiv" />
+    </mb-card>
+    <mb-card title="Ereignisse" icon="activity">
+        <mb-switch for="Input.AllEvents" label="Alle Ereignisse (auch künftige)" />
+        <mb-checks name="Input.EventTypes" label="Nur diese Ereignisse" items="Model.Events" descriptions="Model.EventHints" show-if="Input.AllEvents" show-value="false" />
+    </mb-card>
+    @if (Model.Hook is not null && Model.Hook.Id > 0)
+    {
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+            <button type="submit" asp-page-handler="Test" class="mat-btn mat-btn--secondary" formnovalidate>@Ui.Icon("send")<span>Test senden</span></button>
+            <button type="submit" asp-page-handler="Secret" class="mat-btn mat-btn--secondary" formnovalidate data-confirm="Ein neues Geheimnis erzeugen? Der Empfänger muss es danach übernehmen, sonst lehnt er die Zustellungen ab." data-confirm-ok="Erneuern">@Ui.Icon("key")<span>Neues Geheimnis</span></button>
+            <a class="mat-btn mat-btn--secondary" href="/Admin/Webhooks">@Ui.Icon("back")<span>Zurück</span></a>
+            <span class="mat-btn-row__spacer"></span>
+            <button type="submit" asp-page-handler="Delete" class="mat-btn mat-btn--danger" formnovalidate data-confirm="Diesen Webhook löschen?" data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Löschen</span></button>
+        </div>
+    }
+    else
+    {
+        <mb-buttons back-href="/Admin/Webhooks" />
+    }
+</form>
+
+@if (Model.Hook is not null && Model.Hook.Id > 0)
+{
+    <mb-card title="Letzte Zustellungen" icon="history">
+        @if (Model.Deliveries.Count == 0)
+        {
+            <p class="mat-muted">Noch keine.</p>
+        }
+        else
+        {
+            <div class="mat-table-wrap">
+                <table class="mat-table" id="delivery-table">
+                    <caption class="mat-sr-only">Letzte Zustellungen</caption>
+                    <thead><tr><th scope="col">Ereignis</th><th scope="col">Status</th><th scope="col" class="mat-hide-sm">Versuche</th><th scope="col" class="mat-hide-sm">Antwort</th><th scope="col" class="mat-hide-sm">Zeit</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in Model.Deliveries)
+                        {
+                            <tr>
+                                <td data-label="Ereignis" class="mat-mono">@d.EventType</td>
+                                <td data-label="Status">@Ui.Pill(MatBiz.Web.Layout.Labels.Of(d.State), MatBiz.Web.Layout.Labels.Tone(d.State))</td>
+                                <td data-label="Versuche" class="mat-hide-sm">@d.Attempts</td>
+                                <td data-label="Antwort" class="mat-hide-sm">@(d.LastStatusCode is { } code ? $"HTTP {code}" : "")@(d.LastError is null ? "" : " · " + d.LastError)</td>
+                                <td data-label="Zeit" class="mat-hide-sm">@Fmt.Moment(d.DeliveredDate ?? d.UpdateDate)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </mb-card>
+}

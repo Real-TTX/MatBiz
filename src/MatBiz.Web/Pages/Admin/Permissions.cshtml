@@ -1,0 +1,54 @@
+@page
+@model MatBiz.Web.Pages.Admin.PermissionsModel
+
+<form class="mat-form" method="post" novalidate>
+    @foreach (var module in Model.Rows.GroupBy(r => r.ModuleName))
+    {
+        <mb-card title="@module.Key" icon="key">
+            <div class="mat-table-wrap">
+                <table class="mat-table mb-matrix" id="perm-@module.First().Definition.ModuleId">
+                    <caption class="mat-sr-only">Rechte von @module.Key</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Recht</th>
+                            <th scope="col">Administrator</th>
+                            <th scope="col">Benutzer</th>
+                            <th scope="col">Anonym</th>
+                            <th scope="col" class="mat-hide-sm">Standard</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in module)
+                        {
+                            var id = "perm-" + row.Definition.Key.Replace('.', '-');
+                            <tr>
+                                <td data-label="Recht">
+                                    <div class="mat-table__name mb-name">
+                                        <label for="@id"><strong>@row.Definition.Label</strong></label>
+                                        <small class="mat-muted mat-mono">@row.Definition.Key</small>
+                                        @if (!string.IsNullOrEmpty(row.Definition.Description))
+                                        {
+                                            <small class="mat-muted">@row.Definition.Description</small>
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="Administrator">@Ui.Icon("check")<span class="mat-sr-only">immer</span></td>
+                                <td data-label="Benutzer">
+                                    <label class="mat-switch mat-switch--bare"><input type="checkbox" id="@id" name="Granted" value="@row.Definition.Key" checked="@row.Granted" /><span class="mat-switch__track"></span><span class="mat-sr-only">Benutzer dürfen: @row.Definition.Label</span></label>
+                                </td>
+                                <td data-label="Anonym">@Ui.Icon("minus")<span class="mat-sr-only">nie</span></td>
+                                <td data-label="Standard" class="mat-hide-sm">@(row.IsDefault ? Ui.Pill("Standard", "plain") : Ui.Pill("geändert", "warn"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </mb-card>
+    }
+
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+        <span class="mat-btn-row__spacer"></span>
+        <button type="submit" asp-page-handler="Reset" class="mat-btn mat-btn--danger" formnovalidate data-confirm="Alle Änderungen verwerfen und den Standard der Module wiederherstellen?" data-confirm-ok="Zurücksetzen">@Ui.Icon("undo")<span>Auf Standard zurücksetzen</span></button>
+    </div>
+</form>

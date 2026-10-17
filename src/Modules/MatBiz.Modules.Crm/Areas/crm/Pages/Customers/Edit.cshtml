@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Modules.Crm.Pages.Customers.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+
+    <mb-card title="Kunde" icon="users">
+        <div class="mat-form__grid">
+            <mb-radios for="Input.Kind" label="Art" items="Model.Kinds" />
+            <mb-select for="Input.Status" label="Status" items="Model.Statuses" />
+            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" hint="Firmenname oder Vor- und Nachname." />
+            <mb-input for="Input.VatId" label="USt-IdNr." show-if="Input.Kind" show-value="Company" hint="Nur für Firmen, z. B. DE123456789." />
+            <mb-select for="Input.OwnerUserId" label="Betreut von" items="Model.Owners" empty="(niemand)" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Kontakt" icon="mail">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Email" label="E-Mail" type="email" inputmode="email" autocomplete="off" />
+            <mb-input for="Input.Phone" label="Telefon" type="tel" inputmode="tel" autocomplete="off" />
+            <mb-input for="Input.Website" label="Webseite" type="text" inputmode="url" placeholder="www.example.de" full="true" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Anschrift" icon="map-pin">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Street" label="Straße und Hausnummer" full="true" autocomplete="off" />
+            <mb-input for="Input.PostalCode" label="PLZ" inputmode="numeric" autocomplete="off" />
+            <mb-input for="Input.City" label="Ort" autocomplete="off" />
+            <mb-input for="Input.Country" label="Land" maxlength="2" hint="Ländercode, z. B. DE." />
+        </div>
+    </mb-card>
+
+    <mb-card title="Weiteres" icon="tag">
+        <div class="mat-form__grid">
+            @if (Model.UsesCreditLimit)
+            {
+                <mb-input for="Input.CreditLimit" label="Kreditlimit (EUR)" type="number" min="0" step="0.01" />
+            }
+            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt, z. B. Großkunde, Messe 2026." full="true" />
+            <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="4" full="true" hint="Intern; erscheint nie in einer Freigabe." />
+        </div>
+    </mb-card>
+
+    @if (Model.Customer is not null)
+    {
+        <mb-buttons back-href="@($"/crm/Customers/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/crm/Customers/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diesen Kunden mit allen Ansprechpartnern und dem Verlauf löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="/crm/Customers" />
+    }
+</form>

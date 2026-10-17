@@ -1,0 +1,106 @@
+@page
+@model MatBiz.Web.Pages.Admin.Plugins.DetailsModel
+@{
+    var p = Model.Plugin;
+    var m = Model.Manifest;
+    var isRemote = p.Kind == PluginKind.Remote;
+}
+
+@if (Model.Secrets is { } secrets)
+{
+    <mb-card title="Zugangsdaten für das Plugin" icon="key">
+        <div class="mat-alert mat-alert--warning" role="alert">@Ui.Icon("alert")<div class="mat-alert__body">Trage beides jetzt im Dienst des Plugins ein. Die Werte werden nur dieses eine Mal angezeigt.</div></div>
+        <dl class="mat-kv">
+            <dt>API-Schlüssel</dt><dd><span class="mb-secret" id="plugin-key">@secrets.ApiKey</span></dd>
+            <dt>Webhook-Geheimnis</dt><dd><span class="mb-secret" id="plugin-secret">@secrets.WebhookSecret</span></dd>
+        </dl>
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="button" class="mat-btn mat-btn--secondary" data-copy="#plugin-key">@Ui.Icon("copy")<span>Schlüssel kopieren</span></button>
+            <button type="button" class="mat-btn mat-btn--secondary" data-copy="#plugin-secret">@Ui.Icon("copy")<span>Geheimnis kopieren</span></button>
+        </div>
+    </mb-card>
+}
+
+@if (p.LastError is not null || Model.LoadError is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert">@Ui.Icon("x-circle")<div class="mat-alert__body"><strong class="mat-alert__title">Problem</strong><p>@(p.LastError ?? Model.LoadError)</p></div></div>
+}
+
+<mb-card title="Übersicht" icon="puzzle">
+    <dl class="mat-kv">
+        <dt>Status</dt>
+        <dd>
+            @Ui.Pill(MatBiz.Web.Layout.Labels.Of(p.State), MatBiz.Web.Layout.Labels.Tone(p.State))
+            @if (!isRemote) { @(Model.IsLoaded ? Ui.Pill("geladen", "ok") : Ui.Pill("nicht geladen", "plain")) }
+            @if (p.NeedsRestart) { @Ui.Pill("Neustart nötig", "warn") }
+        </dd>
+        <dt>Art</dt><dd>@MatBiz.Web.Layout.Labels.Of(p.Kind)</dd>
+        <dt>Version</dt><dd class="mat-mono">@p.Version@(p.PreviousVersion is null ? "" : $" (vorher {p.PreviousVersion})")</dd>
+        <dt>Plattform</dt><dd class="mat-mono">@p.PlatformRange</dd>
+        <dt>Beschreibung</dt><dd>@(p.Description ?? "–")</dd>
+        <dt>Installiert</dt><dd>@MatBiz.Web.Pages.Admin.Plugins.DetailsModel.Date(p.InstalledDate)</dd>
+        <dt>Aktiviert</dt><dd>@MatBiz.Web.Pages.Admin.Plugins.DetailsModel.Date(p.EnabledDate)</dd>
+        <dt>Prüfsumme (SHA-256)</dt><dd class="mat-mono">@p.Sha256</dd>
+        @if (isRemote)
+        {
+            <dt>Adresse</dt><dd class="mat-mono">@p.BaseUrl</dd>
+            <dt>Webhook</dt><dd class="mat-mono">@(m.Events.Count == 0 ? "–" : p.BaseUrl + m.WebhookPath)</dd>
+            <dt>Ereignisse</dt><dd>@(m.Events.Count == 0 ? "keine" : string.Join(", ", m.Events))</dd>
+            <dt>Seiten</dt><dd>@(m.Ui.Count == 0 ? "keine" : string.Join(", ", m.Ui.Select(u => u.Title)))</dd>
+        }
+        else
+        {
+            <dt>Assembly</dt><dd class="mat-mono">@m.EntryAssembly</dd>
+            <dt>Datenbank</dt><dd class="mat-mono">@(Model.Schemas.Count == 0 ? "–" : string.Join(", ", Model.Schemas))</dd>
+        }
+    </dl>
+</mb-card>
+
+@if (p.State != PluginState.Enabled)
+{
+    <form class="mat-form" method="post" asp-page-handler="Enable" novalidate>
+        <input type="hidden" name="Id" value="@p.PluginId" />
+        <mb-card title="Rechte prüfen und aktivieren" icon="key">
+            @if (Model.Rights.Count == 0)
+            {
+                <p class="mat-muted">Das Plugin braucht keine Rechte.</p>
+            }
+            else
+            {
+                <mb-checks name="Confirmed" label="Das Plugin braucht diese Rechte" items="Model.Rights" descriptions="Model.RightHints"
+                           hint="@(isRemote ? "Der API-Schlüssel des Plugins bekommt genau diese Rechte, im aktuellen Mandanten." : "Code im Prozess kann technisch mehr: aktiviere nur Plugins, deren Herkunft du vertraust. Die statische Prüfung ist bestanden.")" />
+            }
+        </mb-card>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>@(isRemote ? "Mit diesem Mandanten verbinden" : "Aktivieren")</span></button>
+            <a class="mat-btn mat-btn--secondary" href="/Admin/Plugins">@Ui.Icon("back")<span>Zurück</span></a>
+        </div>
+    </form>
+}
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@p.PluginId" />
+    <mb-card title="Lebenszyklus" icon="refresh">
+        <p class="mat-muted">Ein Update installierst du, indem du auf der Seite Plugins eine höhere Version hochlädst. Die vorige Version bleibt für ein Zurücksetzen erhalten.</p>
+        @if (p.State != PluginState.Enabled)
+        {
+            <mb-switch name="DropData" label="Beim Entfernen auch die Daten des Plugins löschen (Schema in der Datenbank)" />
+        }
+    </mb-card>
+    <div class="mat-btn-row">
+        @if (p.State == PluginState.Enabled)
+        {
+            <button type="submit" asp-page-handler="Disable" class="mat-btn mat-btn--secondary" data-confirm="@p.Name deaktivieren?" data-confirm-ok="Deaktivieren">@Ui.Icon("pause")<span>Deaktivieren</span></button>
+        }
+        @if (p.PreviousVersion is not null)
+        {
+            <button type="submit" asp-page-handler="Rollback" class="mat-btn mat-btn--secondary" data-confirm="Auf Version @p.PreviousVersion zurücksetzen?" data-confirm-ok="Zurücksetzen">@Ui.Icon("undo")<span>Auf @p.PreviousVersion zurücksetzen</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary" href="/Admin/Plugins">@Ui.Icon("back")<span>Zurück</span></a>
+        @if (p.State != PluginState.Enabled)
+        {
+            <span class="mat-btn-row__spacer"></span>
+            <button type="submit" asp-page-handler="Uninstall" class="mat-btn mat-btn--danger" data-confirm="@p.Name entfernen? Die Dateien werden gelöscht; mit dem Schalter oben auch seine Daten." data-confirm-ok="Entfernen">@Ui.Icon("trash")<span>Entfernen</span></button>
+        }
+    </div>
+</form>

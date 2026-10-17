@@ -1,0 +1,76 @@
+@page
+@using MatBiz.Sdk.Contracts
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model MatBiz.Web.Pages.Admin.Modules.SettingsModel
+@{
+    ViewData["Width"] = "narrow";
+    const string P = MatBiz.Web.Pages.Admin.Modules.SettingsModel.FieldPrefix;
+    const string C = MatBiz.Web.Pages.Admin.Modules.SettingsModel.ClearPrefix;
+
+    string? GlobalHint(SettingDefinition d, string? hint)
+    {
+        if (!Model.IsTenantLevel)
+        {
+            return hint;
+        }
+
+        var global = Model.GlobalValues.GetValueOrDefault(d.Key);
+        var shown = d.Type switch
+        {
+            SettingType.Bool => global == "true" ? "Ja" : "Nein",
+            SettingType.Secret => global is null ? "nicht gesetzt" : "gesetzt",
+            _ => string.IsNullOrEmpty(global) ? "leer" : global,
+        };
+        return (hint is null ? "" : hint + " ") + $"Global: {shown}.";
+    }
+}
+
+@if (Model.HasTenantSettings)
+{
+    <partial name="_LinkTabs" model="Model.Tabs" />
+}
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Level" value="@Model.Level" />
+    <mb-summary />
+    @foreach (var group in Model.Definitions.GroupBy(d => d.Group ?? "Allgemein"))
+    {
+        <mb-card title="@group.Key" icon="sliders">
+            @foreach (var d in group)
+            {
+                var name = P + d.Key;
+                var value = Model.Values.GetValueOrDefault(d.Key);
+                var showIf = d.ShowIf is null ? null : P + d.ShowIf;
+                var hint = GlobalHint(d, d.Hint);
+                switch (d.Type)
+                {
+                    case SettingType.Bool when Model.IsTenantLevel:
+                        <mb-select name="@name" label="@d.Label" value="@value" empty="(globaler Wert)" items="@(new List<SelectListItem> { new("Ja", "true"), new("Nein", "false") })" hint="@hint" show-if="@showIf" show-value="@d.ShowValue" />
+                        break;
+                    case SettingType.Bool:
+                        <mb-switch name="@name" label="@d.Label" value="@(value ?? "false")" hint="@hint" show-if="@showIf" show-value="@d.ShowValue" />
+                        break;
+                    case SettingType.Select:
+                        <mb-select name="@name" label="@d.Label" value="@value" empty="@(Model.IsTenantLevel ? "(globaler Wert)" : null)" items="@d.Options.Select(o => new SelectListItem(o.Label, o.Value)).ToList()" hint="@hint" required="@(d.Required && !Model.IsTenantLevel)" show-if="@showIf" show-value="@d.ShowValue" />
+                        break;
+                    case SettingType.Textarea:
+                        <mb-textarea name="@name" label="@d.Label" value="@value" rows="4" hint="@hint" show-if="@showIf" show-value="@d.ShowValue" />
+                        break;
+                    case SettingType.Secret:
+                        <mb-input name="@name" label="@d.Label" type="password" autocomplete="new-password" hint="@(value is null ? "Nicht gesetzt." : "Gesetzt. Leer lassen, um den Wert zu behalten.")" show-if="@showIf" show-value="@d.ShowValue" />
+                        @if (value is not null)
+                        {
+                            <mb-switch name="@(C + d.Key)" label="@($"{d.Label} entfernen")" />
+                        }
+                        break;
+                    default:
+                        var type = d.Type switch { SettingType.Number => "number", SettingType.Url => "url", SettingType.Email => "email", _ => "text" };
+                        <mb-input name="@name" label="@d.Label" type="@type" value="@value" hint="@hint" required="@(d.Required && !Model.IsTenantLevel)" show-if="@showIf" show-value="@d.ShowValue" />
+                        break;
+                }
+            }
+        </mb-card>
+    }
+    <mb-buttons back-href="/Admin/Modules" />
+</form>

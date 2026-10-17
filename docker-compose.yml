@@ -1,0 +1,48 @@
+# MatBiz - release stack: the published image and a PostgreSQL.
+#   docker compose up -d
+# Web: http://localhost:2501 (the first visit creates the first tenant and the administrator)
+name: matbiz
+
+services:
+  matbiz:
+    image: ghcr.io/real-ttx/matbiz:latest
+    restart: unless-stopped        # also brings MatBiz back after "restart" for plugins in the administration
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "2501:2501"                # web interface (HTTP: put a reverse proxy with TLS in front)
+    environment:
+      MATBIZ__Database__Host: postgres
+      MATBIZ__Database__Password: ${MATBIZ_DB_PASSWORD:-matbiz}
+      TZ: ${TZ:-Europe/Berlin}
+      # MATBIZ__Server__PublicUrl: https://erp.example.de     # for share links
+      # Mat platform (optional, MatDesign docs/PLATFORM.md):
+      # MAT_API_KEY: ""                                       # the key of /api/state, /api/configure, /api/actions (Mattiverse sets it)
+      # MATIDENTITY_AUTHORITY: https://id.example.com         # sign-in through MatIdentity
+      # MATIDENTITY_CLIENT_ID: matbiz
+      # MATIDENTITY_CLIENT_SECRET: ""
+      # MATIDENTITY_INTERNAL_URL: http://matidentity:2300
+      # OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317   # traces and metrics
+    volumes:
+      - matbiz-data:/data
+      # Backups to a NAS go over SMB from the app (Administration > Backup > Ziele); a mounted folder works as well:
+      # - /mnt/nas/matbiz-backups:/backups
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${MATBIZ_DB_PASSWORD:-matbiz}
+      POSTGRES_DB: matbiz
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d matbiz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - matbiz-db:/var/lib/postgresql/data
+
+volumes:
+  matbiz-data:
+  matbiz-db:

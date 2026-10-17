@@ -75,8 +75,24 @@ public sealed class PlatformEventPublisher(IDbContextFactory<PlatformDbContext> 
 }
 
 /// <summary>The names of users for display, cached for a minute (a list with a hundred rows asks once).</summary>
-public sealed class UserDirectory(IDbContextFactory<PlatformDbContext> factory, IMemoryCache cache) : IUserDirectory
+public sealed class UserDirectory(IDbContextFactory<PlatformDbContext> factory, IMemoryCache cache, IPlatformContext platform) : IUserDirectory
 {
+    public async Task<IReadOnlyList<(long Id, string Name)>> MembersAsync(CancellationToken ct = default)
+    {
+        if (platform.TenantId is not { } tenant)
+        {
+            return [];
+        }
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var rows = await db.User.AsNoTracking()
+            .Where(u => u.IsActive && (u.Role == MatBiz.Sdk.Security.PlatformRole.Admin || u.Memberships.Any(m => m.TenantId == tenant)))
+            .OrderBy(u => u.DisplayName)
+            .Select(u => new { u.Id, u.DisplayName })
+            .ToListAsync(ct);
+        return [.. rows.Select(r => (r.Id, r.DisplayName))];
+    }
+
     public async Task<IReadOnlyDictionary<long, string>> NamesAsync(IEnumerable<long> userIds, CancellationToken ct = default)
     {
         var all = await cache.GetOrCreateAsync("user-names", async entry =>

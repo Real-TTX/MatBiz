@@ -1,0 +1,90 @@
+@page
+@model MatBiz.Web.Pages.Admin.Modules.IndexModel
+
+@if (Model.Failures.Count > 0)
+{
+    <div class="mat-alert mat-alert--danger" role="alert">
+        @Ui.Icon("x-circle")
+        <div class="mat-alert__body">
+            <strong class="mat-alert__title">Nicht geladen</strong>
+            <ul class="mat-alert__list">
+                @foreach (var f in Model.Failures)
+                {
+                    <li><span class="mat-mono">@f.Id</span>@(f.PluginId is null ? "" : $" (Plugin {f.PluginId})"): @f.Message</li>
+                }
+            </ul>
+        </div>
+    </div>
+}
+
+<div class="mat-list">
+    <div class="mat-table-wrap">
+        <table class="mat-table" id="module-table">
+            <caption class="mat-sr-only">Module</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Modul</th>
+                    <th scope="col" class="mat-hide-sm">Version</th>
+                    <th scope="col" class="mat-hide-sm">Herkunft</th>
+                    <th scope="col" class="mat-hide-sm">Rechte · Ereignisse</th>
+                    <th scope="col">Im Mandanten</th>
+                    <th scope="col"><span class="mat-sr-only">Aktionen</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    var m = row.Module;
+                    <tr>
+                        <td data-label="Modul">
+                            <div class="mat-table__name mb-name">
+                                <span>@Ui.Icon(Icons.Safe(m.Module.Icon, "layers")) <strong>@m.Module.Name</strong> <span class="mat-mono mat-muted">@m.Id</span></span>
+                                <small class="mat-muted">@m.Module.Description</small>
+                                @if (m.Module.DependsOn.Count > 0)
+                                {
+                                    <small class="mat-muted">Braucht: @string.Join(", ", m.Module.DependsOn)</small>
+                                }
+                            </div>
+                        </td>
+                        <td data-label="Version" class="mat-hide-sm mat-mono">@m.Module.Version</td>
+                        <td data-label="Herkunft" class="mat-hide-sm">@(m.IsCore ? Ui.Pill("Kern", "accent") : m.IsPlugin ? Ui.Pill("Plugin", "info") : Ui.Pill("Eingebaut", "plain"))</td>
+                        <td data-label="Rechte · Ereignisse" class="mat-hide-sm">@m.Description.Permissions.Count · @m.Description.Events.Count</td>
+                        <td data-label="Im Mandanten">
+                            @if (m.IsCore)
+                            {
+                                @Ui.Pill("immer an", "ok")
+                            }
+                            else
+                            {
+                                <form method="post" asp-page-handler="Toggle" asp-route-id="@m.Id" class="mat-row">
+                                    @(row.Enabled ? Ui.Pill("an", "ok") : Ui.Pill("aus", "plain"))
+                                    <input type="hidden" name="enabled" value="@(row.Enabled ? "false" : "true")" />
+                                    @if (row.Enabled)
+                                    {
+                                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-confirm="@m.Module.Name im Mandanten @Model.TenantName ausschalten? Menü, Seiten und API verschwinden; die Daten bleiben." data-confirm-ok="Ausschalten">@Ui.Icon("pause")<span>Ausschalten</span></button>
+                                    }
+                                    else
+                                    {
+                                        <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm">@Ui.Icon("play")<span>Einschalten</span></button>
+                                    }
+                                </form>
+                            }
+                        </td>
+                        <td class="mat-table__cell-actions">
+                            <div class="mat-table__actions">
+                                @if (row.HasSettings)
+                                {
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Admin/Modules/Settings?id=@m.Id" aria-label="Einstellungen von @m.Module.Name" data-tip="Einstellungen">@Ui.Icon("settings")</a>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--secondary" href="/Admin/Plugins">@Ui.Icon("puzzle")<span>Plugins verwalten</span></a>
+        <a class="mat-btn mat-btn--ghost" href="/Admin/Events">@Ui.Icon("activity")<span>Ereigniskatalog</span></a>
+    </div>
+</div>

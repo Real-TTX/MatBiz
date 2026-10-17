@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Modules.Crm.Pages.Contacts.EditModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    <mb-card title="Ansprechpartner" icon="user">
+        <div class="mat-form__grid">
+            <mb-picker for="Input.CustomerId" label="Kunde" items="Model.Customers" placeholder="Kunden wählen" full="true" required="true" />
+            <mb-input for="Input.FirstName" label="Vorname" autocomplete="off" />
+            <mb-input for="Input.LastName" label="Nachname" autocomplete="off" />
+            <mb-input for="Input.Position" label="Funktion" hint="z. B. Einkauf, Geschäftsführung." full="true" />
+            <mb-input for="Input.Email" label="E-Mail" type="email" inputmode="email" autocomplete="off" />
+            <mb-input for="Input.Phone" label="Telefon" type="tel" inputmode="tel" autocomplete="off" />
+            <mb-switch for="Input.IsPrimary" label="Hauptkontakt des Kunden" full="true" />
+        </div>
+    </mb-card>
+    @if (Model.Id is not null)
+    {
+        <mb-buttons back-href="@Model.Back" delete-url="@($"/crm/Contacts/Edit?id={Model.Id}&handler=Delete")" delete-confirm="Diesen Ansprechpartner löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="@Model.Back" />
+    }
+</form>

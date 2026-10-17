@@ -1,0 +1,80 @@
+@page "/s/{token:guid}"
+@model MatBiz.Web.Pages.Share.IndexModel
+@{
+    Layout = "_Bare";
+}
+
+<div class="mat-stack">
+    <header class="mat-row">
+        @Ui.Logo()
+        <div><strong>MatBiz</strong> <span class="mat-muted">· Freigabe</span></div>
+    </header>
+
+    @if (Model.State == ShareState.Unknown)
+    {
+        <div class="mat-empty" id="share-unknown"><span class="mat-empty__icon">@Ui.Icon("lock")</span><div class="mat-empty__title">Diesen Link gibt es nicht</div><p>Prüfe, ob die Adresse vollständig ist.</p></div>
+    }
+    else if (Model.State != ShareState.Active)
+    {
+        <div class="mat-empty" id="share-gone"><span class="mat-empty__icon">@Ui.Icon("lock")</span><div class="mat-empty__title">@(Model.State == ShareState.Revoked ? "Dieser Link ist widerrufen" : "Dieser Link ist abgelaufen")</div><p>Bitte frage die Person, die ihn dir gegeben hat, nach einem neuen.</p></div>
+    }
+    else if (Model.NeedsPassword)
+    {
+        <div class="mat-auth__card">
+            <h1>Passwort</h1>
+            <p class="mat-muted">Für diese Freigabe brauchst du ein Passwort.</p>
+            <form class="mat-form" method="post" asp-page-handler="Password" asp-route-token="@Model.Token" novalidate>
+                <div class="mat-field @(ViewData.ModelState.ContainsKey("Password") ? "is-invalid" : "")">
+                    <label class="mat-label" for="share-password">Passwort</label>
+                    <input class="mat-input" type="password" id="share-password" name="Password" autocomplete="off" autofocus disabled="@Model.Locked" />
+                    <span class="mat-error" aria-live="polite">@(ViewData.ModelState["Password"]?.Errors.FirstOrDefault()?.ErrorMessage)</span>
+                </div>
+                <div class="mat-btn-row mat-btn-row--plain"><button type="submit" class="mat-btn mat-btn--primary mat-btn--block" disabled="@Model.Locked">@Ui.Icon("lock")<span>Öffnen</span></button></div>
+            </form>
+        </div>
+    }
+    else if (Model.Resource is { } r)
+    {
+        <div class="mat-page__head">
+            <div class="mat-page__title">
+                <h1>@r.Title</h1>
+                <p class="mat-page__sub">@r.Subtitle · nur lesen · @Model.RemainingText</p>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Link.Message))
+        {
+            <div class="mat-alert mat-alert--info" role="note">@Ui.Icon("info")<div class="mat-alert__body mb-prewrap">@Model.Link.Message</div></div>
+        }
+
+        @foreach (var part in r.Sections)
+        {
+            <mb-card title="@part.Title" icon="@Icons.Safe(r.Icon, "file")">
+                @if (part.Pairs.Count > 0)
+                {
+                    @Ui.KeyValues(part.Pairs)
+                }
+                @if (part.Columns.Count > 0)
+                {
+                    <div class="mat-table-wrap">
+                        <table class="mat-table">
+                            <caption class="mat-sr-only">@part.Title</caption>
+                            <thead><tr>@foreach (var c in part.Columns) { <th scope="col">@c</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var row in part.Rows)
+                                {
+                                    <tr>
+                                        @for (var i = 0; i < part.Columns.Count; i++)
+                                        {
+                                            <td data-label="@part.Columns[i]">@Ui.TextOrNone(i < row.Count ? row[i] : null)</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </mb-card>
+        }
+    }
+</div>

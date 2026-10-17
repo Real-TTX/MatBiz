@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Pages.Admin.SharesModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+</div>
+
+@if (Model.Active.Count > 0)
+{
+    <mb-card title="Aktive Links dieser Seite" icon="link">
+        <ul class="mat-itemlist mat-itemlist--compact">
+            @foreach (var link in Model.Active)
+            {
+                <li class="mat-item">
+                    <div class="mat-item__main"><span class="mat-item__body"><span class="mat-item__title">@link.Title</span><span class="mat-item__text mat-mono">@Model.LinkOf(link)</span></span></div>
+                    <div class="mat-item__aside">
+                        <form method="post" asp-page-handler="Revoke" asp-route-id="@link.Id">
+                            <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" data-confirm="Den Link „@link.Title“ widerrufen? Wer ihn hat, sieht danach nichts mehr." data-confirm-ok="Widerrufen">@Ui.Icon("trash")<span>Widerrufen</span></button>
+                        </form>
+                    </div>
+                </li>
+            }
+        </ul>
+    </mb-card>
+}

@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Pages.Admin.SecurityModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-form" method="post" novalidate>
+    <mb-summary />
+    <mb-card title="Server" icon="server">
+        <mb-input for="Input.PublicUrl" label="Öffentliche Adresse" type="url" placeholder="https://erp.example.de" hint="Für Freigabelinks und Integrations-Plugins. Leer: aus der Anfrage." />
+        <mb-input for="Input.TimeZone" label="Zeitzone" hint="Für Datumsangaben und Backup-Zeitpläne, z. B. Europe/Berlin." />
+        <mb-switch for="Input.ForceSecureCookie" label="Cookie nur über HTTPS (hinter einem Reverse Proxy mit TLS)" />
+    </mb-card>
+    <mb-card title="Anmeldung" icon="shield">
+        <mb-input for="Input.SessionDays" label="Sitzungsdauer (Tage)" type="number" min="1" max="365" hint="So lange bleibt ein Gerät angemeldet, auch über Neustarts hinweg." />
+        <mb-switch for="Input.RequireTotpForAll" label="Zweiter Faktor (Authenticator-App) für alle Pflicht" />
+        <mb-switch for="Input.RequireTotpForAdmins" label="Zweiter Faktor für Administratoren Pflicht" show-if="Input.RequireTotpForAll" show-value="false" />
+    </mb-card>
+    <mb-card title="Daten" icon="database">
+        <mb-input for="Input.ShareLinkDays" label="Freigabelinks gelten standardmäßig (Tage)" type="number" min="1" max="365" />
+        <mb-input for="Input.AuditRetentionDays" label="Audit-Log aufbewahren (Tage)" type="number" min="0" max="3650" hint="0: für immer." />
+    </mb-card>
+    <mb-card title="Plugins" icon="puzzle">
+        <mb-switch for="Input.AllowAssemblyPlugins" label="Assembly-Plugins erlauben (Code im Prozess, nach Prüfung)" hint="Aus: nur Integrations-Plugins, die außerhalb laufen und nur über die API zugreifen. Bereits aktive Assembly-Plugins werden beim nächsten Start nicht mehr geladen." />
+    </mb-card>
+    <mb-buttons back-href="/Admin/System" />
+</form>

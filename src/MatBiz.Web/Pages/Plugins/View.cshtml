@@ -1,0 +1,8 @@
+@page
+@model MatBiz.Web.Pages.Plugins.ViewModel
+
+<div class="mat-alert mat-alert--info" role="note">
+    @Ui.Icon("puzzle")
+    <div class="mat-alert__body">Diese Seite gehört zum Plugin <strong>@Model.PluginName</strong> und läuft abgeschottet in einem eigenen Rahmen.</div>
+</div>
+<iframe class="mb-frame" src="@Model.Url" title="@Model.PageTitle" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer" loading="lazy"></iframe>

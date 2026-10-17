@@ -1,0 +1,165 @@
+name: build
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # The integration and contract tests run against a real PostgreSQL and, for the NAS targets of the backup, a Samba server
+    # (SMB on port 445, which is where SMBLibrary connects).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: matbiz
+          POSTGRES_DB: matbiz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      samba:
+        image: servercontainers/samba@sha256:de2f1c141e497ea287ba099788cb4526859f0b0336214a7e7dcf89d1f90525b7
+        env:
+          ACCOUNT_backup: backup-secret
+          UID_backup: '1000'
+          SAMBA_VOLUME_CONFIG_backups: '[backups]; path=/shares/backups; valid users = backup; guest ok = no; read only = no; browseable = yes; force user = root; force group = root'
+        ports:
+          - 445:445
+        volumes:
+          - /tmp/matbiz-samba:/shares/backups
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # main -> release (<major>.<minor>.<run number>-<date>), dev -> nightly (nightly-<run number>-<date>), everything else -> local.
+      - name: Determine version metadata
+        id: ver
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main) channel=release ;;
+            dev)  channel=nightly ;;
+            *)    channel=local ;;
+          esac
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then channel=local; fi
+          {
+            echo "channel=$channel"
+            echo "date=$(date -u +%Y%m%d)"
+            echo "build=${GITHUB_RUN_NUMBER}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore
+        run: dotnet restore MatBiz.slnx
+
+      - name: Build
+        run: >
+          dotnet build MatBiz.slnx -c Release --no-restore
+          -p:Channel=${{ steps.ver.outputs.channel }}
+          -p:BuildNumber=${{ steps.ver.outputs.build }}
+          -p:BuildDate=${{ steps.ver.outputs.date }}
+
+      # Unit tests, integration tests (the real app against PostgreSQL), the contract tests (OpenAPI and event catalogue against tests/contracts:
+      # a removed or renamed endpoint, field or event breaks the build) and the plugin life cycle with the sample plugin.
+      - name: Test
+        env:
+          MATBIZ_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=matbiz
+          MATBIZ_TEST_SMB: localhost;share=backups;user=backup;password=backup-secret
+        run: dotnet test MatBiz.slnx -c Release --no-build --verbosity normal --logger GitHubActions
+
+      # The sample plugin as an installable package (an artifact of the run, for trying the plugin life cycle).
+      - name: Package the sample plugin
+        shell: bash
+        run: |
+          out=plugins/MatBiz.Plugins.Sample/bin/Release/net10.0
+          cp plugins/MatBiz.Plugins.Sample/plugin.json "$out/"
+          (cd "$out" && zip -q "$RUNNER_TEMP/sample-hello.zip" plugin.json MatBiz.Plugins.Sample.dll)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-plugin
+          path: ${{ runner.temp }}/sample-hello.zip
+
+      - name: Resolve version string
+        id: appver
+        shell: bash
+        run: |
+          v=$(dotnet msbuild src/MatBiz.Web/MatBiz.Web.csproj -getProperty:InformationalVersion \
+                -p:Channel=${{ steps.ver.outputs.channel }} \
+                -p:BuildNumber=${{ steps.ver.outputs.build }} \
+                -p:BuildDate=${{ steps.ver.outputs.date }})
+          v=$(echo "$v" | tr -d '[:space:]')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $v"
+          echo "### MatBiz $v" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up QEMU (arm64)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Lowercase image name
+        id: img
+        shell: bash
+        run: echo "name=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # release: <version>, latest, release   |   nightly: <version>, nightly   |   pull requests: build only.
+      - name: Image tags
+        id: tags
+        shell: bash
+        run: |
+          image="${{ steps.img.outputs.name }}"
+          version="${{ steps.appver.outputs.version }}"
+          case "${{ steps.ver.outputs.channel }}" in
+            release) tags="$image:$version"$'\n'"$image:latest"$'\n'"$image:release" ;;
+            nightly) tags="$image:$version"$'\n'"$image:nightly" ;;
+            *)       tags="$image:$version" ;;
+          esac
+          {
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          build-args: |
+            Channel=${{ steps.ver.outputs.channel }}
+            BuildNumber=${{ steps.ver.outputs.build }}
+            BuildDate=${{ steps.ver.outputs.date }}
+          tags: ${{ steps.tags.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

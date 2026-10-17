@@ -1,0 +1,96 @@
+@page
+@model MatBiz.Web.Pages.Admin.Plugins.IndexModel
+
+@if (Model.RestartPending)
+{
+    <form method="post" asp-page-handler="Restart">
+        <div class="mat-alert mat-alert--warning" role="status">
+            @Ui.Icon("refresh")
+            <div class="mat-alert__body">
+                <strong class="mat-alert__title">Neustart nötig</strong>
+                <p>Assembly-Plugins werden beim Start geladen. Ein Neustart dauert wenige Sekunden; angemeldete Personen bleiben angemeldet.</p>
+            </div>
+            <div class="mat-alert__actions">
+                <button type="submit" class="mat-btn mat-btn--primary" data-confirm="MatBiz jetzt neu starten? Die Seite ist einige Sekunden nicht erreichbar." data-confirm-ok="Neu starten">@Ui.Icon("refresh")<span>Jetzt neu starten</span></button>
+            </div>
+        </div>
+    </form>
+}
+
+<div class="mat-list">
+    @if (Model.Plugins.Count == 0)
+    {
+        <div class="mat-empty" id="plugins-empty">
+            <span class="mat-empty__icon">@Ui.Icon("puzzle")</span>
+            <div class="mat-empty__title">Noch keine Plugins</div>
+            <p>Lade unten ein Paket hoch. Ein Beispiel liegt im Repository unter plugins/.</p>
+        </div>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="plugin-table">
+                <caption class="mat-sr-only">Plugins</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Plugin</th>
+                        <th scope="col" class="mat-hide-sm">Version</th>
+                        <th scope="col" class="mat-hide-sm">Art</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="mat-sr-only">Aktionen</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Plugins)
+                    {
+                        <tr>
+                            <td data-label="Plugin">@Ui.NameWithSub(p.Name, $"/Admin/Plugins/Details?id={p.PluginId}", p.PluginId + (p.Author is null ? "" : " · " + p.Author))</td>
+                            <td data-label="Version" class="mat-hide-sm mat-mono">@p.Version</td>
+                            <td data-label="Art" class="mat-hide-sm">@MatBiz.Web.Layout.Labels.Of(p.Kind)</td>
+                            <td data-label="Status">
+                                @Ui.Pill(MatBiz.Web.Layout.Labels.Of(p.State), MatBiz.Web.Layout.Labels.Tone(p.State))
+                                @if (p.NeedsRestart) { @Ui.Pill("Neustart nötig", "warn") }
+                            </td>
+                            <td class="mat-table__cell-actions">
+                                <div class="mat-table__actions">
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Admin/Plugins/Details?id=@p.PluginId" aria-label="@p.Name öffnen" data-tip="Öffnen">@Ui.Icon("edit")</a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<form class="mat-form" method="post" asp-page-handler="Upload" enctype="multipart/form-data" novalidate>
+    <mb-card title="Plugin installieren oder aktualisieren" icon="upload" sub="@($"Plattform-API {Model.ApiVersion}")">
+        @if (Model.UploadErrors.Count > 0)
+        {
+            <div class="mat-alert mat-alert--danger" role="alert">
+                @Ui.Icon("x-circle")
+                <div class="mat-alert__body">
+                    <strong>Das Paket wurde nicht installiert.</strong>
+                    <ul class="mat-alert__list">
+                        @foreach (var e in Model.UploadErrors)
+                        {
+                            <li>@e</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        }
+        <div class="mat-field">
+            <label class="mat-label" for="plugin-package">Paket</label>
+            <div class="mat-upload" data-upload data-max-files="1" data-max-size="50MB">
+                <input class="mat-upload__input" type="file" id="plugin-package" name="package" accept=".zip,.json" required />
+            </div>
+            <span class="mat-hint">Ein ZIP mit plugin.json im Wurzelverzeichnis (Assembly-Plugin) oder nur die plugin.json eines Integrations-Plugins. Eine höhere Version desselben Plugins ist ein Update.</span>
+        </div>
+    </mb-card>
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("upload")<span>Prüfen und installieren</span></button>
+        <a class="mat-btn mat-btn--secondary" href="/Admin/Modules">@Ui.Icon("back")<span>Zu den Modulen</span></a>
+    </div>
+</form>

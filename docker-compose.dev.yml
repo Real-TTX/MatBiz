@@ -1,0 +1,78 @@
+# MatBiz - development stack: builds the image from the source in this folder.
+#   ./scripts/redeploy.ps1            (rebuilds the container and redeploys the stack)
+#   docker compose -f docker-compose.dev.yml up -d --build
+#
+# Web:      http://localhost:2501
+# pgAdmin:  http://localhost:2502   (admin@matbiz.example.com / matbiz; server "postgres", user postgres, password matbiz)
+# Postgres: localhost:12501         (for tests and tools)
+name: matbiz-dev
+
+services:
+  matbiz:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        Channel: ${MATBIZ_CHANNEL:-local}
+        BuildNumber: ${MATBIZ_BUILD_NUMBER:-0}
+        BuildDate: ${MATBIZ_BUILD_DATE:-}
+    image: matbiz:dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "2501:2501"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      MATBIZ__Database__Host: postgres
+      MATBIZ__Database__Password: matbiz
+      TZ: Europe/Berlin
+    volumes:
+      - matbiz-data:/data
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: matbiz
+      POSTGRES_DB: matbiz
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d matbiz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      # Only for local tests and tools.
+      - "12501:5432"
+    volumes:
+      - matbiz-db:/var/lib/postgresql/data
+
+  # Database UI of the development stack.
+  pgadmin:
+    image: dpage/pgadmin4
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@matbiz.example.com
+      PGADMIN_DEFAULT_PASSWORD: matbiz
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "2502:80"
+    depends_on:
+      - postgres
+    volumes:
+      - matbiz-pgadmin:/var/lib/pgadmin
+
+# An explicit subnet: on a PC with many stacks Docker runs out of its default address pools ("all predefined address pools
+# have been fully subnetted"). Override with MATBIZ_DEV_SUBNET if this range collides with something.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${MATBIZ_DEV_SUBNET:-10.253.25.0/24}
+
+volumes:
+  matbiz-data:
+  matbiz-db:
+  matbiz-pgadmin:

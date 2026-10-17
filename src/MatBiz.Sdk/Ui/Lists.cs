@@ -209,3 +209,10 @@ public static class Crumbs
 {
     public static IReadOnlyList<(string Text, string? Url)> Of(params (string Text, string? Url)[] items) => items;
 }
+
+/// <summary>A text as a LIKE pattern that contains it (for <c>EF.Functions.ILike</c> with the default escape character): the wildcards of the text are escaped.</summary>
+public static class SqlLike
+{
+    public static string Contains(string text)
+        => "%" + text.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+}

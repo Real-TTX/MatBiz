@@ -7,7 +7,7 @@ namespace MatBiz.Sdk.Ui;
 public sealed record FilterSpec<T>(string Name, string Label, IReadOnlyList<FilterOption> Options, Func<IQueryable<T>, string, IQueryable<T>> Apply);
 
 /// <summary>What a list page says about its list; <see cref="ListBuilder.RunAsync"/> turns it into the toolbar, the pager and the rows of the page.</summary>
-public sealed class ListSpec<T>
+public sealed record ListSpec<T>
 {
     public required string Id { get; init; }
 

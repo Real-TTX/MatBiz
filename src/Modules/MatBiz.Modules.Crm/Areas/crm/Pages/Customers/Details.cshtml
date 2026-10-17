@@ -1,0 +1,161 @@
+@page
+@model MatBiz.Modules.Crm.Pages.Customers.DetailsModel
+@{
+    var c = Model.Customer;
+    var address = string.Join(", ", new[] { c.Street, string.Join(" ", new[] { c.PostalCode, c.City }.Where(s => !string.IsNullOrWhiteSpace(s))), c.Country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
+
+@section TopbarActions {
+    <div class="mat-topbar__actions">
+        @if (Model.CanShare)
+        {
+            <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.ShareUrl" aria-label="Teilen" data-tip="Teilen">@Ui.Icon("share")</a>
+        }
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/crm/Customers/Edit?id=@c.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        }
+    </div>
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@c.Name</h1>
+        <p class="mat-page__sub">@c.Number · @Labels.Of(c.Kind) · @Ui.Pill(Labels.Of(c.Status), Labels.Tone(c.Status))</p>
+    </div>
+</div>
+
+<mb-tabs id="customer" label="Bereiche des Kunden" selected="@Model.Tab">
+    <mb-tab id="overview" title="Übersicht" icon="file-text">
+        <div class="mat-cols">
+            <div class="mat-col-12 mat-col-lg-6">
+                <mb-card title="Kontakt" icon="mail">
+                    <dl class="mat-kv">
+                        <dt>E-Mail</dt><dd>@if (c.Email is null) { @Ui.None } else { <a href="mailto:@c.Email">@c.Email</a> }</dd>
+                        <dt>Telefon</dt><dd>@if (c.Phone is null) { @Ui.None } else { <a href="tel:@c.Phone">@c.Phone</a> }</dd>
+                        <dt>Webseite</dt><dd>@if (c.Website is null) { @Ui.None } else { <a href="@c.Website" rel="noopener noreferrer" target="_blank">@c.Website</a> }</dd>
+                        <dt>Anschrift</dt><dd>@Ui.TextOrNone(address)</dd>
+                    </dl>
+                </mb-card>
+            </div>
+            <div class="mat-col-12 mat-col-lg-6">
+                <mb-card title="Stammdaten" icon="briefcase">
+                    <dl class="mat-kv">
+                        <dt>Kundennummer</dt><dd class="mat-mono">@c.Number</dd>
+                        @if (c.Kind == CustomerKind.Company)
+                        {
+                            <dt>USt-IdNr.</dt><dd>@Ui.TextOrNone(c.VatId)</dd>
+                        }
+                        @if (Model.UsesCreditLimit)
+                        {
+                            <dt>Kreditlimit</dt><dd>@(c.CreditLimit is { } limit ? Fmt.Money(limit) : "–")</dd>
+                        }
+                        <dt>Betreut von</dt><dd>@Ui.Person(c.OwnerUserId is { } o ? Model.Names.GetValueOrDefault(o) : null)</dd>
+                        <dt>Schlagwörter</dt><dd>@if (c.Tags.Count == 0) { @Ui.None } else { foreach (var t in c.Tags) { <span class="mat-tag">@t</span> } }</dd>
+                        <dt>Angelegt</dt><dd>@Fmt.Moment(c.CreateDate)</dd>
+                        <dt>Geändert</dt><dd>@Fmt.Moment(c.UpdateDate)</dd>
+                    </dl>
+                </mb-card>
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(c.Remarks))
+        {
+            <mb-card title="Bemerkungen" icon="note">
+                <p class="mb-prewrap">@c.Remarks</p>
+            </mb-card>
+        }
+    </mb-tab>
+
+    <mb-tab id="contacts" title="Ansprechpartner" icon="user" count="@c.Contacts.Count">
+        <div class="mat-list">
+            @if (c.Contacts.Count == 0)
+            {
+                <div class="mat-empty" id="contacts-empty">
+                    <span class="mat-empty__icon">@Ui.Icon("user")</span>
+                    <div class="mat-empty__title">Noch keine Ansprechpartner</div>
+                    <p>Wer ist bei @c.Name der richtige Kontakt?</p>
+                </div>
+            }
+            else
+            {
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="contact-table">
+                        <caption class="mat-sr-only">Ansprechpartner</caption>
+                        <thead><tr><th scope="col">Name</th><th scope="col" class="mat-hide-sm">Funktion</th><th scope="col">E-Mail</th><th scope="col" class="mat-hide-sm">Telefon</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var p in c.Contacts)
+                            {
+                                <tr>
+                                    <td data-label="Name">@p.FullName @if (p.IsPrimary) { @Ui.Pill("Hauptkontakt", "accent") }</td>
+                                    <td data-label="Funktion" class="mat-hide-sm">@Ui.TextOrNone(p.Position)</td>
+                                    <td data-label="E-Mail">@if (p.Email is null) { @Ui.None } else { <a href="mailto:@p.Email">@p.Email</a> }</td>
+                                    <td data-label="Telefon" class="mat-hide-sm">@Ui.TextOrNone(p.Phone)</td>
+                                    <td class="mat-table__cell-actions">
+                                        @if (Model.CanWrite)
+                                        {
+                                            <div class="mat-table__actions">
+                                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/crm/Contacts/Edit?id=@p.Id" aria-label="@p.FullName bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+                                                <form method="post" asp-page-handler="DeleteContact" asp-route-id="@c.Id" asp-route-contactId="@p.Id">
+                                                    <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="@p.FullName löschen" data-tip="Löschen" data-confirm="@p.FullName löschen?" data-confirm-ok="Löschen">@Ui.Icon("trash")</button>
+                                                </form>
+                                            </div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (Model.CanWrite)
+            {
+                <div class="mat-actions">
+                    <a class="mat-btn mat-btn--primary" href="/crm/Contacts/Edit?customerId=@c.Id">@Ui.Icon("user-plus")<span>Neuer Ansprechpartner</span></a>
+                </div>
+            }
+        </div>
+    </mb-tab>
+
+    <mb-tab id="history" title="Verlauf" icon="history" count="@Model.Notes.Count">
+        @if (Model.CanWrite)
+        {
+            <form class="mat-form" method="post" asp-page-handler="Note" asp-route-id="@c.Id" novalidate>
+                <mb-card title="Neuer Eintrag" icon="edit">
+                    <div class="mat-form__grid">
+                        <mb-select for="NoteKind" label="Art" items="Model.NoteKinds" />
+                        <mb-textarea for="NoteText" label="Was war?" rows="3" full="true" required="true" />
+                    </div>
+                </mb-card>
+                <div class="mat-btn-row">
+                    <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Eintragen</span></button>
+                </div>
+            </form>
+        }
+
+        @if (Model.Notes.Count == 0)
+        {
+            <div class="mat-empty" id="history-empty">
+                <span class="mat-empty__icon">@Ui.Icon("history")</span>
+                <div class="mat-empty__title">Noch kein Verlauf</div>
+                <p>Anrufe, Termine und Notizen stehen hier, neueste zuerst.</p>
+            </div>
+        }
+        else
+        {
+            <ul class="mat-itemlist">
+                @foreach (var n in Model.Notes)
+                {
+                    <li class="mat-item mat-item--top">
+                        <div class="mat-item__main">
+                            <span class="mat-item__lead">@Ui.Icon(Labels.Icon(n.Kind))</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@Labels.Of(n.Kind) · @Fmt.Moment(n.OccurredDate)@(n.CreateUserId is { } u && Model.Names.TryGetValue(u, out var who) ? " · " + who : "")</span>
+                                <span class="mat-item__text mb-prewrap">@n.Text</span>
+                            </span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </mb-tab>
+</mb-tabs>

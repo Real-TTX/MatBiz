@@ -1,0 +1,34 @@
+@page
+@model MatBiz.Web.Pages.Shares.CreateModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+@if (Model.CreatedLink is { } link)
+{
+    <mb-card title="Der Link ist fertig" icon="share">
+        <p>Jeder, der diesen Link hat, sieht die @Model.Label @(Model.Input.UsePassword ? "nach Eingabe des Passworts" : "ohne Anmeldung") – nur lesend, @Model.Input.Days Tage lang. Widerrufen kannst du ihn unter Administration › Freigaben.</p>
+        <p class="mb-secret" id="share-link">@link</p>
+        <div class="mat-btn-row">
+            <button type="button" class="mat-btn mat-btn--primary" data-copy="#share-link">@Ui.Icon("copy")<span>Link kopieren</span></button>
+            <a class="mat-btn mat-btn--secondary" href="@Model.Back">@Ui.Icon("back")<span>Zurück</span></a>
+        </div>
+    </mb-card>
+}
+else
+{
+    <form class="mat-form" method="post" novalidate>
+        <input type="hidden" asp-for="Type" />
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="ReturnUrl" />
+        <mb-card title="@Model.Label teilen" icon="share">
+            <mb-summary />
+            <mb-input for="Input.Title" label="Titel" />
+            <mb-textarea for="Input.Message" label="Nachricht an die Empfänger" rows="3" hint="Optional, steht oben auf der freigegebenen Seite." />
+            <mb-input for="Input.Days" label="Gültig (Tage)" type="number" min="1" max="365" />
+            <mb-switch for="Input.UsePassword" label="Mit Passwort schützen" />
+            <mb-input for="Input.Password" label="Passwort" type="password" autocomplete="new-password" show-if="Input.UsePassword" show-value="true" hint="Mindestens 6 Zeichen. Teile es auf einem anderen Weg als den Link." />
+        </mb-card>
+        <mb-buttons save-text="Link erstellen" save-icon="share" back-href="@Model.Back" />
+    </form>
+}

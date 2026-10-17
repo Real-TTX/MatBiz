@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Pages.SearchModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-toolbar" role="search" method="get" action="/Search" aria-label="Suche">
+    <div class="mat-input-icon mat-toolbar__search">
+        @Ui.Icon("search")
+        <input class="mat-input" type="search" id="global-search-q" name="q" value="@Model.Q" placeholder="Kunden, Ansprechpartner, …" aria-label="Suchbegriff" autocomplete="off" enterkeyhint="search" data-shortcut="/" autofocus />
+    </div>
+    <span class="mat-toolbar__spacer"></span>
+    <div class="mat-toolbar__end">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("search")<span>Suchen</span></button>
+    </div>
+</form>
+
+@if (string.IsNullOrEmpty(Model.Q) || Model.Q.Length < 2)
+{
+    <div class="mat-empty" id="global-search-start">
+        <span class="mat-empty__icon">@Ui.Icon("search")</span>
+        <div class="mat-empty__title">Wonach suchst du?</div>
+        <p>Mindestens zwei Zeichen. Gesucht wird in allen eingeschalteten Modulen.</p>
+    </div>
+}
+else if (Model.Groups.Count == 0)
+{
+    <div class="mat-empty" id="global-search-empty">
+        <span class="mat-empty__icon">@Ui.Icon("search")</span>
+        <div class="mat-empty__title">Nichts gefunden</div>
+        <p>Zu „@Model.Q“ gibt es keine Treffer.</p>
+    </div>
+}
+else
+{
+    @foreach (var group in Model.Groups)
+    {
+        <mb-card title="@group.Title" icon="search" sub="@Ui.CountNoun(group.Hits.Count, "Treffer")">
+            <ul class="mat-itemlist mat-itemlist--compact">
+                @foreach (var hit in group.Hits)
+                {
+                    <li class="mat-item">
+                        <a class="mat-item__main" href="@hit.Href">
+                            <span class="mat-item__lead">@Ui.Icon(Icons.Safe(hit.Icon, "file"))</span>
+                            <span class="mat-item__body"><span class="mat-item__title">@hit.Title</span><span class="mat-item__text">@hit.Subtitle</span></span>
+                            <span class="mat-item__end">@Ui.Icon("chevron-right", "mat-item__chevron")</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </mb-card>
+    }
+}

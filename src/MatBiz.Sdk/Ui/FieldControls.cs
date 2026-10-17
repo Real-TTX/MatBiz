@@ -44,6 +44,9 @@ public abstract class FieldTagHelper : TagHelper
 
     public bool Readonly { get; set; }
 
+    /// <summary>The value when the field has no model expression (a form that is built from definitions).</summary>
+    public string? Value { get; set; }
+
     protected string FieldName => For?.Name ?? Name ?? throw new InvalidOperationException("A field needs for or name.");
 
     protected string DomId => Id ?? TagBuilder.CreateSanitizedId(FieldName, "_");
@@ -60,7 +63,7 @@ public abstract class FieldTagHelper : TagHelper
             return entry.AttemptedValue;
         }
 
-        return Format(For?.Model);
+        return Value ?? Format(For?.Model);
     }
 
     /// <summary>A value as an input shows it: invariant, so that a number input and a date input can read it.</summary>
@@ -326,4 +329,81 @@ public static class Options
 {
     public static List<SelectListItem> Of<TEnum>(Func<TEnum, string> label, IEnumerable<TEnum>? only = null) where TEnum : struct, Enum
         => [.. (only ?? Enum.GetValues<TEnum>()).Select(v => new SelectListItem(label(v), v.ToString()))];
+}
+
+/// <summary>
+/// A group of checkboxes that posts a list (<c>name=1&amp;name=3</c>): the tenants of a person, the rights of a key, the events of a webhook.
+/// <c>descriptions</c> adds a quieter second line per value. Several groups can share a page: the ids are derived from <see cref="Id"/> or the name.
+/// </summary>
+[HtmlTargetElement("mb-checks", TagStructure = TagStructure.WithoutEndTag)]
+public sealed class ChecksTagHelper : TagHelper
+{
+    public required string Name { get; set; }
+
+    public string? Label { get; set; }
+
+    public string? Hint { get; set; }
+
+    public string? Id { get; set; }
+
+    public IEnumerable<SelectListItem> Items { get; set; } = [];
+
+    public IReadOnlyDictionary<string, string>? Descriptions { get; set; }
+
+    public string? ShowIf { get; set; }
+
+    public string? ShowValue { get; set; }
+
+    public bool Full { get; set; } = true;
+
+    public override void Process(TagHelperContext context, TagHelperOutput output)
+    {
+        var id = Id ?? TagBuilder.CreateSanitizedId(Name, "_");
+        var sb = new StringBuilder();
+        sb.Append("<fieldset class=\"mat-field mat-fieldset").Append(Full ? " mat-field--full" : "").Append("\" id=\"").Append(id).Append('"');
+        if (ShowIf is not null)
+        {
+            sb.Append(" data-show-if=\"").Append(WebUtility.HtmlEncode(ShowIf)).Append('"');
+            if (ShowValue is not null)
+            {
+                sb.Append(" data-show-value=\"").Append(WebUtility.HtmlEncode(ShowValue)).Append('"');
+            }
+        }
+
+        sb.Append('>');
+        if (Label is not null)
+        {
+            sb.Append("<legend class=\"mat-label\">").Append(WebUtility.HtmlEncode(Label)).Append("</legend>");
+        }
+
+        sb.Append("<div class=\"mat-checks\">");
+        var i = 0;
+        foreach (var item in Items)
+        {
+            var itemId = $"{id}-{i++}";
+            sb.Append("<label class=\"mat-check\"><input type=\"checkbox\" id=\"").Append(itemId).Append("\" name=\"").Append(WebUtility.HtmlEncode(Name))
+              .Append("\" value=\"").Append(WebUtility.HtmlEncode(item.Value)).Append('"').Append(item.Selected ? " checked" : "").Append(item.Disabled ? " disabled" : "")
+              .Append(" /><span class=\"mat-check__text\">");
+            if (Descriptions is not null && Descriptions.TryGetValue(item.Value, out var description))
+            {
+                sb.Append("<strong>").Append(WebUtility.HtmlEncode(item.Text)).Append("</strong><small class=\"mat-muted\">").Append(WebUtility.HtmlEncode(description)).Append("</small>");
+            }
+            else
+            {
+                sb.Append(WebUtility.HtmlEncode(item.Text));
+            }
+
+            sb.Append("</span></label>");
+        }
+
+        sb.Append("</div>");
+        if (Hint is not null)
+        {
+            sb.Append("<span class=\"mat-hint\">").Append(WebUtility.HtmlEncode(Hint)).Append("</span>");
+        }
+
+        sb.Append("</fieldset>");
+        output.TagName = null;
+        output.Content.SetHtmlContent(sb.ToString());
+    }
 }

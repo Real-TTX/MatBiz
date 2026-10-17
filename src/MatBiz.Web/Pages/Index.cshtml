@@ -1,0 +1,60 @@
+@page
+@model MatBiz.Web.Pages.IndexModel
+
+@if (!string.IsNullOrWhiteSpace(Model.Welcome))
+{
+    <div class="mat-card">
+        <div class="mat-card__body">
+            <p class="mb-prewrap">@Model.Welcome</p>
+        </div>
+    </div>
+}
+
+@if (Model.Tiles.Count > 0)
+{
+    <section aria-label="Kennzahlen">
+        <div class="mat-grid mat-grid--3">
+            @foreach (var tile in Model.Tiles)
+            {
+                @Ui.Stat(tile.Label, tile.Value, tile.Note, tile.Icon, tile.Href, tile.Tone)
+            }
+        </div>
+    </section>
+}
+
+<mb-card title="Module" icon="layers" sub="Was in diesem Mandanten eingeschaltet ist">
+    @if (Model.Modules.Count == 0)
+    {
+        <div class="mat-empty" id="dashboard-modules-empty">
+            <span class="mat-empty__icon">@Ui.Icon("layers")</span>
+            <div class="mat-empty__title">Noch keine Module</div>
+            <p>Ein Administrator schaltet Module unter Administration › Module ein.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="mat-itemlist mat-itemlist--compact">
+            @foreach (var module in Model.Modules)
+            {
+                var first = module.Description.MenuGroups.SelectMany(g => g.Entries).FirstOrDefault();
+                <li class="mat-item">
+                    @if (first is not null)
+                    {
+                        <a class="mat-item__main" href="@first.Href">
+                            <span class="mat-item__lead">@Ui.Icon(module.Module.Icon)</span>
+                            <span class="mat-item__body"><span class="mat-item__title">@module.Module.Name</span><span class="mat-item__text">@module.Module.Description</span></span>
+                            <span class="mat-item__end">@Ui.Icon("chevron-right", "mat-item__chevron")</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="mat-item__main">
+                            <span class="mat-item__lead">@Ui.Icon(module.Module.Icon)</span>
+                            <span class="mat-item__body"><span class="mat-item__title">@module.Module.Name</span><span class="mat-item__text">@module.Module.Description</span></span>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</mb-card>

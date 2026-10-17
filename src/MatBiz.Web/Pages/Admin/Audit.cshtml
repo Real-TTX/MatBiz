@@ -1,0 +1,64 @@
+@page
+@model MatBiz.Web.Pages.Admin.AuditModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        <div class="mat-empty" id="audit-empty">
+            <span class="mat-empty__icon">@Ui.Icon("history")</span>
+            <div class="mat-empty__title">Nichts gefunden</div>
+            <p>Ändere die Suche oder den Filter.</p>
+        </div>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="audit-table">
+                <caption class="mat-sr-only">Audit-Log</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Zeit</th>
+                        <th scope="col">Wer</th>
+                        <th scope="col">Was</th>
+                        <th scope="col" class="mat-hide-sm">Mandant</th>
+                        <th scope="col" class="mat-hide-sm">Änderungen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Items)
+                    {
+                        var changes = MatBiz.Web.Pages.Admin.AuditModel.Changes(a);
+                        <tr>
+                            <td data-label="Zeit"><div class="mat-table__name mb-name"><span>@Fmt.Moment(a.OccurredDate)</span><small class="mat-muted mat-mono">@a.CorrelationId</small></div></td>
+                            <td data-label="Wer"><div class="mat-table__name mb-name"><span>@(a.UserName ?? "System")</span><small class="mat-muted">@a.IpAddress</small></div></td>
+                            <td data-label="Was">
+                                <div class="mat-table__name mb-name">
+                                    <span>@Ui.Pill(a.Source, "plain") @MatBiz.Web.Pages.Admin.AuditModel.ActionText(a.Action) @a.EntityType@(a.EntityId is null ? "" : " #" + a.EntityId)</span>
+                                    @if (!string.IsNullOrEmpty(a.Summary))
+                                    {
+                                        <small class="mat-muted">@a.Summary</small>
+                                    }
+                                </div>
+                            </td>
+                            <td data-label="Mandant" class="mat-hide-sm">@(a.TenantId is { } t ? Model.Tenants.GetValueOrDefault(t, "#" + t) : "–")</td>
+                            <td data-label="Änderungen" class="mat-hide-sm">
+                                @if (changes.Count > 0)
+                                {
+                                    <ul class="mb-changes">
+                                        @foreach (var (field, value) in changes.Take(8))
+                                        {
+                                            <li><code>@field</code> = @(value ?? "–")</li>
+                                        }
+                                        @if (changes.Count > 8) { <li class="mat-muted">… @(changes.Count - 8) weitere</li> }
+                                    </ul>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_Pager" model="Model.Pager" />
+</div>

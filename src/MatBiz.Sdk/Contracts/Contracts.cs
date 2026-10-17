@@ -42,6 +42,9 @@ public interface IAuditLog
 public interface IUserDirectory
 {
     Task<IReadOnlyDictionary<long, string>> NamesAsync(IEnumerable<long> userIds, CancellationToken ct = default);
+
+    /// <summary>The active people who may work in the active tenant (for a choice like "who looks after this customer"), by name.</summary>
+    Task<IReadOnlyList<(long Id, string Name)>> MembersAsync(CancellationToken ct = default);
 }
 
 /// <summary>The values of the settings a module declared (<see cref="SettingDefinition"/>): the tenant's value, else the global one, else the default.</summary>

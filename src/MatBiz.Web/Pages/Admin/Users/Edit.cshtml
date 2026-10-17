@@ -1,0 +1,64 @@
+@page
+@model MatBiz.Web.Pages.Admin.Users.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    <mb-card title="Konto" icon="user" sub="@(Model.IsMe ? "das bist du" : null)">
+        <div class="mat-form__grid">
+            <mb-input for="Input.DisplayName" label="Name" required="true" autocomplete="off" />
+            <mb-input for="Input.Email" label="E-Mail-Adresse (Anmeldename)" type="email" inputmode="email" required="true" autocomplete="off" />
+            <mb-select for="Input.Role" label="Rolle" items="Model.RoleOptions" hint="Administratoren verwalten die ganze Installation. Was Benutzer dürfen, steht unter Administration › Rechte." />
+            <mb-input for="Input.Password" label="@(Model.Account is null ? "Passwort" : "Neues Passwort")" type="password" autocomplete="new-password" required="@(Model.Account is null)"
+                      hint="@(Model.Account is null ? "Mindestens 10 Zeichen." : "Leer lassen, um das Passwort zu behalten. Ein neues Passwort beendet alle Sitzungen der Person.")" />
+            <mb-switch for="Input.IsActive" label="Darf sich anmelden" full="true" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Mandanten" icon="building">
+        @if (Model.TenantOptions.Count == 0)
+        {
+            <p class="mat-muted">Es gibt noch keine Mandanten.</p>
+        }
+        else
+        {
+            <mb-checks name="Input.TenantIds" label="Arbeitet in" items="Model.TenantOptions" hint="Administratoren dürfen in jeden Mandanten wechseln; die Auswahl bestimmt, wo sie sich standardmäßig anmelden." />
+        }
+    </mb-card>
+
+    @if (Model.Account is not null)
+    {
+        <mb-buttons back-href="/Admin/Users" delete-url="@(Model.IsMe ? null : Url.Page("/Admin/Users/Edit", "Delete", new { id = Model.Id }))" delete-confirm="Diesen Benutzer löschen? Er kann sich nicht mehr anmelden, seine Einträge bleiben erhalten." />
+    }
+    else
+    {
+        <mb-buttons back-href="/Admin/Users" />
+    }
+</form>
+
+@if (Model.Account is not null)
+{
+    <mb-card title="Anmeldung" icon="shield">
+        <dl class="mat-kv">
+            <dt>Zweiter Faktor</dt><dd>@(Model.HasTotp ? "an (Authenticator-App)" : "aus")</dd>
+            <dt>Letzte Anmeldung</dt><dd>@(Model.Account.LastLoginDate is null ? "noch nie" : Fmt.Moment(Model.Account.LastLoginDate))</dd>
+            <dt>Offene Sitzungen</dt><dd>@Model.Sessions</dd>
+            <dt>Falsche Anmeldungen</dt><dd>@Model.Account.FailedLogins@(Model.IsLocked ? $" · gesperrt bis {Fmt.Moment(Model.Account.LockoutEndDate)}" : "")</dd>
+            <dt>MatIdentity</dt><dd>@(Model.Account.ExternalSubject is null ? "nicht verknüpft" : "verknüpft")</dd>
+        </dl>
+        <form method="post" class="mat-actions">
+            @if (Model.IsLocked || Model.Account.FailedLogins > 0)
+            {
+                <button type="submit" asp-page-handler="Unlock" asp-route-id="@Model.Id" class="mat-btn mat-btn--secondary">@Ui.Icon("lock")<span>Sperre aufheben</span></button>
+            }
+            @if (Model.HasTotp)
+            {
+                <button type="submit" asp-page-handler="ResetTotp" asp-route-id="@Model.Id" class="mat-btn mat-btn--secondary" data-confirm="Den zweiten Faktor dieser Person abschalten? Sie kann ihn danach neu einrichten." data-confirm-ok="Abschalten">@Ui.Icon("shield")<span>Zweiten Faktor zurücksetzen</span></button>
+            }
+            @if (Model.Sessions > 0)
+            {
+                <button type="submit" asp-page-handler="EndSessions" asp-route-id="@Model.Id" class="mat-btn mat-btn--ghost" data-confirm="Alle Sitzungen dieser Person beenden?" data-confirm-ok="Beenden">@Ui.Icon("logout")<span>Alle Sitzungen beenden</span></button>
+            }
+        </form>
+    </mb-card>
+}

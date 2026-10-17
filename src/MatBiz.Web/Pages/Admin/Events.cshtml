@@ -1,0 +1,52 @@
+@page
+@model MatBiz.Web.Pages.Admin.EventsModel
+
+<div class="mat-grid mat-grid--3">
+    @Ui.Stat("Ereignistypen", Fmt.Integer(Model.Events.Count), "aus allen eingebauten Modulen und Plugins", "activity")
+    @Ui.Stat("Wartend (Plattform)", Fmt.Integer(Model.Pending), "noch nicht zugestellt", "clock", tone: Model.Pending > 100 ? "warn" : null)
+    @Ui.Stat("Fehlgeschlagene Webhooks", Fmt.Integer(Model.Failed), "nach allen Wiederholungen", "webhook", "/Admin/Webhooks", Model.Failed > 0 ? "warn" : null)
+</div>
+
+<mb-card title="Umschlag jedes Ereignisses" icon="file-text" sub="So kommt jedes Ereignis bei Handlern und Webhooks an">
+<pre class="mat-code"><code>{
+  "id": "6f1c…",                 // eindeutig: ein Empfänger erkennt Wiederholungen daran
+  "type": "crm.customer.created", // Modul-Id, Punkt, Name
+  "version": 1,                   // inkompatible Änderung = neue Version
+  "occurredUtc": "2026-10-17T09:30:00Z",
+  "tenantId": 1,
+  "userId": 3,
+  "source": "crm",
+  "correlationId": "a1b2c3d4…",
+  "data": { … }                   // die Felder unten
+}</code></pre>
+</mb-card>
+
+<div class="mat-list">
+    <div class="mat-table-wrap">
+        <table class="mat-table" id="event-table">
+            <caption class="mat-sr-only">Ereigniskatalog</caption>
+            <thead><tr><th scope="col">Ereignis</th><th scope="col">Version</th><th scope="col" class="mat-hide-sm">Modul</th><th scope="col">Felder</th></tr></thead>
+            <tbody>
+                @foreach (var e in Model.Events)
+                {
+                    <tr>
+                        <td data-label="Ereignis"><div class="mat-table__name mb-name"><span class="mat-mono">@e.Type</span><small class="mat-muted">@e.Description</small></div></td>
+                        <td data-label="Version">@e.Version</td>
+                        <td data-label="Modul" class="mat-hide-sm">@Model.ModuleName(e.ModuleId)</td>
+                        <td data-label="Felder">
+                            <ul class="mb-changes">
+                                @foreach (var f in e.Fields)
+                                {
+                                    <li><code>@f.Name</code> <span class="mat-muted">@f.Type@(f.Nullable ? "?" : "")</span></li>
+                                }
+                            </ul>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Admin/Webhooks/Edit">@Ui.Icon("webhook")<span>Webhook anlegen</span></a>
+    </div>
+</div>

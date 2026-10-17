@@ -33,8 +33,8 @@ public sealed class PlatformCoreModule : MatBizModule
 
     public static class Permissions
     {
-        public const string Search = "platform.search";
-        public const string Share = "platform.shares.create";
+        public const string Search = PlatformPermissions.Search;
+        public const string Share = PlatformPermissions.Share;
     }
 
     public override void Describe(ModuleBuilder module)

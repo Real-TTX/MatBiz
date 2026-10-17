@@ -1,0 +1,14 @@
+{
+  "id": "remote-sample",
+  "name": "Integrations-Beispiel",
+  "version": "1.0.0",
+  "kind": "remote",
+  "author": "MatBiz",
+  "description": "Ein Dienst außerhalb von MatBiz: bekommt neue Kunden per Webhook und darf Kunden über die REST-API lesen.",
+  "platform": "^1.0",
+  "baseUrl": "https://integration.example.com",
+  "webhookPath": "/matbiz/webhook",
+  "permissions": ["crm.customers.read"],
+  "events": ["crm.customer.created", "crm.customer.updated"],
+  "ui": [{ "title": "Integration", "path": "/matbiz/ui", "icon": "plug" }]
+}

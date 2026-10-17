@@ -1,0 +1,66 @@
+@page
+@model MatBiz.Web.Pages.Admin.SystemModel
+
+<div class="mat-grid mat-grid--3">
+    @Ui.Stat("Version", Model.Version, $"Plattform-API {Model.ApiVersion}", "layers")
+    @Ui.Stat("Datenbank", Model.Database?.Version ?? "nicht erreichbar", Model.Database is { } db ? Fmt.FileSize(db.Bytes) : Model.DatabaseError, "database", tone: Model.Database is null ? "error" : null)
+    @Ui.Stat("Module", Fmt.Integer(Model.Modules.Count), $"{Model.Modules.Count(m => m.IsPlugin)} aus Plugins", "puzzle", "/Admin/Modules")
+</div>
+
+<mb-card title="Zustand" icon="activity" sub="Wie /api/health es meldet (auch für Docker und Matmon)">
+    <ul class="mat-itemlist mat-itemlist--compact">
+        @foreach (var check in Model.Checks)
+        {
+            <li class="mat-item">
+                <div class="mat-item__main">
+                    <span class="mat-item__body"><span class="mat-item__title">@check.Name</span><span class="mat-item__text">@(check.Message ?? "")</span></span>
+                    <span class="mat-item__end">@Ui.Pill(MatBiz.Web.Pages.Admin.SystemModel.Text(check.Status), MatBiz.Web.Pages.Admin.SystemModel.Tone(check.Status))</span>
+                </div>
+            </li>
+        }
+    </ul>
+</mb-card>
+
+<mb-card title="Installation" icon="server">
+    <dl class="mat-kv">
+        <dt>Laufzeit</dt><dd>@Model.Runtime</dd>
+        <dt>Datenverzeichnis</dt><dd class="mat-mono">@Model.DataDir</dd>
+        <dt>Module</dt><dd>@string.Join(", ", Model.Modules.Select(m => $"{m.Id} {m.Module.Version}"))</dd>
+        <dt>Schnittstellen</dt><dd><a href="/openapi/v1.json">/openapi/v1.json</a> · <a href="/api">/api</a> · <a href="/api/health">/api/health</a></dd>
+    </dl>
+</mb-card>
+
+<mb-card title="Letzte Warnungen und Fehler" icon="alert" sub="Aus dem Speicher seit dem letzten Start; das vollständige Protokoll schreibt der Container (docker logs).">
+    @if (Model.Logs.Count == 0)
+    {
+        <p class="mat-muted">Keine.</p>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table mat-table--compact" id="log-table">
+                <caption class="mat-sr-only">Letzte Warnungen und Fehler</caption>
+                <thead><tr><th scope="col">Zeit</th><th scope="col">Stufe</th><th scope="col">Meldung</th><th scope="col" class="mat-hide-sm">Korrelation</th></tr></thead>
+                <tbody>
+                    @foreach (var line in Model.Logs.Take(50))
+                    {
+                        <tr>
+                            <td data-label="Zeit">@Fmt.Moment(line.Utc)</td>
+                            <td data-label="Stufe">@Ui.Pill(line.Level.ToString(), line.Level >= LogLevel.Error ? "error" : "warn")</td>
+                            <td data-label="Meldung"><div class="mat-table__name mb-name"><span class="mb-prewrap">@line.Message</span><small class="mat-muted mat-mono">@line.Category</small></div></td>
+                            <td data-label="Korrelation" class="mat-hide-sm mat-mono">@line.CorrelationId</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</mb-card>
+
+<form method="post" asp-page-handler="Maintain">
+    <div class="mat-actions">
+        <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("broom")<span>Jetzt aufräumen</span></button>
+        <a class="mat-btn mat-btn--ghost" href="/Admin/Security">@Ui.Icon("settings")<span>Einstellungen</span></a>
+        <a class="mat-btn mat-btn--ghost" href="/Admin/Audit">@Ui.Icon("history")<span>Audit-Log</span></a>
+    </div>
+</form>

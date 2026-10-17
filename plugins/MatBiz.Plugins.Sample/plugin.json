@@ -1,0 +1,11 @@
+{
+  "id": "sample-hello",
+  "name": "Hallo-Plugin (Beispiel)",
+  "version": "1.0.1",
+  "kind": "assembly",
+  "author": "MatBiz",
+  "description": "Begrüßt jeden neuen Kunden: ein Beispiel für ein Plugin mit Seite, API, Kachel, Ereignis-Handler und eigenem Schema.",
+  "platform": ">=1.0 <2.0",
+  "entryAssembly": "MatBiz.Plugins.Sample.dll",
+  "permissions": ["sample-hello.view", "crm.customers.read"]
+}

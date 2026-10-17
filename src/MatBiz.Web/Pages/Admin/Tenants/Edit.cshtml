@@ -1,0 +1,35 @@
+@page
+@model MatBiz.Web.Pages.Admin.Tenants.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    <mb-card title="Mandant" icon="building">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Name" label="Name" required="true" autocomplete="organization" />
+            <mb-input for="Input.Slug" label="Kürzel" hint="Kleinbuchstaben, Ziffern, Bindestriche. Leer: aus dem Namen." />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" />
+            <mb-switch for="Input.IsActive" label="Aktiv (man kann darin arbeiten)" full="true" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Mitglieder" icon="users">
+        @if (Model.People.Count == 0)
+        {
+            <p class="mat-muted">Es gibt noch keine aktiven Benutzer.</p>
+        }
+        else
+        {
+            <mb-checks name="Input.MemberIds" label="Wer in diesem Mandanten arbeitet" items="Model.People" descriptions="Model.PeopleHints" />
+        }
+    </mb-card>
+
+    @if (Model.Tenant is not null)
+    {
+        <mb-buttons back-href="/Admin/Tenants" delete-url="@Url.Page("/Admin/Tenants/Edit", "Delete", new { id = Model.Id })" delete-confirm="Diesen Mandanten löschen? Niemand kann mehr darin arbeiten; seine Daten bleiben in der Datenbank." />
+    }
+    else
+    {
+        <mb-buttons back-href="/Admin/Tenants" />
+    }
+</form>

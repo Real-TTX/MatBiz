@@ -30,3 +30,4 @@ tmp/
 
 # Node tooling (screenshots / helper scripts)
 node_modules/
+artifacts/

@@ -27,6 +27,14 @@ public sealed class RequirePermissionAttribute(string permission) : Attribute, I
     public string Permission { get; } = permission;
 }
 
+/// <summary>The rights of the platform core that modules may refer to (a link to the share page, the search).</summary>
+public static class PlatformPermissions
+{
+    public const string Search = "platform.search";
+
+    public const string Share = "platform.shares.create";
+}
+
 /// <summary>Endpoint metadata the platform adds to every page and endpoint of a module: switched off for the tenant means 404.</summary>
 public sealed record ModuleEndpointMetadata(string ModuleId);
 
