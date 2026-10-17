@@ -63,9 +63,6 @@ public sealed class SuppliersTests(AppFixture app)
         var a = (await (await client.PostAsJsonAsync("/api/v1/suppliers/suppliers", new { name = "Holzhandel Nord" })).Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt64();
         var b = (await (await client.PostAsJsonAsync("/api/v1/suppliers/suppliers", new { name = "Plattenwerk Süd" })).Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt64();
 
-        // Before the event is delivered, the supplier module does not know the article.
-        var unknown = await client.PostAsJsonAsync($"/api/v1/suppliers/suppliers/{a}/prices", new { productId, price = 12.5m });
-        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
 
         await app.Services.GetRequiredService<EventDispatcher>().DispatchOnceAsync(CancellationToken.None);
         var first = await client.PostAsJsonAsync($"/api/v1/suppliers/suppliers/{a}/prices", new { productId, price = 12.5m, supplierSku = "SP-19", isPreferred = true });

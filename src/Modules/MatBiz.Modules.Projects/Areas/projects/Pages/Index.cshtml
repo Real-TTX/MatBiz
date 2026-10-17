@@ -1,0 +1,15 @@
+@page
+@model MatBiz.Modules.Projects.Pages.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/projects/Edit">@Ui.Icon("plus")<span>Neues Projekt</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary" href="/projects/Times">@Ui.Icon("clock")<span>Meine Zeiten</span></a>
+    </div>
+</div>

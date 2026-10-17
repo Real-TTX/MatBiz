@@ -147,6 +147,13 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - Eigene Faktentabelle aus den Ereignissen von Rechnungen, Zahlungen und Aufträgen (jedes Ereignis einmal, Vergangenheit per Klick) – die
   Auswertungen lesen nie die Daten anderer Module; Kachel „Umsatz“, Einzelwerte als CSV, REST-API `/api/v1/reporting/years/{year}`
 
+**Projekte (Phase 4)**
+- Projekte (`P-00001`) mit Kunde, Projektleitung, Zeitraum, **Budget** in Stunden und Betrag, Stundensatz; Status geplant/läuft/pausiert/abgeschlossen
+- **Meilensteine** mit Termin (erreicht/offen, überfällige markiert); **Projektzeiten**: jede Person bucht ihre Stunden (Viertelstunden, höchstens
+  24 am Tag, abrechenbar oder intern), auf abgeschlossene Projekte nicht mehr
+- **Stand**: gebucht gegen Budget (ab 80 % gelb, über 100 % rot), Wert der abrechenbaren Stunden; Seite „Meine Zeiten“ je Woche; Kachel, Suche,
+  Zeiten als CSV, REST-API, Ereignis `projects.time.booked` (für Zeiterfassung und Rechnungen)
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -330,6 +337,7 @@ src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
 src/Modules/MatBiz.Modules.Invoicing Rechnungen
 src/Modules/MatBiz.Modules.Accounting Buchhaltung
 src/Modules/MatBiz.Modules.Reporting Reporting & BI
+src/Modules/MatBiz.Modules.Projects  Projekte
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

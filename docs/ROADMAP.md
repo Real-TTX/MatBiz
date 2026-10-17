@@ -62,7 +62,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 ### Phase 4 – Erweiterte Unternehmensmodule
 | # | Modul | Status |
 |---|---|---|
-| 22 | Projektmanagement | ⬜ |
+| 22 | Projektmanagement | ✅ |
 | 23 | Personal & Zeiterfassung | ⬜ |
 | 24 | Service & Wartung | ⬜ |
 | 25 | Produktion & Produktionsplanung | ⬜ |

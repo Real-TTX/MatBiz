@@ -1,0 +1,47 @@
+@page
+@model MatBiz.Modules.Projects.Pages.TimesModel
+
+<div class="mat-btn-row">
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/projects/Times?week=@Fmt.Iso(Model.Monday.AddDays(-7))">@Ui.Icon("back")<span>Woche davor</span></a>
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/projects/Times?week=@Fmt.Iso(Model.Monday.AddDays(7))"><span>Woche danach</span>@Ui.Icon("arrow-right")</a>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="times-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7">
+        <mb-card title="Diese Woche" icon="clock">
+            @for (var d = 0; d < 7; d++)
+            {
+                var day = Model.Monday.AddDays(d);
+                var entries = Model.Entries.Where(e => e.WorkDate == day).ToList();
+                <h3 class="mat-hint">@day.ToString("dddd, dd.MM.", Fmt.Culture) · @Fmt.Number(entries.Sum(e => e.Hours), 2) h</h3>
+                <ul class="mat-itemlist">
+                    @foreach (var e in entries)
+                    {
+                        <li class="mat-item"><div class="mat-item__main"><span class="mat-item__body">
+                            <span class="mat-item__title"><a href="/projects/Details?id=@e.ProjectId">@e.Project?.Name</a> · @Fmt.Number(e.Hours, 2) h</span>
+                            <span class="mat-item__text">@e.Description</span>
+                        </span></div></li>
+                    }
+                </ul>
+            }
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-5">
+        <form class="mat-form" method="post" novalidate>
+            <mb-card title="Zeit buchen" icon="plus">
+                <div class="mat-form__grid">
+                    <mb-picker name="ProjectId" id="project" label="Projekt" items="Model.Projects" placeholder="Projekt wählen" full="true" required="true" />
+                    <mb-input name="WorkDate" id="work-date" label="Datum" type="date" value="@Fmt.Iso(Model.Monday <= DateOnly.FromDateTime(DateTime.Today) && DateOnly.FromDateTime(DateTime.Today) <= Model.Monday.AddDays(6) ? DateOnly.FromDateTime(DateTime.Today) : Model.Monday)" />
+                    <mb-input name="Hours" id="hours" label="Stunden" type="number" min="0.25" max="24" step="0.25" required="true" />
+                    <mb-input name="Description" id="activity" label="Tätigkeit" full="true" autocomplete="off" />
+                </div>
+                <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="book">@Ui.Icon("check")<span>Buchen</span></button></div>
+            </mb-card>
+        </form>
+    </div>
+</div>

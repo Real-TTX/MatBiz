@@ -1,0 +1,122 @@
+@page
+@model MatBiz.Modules.Projects.Pages.DetailsModel
+@{
+    var p = Model.Project;
+    var g = Model.Progress;
+}
+
+@section TopbarActions {
+    @if (Model.CanWrite)
+    {
+        <div class="mat-topbar__actions">
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/projects/Edit?id=@p.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        </div>
+    }
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@p.Name</h1>
+        <p class="mat-page__sub">@p.Number
+            @if (p.CustomerName is not null) { <span> · </span> if (Model.CustomerHref is { } href) { <a href="@href">@p.CustomerName</a> } else { @p.CustomerName } }
+            · @Ui.Pill(Labels.Of(p.Status), Labels.Tone(p.Status))</p>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="project-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Stand" icon="dashboard">
+            <dl class="mat-kv" id="progress">
+                <dt>Gebucht</dt><dd id="booked">@Fmt.Number(g.BookedHours, 2) h@(g.BudgetHours is { } b ? $" von {Fmt.Number(b, 0)} h" : "")</dd>
+                @if (g.Used is { } used) { <dt>Budget verbraucht</dt><dd>@(used > 100 ? Ui.Pill($"{used} %", "error") : used > 80 ? Ui.Pill($"{used} %", "warn") : Ui.Text($"{used} %"))</dd> }
+                <dt>Davon abrechenbar</dt><dd>@Fmt.Number(g.BillableHours, 2) h@(g.Value is { } v ? $" · {Fmt.Money(v, Model.Currency)}" : "")</dd>
+                @if (p.BudgetAmount is { } amount) { <dt>Budget (Betrag)</dt><dd>@Fmt.Money(amount, Model.Currency)</dd> }
+                <dt>Meilensteine</dt><dd>@g.MilestonesDone von @g.Milestones erreicht</dd>
+                <dt>Zeitraum</dt><dd>@Ui.TextOrNone(Fmt.Period(p.StartDate, p.EndDate))</dd>
+                <dt>Projektleitung</dt><dd>@Ui.Person(p.ManagerUserId is { } m ? Model.Names.GetValueOrDefault(m) : null)</dd>
+            </dl>
+        </mb-card>
+        <mb-card title="Meilensteine" icon="check-square">
+            @if (p.Milestones.Count == 0) { <p class="mat-hint">Noch keine Meilensteine.</p> }
+            <ul class="mat-itemlist" id="milestones">
+                @foreach (var m in p.Milestones)
+                {
+                    <li class="mat-item"><div class="mat-item__main">
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@m.Name @if (m.DoneDate is not null) { @Ui.Pill("erreicht", "ok") } else if (m.DueDate < Model.Today) { @Ui.Pill("überfällig", "error") }</span>
+                            <span class="mat-item__text">@(m.DueDate is { } due ? "fällig " + Fmt.Date(due) : "ohne Termin")</span>
+                        </span>
+                        @if (Model.CanWrite)
+                        {
+                            <form method="post" asp-page-handler="Toggle" asp-route-id="@p.Id" asp-route-milestoneId="@m.Id">
+                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm">@Ui.Icon(m.DoneDate is null ? "check" : "undo")<span>@(m.DoneDate is null ? "Erreicht" : "Wieder offen")</span></button>
+                            </form>
+                        }
+                    </div></li>
+                }
+            </ul>
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Milestone" asp-route-id="@p.Id" novalidate>
+                    <div class="mat-form__grid">
+                        <mb-input name="MilestoneName" id="milestone-name" label="Neuer Meilenstein" autocomplete="off" />
+                        <mb-input name="MilestoneDue" id="milestone-due" label="Fällig am" type="date" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("plus")<span>Anlegen</span></button></div>
+                </form>
+            }
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        @if (Model.CanBook)
+        {
+            <form class="mat-form" method="post" asp-page-handler="Book" asp-route-id="@p.Id" novalidate id="book-form">
+                <mb-card title="Zeit buchen" icon="clock">
+                    <div class="mat-form__grid">
+                        <mb-input name="WorkDate" id="work-date" label="Datum" type="date" value="@Fmt.Iso(Model.Today)" />
+                        <mb-input name="Hours" id="hours" label="Stunden" type="number" min="0.25" max="24" step="0.25" required="true" />
+                        <mb-input name="Description" id="activity" label="Tätigkeit" full="true" autocomplete="off" />
+                        <mb-switch name="Billable" id="billable" label="Abrechenbar" value="true" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="book">@Ui.Icon("check")<span>Buchen</span></button></div>
+                </mb-card>
+            </form>
+        }
+        <mb-card title="Gebuchte Zeiten" icon="history">
+            @if (p.TimeEntries.Count == 0)
+            {
+                <p class="mat-hint">Noch keine Zeiten.</p>
+            }
+            else
+            {
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="time-table">
+                        <caption class="mat-sr-only">Gebuchte Zeiten</caption>
+                        <thead><tr><th scope="col">Datum</th><th scope="col">Person</th><th scope="col">Tätigkeit</th><th scope="col" class="mat-num">Stunden</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var t in p.TimeEntries)
+                            {
+                                <tr>
+                                    <td data-label="Datum">@Fmt.Date(t.WorkDate)</td>
+                                    <td data-label="Person">@Model.Names.GetValueOrDefault(t.UserId)</td>
+                                    <td data-label="Tätigkeit">@Ui.TextOrNone(t.Description) @if (!t.Billable) { @Ui.Pill("intern", "plain") }</td>
+                                    <td data-label="Stunden" class="mat-num">@Fmt.Number(t.Hours, 2)</td>
+                                    <td class="mat-table__cell-actions">
+                                        <form method="post" asp-page-handler="RemoveTime" asp-route-id="@p.Id" asp-route-entryId="@t.Id">
+                                            <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Eintrag entfernen" data-tip="Entfernen">@Ui.Icon("trash")</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </mb-card>
+    </div>
+</div>

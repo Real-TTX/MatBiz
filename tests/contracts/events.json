@@ -1020,6 +1020,198 @@
     ]
   },
   {
+    "type": "projects.project.completed",
+    "version": 1,
+    "moduleId": "projects",
+    "description": "Ein Projekt wurde abgeschlossen.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "budgetHours",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "bookedHours",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.project.created",
+    "version": 1,
+    "moduleId": "projects",
+    "description": "Ein Projekt wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "budgetHours",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "bookedHours",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.project.updated",
+    "version": 1,
+    "moduleId": "projects",
+    "description": "Ein Projekt wurde ge\u00E4ndert.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "customerName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "budgetHours",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "bookedHours",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.time.booked",
+    "version": 1,
+    "moduleId": "projects",
+    "description": "Stunden wurden auf ein Projekt gebucht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "projectId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "projectNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "workDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "billable",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "purchasing.goods.received",
     "version": 1,
     "moduleId": "purchasing",

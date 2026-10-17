@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Modules.Projects.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Input.CustomerId" value="@Model.Input.CustomerId" />
+    <mb-summary />
+    <mb-card title="Projekt" icon="briefcase">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" />
+            <mb-select for="Input.Status" label="Status" items="Model.Statuses" />
+            <mb-select for="Input.ManagerUserId" label="Projektleitung" items="Model.People" empty="(niemand)" />
+            <mb-input for="Input.CustomerName" label="Kunde" autocomplete="off" />
+            <mb-input for="Input.StartDate" label="Beginn" type="date" />
+            <mb-input for="Input.EndDate" label="Ende" type="date" />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" />
+        </div>
+    </mb-card>
+    <mb-card title="Budget" icon="receipt">
+        <div class="mat-form__grid">
+            <mb-input for="Input.BudgetHours" label="Budget (Stunden)" type="number" min="0" step="0.5" />
+            <mb-input for="Input.BudgetAmount" label="Budget (Betrag)" type="number" min="0" step="0.01" />
+            <mb-input for="Input.HourlyRate" label="Stundensatz" type="number" min="0" step="0.01" hint="Für den Wert der abrechenbaren Stunden." />
+        </div>
+    </mb-card>
+    <mb-buttons back-href="@(Model.Id is null ? "/projects" : $"/projects/Details?id={Model.Id}")" />
+</form>

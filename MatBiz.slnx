@@ -18,6 +18,7 @@
     <Project Path="src/Modules/MatBiz.Modules.Invoicing/MatBiz.Modules.Invoicing.csproj" />
     <Project Path="src/Modules/MatBiz.Modules.Accounting/MatBiz.Modules.Accounting.csproj" />
     <Project Path="src/Modules/MatBiz.Modules.Reporting/MatBiz.Modules.Reporting.csproj" />
+    <Project Path="src/Modules/MatBiz.Modules.Projects/MatBiz.Modules.Projects.csproj" />
   </Folder>
   <Folder Name="/plugins/">
     <Project Path="plugins/MatBiz.Plugins.Sample/MatBiz.Plugins.Sample.csproj" />
