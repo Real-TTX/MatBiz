@@ -56,6 +56,10 @@ Beim Start migriert der Host alle aktiven Module in Abhängigkeitsreihenfolge. K
 `Id` BIGINT, `CreateDate/CreateUserId/UpdateDate/UpdateUserId` auf jedem Datensatz, `UpdateState` (0 gelöscht, 1 angelegt, 2 geändert) für Soft Delete,
 `Token` (uuid) für alles, was als Schlüssel nach außen geht. Der `ModuleDbContext` des SDK füllt das automatisch.
 
+Braucht ein Modul Daten eines anderen, liest es nie dessen Schema, sondern hält ein **Lesemodell**, das es aus dessen Events schreibt. Beispiel:
+`suppliers.ProductRef` aus `products.product.created/updated/deleted` (Version 1; ein älteres, verspätetes Event ändert nichts, ein wiederholtes
+schreibt dasselbe). Fremdschlüssel gibt es nur innerhalb eines Schemas; über Modulgrenzen hinweg steht nur die Id.
+
 ### ADR-04 Mandantenfähigkeit per `TenantId` (Shared Schema)
 Mandantenbezogene Datensätze erben von `TenantEntity`; ein globaler Query-Filter blendet fremde Mandanten aus, beim Speichern wird die `TenantId`
 gesetzt und ein Schreiben in einen fremden Mandanten verweigert. Benutzer gehören über `TenantMember` zu Mandanten; der aktive Mandant hängt an der
@@ -124,6 +128,7 @@ Code-Basis im SDK (`_Table`, `_Toolbar`, `_Pager`, `mb-tabs`, `mb-input`, `mb-se
 | Backup auf NAS | SMB direkt aus der App (SMBLibrary, kein OS-Mount nötig) **oder** ein beliebiges gemountetes Verzeichnis | Container läuft ohne Privilegien; SMB-Mounts bräuchten `CAP_SYS_ADMIN` |
 | Datenbank-Backup | Binäres `COPY` aller Modul-Schemas in einer Repeatable-Read-Transaktion statt `pg_dump` | kein Client-Paket im Image nötig, unabhängig von der Postgres-Version, bewährt in NextProject |
 | MatDesign-Registry | MatBiz ist dort noch mit Blau `#1b6ec2` und Port 8040 eingetragen | Änderung gehört ins Repo MatDesign (siehe „Offene Punkte“) |
+| Artikel im Lieferanten-Modul | Lesemodell aus den Artikel-Events; Artikel, die vor dem Einschalten von `suppliers` angelegt wurden, erscheinen dort erst nach ihrer nächsten Änderung | Datenhoheit (ADR-03); ein Nachladen aller Artikel bräuchte einen eigenen Vertrag (z. B. „Events erneut zustellen“) |
 | Unabhängige Modul-Deployments | Eingebaute Module werden mit dem Image ausgeliefert; unabhängig deploybar sind Module/Erweiterungen als **Plugin-Paket** | ein Monolith-Image ist die einfachste deploybare Einheit |
 
 ## 5. Offene Punkte / fehlende Voraussetzungen

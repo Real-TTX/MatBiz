@@ -57,6 +57,12 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
   auf Seiten, in der API und im CSV-Export
 - Liste mit Suche, Filter (Status, Art, Kategorie), Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Produktblatt als Freigabelink, REST-API, 3 Ereignisse
 
+**Lieferanten (Phase 2)**
+- Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund
+- Einkaufspreise je Artikel (Artikelnummer des Lieferanten, Mindestmenge, Lieferzeit, ein bevorzugter Lieferant je Artikel) mit eigenem Recht
+  „Einkaufskonditionen“; die Artikel kennt das Modul nur aus den Events von `products` (eigenes Lesemodell, kein Zugriff auf fremde Schemas)
+- Liste, CSV-Export, globale Suche, Kachel (gesperrte Lieferanten), Freigabelink ohne Preise und Bemerkungen, REST-API mit `…/products/{id}/sources`, 4 Ereignisse
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -229,6 +235,7 @@ src/MatBiz.Sdk                   SDK für Module und Plugins: Verträge, ModuleD
 src/MatBiz.Web                   Host und Plattformkern, Administration, MatUi (wwwroot/ui), MatPlatform (Kopie)
 src/Modules/MatBiz.Modules.Crm   Referenzmodul CRM & Kunden
 src/Modules/MatBiz.Modules.Products  Artikel & Produkte
+src/Modules/MatBiz.Modules.Suppliers Lieferanten
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

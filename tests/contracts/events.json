@@ -426,5 +426,192 @@
         "nullable": true
       }
     ]
+  },
+  {
+    "type": "suppliers.price.changed",
+    "version": 1,
+    "moduleId": "suppliers",
+    "description": "Ein Einkaufspreis wurde angelegt, ge\u00E4ndert oder entfernt.",
+    "fields": [
+      {
+        "name": "supplierId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "productId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "minQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "isPreferred",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "suppliers.supplier.created",
+    "version": 1,
+    "moduleId": "suppliers",
+    "description": "Ein Lieferant wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "paymentTermDays",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "suppliers.supplier.deleted",
+    "version": 1,
+    "moduleId": "suppliers",
+    "description": "Ein Lieferant wurde gel\u00F6scht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "paymentTermDays",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "suppliers.supplier.updated",
+    "version": 1,
+    "moduleId": "suppliers",
+    "description": "Ein Lieferant wurde ge\u00E4ndert (auch gesperrt).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "paymentTermDays",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
   }
 ]

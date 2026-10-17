@@ -1,0 +1,132 @@
+@page
+@model MatBiz.Modules.Suppliers.Pages.DetailsModel
+@{
+    var s = Model.Supplier;
+}
+
+@section TopbarActions {
+    <div class="mat-topbar__actions">
+        @if (Model.CanShare)
+        {
+            <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.ShareUrl" aria-label="Teilen" data-tip="Teilen">@Ui.Icon("share")</a>
+        }
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/suppliers/Edit?id=@s.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        }
+    </div>
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@s.Name</h1>
+        <p class="mat-page__sub">@s.Number · @Ui.Pill(Labels.Of(s.Status), Labels.Tone(s.Status))</p>
+    </div>
+</div>
+
+@if (s.Status == SupplierStatus.Blocked)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="blocked">
+        @Ui.Icon("alert")
+        <div class="mat-alert__body"><strong>Gesperrt:</strong> @s.BlockReason</div>
+    </div>
+}
+
+<mb-tabs id="supplier" label="Bereiche des Lieferanten" selected="@Model.Tab">
+    <mb-tab id="overview" title="Übersicht" icon="file-text">
+        <div class="mat-cols">
+            <div class="mat-col-12 mat-col-lg-6">
+                <mb-card title="Kontakt" icon="mail">
+                    <dl class="mat-kv">
+                        <dt>Ansprechpartner</dt><dd>@Ui.TextOrNone(s.ContactName)</dd>
+                        <dt>E-Mail</dt><dd>@if (s.Email is null) { @Ui.None } else { <a href="mailto:@s.Email">@s.Email</a> }</dd>
+                        <dt>Telefon</dt><dd>@if (s.Phone is null) { @Ui.None } else { <a href="tel:@s.Phone">@s.Phone</a> }</dd>
+                        <dt>Webseite</dt><dd>@if (s.Website is null) { @Ui.None } else { <a href="@s.Website" rel="noopener noreferrer" target="_blank">@s.Website</a> }</dd>
+                        <dt>Anschrift</dt><dd>@Ui.TextOrNone(SupplierShare.Address(s))</dd>
+                    </dl>
+                </mb-card>
+            </div>
+            <div class="mat-col-12 mat-col-lg-6">
+                <mb-card title="Konditionen" icon="receipt">
+                    <dl class="mat-kv">
+                        <dt>Lieferantennummer</dt><dd class="mat-mono">@s.Number</dd>
+                        <dt>Zahlungsziel</dt><dd>@(s.PaymentTermDays == 0 ? "sofort" : $"{s.PaymentTermDays} Tage")</dd>
+                        <dt>Unsere Kundennummer</dt><dd class="mat-mono">@Ui.TextOrNone(s.CustomerAccount)</dd>
+                        <dt>USt-IdNr.</dt><dd>@Ui.TextOrNone(s.VatId)</dd>
+                        <dt>Schlagwörter</dt><dd>@if (s.Tags.Count == 0) { @Ui.None } else { foreach (var t in s.Tags) { <span class="mat-tag">@t</span> } }</dd>
+                        <dt>Angelegt</dt><dd>@Fmt.Moment(s.CreateDate)</dd>
+                        <dt>Geändert</dt><dd>@Fmt.Moment(s.UpdateDate)</dd>
+                    </dl>
+                </mb-card>
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(s.Remarks))
+        {
+            <mb-card title="Bemerkungen" icon="note">
+                <p class="mb-prewrap">@s.Remarks</p>
+            </mb-card>
+        }
+    </mb-tab>
+
+    @if (Model.SeesPrices)
+    {
+        <mb-tab id="prices" title="Einkaufspreise" icon="receipt" count="@Model.Prices.Count">
+            <div class="mat-list">
+                @if (Model.Prices.Count == 0)
+                {
+                    <div class="mat-empty" id="prices-empty">
+                        <span class="mat-empty__icon">@Ui.Icon("receipt")</span>
+                        <div class="mat-empty__title">Noch keine Einkaufspreise</div>
+                        <p>Was kostet ein Artikel bei @s.Name?</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="mat-table-wrap">
+                        <table class="mat-table" id="price-table">
+                            <caption class="mat-sr-only">Einkaufspreise</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Artikel</th>
+                                    <th scope="col" class="mat-hide-sm">Art.-Nr. des Lieferanten</th>
+                                    <th scope="col" class="mat-num">Preis netto</th>
+                                    <th scope="col" class="mat-num mat-hide-sm">ab Menge</th>
+                                    <th scope="col" class="mat-num mat-hide-sm">Lieferzeit</th>
+                                    <th scope="col"><span class="mat-sr-only">Aktionen</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (price, product) in Model.Prices)
+                                {
+                                    var name = product?.Name ?? $"Artikel {price.ProductId}";
+                                    <tr>
+                                        <td data-label="Artikel">
+                                            @Ui.NameWithSub(name, $"/products/Details?id={price.ProductId}", product?.Number ?? "")
+                                            @if (price.IsPreferred) { @Ui.Pill("Bevorzugt", "accent") }
+                                            @if (product is { IsDeleted: true }) { @Ui.Pill("Artikel gelöscht", "warn") }
+                                        </td>
+                                        <td data-label="Art.-Nr. des Lieferanten" class="mat-hide-sm mat-mono">@Ui.TextOrNone(price.SupplierSku)</td>
+                                        <td data-label="Preis netto" class="mat-num">@Fmt.Money(price.Price)</td>
+                                        <td data-label="ab Menge" class="mat-num mat-hide-sm">@Fmt.Number(price.MinQuantity, price.MinQuantity == decimal.Truncate(price.MinQuantity) ? 0 : 3) @product?.Unit</td>
+                                        <td data-label="Lieferzeit" class="mat-num mat-hide-sm">@(price.LeadTimeDays is { } d ? $"{d} Tage" : "–")</td>
+                                        <td class="mat-table__cell-actions">
+                                            <div class="mat-table__actions">
+                                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/suppliers/Prices/Edit?supplierId=@s.Id&id=@price.Id" aria-label="@name bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+                                                <form method="post" asp-page-handler="DeletePrice" asp-route-id="@s.Id" asp-route-priceId="@price.Id">
+                                                    <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Preis für @name entfernen" data-tip="Entfernen" data-confirm="Den Preis für @name entfernen?" data-confirm-ok="Entfernen">@Ui.Icon("trash")</button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <div class="mat-actions">
+                    <a class="mat-btn mat-btn--primary" href="/suppliers/Prices/Edit?supplierId=@s.Id">@Ui.Icon("plus")<span>Neuer Einkaufspreis</span></a>
+                </div>
+            </div>
+        </mb-tab>
+    }
+</mb-tabs>

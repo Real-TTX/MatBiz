@@ -1,0 +1,28 @@
+@page
+@model MatBiz.Modules.Suppliers.Pages.Prices.EditModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="SupplierId" value="@Model.SupplierId" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    @if (Model.Products.Count == 0)
+    {
+        <div class="mat-alert mat-alert--info" id="no-products">@Ui.Icon("info")<div class="mat-alert__body">
+            Es sind noch keine Artikel bekannt. Lege im Modul „Artikel &amp; Produkte“ einen Artikel an – er erscheint dann hier.
+        </div></div>
+    }
+    <mb-card title="Einkaufspreis" icon="receipt">
+        <div class="mat-form__grid">
+            <mb-picker for="Input.ProductId" label="Artikel" items="Model.Products" placeholder="Artikel wählen" full="true" required="true" />
+            <mb-input for="Input.Price" label="Preis netto (EUR)" type="number" min="0" step="0.0001" required="true" />
+            <mb-input for="Input.MinQuantity" label="ab Menge" type="number" min="0" step="0.001" hint="Der Preis gilt ab dieser Bestellmenge." />
+            <mb-input for="Input.SupplierSku" label="Artikelnummer des Lieferanten" autocomplete="off" />
+            <mb-input for="Input.LeadTimeDays" label="Lieferzeit (Tage)" type="number" min="0" max="365" step="1" />
+            <mb-switch for="Input.IsPreferred" label="Bevorzugter Lieferant für diesen Artikel" full="true" />
+        </div>
+    </mb-card>
+    <mb-buttons back-href="@Model.Back" />
+</form>

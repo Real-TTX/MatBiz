@@ -16,6 +16,7 @@ COPY ["src/MatBiz.Core/MatBiz.Core.csproj", "src/MatBiz.Core/"]
 COPY ["src/MatBiz.Sdk/MatBiz.Sdk.csproj", "src/MatBiz.Sdk/"]
 COPY ["src/Modules/MatBiz.Modules.Crm/MatBiz.Modules.Crm.csproj", "src/Modules/MatBiz.Modules.Crm/"]
 COPY ["src/Modules/MatBiz.Modules.Products/MatBiz.Modules.Products.csproj", "src/Modules/MatBiz.Modules.Products/"]
+COPY ["src/Modules/MatBiz.Modules.Suppliers/MatBiz.Modules.Suppliers.csproj", "src/Modules/MatBiz.Modules.Suppliers/"]
 COPY ["src/MatBiz.Web/MatBiz.Web.csproj", "src/MatBiz.Web/"]
 RUN dotnet restore "src/MatBiz.Web/MatBiz.Web.csproj"
 

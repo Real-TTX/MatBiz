@@ -1,0 +1,59 @@
+@page
+@model MatBiz.Modules.Suppliers.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+
+    <mb-card title="Lieferant" icon="building">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" hint="Firmenname des Lieferanten." />
+            <mb-select for="Input.Status" label="Status" items="Model.Statuses" />
+            <mb-input for="Input.ContactName" label="Ansprechpartner" autocomplete="off" />
+            <mb-textarea for="Input.BlockReason" label="Grund der Sperre" rows="2" full="true" required="true" show-if="Input.Status" show-value="Blocked"
+                         hint="Intern; erscheint nie in einer Freigabe." />
+        </div>
+    </mb-card>
+
+    <mb-card title="Kontakt" icon="mail">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Email" label="E-Mail" type="email" inputmode="email" autocomplete="off" />
+            <mb-input for="Input.Phone" label="Telefon" type="tel" inputmode="tel" autocomplete="off" />
+            <mb-input for="Input.Website" label="Webseite" type="text" inputmode="url" placeholder="www.example.de" full="true" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Anschrift" icon="map-pin">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Street" label="Straße und Hausnummer" full="true" autocomplete="off" />
+            <mb-input for="Input.PostalCode" label="PLZ" inputmode="numeric" autocomplete="off" />
+            <mb-input for="Input.City" label="Ort" autocomplete="off" />
+            <mb-input for="Input.Country" label="Land" maxlength="2" hint="Ländercode, z. B. DE." />
+        </div>
+    </mb-card>
+
+    <mb-card title="Konditionen" icon="receipt">
+        <div class="mat-form__grid">
+            <mb-input for="Input.PaymentTermDays" label="Zahlungsziel (Tage)" type="number" min="0" max="365" step="1" hint="0 heißt sofort fällig." />
+            <mb-input for="Input.CustomerAccount" label="Unsere Kundennummer" autocomplete="off" hint="Unter dieser Nummer kennt uns der Lieferant." />
+            <mb-input for="Input.VatId" label="USt-IdNr." autocomplete="off" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Weiteres" icon="tag">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt, z. B. Elektro, Rahmenvertrag." full="true" />
+            <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="4" full="true" hint="Intern; erscheint nie in einer Freigabe." />
+        </div>
+    </mb-card>
+
+    @if (Model.Supplier is not null)
+    {
+        <mb-buttons back-href="@($"/suppliers/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/suppliers/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diesen Lieferanten mit allen Einkaufspreisen löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="/suppliers" />
+    }
+</form>

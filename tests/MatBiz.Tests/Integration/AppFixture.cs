@@ -173,8 +173,13 @@ public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
-    public Task<long> CreateTenantAsync(string name) => AsAdminInAsync(null, async sp =>
-        (await sp.GetRequiredService<TenantService>().CreateAsync(name, TenantSlug.From(name) + "-" + Guid.NewGuid().ToString("N")[..6], null)).Id);
+    /// <summary>One more tenant. The first tenant and administrator come first, whatever test runs first: a tenant without them would send the application into setup.</summary>
+    public async Task<long> CreateTenantAsync(string name)
+    {
+        await EnsureSetupAsync();
+        return await AsAdminInAsync(null, async sp =>
+            (await sp.GetRequiredService<TenantService>().CreateAsync(name, TenantSlug.From(name) + "-" + Guid.NewGuid().ToString("N")[..6], null)).Id);
+    }
 
     /// <summary>An API key of a tenant with the given rights.</summary>
     public Task<string> CreateKeyAsync(long tenantId, params string[] permissions) => AsAdminInAsync(tenantId, async sp =>
