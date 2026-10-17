@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MatBiz.Modules.Crm;
+using MatBiz.Modules.Products;
 using MatBiz.Sdk.Modules;
 using MatBiz.Tests.Integration;
 using MatBiz.Tests.Platform;
@@ -74,12 +75,13 @@ public sealed class ContractTests(AppFixture app)
 
         Assert.True(problems.Count == 0, "Incompatible change of the API v1:\n" + string.Join("\n", problems));
         Assert.NotNull(current["paths"]?["/api/v1/crm/customers"]?["get"]);
+        Assert.NotNull(current["paths"]?["/api/v1/products/products"]?["get"]);
     }
 
     [Fact]
     public void The_event_catalogue_stays_backward_compatible()
     {
-        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null)]);
+        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null), (new ProductsModule(), false, null)]);
         var current = EventCatalog.Describe(registry.Events);
         var path = ContractPath("events.json");
         if (Update || !File.Exists(path))
@@ -122,12 +124,12 @@ public sealed class ContractTests(AppFixture app)
     }
 
     [Fact]
-    public void Every_icon_the_core_and_the_crm_name_is_in_the_sprite()
+    public void Every_icon_the_core_and_the_modules_name_is_in_the_sprite()
     {
         var root = PluginTests.Root();
         var names = string.Concat(File.ReadAllText(Path.Combine(root, "src", "MatBiz.Web", "wwwroot", "ui", "matui-icons.svg")),
             File.ReadAllText(Path.Combine(root, "src", "MatBiz.Web", "wwwroot", "ui", "mb-icons.svg")));
-        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null)]);
+        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null), (new ProductsModule(), false, null)]);
         var icons = registry.Modules.Select(m => m.Module.Icon)
             .Concat(registry.Modules.SelectMany(m => m.Description.MenuGroups).SelectMany(g => g.Entries).Select(e => e.Icon));
         foreach (var icon in icons)

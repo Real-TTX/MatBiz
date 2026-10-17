@@ -1,0 +1,14 @@
+@page
+@model MatBiz.Modules.Products.Pages.Categories.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    @if (Model.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/products/Categories/Edit">@Ui.Icon("plus")<span>Neue Kategorie</span></a>
+        </div>
+    }
+</div>

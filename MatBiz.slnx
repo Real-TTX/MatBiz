@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/MatBiz.Modules.Crm/MatBiz.Modules.Crm.csproj" />
+    <Project Path="src/Modules/MatBiz.Modules.Products/MatBiz.Modules.Products.csproj" />
   </Folder>
   <Folder Name="/plugins/">
     <Project Path="plugins/MatBiz.Plugins.Sample/MatBiz.Plugins.Sample.csproj" />

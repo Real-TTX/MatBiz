@@ -1,0 +1,73 @@
+@page
+@model MatBiz.Modules.Products.Pages.DetailsModel
+@{
+    var p = Model.Product;
+}
+
+@section TopbarActions {
+    <div class="mat-topbar__actions">
+        @if (Model.CanShare)
+        {
+            <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.ShareUrl" aria-label="Teilen" data-tip="Teilen">@Ui.Icon("share")</a>
+        }
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/products/Edit?id=@p.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        }
+    </div>
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@p.Name</h1>
+        <p class="mat-page__sub">@p.Number · @Labels.Of(p.Kind) · @Ui.Pill(Labels.Of(p.Status), Labels.Tone(p.Status))</p>
+    </div>
+</div>
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Stammdaten" icon="box">
+            <dl class="mat-kv">
+                <dt>Artikelnummer</dt><dd class="mat-mono">@p.Number</dd>
+                <dt>Art</dt><dd>@Labels.Of(p.Kind)</dd>
+                <dt>Kategorie</dt><dd>@if (p.Category is null) { @Ui.None } else { <a href="/products?kategorie=@p.CategoryId">@p.Category.Name</a> }</dd>
+                <dt>Einheit</dt><dd>@p.Unit</dd>
+                <dt>Beschreibung</dt><dd>@Ui.TextOrNone(p.Description)</dd>
+                <dt>Schlagwörter</dt><dd>@if (p.Tags.Count == 0) { @Ui.None } else { foreach (var t in p.Tags) { <span class="mat-tag">@t</span> } }</dd>
+            </dl>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Preise" icon="receipt">
+            <dl class="mat-kv">
+                <dt>Verkaufspreis netto</dt><dd>@Model.Money(p.SalesPrice)</dd>
+                <dt>Steuersatz</dt><dd>@Labels.Vat(p.VatRate)</dd>
+                <dt>Verkaufspreis brutto</dt><dd>@Model.Money(ProductService.Gross(p))</dd>
+                @if (Model.SeesPurchasePrices)
+                {
+                    <dt>Einkaufspreis netto</dt><dd>@Model.Money(p.PurchasePrice)</dd>
+                    <dt>Marge</dt><dd>@(ProductService.Margin(p) is { } m ? m.ToString("0.0", Fmt.Culture) + " %" : "–")</dd>
+                }
+            </dl>
+        </mb-card>
+        @if (p.Kind == ProductKind.Goods)
+        {
+            <mb-card title="Logistik" icon="layers">
+                <dl class="mat-kv">
+                    <dt>EAN/GTIN</dt><dd class="mat-mono">@Ui.TextOrNone(p.Gtin)</dd>
+                    <dt>Gewicht</dt><dd>@(p.WeightKg is { } kg ? Fmt.Number(kg, 3) + " kg" : "–")</dd>
+                </dl>
+            </mb-card>
+        }
+        <mb-card title="Verlauf" icon="history">
+            <dl class="mat-kv">
+                <dt>Angelegt</dt><dd>@Fmt.Moment(p.CreateDate) · @Ui.Person(p.CreateUserId is { } c ? Model.Names.GetValueOrDefault(c) : null)</dd>
+                <dt>Geändert</dt><dd>@Fmt.Moment(p.UpdateDate) · @Ui.Person(p.UpdateUserId is { } u ? Model.Names.GetValueOrDefault(u) : null)</dd>
+                @if (!string.IsNullOrWhiteSpace(p.Remarks))
+                {
+                    <dt>Bemerkungen</dt><dd>@p.Remarks</dd>
+                }
+            </dl>
+        </mb-card>
+    </div>
+</div>

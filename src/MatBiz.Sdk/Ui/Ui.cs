@@ -120,7 +120,7 @@ public static partial class Ui
     {
         ["Einträge"] = "Eintrag", ["Kunden"] = "Kunde", ["Ansprechpartner"] = "Ansprechpartner", ["Benutzer"] = "Benutzer", ["Mandanten"] = "Mandant",
         ["Module"] = "Modul", ["Plugins"] = "Plugin", ["Webhooks"] = "Webhook", ["Schlüssel"] = "Schlüssel", ["Pläne"] = "Plan", ["Ziele"] = "Ziel",
-        ["Freigaben"] = "Freigabe", ["Sicherungen"] = "Sicherung", ["Ereignisse"] = "Ereignis", ["Notizen"] = "Notiz",
+        ["Freigaben"] = "Freigabe", ["Sicherungen"] = "Sicherung", ["Ereignisse"] = "Ereignis", ["Notizen"] = "Notiz", ["Artikel"] = "Artikel", ["Kategorien"] = "Kategorie",
     };
 
     /// <summary>The name of the things in a list for a count: "1 Kunde", "3 Kunden". Names that are not known keep their plural.</summary>

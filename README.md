@@ -51,6 +51,12 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,
   6 Einstellungen
 
+**Artikel & Produkte (Phase 2)**
+- Waren und Dienstleistungen mit Artikelnummer pro Mandant (`A-00001`), Kategorien, Einheiten aus den Einstellungen, Verkaufspreis netto/brutto, MwSt. 19/7/0 %
+- EAN/GTIN mit Prüfziffer und Gewicht nur bei Waren (abhängige Felder); Einkaufspreis und Marge nur mit dem eigenen Recht „Einkaufspreise sehen“ –
+  auf Seiten, in der API und im CSV-Export
+- Liste mit Suche, Filter (Status, Art, Kategorie), Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Produktblatt als Freigabelink, REST-API, 3 Ereignisse
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -222,6 +228,7 @@ src/MatBiz.Core                  TOTP, Passwort-Hashing, semantische Versionen (
 src/MatBiz.Sdk                   SDK für Module und Plugins: Verträge, ModuleDbContext, UI-Kit (Tabelle, Toolbar, Pager, Tabs, Felder)
 src/MatBiz.Web                   Host und Plattformkern, Administration, MatUi (wwwroot/ui), MatPlatform (Kopie)
 src/Modules/MatBiz.Modules.Crm   Referenzmodul CRM & Kunden
+src/Modules/MatBiz.Modules.Products  Artikel & Produkte
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

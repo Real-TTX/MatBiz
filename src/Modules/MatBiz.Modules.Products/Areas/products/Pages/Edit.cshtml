@@ -1,0 +1,56 @@
+@page
+@model MatBiz.Modules.Products.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+
+    <mb-card title="Artikel" icon="box">
+        <div class="mat-form__grid">
+            <mb-radios for="Input.Kind" label="Art" items="Model.Kinds" />
+            <mb-select for="Input.Status" label="Status" items="Model.Statuses" hint="Ausgelaufene Artikel bleiben für alte Belege erhalten." />
+            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" />
+            <mb-select for="Input.CategoryId" label="Kategorie" items="Model.Categories" empty="(keine)" />
+            <mb-select for="Input.Unit" label="Einheit" items="Model.Units" />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" hint="Erscheint auch auf einem geteilten Produktblatt." />
+        </div>
+    </mb-card>
+
+    <mb-card title="Preise" icon="receipt">
+        <div class="mat-form__grid">
+            <mb-input for="Input.SalesPrice" label="@($"Verkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" />
+            <mb-select for="Input.VatRate" label="Steuersatz" items="Model.VatRates" />
+            @if (Model.SeesPurchasePrices)
+            {
+                <mb-input for="Input.PurchasePrice" label="@($"Einkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Nur für Personen mit dem Recht „Einkaufspreise sehen“." />
+            }
+        </div>
+    </mb-card>
+
+    @* Only goods have a GTIN and a weight. *@
+    <div data-show-if="Input.Kind" data-show-value="Goods">
+        <mb-card title="Logistik" icon="layers">
+            <div class="mat-form__grid">
+                <mb-input for="Input.Gtin" label="EAN/GTIN" inputmode="numeric" maxlength="14" autocomplete="off" hint="8, 12, 13 oder 14 Ziffern." />
+                <mb-input for="Input.WeightKg" label="Gewicht (kg)" type="number" min="0" step="0.001" />
+            </div>
+        </mb-card>
+    </div>
+
+    <mb-card title="Weiteres" icon="tag">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt, z. B. Neuheit, Messe 2026." full="true" />
+            <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="4" full="true" hint="Intern; erscheint nie in einer Freigabe." />
+        </div>
+    </mb-card>
+
+    @if (Model.Product is not null)
+    {
+        <mb-buttons back-href="@($"/products/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/products/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diesen Artikel löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="/products" />
+    }
+</form>

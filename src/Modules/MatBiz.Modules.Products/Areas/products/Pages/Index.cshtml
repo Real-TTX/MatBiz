@@ -1,0 +1,30 @@
+@page
+@model MatBiz.Modules.Products.Pages.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.IsFirst && Model.CanWrite)
+    {
+        <div class="mat-empty mat-empty--first" id="products-first">
+            <span class="mat-empty__icon">@Ui.Icon("box")</span>
+            <div class="mat-empty__title">Noch keine Artikel</div>
+            <p>Lege den ersten Artikel an. Die Artikelnummer vergibt MatBiz.</p>
+            <a class="mat-btn mat-btn--primary" href="/products/Edit">@Ui.Icon("plus")<span>Neuer Artikel</span></a>
+        </div>
+    }
+    else
+    {
+        <partial name="_Table" model="Model.Table" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/products/Edit">@Ui.Icon("plus")<span>Neuer Artikel</span></a>
+        }
+        @if (Model.CanExport && !Model.IsFirst)
+        {
+            <a class="mat-btn mat-btn--secondary" href="@Model.ExportUrl">@Ui.Icon("download")<span>Als CSV exportieren</span></a>
+        }
+    </div>
+</div>

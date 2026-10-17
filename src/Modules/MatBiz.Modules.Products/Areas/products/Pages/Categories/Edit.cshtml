@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Modules.Products.Pages.Categories.EditModel
+@{
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    <mb-card title="Kategorie" icon="tag">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" />
+            <mb-input for="Input.SortOrder" label="Reihenfolge" type="number" step="1" hint="Kleinere Zahlen stehen weiter oben." />
+        </div>
+    </mb-card>
+    @if (Model.Id is not null)
+    {
+        <mb-buttons back-href="/products/Categories" delete-url="@(Model.CanDelete ? $"/products/Categories/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diese Kategorie löschen? Die Artikel bleiben erhalten, nur ohne Kategorie." />
+    }
+    else
+    {
+        <mb-buttons back-href="/products/Categories" />
+    }
+</form>

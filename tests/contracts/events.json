@@ -267,5 +267,164 @@
         "nullable": false
       }
     ]
+  },
+  {
+    "type": "products.product.created",
+    "version": 1,
+    "moduleId": "products",
+    "description": "Ein Artikel wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "salesPrice",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "vatRate",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "category",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "products.product.deleted",
+    "version": 1,
+    "moduleId": "products",
+    "description": "Ein Artikel wurde gel\u00F6scht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "salesPrice",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "vatRate",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "category",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "products.product.updated",
+    "version": 1,
+    "moduleId": "products",
+    "description": "Ein Artikel wurde ge\u00E4ndert (auch Preis oder Status).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "salesPrice",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "vatRate",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "category",
+        "type": "string",
+        "nullable": true
+      }
+    ]
   }
 ]

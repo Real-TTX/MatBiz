@@ -37,6 +37,7 @@
     <ProjectReference Include="..\MatBiz.Sdk\MatBiz.Sdk.csproj" />
     <!-- The built-in modules. A new module is one more line here; no other file of the host changes. -->
     <ProjectReference Include="..\Modules\MatBiz.Modules.Crm\MatBiz.Modules.Crm.csproj" />
+    <ProjectReference Include="..\Modules\MatBiz.Modules.Products\MatBiz.Modules.Products.csproj" />
   </ItemGroup>
 
   <ItemGroup>

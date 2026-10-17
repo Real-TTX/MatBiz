@@ -41,13 +41,13 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | # | Modul | Status | Hinweis |
 |---|---|---|---|
 | 8 | CRM & Kundenverwaltung | ✅ | Referenzmodul `crm` |
-| 9 | Artikel- & Produktverwaltung | ⬜ | nächstes Modul nach dem Muster von `crm` |
+| 9 | Artikel- & Produktverwaltung | ✅ | Modul `products`: Waren/Dienstleistungen, Kategorien, Preise, MwSt., Einheiten, EAN-Prüfung, Recht „Einkaufspreise“ |
 | 10 | Lieferantenverwaltung | ⬜ | |
 | 11 | Dokumentenmanagement | ⬜ | Speicher-Abstraktion (Volume/SMB) aus dem Backup wiederverwenden |
 | 12 | Workflow- & Aufgabenmanagement | ⬜ | baut auf Events auf |
 | 13 | Benachrichtigungen | ⬜ | Abonnent des Event-Busses |
-| 14 | Globale Suche | 🟡 | Vertrag `ISearchProvider` + Suchseite vorhanden, CRM liefert Treffer |
-| 15 | Import & Export | 🟡 | CSV-Export im CRM; generischer Import offen |
+| 14 | Globale Suche | 🟡 | Vertrag `ISearchProvider` + Suchseite vorhanden, CRM und Artikel liefern Treffer |
+| 15 | Import & Export | 🟡 | CSV-Export in CRM und Artikeln; generischer Import offen |
 
 ### Phase 3 – ERP-Kernfunktionen
 | # | Modul | Status |
