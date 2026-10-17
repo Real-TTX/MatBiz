@@ -997,5 +997,43 @@
         "nullable": true
       }
     ]
+  },
+  {
+    "type": "transfer.import.completed",
+    "version": 1,
+    "moduleId": "transfer",
+    "description": "Ein Import wurde abgeschlossen.",
+    "fields": [
+      {
+        "name": "jobId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "target",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rows",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "imported",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "failed",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
   }
 ]

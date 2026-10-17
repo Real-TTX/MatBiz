@@ -81,6 +81,7 @@ public sealed class TasksModule : MatBizModule
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped<TaskService>();
+        services.AddScoped<IExportSource, TaskExport>();
     }
 
     public override void MapApi(IEndpointRouteBuilder api) => TasksApi.Map(api);

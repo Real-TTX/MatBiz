@@ -46,8 +46,8 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 11 | Dokumentenmanagement | ✅ | Modul `documents`: Dateien mit Versionen (SHA-256), Arten, Schlagwörtern; Ablage im Datenordner des Moduls (in der Sicherung mit Dateien), Endungs-Whitelist, Download immer als Anhang |
 | 12 | Workflow- & Aufgabenmanagement | ✅ | Modul `tasks`: Aufgaben mit Fälligkeit, Priorität, Zuständigkeit, Bezug und Kommentaren; Workflow-Regeln machen aus beliebigen Ereignissen Aufgaben (Vorlagen mit `{name}` …) |
 | 13 | Benachrichtigungen | ✅ | Modul `notifications`: Abonnements je Ereignis, zugewiesene Aufgaben, Zähler im Menü, Link zum Datensatz; nie über eigene Änderungen oder nicht lesbare Module |
-| 14 | Globale Suche | 🟡 | Vertrag `ISearchProvider` + Suchseite vorhanden, CRM und Artikel liefern Treffer |
-| 15 | Import & Export | 🟡 | CSV-Export in CRM und Artikeln; generischer Import offen |
+| 14 | Globale Suche | ✅ | Suchseite über `ISearchProvider`; Kunden, Artikel, Lieferanten, Dokumente und Aufgaben liefern Treffer |
+| 15 | Import & Export | ✅ | Modul `transfer`: CSV-Import mit Spaltenzuordnung, Prüflauf und Fehlerliste, Export aller Quellen; Module bieten Ziele/Quellen über `IImportTarget`/`IExportSource` an |
 
 ### Phase 3 – ERP-Kernfunktionen
 | # | Modul | Status |

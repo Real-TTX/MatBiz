@@ -159,3 +159,11 @@ public sealed class PermissionDirectory(IDbContextFactory<PlatformDbContext> fac
         return user?.Role;
     }
 }
+
+/// <summary>The modules that are on in the active tenant (<see cref="IModuleStatus"/>).</summary>
+public sealed class ModuleStatus(ModuleRegistry registry, IPlatformContext platform) : IModuleStatus
+{
+    public bool IsEnabled(string moduleId) => registry.IsEnabled(moduleId, platform.TenantId);
+
+    public string Name(string moduleId) => registry.Find(moduleId)?.Module.Name ?? moduleId;
+}

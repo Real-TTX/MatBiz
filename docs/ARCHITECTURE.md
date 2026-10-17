@@ -134,6 +134,7 @@ Code-Basis im SDK (`_Table`, `_Toolbar`, `_Pager`, `mb-tabs`, `mb-input`, `mb-se
 | Benachrichtigungen | nur in der Anwendung (Liste + Menü-Zähler); E-Mail und Push fehlen noch (SMTP-Konfiguration nötig); gelesene Hinweise werden nach N Tagen endgültig gelöscht (sie sind keine Geschäftsdaten) | erst der Kanal, der ohne weitere Infrastruktur geht |
 | Wer ein Ereignis sehen darf | Administrator oder jemand mit einem `….read`-Recht des Moduls (Konvention) | Ereignisse tragen kein eigenes Recht; die Konvention gilt für alle eingebauten Module |
 | Workflow-Regeln | einfache Regeln „Ereignis → Aufgabe“ mit Textvorlagen; keine Bedingungen, keine mehrstufigen Abläufe | der häufigste Fall zuerst; Bedingungen und Ketten sind der nächste Schritt (eigener Abschnitt in der Roadmap) |
+| Import | legt nur **neue** Datensätze an (kein Abgleich/Update über Nummern), Zeile für Zeile; was schon importiert ist, bleibt auch wenn spätere Zeilen scheitern; höchstens 10.000 Zeilen / 10 MB je Datei, synchron | der Prüflauf zeigt vorher alle Fehler; ein Update-Import braucht pro Ziel eine eindeutige Zuordnung (nächster Schritt) |
 | Unabhängige Modul-Deployments | Eingebaute Module werden mit dem Image ausgeliefert; unabhängig deploybar sind Module/Erweiterungen als **Plugin-Paket** | ein Monolith-Image ist die einfachste deploybare Einheit |
 
 ## 5. Offene Punkte / fehlende Voraussetzungen

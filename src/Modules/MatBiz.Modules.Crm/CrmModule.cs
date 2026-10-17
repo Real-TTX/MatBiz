@@ -106,6 +106,8 @@ public sealed class CrmModule : MatBizModule
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped<CustomerService>();
+        services.AddScoped<IImportTarget, CustomerImport>();
+        services.AddScoped<IExportSource, CustomerExport>();
     }
 
     public override void MapApi(IEndpointRouteBuilder api) => CrmApi.Map(api);

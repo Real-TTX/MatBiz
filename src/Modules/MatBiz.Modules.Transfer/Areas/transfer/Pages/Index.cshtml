@@ -1,0 +1,48 @@
+@page
+@model MatBiz.Modules.Transfer.Pages.IndexModel
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Exportieren" icon="download">
+            @if (Model.Sources.Count == 0)
+            {
+                <p class="mat-hint">Es gibt nichts, was du exportieren darfst.</p>
+            }
+            else
+            {
+                <ul class="mat-itemlist" id="export-list">
+                    @foreach (var s in Model.Sources)
+                    {
+                        <li class="mat-item">
+                            <a class="mat-item__main" href="/transfer?handler=Export&amp;type=@s.Type" download>
+                                <span class="mat-item__lead">@Ui.Icon("download")</span>
+                                <span class="mat-item__body">
+                                    <span class="mat-item__title">@s.Label</span>
+                                    <span class="mat-item__text">@Model.ModuleName(s.ModuleId) · @Ui.Plural(s.Columns.Count, "Spalte", "Spalten") · CSV</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        <mb-card title="Importieren" icon="upload">
+            <p>Eine CSV-Datei (z. B. aus Excel „CSV UTF-8“) wird Zeile für Zeile übernommen: erst die Spalten zuordnen, dann prüfen, dann importieren.
+               Zeilen mit Fehlern werden ausgelassen und aufgelistet.</p>
+            @if (Model.CanImport)
+            {
+                <a class="mat-btn mat-btn--primary" href="/transfer/Import">@Ui.Icon("upload")<span>Datei importieren</span></a>
+            }
+            else
+            {
+                <p class="mat-hint">Zum Importieren fehlt dir das Recht.</p>
+            }
+        </mb-card>
+    </div>
+</div>
+
+<div class="mat-list">
+    <partial name="_Table" model="Model.Jobs" />
+</div>

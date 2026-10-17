@@ -2038,6 +2038,131 @@
           }
         }
       }
+    },
+    "/api/v1/transfer/targets": {
+      "get": {
+        "tags": [
+          "Import \u0026 Export"
+        ],
+        "summary": "Was importiert werden kann, mit den Spalten.",
+        "operationId": "transfer.targets.list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TargetDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transfer/imports/{type}": {
+      "post": {
+        "tags": [
+          "Import \u0026 Export"
+        ],
+        "summary": "Eine CSV-Datei importieren (multipart: file; dryRun=true pr\u00FCft nur).",
+        "operationId": "transfer.imports.create",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transfer/sources": {
+      "get": {
+        "tags": [
+          "Import \u0026 Export"
+        ],
+        "summary": "Was exportiert werden kann.",
+        "operationId": "transfer.sources.list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SourceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transfer/exports/{type}": {
+      "get": {
+        "tags": [
+          "Import \u0026 Export"
+        ],
+        "summary": "Eine Quelle als CSV (Semikolon, UTF-8).",
+        "operationId": "transfer.exports.get",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2756,6 +2881,126 @@
         "type": "string",
         "format": "binary"
       },
+      "ImportField": {
+        "required": [
+          "name",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aliases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ImportLineError": {
+        "required": [
+          "line",
+          "field",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportSummary": {
+        "required": [
+          "rows",
+          "valid",
+          "invalid",
+          "imported",
+          "failed",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "valid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "invalid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "imported": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportLineError"
+            }
+          }
+        }
+      },
       "InfoResponse": {
         "required": [
           "product",
@@ -3456,6 +3701,32 @@
           "Discontinued"
         ]
       },
+      "SourceDto": {
+        "required": [
+          "type",
+          "label",
+          "module",
+          "columns"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SubscribableEvent": {
         "required": [
           "type",
@@ -3784,6 +4055,32 @@
           "Inactive"
         ]
       },
+      "TargetDto": {
+        "required": [
+          "type",
+          "label",
+          "module",
+          "fields"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportField"
+            }
+          }
+        }
+      },
       "TaskDto": {
         "required": [
           "id",
@@ -4109,6 +4406,9 @@
     },
     {
       "name": "Workflow \u0026 Aufgaben"
+    },
+    {
+      "name": "Import \u0026 Export"
     }
   ]
 }

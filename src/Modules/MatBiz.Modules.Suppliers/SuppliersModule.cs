@@ -104,6 +104,8 @@ public sealed class SuppliersModule : MatBizModule
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped<SupplierService>();
+        services.AddScoped<IImportTarget, SupplierImport>();
+        services.AddScoped<IExportSource, SupplierExport>();
     }
 
     public override void MapApi(IEndpointRouteBuilder api) => SuppliersApi.Map(api);

@@ -96,7 +96,7 @@ public sealed class TasksTests(AppFixture app)
         await app.AsAdminInAsync(tenant, async sp =>
         {
             var crm = sp.GetRequiredService<MatBiz.Modules.Crm.Data.CrmDbContext>();
-            var message = (await crm.OutboxMessage.Where(m => m.Type == CrmModule.Events.CustomerCreated).ToListAsync()).Single(m => m.Payload.Contains("Werft Kranich"));
+            var message = (await crm.OutboxMessage.Where(m => m.Type == CrmModule.Events.CustomerCreated && m.TenantId == tenant).ToListAsync()).Single(m => m.Payload.Contains("Werft Kranich"));
             var envelope = new MatBiz.Sdk.Events.EventEnvelope(message.EventId, message.Type, message.Version, message.CreateDate, tenant, null, "crm", null,
                 JsonDocument.Parse(message.Payload).RootElement.Clone());
             var runner = sp.GetRequiredService<WorkflowRunner>();

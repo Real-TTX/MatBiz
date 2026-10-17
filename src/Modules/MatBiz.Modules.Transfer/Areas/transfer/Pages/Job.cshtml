@@ -1,0 +1,91 @@
+@page
+@model MatBiz.Modules.Transfer.Pages.JobModel
+@{
+    var job = Model.Job;
+    var done = job.Status == ImportStatus.Done;
+}
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="job-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+@if (done)
+{
+    <div class="mat-alert @(job.Failed == 0 ? "mat-alert--success" : "mat-alert--warning")" id="job-done">
+        @Ui.Icon(job.Failed == 0 ? "check" : "alert")
+        <div class="mat-alert__body">
+            <strong>@Ui.Plural(job.Imported, "Datensatz", "Datensätze") importiert</strong>
+            @if (job.Failed > 0) { <span>, @Ui.Plural(job.Failed, "Zeile", "Zeilen") ausgelassen (siehe unten).</span> }
+            else { <span>, keine Fehler.</span> }
+        </div>
+    </div>
+}
+else if (Model.Target is null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert">@Ui.Icon("alert")<div class="mat-alert__body">Das Ziel dieses Imports ist nicht mehr da, oder dir fehlt das Recht dafür.</div></div>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="Check" asp-route-id="@job.Id" novalidate>
+        <mb-card title="Spalten zuordnen" icon="table" sub="@($"{Ui.Plural(job.Rows, "Zeile", "Zeilen")} in der Datei; erkannte Spalten sind schon zugeordnet.")">
+            <div class="mat-form__grid">
+                @foreach (var field in Model.Target.Fields)
+                {
+                    var selected = Model.Current.TryGetValue(field.Name, out var index) ? index.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-1";
+                    <mb-select name="@($"Map[{field.Name}]")" id="@($"map-{field.Name}")" label="@field.Label" items="Model.Columns" value="@selected"
+                               required="@field.Required" hint="@field.Hint" />
+                }
+            </div>
+        </mb-card>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn @(job.Status == ImportStatus.Checked ? "mat-btn--secondary" : "mat-btn--primary")">@Ui.Icon("check")<span>@(job.Status == ImportStatus.Checked ? "Erneut prüfen" : "Prüfen")</span></button>
+            <a class="mat-btn mat-btn--secondary" href="/transfer">@Ui.Icon("back")<span>Zurück</span></a>
+        </div>
+    </form>
+}
+
+@if (job.Status != ImportStatus.Uploaded)
+{
+    <div id="result">
+        @if (job.Status == ImportStatus.Checked && Model.Target is not null)
+        {
+            <mb-card title="Ergebnis der Prüfung" icon="check-square">
+                <dl class="mat-kv">
+                    <dt>Zeilen</dt><dd>@Fmt.Integer(job.Rows)</dd>
+                    <dt>In Ordnung</dt><dd id="valid-count">@Fmt.Integer(job.Valid)</dd>
+                    <dt>Mit Fehlern</dt><dd id="invalid-count">@(job.Invalid > 0 ? Ui.Pill(Fmt.Integer(job.Invalid), "warn") : Ui.Text("0"))</dd>
+                </dl>
+            </mb-card>
+            @if (job.Valid > 0)
+            {
+                <form method="post" asp-page-handler="Run" asp-route-id="@job.Id" class="mat-btn-row">
+                    <button type="submit" class="mat-btn mat-btn--primary" id="run" data-confirm="@($"{Ui.Plural(job.Valid, "Datensatz", "Datensätze")} anlegen?")" data-confirm-ok="Importieren">
+                        @Ui.Icon("upload")<span>@Ui.Plural(job.Valid, "Datensatz", "Datensätze") importieren</span>
+                    </button>
+                </form>
+            }
+        }
+
+        @if (job.Errors.Count > 0)
+        {
+            <mb-card title="Zeilen mit Fehlern" icon="alert">
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="error-table">
+                        <caption class="mat-sr-only">Zeilen mit Fehlern</caption>
+                        <thead><tr><th scope="col" class="mat-num">Zeile</th><th scope="col">Spalte</th><th scope="col">Fehler</th></tr></thead>
+                        <tbody>
+                            @foreach (var e in job.Errors)
+                            {
+                                <tr><td data-label="Zeile" class="mat-num">@e.Line</td><td data-label="Spalte">@Ui.TextOrNone(e.Field)</td><td data-label="Fehler">@e.Message</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mat-actions">
+                    <a class="mat-btn mat-btn--secondary" href="/transfer/Job?id=@job.Id&amp;handler=Errors">@Ui.Icon("download")<span>Fehlerliste als CSV</span></a>
+                </div>
+            </mb-card>
+        }
+    </div>
+}

@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Modules.Transfer.Pages.ImportModel
+
+<form class="mat-form" method="post" enctype="multipart/form-data" novalidate>
+    @if (Model.Error is not null)
+    {
+        <div class="mat-alert mat-alert--danger" role="alert" id="import-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+    }
+    <mb-card title="Was wird importiert?" icon="table">
+        <div class="mat-form__grid">
+            <mb-select for="Target" label="Ziel" items="Model.Targets" required="true" full="true" />
+        </div>
+        <div class="mat-field">
+            <label class="mat-label" for="import-file">CSV-Datei <span class="mat-req" aria-hidden="true">*</span></label>
+            <div class="mat-upload" data-upload data-max-files="1" data-max-size="10MB">
+                <input class="mat-upload__input" type="file" id="import-file" name="Attachment" accept=".csv,.txt" required />
+            </div>
+            <span class="mat-hint">Erste Zeile: Spaltenüberschriften. Trennzeichen Semikolon, Komma oder Tab; UTF-8 oder Windows-1252; höchstens 10.000 Zeilen.</span>
+        </div>
+    </mb-card>
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("arrow-right")<span>Weiter</span></button>
+        <a class="mat-btn mat-btn--secondary" href="/transfer">@Ui.Icon("back")<span>Zurück</span></a>
+    </div>
+</form>

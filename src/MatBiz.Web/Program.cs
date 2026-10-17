@@ -123,6 +123,7 @@ services.AddSingleton<UserDirectory>();
 services.AddSingleton<IUserDirectory>(sp => sp.GetRequiredService<UserDirectory>());
 services.AddSingleton<IRecordLinks, RecordLinks>();
 services.AddSingleton<IPermissionDirectory, PermissionDirectory>();
+services.AddSingleton<IModuleStatus, ModuleStatus>();
 services.AddSingleton<IEventPublisher, PlatformEventPublisher>();
 services.AddSingleton<SessionCache>();
 services.AddSingleton<TwoFactorTicket>();

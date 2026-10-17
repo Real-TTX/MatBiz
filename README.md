@@ -86,6 +86,15 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - Neue SDK-Verträge für alle Module: **Datensatzseiten** (`RecordPage("crm.customer", …, "/crm/Customers/Details?id={id}")` → `IRecordLinks`),
   **Rechte anderer** (`IPermissionDirectory`), **Menü-Zähler** (`IMenuBadge`)
 
+**Import & Export (Phase 2)**
+- **Export** von Kunden, Artikeln, Lieferanten und Aufgaben als CSV (Semikolon, UTF-8, Excel-tauglich, Formeln entschärft); jede Quelle mit ihrem
+  eigenen Exportrecht, Einkaufspreise nur mit dem Recht dazu
+- **Import** von Kunden, Artikeln und Lieferanten in drei Schritten: Datei hochladen (Trennzeichen und Zeichensatz werden erkannt) → Spalten zuordnen
+  (Überschriften wie „Firma“, „EAN“, „VK“ werden automatisch erkannt) → **Prüflauf** → Import; jede Zeile geht durch die Regeln des Moduls
+  (dieselben Prüfungen wie auf der Seite und in der API), fehlerhafte Zeilen werden ausgelassen und als Liste/CSV gezeigt
+- REST-API: `GET /api/v1/transfer/exports/{type}`, `POST /api/v1/transfer/imports/{type}?dryRun=true` (multipart)
+- Neue SDK-Verträge: `IImportTarget`, `IExportSource`, `IModuleStatus`, Helfer `ImportValue` (Zahlen in deutscher und internationaler Schreibweise)
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -262,6 +271,7 @@ src/Modules/MatBiz.Modules.Suppliers Lieferanten
 src/Modules/MatBiz.Modules.Documents Dokumente
 src/Modules/MatBiz.Modules.Tasks     Workflow & Aufgaben
 src/Modules/MatBiz.Modules.Notifications Benachrichtigungen
+src/Modules/MatBiz.Modules.Transfer  Import & Export
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)
