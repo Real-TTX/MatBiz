@@ -20,7 +20,9 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 1.10 | Backup: Pläne mit Zeitplan, Ziele (Ordner, NAS/SMB), Retention, Verschlüsselung, Wiederherstellung | ✅ |
 | 1.11 | Referenzmodul CRM: Kunden, Ansprechpartner, Notizen, Suche/Filter/Sortierung, Freigabelink, API, Events, Einstellungen, Kachel | ✅ |
 | 1.12 | Beispiel-Plugin (Assembly) + Integrations-Plugin (Remote) | ✅ |
-| 1.13 | Tests: Unit, Integration (Postgres), Vertragstests (OpenAPI, Events) | ✅ |
+| 1.13 | Tests: Unit, Integration (Postgres), Vertragstests (OpenAPI, Events), End-to-End (Playwright) | ✅ |
+| 1.14 | Anmeldung über MatIdentity (OIDC, MatPlatform `AddMatIdentitySignIn`) | ⬜ |
+| 1.15 | Mattiverse-Katalogeintrag, Eintrag in der MatDesign-Registry (Akzent, Port) | ⬜ |
 
 ## Modulliste
 

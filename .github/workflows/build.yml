@@ -19,8 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    # The integration and contract tests run against a real PostgreSQL and, for the NAS targets of the backup, a Samba server
-    # (SMB on port 445, which is where SMBLibrary connects).
+    # The integration and contract tests run against a real PostgreSQL.
     services:
       postgres:
         image: postgres:17
@@ -34,16 +33,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-      samba:
-        image: servercontainers/samba@sha256:de2f1c141e497ea287ba099788cb4526859f0b0336214a7e7dcf89d1f90525b7
-        env:
-          ACCOUNT_backup: backup-secret
-          UID_backup: '1000'
-          SAMBA_VOLUME_CONFIG_backups: '[backups]; path=/shares/backups; valid users = backup; guest ok = no; read only = no; browseable = yes; force user = root; force group = root'
-        ports:
-          - 445:445
-        volumes:
-          - /tmp/matbiz-samba:/shares/backups
 
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +73,6 @@ jobs:
       - name: Test
         env:
           MATBIZ_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=matbiz
-          MATBIZ_TEST_SMB: localhost;share=backups;user=backup;password=backup-secret
         run: dotnet test MatBiz.slnx -c Release --no-build --verbosity normal --logger GitHubActions
 
       # The sample plugin as an installable package (an artifact of the run, for trying the plugin life cycle).

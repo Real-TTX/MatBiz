@@ -128,4 +128,10 @@ Code-Basis im SDK (`_Table`, `_Toolbar`, `_Pager`, `mb-tabs`, `mb-input`, `mb-se
   Bis dahin setzt MatBiz die Farbe in `wwwroot/css/app.css` selbst.
 - **GitHub**: Das Remote `Real-TTX/MatBiz` ist eingetragen; Pushen braucht eine Anmeldung an GitHub auf diesem Rechner (`gh auth login` ist nicht erfolgt).
 - **Mattiverse-Katalogeintrag** (`src/Mattiverse.Core/Catalog/apps/matbiz.yml`) fehlt noch (Plattform-Vertrag, Definition of Done Punkt 5).
-- Signierte Plugins: Der Hash wird geprüft; eine Signaturprüfung mit Zertifikat ist vorbereitet (`plugin.json: signature`), aber ohne PKI nur „vertrauen nach Freigabe“.
+- **Anmeldung über MatIdentity (OIDC)** ist noch nicht angebunden: MatPlatform ist kopiert und `/api*` akzeptiert `MAT_API_KEY`, aber die Seiten melden nur
+  lokal an (Spalten `User.ExternalSubject` und `UserSession.IdToken` sind vorbereitet).
+- **Signierte Plugins**: geprüft werden Hash (bei jedem Start), Referenzen und verbotene APIs; eine Signatur mit Zertifikat setzt eine PKI voraus.
+- **Remote-Plugins**: die Ziel-Adresse von Webhooks ist frei wählbar (auch interne Adressen); wer Webhooks anlegt, ist Administrator. Eine Sperrliste
+  für interne Netze wäre der nächste Schritt, falls Mandanten-Administratoren eingeführt werden.
+- **Unabhängiges Deployment** eines eingebauten Moduls ist heute „neues Image“; als Plugin-Paket ist ein Modul einzeln installier-, aktualisier- und
+  entfernbar.

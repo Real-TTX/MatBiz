@@ -1,0 +1,235 @@
+<div align="center">
+
+<img src="src/MatBiz.Web/wwwroot/logo.svg" width="96" alt="MatBiz" />
+
+# MatBiz
+
+**Das modulare ERP der Mat-Familie: ein Plattformkern, fachliche Module mit eigener Datenhoheit und Plugins von Drittanbietern.**
+
+Selbst gehostet, ein Container plus PostgreSQL, deutsche Oberfläche im Design von [MatDesign](../MatDesign), API-first.
+
+</div>
+
+![Kundenliste mit Toolbar über der Tabelle](docs/images/customers.png)
+
+---
+
+## Worum es geht
+
+MatBiz soll ein All-in-One-ERP werden, das trotzdem schlank bleibt: Jede fachliche Funktion (CRM, Artikel, Einkauf, Lager, Rechnungen …) ist ein
+**Modul** mit eigenem Datenbankschema, eigenen Seiten, eigener REST-API, eigenen Rechten und Ereignissen. Der **Plattformkern** liefert, was alle
+Module brauchen: Anmeldung mit TOTP, Mandanten, Rechte, Konfiguration, Audit-Log, Ereignisse und Webhooks, die Modul- und Plugin-Verwaltung, Backup und
+die Administration. **Plugins** von Drittanbietern erweitern MatBiz, ohne den Code von MatBiz anzufassen – im Prozess (geprüft) oder als
+Integrations-Dienst außerhalb (echte Sandbox über die API).
+
+Architekturentscheidungen und Annahmen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Umsetzungsplan und Modulliste: [docs/ROADMAP.md](docs/ROADMAP.md) ·
+Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+
+## Auf einen Blick
+
+**Plattformkern (Phase 1)**
+- **Anmeldung**: lokale Konten, **TOTP** (Authenticator-App, QR-Code, 10 Wiederherstellungscodes, Pflicht für Admins oder alle einstellbar), Sperre nach
+  5 Fehlversuchen, **Sitzungen in der Datenbank** – ein Container-Neustart meldet niemanden ab
+- **Rollen**: *Administrator*, *Benutzer*, *Anonym* (Freigabelink); dazu **Rechte**, die jedes Modul deklariert, mit Standard pro Rolle und einer Matrix
+  zum Anpassen; API-Schlüssel haben genau ihre Rechte
+- **Mandanten**: jeder Geschäftsdatensatz gehört einem Mandanten (automatischer Filter, Schreibschutz über Mandantengrenzen), Mitgliedschaften,
+  Mandantenwechsel im Menü
+- **Module**: Registry mit Prüfung (Ids, Präfixe, Abhängigkeiten, Plattform-Version), pro Mandant ein-/ausschaltbar (aus = Menü weg, Seiten und API 404),
+  Einstellungen als Formular aus den Definitionen des Moduls (global und pro Mandant, mit abhängigen Feldern)
+- **API & Ereignisse**: versionierte REST-API `/api/v1/…` mit **OpenAPI**, Fehler als Problem Details mit Korrelations-Id; Ereignisse in der
+  **Outbox** des Moduls (gleiche Transaktion), zugestellt an Module, Plugins und **Webhooks** (HMAC-SHA256, Wiederholungen mit Backoff)
+- **Plugins**: Upload, statische Prüfung, Rechtefreigabe, Aktivieren, **Update mit Rollback**, Deaktivieren, Deinstallieren (optional mit Daten),
+  Neustart aus der Oberfläche
+- **Audit, Logging, Monitoring**: jede Änderung mit Feldern, Person, Mandant, Adresse und Korrelations-Id; strukturierte Logs, Health-Checks,
+  Systemseite mit den letzten Warnungen, optional OpenTelemetry
+- **Backup** mit **Zeitplänen** (stündlich, täglich, wöchentlich, monatlich) **direkt auf ein NAS per SMB** (ohne Mount) oder in einen Ordner,
+  **Retention** (letzte N, je Tag/Woche/Monat), Verschlüsselung, Wiederherstellung mit Sicherheitskopie
+- **Mat-Plattformvertrag**: `/api`, `/api/health`, `/api/state`, `/api/configure`, `/api/actions` (MatPlatform 1.1.0) für Mattiverse und Matmon
+
+**Referenzmodul CRM & Kunden (Phase 2)**
+- Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Ansprechpartner, Verlauf (Notizen, Anrufe, Termine, E-Mails)
+- Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,
+  6 Einstellungen
+
+## Screenshots
+
+| Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
+|---|---|---|
+| ![Dashboard mit den Kacheln der Module und dem Umschalter](docs/images/switcher.png) | ![Kundendetails mit Tabs](docs/images/customer.png) | ![Verlauf eines Kunden](docs/images/customer-history.png) |
+
+| Filter als Dialog | Bearbeiten (abhängige Felder) | Dunkel |
+|---|---|---|
+| ![Filterdialog der Kundenliste](docs/images/customers-filter.png) | ![Neuer Kunde](docs/images/customer-edit.png) | ![Kunde im dunklen Design](docs/images/customer-dark.png) |
+
+| Module pro Mandant | Ein Plugin | Rechte |
+|---|---|---|
+| ![Module der Installation](docs/images/admin-modules.png) | ![Details eines Plugins](docs/images/admin-plugin.png) | ![Rechte-Matrix](docs/images/admin-permissions.png) |
+
+| Ereigniskatalog | Einstellungen eines Moduls | System |
+|---|---|---|
+| ![Ereigniskatalog](docs/images/admin-events.png) | ![Einstellungen des CRM](docs/images/admin-settings.png) | ![Systemseite](docs/images/admin-system.png) |
+
+| Auf dem Handy | Das Menü | Ein Freigabelink (ohne Konto) |
+|---|---|---|
+| ![Kundenliste auf dem Handy](docs/images/phone-customers.png) | ![Menü auf dem Handy](docs/images/phone-menu.png) | ![Freigegebene Kundenkarte](docs/images/share.png) |
+
+## Schnellstart
+
+```yaml
+# docker-compose.yml
+name: matbiz
+services:
+  matbiz:
+    image: ghcr.io/real-ttx/matbiz:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "2501:2501"
+    environment:
+      MATBIZ__Database__Host: postgres
+      MATBIZ__Database__Password: matbiz
+    volumes:
+      - matbiz-data:/data
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: matbiz
+      POSTGRES_DB: matbiz
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d matbiz"]
+      interval: 5s
+      retries: 20
+    volumes:
+      - matbiz-db:/var/lib/postgresql/data
+volumes:
+  matbiz-data:
+  matbiz-db:
+```
+
+```bash
+docker compose up -d
+```
+
+Dann **http://localhost:2501** öffnen: Der erste Aufruf legt das Unternehmen (den ersten Mandanten) und das Administrator-Konto an. Datenbank und
+Schemas werden beim Start angelegt und migriert; ein Update ist `docker compose pull && docker compose up -d`.
+
+| Tag | gebaut aus | wofür |
+|---|---|---|
+| `ghcr.io/real-ttx/matbiz:latest` | `main` | Releases (`<major>.<minor>.<build>-<datum>`) |
+| `ghcr.io/real-ttx/matbiz:nightly` | `dev` | neueste Entwicklung (`nightly-<build>-<datum>`) |
+
+### Einstellungen
+
+Keine ist nötig, außer der Datenbank. Alles Weitere stellt die Administration ein (gespeichert als JSON im Volume).
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `MATBIZ__Database__Host`, `__Port`, `__Database`, `__Username`, `__Password` | `postgres`, `5432`, `matbiz`, `postgres`, `matbiz` | PostgreSQL |
+| `MATBIZ__Server__PublicUrl` | – | Adresse für Freigabelinks (`https://erp.example.de`); sonst aus der Anfrage |
+| `MATBIZ__Server__TimeZone` | `Europe/Berlin` | Zeitzone für Datumsangaben und Backup-Zeitpläne |
+| `MATBIZ__Server__ForceSecureCookie` | `false` | Cookie nur über HTTPS (hinter einem Reverse Proxy mit TLS) |
+| `MATBIZ_DATA` | `/data` | Datenverzeichnis (Konfiguration, Schlüssel, Plugins, Backups-Zwischenablage) |
+| `MATBIZ_PORT` | `2501` | Port im Container |
+| `MAT_API_KEY` | – | Schlüssel für `/api/state`, `/api/configure`, `/api/actions` (Mat-Plattformvertrag; Mattiverse setzt ihn) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | – | gesetzt: Traces und Metriken per OTLP |
+
+### Das Volume `/data`
+
+```
+/data
+├─ config/app.json            Einstellungen der Installation (Datenbank und Server per Umgebungsvariable überschreibbar)
+├─ config/modules/<id>.json   Einstellungen der Module (global und pro Mandant; Geheimnisse verschlüsselt)
+├─ keys/                      DataProtection-Schlüssel (Sitzungen und Geheimnisse überleben Neustarts)
+├─ plugins/<id>/<version>/    installierte Plugins; plugins/enabled.json = was beim Start geladen wird
+├─ modules/<id>/              Dateien, die ein Modul selbst ablegt
+└─ backups/                   lokale Sicherungen und Sicherheitskopien vor einer Wiederherstellung
+```
+
+## API
+
+- **REST**: `/api/v1/<modul>/…`, beschrieben unter **`/openapi/v1.json`**. Anmeldung mit einem API-Schlüssel (Administration › API-Schlüssel):
+  `Authorization: Bearer mbk_…` oder `X-MatBiz-Key: mbk_…`. Ein Schlüssel gehört zu **einem Mandanten** und hat **genau** die Rechte, mit denen er erstellt
+  wurde. Aus dem Browser (Cookie) brauchen ändernde Aufrufe das Anti-Forgery-Token im Header `RequestVerificationToken`.
+- **Fehler** sind RFC-7807-Problem-Details mit `correlationId` (steht auch im Audit-Log und in den Logs); `400` nennt die Felder.
+- **Kompatibilität**: v1 wird nur erweitert. Der Vertragstest vergleicht jede Änderung mit `tests/contracts/openapi-v1.json`; Entfernen oder Umbenennen
+  bricht den Build. Brüche bekommen `/api/v2`.
+
+```bash
+curl -H "Authorization: Bearer mbk_…" "http://localhost:2501/api/v1/crm/customers?q=nord&status=Active"
+curl -X POST -H "Authorization: Bearer mbk_…" -H "Content-Type: application/json" \
+     -d '{"name":"Beispiel GmbH","city":"Kiel"}' http://localhost:2501/api/v1/crm/customers
+```
+
+### Ereignisse und Webhooks
+
+Jedes Ereignis kommt im selben Umschlag (Administration › Ereignisse zeigt den Katalog):
+
+```json
+{ "id": "…", "type": "crm.customer.created", "version": 1, "occurredUtc": "2026-10-17T09:30:00Z",
+  "tenantId": 1, "userId": 3, "source": "crm", "correlationId": "…", "data": { "id": 42, "number": "K-00042", "name": "…" } }
+```
+
+Ein Webhook bekommt es per `POST` mit `X-MatBiz-Event`, `X-MatBiz-Delivery` (= Ereignis-Id, für Duplikate), `X-MatBiz-Timestamp` und
+`X-MatBiz-Signature: sha256=HEX(HMAC-SHA256(geheimnis, timestamp + "." + body))`. Nicht-2xx-Antworten werden nach 1, 5, 30 Minuten, 2 und 12 Stunden
+wiederholt. Zustellung ist *mindestens einmal*.
+
+## Module und Plugins
+
+| | Modul (eingebaut) | Assembly-Plugin | Integrations-Plugin |
+|---|---|---|---|
+| Ausgeliefert | mit dem Image | als ZIP hochgeladen | als `plugin.json` hochgeladen |
+| Läuft | im Prozess | im Prozess, eigener Load-Context | außerhalb, eigener Dienst |
+| Kann | alles | alles, was ein Modul kann | Webhooks empfangen, REST-API mit eigenem Schlüssel, Seiten im Sandbox-Frame |
+| Isolation | Code-Review | statische Prüfung, Hash bei jedem Start, Rechtefreigabe | echte Sandbox: nur HTTP, nur freigegebene Rechte |
+
+Ein **neues Modul** ist ein Projekt unter `src/Modules/`, das nur `MatBiz.Sdk` kennt, plus eine Zeile im `MatBiz.Web.csproj` – bestehende Module ändern sich
+nicht ([docs/ROADMAP.md](docs/ROADMAP.md#ein-neues-modul-anlegen-kurzfassung)). Ein **Plugin** baut auf demselben SDK auf
+([docs/PLUGINS.md](docs/PLUGINS.md)); das Beispiel `plugins/MatBiz.Plugins.Sample` bringt eine Seite, eine API, eine Kachel, einen Event-Handler und ein
+eigenes Schema mit:
+
+```powershell
+./scripts/package-plugin.ps1        # -> artifacts/sample-hello-1.0.1.zip, dann Administration › Plugins
+```
+
+## Backup
+
+Administration › Backup: **Ziele** (Ordner oder **NAS per SMB** mit Freigabe, Benutzer, Passwort – verschlüsselt gespeichert), **Pläne** (Zeitplan,
+Umfang *System* oder *System und Dateien*, optional ein Passwort zum Verschlüsseln, Aufbewahrung: die letzten N plus je eine pro Tag/Woche/Monat) und
+**Wiederherstellung** (von einem Ziel oder hochgeladen; vorher wird eine Sicherheitskopie angelegt). Eine Sicherung enthält alle Schemas (Plattform
+und Module, binäres `COPY` in einer Transaktion), die Einstellungen ohne Datenbankpasswort und die Schlüssel; mit Dateien auch die Plugins.
+
+## Entwicklung
+
+```powershell
+./scripts/redeploy.ps1            # Image neu bauen und Dev-Stack neu deployen: Web 2501, pgAdmin 2502, Postgres 12501
+./scripts/redeploy.ps1 -Fresh     # dasselbe mit leeren Volumes
+dotnet build MatBiz.slnx          # 0 Warnungen
+$env:MATBIZ_TEST_DB = "Host=localhost;Port=12501;Username=postgres;Password=matbiz"; dotnet test MatBiz.slnx
+cd tests/e2e; npm install; node flow.js http://localhost:2501   # End-to-End gegen den laufenden Stack
+```
+
+Details, Konventionen und Zugangsdaten des Dev-Stacks: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+```
+src/MatBiz.Core                  TOTP, Passwort-Hashing, semantische Versionen (keine Web-Typen)
+src/MatBiz.Sdk                   SDK für Module und Plugins: Verträge, ModuleDbContext, UI-Kit (Tabelle, Toolbar, Pager, Tabs, Felder)
+src/MatBiz.Web                   Host und Plattformkern, Administration, MatUi (wwwroot/ui), MatPlatform (Kopie)
+src/Modules/MatBiz.Modules.Crm   Referenzmodul CRM & Kunden
+plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
+tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
+tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)
+```
+
+## Branches und Versionen
+
+| Branch | Zweck | Version |
+|---|---|---|
+| `main` | Release | `<major>.<minor>.<build>-<yyyyMMdd>` |
+| `dev` | Entwicklung | `nightly-<build>-<yyyyMMdd>` |
+| lokal | – | `local-<yyyyMMdd>` |
+
+`Major`/`Minor` stehen in [Directory.Build.props](Directory.Build.props), die Build-Nummer kommt aus der GitHub Action (`github.run_number`). Die Action
+baut, testet (mit PostgreSQL), packt das Beispiel-Plugin und veröffentlicht das Image (amd64 und arm64) in der GitHub Container Registry.
