@@ -1,0 +1,84 @@
+# MatBiz – Umsetzungsplan
+
+Inkrementell, in kleinen lauffähigen Schritten. Jeder Schritt endet mit grünem Build, grünen Tests und einem lauffähigen Stack (`scripts/redeploy.ps1`).
+
+Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
+
+## Iteration 1 – Plattformkern, Referenzmodul, Plugin-Lebenszyklus
+
+| # | Schritt | Status |
+|---|---|---|
+| 1.1 | Gerüst: Solution, Directory.Build.props (Versionierung release/nightly/local), Dockerfile, Compose dev/release (Port 2501), GitHub Action, `redeploy.ps1`, MatUi-Kopie, Logo | ✅ |
+| 1.2 | SDK: Modulvertrag, `ModuleDbContext` (Audit-Spalten, Soft Delete, Mandant, Outbox), UI-Kit | ✅ |
+| 1.3 | Identity & Access: Einrichtung des ersten Admins, Anmeldung, DB-Sessions, TOTP + Recovery-Codes, Benutzerverwaltung, Rollen + Rechte | ✅ |
+| 1.4 | Organisation & Mandanten: Mandanten, Mitgliedschaften, Mandantenwechsel | ✅ |
+| 1.5 | Modul- und Plugin-Management: Registry, Aktivierung pro Mandant, Plugin-Upload/Prüfung/Aktivierung/Update/Deinstallation | ✅ |
+| 1.6 | API & Events: REST v1, OpenAPI, API-Schlüssel, Outbox-Dispatcher, Webhooks, MatPlatform `/api` | ✅ |
+| 1.7 | Konfiguration: JSON-Konfiguration, deklarierte Moduleinstellungen (global/Mandant) | ✅ |
+| 1.8 | Audit, Logging, Monitoring: Audit-Log, Korrelations-Id, Health-Checks, Systemseite | ✅ |
+| 1.9 | Zentrale Administration | ✅ |
+| 1.10 | Backup: Pläne mit Zeitplan, Ziele (Ordner, NAS/SMB), Retention, Verschlüsselung, Wiederherstellung | ✅ |
+| 1.11 | Referenzmodul CRM: Kunden, Ansprechpartner, Notizen, Suche/Filter/Sortierung, Freigabelink, API, Events, Einstellungen, Kachel | ✅ |
+| 1.12 | Beispiel-Plugin (Assembly) + Integrations-Plugin (Remote) | ✅ |
+| 1.13 | Tests: Unit, Integration (Postgres), Vertragstests (OpenAPI, Events) | ✅ |
+
+## Modulliste
+
+### Phase 1 – Plattform-Grundlage
+| # | Modul | Status | Wo |
+|---|---|---|---|
+| 1 | Identity & Access Management | ✅ | Kern |
+| 2 | Organisation & Mandantenverwaltung | ✅ | Kern |
+| 3 | Modul- und Plugin-Management | ✅ | Kern |
+| 4 | API- & Event-System | ✅ | Kern |
+| 5 | Konfigurationsmanagement | ✅ | Kern |
+| 6 | Audit, Logging & Monitoring | ✅ | Kern |
+| 7 | Zentrale Administration | ✅ | Kern |
+
+### Phase 2 – Erste Unternehmensmodule
+| # | Modul | Status | Hinweis |
+|---|---|---|---|
+| 8 | CRM & Kundenverwaltung | ✅ | Referenzmodul `crm` |
+| 9 | Artikel- & Produktverwaltung | ⬜ | nächstes Modul nach dem Muster von `crm` |
+| 10 | Lieferantenverwaltung | ⬜ | |
+| 11 | Dokumentenmanagement | ⬜ | Speicher-Abstraktion (Volume/SMB) aus dem Backup wiederverwenden |
+| 12 | Workflow- & Aufgabenmanagement | ⬜ | baut auf Events auf |
+| 13 | Benachrichtigungen | ⬜ | Abonnent des Event-Busses |
+| 14 | Globale Suche | 🟡 | Vertrag `ISearchProvider` + Suchseite vorhanden, CRM liefert Treffer |
+| 15 | Import & Export | 🟡 | CSV-Export im CRM; generischer Import offen |
+
+### Phase 3 – ERP-Kernfunktionen
+| # | Modul | Status |
+|---|---|---|
+| 16 | Vertrieb & Auftragsmanagement | ⬜ |
+| 17 | Einkauf & Bestellmanagement | ⬜ |
+| 18 | Lager & Warenwirtschaft | ⬜ |
+| 19 | Rechnungsmanagement | ⬜ |
+| 20 | Finanzen & Buchhaltung | ⬜ |
+| 21 | Reporting & Business Intelligence | ⬜ |
+
+### Phase 4 – Erweiterte Unternehmensmodule
+| # | Modul | Status |
+|---|---|---|
+| 22 | Projektmanagement | ⬜ |
+| 23 | Personal & Zeiterfassung | ⬜ |
+| 24 | Service & Wartung | ⬜ |
+| 25 | Produktion & Produktionsplanung | ⬜ |
+| 26 | Kunden- und Lieferantenportale | ⬜ |
+| 27 | E-Commerce | ⬜ |
+
+### Phase 5 – Erweiterungen & Ökosystem
+| # | Modul | Status | Hinweis |
+|---|---|---|---|
+| 28 | Integrations-Hub für Drittanbieter | 🟡 | Webhooks, API-Schlüssel, Integrations-Plugins |
+| 29 | Plugin-Marktplatz | ⬜ | Upload/Lebenszyklus vorhanden, Katalog offen |
+| 30 | KI & Automatisierung | ⬜ | |
+| 31 | Lizenzierung & Abrechnung | ⬜ | |
+
+## Ein neues Modul anlegen (Kurzfassung)
+
+1. `src/Modules/MatBiz.Modules.<Name>/` als Razor Class Library, Referenz nur auf `MatBiz.Sdk`.
+2. Eine Klasse `: MatBizModule` mit Id, Name, Version, Rechten, Events, Menü, Einstellungen; ein `DbContext : ModuleDbContext` mit eigenem Schema.
+3. Migration: `dotnet ef migrations add Initial -p src/Modules/MatBiz.Modules.<Name> -s src/MatBiz.Web -c <Name>DbContext -o Data/Migrations`.
+4. Im Host `MatBiz.Web.csproj` referenzieren – bestehende Module bleiben unverändert.
+5. Vertragstests aktualisieren (`tests/contracts`), README-Tabelle ergänzen.

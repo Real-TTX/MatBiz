@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The host of MatBiz and its platform core: sign-in, tenants, rights, configuration, audit, events and webhooks, the REST API, the modules and plugins,
+       backup and the administration. The functional modules are projects of their own (src/Modules) and only reference MatBiz.Sdk. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Web</RootNamespace>
+    <AssemblyName>MatBiz.Web</AssemblyName>
+    <UserSecretsId>matbiz</UserSecretsId>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <!-- The OpenAPI document of the REST API (/openapi/v1.json) -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.*" />
+    <!-- MatPlatform (a copy in MatPlatform/): the key check and the optional sign-in through MatIdentity -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.13" />
+    <!-- Draws the QR code of the authenticator app set-up as SVG (pure managed, no external service) -->
+    <PackageReference Include="QRCoder" Version="1.*" />
+    <!-- SMB client: backups straight to a NAS, without a mount in the container -->
+    <PackageReference Include="SMBLibrary" Version="1.5.7.1" />
+    <!-- Traces and metrics, exported only when OTEL_EXPORTER_OTLP_ENDPOINT is set -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.*" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.*" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.*" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MatBiz.Core\MatBiz.Core.csproj" />
+    <ProjectReference Include="..\MatBiz.Sdk\MatBiz.Sdk.csproj" />
+    <!-- The built-in modules. A new module is one more line here; no other file of the host changes. -->
+    <ProjectReference Include="..\Modules\MatBiz.Modules.Crm\MatBiz.Modules.Crm.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

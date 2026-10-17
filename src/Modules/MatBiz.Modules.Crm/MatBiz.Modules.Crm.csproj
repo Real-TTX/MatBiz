@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The reference module "CRM & Kundenverwaltung". It shows how a module is built: it knows MatBiz.Sdk and nothing else of MatBiz; it has its own
+       schema (crm), its own migrations, its own pages (the area /crm), its own REST API (/api/v1/crm), its rights, events, settings, a dashboard tile,
+       a search provider and a share provider. A new module copies this folder. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Modules.Crm</RootNamespace>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\MatBiz.Sdk\MatBiz.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

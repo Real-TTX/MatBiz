@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" width="520" height="128" role="img" aria-label="MatBiz">
+  <rect width="64" height="64" rx="14" fill="#17b0a7"/>
+  <g fill="#0b1020" transform="translate(8 8) scale(2)">
+    <rect x="2.5" y="12.5" width="8.5" height="8.5" rx="2.2"/>
+    <rect x="13" y="12.5" width="8.5" height="8.5" rx="2.2"/>
+    <rect x="2.5" y="2" width="8.5" height="8.5" rx="2.2"/>
+    <rect x="14.2" y="1.6" width="7.4" height="7.4" rx="1.9" fill="none" stroke="#0b1020" stroke-width="1.8" transform="rotate(12 17.9 5.3)"/>
+  </g>
+  <text x="80" y="44" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="700" fill="#0a7570">Mat<tspan fill="#17b0a7">Biz</tspan></text>
+</svg>

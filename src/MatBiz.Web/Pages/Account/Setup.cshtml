@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Pages.Account.SetupModel
+@{
+    Layout = "_Bare";
+}
+
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        @Ui.Logo("lg")
+        <h1>Willkommen bei MatBiz</h1>
+        <p class="mat-muted">Lege dein Unternehmen (den ersten Mandanten) und das Konto der Administration an.</p>
+    </div>
+
+    <form class="mat-form" method="post" novalidate>
+        <mb-summary title="Bitte prüfe die Angaben." />
+        <mb-input for="Input.Company" label="Unternehmen" autocomplete="organization" autofocus hint="Der erste Mandant. Weitere legst du später in der Administration an." />
+        <mb-input for="Input.DisplayName" label="Dein Name" autocomplete="name" />
+        <mb-input for="Input.Email" label="E-Mail-Adresse" type="email" autocomplete="username" inputmode="email" hint="Damit meldest du dich an." />
+        <mb-input for="Input.Password" label="Passwort" type="password" autocomplete="new-password" hint="Mindestens 10 Zeichen." />
+        <mb-input for="Input.PasswordRepeat" label="Passwort wiederholen" type="password" autocomplete="new-password" />
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Ui.Icon("check")<span>Einrichten</span></button>
+        </div>
+    </form>
+</div>

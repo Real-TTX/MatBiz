@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MatBiz.Core/MatBiz.Core.csproj" />
+    <Project Path="src/MatBiz.Sdk/MatBiz.Sdk.csproj" />
+    <Project Path="src/MatBiz.Web/MatBiz.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/MatBiz.Modules.Crm/MatBiz.Modules.Crm.csproj" />
+  </Folder>
+  <Folder Name="/plugins/">
+    <Project Path="plugins/MatBiz.Plugins.Sample/MatBiz.Plugins.Sample.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MatBiz.Tests/MatBiz.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The SDK of MatBiz: everything a module or a plugin of a third party is built against. The contracts (module, rights, events, settings,
+       navigation, tiles, search, shares), the data base classes (audit columns, soft delete, tenant, outbox) and the UI kit (table, toolbar, pager,
+       tabs, form controls). A module references this project and nothing else of MatBiz. The contract version is PlatformInfo.ApiVersion. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Sdk</RootNamespace>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>MatBiz SDK for modules and plugins.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MatBiz.Core\MatBiz.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Web" />
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

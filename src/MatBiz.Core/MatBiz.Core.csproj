@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The part of MatBiz that has no web types: TOTP, password hashing, semantic versions. Everything in here is covered by unit tests
+       without a browser or a database. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

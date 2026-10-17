@@ -1,0 +1,176 @@
+namespace MatBiz.Sdk.Contracts;
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// The services of the platform a module may use. They are registered by the host; a module asks for them in its constructors.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/// <summary>Who acts, in which tenant, with which rights: the signed-in person of the request, an API key, or an explicit actor of background work.</summary>
+public interface IPlatformContext
+{
+    long? UserId { get; }
+
+    string? UserName { get; }
+
+    /// <summary>The active tenant. Null outside a request and before a tenant was chosen.</summary>
+    long? TenantId { get; }
+
+    string? TenantName { get; }
+
+    bool IsAuthenticated { get; }
+
+    bool IsAdmin { get; }
+
+    /// <summary>Whether the actor has a right (<c>crm.customers.write</c>). Administrators have all of them.</summary>
+    bool Has(string permission);
+
+    /// <summary>The id that ties the log lines, the audit entries and the error page of one request together.</summary>
+    string CorrelationId { get; }
+
+    string? IpAddress { get; }
+
+    /// <summary>Acts as somebody else in a tenant until disposed (background services, event handlers, tests).</summary>
+    IDisposable RunAs(long? userId, long? tenantId, string name, bool isAdmin = true);
+}
+
+/// <summary>The audit log of the platform: who did what, when, in which tenant. Changes of module data are written by <see cref="Data.ModuleDbContext"/> itself.</summary>
+public interface IAuditLog
+{
+    Task WriteAsync(string action, string? entityType = null, long? entityId = null, string? summary = null, CancellationToken ct = default);
+}
+
+/// <summary>Names of users for display; a module keeps user ids, never copies of user data.</summary>
+public interface IUserDirectory
+{
+    Task<IReadOnlyDictionary<long, string>> NamesAsync(IEnumerable<long> userIds, CancellationToken ct = default);
+}
+
+/// <summary>The values of the settings a module declared (<see cref="SettingDefinition"/>): the tenant's value, else the global one, else the default.</summary>
+public interface ISettings
+{
+    string? Get(string moduleId, string key);
+
+    bool GetBool(string moduleId, string key) => bool.TryParse(Get(moduleId, key), out var value) && value;
+
+    int GetInt(string moduleId, string key, int fallback = 0)
+        => int.TryParse(Get(moduleId, key), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+public enum SettingType
+{
+    Text,
+    Textarea,
+    Number,
+    Bool,
+    Select,
+    Url,
+    Email,
+    /// <summary>Kept encrypted, never sent back (the form shows "set" or "not set").</summary>
+    Secret,
+}
+
+public enum SettingScope
+{
+    /// <summary>One value for the whole installation; only administrators change it.</summary>
+    Global,
+    /// <summary>A global default that each tenant can override.</summary>
+    Tenant,
+}
+
+public sealed record SettingOption(string Value, string Label);
+
+/// <summary>
+/// A setting a module declares. The platform draws the form (labels, hints, dependent fields with <see cref="ShowIf"/>), checks the values on the server
+/// (<see cref="Required"/>, <see cref="Min"/>, <see cref="Max"/>, <see cref="Pattern"/>, <see cref="Options"/>) and keeps them as JSON in
+/// <c>/data/config/modules/{module}.json</c>; every change is written to the audit log.
+/// </summary>
+public sealed record SettingDefinition(string Key, string Label, SettingType Type)
+{
+    public string? Default { get; init; }
+
+    public string? Hint { get; init; }
+
+    public bool Required { get; init; }
+
+    public IReadOnlyList<SettingOption> Options { get; init; } = [];
+
+    /// <summary>The key of a bool or select setting this one depends on: it is shown (and required) only when that one has <see cref="ShowValue"/>.</summary>
+    public string? ShowIf { get; init; }
+
+    public string ShowValue { get; init; } = "true";
+
+    /// <summary>A number: the smallest value; a text: the shortest length.</summary>
+    public decimal? Min { get; init; }
+
+    public decimal? Max { get; init; }
+
+    /// <summary>A regular expression the value has to match.</summary>
+    public string? Pattern { get; init; }
+
+    public SettingScope Scope { get; init; } = SettingScope.Tenant;
+
+    /// <summary>A heading the form groups the setting under.</summary>
+    public string? Group { get; init; }
+
+    /// <summary>Set by the platform: the module that declared it.</summary>
+    public string ModuleId { get; init; } = string.Empty;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Contributions of a module to the pages of the platform
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/// <summary>A tile of the dashboard. <see cref="GetAsync"/> runs in the request of the person who looks; return null to show nothing.</summary>
+public interface IDashboardTile
+{
+    /// <summary>The right a person needs to see the tile; null: everybody who is signed in.</summary>
+    string? Permission { get; }
+
+    Task<DashboardTileValue?> GetAsync(CancellationToken ct);
+}
+
+/// <summary>What a tile shows. <see cref="Tone"/> <c>warn</c> or <c>error</c> colours the line below the number.</summary>
+public sealed record DashboardTileValue(string Label, string Value, string? Note = null, string? Icon = null, string? Href = null, string? Tone = null, int Order = 100);
+
+/// <summary>Answers the global search for one kind of thing (customers, articles ...).</summary>
+public interface ISearchProvider
+{
+    string Title { get; }
+
+    string? Permission { get; }
+
+    Task<IReadOnlyList<SearchHit>> SearchAsync(string text, int max, CancellationToken ct);
+}
+
+public sealed record SearchHit(string Title, string? Subtitle, string Href, string Icon);
+
+/// <summary>
+/// Makes one kind of record shareable by a link (the role "Anonym"): the platform keeps the link (token, expiry, optional password, revocation) and
+/// calls <see cref="LoadAsync"/> when somebody opens it. The answer is drawn read-only by the platform; it must hold only what may be seen without an account.
+/// </summary>
+public interface IShareProvider
+{
+    /// <summary><c>crm.customer</c>: module id, a dot, the kind.</summary>
+    string ResourceType { get; }
+
+    string Label { get; }
+
+    /// <summary>The right a person needs to create a link to such a record.</summary>
+    string Permission { get; }
+
+    /// <summary>Loads the record in the tenant of the link (the platform has switched to it). Null when it is gone.</summary>
+    Task<SharedResource?> LoadAsync(long resourceId, CancellationToken ct);
+}
+
+public sealed record SharedResource(string Title, string? Subtitle, string Icon, IReadOnlyList<SharedSection> Sections);
+
+/// <summary>A card of a shared page: key-value pairs, or a small table.</summary>
+public sealed record SharedSection(string Title, IReadOnlyList<(string Key, string? Value)> Pairs)
+{
+    public IReadOnlyList<string> Columns { get; init; } = [];
+
+    public IReadOnlyList<IReadOnlyList<string?>> Rows { get; init; } = [];
+}
