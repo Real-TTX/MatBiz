@@ -70,7 +70,11 @@ widerrufbar) auf genau eine Ressource. API-Schlüssel tragen eine explizite Rech
 ### ADR-06 Anmeldung lokal, Sessions in der Datenbank, TOTP
 Lokale Konten (PBKDF2-SHA512), Sperre nach 5 Fehlversuchen, Sessions als Zeile `UserSession` (Cookie trägt nur das Token), DataProtection-Schlüssel im
 Volume → eine Anmeldung überlebt jeden Container-Neustart. TOTP (RFC 6238) mit QR-Code und 10 Recovery-Codes; per Einstellung für Admins oder alle Pflicht.
-Optional (MatPlatform): Anmeldung über MatIdentity per OIDC, wenn `MATIDENTITY_AUTHORITY` gesetzt ist.
+Optional (MatPlatform `AddMatIdentitySignIn`, `Platform/MatBizIdentityUsers.cs`): Anmeldung über MatIdentity per OIDC, wenn `MATIDENTITY_AUTHORITY` gesetzt
+ist. Die Anmeldeseite leitet dann direkt weiter (lokal weiter unter `?local=1`); der Benutzer wird über `User.ExternalSubject` gefunden, sonst angelegt, die
+Rolle folgt dem Claim `role` (der letzte aktive Admin wird nie herabgestuft). Ein Konto mit gleicher E-Mail wird **nicht** über die Adresse verknüpft: erst
+nach seiner lokalen Anmeldung (mit zweitem Faktor, falls eingerichtet) bekommt es das `sub` (`MatIdentityPendingLink`, Audit `user.link.matidentity`).
+Die Sitzung behält das ID-Token (`UserSession.IdToken`); die Abmeldung beendet sie auch bei MatIdentity.
 
 ### ADR-07 API-first: versionierte REST-API, Events, Webhooks
 - REST unter `/api/v1/...`, OpenAPI unter `/openapi/v1.json`, Fehler als RFC-7807-ProblemDetails mit Korrelations-Id.
@@ -128,8 +132,6 @@ Code-Basis im SDK (`_Table`, `_Toolbar`, `_Pager`, `mb-tabs`, `mb-input`, `mb-se
   Bis dahin setzt MatBiz die Farbe in `wwwroot/css/app.css` selbst.
 - **GitHub**: Das Remote `Real-TTX/MatBiz` ist eingetragen; Pushen braucht eine Anmeldung an GitHub auf diesem Rechner (`gh auth login` ist nicht erfolgt).
 - **Mattiverse-Katalogeintrag** (`src/Mattiverse.Core/Catalog/apps/matbiz.yml`) fehlt noch (Plattform-Vertrag, Definition of Done Punkt 5).
-- **Anmeldung über MatIdentity (OIDC)** ist noch nicht angebunden: MatPlatform ist kopiert und `/api*` akzeptiert `MAT_API_KEY`, aber die Seiten melden nur
-  lokal an (Spalten `User.ExternalSubject` und `UserSession.IdToken` sind vorbereitet).
 - **Signierte Plugins**: geprüft werden Hash (bei jedem Start), Referenzen und verbotene APIs; eine Signatur mit Zertifikat setzt eine PKI voraus.
 - **Remote-Plugins**: die Ziel-Adresse von Webhooks ist frei wählbar (auch interne Adressen); wer Webhooks anlegt, ist Administrator. Eine Sperrliste
   für interne Netze wäre der nächste Schritt, falls Mandanten-Administratoren eingeführt werden.

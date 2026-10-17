@@ -134,6 +134,10 @@ Keine ist nötig, außer der Datenbank. Alles Weitere stellt die Administration 
 | `MATBIZ_DATA` | `/data` | Datenverzeichnis (Konfiguration, Schlüssel, Plugins, Backups-Zwischenablage) |
 | `MATBIZ_PORT` | `2501` | Port im Container |
 | `MAT_API_KEY` | – | Schlüssel für `/api/state`, `/api/configure`, `/api/actions` (Mat-Plattformvertrag; Mattiverse setzt ihn) |
+| `MATIDENTITY_AUTHORITY` | – | Adresse von MatIdentity (`https://id.example.de`); gesetzt: Anmeldung über MatIdentity (OIDC), das lokale Formular bleibt unter `/Account/Login?local=1` |
+| `MATIDENTITY_CLIENT_ID` | `matbiz` | Client von MatBiz in MatIdentity |
+| `MATIDENTITY_CLIENT_SECRET` | – | sein Geheimnis |
+| `MATIDENTITY_INTERNAL_URL` | – | optional: Adresse, unter der MatBiz MatIdentity im Docker-Netz erreicht (Discovery, Schlüssel, Token); der Browser bleibt bei `MATIDENTITY_AUTHORITY` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | – | gesetzt: Traces und Metriken per OTLP |
 
 ### Das Volume `/data`

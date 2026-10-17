@@ -19,6 +19,10 @@ services:
       # MATBIZ__Server__PublicUrl: https://erp.example.de     # for share links
       # Mat platform (optional, MatDesign docs/PLATFORM.md):
       # MAT_API_KEY: ""                                       # the key of /api/state, /api/configure, /api/actions (Mattiverse sets it)
+      # MATIDENTITY_AUTHORITY: https://id.example.de          # set = sign-in through MatIdentity (the local form stays at /Account/Login?local=1)
+      # MATIDENTITY_CLIENT_ID: matbiz                         # the client of MatBiz in MatIdentity (default: matbiz)
+      # MATIDENTITY_CLIENT_SECRET: ""                         # its secret
+      # MATIDENTITY_INTERNAL_URL: http://matidentity:2300     # optional: MatIdentity inside the Docker network (server-to-server calls)
       # OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317   # traces and metrics
     volumes:
       - matbiz-data:/data

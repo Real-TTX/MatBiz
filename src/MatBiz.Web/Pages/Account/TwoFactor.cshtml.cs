@@ -14,7 +14,8 @@ namespace MatBiz.Web.Pages.Account;
 /// <summary>The second step: the code of the authenticator app (or a recovery code). Only here, and only with the ticket of the first step, a session is opened.</summary>
 [AllowAnonymous]
 [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("signin")]
-public sealed class TwoFactorModel(PlatformDbContext db, TwoFactorService twoFactor, SignInService signIn, TwoFactorTicket ticket, IAuditLog audit) : PageModelBase
+public sealed class TwoFactorModel(PlatformDbContext db, TwoFactorService twoFactor, SignInService signIn, UserService users, TwoFactorTicket ticket, IAuditLog audit,
+    ILogger<TwoFactorModel> logger) : PageModelBase
 {
     [BindProperty]
     [Required(ErrorMessage = "Bitte gib den Code ein.")]
@@ -53,8 +54,14 @@ public sealed class TwoFactorModel(PlatformDbContext db, TwoFactorService twoFac
         }
 
         ticket.Clear(HttpContext);
-        await signIn.StartSessionAsync(HttpContext, user, HttpContext.RequestAborted);
-        await audit.WriteAsync("signin.totp", "User", user.Id, user.Email);
+        var (signedIn, idToken, linked) = await LoginModel.LinkPendingAsync(HttpContext, users, user, logger);
+        await signIn.StartSessionAsync(HttpContext, signedIn, HttpContext.RequestAborted, idToken);
+        await audit.WriteAsync("signin.totp", "User", signedIn.Id, signedIn.Email);
+        if (linked)
+        {
+            Flash("Dein Konto ist jetzt mit MatIdentity verbunden.");
+        }
+
         return LocalRedirect(SafeReturn(returnUrl, "/"));
     }
 }

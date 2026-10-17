@@ -11,14 +11,58 @@
         <p class="mat-muted">Anmelden</p>
     </div>
 
-    <form class="mat-form" method="post" novalidate>
-        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
-        <mb-summary title="Die Anmeldung hat nicht geklappt." />
-        <mb-input for="Input.Email" label="E-Mail-Adresse" type="email" autocomplete="username" inputmode="email" autofocus />
-        <mb-input for="Input.Password" label="Passwort" type="password" autocomplete="current-password" />
-        <div class="mat-btn-row mat-btn-row--plain">
-            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Ui.Icon("login")<span>Anmelden</span></button>
-        </div>
-    </form>
+    @if (Model.SsoError)
+    {
+        <div id="login-sso-error" class="mat-alert mat-alert--danger" role="alert">@Ui.Icon("alert")<div class="mat-alert__body"><strong>Die Anmeldung über MatIdentity hat nicht geklappt.</strong> MatIdentity hat sie nicht bestätigt oder ist gerade nicht erreichbar. Versuche es erneut oder melde dich hier mit deinem Konto an.</div></div>
+    }
 
+    @if (Model.PendingLink is not null)
+    {
+        <div id="login-link" class="mat-alert mat-alert--info">@Ui.Icon("link")<div class="mat-alert__body">
+            <strong>Konto mit MatIdentity verbinden.</strong>
+            Hier gibt es schon ein Konto mit der Adresse <strong>@(Model.PendingLink.Email ?? Model.PendingLink.PreferredUserName)</strong>.
+            Melde dich einmal mit seinem Passwort an, um es zu verbinden; danach führt die Anmeldung über MatIdentity direkt in dieses Konto.
+            Ist es nicht deins, brich ab: dann wird nichts verbunden.
+        </div></div>
+        <form id="link-cancel-form" method="post" asp-page-handler="CancelLink">
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--block">@Ui.Icon("x")<span>Abbrechen</span></button>
+            </div>
+        </form>
+    }
+    else if (Model.LinkExpired)
+    {
+        <div id="login-link-expired" class="mat-alert mat-alert--info">@Ui.Icon("info")<div class="mat-alert__body">Die Anfrage, ein Konto mit MatIdentity zu verbinden, gilt nur zehn Minuten. Melde dich erneut über MatIdentity an, um es noch einmal zu versuchen.</div></div>
+    }
+
+    @if (Model.ShowLocalForm)
+    {
+        <form id="login-form" class="mat-form" method="post" novalidate>
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <mb-summary title="Die Anmeldung hat nicht geklappt." />
+            <mb-input for="Input.Email" label="E-Mail-Adresse" type="email" autocomplete="username" inputmode="email" autofocus />
+            <mb-input for="Input.Password" label="Passwort" type="password" autocomplete="current-password" />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Ui.Icon("login")<span>Anmelden</span></button>
+            </div>
+        </form>
+    }
+
+    @if (Model.IdentityEnabled)
+    {
+        <div id="login-sso">
+            @if (Model.SignedOut)
+            {
+                <p class="mat-muted">Du bist abgemeldet.</p>
+            }
+            <div class="mat-btn-row mat-btn-row--plain">
+                <a class="mat-btn @(Model.ShowLocalForm ? "" : "mat-btn--primary") mat-btn--block" href="@Model.IdentitySignInUrl">@Ui.Icon("key")<span>Mit MatIdentity anmelden</span></a>
+            </div>
+            @if (!Model.ShowLocalForm)
+            {
+                <p class="mat-muted"><a href="@Model.LocalSignInUrl">Mit lokalem Konto anmelden</a></p>
+            }
+        </div>
+    }
 </div>

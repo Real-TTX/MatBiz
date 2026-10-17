@@ -155,10 +155,11 @@ services.AddHttpClient(WebhookSender.ClientName, c =>
 registry.RegisterServices(services, config.ConnectionString(), dataDir, builder.Configuration);
 
 // The platform contract of the Mat family (/api, /api/health ...): MAT_API_KEY and the optional MATIDENTITY_* variables.
-builder.AddMatPlatform<MatBizPlatform>(MatBizPlatform.Describe);
+var platformSettings = builder.AddMatPlatform<MatBizPlatform>(MatBizPlatform.Describe);
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Sign-in: the cookie of a session, or an API key (Authorization: Bearer mbk_… / X-MatBiz-Key) — whichever the request carries.
+// With MATIDENTITY_AUTHORITY the sign-in page goes on to MatIdentity (OpenID Connect); the callback opens a session like a local sign-in.
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 services.AddAuthentication("mb-auth")
@@ -175,7 +176,13 @@ services.AddAuthentication("mb-auth")
         options.SlidingExpiration = false;
         options.EventsType = typeof(SessionCookieEvents);
     })
-    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null);
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null)
+    .AddMatIdentitySignIn<MatBizIdentityUsers>(platformSettings, o =>
+    {
+        o.CookieScheme = SignInService.CookieScheme;
+        o.LoginPath = "/Account/Login";
+        o.AccessDeniedPath = "/Account/AccessDenied";
+    });
 
 services.AddAuthorizationBuilder()
     // Everything needs a signed-in person (administrator or user) unless a page says otherwise: a new page is closed by default.

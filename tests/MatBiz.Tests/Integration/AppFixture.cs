@@ -6,10 +6,17 @@ using MatBiz.Web.Data.Entities;
 using MatBiz.Web.Platform;
 using MatBiz.Web.Services;
 using MatBiz.Web.Services.Auth;
+using MatPlatform;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Npgsql;
 
 namespace MatBiz.Tests.Integration;
@@ -19,9 +26,12 @@ namespace MatBiz.Tests.Integration;
 /// it runs against a real PostgreSQL: a database of its own, made and dropped here, and a data folder of its own. Without it the application starts
 /// without a database (<c>MATBIZ_SKIP_DATABASE</c>): enough for the contract of the API; the tests that need data skip themselves.
 /// </summary>
-public sealed class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
+public class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Variable = "MATBIZ_TEST_DB";
+
+    /// <summary>The address of MatIdentity (<c>MATIDENTITY_AUTHORITY</c>) the application starts with; null = without MatIdentity.</summary>
+    protected virtual string? IdentityAuthority => null;
 
     public static bool Available => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable));
 
@@ -49,7 +59,51 @@ public sealed class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
             Environment.SetEnvironmentVariable("MATBIZ_SKIP_DATABASE", "1");
         }
 
-        return base.CreateHost(builder);
+        Environment.SetEnvironmentVariable(MatPlatformSettings.AuthorityVariable, IdentityAuthority);
+        Environment.SetEnvironmentVariable(MatPlatformSettings.ClientIdVariable, null);
+        Environment.SetEnvironmentVariable(MatPlatformSettings.ClientSecretVariable, IdentityAuthority is null ? null : "test-secret");
+        Environment.SetEnvironmentVariable(MatPlatformSettings.InternalUrlVariable, null);
+        try
+        {
+            return base.CreateHost(builder);
+        }
+        finally
+        {
+            // Read once while the application starts: the next fixture starts without MatIdentity unless it says otherwise.
+            Environment.SetEnvironmentVariable(MatPlatformSettings.AuthorityVariable, null);
+            Environment.SetEnvironmentVariable(MatPlatformSettings.ClientSecretVariable, null);
+        }
+    }
+
+    // With MatIdentity: a fixed OpenID configuration, so that no MatIdentity has to run (the tests look at the redirects only).
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        if (IdentityAuthority is not { } authority)
+        {
+            return;
+        }
+
+        var configuration = new OpenIdConnectConfiguration
+        {
+            Issuer = authority,
+            AuthorizationEndpoint = authority + "/connect/authorize",
+            TokenEndpoint = authority + "/connect/token",
+            EndSessionEndpoint = authority + "/connect/logout",
+        };
+        builder.ConfigureTestServices(services =>
+        {
+            services.PostConfigure<OpenIdConnectOptions>(MatIdentitySignIn.Scheme, options =>
+            {
+                options.Configuration = configuration;
+                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            });
+            services.PostConfigure<JwtBearerOptions>(MatApiAccess.BearerScheme, options =>
+            {
+                options.Configuration = configuration;
+                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            });
+        });
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -157,13 +211,22 @@ public sealed class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
     public static async Task LoginAsync(HttpClient client, string email, string password)
     {
-        var response = await PostFormAsync(client, "/Account/Login", new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password });
+        // ?local=1: the local form also when the application signs in through MatIdentity.
+        var response = await PostFormAsync(client, "/Account/Login?local=1", new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password });
         Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
     }
 }
 
+/// <summary>The application with <c>MATIDENTITY_AUTHORITY</c> (a MatIdentity that does not need to run), on a database and data folder of its own.</summary>
+public sealed class IdentityAppFixture : AppFixture
+{
+    public const string Authority = "http://identity.test";
+
+    protected override string? IdentityAuthority => Authority;
+}
+
 [CollectionDefinition(Name)]
-public sealed class IntegrationCollection : ICollectionFixture<AppFixture>
+public sealed class IntegrationCollection : ICollectionFixture<AppFixture>, ICollectionFixture<IdentityAppFixture>
 {
     public const string Name = "integration";
 }
