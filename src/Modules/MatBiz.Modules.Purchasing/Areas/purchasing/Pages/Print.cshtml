@@ -1,0 +1,80 @@
+@page
+@model MatBiz.Modules.Purchasing.Pages.PrintModel
+@{
+    Layout = null;
+    var o = Model.Order;
+}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bestellung @o.Number</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/_content/MatBiz.Modules.Purchasing/print.css" />
+    <script src="/_content/MatBiz.Modules.Purchasing/print.js" defer></script>
+</head>
+<body>
+    <div class="tools"><button type="button" id="print">Drucken / als PDF speichern</button></div>
+    <div class="sheet">
+        <div class="head">
+            <div>
+                @if (Model.CompanyAddress is not null || Model.CompanyName is not null)
+                {
+                    <div class="sender">@Model.CompanyName@(Model.CompanyAddress is null ? "" : " · " + Model.CompanyAddress)</div>
+                }
+                <div class="address">
+                    <strong>@o.SupplierName</strong><br />
+                    @if (o.ContactName is not null) { <span>z. Hd. @o.ContactName</span><br /> }
+                    @if (o.Street is not null) { @o.Street<br /> }
+                    @o.PostalCode @o.City<br />
+                    @if (o.Country is not null && o.Country != "DE") { @o.Country }
+                </div>
+            </div>
+            <div class="meta">
+                @if (Model.CompanyName is not null) { <div class="company">@Model.CompanyName</div> }
+                <table>
+                    <tr><td>Bestellnummer</td><td><strong>@o.Number</strong></td></tr>
+                    <tr><td>Datum</td><td>@Fmt.Date(o.OrderDate)</td></tr>
+                    @if (o.CustomerAccount is not null) { <tr><td>Unsere Kundennummer</td><td>@o.CustomerAccount</td></tr> }
+                    @if (o.SupplierReference is not null) { <tr><td>Ihr Angebot</td><td>@o.SupplierReference</td></tr> }
+                    @if (o.ExpectedDate is { } expected) { <tr><td>Liefertermin</td><td>@Fmt.Date(expected)</td></tr> }
+                </table>
+            </div>
+        </div>
+
+        <h1>Bestellung @o.Number</h1>
+        <p>Wir bestellen zu den vereinbarten Bedingungen:</p>
+
+        <table class="lines">
+            <thead>
+                <tr><th class="num">Pos.</th><th>Bezeichnung</th><th>Ihre Art.-Nr.</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Betrag</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var l in o.Lines)
+                {
+                    <tr>
+                        <td class="num">@l.Position</td>
+                        <td>@l.Description @if (l.ProductNumber is not null) { <div class="muted">Unsere Art.-Nr. @l.ProductNumber</div> }</td>
+                        <td>@l.SupplierSku</td>
+                        <td class="num">@Fmt.Number(l.Quantity, l.Quantity == decimal.Truncate(l.Quantity) ? 0 : 3) @l.Unit</td>
+                        <td class="num">@Model.Money(l.UnitPrice)</td>
+                        <td class="num">@Model.Money(l.NetAmount)</td>
+                    </tr>
+                }
+            </tbody>
+            <tbody>
+                <tr class="sum"><td colspan="5" class="num">Summe netto</td><td class="num">@Model.Money(o.NetTotal)</td></tr>
+                @foreach (var g in Model.Vat)
+                {
+                    <tr class="sum"><td colspan="5" class="num">zzgl. @g.Rate.ToString("0.##", Fmt.Culture) % MwSt</td><td class="num">@Model.Money(g.Vat)</td></tr>
+                }
+                <tr class="sum total"><td colspan="5" class="num">Gesamtbetrag</td><td class="num">@Model.Money(o.GrossTotal)</td></tr>
+            </tbody>
+        </table>
+
+        @if (o.Notes is not null) { <p class="prewrap">@o.Notes</p> }
+        <p class="muted">Bitte bestätigen Sie die Bestellung und geben Sie auf Lieferschein und Rechnung unsere Bestellnummer @o.Number an.</p>
+    </div>
+</body>
+</html>

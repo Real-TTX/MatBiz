@@ -61,10 +61,12 @@ public sealed record PriceInput
 }
 
 /// <summary>The payload of the supplier events (version 1). Adding a field is compatible; renaming or removing one needs version 2.</summary>
-public sealed record SupplierEventPayload(long Id, string Number, string Name, string Status, string? Email, string? City, string? Country, int PaymentTermDays);
+public sealed record SupplierEventPayload(long Id, string Number, string Name, string Status, string? Email, string? City, string? Country, int PaymentTermDays,
+    string? Street = null, string? PostalCode = null, string? CustomerAccount = null, string? ContactName = null);
 
 /// <summary>The payload of <c>suppliers.price.changed</c> (version 1); <c>Price</c> is null when the price was removed.</summary>
-public sealed record PriceEventPayload(long SupplierId, string SupplierNumber, long ProductId, string? ProductNumber, decimal? Price, decimal MinQuantity, bool IsPreferred);
+public sealed record PriceEventPayload(long SupplierId, string SupplierNumber, long ProductId, string? ProductNumber, decimal? Price, decimal MinQuantity, bool IsPreferred,
+    string? SupplierSku = null, int? LeadTimeDays = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -289,7 +291,7 @@ public sealed partial class SupplierService(SuppliersDbContext db, ISettings set
             db.SupplierPrice.Add(price);
         }
 
-        db.Publish(SuppliersModule.Events.PriceChanged, 1, new PriceEventPayload(supplier.Id, supplier.Number, price.ProductId, product!.Number, price.Price, price.MinQuantity, price.IsPreferred));
+        db.Publish(SuppliersModule.Events.PriceChanged, 1, new PriceEventPayload(supplier.Id, supplier.Number, price.ProductId, product!.Number, price.Price, price.MinQuantity, price.IsPreferred, price.SupplierSku, price.LeadTimeDays));
         await db.SaveChangesAsync(ct);
         return ChangeResult<SupplierPrice>.Ok(price);
     }
@@ -339,7 +341,8 @@ public sealed partial class SupplierService(SuppliersDbContext db, ISettings set
         }
     }
 
-    public static SupplierEventPayload Payload(Supplier s) => new(s.Id, s.Number, s.Name, s.Status.ToString(), s.Email, s.City, s.Country, s.PaymentTermDays);
+    public static SupplierEventPayload Payload(Supplier s)
+        => new(s.Id, s.Number, s.Name, s.Status.ToString(), s.Email, s.City, s.Country, s.PaymentTermDays, s.Street, s.PostalCode, s.CustomerAccount, s.ContactName);
 
     private void Apply(Supplier supplier, SupplierInput input)
     {

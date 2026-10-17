@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Modules.Purchasing.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+    @if (Model.Suppliers.Count == 0)
+    {
+        <div class="mat-alert mat-alert--info" id="no-suppliers">@Ui.Icon("info")<div class="mat-alert__body">
+            Es sind noch keine (nicht gesperrten) Lieferanten bekannt. Lege einen an oder lies die vorhandenen in der <a href="/purchasing">Liste</a> ein.
+        </div></div>
+    }
+    <mb-card title="Bestellung" icon="receipt">
+        <div class="mat-form__grid">
+            @if (Model.Order is null)
+            {
+                <mb-picker for="Input.SupplierId" label="Lieferant" items="Model.Suppliers" placeholder="Lieferanten wählen" full="true" required="true" hint="Gesperrte Lieferanten stehen nicht zur Wahl." />
+            }
+            else
+            {
+                <input type="hidden" name="Input.SupplierId" value="@Model.Input.SupplierId" />
+            }
+            <mb-input for="Input.OrderDate" label="Bestelldatum" type="date" />
+            <mb-input for="Input.ExpectedDate" label="Liefertermin" type="date" />
+            <mb-input for="Input.SupplierReference" label="Referenz des Lieferanten" hint="z. B. die Nummer seines Angebots." autocomplete="off" />
+        </div>
+    </mb-card>
+    <mb-card title="Texte" icon="note">
+        <div class="mat-form__grid">
+            <mb-textarea for="Input.Notes" label="Hinweise auf der Bestellung" rows="3" full="true" hint="z. B. Lieferanschrift, Anlieferzeiten." />
+            <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="3" full="true" hint="Intern; wird nie gedruckt." />
+        </div>
+    </mb-card>
+    @if (Model.Order is not null)
+    {
+        <mb-buttons back-href="@($"/purchasing/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/purchasing/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diesen Entwurf mit allen Positionen löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="/purchasing" />
+    }
+</form>

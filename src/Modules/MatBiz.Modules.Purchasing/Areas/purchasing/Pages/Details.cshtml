@@ -1,0 +1,205 @@
+@page
+@model MatBiz.Modules.Purchasing.Pages.DetailsModel
+@{
+    var o = Model.Order;
+    var late = o.ExpectedDate is { } expected && expected < Model.Today && PurchasingService.CanReceive(o);
+}
+
+@section TopbarActions {
+    <div class="mat-topbar__actions">
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/purchasing/Print?id=@o.Id" target="_blank" rel="noopener" aria-label="Drucken" data-tip="Drucken">@Ui.Icon("printer")</a>
+        @if (Model.Editable)
+        {
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/purchasing/Edit?id=@o.Id" aria-label="Kopf bearbeiten" data-tip="Kopf bearbeiten">@Ui.Icon("edit")</a>
+        }
+    </div>
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>Bestellung @o.Number</h1>
+        <p class="mat-page__sub">
+            @if (Model.SupplierHref is { } supplierHref) { <a href="@supplierHref">@o.SupplierName</a> } else { <span>@o.SupplierName</span> }
+            · @Fmt.Date(o.OrderDate) · @Ui.Pill(Labels.Of(o.Status), Labels.Tone(o.Status)) @if (late) { @Ui.Pill("Liefertermin überschritten", "error") }
+        </p>
+    </div>
+</div>
+
+@if (o.Status == PurchaseStatus.Cancelled)
+{
+    <div class="mat-alert mat-alert--danger" id="cancelled">@Ui.Icon("alert")<div class="mat-alert__body"><strong>Storniert:</strong> @o.CancelReason</div></div>
+}
+
+@if (Model.CanWrite && PurchasingService.CanCancel(o))
+{
+    <div class="mat-btn-row" id="steps">
+        @if (o.Status == PurchaseStatus.Draft)
+        {
+            <form method="post" asp-page-handler="Place" asp-route-id="@o.Id">
+                <button type="submit" class="mat-btn mat-btn--primary" id="place">@Ui.Icon("send")<span>Bestellen</span></button>
+            </form>
+        }
+    </div>
+    <details class="mb-cancel">
+        <summary class="mat-btn mat-btn--ghost mat-btn--sm">@Ui.Icon("x")<span>Bestellung stornieren …</span></summary>
+        <form method="post" asp-page-handler="Cancel" asp-route-id="@o.Id" class="mat-form" novalidate>
+            <mb-input name="Reason" label="Grund" required="true" full="true" />
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--danger" id="cancel-order">@Ui.Icon("x")<span>Stornieren</span></button></div>
+        </form>
+    </details>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Lieferant" icon="building">
+            <dl class="mat-kv">
+                <dt>Lieferant</dt><dd>@o.SupplierName <span class="mat-muted">(@o.SupplierNumber)</span></dd>
+                <dt>Ansprechpartner</dt><dd>@Ui.TextOrNone(o.ContactName)</dd>
+                <dt>E-Mail</dt><dd>@if (o.Email is null) { @Ui.None } else { <a href="mailto:@o.Email?subject=Bestellung @o.Number">@o.Email</a> }</dd>
+                <dt>Unsere Kundennummer</dt><dd class="mat-mono">@Ui.TextOrNone(o.CustomerAccount)</dd>
+                <dt>Zahlungsziel</dt><dd>@(o.PaymentTermDays == 0 ? "sofort" : $"{o.PaymentTermDays} Tage")</dd>
+            </dl>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Bestellung" icon="receipt">
+            <dl class="mat-kv">
+                <dt>Nummer</dt><dd class="mat-mono">@o.Number</dd>
+                <dt>Bestelldatum</dt><dd>@Fmt.Date(o.OrderDate)</dd>
+                <dt>Liefertermin</dt><dd>@(o.ExpectedDate is { } date ? Fmt.Date(date) : "–")</dd>
+                <dt>Referenz</dt><dd>@Ui.TextOrNone(o.SupplierReference)</dd>
+                <dt>Hinweise</dt><dd class="mb-prewrap">@Ui.TextOrNone(o.Notes)</dd>
+            </dl>
+        </mb-card>
+    </div>
+</div>
+
+<div id="lines">
+<mb-card title="Positionen" icon="box">
+    @if (o.Lines.Count == 0)
+    {
+        <p class="mat-hint" id="lines-empty">Noch keine Positionen.</p>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="line-table">
+                <caption class="mat-sr-only">Positionen</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="mat-num">Pos.</th>
+                        <th scope="col">Artikel / Text</th>
+                        <th scope="col" class="mat-num">Menge</th>
+                        <th scope="col" class="mat-num mat-hide-sm">Einzelpreis</th>
+                        <th scope="col" class="mat-num">Netto</th>
+                        <th scope="col" class="mat-num">Geliefert</th>
+                        <th scope="col"><span class="mat-sr-only">Aktionen</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in o.Lines)
+                    {
+                        <tr>
+                            <td data-label="Pos." class="mat-num">@l.Position</td>
+                            <td data-label="Artikel">@Ui.NameWithSub(l.Description, null, string.Join(" · ", new[] { l.ProductNumber, l.SupplierSku is null ? null : "Lief.-Nr. " + l.SupplierSku }.Where(s => s is not null)))</td>
+                            <td data-label="Menge" class="mat-num">@DetailsModel.Quantity(l.Quantity) @l.Unit</td>
+                            <td data-label="Einzelpreis" class="mat-num mat-hide-sm">@Model.Money(l.UnitPrice)</td>
+                            <td data-label="Netto" class="mat-num">@Model.Money(l.NetAmount)</td>
+                            <td data-label="Geliefert" class="mat-num">
+                                @if (l.ReceivedQuantity == 0) { @Ui.None }
+                                else if (l.ReceivedQuantity >= l.Quantity) { @Ui.Pill(DetailsModel.Quantity(l.ReceivedQuantity), "ok") }
+                                else { @Ui.Pill(DetailsModel.Quantity(l.ReceivedQuantity), "warn") }
+                            </td>
+                            <td class="mat-table__cell-actions">
+                                @if (Model.Editable)
+                                {
+                                    <form method="post" asp-page-handler="RemoveLine" asp-route-id="@o.Id" asp-route-lineId="@l.Id">
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Position @l.Position entfernen" data-tip="Entfernen"
+                                                data-confirm="Position @l.Position entfernen?" data-confirm-ok="Entfernen">@Ui.Icon("trash")</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><th scope="row" colspan="4" class="mat-num">Summe netto</th><td class="mat-num" id="net-total">@Model.Money(o.NetTotal)</td><td colspan="2"></td></tr>
+                    @foreach (var g in Model.Vat)
+                    {
+                        <tr><th scope="row" colspan="4" class="mat-num">Vorsteuer @g.Rate.ToString("0.##", Fmt.Culture) %</th><td class="mat-num">@Model.Money(g.Vat)</td><td colspan="2"></td></tr>
+                    }
+                    <tr><th scope="row" colspan="4" class="mat-num"><strong>Summe brutto</strong></th><td class="mat-num" id="gross-total"><strong>@Model.Money(o.GrossTotal)</strong></td><td colspan="2"></td></tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+
+    @if (Model.Editable)
+    {
+        <form class="mat-form" method="post" asp-page-handler="Line" asp-route-id="@o.Id" novalidate id="line-form">
+            <mb-summary />
+            <div class="mat-form__grid">
+                <mb-picker for="Line.ProductId" label="Artikel" items="Model.Products" placeholder="Artikel wählen (oder nur Text)" full="true"
+                           hint="Artikel mit einem Preis dieses Lieferanten stehen oben; Preis und Lieferanten-Artikelnummer werden übernommen." />
+                <mb-input for="Line.Description" label="Text" full="true" autocomplete="off" hint="Leer: der Name des Artikels." />
+                <mb-input for="Line.Quantity" label="Menge" type="number" min="0" step="0.001" hint="Leer: die Mindestmenge des Lieferanten." />
+                <mb-input for="Line.UnitPrice" label="Einzelpreis netto" type="number" min="0" step="0.0001" hint="Leer: der Preis des Lieferanten." />
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("plus")<span>Position hinzufügen</span></button>
+            </div>
+        </form>
+    }
+</mb-card>
+</div>
+
+@if (Model.CanReceive)
+{
+    <form class="mat-form" method="post" asp-page-handler="Receive" asp-route-id="@o.Id" novalidate id="receive-form">
+        <mb-card title="Wareneingang buchen" icon="download" sub="Vorgeschlagen ist, was noch offen ist; trage ein, was tatsächlich angekommen ist.">
+            @if (Model.ReceiveError is not null)
+            {
+                <div class="mat-alert mat-alert--danger" role="alert" id="receive-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.ReceiveError</div></div>
+            }
+            <div class="mat-form__grid">
+                @foreach (var l in o.Lines.Where(l => l.ReceivedQuantity < l.Quantity))
+                {
+                    <mb-input name="@($"Receive[{l.Id}]")" id="@($"receive-{l.Position}")" label="@($"{l.Position}. {l.Description} ({l.Unit})")" type="number" min="0" step="0.001"
+                              value="@((l.Quantity - l.ReceivedQuantity).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))" />
+                }
+                <mb-input name="ReceiptDate" id="receipt-date" label="Eingangsdatum" type="date" value="@Fmt.Iso(Model.Today)" />
+                <mb-input name="DeliveryNote" id="delivery-note" label="Lieferschein-Nr." autocomplete="off" />
+            </div>
+        </mb-card>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary" id="receive">@Ui.Icon("check")<span>Wareneingang buchen</span></button>
+        </div>
+    </form>
+}
+
+@if (Model.Receipts.Count > 0)
+{
+    <div id="receipts">
+        <mb-card title="Wareneingänge" icon="history">
+            <ul class="mat-itemlist">
+                @foreach (var r in Model.Receipts)
+                {
+                    <li class="mat-item">
+                        <div class="mat-item__main">
+                            <span class="mat-item__lead">@Ui.Icon("download")</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@Fmt.Date(r.ReceiptDate)@(r.DeliveryNote is null ? "" : " · Lieferschein " + r.DeliveryNote)</span>
+                                <span class="mat-item__text">@string.Join(", ", r.Lines.Select(x => $"{DetailsModel.Quantity(x.Quantity)} × {o.Lines.FirstOrDefault(l => l.Id == x.LineId)?.Description}"))</span>
+                            </span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </mb-card>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(o.Remarks))
+{
+    <mb-card title="Bemerkungen (intern)" icon="note"><p class="mb-prewrap">@o.Remarks</p></mb-card>
+}

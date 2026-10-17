@@ -645,6 +645,233 @@
     ]
   },
   {
+    "type": "purchasing.goods.received",
+    "version": 1,
+    "moduleId": "purchasing",
+    "description": "Ware ist eingegangen (Artikel und Mengen einer Lieferung).",
+    "fields": [
+      {
+        "name": "receiptId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receiptDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryNote",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "orderComplete",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.order.cancelled",
+    "version": 1,
+    "moduleId": "purchasing",
+    "description": "Eine Bestellung wurde storniert.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "expectedDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "purchasing.order.created",
+    "version": 1,
+    "moduleId": "purchasing",
+    "description": "Eine Bestellung wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "expectedDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "purchasing.order.placed",
+    "version": 1,
+    "moduleId": "purchasing",
+    "description": "Eine Bestellung wurde beim Lieferanten bestellt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "netTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "grossTotal",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "expectedDate",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "sales.order.cancelled",
     "version": 1,
     "moduleId": "sales",
@@ -1228,6 +1455,16 @@
         "name": "isPreferred",
         "type": "boolean",
         "nullable": false
+      },
+      {
+        "name": "supplierSku",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "leadTimeDays",
+        "type": "integer",
+        "nullable": true
       }
     ]
   },
@@ -1276,6 +1513,26 @@
         "name": "paymentTermDays",
         "type": "integer",
         "nullable": false
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customerAccount",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1324,6 +1581,26 @@
         "name": "paymentTermDays",
         "type": "integer",
         "nullable": false
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customerAccount",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1372,6 +1649,26 @@
         "name": "paymentTermDays",
         "type": "integer",
         "nullable": false
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customerAccount",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
       }
     ]
   },

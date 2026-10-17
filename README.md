@@ -105,6 +105,15 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
   `IEventReplay`, auch im Lieferanten-Modul)
 - Kachel (Wert offener Angebote), globale Suche, CSV-Export, REST-API (Kopf, Positionen, Status, Angebot → Auftrag), 8 Ereignisse
 
+**Einkauf (Phase 3)**
+- **Bestellungen** bei Lieferanten (`B-00001`): Entwurf → bestellt → teilweise geliefert → geliefert, oder storniert mit Grund; bei gesperrten
+  Lieferanten wird nicht bestellt
+- Positionen übernehmen **Preis, Mindestmenge und Artikelnummer des Lieferanten** (Artikel mit Preis dieses Lieferanten stehen oben in der Auswahl)
+- **Wareneingang** in Teilen: vorgeschlagen ist die offene Menge, mehr als bestellt wird abgewiesen; jede Lieferung ist ein Ereignis
+  `purchasing.goods.received` mit Artikeln und Mengen (für das kommende Lager-Modul)
+- Druckansicht der Bestellung (mit unserer Kundennummer beim Lieferanten), Kachel „Bestellt, nicht geliefert“ (warnt bei überschrittenem
+  Liefertermin), Suche, CSV-Export, REST-API, eigenes Recht „Wareneingang buchen“
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -283,6 +292,7 @@ src/Modules/MatBiz.Modules.Tasks     Workflow & Aufgaben
 src/Modules/MatBiz.Modules.Notifications Benachrichtigungen
 src/Modules/MatBiz.Modules.Transfer  Import & Export
 src/Modules/MatBiz.Modules.Sales     Vertrieb & Aufträge
+src/Modules/MatBiz.Modules.Purchasing Einkauf
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

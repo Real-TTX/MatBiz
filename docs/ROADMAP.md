@@ -53,7 +53,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | # | Modul | Status |
 |---|---|---|
 | 16 | Vertrieb & Auftragsmanagement | ✅ |
-| 17 | Einkauf & Bestellmanagement | ⬜ |
+| 17 | Einkauf & Bestellmanagement | ✅ |
 | 18 | Lager & Warenwirtschaft | ⬜ |
 | 19 | Rechnungsmanagement | ⬜ |
 | 20 | Finanzen & Buchhaltung | ⬜ |

@@ -1,0 +1,23 @@
+@page
+@model MatBiz.Modules.Purchasing.Pages.IndexModel
+
+<div class="mat-list">
+    @if (!Model.KnowsCatalog && Model.CanWrite)
+    {
+        <div class="mat-alert mat-alert--info" id="catalog-hint">@Ui.Icon("info")<div class="mat-alert__body">
+            Der Einkauf kennt Lieferanten, ihre Preise und die Artikel aus deren Ereignissen. Wurden sie angelegt, bevor das Modul eingeschaltet war, lies sie einmal ein.
+            <form method="post" asp-page-handler="Catalog" class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Lieferanten und Artikel einlesen</span></button>
+            </form>
+        </div></div>
+    }
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    @if (Model.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/purchasing/Edit">@Ui.Icon("plus")<span>Neue Bestellung</span></a>
+        </div>
+    }
+</div>
