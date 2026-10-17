@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Modules.Tasks.Pages.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.IsFirst && Model.CanWrite)
+    {
+        <div class="mat-empty mat-empty--first" id="tasks-first">
+            <span class="mat-empty__icon">@Ui.Icon("check-square")</span>
+            <div class="mat-empty__title">Noch keine Aufgaben</div>
+            <p>Lege eine Aufgabe an – oder eine Regel, die aus Ereignissen Aufgaben macht.</p>
+            <a class="mat-btn mat-btn--primary" href="/tasks/Edit">@Ui.Icon("plus")<span>Neue Aufgabe</span></a>
+        </div>
+    }
+    else
+    {
+        <partial name="_Table" model="Model.Table" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/tasks/Edit">@Ui.Icon("plus")<span>Neue Aufgabe</span></a>
+        }
+    </div>
+</div>

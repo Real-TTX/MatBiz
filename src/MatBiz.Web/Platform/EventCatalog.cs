@@ -71,3 +71,9 @@ public static class EventCatalog
         return typeof(System.Collections.IEnumerable).IsAssignableFrom(type) ? "array" : "object";
     }
 }
+
+/// <summary>The events of the registry for the modules (<see cref="MatBiz.Sdk.Contracts.IEventCatalog"/>).</summary>
+public sealed class RegistryEventCatalog(ModuleRegistry registry) : MatBiz.Sdk.Contracts.IEventCatalog
+{
+    public IReadOnlyList<EventDefinition> Events => [.. registry.Events];
+}

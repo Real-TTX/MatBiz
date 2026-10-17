@@ -87,6 +87,7 @@ foreach (var failure in registry.Failures)
 var services = builder.Services;
 services.AddSingleton(config);
 services.AddSingleton(registry);
+services.AddSingleton<IEventCatalog>(new RegistryEventCatalog(registry));
 services.AddSingleton(recentLogs);
 services.AddSingleton(pluginPaths);
 services.AddSingleton(new PluginStartup(pluginResults));

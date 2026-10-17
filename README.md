@@ -70,6 +70,14 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - Nur erlaubte Endungen (Einstellung; HTML, SVG, Skripte und Programme nie), Höchstgröße als Einstellung, der Typ kommt aus der Endung, Download immer als Anhang
 - REST-API mit `multipart/form-data` (Hochladen, neue Version, Inhalt je Version), globale Suche, Kachel (Anzahl, Speicher, neu in 30 Tagen), 4 Ereignisse
 
+**Workflow & Aufgaben (Phase 2)**
+- Aufgaben mit Fälligkeit, Priorität, Zuständigkeit, Status (Abbruch nur mit Grund), Schlagwörtern, Kommentaren und einem Bezug auf einen Datensatz
+  eines anderen Moduls (Kunde, Artikel, Lieferant, Dokument – verlinkt über die Seitenadresse, ohne fremde Daten zu lesen)
+- Liste startet mit „nicht erledigt“, Überfälliges rot, heute Fälliges gelb; Filter „Ich“, Stand, Status, Priorität; erledigen/wieder öffnen mit einem Klick
+- **Workflow-Regeln**: „Wenn `crm.customer.created`, dann Aufgabe ‚Begrüßungsanruf bei {name} ({number})‘, fällig in 3 Tagen“ – für jedes Ereignis
+  jedes Moduls (aus dem neuen SDK-Vertrag `IEventCatalog`); je Ereignis und Regel genau eine Aufgabe, auch bei wiederholter Zustellung
+- Kachel „Meine offenen Aufgaben“ (warnt bei Überfälligem), globale Suche, REST-API (`assignee=me`, `overdue`, Bezug), 4 Ereignisse
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -244,6 +252,7 @@ src/Modules/MatBiz.Modules.Crm   Referenzmodul CRM & Kunden
 src/Modules/MatBiz.Modules.Products  Artikel & Produkte
 src/Modules/MatBiz.Modules.Suppliers Lieferanten
 src/Modules/MatBiz.Modules.Documents Dokumente
+src/Modules/MatBiz.Modules.Tasks     Workflow & Aufgaben
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

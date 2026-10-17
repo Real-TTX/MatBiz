@@ -785,5 +785,217 @@
         "nullable": false
       }
     ]
+  },
+  {
+    "type": "tasks.task.completed",
+    "version": 1,
+    "moduleId": "tasks",
+    "description": "Eine Aufgabe wurde erledigt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assigneeUserId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "ruleId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "tasks.task.created",
+    "version": 1,
+    "moduleId": "tasks",
+    "description": "Eine Aufgabe wurde angelegt (von Hand oder von einer Regel).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assigneeUserId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "ruleId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "tasks.task.deleted",
+    "version": 1,
+    "moduleId": "tasks",
+    "description": "Eine Aufgabe wurde gel\u00F6scht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assigneeUserId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "ruleId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "tasks.task.updated",
+    "version": 1,
+    "moduleId": "tasks",
+    "description": "Eine Aufgabe wurde ge\u00E4ndert (auch Status oder Zust\u00E4ndigkeit).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "assigneeUserId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "ruleId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
   }
 ]

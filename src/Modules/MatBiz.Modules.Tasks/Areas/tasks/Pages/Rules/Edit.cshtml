@@ -1,0 +1,36 @@
+@page
+@model MatBiz.Modules.Tasks.Pages.Rules.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <mb-summary />
+
+    <mb-card title="Wenn" icon="zap">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" hint="z. B. Begrüßungsanruf bei neuen Kunden." />
+            <mb-picker for="Input.EventType" label="Wenn dieses Ereignis eintritt" items="Model.Events" placeholder="Ereignis wählen" full="true" required="true" />
+            <mb-switch for="Input.IsActive" label="Aktiv" full="true" />
+        </div>
+    </mb-card>
+
+    <mb-card title="Dann diese Aufgabe" icon="check-square">
+        <div class="mat-form__grid">
+            <mb-input for="Input.TitleTemplate" label="Titel der Aufgabe" required="true" full="true" autocomplete="off"
+                      hint="Felder des Ereignisses in geschweiften Klammern, z. B. Begrüßungsanruf bei {name} ({number})." />
+            <mb-textarea for="Input.DescriptionTemplate" label="Beschreibung" rows="3" full="true" />
+            <mb-select for="Input.Priority" label="Priorität" items="Model.Priorities" />
+            <mb-select for="Input.AssigneeUserId" label="Zuständig" items="Model.People" empty="(niemand)" />
+            <mb-switch for="Input.HasDue" label="Mit Fälligkeit" full="true" />
+            <mb-input for="Input.DueInDays" label="Fällig nach (Tage)" type="number" min="0" max="365" step="1" show-if="Input.HasDue" show-value="true" />
+        </div>
+    </mb-card>
+
+    @if (Model.Rule is not null)
+    {
+        <mb-buttons back-href="/tasks/Rules" delete-url="@($"/tasks/Rules/Edit?id={Model.Id}&handler=Delete")" delete-confirm="Diese Regel löschen? Ihre Aufgaben bleiben." />
+    }
+    else
+    {
+        <mb-buttons back-href="/tasks/Rules" />
+    }
+</form>

@@ -1,0 +1,112 @@
+@page
+@model MatBiz.Modules.Tasks.Pages.DetailsModel
+@{
+    var t = Model.Task;
+    var finished = TaskService.IsFinished(t.Status);
+    var overdue = TaskService.IsOverdue(t, Model.Today);
+    var href = References.Href(t.ReferenceType, t.ReferenceId);
+}
+
+@section TopbarActions {
+    @if (Model.CanWrite)
+    {
+        <div class="mat-topbar__actions">
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/tasks/Edit?id=@t.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        </div>
+    }
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@t.Title</h1>
+        <p class="mat-page__sub">
+            @Ui.Pill(Labels.Of(t.Status), Labels.Tone(t.Status))
+            @if (t.Priority != TaskPriority.Normal) { @Ui.Pill(Labels.Of(t.Priority), Labels.Tone(t.Priority)) }
+            @if (overdue) { @Ui.Pill("Überfällig", "error") }
+        </p>
+    </div>
+</div>
+
+@if (Model.CanWrite)
+{
+    <form method="post" asp-page-handler="Done" asp-route-id="@t.Id" class="mat-btn-row" id="done-form">
+        @if (finished)
+        {
+            <input type="hidden" name="done" value="false" />
+            <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("undo")<span>Wieder öffnen</span></button>
+        }
+        else
+        {
+            <input type="hidden" name="done" value="true" />
+            <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>Erledigt</span></button>
+        }
+    </form>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Aufgabe" icon="check-square">
+            <dl class="mat-kv">
+                <dt>Fällig</dt><dd>@if (t.DueDate is null) { @Ui.None } else { <span>@Fmt.Date(t.DueDate) (@Fmt.Due(t.DueDate, Model.Today))</span> }</dd>
+                <dt>Zuständig</dt><dd>@Ui.Person(t.AssigneeUserId is { } a ? Model.Names.GetValueOrDefault(a) : null)</dd>
+                <dt>Priorität</dt><dd>@Labels.Of(t.Priority)</dd>
+                <dt>Bezug</dt>
+                <dd>
+                    @if (t.ReferenceType is null) { @Ui.None }
+                    else if (href is null) { <span>@References.KindLabel(t.ReferenceType) @t.ReferenceId</span> }
+                    else { <a href="@href">@Ui.Icon(References.Icon(t.ReferenceType)) @References.KindLabel(t.ReferenceType): @(t.ReferenceLabel ?? t.ReferenceId?.ToString())</a> }
+                </dd>
+                @if (t.Status == TaskStatus.Cancelled)
+                {
+                    <dt>Grund des Abbruchs</dt><dd>@t.CancelReason</dd>
+                }
+                @if (t.CompletedDate is not null)
+                {
+                    <dt>Erledigt</dt><dd>@Fmt.Moment(t.CompletedDate)</dd>
+                }
+                <dt>Schlagwörter</dt><dd>@if (t.Tags.Count == 0) { @Ui.None } else { foreach (var tag in t.Tags) { <span class="mat-tag">@tag</span> } }</dd>
+                <dt>Angelegt</dt><dd>@Fmt.Moment(t.CreateDate) · @(t.RuleId is null ? Ui.Person(t.CreateUserId is { } c ? Model.Names.GetValueOrDefault(c) : null) : Ui.Text("von einer Workflow-Regel"))</dd>
+            </dl>
+        </mb-card>
+        @if (!string.IsNullOrWhiteSpace(t.Description))
+        {
+            <mb-card title="Beschreibung" icon="note">
+                <p class="mb-prewrap">@t.Description</p>
+            </mb-card>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-6" id="comments">
+        <mb-card title="Kommentare" icon="message-square">
+            @if (t.Comments.Count == 0)
+            {
+                <p class="mat-hint" id="comments-empty">Noch keine Kommentare.</p>
+            }
+            else
+            {
+                <ul class="mat-itemlist" id="comment-list">
+                    @foreach (var c in t.Comments)
+                    {
+                        <li class="mat-item mat-item--top">
+                            <div class="mat-item__main">
+                                <span class="mat-item__lead">@Ui.Icon("message-square")</span>
+                                <span class="mat-item__body">
+                                    <span class="mat-item__title">@Fmt.Moment(c.CreateDate)@(c.CreateUserId is { } u && Model.Names.TryGetValue(u, out var who) ? " · " + who : "")</span>
+                                    <span class="mat-item__text mb-prewrap">@c.Text</span>
+                                </span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Comment" asp-route-id="@t.Id" novalidate>
+                    <mb-textarea for="CommentText" label="Neuer Kommentar" rows="3" full="true" required="true" />
+                    <div class="mat-btn-row">
+                        <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("send")<span>Kommentieren</span></button>
+                    </div>
+                </form>
+            }
+        </mb-card>
+    </div>
+</div>

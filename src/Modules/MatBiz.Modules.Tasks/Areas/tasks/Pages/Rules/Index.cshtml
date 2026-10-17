@@ -1,0 +1,21 @@
+@page
+@model MatBiz.Modules.Tasks.Pages.Rules.IndexModel
+
+<div class="mat-list">
+    @if (Model.IsFirst)
+    {
+        <div class="mat-empty mat-empty--first" id="rules-first">
+            <span class="mat-empty__icon">@Ui.Icon("zap")</span>
+            <div class="mat-empty__title">Noch keine Regeln</div>
+            <p>Eine Regel macht aus einem Ereignis eine Aufgabe – z. B. „Neuer Kunde: Begrüßungsanruf in 3 Tagen“.</p>
+            <a class="mat-btn mat-btn--primary" href="/tasks/Rules/Edit">@Ui.Icon("plus")<span>Neue Regel</span></a>
+        </div>
+    }
+    else
+    {
+        <partial name="_Table" model="Model.Table" />
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/tasks/Rules/Edit">@Ui.Icon("plus")<span>Neue Regel</span></a>
+        </div>
+    }
+</div>

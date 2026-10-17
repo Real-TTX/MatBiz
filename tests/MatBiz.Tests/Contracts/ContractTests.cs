@@ -4,6 +4,7 @@ using MatBiz.Modules.Crm;
 using MatBiz.Modules.Products;
 using MatBiz.Modules.Suppliers;
 using MatBiz.Modules.Documents;
+using MatBiz.Modules.Tasks;
 using MatBiz.Sdk.Modules;
 using MatBiz.Tests.Integration;
 using MatBiz.Tests.Platform;
@@ -80,12 +81,13 @@ public sealed class ContractTests(AppFixture app)
         Assert.NotNull(current["paths"]?["/api/v1/products/products"]?["get"]);
         Assert.NotNull(current["paths"]?["/api/v1/suppliers/suppliers"]?["get"]);
         Assert.NotNull(current["paths"]?["/api/v1/documents/documents"]?["post"]);
+        Assert.NotNull(current["paths"]?["/api/v1/tasks/tasks"]?["get"]);
     }
 
     [Fact]
     public void The_event_catalogue_stays_backward_compatible()
     {
-        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null), (new ProductsModule(), false, null), (new SuppliersModule(), false, null), (new DocumentsModule(), false, null)]);
+        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null), (new ProductsModule(), false, null), (new SuppliersModule(), false, null), (new DocumentsModule(), false, null), (new TasksModule(), false, null)]);
         var current = EventCatalog.Describe(registry.Events);
         var path = ContractPath("events.json");
         if (Update || !File.Exists(path))
@@ -133,7 +135,7 @@ public sealed class ContractTests(AppFixture app)
         var root = PluginTests.Root();
         var names = string.Concat(File.ReadAllText(Path.Combine(root, "src", "MatBiz.Web", "wwwroot", "ui", "matui-icons.svg")),
             File.ReadAllText(Path.Combine(root, "src", "MatBiz.Web", "wwwroot", "ui", "mb-icons.svg")));
-        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null), (new ProductsModule(), false, null), (new SuppliersModule(), false, null), (new DocumentsModule(), false, null)]);
+        var registry = new ModuleRegistry([(new PlatformCoreModule(), true, null), (new CrmModule(), false, null), (new ProductsModule(), false, null), (new SuppliersModule(), false, null), (new DocumentsModule(), false, null), (new TasksModule(), false, null)]);
         var icons = registry.Modules.Select(m => m.Module.Icon)
             .Concat(registry.Modules.SelectMany(m => m.Description.MenuGroups).SelectMany(g => g.Entries).Select(e => e.Icon));
         foreach (var icon in icons)

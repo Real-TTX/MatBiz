@@ -47,6 +47,15 @@ public interface IUserDirectory
     Task<IReadOnlyList<(long Id, string Name)>> MembersAsync(CancellationToken ct = default);
 }
 
+/// <summary>
+/// The events the platform and its active modules publish (type, version, description): for modules that react to events of others they do not know
+/// in advance, like the workflow rules of the module "tasks".
+/// </summary>
+public interface IEventCatalog
+{
+    IReadOnlyList<MatBiz.Sdk.Modules.EventDefinition> Events { get; }
+}
+
 /// <summary>The values of the settings a module declared (<see cref="SettingDefinition"/>): the tenant's value, else the global one, else the default.</summary>
 public interface ISettings
 {

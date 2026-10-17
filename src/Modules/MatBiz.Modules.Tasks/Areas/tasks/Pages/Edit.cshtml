@@ -1,0 +1,33 @@
+@page
+@model MatBiz.Modules.Tasks.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Input.ReferenceType" value="@Model.Input.ReferenceType" />
+    <input type="hidden" name="Input.ReferenceId" value="@Model.Input.ReferenceId" />
+    <input type="hidden" name="Input.ReferenceLabel" value="@Model.Input.ReferenceLabel" />
+    <mb-summary />
+
+    <mb-card title="Aufgabe" icon="check-square">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Title" label="Was ist zu tun?" required="true" full="true" autocomplete="off" />
+            <mb-input for="Input.DueDate" label="Fällig am" type="date" />
+            <mb-select for="Input.AssigneeUserId" label="Zuständig" items="Model.People" empty="(niemand)" />
+            <mb-select for="Input.Priority" label="Priorität" items="Model.Priorities" />
+            <mb-select for="Input.Status" label="Status" items="Model.Statuses" />
+            <mb-textarea for="Input.CancelReason" label="Grund des Abbruchs" rows="2" full="true" required="true" show-if="Input.Status" show-value="Cancelled" />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="4" full="true" />
+            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt." full="true" />
+        </div>
+    </mb-card>
+
+    @if (Model.Task is not null)
+    {
+        <mb-buttons back-href="@($"/tasks/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/tasks/Edit?id={Model.Id}&handler=Delete" : null)"
+                    delete-confirm="Diese Aufgabe mit ihren Kommentaren löschen?" />
+    }
+    else
+    {
+        <mb-buttons back-href="@(References.Href(Model.Input.ReferenceType, Model.Input.ReferenceId) ?? "/tasks")" />
+    }
+</form>
