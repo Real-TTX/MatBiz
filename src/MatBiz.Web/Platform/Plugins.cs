@@ -268,7 +268,14 @@ public static class PluginLoader
             }
 
             var path = Path.Combine(folder, simple + ".dll");
-            return File.Exists(path) ? LoadFromAssemblyPath(path) : null;
+            return File.Exists(path) ? LoadFromBytes(path) : null;
+        }
+
+        /// <summary>Loads from a copy in memory: the file is not locked, so an update or an uninstall can replace or delete the folder (also on Windows).</summary>
+        public Assembly LoadFromBytes(string path)
+        {
+            using var stream = new MemoryStream(File.ReadAllBytes(path));
+            return LoadFromStream(stream);
         }
     }
 
@@ -310,7 +317,7 @@ public static class PluginLoader
                 }
 
                 var context = new PluginLoadContext(folder, plugin.Id);
-                var assembly = context.LoadFromAssemblyPath(Path.Combine(folder, plugin.EntryAssembly));
+                var assembly = context.LoadFromBytes(Path.Combine(folder, plugin.EntryAssembly));
                 var modules = ModuleRegistry.Instantiate(assembly).ToList();
                 if (modules.Count != 1 || modules[0].Id != plugin.Id)
                 {
@@ -399,7 +406,7 @@ public sealed class PluginService(
         PluginManifest manifest;
         try
         {
-            manifest = PluginManifest.Parse(Encoding.UTF8.GetString(manifestBytes));
+            manifest = PluginManifest.Parse(Text(manifestBytes));
         }
         catch (JsonException ex)
         {
@@ -486,7 +493,7 @@ public sealed class PluginService(
         plugin.PlatformRange = manifest.Platform;
         plugin.Sha256 = hash;
         plugin.RequestedPermissions = [.. manifest.Permissions.Distinct(StringComparer.Ordinal)];
-        plugin.Manifest = Encoding.UTF8.GetString(manifestBytes);
+        plugin.Manifest = Text(manifestBytes);
         plugin.BaseUrl = manifest.BaseUrl?.TrimEnd('/');
         plugin.LastError = null;
 
@@ -788,6 +795,9 @@ public sealed class PluginService(
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("plugin." + change, "Plugin", plugin.Id, $"{plugin.Name} {plugin.Version}", ct);
     }
+
+    /// <summary>The text of a file as an editor on Windows may have saved it: UTF-8 with or without the byte order mark.</summary>
+    private static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes).TrimStart('﻿');
 
     private static Dictionary<string, byte[]> ReadZip(byte[] package)
     {

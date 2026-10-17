@@ -1,0 +1,271 @@
+[
+  {
+    "type": "crm.customer.created",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Ein Kunde wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "crm.customer.deleted",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Ein Kunde wurde gel\u00F6scht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "crm.customer.updated",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Ein Kunde wurde ge\u00E4ndert.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "crm.note.added",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Im Verlauf eines Kunden wurde ein Eintrag geschrieben.",
+    "fields": [
+      {
+        "name": "customerId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "noteId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "platform.module.switched",
+    "version": 1,
+    "moduleId": "platform",
+    "description": "Ein Modul wurde f\u00FCr einen Mandanten ein- oder ausgeschaltet.",
+    "fields": [
+      {
+        "name": "moduleId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "platform.plugin.changed",
+    "version": 1,
+    "moduleId": "platform",
+    "description": "Ein Plugin wurde installiert, aktiviert, deaktiviert, aktualisiert oder entfernt.",
+    "fields": [
+      {
+        "name": "pluginId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "change",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "platform.tenant.created",
+    "version": 1,
+    "moduleId": "platform",
+    "description": "Ein Mandant wurde angelegt.",
+    "fields": [
+      {
+        "name": "tenantId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "slug",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "platform.user.created",
+    "version": 1,
+    "moduleId": "platform",
+    "description": "Ein Benutzer wurde angelegt.",
+    "fields": [
+      {
+        "name": "userId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "displayName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "role",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  }
+]

@@ -351,20 +351,29 @@ public sealed class ModuleRegistry
             throw new InvalidOperationException($"Das Modul {module.Id} braucht das Modul {missing}, das nicht installiert ist.");
         }
 
+        // Everything is checked before anything is taken: a module that is refused leaves no right or event behind.
+        var keys = module.Description.Permissions.Select(p => p.Key).ToList();
+        var duplicate = keys.GroupBy(k => k).FirstOrDefault(g => g.Count() > 1)?.Key ?? keys.FirstOrDefault(_permissions.ContainsKey);
+        if (duplicate is not null)
+        {
+            throw new InvalidOperationException($"Das Recht {duplicate} ist doppelt deklariert.");
+        }
+
+        var types = module.Description.Events.Select(e => e.Type).ToList();
+        var duplicateEvent = types.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1)?.Key ?? types.FirstOrDefault(_events.ContainsKey);
+        if (duplicateEvent is not null)
+        {
+            throw new InvalidOperationException($"Das Ereignis {duplicateEvent} ist doppelt deklariert.");
+        }
+
         foreach (var permission in module.Description.Permissions)
         {
-            if (!_permissions.TryAdd(permission.Key, permission))
-            {
-                throw new InvalidOperationException($"Das Recht {permission.Key} ist doppelt deklariert.");
-            }
+            _permissions[permission.Key] = permission;
         }
 
         foreach (var definition in module.Description.Events)
         {
-            if (!_events.TryAdd(definition.Type, definition))
-            {
-                throw new InvalidOperationException($"Das Ereignis {definition.Type} ist doppelt deklariert.");
-            }
+            _events[definition.Type] = definition;
         }
     }
 

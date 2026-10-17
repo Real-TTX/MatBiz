@@ -264,7 +264,7 @@ var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Mat
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Database: wait for Postgres, migrate the platform and every module (in the order of their dependencies), load what is kept in memory.
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-if (!args.Contains("--no-database"))
+if (!args.Contains("--no-database") && Environment.GetEnvironmentVariable("MATBIZ_SKIP_DATABASE") != "1")
 {
     await DatabaseInitializer.EnsureDatabaseAsync(config, logger);
     await DatabaseInitializer.MigratePlatformAsync(app.Services);
