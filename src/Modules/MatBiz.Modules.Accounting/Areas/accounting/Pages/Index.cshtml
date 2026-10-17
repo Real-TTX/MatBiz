@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Modules.Accounting.Pages.IndexModel
+
+<div class="mat-list">
+    @if (Model.IsEmpty && Model.CanBook)
+    {
+        <div class="mat-alert mat-alert--info" id="catalog-hint">@Ui.Icon("info")<div class="mat-alert__body">
+            Ausgestellte Rechnungen, Gutschriften und Zahlungen bucht die Buchhaltung selbst. Was vor dem Einschalten geschah, buche einmal nach – jeder Beleg wird nur einmal gebucht.
+            <form method="post" asp-page-handler="Catalog" class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Rechnungen und Zahlungen nachbuchen</span></button>
+            </form>
+        </div></div>
+    }
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanBook)
+        {
+            <a class="mat-btn mat-btn--primary" href="/accounting/Entry">@Ui.Icon("plus")<span>Buchung erfassen</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary" href="/accounting/Reports">@Ui.Icon("file-text")<span>Auswertungen</span></a>
+    </div>
+</div>

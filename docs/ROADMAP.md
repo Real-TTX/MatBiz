@@ -56,7 +56,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 17 | Einkauf & Bestellmanagement | ✅ |
 | 18 | Lager & Warenwirtschaft | ✅ |
 | 19 | Rechnungsmanagement | ✅ |
-| 20 | Finanzen & Buchhaltung | ⬜ |
+| 20 | Finanzen & Buchhaltung | ✅ |
 | 21 | Reporting & Business Intelligence | ⬜ |
 
 ### Phase 4 – Erweiterte Unternehmensmodule

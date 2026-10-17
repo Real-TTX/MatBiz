@@ -1,0 +1,63 @@
+@page
+@model MatBiz.Modules.Accounting.Pages.ReportsModel
+
+<partial name="_LinkTabs" model="Model.Tabs" />
+<div class="mat-btn-row">
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@Model.Previous">@Ui.Icon("back")<span>Vorher</span></a>
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@Model.Next"><span>Danach</span>@Ui.Icon("arrow-right")</a>
+</div>
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Ergebnis" icon="layers">
+            <dl class="mat-kv" id="result">
+                <dt>Erträge</dt><dd>@Fmt.Money(Model.Result.Revenue)</dd>
+                <dt>Aufwendungen</dt><dd>@Fmt.Money(Model.Result.Expense)</dd>
+                <dt>Ergebnis</dt><dd id="profit"><strong>@Fmt.Money(Model.Result.Profit)</strong></dd>
+            </dl>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Umsatzsteuer" icon="receipt">
+            <dl class="mat-kv" id="vat">
+                @foreach (var o in Model.Vat.Output)
+                {
+                    <dt>Umsatzsteuer @o.Rate.ToString("0.##", Fmt.Culture) % auf @Fmt.Money(o.Base)</dt><dd>@Fmt.Money(o.Tax)</dd>
+                }
+                @foreach (var i in Model.Vat.Input)
+                {
+                    <dt>Vorsteuer @i.Rate.ToString("0.##", Fmt.Culture) %</dt><dd>− @Fmt.Money(i.Tax)</dd>
+                }
+                <dt>Zahllast</dt><dd id="vat-payable"><strong>@Fmt.Money(Model.Vat.Payable)</strong></dd>
+            </dl>
+        </mb-card>
+    </div>
+</div>
+
+<mb-card title="Summen und Salden" icon="file-text">
+    @if (Model.Balances.Count == 0)
+    {
+        <p class="mat-hint">Keine Buchungen in diesem Zeitraum.</p>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="trial-balance">
+                <caption class="mat-sr-only">Summen und Salden</caption>
+                <thead><tr><th scope="col">Konto</th><th scope="col" class="mat-num">Soll</th><th scope="col" class="mat-num">Haben</th><th scope="col" class="mat-num">Saldo</th></tr></thead>
+                <tbody>
+                    @foreach (var b in Model.Balances)
+                    {
+                        <tr>
+                            <td data-label="Konto"><a href="/accounting/Account?id=@b.Account.Id&amp;year=@Model.From.Year">@b.Account.Number</a> · @b.Account.Name</td>
+                            <td data-label="Soll" class="mat-num">@Labels.Amount(b.Debit)</td>
+                            <td data-label="Haben" class="mat-num">@Labels.Amount(b.Credit)</td>
+                            <td data-label="Saldo" class="mat-num">@Fmt.Number(b.Balance)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><th scope="row">Summe</th><td class="mat-num">@Fmt.Number(Model.Balances.Sum(b => b.Debit))</td><td class="mat-num">@Fmt.Number(Model.Balances.Sum(b => b.Credit))</td><td></td></tr></tfoot>
+            </table>
+        </div>
+    }
+</mb-card>

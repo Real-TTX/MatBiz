@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Modules.Accounting.Pages.AccountsModel
+
+<div class="mat-list">
+    <partial name="_Table" model="Model.Table" />
+</div>
+
+@if (Model.CanManage)
+{
+    <form class="mat-form" method="post" novalidate>
+        <mb-card title="Neues Konto" icon="plus">
+            @if (Model.Error is not null)
+            {
+                <div class="mat-alert mat-alert--danger" role="alert" id="account-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+            }
+            <div class="mat-form__grid">
+                <mb-input for="Number" label="Kontonummer" inputmode="numeric" maxlength="10" required="true" autocomplete="off" />
+                <mb-input for="Name" label="Name" required="true" autocomplete="off" />
+                <mb-select for="Type" label="Art" items="Model.Types" />
+            </div>
+            <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("plus")<span>Konto anlegen</span></button></div>
+        </mb-card>
+    </form>
+}

@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\src\Modules\MatBiz.Modules.Purchasing\MatBiz.Modules.Purchasing.csproj" />
     <ProjectReference Include="..\..\src\Modules\MatBiz.Modules.Stock\MatBiz.Modules.Stock.csproj" />
     <ProjectReference Include="..\..\src\Modules\MatBiz.Modules.Invoicing\MatBiz.Modules.Invoicing.csproj" />
+    <ProjectReference Include="..\..\src\Modules\MatBiz.Modules.Accounting\MatBiz.Modules.Accounting.csproj" />
     <!-- Only for the checks of the plugin package (its DLL is inspected and installed); the application never references a plugin. -->
     <ProjectReference Include="..\..\plugins\MatBiz.Plugins.Sample\MatBiz.Plugins.Sample.csproj" />
   </ItemGroup>

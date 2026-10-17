@@ -1,5 +1,48 @@
 [
   {
+    "type": "accounting.entry.posted",
+    "version": 1,
+    "moduleId": "accounting",
+    "description": "Ein Buchungssatz wurde gebucht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "entryDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "crm.customer.created",
     "version": 1,
     "moduleId": "crm",

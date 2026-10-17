@@ -132,6 +132,15 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - Druckansicht mit den Pflichtangaben (Absender, USt-IdNr./Steuernummer, Leistungsdatum, MwSt. je Satz, Bankverbindung aus den Einstellungen)
 - Ereignisse `invoicing.invoice.issued/paid/cancelled` und `invoicing.payment.received` mit Beträgen je Steuersatz – die Grundlage der Buchhaltung
 
+**Finanzen & Buchhaltung (Phase 3)**
+- **Doppelte Buchführung** auf einem Kontenrahmen (die SKR03-Konten, die ein Handelsunternehmen zuerst braucht; eigene Konten ergänzbar)
+- Rechnungen, Gutschriften und Zahlungen werden **automatisch gebucht** (Forderungen an Erlöse je Steuersatz und Umsatzsteuer, Bank an Forderungen),
+  jede genau einmal; was vor dem Einschalten geschah, bucht ein Klick nach
+- Buchungen von Hand (Soll = Haben, Konten aus dem Rahmen), **lückenlos nummeriert**, nie geändert – ein Fehler wird **storniert** (Gegenbuchung);
+  ein Zeitraum lässt sich **festschreiben**
+- **Auswertungen** je Monat, Quartal oder Jahr: Ergebnis (Erträge − Aufwendungen), **Umsatzsteuer** (USt je Satz, Vorsteuer, Zahllast),
+  Summen und Salden; **Kontoblatt** jedes Kontos mit laufendem Saldo; Kachel „Ergebnis“, Journal als CSV
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -313,6 +322,7 @@ src/Modules/MatBiz.Modules.Sales     Vertrieb & Aufträge
 src/Modules/MatBiz.Modules.Purchasing Einkauf
 src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
 src/Modules/MatBiz.Modules.Invoicing Rechnungen
+src/Modules/MatBiz.Modules.Accounting Buchhaltung
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

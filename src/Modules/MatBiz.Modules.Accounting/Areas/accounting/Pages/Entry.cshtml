@@ -1,0 +1,61 @@
+@page
+@model MatBiz.Modules.Accounting.Pages.EntryModel
+
+@if (Model.Entry is { } e)
+{
+    <mb-card title="@($"Buchung Nr. {e.Number} vom {Fmt.Date(e.EntryDate)}")" icon="history" sub="@e.Text">
+        @if (e.IsReversed) { <p>@Ui.Pill("storniert", "warn")</p> }
+        @if (e.ReversesId is not null) { <p>Storno der <a href="/accounting/Entry?id=@e.ReversesId">Buchung</a>.</p> }
+        @if (e.ReferenceLabel is not null) { <p>Beleg: @if (Model.ReferenceHref is { } href) { <a href="@href">@e.ReferenceLabel</a> } else { @e.ReferenceLabel }</p> }
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="entry-lines">
+                <caption class="mat-sr-only">Buchungszeilen</caption>
+                <thead><tr><th scope="col">Konto</th><th scope="col" class="mat-num">Soll</th><th scope="col" class="mat-num">Haben</th></tr></thead>
+                <tbody>
+                    @foreach (var l in e.Lines.OrderByDescending(l => l.Debit).ThenBy(l => l.Id))
+                    {
+                        <tr>
+                            <td data-label="Konto"><a href="/accounting/Account?id=@l.AccountId">@l.Account?.Number</a> · @l.Account?.Name</td>
+                            <td data-label="Soll" class="mat-num">@Labels.Amount(l.Debit)</td>
+                            <td data-label="Haben" class="mat-num">@Labels.Amount(l.Credit)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><th scope="row">Summe</th><td class="mat-num">@Fmt.Number(e.Lines.Sum(l => l.Debit))</td><td class="mat-num">@Fmt.Number(e.Lines.Sum(l => l.Credit))</td></tr></tfoot>
+            </table>
+        </div>
+    </mb-card>
+    <div class="mat-btn-row">
+        <a class="mat-btn mat-btn--secondary" href="/accounting">@Ui.Icon("back")<span>Zum Journal</span></a>
+        @if (Model.CanBook && !e.IsReversed && e.ReversesId is null)
+        {
+            <form method="post" asp-page-handler="Reverse" asp-route-id="@e.Id">
+                <button type="submit" class="mat-btn mat-btn--ghost" id="reverse" data-confirm="Diese Buchung mit einer Gegenbuchung stornieren?" data-confirm-ok="Stornieren">@Ui.Icon("undo")<span>Stornieren</span></button>
+            </form>
+        }
+    </div>
+}
+else
+{
+    <form class="mat-form" method="post" novalidate>
+        @if (Model.Error is not null)
+        {
+            <div class="mat-alert mat-alert--danger" role="alert" id="entry-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+        }
+        <mb-card title="Buchungssatz" icon="edit" sub="Soll und Haben müssen gleich sein; jede Zeile hat nur eine Seite.">
+            <div class="mat-form__grid">
+                <mb-input name="Date" id="date" label="Datum" type="date" value="@(Model.Date is { } d ? Fmt.Iso(d) : "")" />
+                <mb-input name="Text" id="text" label="Buchungstext" required="true" value="@Model.Text" autocomplete="off" />
+            </div>
+            @for (var n = 0; n < Model.Lines.Count; n++)
+            {
+                <div class="mat-form__grid">
+                    <mb-select name="@($"Lines[{n}].Account")" id="@($"account-{n}")" label="@($"Konto {n + 1}")" items="Model.Accounts" empty="(keins)" value="@Model.Lines[n].Account" />
+                    <mb-input name="@($"Lines[{n}].Debit")" id="@($"debit-{n}")" label="Soll" type="number" min="0" step="0.01" value="@Model.Lines[n].Debit?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                    <mb-input name="@($"Lines[{n}].Credit")" id="@($"credit-{n}")" label="Haben" type="number" min="0" step="0.01" value="@Model.Lines[n].Credit?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                </div>
+            }
+        </mb-card>
+        <mb-buttons save-text="Buchen" back-href="/accounting" />
+    </form>
+}

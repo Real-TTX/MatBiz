@@ -1,0 +1,36 @@
+@page
+@model MatBiz.Modules.Accounting.Pages.AccountModel
+
+<div class="mat-btn-row">
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/accounting/Account?id=@Model.Id&amp;year=@(Model.ShownYear - 1)">@Ui.Icon("back")<span>@(Model.ShownYear - 1)</span></a>
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/accounting/Account?id=@Model.Id&amp;year=@(Model.ShownYear + 1)"><span>@(Model.ShownYear + 1)</span>@Ui.Icon("arrow-right")</a>
+</div>
+
+<mb-card title="Buchungen" icon="history">
+    @if (Model.Lines.Count == 0)
+    {
+        <p class="mat-hint">In @Model.ShownYear keine Buchungen auf diesem Konto.</p>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="ledger-table">
+                <caption class="mat-sr-only">Kontoblatt</caption>
+                <thead><tr><th scope="col">Datum</th><th scope="col" class="mat-num">Nr.</th><th scope="col">Buchungstext</th><th scope="col" class="mat-num">Soll</th><th scope="col" class="mat-num">Haben</th><th scope="col" class="mat-num">Saldo</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Model.Lines)
+                    {
+                        <tr>
+                            <td data-label="Datum">@Fmt.Date(l.Entry.EntryDate)</td>
+                            <td data-label="Nr." class="mat-num"><a href="/accounting/Entry?id=@l.Entry.Id">@l.Entry.Number</a></td>
+                            <td data-label="Buchungstext">@l.Entry.Text</td>
+                            <td data-label="Soll" class="mat-num">@Labels.Amount(l.Debit)</td>
+                            <td data-label="Haben" class="mat-num">@Labels.Amount(l.Credit)</td>
+                            <td data-label="Saldo" class="mat-num">@Fmt.Number(l.Balance)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</mb-card>
