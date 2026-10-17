@@ -432,6 +432,112 @@
     ]
   },
   {
+    "type": "hr.absence.decided",
+    "version": 1,
+    "moduleId": "hr",
+    "description": "\u00DCber eine Abwesenheit wurde entschieden (genehmigt oder abgelehnt).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "employeeId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "employeeName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "days",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "hr.absence.requested",
+    "version": 1,
+    "moduleId": "hr",
+    "description": "Eine Abwesenheit wurde beantragt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "employeeId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "employeeName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "days",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "invoicing.invoice.cancelled",
     "version": 1,
     "moduleId": "invoicing",

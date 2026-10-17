@@ -154,6 +154,13 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - **Stand**: gebucht gegen Budget (ab 80 % gelb, über 100 % rot), Wert der abrechenbaren Stunden; Seite „Meine Zeiten“ je Woche; Kachel, Suche,
   Zeiten als CSV, REST-API, Ereignis `projects.time.booked` (für Zeiterfassung und Rechnungen)
 
+**Personal & Zeiterfassung (Phase 4)**
+- Mitarbeiter (`M-0001`) mit Wochenstunden, Urlaubstagen, Ein-/Austritt und dem Benutzerkonto, mit dem sie stempeln
+- **Kommen/Gehen** mit einem Klick; ohne Angabe gilt die gesetzliche Pause (über 6 h 30, über 9 h 45 Minuten); Wochenübersicht und
+  **Stundensaldo** gegen das Soll (Arbeitstage × Wochenstunden / 5, genehmigte Abwesenheiten abgezogen)
+- **Urlaub** (nie über das Verbleibende), **Krankmeldung** (sofort eingetragen), Sonstiges – nur ganze Arbeitstage, nie überlappend; Genehmigung
+  durch das Recht „Abwesenheiten genehmigen“, nie der eigene Antrag; Zähler am Menüeintrag, Kachel „Heute abwesend“, Ereignisse für Benachrichtigungen
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -338,6 +345,7 @@ src/Modules/MatBiz.Modules.Invoicing Rechnungen
 src/Modules/MatBiz.Modules.Accounting Buchhaltung
 src/Modules/MatBiz.Modules.Reporting Reporting & BI
 src/Modules/MatBiz.Modules.Projects  Projekte
+src/Modules/MatBiz.Modules.Hr        Personal & Zeiterfassung
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

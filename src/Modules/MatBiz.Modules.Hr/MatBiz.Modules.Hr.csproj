@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The module "Personal": employees, working time (clock in and out) and absences with approval and vacation balance.
+       It knows MatBiz.Sdk and nothing else of MatBiz. -->
+
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Modules.Hr</RootNamespace>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\MatBiz.Sdk\MatBiz.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

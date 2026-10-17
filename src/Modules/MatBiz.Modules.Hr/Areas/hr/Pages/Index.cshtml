@@ -1,0 +1,100 @@
+@page
+@model MatBiz.Modules.Hr.Pages.IndexModel
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="hr-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+@if (Model.Me is null)
+{
+    <div class="mat-empty" id="no-employee">
+        <span class="mat-empty__icon">@Ui.Icon("user")</span>
+        <div class="mat-empty__title">Kein Mitarbeiter-Eintrag</div>
+        <p>Dein Konto ist noch keinem Mitarbeiter zugeordnet. Das macht die Personalverwaltung unter „Mitarbeiter“.</p>
+    </div>
+}
+else
+{
+    var y = Model.Year!;
+    <div class="mat-cols">
+        <div class="mat-col-12 mat-col-lg-5">
+            <mb-card title="Stempeln" icon="clock">
+                @if (Model.Open is { } open)
+                {
+                    <p id="clocked-in">Eingestempelt seit <strong>@open.Start.ToString("HH:mm")</strong>@(open.WorkDate < DateOnly.FromDateTime(DateTime.Today) ? $" am {Fmt.Date(open.WorkDate)}" : "") · @Fmt.Number(HrService.Hours(open, Model.Now), 2) h</p>
+                    <form method="post" asp-page-handler="Out" class="mat-form" novalidate>
+                        <div class="mat-form__grid">
+                            <mb-input name="BreakMinutes" id="break" label="Pause (Minuten)" type="number" min="0" step="5" hint="Leer: die gesetzliche Pause (über 6 h 30, über 9 h 45 Minuten)." />
+                        </div>
+                        <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="clock-out">@Ui.Icon("upload")<span>Gehen</span></button></div>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="In"><button type="submit" class="mat-btn mat-btn--primary" id="clock-in">@Ui.Icon("download")<span>Kommen</span></button></form>
+                }
+            </mb-card>
+            <mb-card title="@($"Jahr {y.Year}")" icon="calendar">
+                <dl class="mat-kv" id="year">
+                    <dt>Gearbeitet</dt><dd>@Fmt.Number(y.WorkedHours, 2) h</dd>
+                    <dt>Soll bis heute</dt><dd>@Fmt.Number(y.TargetHours, 2) h</dd>
+                    <dt>Saldo</dt><dd id="balance">@(y.Balance < 0 ? Ui.Pill(Fmt.Number(y.Balance, 2) + " h", "warn") : Ui.Pill("+" + Fmt.Number(y.Balance, 2) + " h", "ok"))</dd>
+                    <dt>Urlaub</dt><dd id="vacation">@Fmt.Number(y.VacationLeft, 1) von @y.Entitlement Tagen frei@(y.VacationRequested > 0 ? $" ({Fmt.Number(y.VacationRequested, 1)} beantragt)" : "")</dd>
+                    <dt>Krankheitstage</dt><dd>@Fmt.Number(y.SickDays, 1)</dd>
+                </dl>
+            </mb-card>
+        </div>
+        <div class="mat-col-12 mat-col-lg-7">
+            <mb-card title="Diese Woche" icon="history">
+                @if (Model.Week.Count == 0) { <p class="mat-hint">Noch keine Zeiten in dieser Woche.</p> }
+                else
+                {
+                    <div class="mat-table-wrap">
+                        <table class="mat-table" id="week-table">
+                            <caption class="mat-sr-only">Zeiten dieser Woche</caption>
+                            <thead><tr><th scope="col">Tag</th><th scope="col">Von – bis</th><th scope="col" class="mat-num">Pause</th><th scope="col" class="mat-num">Stunden</th></tr></thead>
+                            <tbody>
+                                @foreach (var s in Model.Week)
+                                {
+                                    <tr>
+                                        <td data-label="Tag">@s.WorkDate.ToString("ddd dd.MM.", Fmt.Culture)</td>
+                                        <td data-label="Von – bis">@s.Start.ToString("HH:mm") – @(s.End?.ToString("HH:mm") ?? "…")</td>
+                                        <td data-label="Pause" class="mat-num">@s.BreakMinutes min</td>
+                                        <td data-label="Stunden" class="mat-num">@Fmt.Number(HrService.Hours(s, Model.Now), 2)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot><tr><th scope="row" colspan="3" class="mat-num">Summe</th><td class="mat-num">@Fmt.Number(Model.Week.Sum(s => HrService.Hours(s, Model.Now)), 2)</td></tr></tfoot>
+                        </table>
+                    </div>
+                }
+            </mb-card>
+            <form class="mat-form" method="post" asp-page-handler="Absence" novalidate>
+                <mb-card title="Abwesenheit" icon="calendar">
+                    <div class="mat-form__grid">
+                        <mb-select name="Kind" id="kind" label="Art" items="Model.Kinds" />
+                        <mb-input name="FromDate" id="from" label="Von" type="date" required="true" />
+                        <mb-input name="ToDate" id="to" label="Bis" type="date" hint="Leer: nur der eine Tag." />
+                        <mb-input name="Note" id="note" label="Bemerkung" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="request">@Ui.Icon("send")<span>Beantragen / melden</span></button></div>
+                </mb-card>
+            </form>
+            @if (Model.MyAbsences.Count > 0)
+            {
+                <mb-card title="Meine Abwesenheiten" icon="calendar">
+                    <ul class="mat-itemlist" id="my-absences">
+                        @foreach (var a in Model.MyAbsences)
+                        {
+                            <li class="mat-item"><div class="mat-item__main"><span class="mat-item__body">
+                                <span class="mat-item__title">@Labels.Of(a.Kind) · @Fmt.Period(a.FromDate, a.ToDate) · @Fmt.Number(a.Days, 1) Tage @Ui.Pill(Labels.Of(a.Status), Labels.Tone(a.Status))</span>
+                                @if (a.Note is not null) { <span class="mat-item__text">@a.Note</span> }
+                            </span></div></li>
+                        }
+                    </ul>
+                </mb-card>
+            }
+        </div>
+    </div>
+}

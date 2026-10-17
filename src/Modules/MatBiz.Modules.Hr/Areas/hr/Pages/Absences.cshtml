@@ -1,0 +1,35 @@
+@page
+@model MatBiz.Modules.Hr.Pages.AbsencesModel
+
+<mb-card title="Offene Anträge" icon="send">
+    @if (Model.Open.Count == 0) { <p class="mat-hint" id="no-requests">Keine offenen Anträge.</p> }
+    <ul class="mat-itemlist" id="requests">
+        @foreach (var a in Model.Open)
+        {
+            <li class="mat-item"><div class="mat-item__main">
+                <span class="mat-item__body">
+                    <span class="mat-item__title">@a.Employee?.FullName · @Labels.Of(a.Kind) · @Fmt.Period(a.FromDate, a.ToDate) · @Fmt.Number(a.Days, 1) Tage</span>
+                    @if (a.Note is not null) { <span class="mat-item__text">@a.Note</span> }
+                </span>
+                @if (Model.CanApprove)
+                {
+                    <form method="post" asp-page-handler="Decide" asp-route-absenceId="@a.Id" asp-route-approve="true"><button type="submit" class="mat-btn mat-btn--primary mat-btn--sm">@Ui.Icon("check")<span>Genehmigen</span></button></form>
+                    <form method="post" asp-page-handler="Decide" asp-route-absenceId="@a.Id" asp-route-approve="false"><button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm">@Ui.Icon("x")<span>Ablehnen</span></button></form>
+                }
+            </div></li>
+        }
+    </ul>
+</mb-card>
+
+<mb-card title="Die nächsten 60 Tage" icon="calendar">
+    @if (Model.Upcoming.Count == 0) { <p class="mat-hint">Niemand ist abwesend.</p> }
+    <ul class="mat-itemlist" id="upcoming">
+        @foreach (var a in Model.Upcoming)
+        {
+            <li class="mat-item"><div class="mat-item__main"><span class="mat-item__body">
+                <span class="mat-item__title">@a.Employee?.FullName · @Labels.Of(a.Kind)</span>
+                <span class="mat-item__text">@Fmt.Period(a.FromDate, a.ToDate) · @Fmt.Number(a.Days, 1) Tage</span>
+            </span></div></li>
+        }
+    </ul>
+</mb-card>

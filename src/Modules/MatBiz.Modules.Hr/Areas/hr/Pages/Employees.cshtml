@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Modules.Hr.Pages.EmployeesModel
+
+<mb-card title="Mitarbeiter" icon="users">
+    @if (Model.Rows.Count == 0) { <p class="mat-hint">Noch keine Mitarbeiter.</p> }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="employee-table">
+                <caption class="mat-sr-only">Mitarbeiter</caption>
+                <thead><tr><th scope="col">Mitarbeiter</th><th scope="col" class="mat-hide-sm">Abteilung</th><th scope="col" class="mat-num">Saldo</th><th scope="col" class="mat-num">Urlaub frei</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                <tbody>
+                    @foreach (var (e, y) in Model.Rows)
+                    {
+                        <tr>
+                            <td data-label="Mitarbeiter">@Ui.NameWithSub(e.FullName, null, $"{e.PersonnelNumber}{(e.Position is null ? "" : " · " + e.Position)}")</td>
+                            <td data-label="Abteilung" class="mat-hide-sm">@Ui.TextOrNone(e.Department)</td>
+                            <td data-label="Saldo" class="mat-num">@Fmt.Number(y.Balance, 1) h</td>
+                            <td data-label="Urlaub frei" class="mat-num">@Fmt.Number(y.VacationLeft, 1) / @y.Entitlement</td>
+                            <td class="mat-table__cell-actions">
+                                @if (Model.CanManage) { <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/hr/Employees?id=@e.Id#employee-form" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</mb-card>
+
+@if (Model.CanManage)
+{
+    <form class="mat-form" method="post" novalidate id="employee-form">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <mb-card title="@(Model.Id is null ? "Neuer Mitarbeiter" : "Mitarbeiter bearbeiten")" icon="user-plus">
+            @if (Model.Error is not null) { <div class="mat-alert mat-alert--danger" role="alert" id="employee-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div> }
+            <div class="mat-form__grid">
+                <mb-input for="Input.FirstName" label="Vorname" autocomplete="off" />
+                <mb-input for="Input.LastName" label="Nachname" required="true" autocomplete="off" />
+                <mb-select for="Input.UserId" label="Benutzerkonto" items="Model.Accounts" empty="(keins)" hint="Damit stempelt die Person und beantragt Urlaub." />
+                <mb-input for="Input.Email" label="E-Mail" type="email" />
+                <mb-input for="Input.Position" label="Funktion" />
+                <mb-input for="Input.Department" label="Abteilung" />
+                <mb-input for="Input.EntryDate" label="Eintritt" type="date" />
+                <mb-input for="Input.ExitDate" label="Austritt" type="date" />
+                <mb-input for="Input.WeeklyHours" label="Wochenstunden" type="number" min="0" max="60" step="0.5" />
+                <mb-input for="Input.VacationDays" label="Urlaubstage im Jahr" type="number" min="0" max="60" step="1" />
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+                @if (Model.Id is not null) { <a class="mat-btn mat-btn--secondary" href="/hr/Employees">@Ui.Icon("plus")<span>Neuer Mitarbeiter</span></a> }
+            </div>
+        </mb-card>
+    </form>
+}
