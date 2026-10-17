@@ -1,0 +1,82 @@
+@page
+@model MatBiz.Modules.Reporting.Pages.IndexModel
+@{
+    var r = Model.Report;
+    var (label, value) = Model.Series;
+}
+
+@if (!Model.HasFacts)
+{
+    <div class="mat-alert mat-alert--info" id="catalog-hint">@Ui.Icon("info")<div class="mat-alert__body">
+        Die Kennzahlen entstehen aus den Ereignissen von Rechnungen, Zahlungen und Aufträgen. Was vor dem Einschalten geschah, werte einmal aus.
+        <form method="post" asp-page-handler="Catalog" class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Bisherige Belege auswerten</span></button>
+        </form>
+    </div></div>
+}
+
+<div class="mat-btn-row">
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/reporting?year=@(r.Year - 1)&amp;show=@Model.Show">@Ui.Icon("back")<span>@(r.Year - 1)</span></a>
+    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/reporting?year=@(r.Year + 1)&amp;show=@Model.Show"><span>@(r.Year + 1)</span>@Ui.Icon("arrow-right")</a>
+</div>
+
+<div class="mat-cols" id="kpis">
+    <div class="mat-col-12 mat-col-md-6 mat-col-lg-3">
+        <mb-card title="Umsatz (netto)" icon="receipt">
+            <p class="mb-kpi" id="kpi-revenue">@Fmt.Money(r.Revenue, Model.Currency)</p>
+            <p class="mat-hint">@(r.Growth is { } g ? $"{(g >= 0 ? "+" : "")}{g.ToString("0.0", Fmt.Culture)} % zum Vorjahr ({Fmt.Money(r.PreviousRevenue, Model.Currency)})" : "kein Vorjahr")</p>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-md-6 mat-col-lg-3">
+        <mb-card title="Auftragseingang" icon="file-text">
+            <p class="mb-kpi" id="kpi-orders">@Fmt.Money(r.OrderIntake, Model.Currency)</p>
+            <p class="mat-hint">bestätigte Aufträge, netto</p>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-md-6 mat-col-lg-3">
+        <mb-card title="Zahlungseingang" icon="download">
+            <p class="mb-kpi" id="kpi-payments">@Fmt.Money(r.Payments, Model.Currency)</p>
+            <p class="mat-hint">brutto, wie überwiesen</p>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-md-6 mat-col-lg-3">
+        <mb-card title="Rechnungen" icon="receipt">
+            <p class="mb-kpi" id="kpi-invoices">@Fmt.Integer(r.Invoices)</p>
+            <p class="mat-hint">Ø @Fmt.Money(r.AverageInvoice, Model.Currency) netto</p>
+        </mb-card>
+    </div>
+</div>
+
+<partial name="_LinkTabs" model="Model.Tabs" />
+<mb-card title="@($"{label} je Monat {r.Year}")" icon="dashboard">
+    <div class="mb-chart">
+        @Model.Chart()
+    </div>
+</mb-card>
+
+<mb-card title="Beste Kunden @r.Year" icon="users">
+    @if (r.TopCustomers.Count == 0)
+    {
+        <p class="mat-hint">Noch kein Umsatz in diesem Jahr.</p>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="top-customers">
+                <caption class="mat-sr-only">Beste Kunden</caption>
+                <thead><tr><th scope="col">Kunde</th><th scope="col" class="mat-num">Umsatz netto</th><th scope="col" class="mat-num mat-hide-sm">Rechnungen</th><th scope="col" class="mat-num">Anteil</th></tr></thead>
+                <tbody>
+                    @foreach (var c in r.TopCustomers)
+                    {
+                        <tr>
+                            <td data-label="Kunde">@c.CustomerName</td>
+                            <td data-label="Umsatz netto" class="mat-num">@Fmt.Money(c.Revenue, Model.Currency)</td>
+                            <td data-label="Rechnungen" class="mat-num mat-hide-sm">@c.Invoices</td>
+                            <td data-label="Anteil" class="mat-num">@c.Share.ToString("0.0", Fmt.Culture) %</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</mb-card>

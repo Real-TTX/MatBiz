@@ -42,3 +42,11 @@
 
 /* An unread notification: a bar of the accent at its start. */
 .mb-unread { box-shadow: inset 3px 0 0 var(--mat-accent); }
+
+/* Key figures and the bar chart of the reporting module (SVG, no script). */
+.mb-kpi { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.mb-chart svg { width: 100%; height: auto; max-height: 280px; }
+.mb-bar { fill: var(--mat-accent); }
+.mb-bar--negative { fill: var(--mat-danger, #b42318); }
+.mb-axis { font-size: 11px; fill: currentColor; opacity: .7; }
+.mb-value { font-size: 10px; fill: currentColor; }

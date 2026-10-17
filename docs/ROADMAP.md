@@ -57,7 +57,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 18 | Lager & Warenwirtschaft | ✅ |
 | 19 | Rechnungsmanagement | ✅ |
 | 20 | Finanzen & Buchhaltung | ✅ |
-| 21 | Reporting & Business Intelligence | ⬜ |
+| 21 | Reporting & Business Intelligence | ✅ |
 
 ### Phase 4 – Erweiterte Unternehmensmodule
 | # | Modul | Status |

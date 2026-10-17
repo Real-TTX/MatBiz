@@ -26,6 +26,7 @@ COPY ["src/Modules/MatBiz.Modules.Purchasing/MatBiz.Modules.Purchasing.csproj", 
 COPY ["src/Modules/MatBiz.Modules.Stock/MatBiz.Modules.Stock.csproj", "src/Modules/MatBiz.Modules.Stock/"]
 COPY ["src/Modules/MatBiz.Modules.Invoicing/MatBiz.Modules.Invoicing.csproj", "src/Modules/MatBiz.Modules.Invoicing/"]
 COPY ["src/Modules/MatBiz.Modules.Accounting/MatBiz.Modules.Accounting.csproj", "src/Modules/MatBiz.Modules.Accounting/"]
+COPY ["src/Modules/MatBiz.Modules.Reporting/MatBiz.Modules.Reporting.csproj", "src/Modules/MatBiz.Modules.Reporting/"]
 COPY ["src/MatBiz.Web/MatBiz.Web.csproj", "src/MatBiz.Web/"]
 RUN dotnet restore "src/MatBiz.Web/MatBiz.Web.csproj"
 

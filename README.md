@@ -141,6 +141,12 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - **Auswertungen** je Monat, Quartal oder Jahr: Ergebnis (Erträge − Aufwendungen), **Umsatzsteuer** (USt je Satz, Vorsteuer, Zahllast),
   Summen und Salden; **Kontoblatt** jedes Kontos mit laufendem Saldo; Kachel „Ergebnis“, Journal als CSV
 
+**Reporting & Business Intelligence (Phase 3)**
+- **Kennzahlen eines Jahres**: Umsatz (netto, Gutschriften mindern), Auftragseingang, Zahlungseingang, Zahl und Durchschnitt der Rechnungen,
+  Veränderung zum Vorjahr; **Diagramm je Monat** (SVG, ohne Skript) für jede der drei Reihen; **beste Kunden** mit Anteil
+- Eigene Faktentabelle aus den Ereignissen von Rechnungen, Zahlungen und Aufträgen (jedes Ereignis einmal, Vergangenheit per Klick) – die
+  Auswertungen lesen nie die Daten anderer Module; Kachel „Umsatz“, Einzelwerte als CSV, REST-API `/api/v1/reporting/years/{year}`
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -323,6 +329,7 @@ src/Modules/MatBiz.Modules.Purchasing Einkauf
 src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
 src/Modules/MatBiz.Modules.Invoicing Rechnungen
 src/Modules/MatBiz.Modules.Accounting Buchhaltung
+src/Modules/MatBiz.Modules.Reporting Reporting & BI
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)
