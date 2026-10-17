@@ -660,9 +660,11 @@ public sealed class PluginService(
         if (dropData)
         {
             var schemas = PluginSchemas(plugin);
-            foreach (var schema in schemas)
+            // A schema name cannot be a parameter: it is checked against the pattern of schemas (letters, digits, underscores) before it goes into the statement.
+            foreach (var schema in schemas.Where(s => ModuleBuilder.IdPattern().IsMatch(s.Replace('_', '-'))))
             {
-                await db.Database.ExecuteSqlRawAsync($"DROP SCHEMA IF EXISTS \"{schema.Replace("\"", "\"\"", StringComparison.Ordinal)}\" CASCADE", ct);
+                var sql = "DROP SCHEMA IF EXISTS \"" + schema + "\" CASCADE";
+                await db.Database.ExecuteSqlRawAsync(sql, ct);
             }
         }
 

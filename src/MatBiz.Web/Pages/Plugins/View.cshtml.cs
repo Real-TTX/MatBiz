@@ -14,7 +14,7 @@ namespace MatBiz.Web.Pages.Plugins;
 /// </summary>
 public sealed class ViewModel(PlatformDbContext db, IPlatformContext platform) : PageModelBase
 {
-    public string Url { get; private set; } = "";
+    public string FrameUrl { get; private set; } = "";
 
     public string PageTitle { get; private set; } = "";
 
@@ -36,7 +36,7 @@ public sealed class ViewModel(PlatformDbContext db, IPlatformContext platform) :
         }
 
         var ui = manifest.Ui[page];
-        Url = plugin.BaseUrl + ui.Path + (ui.Path.Contains('?') ? "&" : "?") + "tenant=" + platform.TenantId;
+        FrameUrl = plugin.BaseUrl + ui.Path + (ui.Path.Contains('?') ? "&" : "?") + "tenant=" + platform.TenantId;
         PageTitle = ui.Title;
         PluginName = plugin.Name;
         Head(ui.Title, $"Plugin {plugin.Name} {plugin.Version}", ("Erweiterungen", null), (ui.Title, null));

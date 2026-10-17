@@ -67,7 +67,7 @@ public sealed class ApiKeyAuthenticationHandler(
     TimeProvider clock)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    public const string Scheme = "ApiKey";
+    public const string SchemeName = "ApiKey";
 
     public const string Header = "X-MatBiz-Key";
 
@@ -123,8 +123,8 @@ public sealed class ApiKeyAuthenticationHandler(
             new(PlatformClaims.TenantName, tenant.Name),
         };
         claims.AddRange(row.Permissions.Select(p => new Claim(PlatformClaims.Permission, p)));
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme));
-        return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme));
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
+        return AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName));
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)

@@ -269,7 +269,7 @@ public sealed class PlatformTests(AppFixture app)
             var response = await client.GetAsync(page);
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{page}: {(int)response.StatusCode}");
             var html = await response.Content.ReadAsStringAsync();
-            Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(html, "<h1[ >]").Count);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<h1[ >]"));
             Assert.DoesNotContain(" style=\"", html, StringComparison.Ordinal);
         }
     }

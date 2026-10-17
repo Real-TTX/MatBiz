@@ -284,7 +284,7 @@ public sealed class ModuleRegistry
             throw new InvalidOperationException($"Die Modul-Id '{module.Id}' ist ungültig (Kleinbuchstaben, Ziffern und Bindestriche, z. B. crm).");
         }
 
-        if (!isCore && ReservedIds.Contains(module.Id))
+        if (!isCore && ReservedIds.Contains(module.Id ?? string.Empty))
         {
             throw new InvalidOperationException($"Die Modul-Id '{module.Id}' ist für die Plattform reserviert.");
         }

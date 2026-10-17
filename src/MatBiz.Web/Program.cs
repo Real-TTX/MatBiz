@@ -163,7 +163,7 @@ builder.AddMatPlatform<MatBizPlatform>(MatBizPlatform.Describe);
 services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 services.AddAuthentication("mb-auth")
     .AddPolicyScheme("mb-auth", "Cookie oder API-Schlüssel", o => o.ForwardDefaultSelector = http =>
-        ApiKeyAuthenticationHandler.KeyOf(http.Request) is not null ? ApiKeyAuthenticationHandler.Scheme : SignInService.CookieScheme)
+        ApiKeyAuthenticationHandler.KeyOf(http.Request) is not null ? ApiKeyAuthenticationHandler.SchemeName : SignInService.CookieScheme)
     .AddCookie(SignInService.CookieScheme, options =>
     {
         options.Cookie.Name = ".MatBiz";
@@ -175,7 +175,7 @@ services.AddAuthentication("mb-auth")
         options.SlidingExpiration = false;
         options.EventsType = typeof(SessionCookieEvents);
     })
-    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.Scheme, null);
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null);
 
 services.AddAuthorizationBuilder()
     // Everything needs a signed-in person (administrator or user) unless a page says otherwise: a new page is closed by default.
