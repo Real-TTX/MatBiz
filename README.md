@@ -4,13 +4,14 @@
 
 # MatBiz
 
-**Das modulare ERP der Mat-Familie: ein Plattformkern, fachliche Module mit eigener Datenhoheit und Plugins von Drittanbietern.**
+**Das modulare ERP der Mat-Familie – selbst gehostet, schlank, erweiterbar.**
 
-Selbst gehostet, ein Container plus PostgreSQL, deutsche Oberfläche im Design von [MatDesign](../MatDesign), API-first.
+Kunden, Vertrieb, Einkauf, Lager, Rechnungen, Buchhaltung, Projekte, Personal und Service in einer Oberfläche.
+Ein Container plus PostgreSQL, deutsche Oberfläche, REST-API für alles, Plugins von Drittanbietern.
 
 </div>
 
-![Kundenliste mit Toolbar über der Tabelle](docs/images/customers.png)
+![Das Dashboard mit den Kacheln aller Module](docs/images/dashboard.png)
 
 ---
 
@@ -22,178 +23,133 @@ Module brauchen: Anmeldung mit TOTP, Mandanten, Rechte, Konfiguration, Audit-Log
 die Administration. **Plugins** von Drittanbietern erweitern MatBiz, ohne den Code von MatBiz anzufassen – im Prozess (geprüft) oder als
 Integrations-Dienst außerhalb (echte Sandbox über die API).
 
-Architekturentscheidungen und Annahmen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Umsetzungsplan und Modulliste: [docs/ROADMAP.md](docs/ROADMAP.md) ·
-Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+Die Module reden nur über **Ereignisse** miteinander: Ein bestätigter Auftrag reserviert im Lager, eine ausgestellte Rechnung wird automatisch gebucht
+und landet in den Kennzahlen – ohne dass ein Modul die Tabellen eines anderen liest.
+
+Alle Funktionen im Detail: [docs/MODULES.md](docs/MODULES.md) · Architektur und Annahmen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ## Auf einen Blick
 
-**Plattformkern (Phase 1)**
-- **Anmeldung**: lokale Konten, **TOTP** (Authenticator-App, QR-Code, 10 Wiederherstellungscodes, Pflicht für Admins oder alle einstellbar), Sperre nach
-  5 Fehlversuchen, **Sitzungen in der Datenbank** – ein Container-Neustart meldet niemanden ab
-- **Rollen**: *Administrator*, *Benutzer*, *Anonym* (Freigabelink); dazu **Rechte**, die jedes Modul deklariert, mit Standard pro Rolle und einer Matrix
-  zum Anpassen; API-Schlüssel haben genau ihre Rechte
-- **Mandanten**: jeder Geschäftsdatensatz gehört einem Mandanten (automatischer Filter, Schreibschutz über Mandantengrenzen), Mitgliedschaften,
-  Mandantenwechsel im Menü
-- **Module**: Registry mit Prüfung (Ids, Präfixe, Abhängigkeiten, Plattform-Version), pro Mandant ein-/ausschaltbar (aus = Menü weg, Seiten und API 404),
-  Einstellungen als Formular aus den Definitionen des Moduls (global und pro Mandant, mit abhängigen Feldern)
-- **API & Ereignisse**: versionierte REST-API `/api/v1/…` mit **OpenAPI**, Fehler als Problem Details mit Korrelations-Id; Ereignisse in der
-  **Outbox** des Moduls (gleiche Transaktion), zugestellt an Module, Plugins und **Webhooks** (HMAC-SHA256, Wiederholungen mit Backoff)
-- **Plugins**: Upload, statische Prüfung, Rechtefreigabe, Aktivieren, **Update mit Rollback**, Deaktivieren, Deinstallieren (optional mit Daten),
-  Neustart aus der Oberfläche
-- **Audit, Logging, Monitoring**: jede Änderung mit Feldern, Person, Mandant, Adresse und Korrelations-Id; strukturierte Logs, Health-Checks,
-  Systemseite mit den letzten Warnungen, optional OpenTelemetry
-- **Backup** mit **Zeitplänen** (stündlich, täglich, wöchentlich, monatlich) **direkt auf ein NAS per SMB** (ohne Mount) oder in einen Ordner,
-  **Retention** (letzte N, je Tag/Woche/Monat), Verschlüsselung, Wiederherstellung mit Sicherheitskopie
-- **Mat-Plattformvertrag**: `/api`, `/api/health`, `/api/state`, `/api/configure`, `/api/actions` (MatPlatform 1.1.0) für Mattiverse und Matmon
+**Plattform**
+- Anmeldung mit **TOTP** und Wiederherstellungscodes, Sperre nach Fehlversuchen, Sitzungen überleben Neustarts; optional über **MatIdentity** (OIDC)
+- **Mandanten** mit Wechsel im Menü, **Rechte** pro Modul mit Matrix, API-Schlüssel mit genau ihren Rechten, **Freigabelinks** ohne Konto
+- Module pro Mandant ein- und ausschalten, **Einstellungen** als Formular, **Audit-Log** jeder Änderung, globale **Suche**, **Benachrichtigungen**
+- **Backup** mit Zeitplänen direkt auf ein **NAS per SMB**, Aufbewahrung, Verschlüsselung, Wiederherstellung
+- **Plugins** hochladen, prüfen, freigeben, aktualisieren (mit Rollback); **Webhooks** mit HMAC-Signatur
 
-**Referenzmodul CRM & Kunden (Phase 2)**
-- Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Ansprechpartner, Verlauf (Notizen, Anrufe, Termine, E-Mails)
-- Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,
-  6 Einstellungen
+**Kunden & Vertrieb**
+- **CRM**: Firmen und Personen, Ansprechpartner, Verlauf (Anrufe, Termine, Notizen)
+- **Angebote → Aufträge** mit Positionen aus dem Artikelstamm, Rabatt, MwSt. je Satz, **Druckansicht** als PDF
+- **Rechnungen** mit lückenloser Nummer beim Ausstellen, Zahlungseingängen, Storno per **Gutschrift**, Pflichtangaben im Druck
 
-**Artikel & Produkte (Phase 2)**
-- Waren und Dienstleistungen mit Artikelnummer pro Mandant (`A-00001`), Kategorien, Einheiten aus den Einstellungen, Verkaufspreis netto/brutto, MwSt. 19/7/0 %
-- EAN/GTIN mit Prüfziffer und Gewicht nur bei Waren (abhängige Felder); Einkaufspreis und Marge nur mit dem eigenen Recht „Einkaufspreise sehen“ –
-  auf Seiten, in der API und im CSV-Export
-- Liste mit Suche, Filter (Status, Art, Kategorie), Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Produktblatt als Freigabelink, REST-API, 3 Ereignisse
+**Einkauf & Lager**
+- **Artikel** mit Kategorien, Preisen netto/brutto, EAN-Prüfung; Einkaufspreise nur mit eigenem Recht
+- **Lieferanten** mit Einkaufskonditionen je Artikel; **Bestellungen** mit Wareneingang in Teilen
+- **Lager** je Lagerort: Zugang aus dem Wareneingang, Reservierung aus Aufträgen, Abgang beim Abschluss, Inventur, Umbuchung, Meldebestand
 
-**Lieferanten (Phase 2)**
-- Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund
-- Einkaufspreise je Artikel (Artikelnummer des Lieferanten, Mindestmenge, Lieferzeit, ein bevorzugter Lieferant je Artikel) mit eigenem Recht
-  „Einkaufskonditionen“; die Artikel kennt das Modul nur aus den Events von `products` (eigenes Lesemodell, kein Zugriff auf fremde Schemas)
-- Liste, CSV-Export, globale Suche, Kachel (gesperrte Lieferanten), Freigabelink ohne Preise und Bemerkungen, REST-API mit `…/products/{id}/sources`, 4 Ereignisse
+**Finanzen & Auswertung**
+- **Doppelte Buchführung** (SKR03): Rechnungen und Zahlungen werden automatisch gebucht; Storno, Festschreibung, **Umsatzsteuer**, Summen und Salden
+- **Kennzahlen** je Jahr mit Vorjahresvergleich, Monatsdiagramm und besten Kunden
 
-**Dokumente (Phase 2)**
-- Hochladen per Ziehen oder Auswählen, Titel/Art/Schlagwörter/Beschreibung; jede neue Datei wird eine **Version** (mit SHA-256, Kommentar, wer und wann),
-  dieselbe Datei zweimal hintereinander wird erkannt
-- Ablage unter `/data/modules/documents/files` mit selbst vergebenen Schlüsseln (nie unter dem Namen aus dem Browser), Teil der Sicherung „mit Dateien“
-- Nur erlaubte Endungen (Einstellung; HTML, SVG, Skripte und Programme nie), Höchstgröße als Einstellung, der Typ kommt aus der Endung, Download immer als Anhang
-- REST-API mit `multipart/form-data` (Hochladen, neue Version, Inhalt je Version), globale Suche, Kachel (Anzahl, Speicher, neu in 30 Tagen), 4 Ereignisse
+**Projekte, Personal & Service**
+- **Projekte** mit Budget, Meilensteinen und Projektzeiten je Person
+- **Zeiterfassung** mit Kommen/Gehen, gesetzlicher Pause und Stundensaldo; **Urlaub** mit Genehmigung, Krankmeldungen
+- **Service & Wartung**: Anlagen beim Kunden mit Wartungsintervall, fällige Wartungen mit einem Klick als Auftrag, Stunden und Material
 
-**Workflow & Aufgaben (Phase 2)**
-- Aufgaben mit Fälligkeit, Priorität, Zuständigkeit, Status (Abbruch nur mit Grund), Schlagwörtern, Kommentaren und einem Bezug auf einen Datensatz
-  eines anderen Moduls (Kunde, Artikel, Lieferant, Dokument – verlinkt über die Seitenadresse, ohne fremde Daten zu lesen)
-- Liste startet mit „nicht erledigt“, Überfälliges rot, heute Fälliges gelb; Filter „Ich“, Stand, Status, Priorität; erledigen/wieder öffnen mit einem Klick
-- **Workflow-Regeln**: „Wenn `crm.customer.created`, dann Aufgabe ‚Begrüßungsanruf bei {name} ({number})‘, fällig in 3 Tagen“ – für jedes Ereignis
-  jedes Moduls (aus dem neuen SDK-Vertrag `IEventCatalog`); je Ereignis und Regel genau eine Aufgabe, auch bei wiederholter Zustellung
-- Kachel „Meine offenen Aufgaben“ (warnt bei Überfälligem), globale Suche, REST-API (`assignee=me`, `overdue`, Bezug), 4 Ereignisse
-
-**Benachrichtigungen (Phase 2)**
-- Jede Person wählt, über welche Ereignisse sie benachrichtigt werden will (nach Modul gruppiert, nur Module, die sie lesen darf); zugewiesene
-  Aufgaben meldet MatBiz immer – einmal, nicht bei jeder Änderung
-- Zähler am Menüeintrag, Liste „Ungelesen/Alle“, ein Klick öffnet den Datensatz und markiert gelesen; nie über die eigenen Änderungen;
-  gelesene Hinweise werden nach einer einstellbaren Zahl von Tagen entfernt
-- Neue SDK-Verträge für alle Module: **Datensatzseiten** (`RecordPage("crm.customer", …, "/crm/Customers/Details?id={id}")` → `IRecordLinks`),
-  **Rechte anderer** (`IPermissionDirectory`), **Menü-Zähler** (`IMenuBadge`)
-
-**Import & Export (Phase 2)**
-- **Export** von Kunden, Artikeln, Lieferanten und Aufgaben als CSV (Semikolon, UTF-8, Excel-tauglich, Formeln entschärft); jede Quelle mit ihrem
-  eigenen Exportrecht, Einkaufspreise nur mit dem Recht dazu
-- **Import** von Kunden, Artikeln und Lieferanten in drei Schritten: Datei hochladen (Trennzeichen und Zeichensatz werden erkannt) → Spalten zuordnen
-  (Überschriften wie „Firma“, „EAN“, „VK“ werden automatisch erkannt) → **Prüflauf** → Import; jede Zeile geht durch die Regeln des Moduls
-  (dieselben Prüfungen wie auf der Seite und in der API), fehlerhafte Zeilen werden ausgelassen und als Liste/CSV gezeigt
-- REST-API: `GET /api/v1/transfer/exports/{type}`, `POST /api/v1/transfer/imports/{type}?dryRun=true` (multipart)
-- Neue SDK-Verträge: `IImportTarget`, `IExportSource`, `IModuleStatus`, Helfer `ImportValue` (Zahlen in deutscher und internationaler Schreibweise)
-
-**Vertrieb & Aufträge (Phase 3)**
-- **Angebote** (Entwurf → versendet → angenommen/abgelehnt) und **Aufträge** (offen → bestätigt → abgeschlossen, oder storniert mit Grund), Nummern
-  je Art und Mandant (`AN-00001`, `AU-00001`); aus einem Angebot wird mit einem Klick ein Auftrag mit denselben Positionen
-- Positionen aus Artikeln (Text, Einheit, Preis, MwSt. werden übernommen) oder frei, mit Menge und Rabatt; Summen netto, **MwSt. je Satz**, brutto
-- Kunde und Artikel werden in den Beleg kopiert – ein versendetes Angebot ändert sich nicht mehr, wenn sich Kunde oder Preis ändern
-- **Druckansicht** (A4, „als PDF speichern“) mit Absender, Anschrift, Positionen, Steuer und Zahlungsbedingungen
-- Kunden und Artikel kennt der Vertrieb aus deren Ereignissen; was vorher angelegt wurde, liest ein Klick nach (neuer Plattform-Vertrag
-  `IEventReplay`, auch im Lieferanten-Modul)
-- Kachel (Wert offener Angebote), globale Suche, CSV-Export, REST-API (Kopf, Positionen, Status, Angebot → Auftrag), 8 Ereignisse
-
-**Einkauf (Phase 3)**
-- **Bestellungen** bei Lieferanten (`B-00001`): Entwurf → bestellt → teilweise geliefert → geliefert, oder storniert mit Grund; bei gesperrten
-  Lieferanten wird nicht bestellt
-- Positionen übernehmen **Preis, Mindestmenge und Artikelnummer des Lieferanten** (Artikel mit Preis dieses Lieferanten stehen oben in der Auswahl)
-- **Wareneingang** in Teilen: vorgeschlagen ist die offene Menge, mehr als bestellt wird abgewiesen; jede Lieferung ist ein Ereignis
-  `purchasing.goods.received` mit Artikeln und Mengen (für das kommende Lager-Modul)
-- Druckansicht der Bestellung (mit unserer Kundennummer beim Lieferanten), Kachel „Bestellt, nicht geliefert“ (warnt bei überschrittenem
-  Liefertermin), Suche, CSV-Export, REST-API, eigenes Recht „Wareneingang buchen“
-
-**Lager & Warenwirtschaft (Phase 3)**
-- Bestand je Artikel und **Lagerort** (das Standardlager „HL Hauptlager“ entsteht von selbst), **Reserviert** und **Verfügbar**, Meldebestand
-- Läuft über die Ereignisse der anderen Module: **Wareneingang** des Einkaufs bucht zu, **bestätigter Auftrag** reserviert, **abgeschlossener
-  Auftrag** bucht ab (auch ins Minus – der Fehlbestand wird gezeigt), stornierter gibt frei; Dienstleistungen werden nie gelagert; jedes Ereignis
-  wird genau einmal gebucht, auch beim Nachlesen der Vergangenheit
-- Von Hand: Zugang, Abgang (nie unter null), **Inventur** (die Differenz wird gebucht), **Umbuchung** zwischen Lagern
-- **Lagerjournal** jeder Bewegung mit Anlass (verlinkt auf Bestellung/Auftrag); unter Meldebestand erscheint das Ereignis `stock.level.low`
-  (abonnierbar in den Benachrichtigungen, nutzbar in Workflow-Regeln), Kachel „Unter Meldebestand“, CSV-Export, REST-API
-
-**Rechnungen (Phase 3)**
-- **Rechnung aus Auftrag** (bestätigt oder abgeschlossen, alle Positionen mit Preis, Rabatt und MwSt.) oder leer für einen Kunden; je Auftrag eine Rechnung
-- **Entwurf** ohne Nummer → **Ausstellen**: die nächste Nummer (`RE-00001`) in der Reihenfolge der Ausstellung, lückenlos; danach ist die Rechnung
-  festgeschrieben – korrigiert wird nur per **Gutschrift** (`GS-00001`, Storno mit negativen Mengen)
-- Leistungsdatum, Fälligkeit nach Zahlungsziel, **Zahlungseingänge** (auch in Teilen, nie mehr als offen), Status offen/teilweise/bezahlt/storniert,
-  **überfällige** Rechnungen markiert, Kachel „Offene Forderungen“
-- Druckansicht mit den Pflichtangaben (Absender, USt-IdNr./Steuernummer, Leistungsdatum, MwSt. je Satz, Bankverbindung aus den Einstellungen)
-- Ereignisse `invoicing.invoice.issued/paid/cancelled` und `invoicing.payment.received` mit Beträgen je Steuersatz – die Grundlage der Buchhaltung
-
-**Finanzen & Buchhaltung (Phase 3)**
-- **Doppelte Buchführung** auf einem Kontenrahmen (die SKR03-Konten, die ein Handelsunternehmen zuerst braucht; eigene Konten ergänzbar)
-- Rechnungen, Gutschriften und Zahlungen werden **automatisch gebucht** (Forderungen an Erlöse je Steuersatz und Umsatzsteuer, Bank an Forderungen),
-  jede genau einmal; was vor dem Einschalten geschah, bucht ein Klick nach
-- Buchungen von Hand (Soll = Haben, Konten aus dem Rahmen), **lückenlos nummeriert**, nie geändert – ein Fehler wird **storniert** (Gegenbuchung);
-  ein Zeitraum lässt sich **festschreiben**
-- **Auswertungen** je Monat, Quartal oder Jahr: Ergebnis (Erträge − Aufwendungen), **Umsatzsteuer** (USt je Satz, Vorsteuer, Zahllast),
-  Summen und Salden; **Kontoblatt** jedes Kontos mit laufendem Saldo; Kachel „Ergebnis“, Journal als CSV
-
-**Reporting & Business Intelligence (Phase 3)**
-- **Kennzahlen eines Jahres**: Umsatz (netto, Gutschriften mindern), Auftragseingang, Zahlungseingang, Zahl und Durchschnitt der Rechnungen,
-  Veränderung zum Vorjahr; **Diagramm je Monat** (SVG, ohne Skript) für jede der drei Reihen; **beste Kunden** mit Anteil
-- Eigene Faktentabelle aus den Ereignissen von Rechnungen, Zahlungen und Aufträgen (jedes Ereignis einmal, Vergangenheit per Klick) – die
-  Auswertungen lesen nie die Daten anderer Module; Kachel „Umsatz“, Einzelwerte als CSV, REST-API `/api/v1/reporting/years/{year}`
-
-**Projekte (Phase 4)**
-- Projekte (`P-00001`) mit Kunde, Projektleitung, Zeitraum, **Budget** in Stunden und Betrag, Stundensatz; Status geplant/läuft/pausiert/abgeschlossen
-- **Meilensteine** mit Termin (erreicht/offen, überfällige markiert); **Projektzeiten**: jede Person bucht ihre Stunden (Viertelstunden, höchstens
-  24 am Tag, abrechenbar oder intern), auf abgeschlossene Projekte nicht mehr
-- **Stand**: gebucht gegen Budget (ab 80 % gelb, über 100 % rot), Wert der abrechenbaren Stunden; Seite „Meine Zeiten“ je Woche; Kachel, Suche,
-  Zeiten als CSV, REST-API, Ereignis `projects.time.booked` (für Zeiterfassung und Rechnungen)
-
-**Personal & Zeiterfassung (Phase 4)**
-- Mitarbeiter (`M-0001`) mit Wochenstunden, Urlaubstagen, Ein-/Austritt und dem Benutzerkonto, mit dem sie stempeln
-- **Kommen/Gehen** mit einem Klick; ohne Angabe gilt die gesetzliche Pause (über 6 h 30, über 9 h 45 Minuten); Wochenübersicht und
-  **Stundensaldo** gegen das Soll (Arbeitstage × Wochenstunden / 5, genehmigte Abwesenheiten abgezogen)
-- **Urlaub** (nie über das Verbleibende), **Krankmeldung** (sofort eingetragen), Sonstiges – nur ganze Arbeitstage, nie überlappend; Genehmigung
-  durch das Recht „Abwesenheiten genehmigen“, nie der eigene Antrag; Zähler am Menüeintrag, Kachel „Heute abwesend“, Ereignisse für Benachrichtigungen
-
-**Service & Wartung (Phase 4)**
-- **Anlagen** beim Kunden (`A-00001`) mit Seriennummer, Standort, Inbetriebnahme und **Wartungsintervall**; die nächste Wartung folgt aus Intervall und letzter Wartung
-- **Fällige Wartungen** (einstellbarer Vorlauf) mit einem Klick als Wartungsauftrag – höchstens ein offener je Anlage; erledigt rückt der nächste Termin um das Intervall weiter
-- **Serviceaufträge** (`S-00001`): Reparatur, Wartung, Installation; Priorität, Techniker, Termin; Neu → Geplant → In Arbeit → Erledigt (nur mit Beschreibung der Lösung) → Abgerechnet oder Storniert
-- **Stunden und Material** nur auf offene Aufträge (Stunden in Viertelstunden, Stundensatz als Vorschlag aus den Einstellungen); Zähler neuer Aufträge am Menü, Kachel, Suche, CSV-Export, REST-API, Ereignisse `service.ticket.created` und `service.ticket.completed` (mit allen Positionen, für Rechnungen)
+**Daneben**: Dokumente mit Versionen, Aufgaben mit Workflow-Regeln („wenn Ereignis, dann Aufgabe“), Import und Export als CSV, helles und dunkles
+Design, vollständig bedienbar auf dem Handy.
 
 ## Screenshots
 
-| Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
-|---|---|---|
-| ![Dashboard mit den Kacheln der Module und dem Umschalter](docs/images/switcher.png) | ![Kundendetails mit Tabs](docs/images/customer.png) | ![Verlauf eines Kunden](docs/images/customer-history.png) |
+### Vom Angebot zur Rechnung
 
-| Filter als Dialog | Bearbeiten (abhängige Felder) | Dunkel |
-|---|---|---|
-| ![Filterdialog der Kundenliste](docs/images/customers-filter.png) | ![Neuer Kunde](docs/images/customer-edit.png) | ![Kunde im dunklen Design](docs/images/customer-dark.png) |
+![Ein Auftrag mit Positionen, Summen und Status](docs/images/sales-order.png)
 
-| Module pro Mandant | Ein Plugin | Rechte |
-|---|---|---|
-| ![Module der Installation](docs/images/admin-modules.png) | ![Details eines Plugins](docs/images/admin-plugin.png) | ![Rechte-Matrix](docs/images/admin-permissions.png) |
+Ein Angebot wird mit einem Klick zum Auftrag; Kunde, Artikel und Preise werden in den Beleg kopiert, damit er sich später nicht mehr verändert.
+Aus dem bestätigten Auftrag entsteht die Rechnung – mit Nummer erst beim Ausstellen.
 
-| Ereigniskatalog | Einstellungen eines Moduls | System |
+| Rechnungen | Eine Rechnung | Druckansicht |
 |---|---|---|
-| ![Ereigniskatalog](docs/images/admin-events.png) | ![Einstellungen des CRM](docs/images/admin-settings.png) | ![Systemseite](docs/images/admin-system.png) |
+| ![Liste der Rechnungen mit offenen Beträgen](docs/images/invoices.png) | ![Rechnung mit Zahlungseingängen](docs/images/invoice.png) | ![Druckansicht der Rechnung](docs/images/invoice-print.png) |
 
-| Auf dem Handy | Das Menü | Ein Freigabelink (ohne Konto) |
+### Kunden
+
+| Kundenliste | Ein Kunde | Der Verlauf |
 |---|---|---|
-| ![Kundenliste auf dem Handy](docs/images/phone-customers.png) | ![Menü auf dem Handy](docs/images/phone-menu.png) | ![Freigegebene Kundenkarte](docs/images/share.png) |
+| ![Kundenliste mit Toolbar](docs/images/customers.png) | ![Kundendetails mit Tabs](docs/images/customer.png) | ![Verlauf eines Kunden](docs/images/customer-history.png) |
+
+Suche, Filter als Dialog, Sortierung und CSV-Export haben alle Listen gemeinsam – dieselben Bausteine nutzt jedes Modul und jedes Plugin.
+
+### Einkauf, Artikel und Lager
+
+| Bestellungen | Artikel | Lagerbestand |
+|---|---|---|
+| ![Bestellungen bei Lieferanten](docs/images/purchasing.png) | ![Artikelliste](docs/images/products.png) | ![Bestand je Artikel mit Reserviert und Verfügbar](docs/images/stock.png) |
+
+Der Wareneingang bucht zu, ein bestätigter Auftrag reserviert, ein abgeschlossener bucht ab – das Lager folgt den Ereignissen der anderen Module.
+
+### Buchhaltung und Kennzahlen
+
+![Kennzahlen eines Jahres mit Monatsdiagramm](docs/images/reporting.png)
+
+| Journal | Auswertungen |
+|---|---|
+| ![Buchungsjournal](docs/images/accounting.png) | ![Ergebnis und Umsatzsteuer](docs/images/accounting-reports.png) |
+
+Rechnungen, Gutschriften und Zahlungen werden automatisch doppelt gebucht. Die Kennzahlen bauen eine eigene Faktentabelle aus den Ereignissen auf und
+lesen nie die Daten anderer Module.
+
+### Projekte, Zeiten und Personal
+
+| Ein Projekt | Meine Zeit | Abwesenheiten |
+|---|---|---|
+| ![Projekt mit Budget, Meilensteinen und Zeiten](docs/images/project.png) | ![Kommen und Gehen mit Wochenübersicht](docs/images/hr.png) | ![Offene Urlaubsanträge](docs/images/hr-absences.png) |
+
+### Service & Wartung
+
+| Serviceaufträge | Ein Auftrag | Anlagen und fällige Wartungen |
+|---|---|---|
+| ![Liste der Serviceaufträge](docs/images/service.png) | ![Serviceauftrag mit Stunden und Material](docs/images/service-ticket.png) | ![Anlagen mit fälligen Wartungen](docs/images/service-equipment.png) |
+
+Eine fällige Wartung wird mit einem Klick zum Auftrag; ist er erledigt, rückt der nächste Termin um das Intervall weiter.
+
+### Administration
+
+| Module pro Mandant | Rechte | Ereigniskatalog |
+|---|---|---|
+| ![Module der Installation](docs/images/admin-modules.png) | ![Rechte-Matrix](docs/images/admin-permissions.png) | ![Ereigniskatalog](docs/images/admin-events.png) |
+
+| Ein Plugin | Einstellungen eines Moduls | Backup-Pläne |
+|---|---|---|
+| ![Details eines Plugins](docs/images/admin-plugin.png) | ![Einstellungen des Service-Moduls](docs/images/admin-settings.png) | ![Backup-Pläne](docs/images/admin-backup.png) |
+
+### Dunkel, auf dem Handy, ohne Konto
+
+| Dunkel | Ein Auftrag dunkel | Mandant und Menü wechseln |
+|---|---|---|
+| ![Dashboard im dunklen Design](docs/images/dashboard-dark.png) | ![Auftrag im dunklen Design](docs/images/sales-order-dark.png) | ![Umschalter für Mandant und Menü](docs/images/switcher.png) |
+
+| Handy | Das Menü | Ein Serviceauftrag | Freigabelink |
+|---|---|---|---|
+| ![Dashboard auf dem Handy](docs/images/phone-dashboard.png) | ![Menü auf dem Handy](docs/images/phone-menu.png) | ![Serviceauftrag auf dem Handy](docs/images/phone-ticket.png) | ![Freigegebene Kundenkarte](docs/images/share.png) |
 
 ## Schnellstart
 
+Fertige Images liegen in der GitHub Container Registry (amd64 und arm64):
+
+| Tag | gebaut aus | wofür |
+|---|---|---|
+| `ghcr.io/real-ttx/matbiz:latest` | `main` | Releases (`<major>.<minor>.<build>-<datum>`) |
+| `ghcr.io/real-ttx/matbiz:nightly` | `dev` | neueste Entwicklung (`nightly-<build>-<datum>`) |
+
+### 1. Einfach starten
+
+Das hier als `docker-compose.yml` speichern und starten – mehr braucht es nicht:
+
 ```yaml
-# docker-compose.yml
 name: matbiz
+
 services:
   matbiz:
     image: ghcr.io/real-ttx/matbiz:latest
@@ -206,8 +162,10 @@ services:
     environment:
       MATBIZ__Database__Host: postgres
       MATBIZ__Database__Password: matbiz
+      TZ: Europe/Berlin
     volumes:
       - matbiz-data:/data
+
   postgres:
     image: postgres:17
     restart: unless-stopped
@@ -217,9 +175,11 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d matbiz"]
       interval: 5s
+      timeout: 5s
       retries: 20
     volumes:
       - matbiz-db:/var/lib/postgresql/data
+
 volumes:
   matbiz-data:
   matbiz-db:
@@ -230,12 +190,73 @@ docker compose up -d
 ```
 
 Dann **http://localhost:2501** öffnen: Der erste Aufruf legt das Unternehmen (den ersten Mandanten) und das Administrator-Konto an. Datenbank und
-Schemas werden beim Start angelegt und migriert; ein Update ist `docker compose pull && docker compose up -d`.
+Schemas werden beim Start angelegt und migriert (Health-Check: `/api/health`). Ein Update ist `docker compose pull && docker compose up -d`.
 
-| Tag | gebaut aus | wofür |
-|---|---|---|
-| `ghcr.io/real-ttx/matbiz:latest` | `main` | Releases (`<major>.<minor>.<build>-<datum>`) |
-| `ghcr.io/real-ttx/matbiz:nightly` | `dev` | neueste Entwicklung (`nightly-<build>-<datum>`) |
+![Die Anmeldung](docs/images/login.png)
+
+### 2. Im Betrieb: eigenes Passwort, HTTPS, Backups auf das NAS
+
+Für den echten Einsatz gehört das Datenbankpasswort in eine `.env` neben der `docker-compose.yml`, und vor MatBiz steht ein Reverse Proxy mit TLS
+(Caddy, Traefik, nginx, der Proxy des NAS …):
+
+```bash
+# .env
+MATBIZ_DB_PASSWORD=ein-langes-zufälliges-passwort
+```
+
+```yaml
+name: matbiz
+
+services:
+  matbiz:
+    image: ghcr.io/real-ttx/matbiz:latest
+    restart: unless-stopped              # bringt MatBiz auch nach „Neu starten“ für Plugins zurück
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:2501:2501"            # nur für den Reverse Proxy auf demselben Host
+    environment:
+      MATBIZ__Database__Host: postgres
+      MATBIZ__Database__Password: ${MATBIZ_DB_PASSWORD}
+      MATBIZ__Server__PublicUrl: https://erp.example.de   # Adresse für Freigabelinks
+      MATBIZ__Server__ForceSecureCookie: "true"           # Cookie nur über HTTPS
+      TZ: Europe/Berlin
+    volumes:
+      - matbiz-data:/data
+      # Backups gehen per SMB direkt aus MatBiz auf das NAS (Administration › Backup › Ziele);
+      # ein eingebundener Ordner geht genauso:
+      # - /mnt/nas/matbiz-backups:/backups
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${MATBIZ_DB_PASSWORD}
+      POSTGRES_DB: matbiz
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d matbiz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - matbiz-db:/var/lib/postgresql/data
+
+volumes:
+  matbiz-data:
+  matbiz-db:
+```
+
+Ein passender Caddy-Eintrag ist eine Zeile: `erp.example.de { reverse_proxy 127.0.0.1:2501 }`.
+
+Danach in der Administration: **Sicherheit** (TOTP für alle Pflicht?), **Backup** (Ziel, Plan, Aufbewahrung, optional Verschlüsselung),
+**Module** (was ein Mandant braucht) und **Benutzer**.
+
+### 3. Aus dem Quellcode
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --build   # Web 2501, pgAdmin 2502, Postgres 12501
+```
 
 ### Einstellungen
 

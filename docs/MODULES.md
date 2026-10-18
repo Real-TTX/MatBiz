@@ -1,0 +1,143 @@
+# Module im Detail
+
+Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht im [README](../README.md#auf-einen-blick), der Stand im [ROADMAP](ROADMAP.md).
+
+## Plattformkern (Phase 1)
+- **Anmeldung**: lokale Konten, **TOTP** (Authenticator-App, QR-Code, 10 Wiederherstellungscodes, Pflicht für Admins oder alle einstellbar), Sperre nach
+  5 Fehlversuchen, **Sitzungen in der Datenbank** – ein Container-Neustart meldet niemanden ab
+- **Rollen**: *Administrator*, *Benutzer*, *Anonym* (Freigabelink); dazu **Rechte**, die jedes Modul deklariert, mit Standard pro Rolle und einer Matrix
+  zum Anpassen; API-Schlüssel haben genau ihre Rechte
+- **Mandanten**: jeder Geschäftsdatensatz gehört einem Mandanten (automatischer Filter, Schreibschutz über Mandantengrenzen), Mitgliedschaften,
+  Mandantenwechsel im Menü
+- **Module**: Registry mit Prüfung (Ids, Präfixe, Abhängigkeiten, Plattform-Version), pro Mandant ein-/ausschaltbar (aus = Menü weg, Seiten und API 404),
+  Einstellungen als Formular aus den Definitionen des Moduls (global und pro Mandant, mit abhängigen Feldern)
+- **API & Ereignisse**: versionierte REST-API `/api/v1/…` mit **OpenAPI**, Fehler als Problem Details mit Korrelations-Id; Ereignisse in der
+  **Outbox** des Moduls (gleiche Transaktion), zugestellt an Module, Plugins und **Webhooks** (HMAC-SHA256, Wiederholungen mit Backoff)
+- **Plugins**: Upload, statische Prüfung, Rechtefreigabe, Aktivieren, **Update mit Rollback**, Deaktivieren, Deinstallieren (optional mit Daten),
+  Neustart aus der Oberfläche
+- **Audit, Logging, Monitoring**: jede Änderung mit Feldern, Person, Mandant, Adresse und Korrelations-Id; strukturierte Logs, Health-Checks,
+  Systemseite mit den letzten Warnungen, optional OpenTelemetry
+- **Backup** mit **Zeitplänen** (stündlich, täglich, wöchentlich, monatlich) **direkt auf ein NAS per SMB** (ohne Mount) oder in einen Ordner,
+  **Retention** (letzte N, je Tag/Woche/Monat), Verschlüsselung, Wiederherstellung mit Sicherheitskopie
+- **Mat-Plattformvertrag**: `/api`, `/api/health`, `/api/state`, `/api/configure`, `/api/actions` (MatPlatform 1.1.0) für Mattiverse und Matmon
+
+## Referenzmodul CRM & Kunden (Phase 2)
+- Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Ansprechpartner, Verlauf (Notizen, Anrufe, Termine, E-Mails)
+- Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,
+  6 Einstellungen
+
+## Artikel & Produkte (Phase 2)
+- Waren und Dienstleistungen mit Artikelnummer pro Mandant (`A-00001`), Kategorien, Einheiten aus den Einstellungen, Verkaufspreis netto/brutto, MwSt. 19/7/0 %
+- EAN/GTIN mit Prüfziffer und Gewicht nur bei Waren (abhängige Felder); Einkaufspreis und Marge nur mit dem eigenen Recht „Einkaufspreise sehen“ –
+  auf Seiten, in der API und im CSV-Export
+- Liste mit Suche, Filter (Status, Art, Kategorie), Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Produktblatt als Freigabelink, REST-API, 3 Ereignisse
+
+## Lieferanten (Phase 2)
+- Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund
+- Einkaufspreise je Artikel (Artikelnummer des Lieferanten, Mindestmenge, Lieferzeit, ein bevorzugter Lieferant je Artikel) mit eigenem Recht
+  „Einkaufskonditionen“; die Artikel kennt das Modul nur aus den Events von `products` (eigenes Lesemodell, kein Zugriff auf fremde Schemas)
+- Liste, CSV-Export, globale Suche, Kachel (gesperrte Lieferanten), Freigabelink ohne Preise und Bemerkungen, REST-API mit `…/products/{id}/sources`, 4 Ereignisse
+
+## Dokumente (Phase 2)
+- Hochladen per Ziehen oder Auswählen, Titel/Art/Schlagwörter/Beschreibung; jede neue Datei wird eine **Version** (mit SHA-256, Kommentar, wer und wann),
+  dieselbe Datei zweimal hintereinander wird erkannt
+- Ablage unter `/data/modules/documents/files` mit selbst vergebenen Schlüsseln (nie unter dem Namen aus dem Browser), Teil der Sicherung „mit Dateien“
+- Nur erlaubte Endungen (Einstellung; HTML, SVG, Skripte und Programme nie), Höchstgröße als Einstellung, der Typ kommt aus der Endung, Download immer als Anhang
+- REST-API mit `multipart/form-data` (Hochladen, neue Version, Inhalt je Version), globale Suche, Kachel (Anzahl, Speicher, neu in 30 Tagen), 4 Ereignisse
+
+## Workflow & Aufgaben (Phase 2)
+- Aufgaben mit Fälligkeit, Priorität, Zuständigkeit, Status (Abbruch nur mit Grund), Schlagwörtern, Kommentaren und einem Bezug auf einen Datensatz
+  eines anderen Moduls (Kunde, Artikel, Lieferant, Dokument – verlinkt über die Seitenadresse, ohne fremde Daten zu lesen)
+- Liste startet mit „nicht erledigt“, Überfälliges rot, heute Fälliges gelb; Filter „Ich“, Stand, Status, Priorität; erledigen/wieder öffnen mit einem Klick
+- **Workflow-Regeln**: „Wenn `crm.customer.created`, dann Aufgabe ‚Begrüßungsanruf bei {name} ({number})‘, fällig in 3 Tagen“ – für jedes Ereignis
+  jedes Moduls (aus dem neuen SDK-Vertrag `IEventCatalog`); je Ereignis und Regel genau eine Aufgabe, auch bei wiederholter Zustellung
+- Kachel „Meine offenen Aufgaben“ (warnt bei Überfälligem), globale Suche, REST-API (`assignee=me`, `overdue`, Bezug), 4 Ereignisse
+
+## Benachrichtigungen (Phase 2)
+- Jede Person wählt, über welche Ereignisse sie benachrichtigt werden will (nach Modul gruppiert, nur Module, die sie lesen darf); zugewiesene
+  Aufgaben meldet MatBiz immer – einmal, nicht bei jeder Änderung
+- Zähler am Menüeintrag, Liste „Ungelesen/Alle“, ein Klick öffnet den Datensatz und markiert gelesen; nie über die eigenen Änderungen;
+  gelesene Hinweise werden nach einer einstellbaren Zahl von Tagen entfernt
+- Neue SDK-Verträge für alle Module: **Datensatzseiten** (`RecordPage("crm.customer", …, "/crm/Customers/Details?id={id}")` → `IRecordLinks`),
+  **Rechte anderer** (`IPermissionDirectory`), **Menü-Zähler** (`IMenuBadge`)
+
+## Import & Export (Phase 2)
+- **Export** von Kunden, Artikeln, Lieferanten und Aufgaben als CSV (Semikolon, UTF-8, Excel-tauglich, Formeln entschärft); jede Quelle mit ihrem
+  eigenen Exportrecht, Einkaufspreise nur mit dem Recht dazu
+- **Import** von Kunden, Artikeln und Lieferanten in drei Schritten: Datei hochladen (Trennzeichen und Zeichensatz werden erkannt) → Spalten zuordnen
+  (Überschriften wie „Firma“, „EAN“, „VK“ werden automatisch erkannt) → **Prüflauf** → Import; jede Zeile geht durch die Regeln des Moduls
+  (dieselben Prüfungen wie auf der Seite und in der API), fehlerhafte Zeilen werden ausgelassen und als Liste/CSV gezeigt
+- REST-API: `GET /api/v1/transfer/exports/{type}`, `POST /api/v1/transfer/imports/{type}?dryRun=true` (multipart)
+- Neue SDK-Verträge: `IImportTarget`, `IExportSource`, `IModuleStatus`, Helfer `ImportValue` (Zahlen in deutscher und internationaler Schreibweise)
+
+## Vertrieb & Aufträge (Phase 3)
+- **Angebote** (Entwurf → versendet → angenommen/abgelehnt) und **Aufträge** (offen → bestätigt → abgeschlossen, oder storniert mit Grund), Nummern
+  je Art und Mandant (`AN-00001`, `AU-00001`); aus einem Angebot wird mit einem Klick ein Auftrag mit denselben Positionen
+- Positionen aus Artikeln (Text, Einheit, Preis, MwSt. werden übernommen) oder frei, mit Menge und Rabatt; Summen netto, **MwSt. je Satz**, brutto
+- Kunde und Artikel werden in den Beleg kopiert – ein versendetes Angebot ändert sich nicht mehr, wenn sich Kunde oder Preis ändern
+- **Druckansicht** (A4, „als PDF speichern“) mit Absender, Anschrift, Positionen, Steuer und Zahlungsbedingungen
+- Kunden und Artikel kennt der Vertrieb aus deren Ereignissen; was vorher angelegt wurde, liest ein Klick nach (neuer Plattform-Vertrag
+  `IEventReplay`, auch im Lieferanten-Modul)
+- Kachel (Wert offener Angebote), globale Suche, CSV-Export, REST-API (Kopf, Positionen, Status, Angebot → Auftrag), 8 Ereignisse
+
+## Einkauf (Phase 3)
+- **Bestellungen** bei Lieferanten (`B-00001`): Entwurf → bestellt → teilweise geliefert → geliefert, oder storniert mit Grund; bei gesperrten
+  Lieferanten wird nicht bestellt
+- Positionen übernehmen **Preis, Mindestmenge und Artikelnummer des Lieferanten** (Artikel mit Preis dieses Lieferanten stehen oben in der Auswahl)
+- **Wareneingang** in Teilen: vorgeschlagen ist die offene Menge, mehr als bestellt wird abgewiesen; jede Lieferung ist ein Ereignis
+  `purchasing.goods.received` mit Artikeln und Mengen (für das kommende Lager-Modul)
+- Druckansicht der Bestellung (mit unserer Kundennummer beim Lieferanten), Kachel „Bestellt, nicht geliefert“ (warnt bei überschrittenem
+  Liefertermin), Suche, CSV-Export, REST-API, eigenes Recht „Wareneingang buchen“
+
+## Lager & Warenwirtschaft (Phase 3)
+- Bestand je Artikel und **Lagerort** (das Standardlager „HL Hauptlager“ entsteht von selbst), **Reserviert** und **Verfügbar**, Meldebestand
+- Läuft über die Ereignisse der anderen Module: **Wareneingang** des Einkaufs bucht zu, **bestätigter Auftrag** reserviert, **abgeschlossener
+  Auftrag** bucht ab (auch ins Minus – der Fehlbestand wird gezeigt), stornierter gibt frei; Dienstleistungen werden nie gelagert; jedes Ereignis
+  wird genau einmal gebucht, auch beim Nachlesen der Vergangenheit
+- Von Hand: Zugang, Abgang (nie unter null), **Inventur** (die Differenz wird gebucht), **Umbuchung** zwischen Lagern
+- **Lagerjournal** jeder Bewegung mit Anlass (verlinkt auf Bestellung/Auftrag); unter Meldebestand erscheint das Ereignis `stock.level.low`
+  (abonnierbar in den Benachrichtigungen, nutzbar in Workflow-Regeln), Kachel „Unter Meldebestand“, CSV-Export, REST-API
+
+## Rechnungen (Phase 3)
+- **Rechnung aus Auftrag** (bestätigt oder abgeschlossen, alle Positionen mit Preis, Rabatt und MwSt.) oder leer für einen Kunden; je Auftrag eine Rechnung
+- **Entwurf** ohne Nummer → **Ausstellen**: die nächste Nummer (`RE-00001`) in der Reihenfolge der Ausstellung, lückenlos; danach ist die Rechnung
+  festgeschrieben – korrigiert wird nur per **Gutschrift** (`GS-00001`, Storno mit negativen Mengen)
+- Leistungsdatum, Fälligkeit nach Zahlungsziel, **Zahlungseingänge** (auch in Teilen, nie mehr als offen), Status offen/teilweise/bezahlt/storniert,
+  **überfällige** Rechnungen markiert, Kachel „Offene Forderungen“
+- Druckansicht mit den Pflichtangaben (Absender, USt-IdNr./Steuernummer, Leistungsdatum, MwSt. je Satz, Bankverbindung aus den Einstellungen)
+- Ereignisse `invoicing.invoice.issued/paid/cancelled` und `invoicing.payment.received` mit Beträgen je Steuersatz – die Grundlage der Buchhaltung
+
+## Finanzen & Buchhaltung (Phase 3)
+- **Doppelte Buchführung** auf einem Kontenrahmen (die SKR03-Konten, die ein Handelsunternehmen zuerst braucht; eigene Konten ergänzbar)
+- Rechnungen, Gutschriften und Zahlungen werden **automatisch gebucht** (Forderungen an Erlöse je Steuersatz und Umsatzsteuer, Bank an Forderungen),
+  jede genau einmal; was vor dem Einschalten geschah, bucht ein Klick nach
+- Buchungen von Hand (Soll = Haben, Konten aus dem Rahmen), **lückenlos nummeriert**, nie geändert – ein Fehler wird **storniert** (Gegenbuchung);
+  ein Zeitraum lässt sich **festschreiben**
+- **Auswertungen** je Monat, Quartal oder Jahr: Ergebnis (Erträge − Aufwendungen), **Umsatzsteuer** (USt je Satz, Vorsteuer, Zahllast),
+  Summen und Salden; **Kontoblatt** jedes Kontos mit laufendem Saldo; Kachel „Ergebnis“, Journal als CSV
+
+## Reporting & Business Intelligence (Phase 3)
+- **Kennzahlen eines Jahres**: Umsatz (netto, Gutschriften mindern), Auftragseingang, Zahlungseingang, Zahl und Durchschnitt der Rechnungen,
+  Veränderung zum Vorjahr; **Diagramm je Monat** (SVG, ohne Skript) für jede der drei Reihen; **beste Kunden** mit Anteil
+- Eigene Faktentabelle aus den Ereignissen von Rechnungen, Zahlungen und Aufträgen (jedes Ereignis einmal, Vergangenheit per Klick) – die
+  Auswertungen lesen nie die Daten anderer Module; Kachel „Umsatz“, Einzelwerte als CSV, REST-API `/api/v1/reporting/years/{year}`
+
+## Projekte (Phase 4)
+- Projekte (`P-00001`) mit Kunde, Projektleitung, Zeitraum, **Budget** in Stunden und Betrag, Stundensatz; Status geplant/läuft/pausiert/abgeschlossen
+- **Meilensteine** mit Termin (erreicht/offen, überfällige markiert); **Projektzeiten**: jede Person bucht ihre Stunden (Viertelstunden, höchstens
+  24 am Tag, abrechenbar oder intern), auf abgeschlossene Projekte nicht mehr
+- **Stand**: gebucht gegen Budget (ab 80 % gelb, über 100 % rot), Wert der abrechenbaren Stunden; Seite „Meine Zeiten“ je Woche; Kachel, Suche,
+  Zeiten als CSV, REST-API, Ereignis `projects.time.booked` (für Zeiterfassung und Rechnungen)
+
+## Personal & Zeiterfassung (Phase 4)
+- Mitarbeiter (`M-0001`) mit Wochenstunden, Urlaubstagen, Ein-/Austritt und dem Benutzerkonto, mit dem sie stempeln
+- **Kommen/Gehen** mit einem Klick; ohne Angabe gilt die gesetzliche Pause (über 6 h 30, über 9 h 45 Minuten); Wochenübersicht und
+  **Stundensaldo** gegen das Soll (Arbeitstage × Wochenstunden / 5, genehmigte Abwesenheiten abgezogen)
+- **Urlaub** (nie über das Verbleibende), **Krankmeldung** (sofort eingetragen), Sonstiges – nur ganze Arbeitstage, nie überlappend; Genehmigung
+  durch das Recht „Abwesenheiten genehmigen“, nie der eigene Antrag; Zähler am Menüeintrag, Kachel „Heute abwesend“, Ereignisse für Benachrichtigungen
+
+## Service & Wartung (Phase 4)
+- **Anlagen** beim Kunden (`A-00001`) mit Seriennummer, Standort, Inbetriebnahme und **Wartungsintervall**; die nächste Wartung folgt aus Intervall und letzter Wartung
+- **Fällige Wartungen** (einstellbarer Vorlauf) mit einem Klick als Wartungsauftrag – höchstens ein offener je Anlage; erledigt rückt der nächste Termin um das Intervall weiter
+- **Serviceaufträge** (`S-00001`): Reparatur, Wartung, Installation; Priorität, Techniker, Termin; Neu → Geplant → In Arbeit → Erledigt (nur mit Beschreibung der Lösung) → Abgerechnet oder Storniert
+- **Stunden und Material** nur auf offene Aufträge (Stunden in Viertelstunden, Stundensatz als Vorschlag aus den Einstellungen); Zähler neuer Aufträge am Menü, Kachel, Suche, CSV-Export, REST-API, Ereignisse `service.ticket.created` und `service.ticket.completed` (mit allen Positionen, für Rechnungen)
