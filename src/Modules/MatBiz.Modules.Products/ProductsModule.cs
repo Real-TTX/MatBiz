@@ -123,6 +123,8 @@ public sealed class ProductsModule : MatBizModule
         services.AddScoped<VariantService>();
         services.AddScoped<PricingService>();
         services.AddScoped<RelationService>();
+        services.AddSingleton(new AttachmentStore(Path.Combine(context.DataDirectory, "files")));
+        services.AddScoped<AttachmentService>();
         services.AddScoped<IImportTarget, ProductImport>();
         services.AddScoped<IExportSource, ProductExport>();
     }

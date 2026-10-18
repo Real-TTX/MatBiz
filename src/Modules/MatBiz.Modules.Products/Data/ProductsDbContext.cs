@@ -121,6 +121,22 @@ public class ProductPrice : TenantEntity
     public DateOnly? ValidTo { get; set; }
 }
 
+/// <summary>A PDF that belongs to an article: a data sheet, a manual, a certificate.</summary>
+public class ProductAttachment : TenantEntity
+{
+    public long ProductId { get; set; }
+
+    public Product? Product { get; set; }
+
+    public string StorageKey { get; set; } = "";
+
+    public string FileName { get; set; } = "";
+
+    public string Title { get; set; } = "";
+
+    public long Size { get; set; }
+}
+
 public enum RelationKind
 {
     Accessory,
@@ -215,6 +231,8 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
 
     public DbSet<ProductRelation> ProductRelation => Set<ProductRelation>();
 
+    public DbSet<ProductAttachment> ProductAttachment => Set<ProductAttachment>();
+
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
 
     protected override void OnModuleModelCreating(ModelBuilder b)
@@ -255,6 +273,14 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.Price).HasColumnType("numeric(18,4)");
             e.Property(x => x.CustomerGroup).HasMaxLength(60);
             e.HasOne(x => x.Product).WithMany(x => x.Prices).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ProductAttachment>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ProductId });
+            e.Property(x => x.StorageKey).HasMaxLength(100);
+            e.Property(x => x.FileName).HasMaxLength(200);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ProductRelation>(e =>
         {

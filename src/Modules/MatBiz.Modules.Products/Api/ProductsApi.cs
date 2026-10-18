@@ -73,6 +73,11 @@ public sealed record ProductPriceDto(long Id, decimal MinQuantity, decimal Price
     public static ProductPriceDto Of(ProductPrice p) => new(p.Id, p.MinQuantity, p.Price, p.CustomerGroup, p.ValidFrom, p.ValidTo);
 }
 
+public sealed record AttachmentDto(long Id, string Title, string FileName, long Size, string Url)
+{
+    public static AttachmentDto Of(ProductAttachment a) => new(a.Id, a.Title, a.FileName, a.Size, $"/api/v1/products/attachments/{a.Id}");
+}
+
 public sealed record RelationDto(long Id, RelationKind Kind, long RelatedId, string? RelatedNumber, string? RelatedName);
 
 /// <summary>A picture of an article; <see cref="Url"/> serves it (same rights as the article).</summary>
@@ -203,6 +208,33 @@ public static class ProductsApi
             .RequirePermission(ProductsModule.Permissions.Write)
             .WithName("products.relations.create")
             .WithSummary("Zubehör, eine Alternative oder ein Ersatzteil zuordnen (relatedId, kind).");
+
+        api.MapGet("/attachments/{id:long}", async Task<IResult> (long id, AttachmentService attachments, HttpContext http, CancellationToken ct) =>
+            {
+                if (await attachments.FindAsync(id, ct) is not { } a || attachments.Open(a) is not { } stream)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return TypedResults.File(stream, "application/pdf", a.FileName);
+            })
+            .RequirePermission(ProductsModule.Permissions.Read)
+            .WithName("products.attachments.get")
+            .WithSummary("Ein Anhang eines Artikels (PDF, als Download).");
+
+        api.MapPost("/products/{id:long}/attachments", async Task<Results<Created<AttachmentDto>, ValidationProblem, ProblemHttpResult>> (long id, IFormFile file,
+                AttachmentService attachments, CancellationToken ct, [FromForm] string? title = null) =>
+            {
+                await using var content = file.OpenReadStream();
+                var result = await attachments.AddAsync(id, content, file.FileName, title, ct);
+                return result.Succeeded ? TypedResults.Created($"/api/v1/products/attachments/{result.Value!.Id}", AttachmentDto.Of(result.Value))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Der Artikel") : Invalid(result.Errors);
+            })
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .DisableAntiforgery()
+            .WithName("products.attachments.create")
+            .WithSummary("Ein Datenblatt hochladen (multipart/form-data, Feld file, optional title; nur PDF, höchstens 20 MB).");
 
         api.MapGet("/categories/{id:long}/image", async Task<IResult> (long id, ProductService products, HttpContext http, CancellationToken ct) =>
                 await products.FindCategoryAsync(id, ct) is { ImageKey: { } key, ImageType: { } type } && products.OpenImage(key) is { } stream

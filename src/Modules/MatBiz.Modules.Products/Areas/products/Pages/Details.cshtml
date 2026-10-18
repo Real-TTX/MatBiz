@@ -156,6 +156,37 @@
                 }
             </dl>
         </mb-card>
+        <mb-card title="Datenblätter und Anhänge" icon="paperclip">
+            @if (Model.Attachments.Count == 0) { <p class="mat-hint" id="no-attachments">Noch keine Anhänge.</p> }
+            <ul class="mat-itemlist" id="attachments">
+                @foreach (var a in Model.Attachments)
+                {
+                    <li class="mat-item"><div class="mat-item__main">
+                        <span class="mat-item__body"><span class="mat-item__title"><a href="/api/v1/products/attachments/@a.Id">@a.Title</a></span><span class="mat-item__text">@a.FileName · @Fmt.Number(a.Size / 1024m, 0) KB</span></span>
+                        @if (Model.CanWrite)
+                        {
+                            <form method="post" asp-page-handler="RemoveAttachment" asp-route-id="@p.Id" asp-route-attachmentId="@a.Id">
+                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Anhang entfernen" data-tip="Entfernen" data-confirm="Diesen Anhang entfernen?" data-confirm-ok="Entfernen">@Ui.Icon("trash")</button>
+                            </form>
+                        }
+                    </div></li>
+                }
+            </ul>
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Attachment" asp-route-id="@p.Id" enctype="multipart/form-data" novalidate id="attachment-form">
+                    <div class="mat-form__grid">
+                        <div class="mat-field mat-field--full">
+                            <label class="mat-label" for="attachment-file">PDF</label>
+                            <input class="mat-input" type="file" id="attachment-file" name="file" accept="application/pdf" />
+                            <span class="mat-hint">Datenblatt, Handbuch, Zertifikat – nur PDF, höchstens 20 MB.</span>
+                        </div>
+                        <mb-input name="title" id="attachment-title" label="Titel" autocomplete="off" hint="Leer: der Dateiname." />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="upload-attachment">@Ui.Icon("upload")<span>Hochladen</span></button></div>
+                </form>
+            }
+        </mb-card>
         <mb-card title="Zubehör, Alternativen, Ersatzteile" icon="link">
             @if (Model.Relations.Count == 0 && Model.UsedBy.Count == 0) { <p class="mat-hint" id="no-relations">Noch keine Beziehungen zu anderen Artikeln.</p> }
             <ul class="mat-itemlist" id="relations">

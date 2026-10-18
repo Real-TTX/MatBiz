@@ -64,7 +64,8 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   den Preis passend zu Menge, Kundengruppe und Belegdatum (ein eingegebener Preis gewinnt)
 - **Einheiten** als Werteliste (Administration › Wertelisten › Einheiten) statt Freitext-Einstellung; die alte Einstellung gilt zusätzlich
 - **Beziehungen**: Zubehör, Alternativen und Ersatzteile per Artikelsuche, auf beiden Artikeln sichtbar („Zubehör für …“)
-- Offen: Sets/Stücklisten im Verkauf, Datenblätter als Anhang, Preislisten als eigene Objekte (Import/Export)
+- **Datenblätter und Anhänge**: PDFs je Artikel (an den Bytes geprüft, höchstens 20 MB), immer als Download ausgeliefert
+- Offen: Sets/Stücklisten im Verkauf, Preislisten als eigene Objekte (Import/Export)
 
 ## Lieferanten (Phase 2)
 - Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund

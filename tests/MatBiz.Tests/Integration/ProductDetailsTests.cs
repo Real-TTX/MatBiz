@@ -70,5 +70,22 @@ public sealed class ProductDetailsTests(AppFixture app)
 
         var loaded = await client.GetFromJsonAsync<JsonElement>($"/api/v1/products/products/{id}", Json);
         Assert.Equal(2, loaded.GetProperty("images").GetArrayLength());
+
+        // Data sheets: PDF only, sent back as a download.
+        async Task<HttpResponseMessage> AttachAsync(byte[] bytes, string name)
+        {
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(bytes), "file", name);
+            form.Add(new StringContent("Datenblatt SR-200"), "title");
+            return await client.PostAsync($"/api/v1/products/products/{id}/attachments", form);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await AttachAsync(Png, "bild.pdf")).StatusCode);
+        var pdf = "%PDF-1.4\n%%EOF"u8.ToArray();
+        var sheet = await (await AttachAsync(pdf, "sr200.pdf")).Content.ReadFromJsonAsync<JsonElement>(Json);
+        var download = await client.GetAsync(sheet.GetProperty("url").GetString());
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("attachment", download.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal(pdf, await download.Content.ReadAsByteArrayAsync());
     }
 }

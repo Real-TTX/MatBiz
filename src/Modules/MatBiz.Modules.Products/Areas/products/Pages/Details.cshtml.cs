@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>An article: master data, prices (the purchase price and the margin only with the right to them), logistics for goods.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
-public sealed class DetailsModel(ProductService products, VariantService variants, PricingService pricing, RelationService relations, IPlatformContext platform, IUserDirectory users,
+public sealed class DetailsModel(ProductService products, VariantService variants, PricingService pricing, RelationService relations, AttachmentService attachments, IPlatformContext platform, IUserDirectory users,
     ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
@@ -23,6 +23,8 @@ public sealed class DetailsModel(ProductService products, VariantService variant
     public List<Product> Variants { get; private set; } = [];
 
     public List<ProductRelation> Relations { get; private set; } = [];
+
+    public List<ProductAttachment> Attachments { get; private set; } = [];
 
     public List<ProductRelation> UsedBy { get; private set; } = [];
 
@@ -122,6 +124,42 @@ public sealed class DetailsModel(ProductService products, VariantService variant
         return Redirect($"/products/Details?id={Id}#relations");
     }
 
+    public async Task<IActionResult> OnPostAttachmentAsync(IFormFile? file, string? title)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            Error = "Bitte wähle eine PDF-Datei aus.";
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        await using var content = file.OpenReadStream();
+        var result = await attachments.AddAsync(Id, content, file.FileName, title, HttpContext.RequestAborted);
+        if (!result.Succeeded)
+        {
+            Error = result.Errors.Values.First();
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        Flash("Der Anhang ist hochgeladen.");
+        return Redirect($"/products/Details?id={Id}#attachments");
+    }
+
+    public async Task<IActionResult> OnPostRemoveAttachmentAsync(long attachmentId)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        await attachments.RemoveAsync(Id, attachmentId, HttpContext.RequestAborted);
+        return Redirect($"/products/Details?id={Id}#attachments");
+    }
+
     public async Task<IActionResult> OnPostRemoveRelationAsync(long relationId)
     {
         if (!CanWrite)
@@ -218,6 +256,7 @@ public sealed class DetailsModel(ProductService products, VariantService variant
         CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
         Groups = await lookups.ValuesAsync(PricingService.GroupList, true, HttpContext.RequestAborted);
         Relations = await relations.OfAsync(product.Id, HttpContext.RequestAborted);
+        Attachments = await attachments.OfAsync(product.Id, HttpContext.RequestAborted);
         UsedBy = await relations.UsedByAsync(product.Id, HttpContext.RequestAborted);
         if (product.ParentId is { } parentId)
         {
