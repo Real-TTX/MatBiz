@@ -40,6 +40,8 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - **Mehrere Adressen** je Kunde (Rechnung, Lieferung, sonstige; Zusatzzeile; ein Standard je Art) neben der Hauptanschrift; sie reisen mit den
   Kunden-Ereignissen: **Angebote, Aufträge und Rechnungen** übernehmen die Standard-Rechnungsadresse (sonst die Hauptanschrift), Angebote und
   Aufträge auch die **Lieferanschrift**; die Druckansichten zeigen sie
+- **Ansprechpartner im Beleg**: die Kunden-Ereignisse tragen die Personen des Kunden; ein neues Angebot oder ein Auftrag übernimmt den Hauptkontakt,
+  im Beleg wählbar (Vorschläge aus den Personen), im Druck „z. Hd. …“. Bestehende Kunden liefern ihre Personen mit der nächsten Änderung
 - **Branche** und **Kundengruppe** als feste Felder aus Wertelisten (die Kundengruppe steuert Gruppenpreise); Wertelisten Herkunft und Anrede;
   eigene Felder für Kunden und Personen
 - REST-API: `/persons` (Liste, anlegen, ändern, Firmen zuordnen/lösen), `/customers/{id}/addresses`, `parentId` am Kunden; Ereignisse `crm.person.*`

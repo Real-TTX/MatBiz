@@ -24,6 +24,9 @@ public sealed record DocumentInput
     public string? Terms { get; init; }
 
     public string? Remarks { get; init; }
+
+    /// <summary>The contact person ("z. Hd."): one of the customer's contacts by name; empty removes it; left out, it stays.</summary>
+    public string? ContactName { get; init; }
 }
 
 /// <summary>A line as a person or the API sends it. With an article, what is left out comes from the article (text, unit, price, VAT).</summary>
@@ -424,6 +427,8 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             City = quote.City,
             Country = quote.Country,
             AddressAddition = quote.AddressAddition,
+            ContactName = quote.ContactName,
+            ContactEmail = quote.ContactEmail,
             ShippingName = quote.ShippingName,
             ShippingStreet = quote.ShippingStreet,
             ShippingPostalCode = quote.ShippingPostalCode,
@@ -513,7 +518,17 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
         d.Introduction = Text(input.Introduction);
         d.Terms = Text(input.Terms) ?? (d.Id == 0 ? settings.Get(SalesModule.ModuleId, SalesModule.Settings.Terms) : null);
         d.Remarks = Text(input.Remarks);
+        if (input.ContactName is not null)
+        {
+            d.ContactName = Text(input.ContactName);
+        }
     }
+
+public sealed record ContactRef(long Id, long? PersonId, string Name, string? Position, string? Email, string? Phone, bool IsPrimary);
+
+    /// <summary>The contact persons of a customer as sales knows them (main contact first).</summary>
+    public static IReadOnlyList<ContactRef> ContactsOf(CustomerRef? c)
+        => c is null || string.IsNullOrEmpty(c.Contacts) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<ContactRef>>(c.Contacts, TierJson) ?? [];
 
     private sealed record AddressRef(string Kind, string? Name, string? Street, string? PostalCode, string City, string? Country, bool IsDefault);
 
@@ -540,6 +555,9 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
         d.ShippingPostalCode = shipping?.PostalCode;
         d.ShippingCity = shipping?.City;
         d.ShippingCountry = shipping?.Country;
+        var contact = ContactsOf(c).FirstOrDefault(x => x.IsPrimary);
+        d.ContactName = contact?.Name;
+        d.ContactEmail = contact?.Email;
     }
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

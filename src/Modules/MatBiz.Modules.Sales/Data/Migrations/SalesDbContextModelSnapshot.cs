@@ -37,6 +37,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
                     b.Property<string>("City")
                         .HasColumnType("text");
 
+                    b.Property<string>("Contacts")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Country")
                         .HasColumnType("text");
 
@@ -220,6 +223,12 @@ namespace MatBiz.Modules.Sales.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("City")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContactEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContactName")
                         .HasColumnType("text");
 
                     b.Property<string>("Country")

@@ -123,6 +123,11 @@ public sealed partial class PersonService(CrmDbContext db, ICustomFields customF
         await db.SaveChangesAsync(ct);
         db.Publish(id is null ? CrmModule.Events.PersonCreated : CrmModule.Events.PersonUpdated, 1, Payload(person));
         await db.SaveChangesAsync(ct);
+        foreach (var customerId in person.Links.Select(l => l.CustomerId).Distinct().ToList())
+        {
+            await CustomerService.PublishCustomerAsync(db, customerId, ct);
+        }
+
         await tx.CommitAsync(ct);
         return ChangeResult<Person>.Ok(person);
     }
@@ -157,6 +162,7 @@ public sealed partial class PersonService(CrmDbContext db, ICustomFields customF
         await OnePrimaryAsync(link, ct);
         await db.SaveChangesAsync(ct);
         await PublishAsync(personId, ct);
+        await CustomerService.PublishCustomerAsync(db, input.CustomerId, ct);
         return ChangeResult<Contact>.Ok(link);
     }
 
@@ -171,6 +177,7 @@ public sealed partial class PersonService(CrmDbContext db, ICustomFields customF
         db.Contact.Remove(link);
         await db.SaveChangesAsync(ct);
         await PublishAsync(personId, ct);
+        await CustomerService.PublishCustomerAsync(db, customerId, ct);
         return true;
     }
 

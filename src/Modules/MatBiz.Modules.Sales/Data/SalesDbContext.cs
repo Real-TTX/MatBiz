@@ -43,6 +43,11 @@ public class SalesDocument : TenantEntity
     /// <summary>An extra line of the billing address (a department, "c/o …").</summary>
     public string? AddressAddition { get; set; }
 
+    /// <summary>The person at the customer the document is for ("z. Hd."), from its contacts.</summary>
+    public string? ContactName { get; set; }
+
+    public string? ContactEmail { get; set; }
+
     /// <summary>Where the goods go when it is not the billing address (from the default shipping address of the customer).</summary>
     public string? ShippingName { get; set; }
 
@@ -161,6 +166,9 @@ public class CustomerRef : AuditedEntity, ITenantOwned, INotAudited
     /// <summary>The further addresses of the customer (JSON as the customer events carry them).</summary>
     public string? Addresses { get; set; }
 
+    /// <summary>The contact persons of the customer (JSON as the customer events carry them).</summary>
+    public string? Contacts { get; set; }
+
     public bool IsDeleted { get; set; }
 
     public DateTime EventDate { get; set; }
@@ -250,6 +258,7 @@ public class SalesDbContext(DbContextOptions<SalesDbContext> options, ModuleDbDe
         });
         b.Entity<CustomerRef>().HasIndex(x => new { x.TenantId, x.CustomerId }).IsUnique();
         b.Entity<CustomerRef>().Property(x => x.Addresses).HasColumnType("jsonb");
+        b.Entity<CustomerRef>().Property(x => x.Contacts).HasColumnType("jsonb");
         b.Entity<ProductRef>(e =>
         {
             e.HasIndex(x => new { x.TenantId, x.ProductId }).IsUnique();

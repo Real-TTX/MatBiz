@@ -24,6 +24,11 @@
                 <mb-input for="Input.DeliveryDate" label="Liefertermin" type="date" />
             }
             <mb-input for="Input.CustomerReference" label="Referenz des Kunden" hint="z. B. seine Bestellnummer." autocomplete="off" />
+            @if (Model.Document is not null)
+            {
+                <mb-input for="Input.ContactName" label="Ansprechpartner (z. Hd.)" autocomplete="off" list="contact-list" hint="Aus den Personen des Kunden; leer: ohne." />
+                <datalist id="contact-list">@foreach (var c in Model.Contacts) { <option value="@c.Name">@c.Position</option> }</datalist>
+            }
         </div>
     </mb-card>
     <mb-card title="Texte" icon="note">

@@ -62,8 +62,10 @@ public sealed class PriceTiersTests(AppFixture app)
         // Addresses: the default billing and shipping address of the customer go into the offer and on into the order.
         await client.PostAsJsonAsync($"/api/v1/crm/customers/{dealer}/addresses", new { kind = "Billing", name = "Buchhaltung", street = "Kontorweg 1", postalCode = "20095", city = "Hamburg" });
         await client.PostAsJsonAsync($"/api/v1/crm/customers/{dealer}/addresses", new { kind = "Shipping", name = "Lager Süd", street = "Hafenstraße 4", postalCode = "28197", city = "Bremen" });
+        await client.PostAsJsonAsync($"/api/v1/crm/customers/{dealer}/contacts", new { firstName = "Jana", lastName = "Wolf", position = "Einkauf", email = "wolf@haendler.example", isPrimary = true });
         await DispatchAsync();
         var quote = await IdAsync(await client.PostAsJsonAsync("/api/v1/sales/quotes", new { customerId = dealer }));
+        Assert.Equal("Jana Wolf", (await client.GetFromJsonAsync<JsonElement>($"/api/v1/sales/documents/{quote}", Json)).GetProperty("contactName").GetString());
         await client.PostAsJsonAsync($"/api/v1/sales/documents/{quote}/lines", new { productId = foil, quantity = 1m });
         await client.PostAsJsonAsync($"/api/v1/sales/documents/{quote}/status", new { status = "Sent" });
         var order = await (await client.PostAsync($"/api/v1/sales/quotes/{quote}/order", null)).Content.ReadFromJsonAsync<JsonElement>(Json);

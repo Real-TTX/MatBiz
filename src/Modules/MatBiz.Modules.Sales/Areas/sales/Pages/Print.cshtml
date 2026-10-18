@@ -25,6 +25,7 @@
                 }
                 <div class="address">
                     <strong>@d.CustomerName</strong><br />
+                    @if (d.ContactName is not null) { <span>z. Hd. @d.ContactName</span><br /> }
                     @if (d.AddressAddition is not null) { @d.AddressAddition<br /> }
                     @if (d.Street is not null) { @d.Street<br /> }
                     @d.PostalCode @d.City<br />

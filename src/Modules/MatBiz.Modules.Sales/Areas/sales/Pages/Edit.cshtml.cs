@@ -40,10 +40,13 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
         [Display(Name = "Bemerkungen")]
         public string? Remarks { get; set; }
 
+        [Display(Name = "Ansprechpartner")]
+        public string? ContactName { get; set; }
+
         public DocumentInput ToInput() => new()
         {
             CustomerId = CustomerId, DocumentDate = DocumentDate, ValidUntil = ValidUntil, DeliveryDate = DeliveryDate, CustomerReference = CustomerReference,
-            Introduction = Introduction, Terms = Terms, Remarks = Remarks,
+            Introduction = Introduction, Terms = Terms, Remarks = Remarks, ContactName = ContactName,
         };
     }
 
@@ -57,6 +60,9 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
     public InputModel Input { get; set; } = new();
 
     public SalesDocument? Document { get; private set; }
+
+    /// <summary>The contacts of the customer of the document (suggestions for the contact person).</summary>
+    public List<SalesService.ContactRef> Contacts { get; private set; } = [];
 
     public SalesKind Kind => Document?.Kind ?? (Art == "Order" ? SalesKind.Order : SalesKind.Quote);
 
@@ -83,7 +89,7 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
             Input = new InputModel
             {
                 CustomerId = d.CustomerId, DocumentDate = d.DocumentDate, ValidUntil = d.ValidUntil, DeliveryDate = d.DeliveryDate, CustomerReference = d.CustomerReference,
-                Introduction = d.Introduction, Terms = d.Terms, Remarks = d.Remarks,
+                Introduction = d.Introduction, Terms = d.Terms, Remarks = d.Remarks, ContactName = d.ContactName,
             };
         }
         else
@@ -103,7 +109,10 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
             Document = await sales.FindAsync(existing);
         }
 
-        var result = Id is { } id ? await sales.UpdateAsync(id, Input.ToInput(), HttpContext.RequestAborted) : await sales.CreateAsync(Kind, Input.ToInput(), HttpContext.RequestAborted);
+        // The contact field is on the form of a saved document only: there an empty field removes the contact, a new document keeps the main contact.
+        var result = Id is { } id
+            ? await sales.UpdateAsync(id, Input.ToInput() with { ContactName = Input.ContactName ?? "" }, HttpContext.RequestAborted)
+            : await sales.CreateAsync(Kind, Input.ToInput(), HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             if (result.Errors.ContainsKey(string.Empty))
@@ -148,6 +157,8 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
         var title = Document is null ? (Kind == SalesKind.Quote ? "Neues Angebot" : "Neuer Auftrag") : $"{Labels.Of(Document.Kind)} {Document.Number}";
         ViewData["ActiveHref"] = "/sales?art=" + Kind;
         Head(title, Document?.CustomerName ?? "Die Nummer wird beim Speichern vergeben.", ("Vertrieb & Kunden", null), (list, "/sales?art=" + Kind), (title, null));
-        Customers = [.. (await sales.CustomersAsync(HttpContext.RequestAborted)).Select(c => new SelectListItem($"{c.Name} ({c.Number})", c.CustomerId.ToString(CultureInfo.InvariantCulture)))];
+        var customers = await sales.CustomersAsync(HttpContext.RequestAborted);
+        Customers = [.. customers.Select(c => new SelectListItem($"{c.Name} ({c.Number})", c.CustomerId.ToString(CultureInfo.InvariantCulture)))];
+        Contacts = [.. SalesService.ContactsOf(customers.FirstOrDefault(c => c.CustomerId == (Document?.CustomerId ?? Input.CustomerId)))];
     }
 }

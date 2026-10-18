@@ -127,6 +127,11 @@
         "name": "addresses",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "contacts",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -215,6 +220,11 @@
         "name": "addresses",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "contacts",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -301,6 +311,11 @@
       },
       {
         "name": "addresses",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "contacts",
         "type": "array",
         "nullable": true
       }
