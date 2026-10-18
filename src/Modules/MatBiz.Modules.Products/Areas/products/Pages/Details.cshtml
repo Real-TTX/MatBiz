@@ -156,6 +156,45 @@
                 }
             </dl>
         </mb-card>
+        <mb-card title="Zubehör, Alternativen, Ersatzteile" icon="link">
+            @if (Model.Relations.Count == 0 && Model.UsedBy.Count == 0) { <p class="mat-hint" id="no-relations">Noch keine Beziehungen zu anderen Artikeln.</p> }
+            <ul class="mat-itemlist" id="relations">
+                @foreach (var r in Model.Relations)
+                {
+                    <li class="mat-item"><div class="mat-item__main">
+                        <span class="mat-item__body"><span class="mat-item__title">@Labels.Of(r.Kind): <a href="/products/Details?id=@r.RelatedId">@r.Related?.Name</a></span><span class="mat-item__text">@r.Related?.Number</span></span>
+                        @if (Model.CanWrite)
+                        {
+                            <form method="post" asp-page-handler="RemoveRelation" asp-route-id="@p.Id" asp-route-relationId="@r.Id">
+                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Beziehung entfernen" data-tip="Entfernen">@Ui.Icon("x")</button>
+                            </form>
+                        }
+                    </div></li>
+                }
+                @foreach (var r in Model.UsedBy)
+                {
+                    <li class="mat-item"><div class="mat-item__main">
+                        <span class="mat-item__body"><span class="mat-item__title">@Labels.Reverse(r.Kind) <a href="/products/Details?id=@r.ProductId">@r.Product?.Name</a></span><span class="mat-item__text">@r.Product?.Number</span></span>
+                    </div></li>
+                }
+            </ul>
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Relation" asp-route-id="@p.Id" novalidate id="relation-form">
+                    <div class="mat-form__grid">
+                        <div class="mat-field">
+                            <label class="mat-label" for="related">Artikel</label>
+                            <input class="mat-input" type="search" id="related" name="relatedLabel" autocomplete="off" list="related-list" data-mb-record-picker="products.product"
+                                   data-mb-record-target="related-id" placeholder="Artikel suchen …" />
+                            <input type="hidden" id="related-id" name="relatedId" />
+                            <datalist id="related-list"></datalist>
+                        </div>
+                        <mb-select name="relationKind" id="relation-kind" label="Art" items="Model.RelationKinds" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="add-relation">@Ui.Icon("plus")<span>Zuordnen</span></button></div>
+                </form>
+            }
+        </mb-card>
         <mb-card title="Staffel- und Gruppenpreise" icon="tag">
             @if (p.Prices.Count == 0) { <p class="mat-hint" id="no-prices">Nur der Verkaufspreis. Weitere Preise gelten ab einer Menge, für eine Kundengruppe oder einen Zeitraum – der niedrigste passende zählt.</p> }
             else

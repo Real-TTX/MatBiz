@@ -2988,6 +2988,93 @@
         }
       }
     },
+    "/api/v1/products/products/{id}/relations": {
+      "get": {
+        "tags": [
+          "Artikel \u0026 Produkte"
+        ],
+        "summary": "Zubeh\u00F6r, Alternativen und Ersatzteile eines Artikels.",
+        "operationId": "products.relations.list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RelationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Artikel \u0026 Produkte"
+        ],
+        "summary": "Zubeh\u00F6r, eine Alternative oder ein Ersatzteil zuordnen (relatedId, kind).",
+        "operationId": "products.relations.create",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/products/categories/{id}/image": {
       "get": {
         "tags": [
@@ -10609,6 +10696,76 @@
             ]
           }
         }
+      },
+      "RelationDto": {
+        "required": [
+          "id",
+          "kind",
+          "relatedId",
+          "relatedNumber",
+          "relatedName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RelationKind"
+          },
+          "relatedId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "relatedNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relatedName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RelationInput": {
+        "required": [
+          "relatedId",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "relatedId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RelationKind"
+          }
+        }
+      },
+      "RelationKind": {
+        "enum": [
+          "Accessory",
+          "Alternative",
+          "SparePart"
+        ]
       },
       "ReportDto": {
         "required": [

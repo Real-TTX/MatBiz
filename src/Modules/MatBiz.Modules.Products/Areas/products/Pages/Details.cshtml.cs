@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>An article: master data, prices (the purchase price and the margin only with the right to them), logistics for goods.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
-public sealed class DetailsModel(ProductService products, VariantService variants, PricingService pricing, IPlatformContext platform, IUserDirectory users,
+public sealed class DetailsModel(ProductService products, VariantService variants, PricingService pricing, RelationService relations, IPlatformContext platform, IUserDirectory users,
     ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
@@ -21,6 +21,12 @@ public sealed class DetailsModel(ProductService products, VariantService variant
     public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public List<Product> Variants { get; private set; } = [];
+
+    public List<ProductRelation> Relations { get; private set; } = [];
+
+    public List<ProductRelation> UsedBy { get; private set; } = [];
+
+    public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> RelationKinds { get; } = MatBiz.Sdk.Ui.Options.Of<RelationKind>(Labels.Of);
 
     public IReadOnlyList<LookupValue> Groups { get; private set; } = [];
 
@@ -97,6 +103,34 @@ public sealed class DetailsModel(ProductService products, VariantService variant
 
         Flash("Der Preis ist gespeichert.");
         return Redirect($"/products/Details?id={Id}#prices");
+    }
+
+    public async Task<IActionResult> OnPostRelationAsync(long? relatedId, RelationKind relationKind)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        var result = await relations.AddAsync(Id, new RelationInput(relatedId ?? 0, relationKind), HttpContext.RequestAborted);
+        if (!result.Succeeded)
+        {
+            Error = result.Errors.Values.First();
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        return Redirect($"/products/Details?id={Id}#relations");
+    }
+
+    public async Task<IActionResult> OnPostRemoveRelationAsync(long relationId)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        await relations.RemoveAsync(Id, relationId, HttpContext.RequestAborted);
+        return Redirect($"/products/Details?id={Id}#relations");
     }
 
     public async Task<IActionResult> OnPostRemovePriceAsync(long priceId)
@@ -183,6 +217,8 @@ public sealed class DetailsModel(ProductService products, VariantService variant
         Product = product;
         CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
         Groups = await lookups.ValuesAsync(PricingService.GroupList, true, HttpContext.RequestAborted);
+        Relations = await relations.OfAsync(product.Id, HttpContext.RequestAborted);
+        UsedBy = await relations.UsedByAsync(product.Id, HttpContext.RequestAborted);
         if (product.ParentId is { } parentId)
         {
             Parent = await products.FindAsync(parentId, HttpContext.RequestAborted);

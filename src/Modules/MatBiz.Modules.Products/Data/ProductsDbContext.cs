@@ -121,6 +121,27 @@ public class ProductPrice : TenantEntity
     public DateOnly? ValidTo { get; set; }
 }
 
+public enum RelationKind
+{
+    Accessory,
+    Alternative,
+    SparePart,
+}
+
+/// <summary>Another article that belongs to this one: an accessory, an alternative, a spare part (each pair once per kind).</summary>
+public class ProductRelation : TenantEntity
+{
+    public long ProductId { get; set; }
+
+    public Product? Product { get; set; }
+
+    public long RelatedId { get; set; }
+
+    public Product? Related { get; set; }
+
+    public RelationKind Kind { get; set; }
+}
+
 /// <summary>A picture of an article; exactly one is the main picture while there are any.</summary>
 public class ProductImage : TenantEntity
 {
@@ -192,6 +213,8 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
 
     public DbSet<ProductPrice> ProductPrice => Set<ProductPrice>();
 
+    public DbSet<ProductRelation> ProductRelation => Set<ProductRelation>();
+
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
 
     protected override void OnModuleModelCreating(ModelBuilder b)
@@ -232,6 +255,12 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.Price).HasColumnType("numeric(18,4)");
             e.Property(x => x.CustomerGroup).HasMaxLength(60);
             e.HasOne(x => x.Product).WithMany(x => x.Prices).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ProductRelation>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ProductId, x.RelatedId, x.Kind }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Related).WithMany().HasForeignKey(x => x.RelatedId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ProductImage>(e =>
         {

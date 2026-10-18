@@ -619,6 +619,21 @@ public static class Labels
 {
     public static string Of(ProductKind kind) => kind == ProductKind.Goods ? "Ware" : "Dienstleistung";
 
+    public static string Of(RelationKind kind) => kind switch
+    {
+        RelationKind.Accessory => "Zubehör",
+        RelationKind.Alternative => "Alternative",
+        _ => "Ersatzteil",
+    };
+
+    /// <summary>How the other side reads: B is an accessory of A, so A is "Zubehör für" B.</summary>
+    public static string Reverse(RelationKind kind) => kind switch
+    {
+        RelationKind.Accessory => "Zubehör für",
+        RelationKind.Alternative => "Alternative zu",
+        _ => "Ersatzteil für",
+    };
+
     public static string Of(ProductStatus status) => status switch
     {
         ProductStatus.Active => "Aktiv",

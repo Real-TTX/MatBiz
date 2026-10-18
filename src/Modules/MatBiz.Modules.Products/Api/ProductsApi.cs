@@ -73,6 +73,8 @@ public sealed record ProductPriceDto(long Id, decimal MinQuantity, decimal Price
     public static ProductPriceDto Of(ProductPrice p) => new(p.Id, p.MinQuantity, p.Price, p.CustomerGroup, p.ValidFrom, p.ValidTo);
 }
 
+public sealed record RelationDto(long Id, RelationKind Kind, long RelatedId, string? RelatedNumber, string? RelatedName);
+
 /// <summary>A picture of an article; <see cref="Url"/> serves it (same rights as the article).</summary>
 public sealed record ImageDto(long Id, string FileName, string ContentType, long Size, string? AltText, bool IsMain, string Url)
 {
@@ -184,6 +186,23 @@ public static class ProductsApi
             .RequirePermission(ProductsModule.Permissions.Write)
             .WithName("products.prices.delete")
             .WithSummary("Einen Staffel- oder Kundengruppenpreis entfernen.");
+
+        api.MapGet("/products/{id:long}/relations", async (long id, RelationService relations, CancellationToken ct)
+                => TypedResults.Ok((await relations.OfAsync(id, ct)).Select(r => new RelationDto(r.Id, r.Kind, r.RelatedId, r.Related?.Number, r.Related?.Name)).ToList()))
+            .RequirePermission(ProductsModule.Permissions.Read)
+            .WithName("products.relations.list")
+            .WithSummary("Zubehör, Alternativen und Ersatzteile eines Artikels.");
+
+        api.MapPost("/products/{id:long}/relations", async Task<Results<Created<RelationDto>, ValidationProblem, ProblemHttpResult>> (long id, RelationInput input,
+                RelationService relations, CancellationToken ct) =>
+            {
+                var result = await relations.AddAsync(id, input, ct);
+                return result.Succeeded ? TypedResults.Created($"/api/v1/products/products/{id}/relations", new RelationDto(result.Value!.Id, result.Value.Kind, result.Value.RelatedId, null, null))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Der Artikel") : Invalid(result.Errors);
+            })
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .WithName("products.relations.create")
+            .WithSummary("Zubehör, eine Alternative oder ein Ersatzteil zuordnen (relatedId, kind).");
 
         api.MapGet("/categories/{id:long}/image", async Task<IResult> (long id, ProductService products, HttpContext http, CancellationToken ct) =>
                 await products.FindCategoryAsync(id, ct) is { ImageKey: { } key, ImageType: { } type } && products.OpenImage(key) is { } stream

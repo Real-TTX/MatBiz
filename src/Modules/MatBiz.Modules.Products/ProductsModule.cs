@@ -115,6 +115,7 @@ public sealed class ProductsModule : MatBizModule
         services.AddScoped<ProductService>();
         services.AddScoped<VariantService>();
         services.AddScoped<PricingService>();
+        services.AddScoped<RelationService>();
         services.AddScoped<IImportTarget, ProductImport>();
         services.AddScoped<IExportSource, ProductExport>();
     }

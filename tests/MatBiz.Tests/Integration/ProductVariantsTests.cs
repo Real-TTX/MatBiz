@@ -41,5 +41,13 @@ public sealed class ProductVariantsTests(AppFixture app)
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/v1/products/products/{first.GetProperty("id").GetInt64()}/variant-options",
             new { options = new[] { new { name = "Ärmel", values = new[] { "kurz" } } } })).StatusCode);
         Assert.NotEqual(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/v1/products/products/{shirt}")).StatusCode);
+
+        // Relations: an accessory once, never the article itself.
+        var cap = (await (await client.PostAsJsonAsync("/api/v1/products/products", new { name = "Arbeitsmütze" })).Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt64();
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync($"/api/v1/products/products/{shirt}/relations", new { relatedId = cap, kind = "Accessory" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/v1/products/products/{shirt}/relations", new { relatedId = cap, kind = "Accessory" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/v1/products/products/{shirt}/relations", new { relatedId = shirt, kind = "Alternative" })).StatusCode);
+        var relations = await client.GetFromJsonAsync<JsonElement>($"/api/v1/products/products/{shirt}/relations", Json);
+        Assert.Equal("Arbeitsmütze", Assert.Single(relations.EnumerateArray()).GetProperty("relatedName").GetString());
     }
 }
