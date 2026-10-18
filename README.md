@@ -83,6 +83,24 @@ Aus dem bestätigten Auftrag entsteht die Rechnung – mit Nummer erst beim Auss
 
 Suche, Filter als Dialog, Sortierung und CSV-Export haben alle Listen gemeinsam – dieselben Bausteine nutzt jedes Modul und jedes Plugin.
 
+### Personen, eigene Felder und Wertelisten
+
+| Eine Person, mehrere Firmen | Ansprechpartner beim Kunden | Eigene Felder | Wertelisten |
+|---|---|---|---|
+| ![Person mit ihren Firmen](docs/images/person.png) | ![Ansprechpartner eines Kunden](docs/images/customer-contacts.png) | ![Eigene Felder für Kunden](docs/images/admin-fields.png) | ![Werteliste Branche](docs/images/admin-lookups.png) |
+
+Personen sind eigene Datensätze und können für mehrere Firmen arbeiten. Eigene Felder (Text, Zahl, Datum, Auswahl, Verweis auf einen Datensatz)
+und Wertelisten pflegt die Administration ohne Code – für Kunden, Personen, Artikel, Lieferanten, Projekte, Service und Personal.
+
+### Artikel in der Tiefe
+
+| Bilder, Beschreibung, Anhänge | Varianten |
+|---|---|
+| ![Artikel mit Galerie und Datenblatt](docs/images/product-gallery.png) | ![Varianten eines Artikels](docs/images/product-variants.png) |
+
+Bilder mit Hauptbild, formatierte Beschreibung, Datenblätter, Zubehör und Alternativen, Staffel- und Kundengruppenpreise – und Varianten, die
+vollwertige Artikel mit eigener Nummer, EAN, Preis und Bestand sind.
+
 ### Einkauf, Artikel und Lager
 
 | Bestellungen | Artikel | Lagerbestand |
