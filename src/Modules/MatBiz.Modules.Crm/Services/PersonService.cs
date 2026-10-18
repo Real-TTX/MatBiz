@@ -247,7 +247,8 @@ public sealed class PersonSearch(CrmDbContext db) : ISearchProvider
     {
         var like = SqlLike.Contains(text);
         var rows = await db.Person.AsNoTracking().Include(p => p.Links).ThenInclude(l => l.Customer)
-            .Where(p => EF.Functions.ILike(p.LastName, like, "\\") || EF.Functions.ILike(p.FirstName, like, "\\") || (p.Email != null && EF.Functions.ILike(p.Email, like, "\\")))
+            .Where(p => EF.Functions.ILike(p.LastName, like, "\\") || EF.Functions.ILike(p.FirstName, like, "\\") || (p.Email != null && EF.Functions.ILike(p.Email, like, "\\"))
+                || (p.CustomText != null && EF.Functions.ILike(p.CustomText, like, "\\")))
             .OrderBy(p => p.LastName).ThenBy(p => p.FirstName).Take(max).ToListAsync(ct);
         return [.. rows.Select(p => new SearchHit(p.FullName, string.Join(", ", p.Links.Where(l => l.Customer is not null).Select(l => l.Customer!.Name)) is { Length: > 0 } companies
             ? companies : p.Email, "/crm/Persons/Details?id=" + p.Id, "user"))];

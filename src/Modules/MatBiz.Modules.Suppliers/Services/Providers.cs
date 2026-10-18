@@ -30,7 +30,7 @@ public sealed class SupplierSearch(SuppliersDbContext db) : ISearchProvider
     {
         var pattern = SqlLike.Contains(text);
         return await db.Supplier.AsNoTracking()
-            .Where(s => EF.Functions.ILike(s.Name, pattern, "\\") || EF.Functions.ILike(s.Number, pattern, "\\")
+            .Where(s => EF.Functions.ILike(s.Name, pattern, "\\") || EF.Functions.ILike(s.Number, pattern, "\\") || (s.CustomText != null && EF.Functions.ILike(s.CustomText, pattern, "\\"))
                 || (s.Email != null && EF.Functions.ILike(s.Email, pattern, "\\")) || (s.City != null && EF.Functions.ILike(s.City, pattern, "\\"))
                 || (s.CustomerAccount != null && EF.Functions.ILike(s.CustomerAccount, pattern, "\\")))
             .OrderBy(s => s.Name)

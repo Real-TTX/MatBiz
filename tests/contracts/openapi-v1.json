@@ -7061,7 +7061,8 @@
           "updateDate": {
             "type": "string",
             "format": "date-time"
-          }
+          },
+          "customFields": {}
         }
       },
       "DocumentInput": {

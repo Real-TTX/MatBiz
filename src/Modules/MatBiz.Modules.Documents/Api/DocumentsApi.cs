@@ -23,10 +23,12 @@ public sealed record DocumentDto(
     string ContentType,
     long Size,
     DateTime CreateDate,
-    DateTime UpdateDate)
+    DateTime UpdateDate,
+    System.Text.Json.JsonElement? CustomFields = null)
 {
     public static DocumentDto Of(Document d) => new(d.Id, d.Title, d.Kind, d.Description, d.Tags, d.CurrentVersion, d.FileName, d.ContentType, d.Size,
-        DateTime.SpecifyKind(d.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(d.UpdateDate, DateTimeKind.Utc));
+        DateTime.SpecifyKind(d.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(d.UpdateDate, DateTimeKind.Utc),
+        MatBiz.Sdk.Contracts.CustomFieldPost.Element(d.CustomValues));
 }
 
 public sealed record DocumentPage(IReadOnlyList<DocumentDto> Items, int Page, int PageSize, int Total);

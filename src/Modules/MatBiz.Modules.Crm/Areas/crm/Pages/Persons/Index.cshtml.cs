@@ -33,7 +33,7 @@ public sealed class IndexModel(PersonService persons, IPlatformContext platform)
             {
                 var like = SqlLike.Contains(text);
                 return q.Where(p => EF.Functions.ILike(p.LastName, like) || EF.Functions.ILike(p.FirstName, like) || (p.Email != null && EF.Functions.ILike(p.Email, like))
-                    || p.Links.Any(l => EF.Functions.ILike(l.Customer!.Name, like)));
+                    || p.Links.Any(l => EF.Functions.ILike(l.Customer!.Name, like)) || (p.CustomText != null && EF.Functions.ILike(p.CustomText, like)));
             },
             Filters =
             [

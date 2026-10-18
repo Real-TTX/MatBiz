@@ -120,6 +120,9 @@ public class Person : TenantEntity
 
     public string? CustomValues { get; set; }
 
+    /// <summary>The custom values as text (a column the database computes), for the search; never written.</summary>
+    public string? CustomText { get; private set; }
+
     public List<Contact> Links { get; set; } = [];
 
     public string FullName => string.Join(' ', new[] { Title, FirstName, LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
@@ -276,6 +279,7 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
             e.Property(x => x.Phone).HasMaxLength(60);
             e.Property(x => x.Mobile).HasMaxLength(60);
             e.Property(x => x.CustomValues).HasColumnType("jsonb");
+            e.Property(x => x.CustomText).HasComputedColumnSql("\"CustomValues\"::text", stored: true);
         });
         b.Entity<SupplierRole>(e =>
         {

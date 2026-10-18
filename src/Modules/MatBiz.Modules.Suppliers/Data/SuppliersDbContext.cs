@@ -54,6 +54,9 @@ public class Supplier : TenantEntity
 
     public string? CustomValues { get; set; }
 
+    /// <summary>The custom values as text (a column the database computes), for the search; never written.</summary>
+    public string? CustomText { get; private set; }
+
     /// <summary>The same company in the CRM (no foreign key: another module owns it) and its name when it was linked.</summary>
     public long? CompanyId { get; set; }
 
@@ -140,6 +143,7 @@ public class SuppliersDbContext(DbContextOptions<SuppliersDbContext> options, Mo
         b.Entity<Supplier>(e =>
         {
             e.Property(x => x.CustomValues).HasColumnType("jsonb");
+            e.Property(x => x.CustomText).HasComputedColumnSql("\"CustomValues\"::text", stored: true);
             e.Property(x => x.CompanyName).HasMaxLength(200);
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.Name });

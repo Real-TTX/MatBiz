@@ -81,7 +81,7 @@ public sealed class IndexModel(SupplierService suppliers, IPlatformContext platf
         Search = (q, text) =>
         {
             var like = SqlLike.Contains(text);
-            return q.Where(s => EF.Functions.ILike(s.Name, like) || EF.Functions.ILike(s.Number, like)
+            return q.Where(s => EF.Functions.ILike(s.Name, like) || EF.Functions.ILike(s.Number, like) || (s.CustomText != null && EF.Functions.ILike(s.CustomText, like))
                 || (s.Email != null && EF.Functions.ILike(s.Email, like)) || (s.City != null && EF.Functions.ILike(s.City, like)));
         },
         Filters =
