@@ -71,6 +71,9 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   „Einkaufskonditionen“; die Artikel kennt das Modul nur aus den Events von `products` (eigenes Lesemodell, kein Zugriff auf fremde Schemas)
 - Liste, CSV-Export, globale Suche, Kachel (gesperrte Lieferanten), Freigabelink ohne Preise und Bemerkungen, REST-API mit `…/products/{id}/sources`, 4 Ereignisse
 
+- **Vertieft (Phase 4b)**: **eigene Felder** für Lieferanten; **Firma im CRM**: ein Lieferant, der auch Kunde ist, wird mit der Firma verknüpft –
+  die Kundenseite zeigt „auch Lieferant L-00001“ (aus den Lieferanten-Ereignissen). Die Stammdaten führen beide Module noch getrennt
+
 ## Dokumente (Phase 2)
 - Hochladen per Ziehen oder Auswählen, Titel/Art/Schlagwörter/Beschreibung; jede neue Datei wird eine **Version** (mit SHA-256, Kommentar, wer und wann),
   dieselbe Datei zweimal hintereinander wird erkannt

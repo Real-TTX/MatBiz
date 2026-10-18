@@ -52,6 +52,13 @@ public class Supplier : TenantEntity
 
     public string? Remarks { get; set; }
 
+    public string? CustomValues { get; set; }
+
+    /// <summary>The same company in the CRM (no foreign key: another module owns it) and its name when it was linked.</summary>
+    public long? CompanyId { get; set; }
+
+    public string? CompanyName { get; set; }
+
     public List<SupplierPrice> Prices { get; set; } = [];
 }
 
@@ -132,6 +139,8 @@ public class SuppliersDbContext(DbContextOptions<SuppliersDbContext> options, Mo
     {
         b.Entity<Supplier>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
+            e.Property(x => x.CompanyName).HasMaxLength(200);
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.Name });
             e.Property(x => x.Number).HasMaxLength(40);

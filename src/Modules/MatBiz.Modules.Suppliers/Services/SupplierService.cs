@@ -42,6 +42,17 @@ public sealed record SupplierInput
     public IReadOnlyList<string>? Tags { get; init; }
 
     public string? Remarks { get; init; }
+
+    /// <summary>The same company in the CRM (its id) and its name; a supplier that is also a customer is one company.</summary>
+    public long? CompanyId { get; init; }
+
+    public string? CompanyName { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 /// <summary>A purchase price of a supplier for one article.</summary>
@@ -62,7 +73,8 @@ public sealed record PriceInput
 
 /// <summary>The payload of the supplier events (version 1). Adding a field is compatible; renaming or removing one needs version 2.</summary>
 public sealed record SupplierEventPayload(long Id, string Number, string Name, string Status, string? Email, string? City, string? Country, int PaymentTermDays,
-    string? Street = null, string? PostalCode = null, string? CustomerAccount = null, string? ContactName = null);
+    string? Street = null, string? PostalCode = null, string? CustomerAccount = null, string? ContactName = null, long? CompanyId = null,
+    System.Text.Json.JsonElement? CustomFields = null);
 
 /// <summary>The payload of <c>suppliers.price.changed</c> (version 1); <c>Price</c> is null when the price was removed.</summary>
 public sealed record PriceEventPayload(long SupplierId, string SupplierNumber, long ProductId, string? ProductNumber, decimal? Price, decimal MinQuantity, bool IsPreferred,
@@ -84,7 +96,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of suppliers, for the pages and the REST API alike: checks, numbering, purchase prices per article (one preferred supplier per
 /// article), the events. Everything happens in the active tenant.
 /// </summary>
-public sealed partial class SupplierService(SuppliersDbContext db, ISettings settings)
+public sealed partial class SupplierService(SuppliersDbContext db, ISettings settings, ICustomFields customFields)
 {
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();
@@ -174,7 +186,13 @@ public sealed partial class SupplierService(SuppliersDbContext db, ISettings set
             return ChangeResult<Supplier>.Fail(errors);
         }
 
-        var supplier = new Supplier { Number = await NextNumberAsync(ct) };
+        var custom = await customFields.ValidateAsync(SuppliersModule.Records.Supplier, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), null, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Supplier>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        var supplier = new Supplier { Number = await NextNumberAsync(ct), CustomValues = custom.Json };
         Apply(supplier, input);
         supplier.Country ??= DefaultCountry;
 
@@ -202,6 +220,13 @@ public sealed partial class SupplierService(SuppliersDbContext db, ISettings set
             return ChangeResult<Supplier>.Fail(errors);
         }
 
+        var custom = await customFields.ValidateAsync(SuppliersModule.Records.Supplier, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), supplier.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Supplier>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        supplier.CustomValues = custom.Json;
         Apply(supplier, input);
         db.Publish(SuppliersModule.Events.SupplierUpdated, 1, Payload(supplier));
         await db.SaveChangesAsync(ct);
@@ -342,7 +367,8 @@ public sealed partial class SupplierService(SuppliersDbContext db, ISettings set
     }
 
     public static SupplierEventPayload Payload(Supplier s)
-        => new(s.Id, s.Number, s.Name, s.Status.ToString(), s.Email, s.City, s.Country, s.PaymentTermDays, s.Street, s.PostalCode, s.CustomerAccount, s.ContactName);
+        => new(s.Id, s.Number, s.Name, s.Status.ToString(), s.Email, s.City, s.Country, s.PaymentTermDays, s.Street, s.PostalCode, s.CustomerAccount, s.ContactName, s.CompanyId,
+            CustomFieldPost.Element(s.CustomValues));
 
     private void Apply(Supplier supplier, SupplierInput input)
     {
@@ -364,6 +390,8 @@ public sealed partial class SupplierService(SuppliersDbContext db, ISettings set
         supplier.BlockReason = input.Status == SupplierStatus.Blocked ? Normalize.Text(input.BlockReason) : null;
         supplier.Tags = [.. (input.Tags ?? []).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
         supplier.Remarks = Normalize.Text(input.Remarks);
+        supplier.CompanyId = input.CompanyId;
+        supplier.CompanyName = input.CompanyId is null ? null : string.IsNullOrWhiteSpace(input.CompanyName) ? supplier.CompanyName : input.CompanyName.Trim() is { Length: > 200 } n ? n[..200] : input.CompanyName.Trim();
     }
 
     /// <summary>The next supplier number of the tenant: prefix and running number, taken with one atomic statement.</summary>

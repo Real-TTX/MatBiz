@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 /// <summary>One customer: overview, contact persons and history in tabs; editing, sharing and new entries from here.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
 public sealed class DetailsModel(CustomerService customers, PersonService persons, IPlatformContext platform, IUserDirectory users, TimeProvider clock,
-    ICustomFields customFields, ILookups lookups) : PageModelBase
+    ICustomFields customFields, ILookups lookups, IRecordLinks links, CrmDbContext db) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -34,6 +34,11 @@ public sealed class DetailsModel(CustomerService customers, PersonService person
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
     public List<Customer> Children { get; private set; } = [];
+
+    /// <summary>The suppliers that are this company (from the events of the supplier module).</summary>
+    public List<SupplierRole> SupplierRoles { get; private set; } = [];
+
+    public string? SupplierHref(long id) => links.Href("suppliers.supplier", id);
 
     public string? IndustryLabel { get; private set; }
 
@@ -159,6 +164,7 @@ public sealed class DetailsModel(CustomerService customers, PersonService person
         CustomValues = await customFields.DisplayAsync(CrmModule.Records.Customer, customer.CustomValues, HttpContext.RequestAborted);
         Notes = await customers.NotesAsync(Id, HttpContext.RequestAborted);
         Children = await customers.ChildrenAsync(Id, HttpContext.RequestAborted);
+        SupplierRoles = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(db.SupplierRole.Where(r => r.CustomerId == Id), HttpContext.RequestAborted);
         IndustryLabel = await lookups.LabelAsync(CrmModule.Lists.Industry, customer.Industry, HttpContext.RequestAborted);
         GroupLabel = await lookups.LabelAsync(CrmModule.Lists.Group, customer.Group, HttpContext.RequestAborted);
         var ids = Notes.Where(n => n.CreateUserId is not null).Select(n => n.CreateUserId!.Value).ToList();

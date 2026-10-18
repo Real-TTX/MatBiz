@@ -21,7 +21,13 @@
 <div class="mat-page__head">
     <div class="mat-page__title">
         <h1>@c.Name</h1>
-        <p class="mat-page__sub">@c.Number · @Labels.Of(c.Kind) · @Ui.Pill(Labels.Of(c.Status), Labels.Tone(c.Status))</p>
+        <p class="mat-page__sub">@c.Number · @Labels.Of(c.Kind) · @Ui.Pill(Labels.Of(c.Status), Labels.Tone(c.Status))
+            @foreach (var role in Model.SupplierRoles)
+            {
+                <span> · </span>
+                if (Model.SupplierHref(role.SupplierId) is { } supplierHref) { <a href="@supplierHref" id="supplier-role">@Ui.Pill("auch Lieferant " + role.Number, "info")</a> } else { @Ui.Pill("auch Lieferant " + role.Number, "info") }
+            }
+        </p>
     </div>
 </div>
 

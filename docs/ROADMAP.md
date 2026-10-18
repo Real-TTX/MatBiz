@@ -81,7 +81,7 @@ das alle Module nutzen, dann CRM und Artikel, danach die übrigen nach demselben
 | V3 | Verweise auf Datensätze | ✅ | Feldtyp, der auf Kunde/Person/Artikel/Lieferant/Benutzer/Projekt zeigt: Suche über die globale Suche, Link über die Datensatzseiten, Name zum Zeitpunkt der Auswahl gemerkt |
 | V4 | CRM vertieft | ✅ | Firmen und Personen als eigene Datensätze; Person ↔ Firma mehrfach mit Rolle/Funktion und Hauptkontakt; Mutter-/Tochterfirmen; **mehrere Adressen** (Rechnung, Lieferung, sonstige, Standard je Art); Anrede, Titel, Branche, Kundengruppe aus Wertelisten; eigene Felder; Übernahme der vorhandenen Kunden und Ansprechpartner, API v1 nur erweitert |
 | V5 | Artikel vertieft | 🟡 | **Bilder** (Hauptbild, Galerie) für Artikel und Kategorien, formatierte Beschreibung (Kurz-/Langtext), **Kategoriebaum**, **Varianten** (Merkmale wie Größe/Farbe, je Variante Nummer, EAN, Preis, Bestand), Hersteller/Marke, Maße, Verpackungseinheiten, Zolltarifnummer, Zubehör/Alternativen/Sets, Anhänge (Datenblätter) über Dokumente, Staffel- und Kundenpreise, Preislisten |
-| V6 | Kunde/Lieferant als Rolle | ⬜ | Lieferanten verweisen auf eine Firma des CRM statt eigene Stammdaten zu führen (Übergang ohne Bruch) |
+| V6 | Kunde/Lieferant als Rolle | 🟡 | Lieferanten verweisen auf eine Firma des CRM statt eigene Stammdaten zu führen (Übergang ohne Bruch) |
 | V7 | Übrige Module vertieft | ⬜ | Vertrieb, Einkauf, Lager, Rechnungen, Buchhaltung, Projekte, Personal, Service, Produktion nach demselben Muster (eigene Felder, Wertelisten, fehlende Fachfunktionen) |
 
 ### Phase 5 – Erweiterungen & Ökosystem

@@ -3011,6 +3011,16 @@
         "name": "contactName",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "companyId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
       }
     ]
   },
@@ -3079,6 +3089,16 @@
         "name": "contactName",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "companyId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
       }
     ]
   },
@@ -3146,6 +3166,16 @@
       {
         "name": "contactName",
         "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "companyId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
         "nullable": true
       }
     ]

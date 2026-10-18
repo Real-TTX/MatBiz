@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Suppliers.Pages;
 
 /// <summary>A supplier: contact, terms, and (with the right "Einkaufskonditionen") the purchase prices per article.</summary>
 [RequirePermission(SuppliersModule.Permissions.Read)]
-public sealed class DetailsModel(SupplierService suppliers, IPlatformContext platform) : PageModelBase
+public sealed class DetailsModel(SupplierService suppliers, IPlatformContext platform, ICustomFields customFields, IRecordLinks links) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -18,6 +18,10 @@ public sealed class DetailsModel(SupplierService suppliers, IPlatformContext pla
     public string? Tab { get; set; }
 
     public Supplier Supplier { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
+
+    public string? CompanyHref { get; private set; }
 
     public List<(SupplierPrice Price, ProductRef? Product)> Prices { get; private set; } = [];
 
@@ -37,6 +41,8 @@ public sealed class DetailsModel(SupplierService suppliers, IPlatformContext pla
         }
 
         Supplier = supplier;
+        CustomValues = await customFields.DisplayAsync(SuppliersModule.Records.Supplier, supplier.CustomValues, HttpContext.RequestAborted);
+        CompanyHref = links.Href("crm.customer", supplier.CompanyId);
         if (SeesPrices)
         {
             Prices = await suppliers.PricesAsync(Id, HttpContext.RequestAborted);

@@ -122,6 +122,23 @@ public class Person : TenantEntity
     public string FullName => string.Join(' ', new[] { Title, FirstName, LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
 }
 
+/// <summary>A supplier that is the same company as a customer (a read model from the events of "suppliers").</summary>
+public class SupplierRole : AuditedEntity, ITenantOwned, INotAudited
+{
+    public long TenantId { get; set; }
+
+    public long SupplierId { get; set; }
+
+    /// <summary>The company in the CRM; null when the supplier names none (or was deleted).</summary>
+    public long? CustomerId { get; set; }
+
+    public string Number { get; set; } = "";
+
+    public string Name { get; set; } = "";
+
+    public DateTime EventDate { get; set; }
+}
+
 /// <summary>A further address of a customer (billing, shipping, other); the address on the customer itself is the main one.</summary>
 public class CustomerAddress : TenantEntity
 {
@@ -218,6 +235,8 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
 
     public DbSet<CustomerAddress> CustomerAddress => Set<CustomerAddress>();
 
+    public DbSet<SupplierRole> SupplierRole => Set<SupplierRole>();
+
     public DbSet<CustomerNote> CustomerNote => Set<CustomerNote>();
 
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
@@ -253,6 +272,11 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
             e.Property(x => x.Phone).HasMaxLength(60);
             e.Property(x => x.Mobile).HasMaxLength(60);
             e.Property(x => x.CustomValues).HasColumnType("jsonb");
+        });
+        b.Entity<SupplierRole>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.SupplierId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.CustomerId });
         });
         b.Entity<CustomerAddress>(e =>
         {

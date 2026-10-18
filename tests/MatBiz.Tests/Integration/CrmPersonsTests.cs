@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MatBiz.Modules.Crm;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Integration;
 
@@ -57,5 +58,28 @@ public sealed class CrmPersonsTests(AppFixture app)
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/v1/crm/customers/{logistics}/addresses", new { kind = "Billing", city = "" })).StatusCode);
         var addresses = await client.GetFromJsonAsync<JsonElement>($"/api/v1/crm/customers/{logistics}/addresses", Json);
         Assert.Equal("Lager Nord", Assert.Single(addresses.EnumerateArray(), a => a.GetProperty("isDefault").GetBoolean()).GetProperty("name").GetString());
+    }
+
+    [DatabaseFact]
+    public async Task A_supplier_can_be_the_same_company_as_a_customer()
+    {
+        var tenant = await app.CreateTenantAsync("Rollen A");
+        var client = app.ApiClient(await app.CreateKeyAsync(tenant, CrmModule.Permissions.Read, CrmModule.Permissions.Write,
+            MatBiz.Modules.Suppliers.SuppliersModule.Permissions.Read, MatBiz.Modules.Suppliers.SuppliersModule.Permissions.Write));
+        var company = (await ReadAsync(await client.PostAsJsonAsync("/api/v1/crm/customers", new { name = "Hansen Fördertechnik" }))).GetProperty("id").GetInt64();
+        var supplier = await ReadAsync(await client.PostAsJsonAsync("/api/v1/suppliers/suppliers", new { name = "Hansen Fördertechnik", companyId = company, companyName = "Hansen Fördertechnik" }));
+        Assert.Equal(company, supplier.GetProperty("companyId").GetInt64());
+
+        var dispatcher = app.Services.GetRequiredService<MatBiz.Web.Platform.EventDispatcher>();
+        while (await dispatcher.DispatchOnceAsync(CancellationToken.None) > 0)
+        {
+        }
+
+        var roles = await app.AsAdminInAsync(tenant, async sp =>
+        {
+            var db = sp.GetRequiredService<MatBiz.Modules.Crm.Data.CrmDbContext>();
+            return await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(db.SupplierRole.Where(r => r.CustomerId == company));
+        });
+        Assert.Equal(supplier.GetProperty("number").GetString(), Assert.Single(roles).Number);
     }
 }

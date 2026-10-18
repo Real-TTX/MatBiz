@@ -136,6 +136,13 @@ namespace MatBiz.Modules.Suppliers.Data.Migrations
                     b.Property<string>("City")
                         .HasColumnType("text");
 
+                    b.Property<long?>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CompanyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("ContactName")
                         .HasColumnType("text");
 
@@ -148,6 +155,9 @@ namespace MatBiz.Modules.Suppliers.Data.Migrations
 
                     b.Property<long?>("CreateUserId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("CustomerAccount")
                         .HasColumnType("text");

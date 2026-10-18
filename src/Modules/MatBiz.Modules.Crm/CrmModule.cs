@@ -135,6 +135,11 @@ public sealed class CrmModule : MatBizModule
             .Search<CustomerSearch>()
             .Search<PersonSearch>()
             .Share<CustomerShare>();
+
+        foreach (var type in SupplierRoles.Events)
+        {
+            module.On<SupplierRoles>(type);
+        }
     }
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)

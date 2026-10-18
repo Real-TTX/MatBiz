@@ -36,6 +36,11 @@ public sealed class SuppliersModule : MatBizModule
         public const string Prices = "suppliers.prices";
     }
 
+    public static class Records
+    {
+        public const string Supplier = "suppliers.supplier";
+    }
+
     public static class Events
     {
         public const string SupplierCreated = "suppliers.supplier.created";
@@ -90,6 +95,7 @@ public sealed class SuppliersModule : MatBizModule
                 new MenuEntry("Lieferanten", "/suppliers", "building", Permissions.Read))
 
             .RecordPage("suppliers.supplier", "Lieferant", "building", "/suppliers/Details?id={id}")
+            .CustomFields(Records.Supplier, "Lieferant")
             .Database<SuppliersDbContext>(SuppliersDbContext.SchemaName)
             .DashboardTile<SupplierTile>()
             .Search<SupplierSearch>()

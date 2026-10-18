@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Suppliers.Pages;
 
 /// <summary>Creates and changes a supplier. The block reason appears only when the status is "Gesperrt".</summary>
 [RequirePermission(SuppliersModule.Permissions.Write)]
-public sealed class EditModel(SupplierService suppliers, IPlatformContext platform) : PageModelBase
+public sealed class EditModel(SupplierService suppliers, IPlatformContext platform, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -63,6 +63,10 @@ public sealed class EditModel(SupplierService suppliers, IPlatformContext platfo
         [Display(Name = "Bemerkungen")]
         public string? Remarks { get; set; }
 
+        public long? CompanyId { get; set; }
+
+        public string? CompanyName { get; set; }
+
         public SupplierInput ToInput() => new()
         {
             Status = Status,
@@ -81,6 +85,8 @@ public sealed class EditModel(SupplierService suppliers, IPlatformContext platfo
             BlockReason = BlockReason,
             Tags = (Tags ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Remarks = Remarks,
+            CompanyId = CompanyId,
+            CompanyName = CompanyName,
         };
     }
 
@@ -112,6 +118,7 @@ public sealed class EditModel(SupplierService suppliers, IPlatformContext platfo
                 Status = s.Status, Name = s.Name, ContactName = s.ContactName, Email = s.Email, Phone = s.Phone, Website = s.Website, Street = s.Street,
                 PostalCode = s.PostalCode, City = s.City, Country = s.Country, VatId = s.VatId, CustomerAccount = s.CustomerAccount,
                 PaymentTermDays = s.PaymentTermDays, BlockReason = s.BlockReason, Tags = string.Join(", ", s.Tags), Remarks = s.Remarks,
+                CompanyId = s.CompanyId, CompanyName = s.CompanyName,
             };
         }
         else
@@ -121,23 +128,31 @@ public sealed class EditModel(SupplierService suppliers, IPlatformContext platfo
         }
 
         Prepare();
+        CustomForm = await customFields.FormAsync(SuppliersModule.Records.Supplier, Supplier?.CustomValues, null, null, HttpContext.RequestAborted);
         return Page();
     }
 
+    public CustomFieldForm CustomForm { get; private set; } = new(SuppliersModule.Records.Supplier, []);
+
     public async Task<IActionResult> OnPostAsync()
     {
+        var posted = CustomFieldPost.Read(Request.Form);
+        var input = Input.ToInput() with { CustomPost = posted };
         var result = Id is { } id
-            ? await suppliers.UpdateAsync(id, Input.ToInput(), HttpContext.RequestAborted)
-            : await suppliers.CreateAsync(Input.ToInput(), HttpContext.RequestAborted);
+            ? await suppliers.UpdateAsync(id, input, HttpContext.RequestAborted)
+            : await suppliers.CreateAsync(input, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError(field.Length == 0 ? string.Empty : "Input." + field, message);
+                ModelState.AddModelError(field.Length == 0 ? string.Empty : field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             Supplier = Id is null ? null : await suppliers.FindAsync(Id.Value);
             Prepare();
+            CustomForm = await customFields.FormAsync(SuppliersModule.Records.Supplier, Supplier?.CustomValues, posted,
+                result.Errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal)).ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value),
+                HttpContext.RequestAborted);
             return Page();
         }
 

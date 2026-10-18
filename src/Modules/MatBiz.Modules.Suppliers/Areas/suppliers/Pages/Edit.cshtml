@@ -40,8 +40,18 @@
         </div>
     </mb-card>
 
+    <partial name="_CustomFields" model="Model.CustomForm" />
+
     <mb-card title="Weiteres" icon="tag">
         <div class="mat-form__grid">
+            <div class="mat-field mat-field--full">
+                <label class="mat-label" for="company">Firma im CRM</label>
+                <input class="mat-input" type="search" id="company" name="Input.CompanyName" value="@Model.Input.CompanyName" autocomplete="off" list="company-list"
+                       data-mb-record-picker="crm.customer" data-mb-record-target="company-id" placeholder="Firma suchen …" />
+                <input type="hidden" id="company-id" name="Input.CompanyId" value="@Model.Input.CompanyId" />
+                <datalist id="company-list"></datalist>
+                <span class="mat-hint">Ist der Lieferant auch Kunde, verknüpft das beide zu einer Firma.</span>
+            </div>
             <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt, z. B. Elektro, Rahmenvertrag." full="true" />
             <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="4" full="true" hint="Intern; erscheint nie in einer Freigabe." />
         </div>

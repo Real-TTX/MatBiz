@@ -31,11 +31,15 @@ public sealed record SupplierDto(
     IReadOnlyList<string> Tags,
     string? Remarks,
     DateTime CreateDate,
-    DateTime UpdateDate)
+    DateTime UpdateDate,
+    long? CompanyId = null,
+    string? CompanyName = null,
+    System.Text.Json.JsonElement? CustomFields = null)
 {
     public static SupplierDto Of(Supplier s) => new(s.Id, s.Number, s.Status, s.Name, s.ContactName, s.Email, s.Phone, s.Website, s.Street, s.PostalCode, s.City,
         s.Country, s.VatId, s.CustomerAccount, s.PaymentTermDays, s.BlockReason, s.Tags, s.Remarks,
-        DateTime.SpecifyKind(s.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(s.UpdateDate, DateTimeKind.Utc));
+        DateTime.SpecifyKind(s.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(s.UpdateDate, DateTimeKind.Utc), s.CompanyId, s.CompanyName,
+        MatBiz.Sdk.Contracts.CustomFieldPost.Element(s.CustomValues));
 }
 
 public sealed record SupplierPage(IReadOnlyList<SupplierDto> Items, int Page, int PageSize, int Total);

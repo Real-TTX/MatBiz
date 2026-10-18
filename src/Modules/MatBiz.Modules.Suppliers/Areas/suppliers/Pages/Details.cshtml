@@ -51,6 +51,7 @@
                     <dl class="mat-kv">
                         <dt>Lieferantennummer</dt><dd class="mat-mono">@s.Number</dd>
                         <dt>Zahlungsziel</dt><dd>@(s.PaymentTermDays == 0 ? "sofort" : $"{s.PaymentTermDays} Tage")</dd>
+                        @if (s.CompanyId is not null) { <dt>Firma im CRM</dt><dd id="crm-company">@if (Model.CompanyHref is { } href) { <a href="@href">@s.CompanyName</a> } else { @s.CompanyName }</dd> }
                         <dt>Unsere Kundennummer</dt><dd class="mat-mono">@Ui.TextOrNone(s.CustomerAccount)</dd>
                         <dt>USt-IdNr.</dt><dd>@Ui.TextOrNone(s.VatId)</dd>
                         <dt>Schlagwörter</dt><dd>@if (s.Tags.Count == 0) { @Ui.None } else { foreach (var t in s.Tags) { <span class="mat-tag">@t</span> } }</dd>
@@ -60,6 +61,7 @@
                 </mb-card>
             </div>
         </div>
+        <partial name="_CustomValues" model="Model.CustomValues" />
         @if (!string.IsNullOrWhiteSpace(s.Remarks))
         {
             <mb-card title="Bemerkungen" icon="note">
