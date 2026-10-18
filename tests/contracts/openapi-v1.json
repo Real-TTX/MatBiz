@@ -101,6 +101,139 @@
         }
       }
     },
+    "/api/v1/platform/lookups": {
+      "get": {
+        "tags": [
+          "Plattform"
+        ],
+        "summary": "Die Wertelisten der Module (Branche, Kundengruppe \u2026).",
+        "operationId": "platform.lookups.list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupListResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/lookups/{key}": {
+      "get": {
+        "tags": [
+          "Plattform"
+        ],
+        "summary": "Die Werte einer Liste im Mandanten: Schl\u00FCssel (wird gespeichert), Bezeichnung, aktiv.",
+        "operationId": "platform.lookups.values",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupValue"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/fields/{type}": {
+      "get": {
+        "tags": [
+          "Plattform"
+        ],
+        "summary": "Die eigenen Felder einer Datensatzart (crm.customer \u2026) im Mandanten.",
+        "operationId": "platform.fields.list",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomFieldDefinition"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/records": {
+      "get": {
+        "tags": [
+          "Plattform"
+        ],
+        "summary": "Datens\u00E4tze einer Art suchen (f\u00FCr Verweis-Felder): type=crm.customer, q=Suchtext.",
+        "operationId": "platform.records.search",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/accounting/accounts": {
       "get": {
         "tags": [
@@ -5458,7 +5591,8 @@
           "updateDate": {
             "type": "string",
             "format": "date-time"
-          }
+          },
+          "customFields": {}
         }
       },
       "CustomerFigures": {
@@ -5591,6 +5725,16 @@
               "null",
               "string"
             ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
           }
         }
       },
@@ -5646,6 +5790,82 @@
           "Lead",
           "Active",
           "Inactive"
+        ]
+      },
+      "CustomFieldDefinition": {
+        "required": [
+          "key",
+          "label",
+          "type",
+          "section",
+          "sortOrder",
+          "required",
+          "lookupKey",
+          "referenceType",
+          "hint"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CustomFieldType"
+          },
+          "section": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "lookupKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "referenceType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "CustomFieldType": {
+        "enum": [
+          "Text",
+          "LongText",
+          "Number",
+          "Date",
+          "Bool",
+          "Select",
+          "MultiSelect",
+          "Reference"
         ]
       },
       "DocumentDto": {
@@ -6996,6 +7216,7 @@
           "Material"
         ]
       },
+      "JsonElement": {},
       "LineInput": {
         "type": "object",
         "properties": {
@@ -7055,6 +7276,59 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "LookupListResponse": {
+        "required": [
+          "key",
+          "label",
+          "moduleId"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "moduleId": {
+            "type": "string"
+          }
+        }
+      },
+      "LookupValue": {
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -8807,6 +9081,33 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "RecordResponse": {
+        "required": [
+          "id",
+          "label",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "label": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

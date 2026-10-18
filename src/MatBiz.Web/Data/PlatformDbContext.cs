@@ -48,6 +48,10 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, Modu
 
     public DbSet<BackupRun> BackupRun => Set<BackupRun>();
 
+    public DbSet<LookupEntry> LookupEntry => Set<LookupEntry>();
+
+    public DbSet<CustomField> CustomField => Set<CustomField>();
+
     protected override void OnModuleModelCreating(ModelBuilder b)
     {
         b.Entity<User>(e =>
@@ -114,6 +118,25 @@ public class PlatformDbContext(DbContextOptions<PlatformDbContext> options, Modu
             e.Property(x => x.Manifest).HasColumnType("jsonb");
         });
         b.Entity<BackupPlan>().HasOne(x => x.Target).WithMany().HasForeignKey(x => x.TargetId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<LookupEntry>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ListKey, x.Key }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            e.Property(x => x.ListKey).HasMaxLength(100);
+            e.Property(x => x.Key).HasMaxLength(60);
+            e.Property(x => x.Label).HasMaxLength(200);
+            e.Property(x => x.Color).HasMaxLength(20);
+        });
+        b.Entity<CustomField>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.RecordType, x.Key }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            e.Property(x => x.RecordType).HasMaxLength(100);
+            e.Property(x => x.Key).HasMaxLength(60);
+            e.Property(x => x.Label).HasMaxLength(200);
+            e.Property(x => x.Section).HasMaxLength(100);
+            e.Property(x => x.LookupKey).HasMaxLength(100);
+            e.Property(x => x.ReferenceType).HasMaxLength(100);
+            e.Property(x => x.Hint).HasMaxLength(300);
+        });
         b.Entity<BackupRun>().HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.SetNull);
     }
 }

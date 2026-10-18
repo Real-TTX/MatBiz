@@ -43,6 +43,8 @@
         </div>
     </mb-card>
 
+    <partial name="_CustomFields" model="Model.CustomForm" />
+
     @if (Model.Customer is not null)
     {
         <mb-buttons back-href="@($"/crm/Customers/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/crm/Customers/Edit?id={Model.Id}&handler=Delete" : null)"

@@ -89,6 +89,18 @@ public sealed class ModuleRegistry
     public RecordPageDefinition? RecordPage(string? type)
         => type is null ? null : _modules.SelectMany(m => m.Description.RecordPages).FirstOrDefault(p => p.Type == type);
 
+    /// <summary>A value list a module declared (<c>crm.industry</c>).</summary>
+    public LookupDefinition? Lookup(string? key)
+        => key is null ? null : _modules.SelectMany(m => m.Description.Lookups).FirstOrDefault(l => l.Key == key);
+
+    public IEnumerable<LookupDefinition> Lookups => _modules.SelectMany(m => m.Description.Lookups);
+
+    /// <summary>A kind of record that carries custom fields (<c>crm.customer</c>).</summary>
+    public FieldTargetDefinition? FieldTarget(string? type)
+        => type is null ? null : _modules.SelectMany(m => m.Description.FieldTargets).FirstOrDefault(t => t.Type == type);
+
+    public IEnumerable<FieldTargetDefinition> FieldTargets => _modules.SelectMany(m => m.Description.FieldTargets);
+
     /// <summary>Every database of every module, the platform's first.</summary>
     public IEnumerable<DatabaseDefinition> Databases => _modules.SelectMany(m => m.Description.Databases);
 
@@ -375,6 +387,13 @@ public sealed class ModuleRegistry
         if (duplicatePage is not null)
         {
             throw new InvalidOperationException($"Die Datensatzart {duplicatePage} ist doppelt deklariert.");
+        }
+
+        var lists = module.Description.Lookups.Select(l => l.Key).ToList();
+        var duplicateList = lists.GroupBy(k => k).FirstOrDefault(g => g.Count() > 1)?.Key ?? lists.FirstOrDefault(k => Lookup(k) is not null);
+        if (duplicateList is not null)
+        {
+            throw new InvalidOperationException($"Die Werteliste {duplicateList} ist doppelt deklariert.");
         }
 
         foreach (var permission in module.Description.Permissions)

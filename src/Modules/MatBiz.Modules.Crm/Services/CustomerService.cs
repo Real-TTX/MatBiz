@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using MatBiz.Modules.Crm.Data;
 using MatBiz.Sdk.Contracts;
@@ -39,6 +41,13 @@ public sealed record CustomerInput
     public IReadOnlyList<string>? Tags { get; init; }
 
     public string? Remarks { get; init; }
+
+    /// <summary>The custom fields (<c>{"industry": "it"}</c>); left out, they stay as they are.</summary>
+    public JsonElement? CustomFields { get; init; }
+
+    /// <summary>The custom fields of a posted form (<see cref="CustomFieldPost.Read(Microsoft.AspNetCore.Http.IFormCollection)"/>); wins over <see cref="CustomFields"/>.</summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 public sealed record ContactInput
@@ -60,7 +69,7 @@ public sealed record NoteInput(NoteKind Kind, string Text, DateTime? OccurredUtc
 
 /// <summary>The payload of the customer events (version 1). Adding a field is compatible; renaming or removing one needs version 2.</summary>
 public sealed record CustomerEventPayload(long Id, string Number, string Name, string Kind, string Status, string? Email, string? City, string? Country,
-    string? Street = null, string? PostalCode = null, string? VatId = null);
+    string? Street = null, string? PostalCode = null, string? VatId = null, JsonElement? CustomFields = null);
 
 public sealed record NoteEventPayload(long CustomerId, long NoteId, string Kind, string Text);
 
@@ -80,7 +89,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of customers, used by the pages and the REST API alike: checks, numbering, the events. Everything happens in the active
 /// tenant (the context of the module sees no other).
 /// </summary>
-public sealed partial class CustomerService(CrmDbContext db, ISettings settings)
+public sealed partial class CustomerService(CrmDbContext db, ISettings settings, ICustomFields customFields)
 {
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();
@@ -151,7 +160,13 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings)
             return ChangeResult<Customer>.Fail(errors);
         }
 
-        var customer = new Customer { Number = await NextNumberAsync(ct) };
+        var custom = await customFields.ValidateAsync(CrmModule.Records.Customer, CustomInput(input), null, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Customer>.Fail(CustomErrors(custom));
+        }
+
+        var customer = new Customer { Number = await NextNumberAsync(ct), CustomValues = custom.Json };
         Apply(customer, input);
         if (string.IsNullOrWhiteSpace(customer.Country))
         {
@@ -182,6 +197,13 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings)
             return ChangeResult<Customer>.Fail(errors);
         }
 
+        var custom = await customFields.ValidateAsync(CrmModule.Records.Customer, CustomInput(input), customer.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Customer>.Fail(CustomErrors(custom));
+        }
+
+        customer.CustomValues = custom.Json;
         Apply(customer, input);
         db.Publish(CrmModule.Events.CustomerUpdated, 1, Payload(customer));
         await db.SaveChangesAsync(ct);
@@ -353,7 +375,14 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings)
     }
 
     public static CustomerEventPayload Payload(Customer c)
-        => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country, c.Street, c.PostalCode, c.VatId);
+        => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country, c.Street, c.PostalCode, c.VatId, CustomFieldPost.Element(c.CustomValues));
+
+    /// <summary>The custom fields of a change: from a form, from the API, or none sent (then they stay; required ones of a new record still count).</summary>
+    private static IReadOnlyDictionary<string, string[]> CustomInput(CustomerInput input) => input.CustomPost ?? CustomFieldPost.Read(input.CustomFields);
+
+    /// <summary>The errors of custom fields under <c>cf.{key}</c>, the name the form gives them.</summary>
+    private static Dictionary<string, string> CustomErrors(CustomFieldResult result)
+        => result.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value, StringComparer.Ordinal);
 
     private void Apply(Customer customer, CustomerInput input)
     {

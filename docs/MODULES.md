@@ -21,6 +21,15 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   **Retention** (letzte N, je Tag/Woche/Monat), Verschlüsselung, Wiederherstellung mit Sicherheitskopie
 - **Mat-Plattformvertrag**: `/api`, `/api/health`, `/api/state`, `/api/configure`, `/api/actions` (MatPlatform 1.1.0) für Mattiverse und Matmon
 
+## Eigene Felder und Wertelisten (Phase 4b)
+- **Wertelisten** je Mandant (Administration › Wertelisten): die Listen der Module (z. B. Branche, Kundengruppe, Herkunft im CRM) beginnen mit
+  Startwerten; Werte umbenennen, sortieren, abschalten (nie löschen – gespeichert ist der Schlüssel), neue hinzufügen; eigene Listen für eigene Felder
+- **Eigene Felder** je Datensatzart (Administration › Eigene Felder): Text, langer Text, Zahl, Datum, Ja/Nein, Auswahl und Mehrfachauswahl aus einer
+  Werteliste, **Verweis auf einen Datensatz** (Kunde, Artikel, Lieferant, Projekt … – Suche beim Tippen, Link auf der Seite); Abschnitte, Reihenfolge,
+  Pflichtfeld, Hinweis, abschalten
+- Die Werte liegen im Datensatz des Moduls (jsonb), stehen in Formular und Detailseite, in der REST-API und in den Ereignissen (`customFields`);
+  zuerst für Kunden, die übrigen Module folgen
+
 ## Referenzmodul CRM & Kunden (Phase 2)
 - Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Ansprechpartner, Verlauf (Notizen, Anrufe, Termine, E-Mails)
 - Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,

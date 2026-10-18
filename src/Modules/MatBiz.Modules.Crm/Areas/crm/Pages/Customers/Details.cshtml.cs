@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 
 /// <summary>One customer: overview, contact persons and history in tabs; editing, sharing and new entries from here.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
-public sealed class DetailsModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, TimeProvider clock) : PageModelBase
+public sealed class DetailsModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, TimeProvider clock, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -25,6 +25,8 @@ public sealed class DetailsModel(CustomerService customers, IPlatformContext pla
     public string? NoteText { get; set; }
 
     public Customer Customer { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public List<CustomerNote> Notes { get; private set; } = [];
 
@@ -90,6 +92,7 @@ public sealed class DetailsModel(CustomerService customers, IPlatformContext pla
         }
 
         Customer = customer;
+        CustomValues = await customFields.DisplayAsync(CrmModule.Records.Customer, customer.CustomValues, HttpContext.RequestAborted);
         Notes = await customers.NotesAsync(Id, HttpContext.RequestAborted);
         var ids = Notes.Where(n => n.CreateUserId is not null).Select(n => n.CreateUserId!.Value).ToList();
         if (customer.OwnerUserId is { } owner)

@@ -223,6 +223,8 @@ public sealed class ShellFactory(
         [
             new("Module", "/Admin/Modules", "layers"),
             new("Plugins", "/Admin/Plugins", "puzzle", restartPending || failures ? NavBadge.Dot("warn", restartPending ? "Neustart nötig" : "Fehler beim Laden") : null),
+            new("Eigene Felder", "/Admin/Fields", "sliders"),
+            new("Wertelisten", "/Admin/Lookups", "list"),
         ]),
         new("Integration",
         [

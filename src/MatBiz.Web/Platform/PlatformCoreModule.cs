@@ -85,7 +85,58 @@ public sealed class PlatformCoreModule : MatBizModule
                 .ToList()))
             .WithName("platform.events")
             .WithSummary("Der Katalog der Ereignisse (für Webhooks und Integrationen).");
+
+        api.MapGet("/lookups", (ModuleRegistry registry) => TypedResults.Ok(registry.Lookups.Select(l => new LookupListResponse(l.Key, l.Label, l.ModuleId)).ToList()))
+            .WithName("platform.lookups.list")
+            .WithSummary("Die Wertelisten der Module (Branche, Kundengruppe …).");
+
+        api.MapGet("/lookups/{key}", async (string key, ILookups lookups, CancellationToken ct) => TypedResults.Ok(await lookups.ValuesAsync(key, true, ct)))
+            .WithName("platform.lookups.values")
+            .WithSummary("Die Werte einer Liste im Mandanten: Schlüssel (wird gespeichert), Bezeichnung, aktiv.");
+
+        api.MapGet("/fields/{type}", async (string type, ICustomFields fields, CancellationToken ct) => TypedResults.Ok(await fields.FieldsAsync(type, true, ct)))
+            .WithName("platform.fields.list")
+            .WithSummary("Die eigenen Felder einer Datensatzart (crm.customer …) im Mandanten.");
+
+        api.MapGet("/records", async (string type, string? q, ModuleRegistry registry, IServiceProvider services, IPlatformContext platform, CancellationToken ct) =>
+            {
+                var hits = new List<RecordResponse>();
+                if (registry.RecordPage(type) is not { } page || !registry.IsEnabled(page.ModuleId, platform.TenantId) || string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2)
+                {
+                    return TypedResults.Ok(hits);
+                }
+
+                // The search of the module that owns the kind of record; its hits point to the record page, which carries the id.
+                var prefix = page.HrefTemplate[..page.HrefTemplate.IndexOf("{id}", StringComparison.Ordinal)];
+                var module = registry.Modules.First(m => m.Id == page.ModuleId);
+                foreach (var providerType in module.Description.SearchProviders)
+                {
+                    var provider = (ISearchProvider)services.GetRequiredService(providerType);
+                    if (provider.Permission is not null && !platform.Has(provider.Permission))
+                    {
+                        continue;
+                    }
+
+                    foreach (var hit in await provider.SearchAsync(q.Trim(), 15, ct))
+                    {
+                        if (hit.Href.StartsWith(prefix, StringComparison.Ordinal)
+                            && long.TryParse(new string([.. hit.Href[prefix.Length..].TakeWhile(char.IsDigit)]), out var id))
+                        {
+                            hits.Add(new RecordResponse(id, hit.Title, hit.Subtitle));
+                        }
+                    }
+                }
+
+                return TypedResults.Ok(hits.DistinctBy(h => h.Id).Take(15).ToList());
+            })
+            .RequirePermission(Permissions.Search)
+            .WithName("platform.records.search")
+            .WithSummary("Datensätze einer Art suchen (für Verweis-Felder): type=crm.customer, q=Suchtext.");
     }
+
+    public sealed record LookupListResponse(string Key, string Label, string ModuleId);
+
+    public sealed record RecordResponse(long Id, string Label, string? Detail);
 
     public sealed record MeResponse(long? UserId, string Name, long? TenantId, string? TenantName, bool IsAdmin, bool IsApiKey);
 

@@ -37,6 +37,7 @@ Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md]
 - Module pro Mandant ein- und ausschalten, **Einstellungen** als Formular, **Audit-Log** jeder Änderung, globale **Suche**, **Benachrichtigungen**
 - **Backup** mit Zeitplänen direkt auf ein **NAS per SMB**, Aufbewahrung, Verschlüsselung, Wiederherstellung
 - **Plugins** hochladen, prüfen, freigeben, aktualisieren (mit Rollback); **Webhooks** mit HMAC-Signatur
+- **Eigene Felder** (Text, Zahl, Datum, Ja/Nein, Auswahl, Verweis auf Datensätze) und **Wertelisten** ohne Code, in Formular, Seite, API und Ereignissen
 
 **Kunden & Vertrieb**
 - **CRM**: Firmen und Personen, Ansprechpartner, Verlauf (Anrufe, Termine, Notizen)

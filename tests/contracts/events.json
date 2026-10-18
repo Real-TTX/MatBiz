@@ -102,6 +102,11 @@
         "name": "vatId",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
       }
     ]
   },
@@ -165,6 +170,11 @@
         "name": "vatId",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
       }
     ]
   },
@@ -227,6 +237,11 @@
       {
         "name": "vatId",
         "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
         "nullable": true
       }
     ]

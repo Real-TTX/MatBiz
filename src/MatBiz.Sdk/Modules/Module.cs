@@ -125,6 +125,8 @@ public sealed partial class ModuleBuilder(IMatBizModule module)
     private readonly List<Type> _shares = [];
     private readonly List<EventSubscription> _subscriptions = [];
     private readonly List<RecordPageDefinition> _recordPages = [];
+    private readonly List<LookupDefinition> _lookups = [];
+    private readonly List<FieldTargetDefinition> _fieldTargets = [];
 
     public string ModuleId => module.Id;
 
@@ -147,6 +149,10 @@ public sealed partial class ModuleBuilder(IMatBizModule module)
     public IReadOnlyList<EventSubscription> Subscriptions => _subscriptions;
 
     public IReadOnlyList<RecordPageDefinition> RecordPages => _recordPages;
+
+    public IReadOnlyList<LookupDefinition> Lookups => _lookups;
+
+    public IReadOnlyList<FieldTargetDefinition> FieldTargets => _fieldTargets;
 
     [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
     public static partial Regex IdPattern();
@@ -220,6 +226,22 @@ public sealed partial class ModuleBuilder(IMatBizModule module)
         }
 
         _recordPages.Add(new RecordPageDefinition(type, label, icon, hrefTemplate, module.Id));
+        return this;
+    }
+
+    /// <summary>A value list of this module (<c>crm.industry</c>) and the values a tenant starts with; the administration extends it.</summary>
+    public ModuleBuilder Lookup(string key, string label, params (string Key, string Label)[] defaults)
+    {
+        RequirePrefix(key, "Die Werteliste");
+        _lookups.Add(new LookupDefinition(key, label, [.. defaults.Select(d => new LookupSeed(d.Key, d.Label))], module.Id));
+        return this;
+    }
+
+    /// <summary>A kind of record of this module that carries custom fields; the module stores their values (see <see cref="ICustomFields"/>).</summary>
+    public ModuleBuilder CustomFields(string type, string label)
+    {
+        RequirePrefix(type, "Die Datensatzart");
+        _fieldTargets.Add(new FieldTargetDefinition(type, label, module.Id));
         return this;
     }
 

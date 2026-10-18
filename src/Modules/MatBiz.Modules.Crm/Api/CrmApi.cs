@@ -1,5 +1,7 @@
+using System.Text.Json;
 using MatBiz.Modules.Crm.Data;
 using MatBiz.Modules.Crm.Services;
+using MatBiz.Sdk.Contracts;
 using MatBiz.Sdk.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,10 +31,12 @@ public sealed record CustomerDto(
     IReadOnlyList<string> Tags,
     string? Remarks,
     DateTime CreateDate,
-    DateTime UpdateDate)
+    DateTime UpdateDate,
+    JsonElement? CustomFields = null)
 {
     public static CustomerDto Of(Customer c) => new(c.Id, c.Number, c.Kind, c.Status, c.Name, c.Email, c.Phone, c.Website, c.Street, c.PostalCode, c.City, c.Country,
-        c.VatId, c.CreditLimit, c.OwnerUserId, c.Tags, c.Remarks, DateTime.SpecifyKind(c.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(c.UpdateDate, DateTimeKind.Utc));
+        c.VatId, c.CreditLimit, c.OwnerUserId, c.Tags, c.Remarks, DateTime.SpecifyKind(c.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(c.UpdateDate, DateTimeKind.Utc),
+        CustomFieldPost.Element(c.CustomValues));
 }
 
 public sealed record CustomerPage(IReadOnlyList<CustomerDto> Items, int Page, int PageSize, int Total);

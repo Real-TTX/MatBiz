@@ -72,6 +72,29 @@ Ein eigener Dienst in beliebiger Sprache. Er wird nur mit `plugin.json` installi
 }
 ```
 
+## Eigene Felder und Wertelisten
+
+Ein Modul (oder Assembly-Plugin) erlaubt eigene Felder für eine Datensatzart und bringt Wertelisten mit; die Administration pflegt Felder
+(Administration › Eigene Felder) und Werte (Administration › Wertelisten) je Mandant.
+
+```csharp
+module
+    .CustomFields("crm.customer", "Kunde")
+    .Lookup("crm.industry", "Branche", ("handel", "Handel"), ("it", "IT & Software"));
+```
+
+- **Speichern**: eine jsonb-Spalte im eigenen Datensatz (z. B. `CustomValues`) – die Werte bleiben in der Datenhoheit des Moduls.
+- **Prüfen**: `ICustomFields.ValidateAsync(type, werte, bisherigesJson)` – Pflicht, Länge, Zahl, Datum, Auswahl nur aus der Liste, Verweis mit Id;
+  die Werte kommen aus dem Formular (`CustomFieldPost.Read(Request.Form)`, Feldnamen `cf.{key}`) oder aus der API (`customFields`-Objekt).
+  Nicht gesendete Felder bleiben, wie sie sind; Fehler unter `cf.{key}`.
+- **Formular**: `<partial name="_CustomFields" model="Model.CustomForm" />` mit `ICustomFields.FormAsync(...)`; **Anzeige**:
+  `<partial name="_CustomValues" model="Model.CustomValues" />` mit `ICustomFields.DisplayAsync(...)`.
+- **API und Ereignisse** geben die Werte als `customFields` mit: Text und Datum (`yyyy-MM-dd`) als Zeichenkette, Zahl als Zahl, Ja/Nein als Boolean,
+  Auswahl als Schlüssel, Mehrfachauswahl als Array, Verweis als `{"id": 42, "label": "…"}`.
+- **Wertelisten** liest `ILookups.ValuesAsync("crm.industry")`; gespeichert wird immer der Schlüssel. `GET /api/v1/platform/lookups/{key}` und
+  `GET /api/v1/platform/fields/{type}` beschreiben beides für Integrationen; `GET /api/v1/platform/records?type=…&q=…` sucht Datensätze für Verweise
+  (über die Suche des Moduls, das die Datensatzseite besitzt).
+
 ## Lebenszyklus
 
 1. **Hochladen** (Administration › Plugins): Manifest, Plattform-Version, Rechte und Ereignisse (müssen existieren), Paketgröße, Pfade, statische Prüfung.

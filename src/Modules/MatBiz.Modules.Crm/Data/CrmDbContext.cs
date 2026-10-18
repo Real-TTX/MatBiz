@@ -62,6 +62,9 @@ public class Customer : TenantEntity
 
     public string? Remarks { get; set; }
 
+    /// <summary>The values of the custom fields (JSON, see ICustomFields).</summary>
+    public string? CustomValues { get; set; }
+
     public List<Contact> Contacts { get; set; } = [];
 
     public List<CustomerNote> Notes { get; set; } = [];
@@ -138,6 +141,7 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
             e.HasIndex(x => new { x.TenantId, x.Name });
             e.Property(x => x.Number).HasMaxLength(40);
             e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.Property(x => x.Email).HasMaxLength(200);
             e.Property(x => x.Phone).HasMaxLength(60);
             e.Property(x => x.Website).HasMaxLength(300);

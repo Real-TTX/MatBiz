@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 
 /// <summary>Creates and changes a customer (a page of its own, never inline). Dependent fields appear only when they are needed.</summary>
 [RequirePermission(CrmModule.Permissions.Write)]
-public sealed class EditModel(CustomerService customers, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class EditModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -95,6 +95,8 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
 
     public List<SelectListItem> Owners { get; private set; } = [];
 
+    public CustomFieldForm CustomForm { get; private set; } = new(CrmModule.Records.Customer, []);
+
     public List<SelectListItem> Kinds { get; } = Options.Of<CustomerKind>(Labels.Of);
 
     public List<SelectListItem> Statuses { get; } = Options.Of<CustomerStatus>(Labels.Of);
@@ -130,18 +132,21 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
 
     public async Task<IActionResult> OnPostAsync()
     {
+        var posted = CustomFieldPost.Read(Request.Form);
+        var input = Input.ToInput() with { CustomPost = posted };
         var result = Id is { } id
-            ? await customers.UpdateAsync(id, Input.ToInput(), HttpContext.RequestAborted)
-            : await customers.CreateAsync(Input.ToInput(), HttpContext.RequestAborted);
+            ? await customers.UpdateAsync(id, input, HttpContext.RequestAborted)
+            : await customers.CreateAsync(input, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError(field.Length == 0 ? string.Empty : "Input." + field, message);
+                ModelState.AddModelError(field.Length == 0 ? string.Empty : field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             Customer = Id is null ? null : await customers.FindAsync(Id.Value);
-            await PrepareAsync();
+            await PrepareAsync(posted, result.Errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal))
+                .ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value));
             return Page();
         }
 
@@ -164,8 +169,9 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
         return Redirect("/crm/Customers");
     }
 
-    private async Task PrepareAsync()
+    private async Task PrepareAsync(IReadOnlyDictionary<string, string[]>? posted = null, IReadOnlyDictionary<string, string>? customErrors = null)
     {
+        CustomForm = await customFields.FormAsync(CrmModule.Records.Customer, Customer?.CustomValues, posted, customErrors, HttpContext.RequestAborted);
         var title = Customer is null ? "Neuer Kunde" : Customer.Name;
         Head(title, Customer?.Number ?? "Die Kundennummer wird beim Speichern vergeben.",
             ("Vertrieb & Kunden", null), ("Kunden", "/crm/Customers"), (title, null));

@@ -35,6 +35,19 @@ public sealed class CrmModule : MatBizModule
         public const string Export = "crm.customers.export";
     }
 
+    /// <summary>The kinds of record of this module (custom fields, record pages).</summary>
+    public static class Records
+    {
+        public const string Customer = "crm.customer";
+    }
+
+    public static class Lists
+    {
+        public const string Industry = "crm.industry";
+        public const string Group = "crm.group";
+        public const string Source = "crm.source";
+    }
+
     public static class Events
     {
         public const string CustomerCreated = "crm.customer.created";
@@ -65,6 +78,14 @@ public sealed class CrmModule : MatBizModule
             .Event<CustomerEventPayload>(Events.CustomerUpdated, 1, "Ein Kunde wurde geändert.")
             .Event<CustomerEventPayload>(Events.CustomerDeleted, 1, "Ein Kunde wurde gelöscht.")
             .Event<NoteEventPayload>(Events.NoteAdded, 1, "Im Verlauf eines Kunden wurde ein Eintrag geschrieben.")
+
+            .CustomFields(Records.Customer, "Kunde")
+            .Lookup(Lists.Industry, "Branche", ("handel", "Handel"), ("handwerk", "Handwerk"), ("industrie", "Industrie"), ("it", "IT & Software"),
+                ("logistik", "Logistik"), ("gastronomie", "Gastronomie & Hotellerie"), ("gesundheit", "Gesundheit"), ("oeffentlich", "Öffentliche Hand"),
+                ("dienstleistung", "Dienstleistung"))
+            .Lookup(Lists.Group, "Kundengruppe", ("a", "A-Kunde"), ("b", "B-Kunde"), ("c", "C-Kunde"), ("haendler", "Händler"), ("endkunde", "Endkunde"))
+            .Lookup(Lists.Source, "Herkunft", ("empfehlung", "Empfehlung"), ("messe", "Messe"), ("website", "Website"), ("kaltakquise", "Kaltakquise"),
+                ("bestand", "Bestandskunde"))
 
             .Setting(new SettingDefinition(Settings.NumberPrefix, "Präfix der Kundennummer", SettingType.Text)
             {

@@ -1,0 +1,16 @@
+@model IReadOnlyList<MatBiz.Sdk.Contracts.CustomFieldDisplay>
+@*
+    The custom fields of a record on its page, one card per group; renders nothing without values.
+*@
+@foreach (var group in Model.GroupBy(v => v.Section ?? ""))
+{
+    <mb-card title="@(group.Key.Length == 0 ? "Weitere Angaben" : group.Key)" icon="sliders">
+        <dl class="mat-kv" data-custom-group="@group.Key">
+            @foreach (var v in group)
+            {
+                <dt>@v.Label</dt>
+                <dd>@if (v.Href is not null) { <a href="@v.Href">@v.Text</a> } else { <span class="mb-prewrap">@v.Text</span> }</dd>
+            }
+        </dl>
+    </mb-card>
+}

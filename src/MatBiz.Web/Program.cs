@@ -122,6 +122,9 @@ services.AddSingleton<ISettings>(sp => sp.GetRequiredService<SettingsService>())
 services.AddSingleton<UserDirectory>();
 services.AddSingleton<IUserDirectory>(sp => sp.GetRequiredService<UserDirectory>());
 services.AddSingleton<IRecordLinks, RecordLinks>();
+services.AddSingleton<Lookups>();
+services.AddSingleton<ILookups>(sp => sp.GetRequiredService<Lookups>());
+services.AddSingleton<ICustomFields, CustomFields>();
 services.AddSingleton<IPermissionDirectory, PermissionDirectory>();
 services.AddSingleton<IModuleStatus, ModuleStatus>();
 services.AddSingleton<IEventPublisher, PlatformEventPublisher>();

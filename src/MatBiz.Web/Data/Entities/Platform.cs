@@ -246,3 +246,45 @@ public class Plugin : AuditedEntity
     /// <summary>The change takes effect after a restart of the application (an assembly plugin was enabled, updated or switched off).</summary>
     public bool NeedsRestart { get; set; }
 }
+
+/// <summary>A value of a value list (<see cref="MatBiz.Sdk.Contracts.ILookups"/>) in a tenant: the key is stored in records, the label shown.</summary>
+public class LookupEntry : TenantEntity
+{
+    public string ListKey { get; set; } = "";
+
+    public string Key { get; set; } = "";
+
+    public string Label { get; set; } = "";
+
+    public int SortOrder { get; set; }
+
+    public bool Active { get; set; } = true;
+
+    public string? Color { get; set; }
+}
+
+/// <summary>A custom field of a kind of record in a tenant (<see cref="MatBiz.Sdk.Contracts.ICustomFields"/>).</summary>
+public class CustomField : TenantEntity
+{
+    public string RecordType { get; set; } = "";
+
+    public string Key { get; set; } = "";
+
+    public string Label { get; set; } = "";
+
+    public MatBiz.Sdk.Contracts.CustomFieldType Type { get; set; }
+
+    public string? Section { get; set; }
+
+    public int SortOrder { get; set; }
+
+    public bool Required { get; set; }
+
+    public string? LookupKey { get; set; }
+
+    public string? ReferenceType { get; set; }
+
+    public string? Hint { get; set; }
+
+    public bool Active { get; set; } = true;
+}
