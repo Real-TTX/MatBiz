@@ -62,6 +62,11 @@ public static class CustomFieldFilters
         return filters;
     }
 
+    /// <summary>The list with the filters of the custom fields added after its own.</summary>
+    public static async Task<ListSpec<T>> WithCustomFieldsAsync<T>(this ListSpec<T> spec, string recordType, Expression<Func<T, string?>> values, ICustomFields fields,
+        ILookups lookups, CancellationToken ct = default)
+        => spec with { Filters = [.. spec.Filters, .. await ForAsync(recordType, values, fields, lookups, ct)] };
+
     /// <summary><c>x =&gt; EF.Functions.JsonContains(values(x), json)</c></summary>
     private static Expression<Func<T, bool>> Contains<T>(Expression<Func<T, string?>> values, string json)
     {

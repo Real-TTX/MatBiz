@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Suppliers.Pages;
 
 /// <summary>The suppliers of the tenant: a toolbar (search, filter, sort) above, the table, the pager directly below, the actions below it on the left.</summary>
 [RequirePermission(SuppliersModule.Permissions.Read)]
-public sealed class IndexModel(SupplierService suppliers, IPlatformContext platform) : PageModelBase
+public sealed class IndexModel(SupplierService suppliers, IPlatformContext platform, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -28,7 +28,8 @@ public sealed class IndexModel(SupplierService suppliers, IPlatformContext platf
     public async Task OnGetAsync()
     {
         Head("Lieferanten", platform.TenantName, ("Einkauf", null), ("Lieferanten", null));
-        var result = await ListBuilder.RunAsync(suppliers.Query(), Request, Spec(), HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(suppliers.Query(), Request,
+            await Spec().WithCustomFieldsAsync(SuppliersModule.Records.Supplier, s => s.CustomValues, customFields, lookups, HttpContext.RequestAborted), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         IsFirst = result.Toolbar.Total == 0;

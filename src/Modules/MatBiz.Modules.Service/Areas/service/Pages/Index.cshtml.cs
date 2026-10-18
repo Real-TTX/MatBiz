@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Service.Pages;
 
 /// <summary>The service tickets: priority, customer, technician, date, status; open ones first by default.</summary>
 [RequirePermission(ServiceModule.Permissions.Read)]
-public sealed class IndexModel(ServiceService service, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class IndexModel(ServiceService service, IPlatformContext platform, IUserDirectory users, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -22,7 +22,8 @@ public sealed class IndexModel(ServiceService service, IPlatformContext platform
     public async Task OnGetAsync()
     {
         Head("Serviceaufträge", platform.TenantName, ("Service", null), ("Serviceaufträge", null));
-        var result = await ListBuilder.RunAsync(service.Tickets().Include(t => t.Equipment), Request, Spec, HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(service.Tickets().Include(t => t.Equipment), Request,
+            await Spec.WithCustomFieldsAsync(ServiceModule.Records.Ticket, t => t.CustomValues, customFields, lookups, HttpContext.RequestAborted), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         var names = await users.NamesAsync(result.Items.Where(t => t.TechnicianUserId is not null).Select(t => t.TechnicianUserId!.Value), HttpContext.RequestAborted);

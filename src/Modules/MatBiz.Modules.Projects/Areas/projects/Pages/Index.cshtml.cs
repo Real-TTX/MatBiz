@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Projects.Pages;
 
 /// <summary>The projects: status, customer, dates, the hours used of the budget.</summary>
 [RequirePermission(ProjectsModule.Permissions.Read)]
-public sealed class IndexModel(ProjectService projects, IPlatformContext platform) : PageModelBase
+public sealed class IndexModel(ProjectService projects, IPlatformContext platform, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -22,7 +22,8 @@ public sealed class IndexModel(ProjectService projects, IPlatformContext platfor
     public async Task OnGetAsync()
     {
         Head("Projekte", platform.TenantName, ("Projekte", null));
-        var result = await ListBuilder.RunAsync(projects.Query().Include(p => p.TimeEntries).Include(p => p.Milestones), Request, Spec, HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(projects.Query().Include(p => p.TimeEntries).Include(p => p.Milestones), Request,
+            await Spec.WithCustomFieldsAsync(ProjectsModule.Records.Project, p => p.CustomValues, customFields, lookups, HttpContext.RequestAborted), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         Table = TableModel.Of("project-table", "Projekte", result.Items,

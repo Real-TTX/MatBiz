@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Purchasing.Pages;
 
 /// <summary>The purchase orders of the tenant: toolbar, table (late deliveries marked), pager, actions.</summary>
 [RequirePermission(PurchasingModule.Permissions.Read)]
-public sealed class IndexModel(PurchasingService purchasing, IPlatformContext platform, IEventReplay replay) : PageModelBase
+public sealed class IndexModel(PurchasingService purchasing, IPlatformContext platform, IEventReplay replay, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -28,7 +28,8 @@ public sealed class IndexModel(PurchasingService purchasing, IPlatformContext pl
         Head("Bestellungen", platform.TenantName, ("Einkauf", null), ("Bestellungen", null));
         KnowsCatalog = await purchasing.KnowsCatalogAsync(HttpContext.RequestAborted);
         var today = purchasing.Today;
-        var result = await ListBuilder.RunAsync(purchasing.Query(), Request, Spec(), HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(purchasing.Query(), Request,
+            await Spec().WithCustomFieldsAsync(PurchasingModule.Records.Order, o => o.CustomValues, customFields, lookups, HttpContext.RequestAborted), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         Table = TableModel.Of("purchase-table", "Bestellungen", result.Items,

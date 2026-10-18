@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Sales.Pages;
 
 /// <summary>Quotes or orders (the filter "art" decides, the menu has one entry each): toolbar, table, pager, actions.</summary>
 [RequirePermission(SalesModule.Permissions.Read)]
-public sealed class IndexModel(SalesService sales, IPlatformContext platform, IEventReplay replay) : PageModelBase
+public sealed class IndexModel(SalesService sales, IPlatformContext platform, IEventReplay replay, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public string? Art { get; set; }
@@ -38,7 +38,8 @@ public sealed class IndexModel(SalesService sales, IPlatformContext platform, IE
         Head(title, platform.TenantName, ("Vertrieb & Kunden", null), (title, null));
         ViewData["ActiveHref"] = "/sales?art=" + Art;
         KnowsCatalog = await sales.KnowsCatalogAsync(HttpContext.RequestAborted);
-        var result = await ListBuilder.RunAsync(sales.Query().Where(d => d.Kind == Kind), Request, Spec(), HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(sales.Query().Where(d => d.Kind == Kind), Request,
+            await Spec().WithCustomFieldsAsync(SalesModule.Records.Document, d => d.CustomValues, customFields, lookups, HttpContext.RequestAborted), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         Table = TableModel.Of("sales-table", title, result.Items,
