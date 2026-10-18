@@ -86,7 +86,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of articles, for the pages and the REST API alike: checks (GTIN with check digit, VAT rates, units of the settings), numbering,
 /// the right to purchase prices, the events. Everything happens in the active tenant.
 /// </summary>
-public sealed partial class ProductService(ProductsDbContext db, ISettings settings, IPlatformContext platform, ICustomFields customFields, ImageStore images)
+public sealed partial class ProductService(ProductsDbContext db, ISettings settings, IPlatformContext platform, ICustomFields customFields, ImageStore images, ILookups lookups)
 {
     public static readonly decimal[] VatRates = [19m, 7m, 0m];
 
@@ -97,9 +97,24 @@ public sealed partial class ProductService(ProductsDbContext db, ISettings setti
 
     public string Currency => settings.Get(ProductsModule.ModuleId, ProductsModule.Settings.Currency) ?? "EUR";
 
-    public IReadOnlyList<string> Units
-        => [.. (settings.Get(ProductsModule.ModuleId, ProductsModule.Settings.Units) ?? "Stück")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
+private IReadOnlyList<string>? _units;
+
+    /// <summary>The units of the tenant: the value list <c>products.unit</c> (Administration › Wertelisten) and, from before it existed, the setting.</summary>
+    public async Task<IReadOnlyList<string>> UnitsAsync(CancellationToken ct = default)
+    {
+        if (_units is null)
+        {
+            var listed = (await lookups.ValuesAsync(ProductsModule.Lists.Unit, false, ct)).Select(v => v.Label);
+            var configured = (settings.Get(ProductsModule.ModuleId, ProductsModule.Settings.Units) ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            _units = [.. listed.Concat(configured).Distinct(StringComparer.OrdinalIgnoreCase).DefaultIfEmpty("Stück")];
+        }
+
+        return _units;
+    }
+
+    /// <summary>The units after <see cref="UnitsAsync"/> was read (the checks of a change always read it first).</summary>
+    private IReadOnlyList<string> Units => _units ?? ["Stück"];
 
     public decimal DefaultVatRate
         => decimal.TryParse(settings.Get(ProductsModule.ModuleId, ProductsModule.Settings.DefaultVatRate), NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 19m;
@@ -116,6 +131,7 @@ public sealed partial class ProductService(ProductsDbContext db, ISettings setti
 
     public async Task<Dictionary<string, string>> ValidateAsync(ProductInput input, CancellationToken ct, string? currentUnit = null)
     {
+        await UnitsAsync(ct);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(input.Name))
         {

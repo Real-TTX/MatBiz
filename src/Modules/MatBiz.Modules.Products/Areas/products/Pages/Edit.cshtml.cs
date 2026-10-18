@@ -142,7 +142,7 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         else
         {
             Input.VatRate = products.DefaultVatRate;
-            Input.Unit = products.Units.FirstOrDefault();
+            Input.Unit = (await products.UnitsAsync(HttpContext.RequestAborted)).FirstOrDefault();
         }
 
         await PrepareAsync();
@@ -197,7 +197,7 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
             .Select(t => new SelectListItem(string.Concat(Enumerable.Repeat("– ", t.Depth)) + t.Category.Name, t.Category.Id.ToString(CultureInfo.InvariantCulture)))];
 
         // A unit that was removed from the settings stays selectable for the articles that still have it.
-        var units = products.Units.ToList();
+        var units = (await products.UnitsAsync(HttpContext.RequestAborted)).ToList();
         if (Input.Unit is { Length: > 0 } current && !units.Contains(current, StringComparer.OrdinalIgnoreCase))
         {
             units.Add(current);

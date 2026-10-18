@@ -62,6 +62,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - **Staffel- und Gruppenpreise**: weitere Preise ab einer Menge, für eine **Kundengruppe** (Werteliste des CRM) und/oder einen Zeitraum; der
   niedrigste passende gilt, sonst der Verkaufspreis. Die Preise reisen mit den Artikel-Ereignissen; der **Vertrieb** setzt beim Anlegen einer Position
   den Preis passend zu Menge, Kundengruppe und Belegdatum (ein eingegebener Preis gewinnt)
+- **Einheiten** als Werteliste (Administration › Wertelisten › Einheiten) statt Freitext-Einstellung; die alte Einstellung gilt zusätzlich
 - **Beziehungen**: Zubehör, Alternativen und Ersatzteile per Artikelsuche, auf beiden Artikeln sichtbar („Zubehör für …“)
 - Offen: Sets/Stücklisten im Verkauf, Datenblätter als Anhang, Preislisten als eigene Objekte (Import/Export)
 

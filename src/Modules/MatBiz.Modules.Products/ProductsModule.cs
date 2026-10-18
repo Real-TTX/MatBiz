@@ -41,6 +41,11 @@ public sealed class ProductsModule : MatBizModule
         public const string Product = "products.product";
     }
 
+    public static class Lists
+    {
+        public const string Unit = "products.unit";
+    }
+
     public static class Events
     {
         public const string ProductCreated = "products.product.created";
@@ -93,8 +98,8 @@ public sealed class ProductsModule : MatBizModule
             })
             .Setting(new SettingDefinition(Settings.Units, "Einheiten", SettingType.Text)
             {
-                Default = "Stück, Stunde, Tag, kg, m, m², Liter, Paket", Max = 300, Required = true, Group = "Artikel",
-                Hint = "Mit Komma getrennt; die erste ist der Vorschlag für neue Artikel.",
+                Max = 300, Group = "Artikel",
+                Hint = "Veraltet: Einheiten pflegst du jetzt unter Administration › Wertelisten › Einheiten; hier eingetragene gelten zusätzlich.",
             })
 
             .Menu("Artikel & Lager", 20,
@@ -105,6 +110,8 @@ public sealed class ProductsModule : MatBizModule
             .Database<ProductsDbContext>(ProductsDbContext.SchemaName)
             .DashboardTile<ProductTile>()
             .CustomFields(Records.Product, "Artikel")
+            .Lookup(Lists.Unit, "Einheiten", ("stueck", "Stück"), ("stunde", "Stunde"), ("tag", "Tag"), ("kg", "kg"), ("m", "m"), ("m2", "m²"), ("liter", "Liter"),
+                ("paket", "Paket"))
             .Search<ProductSearch>()
             .Share<ProductShare>();
     }
