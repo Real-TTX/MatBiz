@@ -48,6 +48,8 @@ public class SalesDocument : TenantEntity
 
     public string? ContactEmail { get; set; }
 
+    public string? CustomValues { get; set; }
+
     /// <summary>Where the goods go when it is not the billing address (from the default shipping address of the customer).</summary>
     public string? ShippingName { get; set; }
 
@@ -234,6 +236,7 @@ public class SalesDbContext(DbContextOptions<SalesDbContext> options, ModuleDbDe
     {
         b.Entity<SalesDocument>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.Kind, x.Status });
             e.HasIndex(x => new { x.TenantId, x.CustomerId });

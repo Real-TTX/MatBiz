@@ -38,6 +38,7 @@
             <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="3" full="true" hint="Intern; wird nie gedruckt." />
         </div>
     </mb-card>
+    <partial name="_CustomFields" model="Model.CustomForm" />
     @if (Model.Document is not null)
     {
         <mb-buttons back-href="@($"/sales/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/sales/Edit?id={Model.Id}&handler=Delete" : null)"

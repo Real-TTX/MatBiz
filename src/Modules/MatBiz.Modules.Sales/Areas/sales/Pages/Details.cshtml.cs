@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Sales.Pages;
 
 /// <summary>A quote or an order: the head, the lines (added and removed while it can be changed), the totals per VAT rate, the next steps.</summary>
 [RequirePermission(SalesModule.Permissions.Read)]
-public sealed class DetailsModel(SalesService sales, IPlatformContext platform, IRecordLinks links) : PageModelBase
+public sealed class DetailsModel(SalesService sales, IPlatformContext platform, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     public sealed class LineModel
     {
@@ -42,6 +42,8 @@ public sealed class DetailsModel(SalesService sales, IPlatformContext platform, 
     public string? Reason { get; set; }
 
     public SalesDocument Document { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public IReadOnlyList<VatGroup> Vat { get; private set; } = [];
 
@@ -145,6 +147,7 @@ public sealed class DetailsModel(SalesService sales, IPlatformContext platform, 
         }
 
         Document = document;
+        CustomValues = await customFields.DisplayAsync(SalesModule.Records.Document, document.CustomValues, HttpContext.RequestAborted);
         Vat = SalesService.VatGroups(document.Lines);
         if (document.SourceId is { } source)
         {

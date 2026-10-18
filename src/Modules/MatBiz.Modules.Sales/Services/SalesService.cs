@@ -27,6 +27,12 @@ public sealed record DocumentInput
 
     /// <summary>The contact person ("z. Hd."): one of the customer's contacts by name; empty removes it; left out, it stays.</summary>
     public string? ContactName { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 /// <summary>A line as a person or the API sends it. With an article, what is left out comes from the article (text, unit, price, VAT).</summary>
@@ -79,7 +85,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of quotes and orders, for the pages and the REST API alike: numbering per kind, the customer copied into the document, lines
 /// with prices from the articles, totals per VAT rate (rounded per rate, as on an invoice), the states and their order, the events.
 /// </summary>
-public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProvider clock)
+public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProvider clock, ICustomFields customFields)
 {
     public static readonly decimal[] VatRates = [19m, 7m, 0m];
 
@@ -137,6 +143,13 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             Currency = Currency,
             StatusDate = clock.GetUtcNow().UtcDateTime,
         };
+        var custom = await customFields.ValidateAsync(SalesModule.Records.Document, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), null, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<SalesDocument>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        document.CustomValues = custom.Json;
         Copy(document, customer!);
         Apply(document, input);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -180,6 +193,13 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             return ChangeResult<SalesDocument>.Fail(errors);
         }
 
+        var custom = await customFields.ValidateAsync(SalesModule.Records.Document, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), document.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<SalesDocument>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        document.CustomValues = custom.Json;
         Apply(document, input);
         await db.SaveChangesAsync(ct);
         return ChangeResult<SalesDocument>.Ok(document);

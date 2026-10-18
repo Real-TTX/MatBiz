@@ -28,7 +28,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   Werteliste, **Verweis auf einen Datensatz** (Kunde, Artikel, Lieferant, Projekt … – Suche beim Tippen, Link auf der Seite); Abschnitte, Reihenfolge,
   Pflichtfeld, Hinweis, abschalten
 - Die Werte liegen im Datensatz des Moduls (jsonb), stehen in Formular und Detailseite, in der REST-API und in den Ereignissen (`customFields`);
-  für **Kunden, Personen, Artikel, Lieferanten, Projekte, Serviceaufträge, Anlagen und Mitarbeiter**
+  für **Kunden, Personen, Artikel, Lieferanten, Angebote/Aufträge, Projekte, Serviceaufträge, Anlagen und Mitarbeiter**
 
 ## Referenzmodul CRM & Kunden (Phase 2, vertieft in Phase 4b)
 - Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Verlauf (Notizen, Anrufe, Termine, E-Mails)

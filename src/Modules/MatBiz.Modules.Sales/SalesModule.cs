@@ -36,6 +36,12 @@ public sealed class SalesModule : MatBizModule
         public const string Export = "sales.export";
     }
 
+    public static class Records
+    {
+        /// <summary>Offers and orders share their custom fields.</summary>
+        public const string Document = "sales.document";
+    }
+
     public static class Events
     {
         public const string QuoteCreated = "sales.quote.created";
@@ -112,6 +118,7 @@ public sealed class SalesModule : MatBizModule
 
             .RecordPage("sales.quote", "Angebot", "file-text", "/sales/Details?id={id}")
             .RecordPage("sales.order", "Auftrag", "receipt", "/sales/Details?id={id}")
+            .CustomFields(Records.Document, "Angebot / Auftrag")
             .Database<SalesDbContext>(SalesDbContext.SchemaName)
             .DashboardTile<SalesTile>()
             .Search<SalesSearch>();

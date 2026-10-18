@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Sales.Pages;
 
 /// <summary>The head of a quote or an order: customer, dates, reference, texts. The lines are added on the details page.</summary>
 [RequirePermission(SalesModule.Permissions.Write)]
-public sealed class EditModel(SalesService sales, IPlatformContext platform) : PageModelBase
+public sealed class EditModel(SalesService sales, IPlatformContext platform, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -109,10 +109,12 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
             Document = await sales.FindAsync(existing);
         }
 
+        var posted = CustomFieldPost.Read(Request.Form);
+
         // The contact field is on the form of a saved document only: there an empty field removes the contact, a new document keeps the main contact.
         var result = Id is { } id
-            ? await sales.UpdateAsync(id, Input.ToInput() with { ContactName = Input.ContactName ?? "" }, HttpContext.RequestAborted)
-            : await sales.CreateAsync(Kind, Input.ToInput(), HttpContext.RequestAborted);
+            ? await sales.UpdateAsync(id, Input.ToInput() with { ContactName = Input.ContactName ?? "", CustomPost = posted }, HttpContext.RequestAborted)
+            : await sales.CreateAsync(Kind, Input.ToInput() with { CustomPost = posted }, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             if (result.Errors.ContainsKey(string.Empty))
@@ -122,7 +124,7 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
 
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError("Input." + field, message);
+                ModelState.AddModelError(field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             await PrepareAsync();
@@ -151,8 +153,14 @@ public sealed class EditModel(SalesService sales, IPlatformContext platform) : P
         return Redirect("/sales?art=" + kind);
     }
 
+    public CustomFieldForm CustomForm { get; private set; } = new(SalesModule.Records.Document, []);
+
     private async Task PrepareAsync()
     {
+        var posted = Request.HasFormContentType ? CustomFieldPost.Read(Request.Form) : null;
+        var errors = ModelState.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) && e.Value is { Errors.Count: > 0 })
+            .ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value!.Errors[0].ErrorMessage);
+        CustomForm = await customFields.FormAsync(SalesModule.Records.Document, Document?.CustomValues, posted, errors, HttpContext.RequestAborted);
         var list = Kind == SalesKind.Quote ? "Angebote" : "Aufträge";
         var title = Document is null ? (Kind == SalesKind.Quote ? "Neues Angebot" : "Neuer Auftrag") : $"{Labels.Of(Document.Kind)} {Document.Number}";
         ViewData["ActiveHref"] = "/sales?art=" + Kind;

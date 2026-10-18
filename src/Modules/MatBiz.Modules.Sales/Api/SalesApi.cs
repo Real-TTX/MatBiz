@@ -47,13 +47,14 @@ public sealed record DocumentDto(
     string? ShippingCity = null,
     string? ShippingCountry = null,
     string? ContactName = null,
-    string? ContactEmail = null)
+    string? ContactEmail = null,
+    System.Text.Json.JsonElement? CustomFields = null)
 {
     public static DocumentDto Of(SalesDocument d, bool withLines = true) => new(d.Id, d.Kind, d.Number, d.Status, d.CustomerId, d.CustomerNumber, d.CustomerName,
         d.Street, d.PostalCode, d.City, d.Country, d.DocumentDate, d.ValidUntil, d.DeliveryDate, d.CustomerReference, d.Terms, d.Currency,
         d.NetTotal, d.VatTotal, d.GrossTotal, d.SourceId, withLines ? [.. d.Lines.OrderBy(l => l.Position).Select(LineDto.Of)] : null,
         d.AddressAddition, d.ShippingName, d.ShippingStreet, d.ShippingPostalCode, d.ShippingCity, d.ShippingCountry,
-        d.ContactName, d.ContactEmail);
+        d.ContactName, d.ContactEmail, MatBiz.Sdk.Contracts.CustomFieldPost.Element(d.CustomValues));
 }
 
 public sealed record DocumentPage(IReadOnlyList<DocumentDto> Items, int Page, int PageSize, int Total);
