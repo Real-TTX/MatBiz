@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>The articles of the tenant: a toolbar (search, filter, sort) above, the table, the pager directly below, the actions below it on the left.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
-public sealed class IndexModel(ProductService products, IPlatformContext platform) : PageModelBase
+public sealed class IndexModel(ProductService products, IPlatformContext platform, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -93,6 +93,8 @@ public sealed class IndexModel(ProductService products, IPlatformContext platfor
             filters.Add(new("kategorie", "Kategorie", [.. categories.Select(c => new FilterOption(c.Id.ToString(CultureInfo.InvariantCulture), c.Name))],
                 (q, v) => long.TryParse(v, CultureInfo.InvariantCulture, out var id) ? q.Where(p => p.CategoryId == id) : q));
         }
+
+        filters.AddRange(await CustomFieldFilters.ForAsync<Product>(ProductsModule.Records.Product, p => p.CustomValues, customFields, lookups, HttpContext.RequestAborted));
 
         return new ListSpec<Product>
         {

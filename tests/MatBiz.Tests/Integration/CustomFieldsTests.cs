@@ -87,6 +87,19 @@ public sealed class CustomFieldsTests(AppFixture app)
 
         var found = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/records?type=crm.customer&q=Hafenkontor", Json);
         Assert.Equal(partner, Assert.Single(found.EnumerateArray()).GetProperty("id").GetInt64());
+
+        // The choices and yes/no fields are filters of the list, in the database.
+        var counts = await app.AsAdminInAsync(tenant, async sp =>
+        {
+            var db = sp.GetRequiredService<MatBiz.Modules.Crm.Data.CrmDbContext>();
+            var filters = await MatBiz.Sdk.Ui.CustomFieldFilters.ForAsync<MatBiz.Modules.Crm.Data.Customer>("crm.customer", c => c.CustomValues,
+                sp.GetRequiredService<ICustomFields>(), sp.GetRequiredService<ILookups>());
+            var industry = filters.Single(f => f.Name == "cf-industry");
+            var newsletter = filters.Single(f => f.Name == "cf-newsletter");
+            return (Logistics: industry.Apply(db.Customer, "logistik").Count(), Trade: industry.Apply(db.Customer, "handel").Count(),
+                Yes: newsletter.Apply(db.Customer, "true").Count(), No: newsletter.Apply(db.Customer, "false").Count());
+        });
+        Assert.Equal((1, 1, 1, 1), (counts.Logistics, counts.Trade, counts.Yes, counts.No));
     }
 
     [DatabaseFact]

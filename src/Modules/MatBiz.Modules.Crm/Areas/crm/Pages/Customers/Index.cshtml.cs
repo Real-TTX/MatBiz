@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 
 /// <summary>The customers of the tenant: a toolbar (search, filter, sort) above, the table, the pager directly below, the actions below it on the left.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
-public sealed class IndexModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, ILookups lookups) : PageModelBase
+public sealed class IndexModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, ILookups lookups, ICustomFields customFields) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -86,6 +86,7 @@ public sealed class IndexModel(CustomerService customers, IPlatformContext platf
                 .. spec.Filters,
                 new FilterSpec<Customer>("branche", "Branche", industries, (q, v) => q.Where(c => c.Industry == v)),
                 new FilterSpec<Customer>("gruppe", "Kundengruppe", groups, (q, v) => q.Where(c => c.Group == v)),
+                .. await CustomFieldFilters.ForAsync<Customer>(CrmModule.Records.Customer, c => c.CustomValues, customFields, lookups, HttpContext.RequestAborted),
             ],
         };
     }

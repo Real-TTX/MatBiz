@@ -27,6 +27,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - **Eigene Felder** je Datensatzart (Administration › Eigene Felder): Text, langer Text, Zahl, Datum, Ja/Nein, Auswahl und Mehrfachauswahl aus einer
   Werteliste, **Verweis auf einen Datensatz** (Kunde, Artikel, Lieferant, Projekt … – Suche beim Tippen, Link auf der Seite); Abschnitte, Reihenfolge,
   Pflichtfeld, Hinweis, abschalten
+- **Filter**: Auswahl- und Ja/Nein-Felder erscheinen in den Listen von Kunden und Artikeln als Filter (in der Datenbank, mit Suche und Seiten)
 - Die Werte liegen im Datensatz des Moduls (jsonb), stehen in Formular und Detailseite, in der REST-API und in den Ereignissen (`customFields`);
   für **Kunden, Personen, Artikel, Lieferanten, Angebote/Aufträge, Bestellungen, Projekte, Serviceaufträge, Anlagen und Mitarbeiter**
 
