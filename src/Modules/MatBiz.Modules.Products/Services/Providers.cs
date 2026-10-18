@@ -31,7 +31,8 @@ public sealed class ProductSearch(ProductsDbContext db) : ISearchProvider
     {
         var pattern = SqlLike.Contains(text);
         return await db.Product.AsNoTracking()
-            .Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || EF.Functions.ILike(p.Number, pattern, "\\") || (p.Gtin != null && EF.Functions.ILike(p.Gtin, pattern, "\\")))
+            .Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || EF.Functions.ILike(p.Number, pattern, "\\") || (p.Gtin != null && EF.Functions.ILike(p.Gtin, pattern, "\\"))
+                || (p.CustomText != null && EF.Functions.ILike(p.CustomText, pattern, "\\")))
             .OrderBy(p => p.Name)
             .Take(max)
             .Select(p => new SearchHit(p.Name, p.Number + (p.Category == null ? "" : " · " + p.Category.Name), "/products/Details?id=" + p.Id, "box"))

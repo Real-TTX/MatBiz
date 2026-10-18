@@ -32,7 +32,7 @@ public sealed class CustomerSearch(CrmDbContext db) : ISearchProvider
     {
         var pattern = "%" + Like.Escape(text.Trim()) + "%";
         var customers = await db.Customer.AsNoTracking()
-            .Where(c => EF.Functions.ILike(c.Name, pattern, "\\") || EF.Functions.ILike(c.Number, pattern, "\\")
+            .Where(c => EF.Functions.ILike(c.Name, pattern, "\\") || EF.Functions.ILike(c.Number, pattern, "\\") || (c.CustomText != null && EF.Functions.ILike(c.CustomText, pattern, "\\"))
                 || (c.Email != null && EF.Functions.ILike(c.Email, pattern, "\\")) || (c.City != null && EF.Functions.ILike(c.City, pattern, "\\")))
             .OrderBy(c => c.Name)
             .Take(max)

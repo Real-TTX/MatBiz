@@ -28,6 +28,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   Werteliste, **Verweis auf einen Datensatz** (Kunde, Artikel, Lieferant, Projekt … – Suche beim Tippen, Link auf der Seite); Abschnitte, Reihenfolge,
   Pflichtfeld, Hinweis, abschalten
 - **Filter**: Auswahl- und Ja/Nein-Felder erscheinen in den Listen (Kunden, Artikel, Lieferanten, Angebote/Aufträge, Bestellungen, Projekte, Serviceaufträge) als Filter – in der Datenbank, mit Suche und Seiten
+- **Suche**: Kunden und Artikel werden in der Liste und in der globalen Suche auch über ihre eigenen Felder gefunden
 - Die Werte liegen im Datensatz des Moduls (jsonb), stehen in Formular und Detailseite, in der REST-API und in den Ereignissen (`customFields`);
   für **Kunden, Personen, Artikel, Lieferanten, Angebote/Aufträge, Bestellungen, Rechnungen (Entwürfe), Dokumente, Aufgaben, Projekte, Serviceaufträge, Anlagen und Mitarbeiter**
 

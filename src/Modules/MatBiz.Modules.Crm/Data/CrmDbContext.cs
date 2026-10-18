@@ -72,6 +72,9 @@ public class Customer : TenantEntity
     /// <summary>The values of the custom fields (JSON, see ICustomFields).</summary>
     public string? CustomValues { get; set; }
 
+    /// <summary>The custom values as text (a column the database computes), for the search; never written.</summary>
+    public string? CustomText { get; private set; }
+
     /// <summary>The parent company (a group of companies); never the company itself or one of its subsidiaries.</summary>
     public long? ParentId { get; set; }
 
@@ -250,6 +253,7 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
             e.Property(x => x.Number).HasMaxLength(40);
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.CustomValues).HasColumnType("jsonb");
+            e.Property(x => x.CustomText).HasComputedColumnSql("\"CustomValues\"::text", stored: true);
             e.Property(x => x.Email).HasMaxLength(200);
             e.Property(x => x.Phone).HasMaxLength(60);
             e.Property(x => x.Website).HasMaxLength(300);

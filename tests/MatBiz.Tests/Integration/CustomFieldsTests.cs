@@ -86,7 +86,7 @@ public sealed class CustomFieldsTests(AppFixture app)
         Assert.Contains(shown, v => v.Label == "Vertriebspartner" && v.Href == $"/crm/Customers/Details?id={partner}");
 
         var found = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/records?type=crm.customer&q=Hafenkontor", Json);
-        Assert.Equal(partner, Assert.Single(found.EnumerateArray()).GetProperty("id").GetInt64());
+        Assert.Contains(found.EnumerateArray(), h => h.GetProperty("id").GetInt64() == partner);
 
         // The choices and yes/no fields are filters of the list, in the database.
         var counts = await app.AsAdminInAsync(tenant, async sp =>
@@ -100,6 +100,11 @@ public sealed class CustomFieldsTests(AppFixture app)
                 Yes: newsletter.Apply(db.Customer, "true").Count(), No: newsletter.Apply(db.Customer, "false").Count());
         });
         Assert.Equal((1, 1, 1, 1), (counts.Logistics, counts.Trade, counts.Yes, counts.No));
+
+        // The global search finds a customer by a custom value.
+        var hits = await app.AsAdminInAsync(tenant, async sp =>
+            await sp.GetRequiredService<MatBiz.Modules.Crm.Services.CustomerSearch>().SearchAsync("Hafenkontor Partner", 10, CancellationToken.None));
+        Assert.Contains(hits, h => h.Title == "Kranwerk Nord GmbH");
     }
 
     [DatabaseFact]

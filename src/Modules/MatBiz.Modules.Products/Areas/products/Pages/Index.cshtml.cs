@@ -106,7 +106,8 @@ public sealed class IndexModel(ProductService products, IPlatformContext platfor
             Search = (q, text) =>
             {
                 var like = SqlLike.Contains(text);
-                return q.Where(p => EF.Functions.ILike(p.Name, like) || EF.Functions.ILike(p.Number, like) || (p.Gtin != null && EF.Functions.ILike(p.Gtin, like)));
+                return q.Where(p => EF.Functions.ILike(p.Name, like) || EF.Functions.ILike(p.Number, like) || (p.Gtin != null && EF.Functions.ILike(p.Gtin, like))
+                    || (p.CustomText != null && EF.Functions.ILike(p.CustomText, like)));
             },
             Filters = filters,
             Sorts = new Dictionary<string, (string, Func<IQueryable<Product>, bool, IOrderedQueryable<Product>>)>

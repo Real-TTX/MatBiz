@@ -84,6 +84,9 @@ public class Product : TenantEntity
 
     public string? CustomValues { get; set; }
 
+    /// <summary>The custom values as text (a column the database computes), for the search; never written.</summary>
+    public string? CustomText { get; private set; }
+
     public List<ProductImage> Images { get; set; } = [];
 
     public List<ProductPrice> Prices { get; set; } = [];
@@ -261,6 +264,7 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.CustomsTariff).HasMaxLength(20);
             e.Property(x => x.CountryOfOrigin).HasMaxLength(2);
             e.Property(x => x.CustomValues).HasColumnType("jsonb");
+            e.Property(x => x.CustomText).HasComputedColumnSql("\"CustomValues\"::text", stored: true);
             e.Property(x => x.VariantOptions).HasColumnType("jsonb");
             e.Property(x => x.VariantValues).HasColumnType("jsonb");
             e.HasIndex(x => x.ParentId);

@@ -115,6 +115,11 @@ namespace MatBiz.Modules.Crm.Data.Migrations
                     b.Property<decimal?>("CreditLimit")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("CustomText")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("\"CustomValues\"::text", true);
+
                     b.Property<string>("CustomValues")
                         .HasColumnType("jsonb");
 

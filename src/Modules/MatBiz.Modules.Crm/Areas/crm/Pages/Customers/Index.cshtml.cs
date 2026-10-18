@@ -102,7 +102,8 @@ public sealed class IndexModel(CustomerService customers, IPlatformContext platf
         {
             var like = SqlLike.Contains(text);
             return q.Where(c => EF.Functions.ILike(c.Name, like) || EF.Functions.ILike(c.Number, like)
-                || (c.Email != null && EF.Functions.ILike(c.Email, like)) || (c.City != null && EF.Functions.ILike(c.City, like)));
+                || (c.Email != null && EF.Functions.ILike(c.Email, like)) || (c.City != null && EF.Functions.ILike(c.City, like))
+                || (c.CustomText != null && EF.Functions.ILike(c.CustomText, like)));
         },
         Filters =
         [
