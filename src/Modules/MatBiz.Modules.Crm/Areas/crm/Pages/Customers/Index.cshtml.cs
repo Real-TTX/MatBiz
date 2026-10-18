@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 
 /// <summary>The customers of the tenant: a toolbar (search, filter, sort) above, the table, the pager directly below, the actions below it on the left.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
-public sealed class IndexModel(CustomerService customers, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class IndexModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -28,7 +28,7 @@ public sealed class IndexModel(CustomerService customers, IPlatformContext platf
     public async Task OnGetAsync()
     {
         Head("Kunden", platform.TenantName, ("Vertrieb & Kunden", null), ("Kunden", null));
-        var result = await ListBuilder.RunAsync(customers.Query(), Request, Spec(), HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(customers.Query(), Request, await SpecAsync(), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         IsFirst = result.Toolbar.Total == 0;
@@ -56,7 +56,7 @@ public sealed class IndexModel(CustomerService customers, IPlatformContext platf
             return Forbid();
         }
 
-        var spec = Spec() with { PageSize = 100_000 };
+        var spec = await SpecAsync() with { PageSize = 100_000 };
         var result = await ListBuilder.RunAsync(customers.Query(), Request, spec, HttpContext.RequestAborted);
         var csv = CustomerService.ToCsv(result.Items);
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
@@ -71,6 +71,23 @@ public sealed class IndexModel(CustomerService customers, IPlatformContext platf
             var url = Toolbar.UrlWithout(string.Empty);
             return url + (url.Contains('?') ? "&" : "?") + "handler=Export";
         }
+    }
+
+    /// <summary>The list with the filters of the value lists (industry, group) of the tenant.</summary>
+    private async Task<ListSpec<Customer>> SpecAsync()
+    {
+        var industries = (await lookups.ValuesAsync(CrmModule.Lists.Industry, false, HttpContext.RequestAborted)).Select(v => new FilterOption(v.Key, v.Label)).ToList();
+        var groups = (await lookups.ValuesAsync(CrmModule.Lists.Group, false, HttpContext.RequestAborted)).Select(v => new FilterOption(v.Key, v.Label)).ToList();
+        var spec = Spec();
+        return spec with
+        {
+            Filters =
+            [
+                .. spec.Filters,
+                new FilterSpec<Customer>("branche", "Branche", industries, (q, v) => q.Where(c => c.Industry == v)),
+                new FilterSpec<Customer>("gruppe", "Kundengruppe", groups, (q, v) => q.Where(c => c.Group == v)),
+            ],
+        };
     }
 
     private static ListSpec<Customer> Spec() => new()
