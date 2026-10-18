@@ -41,6 +41,7 @@
                 <dt>Projektleitung</dt><dd>@Ui.Person(p.ManagerUserId is { } m ? Model.Names.GetValueOrDefault(m) : null)</dd>
             </dl>
         </mb-card>
+        <partial name="_CustomValues" model="Model.CustomValues" />
         <mb-card title="Meilensteine" icon="check-square">
             @if (p.Milestones.Count == 0) { <p class="mat-hint">Noch keine Meilensteine.</p> }
             <ul class="mat-itemlist" id="milestones">

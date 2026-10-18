@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Hr.Pages;
 
 /// <summary>The employees with this year's hours and vacation; a form to add or change one (the right "Personal verwalten").</summary>
 [RequirePermission(HrModule.Permissions.Read)]
-public sealed class EmployeesModel(HrService hr, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class EmployeesModel(HrService hr, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long? Id { get; set; }
@@ -49,11 +49,20 @@ public sealed class EmployeesModel(HrService hr, IPlatformContext platform, IUse
             return Forbid();
         }
 
-        var (employee, errors) = await hr.SaveAsync(Id, Input, HttpContext.RequestAborted);
+        var posted = CustomFieldPost.Read(Request.Form);
+        var (employee, errors) = await hr.SaveAsync(Id, Input with { CustomPost = posted }, HttpContext.RequestAborted);
         if (employee is null)
         {
             Error = string.Join(" ", errors.Values);
+            foreach (var (field, message) in errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal)))
+            {
+                ModelState.AddModelError(field, message);
+            }
+
             await LoadAsync();
+            CustomForm = await customFields.FormAsync(HrModule.Records.Employee, Id is { } current ? (await hr.FindAsync(current))?.CustomValues : null, posted,
+                errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal)).ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value),
+                HttpContext.RequestAborted);
             return Page();
         }
 
@@ -61,8 +70,12 @@ public sealed class EmployeesModel(HrService hr, IPlatformContext platform, IUse
         return Redirect("/hr/Employees");
     }
 
+    public CustomFieldForm CustomForm { get; private set; } = new(HrModule.Records.Employee, []);
+
     private async Task LoadAsync()
     {
+        CustomForm = await customFields.FormAsync(HrModule.Records.Employee, Id is { } editing ? (await hr.FindAsync(editing))?.CustomValues : null, null, null,
+            HttpContext.RequestAborted);
         Head("Mitarbeiter", platform.TenantName, ("Personal", null), ("Mitarbeiter", null));
         foreach (var e in await hr.Employees().OrderBy(e => e.LastName).ThenBy(e => e.FirstName).ToListAsync(HttpContext.RequestAborted))
         {

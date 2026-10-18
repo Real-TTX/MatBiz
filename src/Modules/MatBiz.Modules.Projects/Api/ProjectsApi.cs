@@ -10,13 +10,14 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Modules.Projects.Api;
 
 public sealed record ProjectDto(long Id, string Number, string Name, ProjectStatus Status, long? CustomerId, string? CustomerName, long? ManagerUserId,
-    DateOnly? StartDate, DateOnly? EndDate, decimal? BudgetHours, decimal? BudgetAmount, decimal? HourlyRate, decimal BookedHours, decimal? UsedPercent)
+    DateOnly? StartDate, DateOnly? EndDate, decimal? BudgetHours, decimal? BudgetAmount, decimal? HourlyRate, decimal BookedHours, decimal? UsedPercent,
+    System.Text.Json.JsonElement? CustomFields = null)
 {
     public static ProjectDto Of(Project p)
     {
         var progress = ProjectService.ProgressOf(p);
         return new(p.Id, p.Number, p.Name, p.Status, p.CustomerId, p.CustomerName, p.ManagerUserId, p.StartDate, p.EndDate, p.BudgetHours, p.BudgetAmount, p.HourlyRate,
-            progress.BookedHours, progress.Used);
+            progress.BookedHours, progress.Used, MatBiz.Sdk.Contracts.CustomFieldPost.Element(p.CustomValues));
     }
 }
 

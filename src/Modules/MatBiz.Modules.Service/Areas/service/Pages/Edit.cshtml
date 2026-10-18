@@ -17,5 +17,6 @@
             <mb-textarea for="Input.Description" label="Beschreibung" rows="4" full="true" />
         </div>
     </mb-card>
+    <partial name="_CustomFields" model="Model.CustomForm" />
     <mb-buttons back-href="@(Model.Id is null ? "/service" : $"/service/Details?id={Model.Id}")" />
 </form>

@@ -7164,6 +7164,16 @@
               "string"
             ]
           },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
           "entryDate": {
             "type": [
               "null",
@@ -7553,6 +7563,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
             ]
           }
         }
@@ -10210,7 +10230,8 @@
               "string"
             ],
             "format": "double"
-          }
+          },
+          "customFields": {}
         }
       },
       "ProjectInput": {
@@ -10291,6 +10312,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
             ]
           }
         }
@@ -11810,6 +11841,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
             ]
           }
         }

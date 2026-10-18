@@ -28,6 +28,12 @@ public sealed record EquipmentInput
     public bool Active { get; init; } = true;
 
     public string? Notes { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 public sealed record TicketInput
@@ -49,6 +55,12 @@ public sealed record TicketInput
     public DateOnly? ScheduledDate { get; init; }
 
     public string? Description { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 public sealed record ItemInput(ItemKind Kind, string? Description, decimal Quantity, decimal? UnitPrice, DateOnly? WorkDate = null);
@@ -74,7 +86,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// New → Scheduled → In Arbeit → Erledigt → Abgerechnet (or Storniert), scheduling needs a date, completing needs a note what was done; hours and
 /// material only while the ticket is open. Completing a maintenance moves the next maintenance of the equipment on by its interval.
 /// </summary>
-public sealed class ServiceService(ServiceDbContext db, IPlatformContext platform, IUserDirectory users, ISettings settings, TimeProvider clock)
+public sealed class ServiceService(ServiceDbContext db, IPlatformContext platform, IUserDirectory users, ISettings settings, TimeProvider clock, ICustomFields customFields)
 {
     public DateOnly Today => Fmt.Today(clock);
 
@@ -155,6 +167,13 @@ public sealed class ServiceService(ServiceDbContext db, IPlatformContext platfor
         equipment.IntervalMonths = input.IntervalMonths;
         equipment.Active = input.Active;
         equipment.Notes = Clean(input.Notes, 2000);
+        var custom = await customFields.ValidateAsync(ServiceModule.Records.Equipment, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), equipment.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Equipment>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        equipment.CustomValues = custom.Json;
 
         // Without an interval nothing is due; a date given wins; otherwise the date follows from the last maintenance (or the start-up).
         equipment.NextMaintenance = input.IntervalMonths is null ? null
@@ -219,6 +238,13 @@ public sealed class ServiceService(ServiceDbContext db, IPlatformContext platfor
         ticket.TechnicianUserId = input.TechnicianUserId;
         ticket.ScheduledDate = input.ScheduledDate;
         ticket.Description = Clean(input.Description, 4000);
+        var custom = await customFields.ValidateAsync(ServiceModule.Records.Ticket, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), ticket.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Ticket>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        ticket.CustomValues = custom.Json;
         if (id is null && input.ScheduledDate is not null)
         {
             ticket.Status = TicketStatus.Scheduled;

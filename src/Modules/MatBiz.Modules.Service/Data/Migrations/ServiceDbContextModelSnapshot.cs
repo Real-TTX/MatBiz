@@ -40,6 +40,9 @@ namespace MatBiz.Modules.Service.Data.Migrations
                     b.Property<long?>("CreateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<long?>("CustomerId")
                         .HasColumnType("bigint");
 
@@ -159,6 +162,9 @@ namespace MatBiz.Modules.Service.Data.Migrations
 
                     b.Property<long?>("CreateUserId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
 
                     b.Property<long?>("CustomerId")
                         .HasColumnType("bigint");

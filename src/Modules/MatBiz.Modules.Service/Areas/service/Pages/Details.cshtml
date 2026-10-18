@@ -42,6 +42,7 @@
             </dl>
             @if (t.Description is not null) { <p class="mb-prewrap">@t.Description</p> }
         </mb-card>
+        <partial name="_CustomValues" model="Model.CustomValues" />
         @if (Model.CanWrite && next.Count > 0)
         {
             <form class="mat-form" method="post" novalidate id="status-form">

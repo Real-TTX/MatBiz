@@ -39,6 +39,8 @@ public class Project : TenantEntity
     /// <summary>The rate of an hour, for the value of the hours booked.</summary>
     public decimal? HourlyRate { get; set; }
 
+    public string? CustomValues { get; set; }
+
     public string? Description { get; set; }
 
     public List<Milestone> Milestones { get; set; } = [];
@@ -107,6 +109,7 @@ public class ProjectsDbContext(DbContextOptions<ProjectsDbContext> options, Modu
     {
         b.Entity<Project>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.Property(x => x.Number).HasMaxLength(40);
             e.Property(x => x.Name).HasMaxLength(200);

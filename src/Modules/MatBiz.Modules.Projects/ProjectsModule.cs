@@ -35,6 +35,11 @@ public sealed class ProjectsModule : MatBizModule
         public const string Export = "projects.export";
     }
 
+    public static class Records
+    {
+        public const string Project = "projects.project";
+    }
+
     public static class Events
     {
         public const string ProjectCreated = "projects.project.created";
@@ -61,6 +66,7 @@ public sealed class ProjectsModule : MatBizModule
                 new MenuEntry("Meine Zeiten", "/projects/Times", "clock", Permissions.Book))
 
             .RecordPage("projects.project", "Projekt", "briefcase", "/projects/Details?id={id}")
+            .CustomFields(Records.Project, "Projekt")
             .Database<ProjectsDbContext>(ProjectsDbContext.SchemaName)
             .DashboardTile<ProjectTile>()
             .Search<ProjectSearch>();

@@ -37,6 +37,8 @@ public class Employee : TenantEntity
 
     public string? Department { get; set; }
 
+    public string? CustomValues { get; set; }
+
     public DateOnly? EntryDate { get; set; }
 
     public DateOnly? ExitDate { get; set; }
@@ -118,6 +120,7 @@ public class HrDbContext(DbContextOptions<HrDbContext> options, ModuleDbDependen
     {
         b.Entity<Employee>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.PersonnelNumber }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique().HasFilter("\"UserId\" IS NOT NULL AND \"UpdateState\" <> 0");
             e.Ignore(x => x.FullName);

@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Projects.Pages;
 
 /// <summary>A project: progress against the budget, milestones (add, done/open), the hours booked (book your own).</summary>
 [RequirePermission(ProjectsModule.Permissions.Read)]
-public sealed class DetailsModel(ProjectService projects, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
+public sealed class DetailsModel(ProjectService projects, IPlatformContext platform, IUserDirectory users, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -35,6 +35,8 @@ public sealed class DetailsModel(ProjectService projects, IPlatformContext platf
     public Project Project { get; private set; } = null!;
 
     public Progress Progress { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
@@ -107,6 +109,7 @@ public sealed class DetailsModel(ProjectService projects, IPlatformContext platf
         }
 
         Project = project;
+        CustomValues = await customFields.DisplayAsync(ProjectsModule.Records.Project, project.CustomValues, HttpContext.RequestAborted);
         Progress = ProjectService.ProgressOf(project);
         Names = await users.NamesAsync(project.TimeEntries.Select(t => t.UserId).Append(project.ManagerUserId ?? 0), HttpContext.RequestAborted);
         ViewData["OwnHead"] = true;

@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Service.Pages;
 
 /// <summary>A ticket: what and for whom, moving it on (with what was done), hours and material.</summary>
 [RequirePermission(ServiceModule.Permissions.Read)]
-public sealed class DetailsModel(ServiceService service, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
+public sealed class DetailsModel(ServiceService service, IPlatformContext platform, IUserDirectory users, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -34,6 +34,8 @@ public sealed class DetailsModel(ServiceService service, IPlatformContext platfo
     public DateOnly? WorkDate { get; set; }
 
     public Ticket Ticket { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
@@ -106,6 +108,7 @@ public sealed class DetailsModel(ServiceService service, IPlatformContext platfo
         }
 
         Ticket = ticket;
+        CustomValues = await customFields.DisplayAsync(ServiceModule.Records.Ticket, ticket.CustomValues, HttpContext.RequestAborted);
         Resolution ??= ticket.Resolution;
         Names = await users.NamesAsync(ticket.Items.Where(i => i.UserId is not null).Select(i => i.UserId!.Value).Append(ticket.TechnicianUserId ?? 0), HttpContext.RequestAborted);
         ViewData["OwnHead"] = true;

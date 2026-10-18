@@ -70,6 +70,7 @@
                 <mb-switch for="Input.Active" label="In Betrieb" />
                 <mb-textarea for="Input.Notes" label="Notizen" rows="2" full="true" />
             </div>
+            <partial name="_CustomFields" model="Model.CustomForm" />
             <div class="mat-btn-row">
                 <button type="submit" class="mat-btn mat-btn--primary" id="save-equipment">@Ui.Icon("save")<span>Speichern</span></button>
                 @if (Model.Id is not null) { <a class="mat-btn mat-btn--secondary" href="/service/Equipment">@Ui.Icon("plus")<span>Neue Anlage</span></a> }

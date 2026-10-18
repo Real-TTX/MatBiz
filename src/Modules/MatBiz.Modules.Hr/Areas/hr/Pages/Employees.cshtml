@@ -46,6 +46,7 @@
                 <mb-input for="Input.WeeklyHours" label="Wochenstunden" type="number" min="0" max="60" step="0.5" />
                 <mb-input for="Input.VacationDays" label="Urlaubstage im Jahr" type="number" min="0" max="60" step="1" />
             </div>
+            <partial name="_CustomFields" model="Model.CustomForm" />
             <div class="mat-btn-row">
                 <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
                 @if (Model.Id is not null) { <a class="mat-btn mat-btn--secondary" href="/hr/Employees">@Ui.Icon("plus")<span>Neuer Mitarbeiter</span></a> }

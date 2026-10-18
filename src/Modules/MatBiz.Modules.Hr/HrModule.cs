@@ -36,6 +36,11 @@ public sealed class HrModule : MatBizModule
         public const string Approve = "hr.approve";
     }
 
+    public static class Records
+    {
+        public const string Employee = "hr.employee";
+    }
+
     public static class Events
     {
         public const string AbsenceRequested = "hr.absence.requested";
@@ -58,6 +63,7 @@ public sealed class HrModule : MatBizModule
                 new MenuEntry("Mitarbeiter", "/hr/Employees", "users", Permissions.Read),
                 new MenuEntry("Abwesenheiten", "/hr/Absences", "calendar", Permissions.Read))
 
+            .CustomFields(Records.Employee, "Mitarbeiter")
             .Database<HrDbContext>(HrDbContext.SchemaName)
             .DashboardTile<HrTile>();
     }

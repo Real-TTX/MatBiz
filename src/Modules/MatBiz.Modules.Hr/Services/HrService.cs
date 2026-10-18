@@ -20,6 +20,12 @@ public sealed record EmployeeInput
 
     public string? Department { get; init; }
 
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
+
     public DateOnly? EntryDate { get; init; }
 
     public DateOnly? ExitDate { get; init; }
@@ -46,7 +52,7 @@ public sealed record EmployeeYear(int Year, int Entitlement, decimal VacationTak
 /// The rules of HR: one employee per user account; clocking in once at a time, the break by law when none is given (more than 6 hours: 30 minutes,
 /// more than 9: 45); absences over whole working days, never overlapping, vacation never beyond what is left; sick leave needs no approval.
 /// </summary>
-public sealed class HrService(HrDbContext db, IPlatformContext platform, IUserDirectory users, TimeProvider clock)
+public sealed class HrService(HrDbContext db, IPlatformContext platform, IUserDirectory users, TimeProvider clock, ICustomFields customFields)
 {
     public DateOnly Today => Fmt.Today(clock);
 
@@ -141,6 +147,13 @@ public sealed class HrService(HrDbContext db, IPlatformContext platform, IUserDi
         employee.Email = Text(input.Email);
         employee.Position = Text(input.Position);
         employee.Department = Text(input.Department);
+        var custom = await customFields.ValidateAsync(HrModule.Records.Employee, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), employee.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return (null, custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        employee.CustomValues = custom.Json;
         employee.EntryDate = input.EntryDate;
         employee.ExitDate = input.ExitDate;
         employee.WeeklyHours = input.WeeklyHours;

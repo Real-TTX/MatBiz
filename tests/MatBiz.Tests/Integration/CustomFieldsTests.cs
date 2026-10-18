@@ -88,4 +88,29 @@ public sealed class CustomFieldsTests(AppFixture app)
         var found = await client.GetFromJsonAsync<JsonElement>("/api/v1/platform/records?type=crm.customer&q=Hafenkontor", Json);
         Assert.Equal(partner, Assert.Single(found.EnumerateArray()).GetProperty("id").GetInt64());
     }
+
+    [DatabaseFact]
+    public async Task Other_modules_carry_custom_fields_too()
+    {
+        var tenant = await app.CreateTenantAsync("Felder B");
+        var client = app.ApiClient(await app.CreateKeyAsync(tenant, MatBiz.Modules.Projects.ProjectsModule.Permissions.Read, MatBiz.Modules.Projects.ProjectsModule.Permissions.Write,
+            MatBiz.Modules.Service.ServiceModule.Permissions.Read, MatBiz.Modules.Service.ServiceModule.Permissions.Write));
+        await app.AsAdminInAsync(tenant, async sp =>
+        {
+            var db = sp.GetRequiredService<PlatformDbContext>();
+            db.CustomField.AddRange(
+                new CustomField { RecordType = "projects.project", Key = "contract", Label = "Vertragsnummer", Type = CustomFieldType.Text, Required = true },
+                new CustomField { RecordType = "service.ticket", Key = "warranty", Label = "Garantiefall", Type = CustomFieldType.Bool });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/projects/projects", new { name = "Ohne Vertrag" })).StatusCode);
+        var project = await (await client.PostAsJsonAsync("/api/v1/projects/projects", new { name = "Mit Vertrag", customFields = new { contract = "RV-2027-04" } }))
+            .Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal("RV-2027-04", project.GetProperty("customFields").GetProperty("contract").GetString());
+        var ticket = await (await client.PostAsJsonAsync("/api/v1/service/tickets", new { title = "Pumpe defekt", customFields = new { warranty = true } }))
+            .Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/service/tickets/{ticket.GetProperty("id").GetInt64()}")).StatusCode);
+    }
 }

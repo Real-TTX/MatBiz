@@ -13,7 +13,7 @@ namespace MatBiz.Modules.Service.Pages;
 
 /// <summary>A new or open ticket: what, for whom, which equipment, who and when.</summary>
 [RequirePermission(ServiceModule.Permissions.Write)]
-public sealed class EditModel(ServiceService service, IUserDirectory users) : PageModelBase
+public sealed class EditModel(ServiceService service, IUserDirectory users, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -79,7 +79,8 @@ public sealed class EditModel(ServiceService service, IUserDirectory users) : Pa
 
     public async Task<IActionResult> OnPostAsync()
     {
-        var result = await service.SaveAsync(Id, Input.ToInput(), HttpContext.RequestAborted);
+        var posted = CustomFieldPost.Read(Request.Form);
+        var result = await service.SaveAsync(Id, Input.ToInput() with { CustomPost = posted }, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             if (result.Errors.ContainsKey(string.Empty))
@@ -89,10 +90,11 @@ public sealed class EditModel(ServiceService service, IUserDirectory users) : Pa
 
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError("Input." + field, message);
+                ModelState.AddModelError(field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
-            await PrepareAsync();
+            await PrepareAsync(posted, result.Errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal))
+                .ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value));
             return Page();
         }
 
@@ -100,8 +102,12 @@ public sealed class EditModel(ServiceService service, IUserDirectory users) : Pa
         return Redirect($"/service/Details?id={result.Value!.Id}");
     }
 
-    private async Task PrepareAsync()
+    public CustomFieldForm CustomForm { get; private set; } = new(ServiceModule.Records.Ticket, []);
+
+    private async Task PrepareAsync(IReadOnlyDictionary<string, string[]>? posted = null, IReadOnlyDictionary<string, string>? customErrors = null)
     {
+        var stored = Id is { } id ? (await service.FindAsync(id, HttpContext.RequestAborted))?.CustomValues : null;
+        CustomForm = await customFields.FormAsync(ServiceModule.Records.Ticket, stored, posted, customErrors, HttpContext.RequestAborted);
         var title = Id is null ? "Neuer Serviceauftrag" : Input.Title;
         ViewData["ActiveHref"] = "/service";
         Head(title, null, ("Service", "/service"), (title, null));

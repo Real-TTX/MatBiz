@@ -63,6 +63,8 @@ public class Equipment : TenantEntity
     public bool Active { get; set; } = true;
 
     public string? Notes { get; set; }
+
+    public string? CustomValues { get; set; }
 }
 
 /// <summary>A service ticket: a repair, a maintenance or an installation for a customer, done by a technician, with the hours and material used.</summary>
@@ -98,6 +100,8 @@ public class Ticket : TenantEntity
     public string? Resolution { get; set; }
 
     public List<TicketItem> Items { get; set; } = [];
+
+    public string? CustomValues { get; set; }
 }
 
 /// <summary>Hours or material on a ticket.</summary>
@@ -150,6 +154,7 @@ public class ServiceDbContext(DbContextOptions<ServiceDbContext> options, Module
     {
         b.Entity<Equipment>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.NextMaintenance });
             e.Property(x => x.Number).HasMaxLength(20);
@@ -161,6 +166,7 @@ public class ServiceDbContext(DbContextOptions<ServiceDbContext> options, Module
         });
         b.Entity<Ticket>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.Status });
             e.Property(x => x.Number).HasMaxLength(20);

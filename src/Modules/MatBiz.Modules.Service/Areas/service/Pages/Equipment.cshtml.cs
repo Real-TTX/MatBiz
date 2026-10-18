@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Service.Pages;
 
 /// <summary>The maintenances due (open a maintenance ticket with one click), all equipment, and the form to add or change one.</summary>
 [RequirePermission(ServiceModule.Permissions.Read)]
-public sealed class EquipmentModel(ServiceService service, IPlatformContext platform) : PageModelBase
+public sealed class EquipmentModel(ServiceService service, IPlatformContext platform, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -81,7 +81,8 @@ public sealed class EquipmentModel(ServiceService service, IPlatformContext plat
             return Forbid();
         }
 
-        var result = await service.SaveEquipmentAsync(Id, Input.ToInput(), HttpContext.RequestAborted);
+        var posted = CustomFieldPost.Read(Request.Form);
+        var result = await service.SaveEquipmentAsync(Id, Input.ToInput() with { CustomPost = posted }, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             if (result.Errors.ContainsKey(string.Empty))
@@ -92,10 +93,13 @@ public sealed class EquipmentModel(ServiceService service, IPlatformContext plat
             Error = string.Join(" ", result.Errors.Values);
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError("Input." + field, message);
+                ModelState.AddModelError(field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             await LoadAsync();
+            CustomForm = await customFields.FormAsync(ServiceModule.Records.Equipment, Id is { } current ? (await service.FindEquipmentAsync(current))?.CustomValues : null, posted,
+                result.Errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal)).ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value),
+                HttpContext.RequestAborted);
             return Page();
         }
 
@@ -121,8 +125,12 @@ public sealed class EquipmentModel(ServiceService service, IPlatformContext plat
         return Redirect($"/service/Details?id={result.Value.Id}");
     }
 
+    public CustomFieldForm CustomForm { get; private set; } = new(ServiceModule.Records.Equipment, []);
+
     private async Task LoadAsync()
     {
+        CustomForm = await customFields.FormAsync(ServiceModule.Records.Equipment, Id is { } editing ? (await service.FindEquipmentAsync(editing))?.CustomValues : null, null, null,
+            HttpContext.RequestAborted);
         Head("Anlagen & Wartung", platform.TenantName, ("Service", "/service"), ("Anlagen & Wartung", null));
         var ct = HttpContext.RequestAborted;
         Due = await service.Due().OrderBy(e => e.NextMaintenance).ToListAsync(ct);

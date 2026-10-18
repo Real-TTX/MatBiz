@@ -30,6 +30,12 @@ public sealed record ProjectInput
     public decimal? HourlyRate { get; init; }
 
     public string? Description { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 public sealed record TimeInput(long ProjectId, DateOnly? WorkDate, decimal Hours, string? Description, bool Billable = true);
@@ -60,7 +66,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The rules of projects: numbering, dates in order, budgets not negative, the manager works in the tenant; hours only on active projects (or
 /// planned ones), at most 24 a day per person, booked by the person themself; a completed project takes no more hours.
 /// </summary>
-public sealed class ProjectService(ProjectsDbContext db, IPlatformContext platform, IUserDirectory users, ISettings settings, TimeProvider clock)
+public sealed class ProjectService(ProjectsDbContext db, IPlatformContext platform, IUserDirectory users, ISettings settings, TimeProvider clock, ICustomFields customFields)
 {
     public DateOnly Today => Fmt.Today(clock);
 
@@ -123,6 +129,13 @@ public sealed class ProjectService(ProjectsDbContext db, IPlatformContext platfo
         project.BudgetAmount = input.BudgetAmount;
         project.HourlyRate = input.HourlyRate;
         project.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
+        var custom = await customFields.ValidateAsync(ProjectsModule.Records.Project, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), project.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Project>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        project.CustomValues = custom.Json;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (id is null)
         {

@@ -103,6 +103,9 @@ namespace MatBiz.Modules.Hr.Data.Migrations
                     b.Property<long?>("CreateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Department")
                         .HasColumnType("text");
 

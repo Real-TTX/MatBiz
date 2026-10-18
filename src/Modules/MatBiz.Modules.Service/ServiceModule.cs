@@ -35,6 +35,12 @@ public sealed class ServiceModule : MatBizModule
         public const string Equipment = "service.equipment";
     }
 
+    public static class Records
+    {
+        public const string Ticket = "service.ticket";
+        public const string Equipment = "service.equipment";
+    }
+
     public static class Events
     {
         public const string TicketCreated = "service.ticket.created";
@@ -68,6 +74,8 @@ public sealed class ServiceModule : MatBizModule
 
             .RecordPage("service.ticket", "Serviceauftrag", "wrench", "/service/Details?id={id}")
             .RecordPage("service.equipment", "Anlage", "box", "/service/Equipment?id={id}")
+            .CustomFields(Records.Ticket, "Serviceauftrag")
+            .CustomFields(Records.Equipment, "Anlage")
             .Database<ServiceDbContext>(ServiceDbContext.SchemaName)
             .DashboardTile<ServiceTile>()
             .Search<ServiceSearch>();
