@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Crm.Pages.Persons;
 
 /// <summary>A person: contact data, the companies it works for (link to another one, change or end a link), custom fields.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
-public sealed class DetailsModel(PersonService persons, IPlatformContext platform, ICustomFields customFields, ILookups lookups) : PageModelBase
+public sealed class DetailsModel(PersonService persons, IPlatformContext platform, ICustomFields customFields, ILookups lookups, IModuleStatus modules) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -41,6 +41,10 @@ public sealed class DetailsModel(PersonService persons, IPlatformContext platfor
     public string? Error { get; private set; }
 
     public bool CanWrite => platform.Has(CrmModule.Permissions.Write);
+
+    /// <summary>A new task about this person (when the module of tasks is on).</summary>
+    public string? NewTaskUrl => modules.IsEnabled("tasks")
+        ? $"/tasks/Edit?referenceType={CrmModule.Records.Person}&referenceId={Id}&referenceLabel={Uri.EscapeDataString(Person.FullName)}" : null;
 
     public async Task<IActionResult> OnGetAsync() => await LoadAsync() ? Page() : NotFound();
 

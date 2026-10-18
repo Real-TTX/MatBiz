@@ -11,6 +11,10 @@
         {
             <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.ShareUrl" aria-label="Teilen" data-tip="Teilen">@Ui.Icon("share")</a>
         }
+        @if (Model.NewTaskUrl is { } taskUrl)
+        {
+            <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@taskUrl" aria-label="Aufgabe anlegen" data-tip="Aufgabe anlegen" id="new-task">@Ui.Icon("check-square")</a>
+        }
         @if (Model.CanWrite)
         {
             <a class="mat-btn mat-btn--primary mat-btn--icon" href="/crm/Customers/Edit?id=@c.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>

@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 /// <summary>One customer: overview, contact persons and history in tabs; editing, sharing and new entries from here.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
 public sealed class DetailsModel(CustomerService customers, PersonService persons, IPlatformContext platform, IUserDirectory users, TimeProvider clock,
-    ICustomFields customFields, ILookups lookups, IRecordLinks links, CrmDbContext db) : PageModelBase
+    ICustomFields customFields, ILookups lookups, IRecordLinks links, CrmDbContext db, IModuleStatus modules) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -34,6 +34,10 @@ public sealed class DetailsModel(CustomerService customers, PersonService person
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
     public List<Customer> Children { get; private set; } = [];
+
+    /// <summary>A new task about this customer (when the module of tasks is on).</summary>
+    public string? NewTaskUrl => modules.IsEnabled("tasks")
+        ? $"/tasks/Edit?referenceType={CrmModule.Records.Customer}&referenceId={Id}&referenceLabel={Uri.EscapeDataString(Customer.Name)}" : null;
 
     /// <summary>The suppliers that are this company (from the events of the supplier module).</summary>
     public List<SupplierRole> SupplierRoles { get; private set; } = [];

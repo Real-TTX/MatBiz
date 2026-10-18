@@ -36,6 +36,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   **mehreren Firmen** zugeordnet sein – je Firma mit Rolle/Funktion, Abteilung, dienstlicher E-Mail und Telefon, Hauptkontakt (einer je Firma); ein
   neuer Name gilt überall; Zuordnung lösen lässt die Person bestehen. Die bisherigen Ansprechpartner wurden zu Personen (API v1 der Ansprechpartner
   unverändert, legt dahinter eine Person an)
+- **Aufgabe anlegen** direkt auf Kunden- und Personenseite (mit Bezug auf den Datensatz, wenn das Aufgaben-Modul eingeschaltet ist)
 - **Firmengruppen**: Mutterfirma per Suche, Tochterfirmen auf der Kundenseite; nie die Firma selbst oder eine ihrer Töchter
 - **Mehrere Adressen** je Kunde (Rechnung, Lieferung, sonstige; Zusatzzeile; ein Standard je Art) neben der Hauptanschrift; sie reisen mit den
   Kunden-Ereignissen: **Angebote, Aufträge und Rechnungen** übernehmen die Standard-Rechnungsadresse (sonst die Hauptanschrift), Angebote und
