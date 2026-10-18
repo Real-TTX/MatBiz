@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 
 /// <summary>Creates and changes a customer (a page of its own, never inline). Dependent fields appear only when they are needed.</summary>
 [RequirePermission(CrmModule.Permissions.Write)]
-public sealed class EditModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
+public sealed class EditModel(CustomerService customers, IPlatformContext platform, IUserDirectory users, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -65,6 +65,12 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
 
         public string? ParentLabel { get; set; }
 
+        [Display(Name = "Branche")]
+        public string? Industry { get; set; }
+
+        [Display(Name = "Kundengruppe")]
+        public string? Group { get; set; }
+
         public CustomerInput ToInput() => new()
         {
             Kind = Kind,
@@ -83,6 +89,8 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
             Tags = (Tags ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Remarks = Remarks,
             ParentId = ParentId,
+            Industry = Industry,
+            Group = Group,
         };
     }
 
@@ -104,6 +112,10 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
 
     public CustomFieldForm CustomForm { get; private set; } = new(CrmModule.Records.Customer, []);
 
+    public List<SelectListItem> Industries { get; private set; } = [];
+
+    public List<SelectListItem> Groups { get; private set; } = [];
+
     public List<SelectListItem> Kinds { get; } = Options.Of<CustomerKind>(Labels.Of);
 
     public List<SelectListItem> Statuses { get; } = Options.Of<CustomerStatus>(Labels.Of);
@@ -123,7 +135,7 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
             {
                 Kind = c.Kind, Status = c.Status, Name = c.Name, Email = c.Email, Phone = c.Phone, Website = c.Website, Street = c.Street,
                 PostalCode = c.PostalCode, City = c.City, Country = c.Country, VatId = c.VatId, CreditLimit = c.CreditLimit, OwnerUserId = c.OwnerUserId,
-                Tags = string.Join(", ", c.Tags), Remarks = c.Remarks, ParentId = c.ParentId, ParentLabel = c.Parent?.Name,
+                Tags = string.Join(", ", c.Tags), Remarks = c.Remarks, ParentId = c.ParentId, ParentLabel = c.Parent?.Name, Industry = c.Industry, Group = c.Group,
             };
         }
         else
@@ -176,9 +188,15 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
         return Redirect("/crm/Customers");
     }
 
+    /// <summary>The active values of a list, plus the current one when it was switched off.</summary>
+    private async Task<List<SelectListItem>> ChoicesAsync(string list, string? current)
+        => [.. (await lookups.ValuesAsync(list, true, HttpContext.RequestAborted)).Where(v => v.Active || v.Key == current).Select(v => new SelectListItem(v.Label, v.Key))];
+
     private async Task PrepareAsync(IReadOnlyDictionary<string, string[]>? posted = null, IReadOnlyDictionary<string, string>? customErrors = null)
     {
         CustomForm = await customFields.FormAsync(CrmModule.Records.Customer, Customer?.CustomValues, posted, customErrors, HttpContext.RequestAborted);
+        Industries = await ChoicesAsync(CrmModule.Lists.Industry, Input.Industry);
+        Groups = await ChoicesAsync(CrmModule.Lists.Group, Input.Group);
         var title = Customer is null ? "Neuer Kunde" : Customer.Name;
         Head(title, Customer?.Number ?? "Die Kundennummer wird beim Speichern vergeben.",
             ("Vertrieb & Kunden", null), ("Kunden", "/crm/Customers"), (title, null));

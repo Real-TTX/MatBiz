@@ -86,6 +86,8 @@ public class Product : TenantEntity
 
     public List<ProductImage> Images { get; set; } = [];
 
+    public List<ProductPrice> Prices { get; set; } = [];
+
     /// <summary>The main article of a variant (a variant is a full article: own number, EAN, price, stock).</summary>
     public long? ParentId { get; set; }
 
@@ -96,6 +98,27 @@ public class Product : TenantEntity
 
     /// <summary>On a variant: its values (JSON <c>{"Größe": "M", "Farbe": "Rot"}</c>).</summary>
     public string? VariantValues { get; set; }
+}
+
+/// <summary>
+/// A further price of an article: from a quantity on, optionally only for a customer group (a key of <c>crm.group</c>) and a period. The lowest price that
+/// fits wins; without one the sales price counts.
+/// </summary>
+public class ProductPrice : TenantEntity
+{
+    public long ProductId { get; set; }
+
+    public Product? Product { get; set; }
+
+    public decimal MinQuantity { get; set; } = 1m;
+
+    public decimal Price { get; set; }
+
+    public string? CustomerGroup { get; set; }
+
+    public DateOnly? ValidFrom { get; set; }
+
+    public DateOnly? ValidTo { get; set; }
 }
 
 /// <summary>A picture of an article; exactly one is the main picture while there are any.</summary>
@@ -167,6 +190,8 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
 
     public DbSet<ProductImage> ProductImage => Set<ProductImage>();
 
+    public DbSet<ProductPrice> ProductPrice => Set<ProductPrice>();
+
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
 
     protected override void OnModuleModelCreating(ModelBuilder b)
@@ -199,6 +224,14 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.VariantValues).HasColumnType("jsonb");
             e.HasIndex(x => x.ParentId);
             e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<ProductPrice>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ProductId });
+            e.Property(x => x.MinQuantity).HasColumnType("numeric(12,3)");
+            e.Property(x => x.Price).HasColumnType("numeric(18,4)");
+            e.Property(x => x.CustomerGroup).HasMaxLength(60);
+            e.HasOne(x => x.Product).WithMany(x => x.Prices).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ProductImage>(e =>
         {

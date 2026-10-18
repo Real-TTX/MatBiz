@@ -49,6 +49,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
                     b.Property<DateTime>("EventDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Group")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -159,6 +162,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("Prices")
+                        .HasColumnType("jsonb");
 
                     b.Property<long>("ProductId")
                         .HasColumnType("bigint");

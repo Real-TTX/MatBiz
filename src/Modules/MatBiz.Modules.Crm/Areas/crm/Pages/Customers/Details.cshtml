@@ -55,6 +55,8 @@
                         {
                             <dt>Kreditlimit</dt><dd>@(c.CreditLimit is { } limit ? Fmt.Money(limit) : "–")</dd>
                         }
+                        @if (Model.IndustryLabel is not null) { <dt>Branche</dt><dd>@Model.IndustryLabel</dd> }
+                        @if (Model.GroupLabel is not null) { <dt>Kundengruppe</dt><dd id="customer-group">@Model.GroupLabel</dd> }
                         <dt>Betreut von</dt><dd>@Ui.Person(c.OwnerUserId is { } o ? Model.Names.GetValueOrDefault(o) : null)</dd>
                         @if (c.Parent is { } parent) { <dt>Mutterfirma</dt><dd id="parent"><a href="/crm/Customers/Details?id=@parent.Id">@parent.Name</a></dd> }
                         @if (Model.Children.Count > 0)

@@ -38,6 +38,8 @@
             {
                 <mb-input for="Input.CreditLimit" label="Kreditlimit (EUR)" type="number" min="0" step="0.01" />
             }
+            <mb-select for="Input.Industry" label="Branche" items="Model.Industries" empty="(keine)" />
+            <mb-select for="Input.Group" label="Kundengruppe" items="Model.Groups" empty="(keine)" hint="Für Preise je Kundengruppe." />
             <div class="mat-field@(Model.ParentError is null ? "" : " is-invalid")">
                 <label class="mat-label" for="parent">Mutterfirma</label>
                 <input class="mat-input" type="search" id="parent" name="Input.ParentLabel" value="@Model.Input.ParentLabel" autocomplete="off" list="parent-list"

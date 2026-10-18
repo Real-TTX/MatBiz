@@ -77,6 +77,12 @@ public class Customer : TenantEntity
 
     public Customer? Parent { get; set; }
 
+    /// <summary>A key of the value list <c>crm.industry</c>.</summary>
+    public string? Industry { get; set; }
+
+    /// <summary>A key of the value list <c>crm.group</c> (prices per customer group).</summary>
+    public string? Group { get; set; }
+
     public List<Contact> Contacts { get; set; } = [];
 
     public List<CustomerNote> Notes { get; set; } = [];
@@ -231,6 +237,8 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
             e.Property(x => x.Country).HasMaxLength(2);
             e.Property(x => x.VatId).HasMaxLength(30);
             e.HasIndex(x => x.ParentId);
+            e.Property(x => x.Industry).HasMaxLength(60);
+            e.Property(x => x.Group).HasMaxLength(60);
             e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<Person>(e =>

@@ -33,11 +33,13 @@ public sealed record CustomerDto(
     DateTime CreateDate,
     DateTime UpdateDate,
     JsonElement? CustomFields = null,
-    long? ParentId = null)
+    long? ParentId = null,
+    string? Industry = null,
+    string? Group = null)
 {
     public static CustomerDto Of(Customer c) => new(c.Id, c.Number, c.Kind, c.Status, c.Name, c.Email, c.Phone, c.Website, c.Street, c.PostalCode, c.City, c.Country,
         c.VatId, c.CreditLimit, c.OwnerUserId, c.Tags, c.Remarks, DateTime.SpecifyKind(c.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(c.UpdateDate, DateTimeKind.Utc),
-        CustomFieldPost.Element(c.CustomValues), c.ParentId);
+        CustomFieldPost.Element(c.CustomValues), c.ParentId, c.Industry, c.Group);
 }
 
 public sealed record CustomerPage(IReadOnlyList<CustomerDto> Items, int Page, int PageSize, int Total);

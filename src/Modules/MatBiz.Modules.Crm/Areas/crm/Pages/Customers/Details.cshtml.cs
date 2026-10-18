@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Crm.Pages.Customers;
 /// <summary>One customer: overview, contact persons and history in tabs; editing, sharing and new entries from here.</summary>
 [RequirePermission(CrmModule.Permissions.Read)]
 public sealed class DetailsModel(CustomerService customers, PersonService persons, IPlatformContext platform, IUserDirectory users, TimeProvider clock,
-    ICustomFields customFields) : PageModelBase
+    ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -34,6 +34,10 @@ public sealed class DetailsModel(CustomerService customers, PersonService person
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
     public List<Customer> Children { get; private set; } = [];
+
+    public string? IndustryLabel { get; private set; }
+
+    public string? GroupLabel { get; private set; }
 
     public string? Error { get; private set; }
 
@@ -155,6 +159,8 @@ public sealed class DetailsModel(CustomerService customers, PersonService person
         CustomValues = await customFields.DisplayAsync(CrmModule.Records.Customer, customer.CustomValues, HttpContext.RequestAborted);
         Notes = await customers.NotesAsync(Id, HttpContext.RequestAborted);
         Children = await customers.ChildrenAsync(Id, HttpContext.RequestAborted);
+        IndustryLabel = await lookups.LabelAsync(CrmModule.Lists.Industry, customer.Industry, HttpContext.RequestAborted);
+        GroupLabel = await lookups.LabelAsync(CrmModule.Lists.Group, customer.Group, HttpContext.RequestAborted);
         var ids = Notes.Where(n => n.CreateUserId is not null).Select(n => n.CreateUserId!.Value).ToList();
         if (customer.OwnerUserId is { } owner)
         {

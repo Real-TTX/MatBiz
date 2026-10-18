@@ -38,7 +38,8 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   unverändert, legt dahinter eine Person an)
 - **Firmengruppen**: Mutterfirma per Suche, Tochterfirmen auf der Kundenseite; nie die Firma selbst oder eine ihrer Töchter
 - **Mehrere Adressen** je Kunde (Rechnung, Lieferung, sonstige; Zusatzzeile; ein Standard je Art) neben der Hauptanschrift
-- Wertelisten Branche, Kundengruppe, Herkunft, Anrede; eigene Felder für Kunden und Personen
+- **Branche** und **Kundengruppe** als feste Felder aus Wertelisten (die Kundengruppe steuert Gruppenpreise); Wertelisten Herkunft und Anrede;
+  eigene Felder für Kunden und Personen
 - REST-API: `/persons` (Liste, anlegen, ändern, Firmen zuordnen/lösen), `/customers/{id}/addresses`, `parentId` am Kunden; Ereignisse `crm.person.*`
 - Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,
   6 Einstellungen
@@ -56,7 +57,10 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - **Varianten**: am Hauptartikel bis zu 3 Merkmale (z. B. Größe: S, M, L; Farbe: Grau, Navy), ein Klick legt die fehlenden Kombinationen an (höchstens 100);
   jede Variante ist ein **vollwertiger Artikel** (eigene Nummer, EAN, Preis, Bestand, „Variante von …“), übernimmt beim Anlegen Preise und Stammdaten –
   Vertrieb, Einkauf, Lager und Rechnungen behandeln sie wie jeden Artikel; ein Hauptartikel mit Varianten wird nicht gelöscht
-- Offen: Staffel-/Kundenpreise und Preislisten, Zubehör/Alternativen/Sets, Datenblätter als Anhang
+- **Staffel- und Gruppenpreise**: weitere Preise ab einer Menge, für eine **Kundengruppe** (Werteliste des CRM) und/oder einen Zeitraum; der
+  niedrigste passende gilt, sonst der Verkaufspreis. Die Preise reisen mit den Artikel-Ereignissen; der **Vertrieb** setzt beim Anlegen einer Position
+  den Preis passend zu Menge, Kundengruppe und Belegdatum (ein eingegebener Preis gewinnt)
+- Offen: Zubehör/Alternativen/Sets, Datenblätter als Anhang, Preislisten als eigene Objekte (Import/Export)
 
 ## Lieferanten (Phase 2)
 - Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund

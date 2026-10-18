@@ -156,6 +156,50 @@
                 }
             </dl>
         </mb-card>
+        <mb-card title="Staffel- und Gruppenpreise" icon="tag">
+            @if (p.Prices.Count == 0) { <p class="mat-hint" id="no-prices">Nur der Verkaufspreis. Weitere Preise gelten ab einer Menge, für eine Kundengruppe oder einen Zeitraum – der niedrigste passende zählt.</p> }
+            else
+            {
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="prices">
+                        <caption class="mat-sr-only">Weitere Preise</caption>
+                        <thead><tr><th scope="col">Für</th><th scope="col" class="mat-num">ab Menge</th><th scope="col" class="mat-num">Preis netto</th><th scope="col" class="mat-hide-sm">Gültig</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var pr in p.Prices)
+                            {
+                                <tr>
+                                    <td data-label="Für">@Model.GroupLabel(pr.CustomerGroup)</td>
+                                    <td data-label="ab Menge" class="mat-num">@Fmt.Number(pr.MinQuantity, 0) @p.Unit</td>
+                                    <td data-label="Preis netto" class="mat-num">@Model.Money(pr.Price)</td>
+                                    <td data-label="Gültig" class="mat-hide-sm">@Ui.TextOrNone(pr.ValidFrom is null && pr.ValidTo is null ? null : Fmt.Period(pr.ValidFrom, pr.ValidTo))</td>
+                                    <td class="mat-table__cell-actions">
+                                        @if (Model.CanWrite)
+                                        {
+                                            <form method="post" asp-page-handler="RemovePrice" asp-route-id="@p.Id" asp-route-priceId="@pr.Id">
+                                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Preis entfernen" data-tip="Entfernen">@Ui.Icon("trash")</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Price" asp-route-id="@p.Id" novalidate id="price-form">
+                    <div class="mat-form__grid">
+                        <mb-input name="minQuantity" id="price-min" label="ab Menge" type="number" min="0.001" step="any" value="1" />
+                        <mb-input name="price" id="price-amount" label="Preis netto" type="number" min="0" step="0.01" required="true" />
+                        <mb-select name="customerGroup" id="price-group" label="Kundengruppe" items="@Model.Groups.Where(g => g.Active).Select(g => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(g.Label, g.Key))" empty="(alle Kunden)" />
+                        <mb-input name="validFrom" id="price-from" label="Gültig ab" type="date" />
+                        <mb-input name="validTo" id="price-to" label="Gültig bis" type="date" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="add-price">@Ui.Icon("plus")<span>Preis anlegen</span></button></div>
+                </form>
+            }
+        </mb-card>
         @if (p.Kind == ProductKind.Goods)
         {
             <mb-card title="Logistik" icon="layers">

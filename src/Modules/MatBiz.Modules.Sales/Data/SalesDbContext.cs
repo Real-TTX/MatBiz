@@ -141,6 +141,9 @@ public class CustomerRef : AuditedEntity, ITenantOwned, INotAudited
 
     public string? VatId { get; set; }
 
+    /// <summary>The customer group (a key of <c>crm.group</c>): prices per group.</summary>
+    public string? Group { get; set; }
+
     public bool IsDeleted { get; set; }
 
     public DateTime EventDate { get; set; }
@@ -164,6 +167,9 @@ public class ProductRef : AuditedEntity, ITenantOwned, INotAudited
     public decimal? SalesPrice { get; set; }
 
     public decimal VatRate { get; set; } = 19m;
+
+    /// <summary>The further prices of the article (JSON as the article events carry them: minQuantity, price, customerGroup, validFrom, validTo).</summary>
+    public string? Prices { get; set; }
 
     public bool IsDeleted { get; set; }
 
@@ -230,6 +236,7 @@ public class SalesDbContext(DbContextOptions<SalesDbContext> options, ModuleDbDe
         {
             e.HasIndex(x => new { x.TenantId, x.ProductId }).IsUnique();
             e.Property(x => x.SalesPrice).HasColumnType("numeric(18,4)");
+            e.Property(x => x.Prices).HasColumnType("jsonb");
             e.Property(x => x.VatRate).HasColumnType("numeric(5,2)");
         });
         b.Entity<NumberSequence>().HasIndex(x => new { x.TenantId, x.Name }).IsUnique();

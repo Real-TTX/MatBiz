@@ -338,6 +338,62 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.ToTable("ProductImage", "products");
                 });
 
+            modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductPrice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CustomerGroup")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<decimal>("MinQuantity")
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<long>("ProductId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<short>("UpdateState")
+                        .HasColumnType("smallint");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.ToTable("ProductPrice", "products");
+                });
+
             modelBuilder.Entity("MatBiz.Sdk.Data.OutboxMessage", b =>
                 {
                     b.Property<long>("Id")
@@ -444,9 +500,22 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductPrice", b =>
+                {
+                    b.HasOne("MatBiz.Modules.Products.Data.Product", "Product")
+                        .WithMany("Prices")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("MatBiz.Modules.Products.Data.Product", b =>
                 {
                     b.Navigation("Images");
+
+                    b.Navigation("Prices");
                 });
 
             modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductCategory", b =>

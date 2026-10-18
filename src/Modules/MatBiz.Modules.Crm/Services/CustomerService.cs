@@ -41,6 +41,12 @@ public sealed record CustomerInput
     /// <summary>The parent company (a group): never the customer itself or one of its subsidiaries.</summary>
     public long? ParentId { get; init; }
 
+    /// <summary>A key of the value list <c>crm.industry</c>.</summary>
+    public string? Industry { get; init; }
+
+    /// <summary>A key of the value list <c>crm.group</c>.</summary>
+    public string? Group { get; init; }
+
     public IReadOnlyList<string>? Tags { get; init; }
 
     public string? Remarks { get; init; }
@@ -79,7 +85,8 @@ public sealed record NoteInput(NoteKind Kind, string Text, DateTime? OccurredUtc
 
 /// <summary>The payload of the customer events (version 1). Adding a field is compatible; renaming or removing one needs version 2.</summary>
 public sealed record CustomerEventPayload(long Id, string Number, string Name, string Kind, string Status, string? Email, string? City, string? Country,
-    string? Street = null, string? PostalCode = null, string? VatId = null, JsonElement? CustomFields = null);
+    string? Street = null, string? PostalCode = null, string? VatId = null, JsonElement? CustomFields = null, string? Industry = null, string? Group = null,
+    long? ParentId = null);
 
 public sealed record NoteEventPayload(long CustomerId, long NoteId, string Kind, string Text);
 
@@ -99,7 +106,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of customers, used by the pages and the REST API alike: checks, numbering, the events. Everything happens in the active
 /// tenant (the context of the module sees no other).
 /// </summary>
-public sealed partial class CustomerService(CrmDbContext db, ISettings settings, ICustomFields customFields, PersonService persons)
+public sealed partial class CustomerService(CrmDbContext db, ISettings settings, ICustomFields customFields, PersonService persons, ILookups lookups)
 {
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();
@@ -170,6 +177,11 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
     public async Task<ChangeResult<Customer>> CreateAsync(CustomerInput input, CancellationToken ct = default)
     {
         var errors = Validate(input);
+        foreach (var (field, message) in await LookupErrorsAsync(input, ct))
+        {
+            errors[field] = message;
+        }
+
         if (errors.Count > 0)
         {
             return ChangeResult<Customer>.Fail(errors);
@@ -212,6 +224,11 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         }
 
         var errors = Validate(input);
+        foreach (var (field, message) in await LookupErrorsAsync(input, ct))
+        {
+            errors[field] = message;
+        }
+
         if (errors.Count > 0)
         {
             return ChangeResult<Customer>.Fail(errors);
@@ -427,7 +444,8 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
     }
 
     public static CustomerEventPayload Payload(Customer c)
-        => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country, c.Street, c.PostalCode, c.VatId, CustomFieldPost.Element(c.CustomValues));
+        => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country, c.Street, c.PostalCode, c.VatId, CustomFieldPost.Element(c.CustomValues),
+            c.Industry, c.Group, c.ParentId);
 
     /// <summary>The custom fields of a change: from a form, from the API, or none sent (then they stay; required ones of a new record still count).</summary>
     private static IReadOnlyDictionary<string, string[]> CustomInput(CustomerInput input) => input.CustomPost ?? CustomFieldPost.Read(input.CustomFields);
@@ -460,6 +478,25 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         customer.Tags = [.. (input.Tags ?? []).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
         customer.Remarks = Normalize.Text(input.Remarks);
         customer.ParentId = input.ParentId;
+        customer.Industry = Normalize.Text(input.Industry);
+        customer.Group = Normalize.Text(input.Group);
+    }
+
+    /// <summary>Industry and group must be keys of their value lists.</summary>
+    private async Task<Dictionary<string, string>> LookupErrorsAsync(CustomerInput input, CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(input.Industry) && (await lookups.ValuesAsync(CrmModule.Lists.Industry, true, ct)).All(v => v.Key != input.Industry.Trim()))
+        {
+            errors[nameof(CustomerInput.Industry)] = "Diese Branche steht nicht in der Liste.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Group) && (await lookups.ValuesAsync(CrmModule.Lists.Group, true, ct)).All(v => v.Key != input.Group.Trim()))
+        {
+            errors[nameof(CustomerInput.Group)] = "Diese Kundengruppe steht nicht in der Liste.";
+        }
+
+        return errors;
     }
 
     /// <summary>Why a company cannot be the parent: unknown, the customer itself, or one of its subsidiaries (all the way down).</summary>

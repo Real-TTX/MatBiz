@@ -52,7 +52,8 @@ public sealed record ProductDto(
     JsonElement? CustomFields = null,
     long? ParentId = null,
     IReadOnlyDictionary<string, string>? VariantValues = null,
-    IReadOnlyList<VariantOption>? VariantOptions = null)
+    IReadOnlyList<VariantOption>? VariantOptions = null,
+    IReadOnlyList<ProductPriceDto>? Prices = null)
 {
     public static ProductDto Of(Product p, ProductService products)
     {
@@ -61,8 +62,15 @@ public sealed record ProductDto(
             purchase ? p.PurchasePrice : null, purchase ? ProductService.Margin(p) : null, products.Currency, p.Gtin, p.WeightKg, p.Tags, p.Remarks,
             DateTime.SpecifyKind(p.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(p.UpdateDate, DateTimeKind.Utc), p.ShortDescription, p.Manufacturer, p.ManufacturerNumber,
             p.LengthCm, p.WidthCm, p.HeightCm, p.PackagingUnit, p.CustomsTariff, p.CountryOfOrigin, [.. p.Images.Select(ImageDto.Of)], CustomFieldPost.Element(p.CustomValues),
-            p.ParentId, p.ParentId is null ? null : VariantService.ValuesOf(p), p.ParentId is null ? VariantService.OptionsOf(p) : null);
+            p.ParentId, p.ParentId is null ? null : VariantService.ValuesOf(p), p.ParentId is null ? VariantService.OptionsOf(p) : null,
+            [.. p.Prices.Select(ProductPriceDto.Of)]);
     }
+}
+
+/// <summary>A further price: from a quantity on, for a customer group (key of crm.group), for a period.</summary>
+public sealed record ProductPriceDto(long Id, decimal MinQuantity, decimal Price, string? CustomerGroup, DateOnly? ValidFrom, DateOnly? ValidTo)
+{
+    public static ProductPriceDto Of(ProductPrice p) => new(p.Id, p.MinQuantity, p.Price, p.CustomerGroup, p.ValidFrom, p.ValidTo);
 }
 
 /// <summary>A picture of an article; <see cref="Url"/> serves it (same rights as the article).</summary>
@@ -159,6 +167,23 @@ public static class ProductsApi
             .RequirePermission(ProductsModule.Permissions.Write)
             .WithName("products.variants.generate")
             .WithSummary("Die fehlenden Varianten aus den Merkmalen anlegen (übernimmt Preise und Stammdaten des Artikels).");
+
+        api.MapPost("/products/{id:long}/prices", async Task<Results<Created<ProductPriceDto>, ValidationProblem, ProblemHttpResult>> (long id, ProductPriceInput input, PricingService pricing,
+                CancellationToken ct) =>
+            {
+                var result = await pricing.AddAsync(id, input, ct);
+                return result.Succeeded ? TypedResults.Created($"/api/v1/products/products/{id}", ProductPriceDto.Of(result.Value!))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Der Artikel") : Invalid(result.Errors);
+            })
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .WithName("products.prices.create")
+            .WithSummary("Einen Staffel- oder Kundengruppenpreis anlegen (minQuantity, price, customerGroup, validFrom, validTo).");
+
+        api.MapDelete("/products/{id:long}/prices/{priceId:long}", async Task<Results<NoContent, ProblemHttpResult>> (long id, long priceId, PricingService pricing, CancellationToken ct)
+                => await pricing.RemoveAsync(id, priceId, ct) ? TypedResults.NoContent() : NotFound("Der Preis"))
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .WithName("products.prices.delete")
+            .WithSummary("Einen Staffel- oder Kundengruppenpreis entfernen.");
 
         api.MapGet("/categories/{id:long}/image", async Task<IResult> (long id, ProductService products, HttpContext http, CancellationToken ct) =>
                 await products.FindCategoryAsync(id, ct) is { ImageKey: { } key, ImageType: { } type } && products.OpenImage(key) is { } stream

@@ -204,6 +204,20 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
 
     // ------------------------------------------------------------------------------------------------ lines
 
+    private sealed record PriceTier(decimal MinQuantity, decimal Price, string? CustomerGroup, string? ValidFrom, string? ValidTo);
+
+    private static readonly System.Text.Json.JsonSerializerOptions TierJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    /// <summary>The lowest price of an article that fits: a further price whose quantity is reached, whose group is the customer's or none, whose period holds the day; else the sales price.</summary>
+    public static decimal? PriceOf(ProductRef product, decimal quantity, string? group, DateOnly day)
+    {
+        var tiers = string.IsNullOrEmpty(product.Prices) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<PriceTier>>(product.Prices, TierJson) ?? [];
+        var date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return tiers.Where(t => t.MinQuantity <= quantity && (t.CustomerGroup is null || t.CustomerGroup == group)
+                && (t.ValidFrom is null || string.CompareOrdinal(t.ValidFrom, date) <= 0) && (t.ValidTo is null || string.CompareOrdinal(t.ValidTo, date) >= 0))
+            .Select(t => (decimal?)t.Price).Append(product.SalesPrice).Where(p => p is not null).Min();
+    }
+
     public async Task<ChangeResult<SalesLine>> SaveLineAsync(long documentId, long? lineId, LineInput input, CancellationToken ct = default)
     {
         var document = await db.SalesDocument.Include(d => d.Lines).FirstOrDefaultAsync(d => d.Id == documentId, ct);
@@ -251,7 +265,10 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             errors[nameof(LineInput.Quantity)] = "Die Menge muss größer als 0 sein.";
         }
 
-        var price = input.UnitPrice ?? product?.SalesPrice ?? (input.ProductId == line.ProductId && lineId is not null ? line.UnitPrice : null);
+        // The price of the article for this quantity, the group of the customer and the day of the document (Staffel- und Gruppenpreise).
+        var group = product is null ? null : await db.CustomerRef.AsNoTracking().Where(c => c.CustomerId == document.CustomerId).Select(c => c.Group).FirstOrDefaultAsync(ct);
+        var price = input.UnitPrice ?? (product is null ? null : PriceOf(product, quantity, group, document.DocumentDate))
+            ?? (input.ProductId == line.ProductId && lineId is not null ? line.UnitPrice : null);
         if (price is null)
         {
             errors[nameof(LineInput.UnitPrice)] = "Bitte gib einen Preis ein (der Artikel hat keinen).";

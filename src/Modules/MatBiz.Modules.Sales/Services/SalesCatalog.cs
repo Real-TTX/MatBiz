@@ -45,6 +45,7 @@ public sealed class SalesCatalog(SalesDbContext db) : IEventHandler
             row.City = Text(data, "city");
             row.Country = Text(data, "country");
             row.VatId = Text(data, "vatId");
+            row.Group = Text(data, "group");
             row.IsDeleted = deleted;
             row.EventDate = envelope.OccurredUtc;
         }
@@ -67,6 +68,7 @@ public sealed class SalesCatalog(SalesDbContext db) : IEventHandler
             row.Unit = Text(data, "unit") ?? row.Unit;
             row.SalesPrice = Number(data, "salesPrice");
             row.VatRate = Number(data, "vatRate") ?? row.VatRate;
+            row.Prices = data.TryGetProperty("prices", out var prices) && prices.ValueKind == JsonValueKind.Array && prices.GetArrayLength() > 0 ? prices.GetRawText() : null;
             row.IsDeleted = deleted;
             row.EventDate = envelope.OccurredUtc;
         }

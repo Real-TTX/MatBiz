@@ -45,7 +45,7 @@ Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md]
 - **Rechnungen** mit lückenloser Nummer beim Ausstellen, Zahlungseingängen, Storno per **Gutschrift**, Pflichtangaben im Druck
 
 **Einkauf & Lager**
-- **Artikel** mit Bildern, **Varianten** (Größe, Farbe …), formatierter Beschreibung, Kategoriebaum, Hersteller, Maßen, Zolltarifnummer, Preisen netto/brutto, EAN-Prüfung; Einkaufspreise nur mit eigenem Recht
+- **Artikel** mit Bildern, **Varianten** (Größe, Farbe …), **Staffel- und Kundengruppenpreisen** (vom Vertrieb automatisch angewandt), formatierter Beschreibung, Kategoriebaum, Hersteller, Maßen, Zolltarifnummer, Preisen netto/brutto, EAN-Prüfung; Einkaufspreise nur mit eigenem Recht
 - **Lieferanten** mit Einkaufskonditionen je Artikel; **Bestellungen** mit Wareneingang in Teilen
 - **Lager** je Lagerort: Zugang aus dem Wareneingang, Reservierung aus Aufträgen, Abgang beim Abschluss, Inventur, Umbuchung, Meldebestand
 - **Produktion**: Stücklisten und Fertigungsaufträge; beim Abschluss bucht das Lager die Komponenten ab und das Fertigprodukt zu

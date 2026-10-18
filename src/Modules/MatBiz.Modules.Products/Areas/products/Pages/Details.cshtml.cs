@@ -10,7 +10,8 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>An article: master data, prices (the purchase price and the margin only with the right to them), logistics for goods.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
-public sealed class DetailsModel(ProductService products, VariantService variants, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
+public sealed class DetailsModel(ProductService products, VariantService variants, PricingService pricing, IPlatformContext platform, IUserDirectory users,
+    ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -20,6 +21,10 @@ public sealed class DetailsModel(ProductService products, VariantService variant
     public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public List<Product> Variants { get; private set; } = [];
+
+    public IReadOnlyList<LookupValue> Groups { get; private set; } = [];
+
+    public string GroupLabel(string? key) => key is null ? "alle Kunden" : Groups.FirstOrDefault(g => g.Key == key)?.Label ?? key;
 
     public IReadOnlyList<VariantOption> Options { get; private set; } = [];
 
@@ -72,6 +77,37 @@ public sealed class DetailsModel(ProductService products, VariantService variant
 
         Flash("Das Bild ist hochgeladen.");
         return Redirect($"/products/Details?id={Id}#images");
+    }
+
+    public async Task<IActionResult> OnPostPriceAsync(decimal? minQuantity, decimal? price, string? customerGroup, DateOnly? validFrom, DateOnly? validTo)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        var result = price is { } amount
+            ? await pricing.AddAsync(Id, new ProductPriceInput(minQuantity, amount, customerGroup, validFrom, validTo), HttpContext.RequestAborted)
+            : ChangeResult<ProductPrice>.Fail("Price", "Bitte gib einen Preis ein.");
+        if (!result.Succeeded)
+        {
+            Error = result.Errors.Values.First();
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        Flash("Der Preis ist gespeichert.");
+        return Redirect($"/products/Details?id={Id}#prices");
+    }
+
+    public async Task<IActionResult> OnPostRemovePriceAsync(long priceId)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        await pricing.RemoveAsync(Id, priceId, HttpContext.RequestAborted);
+        return Redirect($"/products/Details?id={Id}#prices");
     }
 
     public async Task<IActionResult> OnPostVariantOptionsAsync()
@@ -146,6 +182,7 @@ public sealed class DetailsModel(ProductService products, VariantService variant
 
         Product = product;
         CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
+        Groups = await lookups.ValuesAsync(PricingService.GroupList, true, HttpContext.RequestAborted);
         if (product.ParentId is { } parentId)
         {
             Parent = await products.FindAsync(parentId, HttpContext.RequestAborted);
