@@ -75,11 +75,22 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<long?>("CategoryId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("CountryOfOrigin")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("CreateUserId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("CustomsTariff")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Description")
                         .HasColumnType("text");
@@ -88,10 +99,24 @@ namespace MatBiz.Modules.Products.Data.Migrations
                         .HasMaxLength(14)
                         .HasColumnType("character varying(14)");
 
+                    b.Property<decimal?>("HeightCm")
+                        .HasColumnType("numeric(10,2)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<decimal?>("LengthCm")
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("Manufacturer")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ManufacturerNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -103,6 +128,9 @@ namespace MatBiz.Modules.Products.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<decimal?>("PackagingUnit")
+                        .HasColumnType("numeric(12,3)");
+
                     b.Property<decimal?>("PurchasePrice")
                         .HasColumnType("numeric(18,4)");
 
@@ -111,6 +139,10 @@ namespace MatBiz.Modules.Products.Data.Migrations
 
                     b.Property<decimal?>("SalesPrice")
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("ShortDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -143,6 +175,9 @@ namespace MatBiz.Modules.Products.Data.Migrations
 
                     b.Property<decimal?>("WeightKg")
                         .HasColumnType("numeric(12,3)");
+
+                    b.Property<decimal?>("WidthCm")
+                        .HasColumnType("numeric(10,2)");
 
                     b.HasKey("Id");
 
@@ -178,10 +213,21 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ImageType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
@@ -200,13 +246,85 @@ namespace MatBiz.Modules.Products.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ParentId");
+
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "Name")
+                    b.HasIndex("TenantId", "ParentId", "Name")
                         .IsUnique()
                         .HasFilter("\"UpdateState\" <> 0");
 
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "ParentId", "Name"), false);
+
                     b.ToTable("ProductCategory", "products");
+                });
+
+            modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductImage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AltText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsMain")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("ProductId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<short>("UpdateState")
+                        .HasColumnType("smallint");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.ToTable("ProductImage", "products");
                 });
 
             modelBuilder.Entity("MatBiz.Sdk.Data.OutboxMessage", b =>
@@ -285,6 +403,32 @@ namespace MatBiz.Modules.Products.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductCategory", b =>
+                {
+                    b.HasOne("MatBiz.Modules.Products.Data.ProductCategory", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductImage", b =>
+                {
+                    b.HasOne("MatBiz.Modules.Products.Data.Product", "Product")
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("MatBiz.Modules.Products.Data.Product", b =>
+                {
+                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductCategory", b =>

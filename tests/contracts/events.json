@@ -1319,6 +1319,26 @@
         "name": "category",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "shortDescription",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "manufacturer",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "manufacturerNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
       }
     ]
   },
@@ -1372,6 +1392,26 @@
         "name": "category",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "shortDescription",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "manufacturer",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "manufacturerNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
       }
     ]
   },
@@ -1424,6 +1464,26 @@
       {
         "name": "category",
         "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "shortDescription",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "manufacturer",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "manufacturerNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "customFields",
+        "type": "object",
         "nullable": true
       }
     ]

@@ -23,11 +23,26 @@ public sealed class IndexModel(ProductsDbContext db, IPlatformContext platform) 
     {
         Head("Kategorien", platform.TenantName, ("Artikel & Lager", null), ("Kategorien", null));
         var result = await ListBuilder.RunAsync(db.ProductCategory.AsNoTracking().Include(c => c.Products), Request, Spec, HttpContext.RequestAborted);
+        var parents = await db.ProductCategory.AsNoTracking().Select(c => new { c.Id, c.ParentId, c.Name }).ToDictionaryAsync(c => c.Id, HttpContext.RequestAborted);
+        string Path(ProductCategory c)
+        {
+            var names = new List<string>();
+            var seen = new HashSet<long>();
+            for (var current = c.ParentId; current is { } id && seen.Add(id) && parents.TryGetValue(id, out var parent); current = parent.ParentId)
+            {
+                names.Insert(0, parent.Name);
+            }
+
+            return string.Join(" › ", names);
+        }
+
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         Table = TableModel.Of("category-table", "Kategorien", result.Items,
         [
-            (new TableColumn("Kategorie"), c => CanWrite ? Ui.Link(c.Name, $"/products/Categories/Edit?id={c.Id}") : Ui.Text(c.Name)),
+            (new TableColumn("Kategorie"), c => Ui.NameWithSub(c.Name, CanWrite ? $"/products/Categories/Edit?id={c.Id}" : null, Path(c) is { Length: > 0 } path ? "in " + path : null)),
+            (new TableColumn("Bild", HideOnPhone: true), c => c.ImageKey is null ? Ui.None
+                : new Microsoft.AspNetCore.Html.HtmlString($"<img class=\"mb-thumb\" src=\"/api/v1/products/categories/{c.Id}/image\" alt=\"\" loading=\"lazy\" />")),
             (new TableColumn("Beschreibung", HideOnPhone: true), c => Ui.TextOrNone(c.Description)),
             (new TableColumn("Artikel", Numeric: true), c => Ui.Link(Fmt.Integer(c.Products.Count), $"/products?kategorie={c.Id}")),
         ],

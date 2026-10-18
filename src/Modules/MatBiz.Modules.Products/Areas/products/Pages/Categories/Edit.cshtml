@@ -11,7 +11,8 @@
         <div class="mat-form__grid">
             <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" />
             <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" />
-            <mb-input for="Input.SortOrder" label="Reihenfolge" type="number" step="1" hint="Kleinere Zahlen stehen weiter oben." />
+            <mb-select for="Input.ParentId" label="Übergeordnete Kategorie" items="Model.Parents" empty="(keine – oberste Ebene)" />
+            <mb-input for="Input.SortOrder" label="Reihenfolge" type="number" step="1" hint="Kleinere Zahlen stehen weiter oben (unter Geschwistern)." />
         </div>
     </mb-card>
     @if (Model.Id is not null)
@@ -24,3 +25,25 @@
         <mb-buttons back-href="/products/Categories" />
     }
 </form>
+
+@if (Model.Id is not null)
+{
+    <form class="mat-form" method="post" asp-page-handler="Image" asp-route-id="@Model.Id" enctype="multipart/form-data" novalidate id="category-image-form">
+        <mb-card title="Bild" icon="image">
+            @if (Model.ImageError is not null) { <div class="mat-alert mat-alert--danger" role="alert" id="category-image-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.ImageError</div></div> }
+            @if (Model.ImageKey is not null) { <p><img class="mb-thumb mb-thumb--lg" src="/api/v1/products/categories/@Model.Id/image" alt="Bild der Kategorie" /></p> }
+            <div class="mat-field">
+                <label class="mat-label" for="category-image">Neues Bild</label>
+                <input class="mat-input" type="file" id="category-image" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
+                <span class="mat-hint">JPEG, PNG, WebP oder GIF, höchstens 5 MB.</span>
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary" id="upload-category-image">@Ui.Icon("upload")<span>Hochladen</span></button>
+                @if (Model.ImageKey is not null)
+                {
+                    <button type="submit" class="mat-btn mat-btn--ghost" formaction="/products/Categories/Edit?handler=RemoveImage&amp;id=@Model.Id">@Ui.Icon("trash")<span>Bild entfernen</span></button>
+                }
+            </div>
+        </mb-card>
+    </form>
+}

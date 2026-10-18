@@ -24,6 +24,11 @@
     </div>
 </div>
 
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="product-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
 <div class="mat-cols">
     <div class="mat-col-12 mat-col-lg-6">
         <mb-card title="Stammdaten" icon="box">
@@ -32,10 +37,59 @@
                 <dt>Art</dt><dd>@Labels.Of(p.Kind)</dd>
                 <dt>Kategorie</dt><dd>@if (p.Category is null) { @Ui.None } else { <a href="/products?kategorie=@p.CategoryId">@p.Category.Name</a> }</dd>
                 <dt>Einheit</dt><dd>@p.Unit</dd>
-                <dt>Beschreibung</dt><dd>@Ui.TextOrNone(p.Description)</dd>
+                @if (p.Manufacturer is not null) { <dt>Hersteller</dt><dd>@p.Manufacturer@(p.ManufacturerNumber is null ? "" : " · " + p.ManufacturerNumber)</dd> }
                 <dt>Schlagwörter</dt><dd>@if (p.Tags.Count == 0) { @Ui.None } else { foreach (var t in p.Tags) { <span class="mat-tag">@t</span> } }</dd>
             </dl>
         </mb-card>
+        @if (p.ShortDescription is not null || p.Description is not null)
+        {
+            <mb-card title="Beschreibung" icon="file-text">
+                @if (p.ShortDescription is not null) { <p class="mb-lead" id="short-description">@p.ShortDescription</p> }
+                <div class="mb-richtext" id="description">@Model.DescriptionHtml</div>
+            </mb-card>
+        }
+        <mb-card title="Bilder" icon="image">
+            @if (p.Images.Count == 0) { <p class="mat-hint" id="no-images">Noch keine Bilder.</p> }
+            else
+            {
+                <ul class="mb-gallery" id="images">
+                    @foreach (var img in p.Images)
+                    {
+                        <li class="mb-gallery__item@(img.IsMain ? " is-main" : "")">
+                            <a href="/api/v1/products/images/@img.Id" target="_blank" rel="noopener"><img src="/api/v1/products/images/@img.Id" alt="@(img.AltText ?? p.Name)" loading="lazy" /></a>
+                            <span class="mb-gallery__bar">
+                                @if (img.IsMain) { @Ui.Pill("Hauptbild", "accent") }
+                                else if (Model.CanWrite)
+                                {
+                                    <form method="post" asp-page-handler="MainImage" asp-route-id="@p.Id" asp-route-imageId="@img.Id"><button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm">Hauptbild</button></form>
+                                }
+                                @if (Model.CanWrite)
+                                {
+                                    <form method="post" asp-page-handler="RemoveImage" asp-route-id="@p.Id" asp-route-imageId="@img.Id">
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Bild entfernen" data-tip="Entfernen" data-confirm="Dieses Bild entfernen?" data-confirm-ok="Entfernen">@Ui.Icon("trash")</button>
+                                    </form>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Image" asp-route-id="@p.Id" enctype="multipart/form-data" novalidate id="image-form">
+                    <div class="mat-form__grid">
+                        <div class="mat-field mat-field--full">
+                            <label class="mat-label" for="image">Bild</label>
+                            <input class="mat-input" type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
+                            <span class="mat-hint">JPEG, PNG, WebP oder GIF, höchstens 5 MB.</span>
+                        </div>
+                        <mb-input name="altText" id="alt-text" label="Beschreibung des Bildes" autocomplete="off" hint="Für Screenreader und Shop." />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="upload-image">@Ui.Icon("upload")<span>Hochladen</span></button></div>
+                </form>
+            }
+        </mb-card>
+        <partial name="_CustomValues" model="Model.CustomValues" />
     </div>
     <div class="mat-col-12 mat-col-lg-6">
         <mb-card title="Preise" icon="receipt">
@@ -56,6 +110,13 @@
                 <dl class="mat-kv">
                     <dt>EAN/GTIN</dt><dd class="mat-mono">@Ui.TextOrNone(p.Gtin)</dd>
                     <dt>Gewicht</dt><dd>@(p.WeightKg is { } kg ? Fmt.Number(kg, 3) + " kg" : "–")</dd>
+                    @if (p.LengthCm is not null || p.WidthCm is not null || p.HeightCm is not null)
+                    {
+                        <dt>Maße (L × B × H)</dt><dd>@string.Join(" × ", new[] { p.LengthCm, p.WidthCm, p.HeightCm }.Select(v => v is { } x ? Fmt.Number(x, 1) : "–")) cm</dd>
+                    }
+                    @if (p.PackagingUnit is { } vpe) { <dt>Verpackungseinheit</dt><dd>@Fmt.Number(vpe, 0) @p.Unit</dd> }
+                    @if (p.CustomsTariff is not null) { <dt>Zolltarifnummer</dt><dd class="mat-mono">@p.CustomsTariff</dd> }
+                    @if (p.CountryOfOrigin is not null) { <dt>Ursprungsland</dt><dd>@p.CountryOfOrigin</dd> }
                 </dl>
             </mb-card>
         }

@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>Creates and changes an article. GTIN and weight appear only for goods; purchase price and margin only with the right to them.</summary>
 [RequirePermission(ProductsModule.Permissions.Write)]
-public sealed class EditModel(ProductService products, IPlatformContext platform) : PageModelBase
+public sealed class EditModel(ProductService products, IPlatformContext platform, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -55,6 +55,16 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         [Display(Name = "Bemerkungen")]
         public string? Remarks { get; set; }
 
+        [Display(Name = "Kurztext")] public string? ShortDescription { get; set; }
+        [Display(Name = "Hersteller")] public string? Manufacturer { get; set; }
+        [Display(Name = "Herstellernummer")] public string? ManufacturerNumber { get; set; }
+        [Display(Name = "Länge (cm)")] public decimal? LengthCm { get; set; }
+        [Display(Name = "Breite (cm)")] public decimal? WidthCm { get; set; }
+        [Display(Name = "Höhe (cm)")] public decimal? HeightCm { get; set; }
+        [Display(Name = "Verpackungseinheit")] public decimal? PackagingUnit { get; set; }
+        [Display(Name = "Zolltarifnummer")] public string? CustomsTariff { get; set; }
+        [Display(Name = "Ursprungsland")] public string? CountryOfOrigin { get; set; }
+
         public ProductInput ToInput() => new()
         {
             Kind = Kind,
@@ -70,6 +80,15 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
             WeightKg = WeightKg,
             Tags = (Tags ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Remarks = Remarks,
+            ShortDescription = ShortDescription,
+            Manufacturer = Manufacturer,
+            ManufacturerNumber = ManufacturerNumber,
+            LengthCm = LengthCm,
+            WidthCm = WidthCm,
+            HeightCm = HeightCm,
+            PackagingUnit = PackagingUnit,
+            CustomsTariff = CustomsTariff,
+            CountryOfOrigin = CountryOfOrigin,
         };
     }
 
@@ -98,6 +117,8 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
 
     public List<SelectListItem> Categories { get; private set; } = [];
 
+    public CustomFieldForm CustomForm { get; private set; } = new(ProductsModule.Records.Product, []);
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (Id is not null)
@@ -113,7 +134,9 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
             {
                 Kind = p.Kind, Status = p.Status, Name = p.Name, Description = p.Description, CategoryId = p.CategoryId, Unit = p.Unit, SalesPrice = p.SalesPrice,
                 PurchasePrice = SeesPurchasePrices ? p.PurchasePrice : null, VatRate = decimal.Round(p.VatRate, 0), Gtin = p.Gtin, WeightKg = p.WeightKg,
-                Tags = string.Join(", ", p.Tags), Remarks = p.Remarks,
+                Tags = string.Join(", ", p.Tags), Remarks = p.Remarks, ShortDescription = p.ShortDescription, Manufacturer = p.Manufacturer,
+                ManufacturerNumber = p.ManufacturerNumber, LengthCm = p.LengthCm, WidthCm = p.WidthCm, HeightCm = p.HeightCm, PackagingUnit = p.PackagingUnit,
+                CustomsTariff = p.CustomsTariff, CountryOfOrigin = p.CountryOfOrigin,
             };
         }
         else
@@ -128,18 +151,21 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
 
     public async Task<IActionResult> OnPostAsync()
     {
+        var posted = CustomFieldPost.Read(Request.Form);
+        var input = Input.ToInput() with { CustomPost = posted };
         var result = Id is { } id
-            ? await products.UpdateAsync(id, Input.ToInput(), HttpContext.RequestAborted)
-            : await products.CreateAsync(Input.ToInput(), HttpContext.RequestAborted);
+            ? await products.UpdateAsync(id, input, HttpContext.RequestAborted)
+            : await products.CreateAsync(input, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError(field.Length == 0 ? string.Empty : "Input." + field, message);
+                ModelState.AddModelError(field.Length == 0 ? string.Empty : field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             Product = Id is null ? null : await products.FindAsync(Id.Value);
-            await PrepareAsync();
+            await PrepareAsync(posted, result.Errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal))
+                .ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value));
             return Page();
         }
 
@@ -162,11 +188,13 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         return Redirect("/products");
     }
 
-    private async Task PrepareAsync()
+    private async Task PrepareAsync(IReadOnlyDictionary<string, string[]>? posted = null, IReadOnlyDictionary<string, string>? customErrors = null)
     {
+        CustomForm = await customFields.FormAsync(ProductsModule.Records.Product, Product?.CustomValues, posted, customErrors, HttpContext.RequestAborted);
         var title = Product is null ? "Neuer Artikel" : Product.Name;
         Head(title, Product?.Number ?? "Die Artikelnummer wird beim Speichern vergeben.", ("Artikel & Lager", null), ("Artikel", "/products"), (title, null));
-        Categories = [.. (await products.CategoriesAsync(HttpContext.RequestAborted)).Select(c => new SelectListItem(c.Name, c.Id.ToString(CultureInfo.InvariantCulture)))];
+        Categories = [.. ProductService.Tree(await products.CategoriesAsync(HttpContext.RequestAborted))
+            .Select(t => new SelectListItem(string.Concat(Enumerable.Repeat("– ", t.Depth)) + t.Category.Name, t.Category.Id.ToString(CultureInfo.InvariantCulture)))];
 
         // A unit that was removed from the settings stays selectable for the articles that still have it.
         var units = products.Units.ToList();

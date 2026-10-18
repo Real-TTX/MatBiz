@@ -49,6 +49,12 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   auf Seiten, in der API und im CSV-Export
 - Liste mit Suche, Filter (Status, Art, Kategorie), Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Produktblatt als Freigabelink, REST-API, 3 Ereignisse
 
+- **Vertieft (Phase 4b)**: **Bilder** je Artikel (bis 20, Hauptbild, Beschreibung für Screenreader; nur JPEG/PNG/WebP/GIF, erkannt an den Bytes, nie SVG,
+  höchstens 5 MB; ausgeliefert nur angemeldet), **Kurztext** und **formatierte Beschreibung** (Überschriften, Aufzählungen, fett, kursiv – sicher
+  gerendert), **Hersteller** und Herstellernummer, **Maße**, Verpackungseinheit, **Zolltarifnummer**, Ursprungsland, **eigene Felder**;
+  **Kategoriebaum** (Unterkategorien, gleicher Name an anderer Stelle erlaubt, nie unter sich selbst) mit **Bild** je Kategorie. Offen: Varianten,
+  Staffel-/Kundenpreise und Preislisten, Zubehör/Alternativen/Sets, Datenblätter als Anhang
+
 ## Lieferanten (Phase 2)
 - Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund
 - Einkaufspreise je Artikel (Artikelnummer des Lieferanten, Mindestmenge, Lieferzeit, ein bevorzugter Lieferant je Artikel) mit eigenem Recht

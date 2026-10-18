@@ -36,6 +36,11 @@ public sealed class ProductsModule : MatBizModule
         public const string PurchasePrices = "products.purchase-prices";
     }
 
+    public static class Records
+    {
+        public const string Product = "products.product";
+    }
+
     public static class Events
     {
         public const string ProductCreated = "products.product.created";
@@ -99,12 +104,14 @@ public sealed class ProductsModule : MatBizModule
             .RecordPage("products.product", "Artikel", "box", "/products/Details?id={id}")
             .Database<ProductsDbContext>(ProductsDbContext.SchemaName)
             .DashboardTile<ProductTile>()
+            .CustomFields(Records.Product, "Artikel")
             .Search<ProductSearch>()
             .Share<ProductShare>();
     }
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
+        services.AddSingleton(new ImageStore(Path.Combine(context.DataDirectory, "images")));
         services.AddScoped<ProductService>();
         services.AddScoped<IImportTarget, ProductImport>();
         services.AddScoped<IExportSource, ProductExport>();

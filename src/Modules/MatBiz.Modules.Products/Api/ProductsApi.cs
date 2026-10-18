@@ -1,10 +1,13 @@
+using System.Text.Json;
 using MatBiz.Modules.Products.Data;
 using MatBiz.Modules.Products.Services;
+using MatBiz.Sdk.Contracts;
 using MatBiz.Sdk.Security;
 using MatBiz.Sdk.Ui;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,22 +38,41 @@ public sealed record ProductDto(
     IReadOnlyList<string> Tags,
     string? Remarks,
     DateTime CreateDate,
-    DateTime UpdateDate)
+    DateTime UpdateDate,
+    string? ShortDescription = null,
+    string? Manufacturer = null,
+    string? ManufacturerNumber = null,
+    decimal? LengthCm = null,
+    decimal? WidthCm = null,
+    decimal? HeightCm = null,
+    decimal? PackagingUnit = null,
+    string? CustomsTariff = null,
+    string? CountryOfOrigin = null,
+    IReadOnlyList<ImageDto>? Images = null,
+    JsonElement? CustomFields = null)
 {
     public static ProductDto Of(Product p, ProductService products)
     {
         var purchase = products.SeesPurchasePrices;
         return new(p.Id, p.Number, p.Kind, p.Status, p.Name, p.Description, p.CategoryId, p.Category?.Name, p.Unit, p.SalesPrice, ProductService.Gross(p), p.VatRate,
             purchase ? p.PurchasePrice : null, purchase ? ProductService.Margin(p) : null, products.Currency, p.Gtin, p.WeightKg, p.Tags, p.Remarks,
-            DateTime.SpecifyKind(p.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(p.UpdateDate, DateTimeKind.Utc));
+            DateTime.SpecifyKind(p.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(p.UpdateDate, DateTimeKind.Utc), p.ShortDescription, p.Manufacturer, p.ManufacturerNumber,
+            p.LengthCm, p.WidthCm, p.HeightCm, p.PackagingUnit, p.CustomsTariff, p.CountryOfOrigin, [.. p.Images.Select(ImageDto.Of)], CustomFieldPost.Element(p.CustomValues));
     }
+}
+
+/// <summary>A picture of an article; <see cref="Url"/> serves it (same rights as the article).</summary>
+public sealed record ImageDto(long Id, string FileName, string ContentType, long Size, string? AltText, bool IsMain, string Url)
+{
+    public static ImageDto Of(ProductImage i) => new(i.Id, i.FileName, i.ContentType, i.Size, i.AltText, i.IsMain, $"/api/v1/products/images/{i.Id}");
 }
 
 public sealed record ProductPage(IReadOnlyList<ProductDto> Items, int Page, int PageSize, int Total);
 
-public sealed record CategoryDto(long Id, string Name, string? Description, int SortOrder)
+public sealed record CategoryDto(long Id, string Name, string? Description, int SortOrder, long? ParentId = null, string? ImageUrl = null)
 {
-    public static CategoryDto Of(ProductCategory c) => new(c.Id, c.Name, c.Description, c.SortOrder);
+    public static CategoryDto Of(ProductCategory c)
+        => new(c.Id, c.Name, c.Description, c.SortOrder, c.ParentId, c.ImageKey is null ? null : $"/api/v1/products/categories/{c.Id}/image");
 }
 
 /// <summary>
@@ -85,6 +107,35 @@ public static class ProductsApi
             .RequirePermission(ProductsModule.Permissions.Delete)
             .WithName("products.products.delete")
             .WithSummary("Einen Artikel löschen.");
+
+        api.MapGet("/images/{id:long}", async Task<IResult> (long id, ProductService products, HttpContext http, CancellationToken ct) =>
+                await products.FindImageAsync(id, ct) is { } image && products.OpenImage(image.StorageKey) is { } stream
+                    ? Picture(http, stream, image.ContentType)
+                    : TypedResults.NotFound())
+            .RequirePermission(ProductsModule.Permissions.Read)
+            .WithName("products.images.get")
+            .WithSummary("Ein Bild eines Artikels (JPEG, PNG, WebP oder GIF).");
+
+        api.MapPost("/products/{id:long}/images", async Task<Results<Created<ImageDto>, ValidationProblem, ProblemHttpResult>> (long id, IFormFile file, ProductService products,
+                CancellationToken ct, [FromForm] string? altText = null) =>
+            {
+                await using var content = file.OpenReadStream();
+                var result = await products.AddImageAsync(id, content, file.FileName, altText, ct);
+                return result.Succeeded ? TypedResults.Created($"/api/v1/products/images/{result.Value!.Id}", ImageDto.Of(result.Value))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Der Artikel") : Invalid(result.Errors);
+            })
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .DisableAntiforgery()
+            .WithName("products.images.create")
+            .WithSummary("Ein Bild hochladen (multipart/form-data, Feld file; höchstens 5 MB; das erste wird Hauptbild).");
+
+        api.MapGet("/categories/{id:long}/image", async Task<IResult> (long id, ProductService products, HttpContext http, CancellationToken ct) =>
+                await products.FindCategoryAsync(id, ct) is { ImageKey: { } key, ImageType: { } type } && products.OpenImage(key) is { } stream
+                    ? Picture(http, stream, type)
+                    : TypedResults.NotFound())
+            .RequirePermission(ProductsModule.Permissions.Read)
+            .WithName("products.categories.image")
+            .WithSummary("Das Bild einer Kategorie.");
 
         api.MapGet("/categories", CategoriesAsync)
             .RequirePermission(ProductsModule.Permissions.Read)
@@ -163,6 +214,14 @@ public static class ProductsApi
         return result.Succeeded
             ? TypedResults.Created($"/api/v1/products/categories/{result.Value!.Id}", CategoryDto.Of(result.Value))
             : Invalid(result.Errors);
+    }
+
+    /// <summary>A picture: private to the signed-in tenant, cached by the browser for a day, never sniffed as something else.</summary>
+    private static IResult Picture(HttpContext http, Stream stream, string contentType)
+    {
+        http.Response.Headers.CacheControl = "private, max-age=86400";
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return TypedResults.Stream(stream, contentType);
     }
 
     private static ProblemHttpResult NotFound(string what) => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: $"{what} wurde nicht gefunden.");

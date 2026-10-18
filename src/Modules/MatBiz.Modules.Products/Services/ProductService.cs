@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using MatBiz.Modules.Products.Data;
 using MatBiz.Sdk.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -35,12 +37,37 @@ public sealed record ProductInput
     public IReadOnlyList<string>? Tags { get; init; }
 
     public string? Remarks { get; init; }
+
+    public string? ShortDescription { get; init; }
+
+    public string? Manufacturer { get; init; }
+
+    public string? ManufacturerNumber { get; init; }
+
+    public decimal? LengthCm { get; init; }
+
+    public decimal? WidthCm { get; init; }
+
+    public decimal? HeightCm { get; init; }
+
+    public decimal? PackagingUnit { get; init; }
+
+    public string? CustomsTariff { get; init; }
+
+    public string? CountryOfOrigin { get; init; }
+
+    /// <summary>The custom fields (<c>{"material": "stahl"}</c>); left out, they stay as they are.</summary>
+    public JsonElement? CustomFields { get; init; }
+
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
-public sealed record CategoryInput(string Name, string? Description, int SortOrder = 0);
+public sealed record CategoryInput(string Name, string? Description, int SortOrder = 0, long? ParentId = null);
 
 /// <summary>The payload of the article events (version 1): what other modules need to know, never the purchase price.</summary>
-public sealed record ProductEventPayload(long Id, string Number, string Name, string Kind, string Status, string Unit, decimal? SalesPrice, decimal VatRate, string? Category);
+public sealed record ProductEventPayload(long Id, string Number, string Name, string Kind, string Status, string Unit, decimal? SalesPrice, decimal VatRate, string? Category,
+    string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -58,7 +85,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of articles, for the pages and the REST API alike: checks (GTIN with check digit, VAT rates, units of the settings), numbering,
 /// the right to purchase prices, the events. Everything happens in the active tenant.
 /// </summary>
-public sealed class ProductService(ProductsDbContext db, ISettings settings, IPlatformContext platform)
+public sealed partial class ProductService(ProductsDbContext db, ISettings settings, IPlatformContext platform, ICustomFields customFields, ImageStore images)
 {
     public static readonly decimal[] VatRates = [19m, 7m, 0m];
 
@@ -78,7 +105,9 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
 
     public IQueryable<Product> Query() => db.Product.AsNoTracking().Include(p => p.Category);
 
-    public Task<Product?> FindAsync(long id, CancellationToken ct = default) => db.Product.Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id, ct);
+    public Task<Product?> FindAsync(long id, CancellationToken ct = default)
+        => db.Product.Include(p => p.Category).Include(p => p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id))
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
 
     public Task<List<ProductCategory>> CategoriesAsync(CancellationToken ct = default)
         => db.ProductCategory.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(ct);
@@ -131,8 +160,46 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
             errors[nameof(ProductInput.CategoryId)] = "Diese Kategorie gibt es nicht.";
         }
 
+        if ((input.ShortDescription?.Trim().Length ?? 0) > 500)
+        {
+            errors[nameof(ProductInput.ShortDescription)] = "Der Kurztext ist zu lang (höchstens 500 Zeichen).";
+        }
+
+        if (input.LengthCm is < 0 || input.WidthCm is < 0 || input.HeightCm is < 0)
+        {
+            errors[nameof(ProductInput.LengthCm)] = "Maße können nicht negativ sein.";
+        }
+
+        if (input.PackagingUnit is <= 0)
+        {
+            errors[nameof(ProductInput.PackagingUnit)] = "Die Verpackungseinheit muss größer als 0 sein.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.CustomsTariff) && !CustomsPattern().IsMatch(input.CustomsTariff.Replace(" ", "", StringComparison.Ordinal)))
+        {
+            errors[nameof(ProductInput.CustomsTariff)] = "Die Zolltarifnummer hat 6 bis 11 Ziffern.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.CountryOfOrigin) && !CountryPattern().IsMatch(input.CountryOfOrigin.Trim().ToUpperInvariant()))
+        {
+            errors[nameof(ProductInput.CountryOfOrigin)] = "Bitte den Ländercode mit zwei Buchstaben (DE, CN, IT …).";
+        }
+
         return errors;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[0-9]{6,11}$")]
+    private static partial System.Text.RegularExpressions.Regex CustomsPattern();
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Z]{2}$")]
+    private static partial System.Text.RegularExpressions.Regex CountryPattern();
+
+    /// <summary>The custom fields of a change: from a form, from the API, or none sent (they stay).</summary>
+    private Task<CustomFieldResult> CustomAsync(ProductInput input, string? previous, CancellationToken ct)
+        => customFields.ValidateAsync(ProductsModule.Records.Product, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), previous, ct);
+
+    private static Dictionary<string, string> CustomErrors(CustomFieldResult result)
+        => result.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value, StringComparer.Ordinal);
 
     public async Task<ChangeResult<Product>> CreateAsync(ProductInput input, CancellationToken ct = default)
     {
@@ -142,7 +209,13 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
             return ChangeResult<Product>.Fail(errors);
         }
 
-        var product = new Product { Number = await NextNumberAsync(ct), VatRate = DefaultVatRate, Unit = Units.FirstOrDefault() ?? "Stück" };
+        var custom = await CustomAsync(input, null, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Product>.Fail(CustomErrors(custom));
+        }
+
+        var product = new Product { Number = await NextNumberAsync(ct), VatRate = DefaultVatRate, Unit = Units.FirstOrDefault() ?? "Stück", CustomValues = custom.Json };
         Apply(product, input);
 
         // The id is known only after the insert: the article and its event are one transaction.
@@ -170,6 +243,13 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
             return ChangeResult<Product>.Fail(errors);
         }
 
+        var custom = await CustomAsync(input, product.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Product>.Fail(CustomErrors(custom));
+        }
+
+        product.CustomValues = custom.Json;
         Apply(product, input);
         await db.Entry(product).Reference(p => p.Category).LoadAsync(ct);
         db.Publish(ProductsModule.Events.ProductUpdated, 1, Payload(product));
@@ -203,9 +283,28 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
             return ChangeResult<ProductCategory>.Fail(nameof(CategoryInput.Name), "Bitte gib einen Namen ein (höchstens 100 Zeichen).");
         }
 
-        if (await db.ProductCategory.AnyAsync(c => c.Name == name && c.Id != id, ct))
+        if (await db.ProductCategory.AnyAsync(c => c.Name == name && c.ParentId == input.ParentId && c.Id != id, ct))
         {
-            return ChangeResult<ProductCategory>.Fail(nameof(CategoryInput.Name), "Diese Kategorie gibt es schon.");
+            return ChangeResult<ProductCategory>.Fail(nameof(CategoryInput.Name), "Diese Kategorie gibt es an dieser Stelle schon.");
+        }
+
+        if (input.ParentId is { } parent)
+        {
+            // Walking up from the parent: meeting the category itself means it would sit below itself.
+            var all = await db.ProductCategory.AsNoTracking().Select(c => new { c.Id, c.ParentId }).ToDictionaryAsync(c => c.Id, c => c.ParentId, ct);
+            if (!all.ContainsKey(parent))
+            {
+                return ChangeResult<ProductCategory>.Fail(nameof(CategoryInput.ParentId), "Diese übergeordnete Kategorie gibt es nicht.");
+            }
+
+            var seen = new HashSet<long>();
+            for (long? current = parent; current is { } c && seen.Add(c); current = all.GetValueOrDefault(c))
+            {
+                if (c == id)
+                {
+                    return ChangeResult<ProductCategory>.Fail(nameof(CategoryInput.ParentId), "Eine Kategorie kann nicht unter sich selbst stehen.");
+                }
+            }
         }
 
         var category = id is { } existing ? await db.ProductCategory.FirstOrDefaultAsync(c => c.Id == existing, ct) : new ProductCategory();
@@ -217,6 +316,7 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
         category.Name = name;
         category.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         category.SortOrder = input.SortOrder;
+        category.ParentId = input.ParentId;
         if (id is null)
         {
             db.ProductCategory.Add(category);
@@ -235,13 +335,41 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
             return false;
         }
 
+        // Its articles lose the category; its subcategories move up to its parent.
         await db.Product.Where(p => p.CategoryId == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.CategoryId, (long?)null), ct);
+        foreach (var child in await db.ProductCategory.Where(c => c.ParentId == id).ToListAsync(ct))
+        {
+            child.ParentId = category.ParentId;
+        }
+
         db.ProductCategory.Remove(category);
         await db.SaveChangesAsync(ct);
         return true;
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    /// <summary>The categories in the order of the tree (each parent before its children) with their depth; a category whose parent is gone counts as a root.</summary>
+    public static List<(ProductCategory Category, int Depth)> Tree(IReadOnlyList<ProductCategory> categories)
+    {
+        var ids = categories.Select(c => c.Id).ToHashSet();
+        var children = categories.ToLookup(c => c.ParentId is { } p && ids.Contains(p) ? p : (long?)null);
+        var result = new List<(ProductCategory, int)>();
+        void Add(long? parent, int depth)
+        {
+            foreach (var c in children[parent].OrderBy(c => c.SortOrder).ThenBy(c => c.Name, StringComparer.CurrentCulture))
+            {
+                if (result.Count <= categories.Count)
+                {
+                    result.Add((c, depth));
+                    Add(c.Id, depth + 1);
+                }
+            }
+        }
+
+        Add(null, 0);
+        return result;
+    }
 
     /// <summary>The margin in percent of the sales price, or null when a price is missing.</summary>
     public static decimal? Margin(Product p)
@@ -287,7 +415,8 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
     }
 
     public static ProductEventPayload Payload(Product p)
-        => new(p.Id, p.Number, p.Name, p.Kind.ToString(), p.Status.ToString(), p.Unit, p.SalesPrice, p.VatRate, p.Category?.Name);
+        => new(p.Id, p.Number, p.Name, p.Kind.ToString(), p.Status.ToString(), p.Unit, p.SalesPrice, p.VatRate, p.Category?.Name, p.ShortDescription, p.Manufacturer,
+            p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues));
 
     private void Apply(Product product, ProductInput input)
     {
@@ -309,6 +438,125 @@ public sealed class ProductService(ProductsDbContext db, ISettings settings, IPl
         product.WeightKg = input.Kind == ProductKind.Goods ? input.WeightKg : null;
         product.Tags = [.. (input.Tags ?? []).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
         product.Remarks = Text(input.Remarks);
+        product.ShortDescription = Text(input.ShortDescription);
+        product.Manufacturer = Text(input.Manufacturer);
+        product.ManufacturerNumber = Text(input.ManufacturerNumber);
+        var goods = input.Kind == ProductKind.Goods;
+        product.LengthCm = goods ? input.LengthCm : null;
+        product.WidthCm = goods ? input.WidthCm : null;
+        product.HeightCm = goods ? input.HeightCm : null;
+        product.PackagingUnit = goods ? input.PackagingUnit : null;
+        product.CustomsTariff = goods ? Text(input.CustomsTariff)?.Replace(" ", string.Empty, StringComparison.Ordinal) : null;
+        product.CountryOfOrigin = goods ? Text(input.CountryOfOrigin)?.ToUpperInvariant() : null;
+    }
+
+    // ------------------------------------------------------------------------------------------------ pictures
+
+    public Task<ProductImage?> FindImageAsync(long id, CancellationToken ct = default) => db.ProductImage.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
+
+    public Stream? OpenImage(string key) => images.Open(key);
+
+    /// <summary>Adds a picture to an article; the first one becomes the main picture.</summary>
+    public async Task<ChangeResult<ProductImage>> AddImageAsync(long productId, Stream content, string? fileName, string? altText, CancellationToken ct = default)
+    {
+        if (!await db.Product.AnyAsync(p => p.Id == productId, ct))
+        {
+            return ChangeResult<ProductImage>.Fail(string.Empty, "Den Artikel gibt es nicht (mehr).");
+        }
+
+        if (await db.ProductImage.CountAsync(i => i.ProductId == productId, ct) >= 20)
+        {
+            return ChangeResult<ProductImage>.Fail("Image", "Ein Artikel hat höchstens 20 Bilder.");
+        }
+
+        var (key, type, size, error) = await images.SaveAsync(db.CurrentTenantId, content, ct);
+        if (error is not null)
+        {
+            return ChangeResult<ProductImage>.Fail("Image", error);
+        }
+
+        var first = !await db.ProductImage.AnyAsync(i => i.ProductId == productId, ct);
+        var image = new ProductImage
+        {
+            ProductId = productId, StorageKey = key!, ContentType = type!, Size = size, IsMain = first,
+            FileName = Path.GetFileName(fileName ?? "bild") is { Length: > 0 } name ? (name.Length > 200 ? name[^200..] : name) : "bild",
+            AltText = Text(altText) is { } alt ? (alt.Length > 200 ? alt[..200] : alt) : null,
+            SortOrder = (await db.ProductImage.Where(i => i.ProductId == productId).MaxAsync(i => (int?)i.SortOrder, ct) ?? 0) + 10,
+        };
+        db.ProductImage.Add(image);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            images.Delete(key!);
+            throw;
+        }
+
+        return ChangeResult<ProductImage>.Ok(image);
+    }
+
+    public async Task<bool> SetMainImageAsync(long productId, long imageId, CancellationToken ct = default)
+    {
+        var all = await db.ProductImage.Where(i => i.ProductId == productId).ToListAsync(ct);
+        if (all.All(i => i.Id != imageId))
+        {
+            return false;
+        }
+
+        all.ForEach(i => i.IsMain = i.Id == imageId);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Removes a picture (the row softly, the file stays for a restore); the next one becomes the main picture.</summary>
+    public async Task<bool> RemoveImageAsync(long productId, long imageId, CancellationToken ct = default)
+    {
+        var all = await db.ProductImage.Where(i => i.ProductId == productId).OrderBy(i => i.SortOrder).ToListAsync(ct);
+        if (all.FirstOrDefault(i => i.Id == imageId) is not { } image)
+        {
+            return false;
+        }
+
+        db.ProductImage.Remove(image);
+        if (image.IsMain && all.FirstOrDefault(i => i.Id != imageId) is { } next)
+        {
+            next.IsMain = true;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Sets (or with null content removes) the picture of a category.</summary>
+    public async Task<string?> SetCategoryImageAsync(long categoryId, Stream? content, CancellationToken ct = default)
+    {
+        var category = await db.ProductCategory.FirstOrDefaultAsync(c => c.Id == categoryId, ct);
+        if (category is null)
+        {
+            return "Die Kategorie gibt es nicht (mehr).";
+        }
+
+        if (content is null)
+        {
+            category.ImageKey = null;
+            category.ImageType = null;
+        }
+        else
+        {
+            var (key, type, _, error) = await images.SaveAsync(db.CurrentTenantId, content, ct);
+            if (error is not null)
+            {
+                return error;
+            }
+
+            category.ImageKey = key;
+            category.ImageType = type;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return null;
     }
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

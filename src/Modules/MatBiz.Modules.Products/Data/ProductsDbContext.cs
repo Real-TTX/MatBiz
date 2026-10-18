@@ -57,9 +57,60 @@ public class Product : TenantEntity
     public List<string> Tags { get; set; } = [];
 
     public string? Remarks { get; set; }
+
+    /// <summary>One or two sentences for lists, offers and a shop; <see cref="Description"/> is the long text (simple formatting, see ProductText).</summary>
+    public string? ShortDescription { get; set; }
+
+    public string? Manufacturer { get; set; }
+
+    /// <summary>The number of the article at its manufacturer (MPN).</summary>
+    public string? ManufacturerNumber { get; set; }
+
+    /// <summary>Only for goods, in centimetres.</summary>
+    public decimal? LengthCm { get; set; }
+
+    public decimal? WidthCm { get; set; }
+
+    public decimal? HeightCm { get; set; }
+
+    /// <summary>How many units come in one package (VPE).</summary>
+    public decimal? PackagingUnit { get; set; }
+
+    /// <summary>The customs tariff number (8 digits in the EU).</summary>
+    public string? CustomsTariff { get; set; }
+
+    /// <summary>The country of origin (two letters).</summary>
+    public string? CountryOfOrigin { get; set; }
+
+    public string? CustomValues { get; set; }
+
+    public List<ProductImage> Images { get; set; } = [];
 }
 
-/// <summary>A category of articles (flat; the order decides the list of the filter).</summary>
+/// <summary>A picture of an article; exactly one is the main picture while there are any.</summary>
+public class ProductImage : TenantEntity
+{
+    public long ProductId { get; set; }
+
+    public Product? Product { get; set; }
+
+    /// <summary>The key of the file in the image store (never a name from the browser).</summary>
+    public string StorageKey { get; set; } = "";
+
+    public string ContentType { get; set; } = "";
+
+    public string FileName { get; set; } = "";
+
+    public long Size { get; set; }
+
+    public string? AltText { get; set; }
+
+    public int SortOrder { get; set; }
+
+    public bool IsMain { get; set; }
+}
+
+/// <summary>A category of articles in a tree (a parent and its children); the order sorts the siblings.</summary>
 public class ProductCategory : TenantEntity
 {
     public string Name { get; set; } = "";
@@ -67,6 +118,15 @@ public class ProductCategory : TenantEntity
     public string? Description { get; set; }
 
     public int SortOrder { get; set; }
+
+    public long? ParentId { get; set; }
+
+    public ProductCategory? Parent { get; set; }
+
+    /// <summary>The picture of the category (a key of the image store) and its type.</summary>
+    public string? ImageKey { get; set; }
+
+    public string? ImageType { get; set; }
 
     public List<Product> Products { get; set; } = [];
 }
@@ -94,6 +154,8 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
 
     public DbSet<ProductCategory> ProductCategory => Set<ProductCategory>();
 
+    public DbSet<ProductImage> ProductImage => Set<ProductImage>();
+
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
 
     protected override void OnModuleModelCreating(ModelBuilder b)
@@ -112,11 +174,34 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.VatRate).HasColumnType("numeric(5,2)");
             e.Property(x => x.WeightKg).HasColumnType("numeric(12,3)");
             e.HasOne(x => x.Category).WithMany(x => x.Products).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.ShortDescription).HasMaxLength(500);
+            e.Property(x => x.Manufacturer).HasMaxLength(200);
+            e.Property(x => x.ManufacturerNumber).HasMaxLength(100);
+            e.Property(x => x.LengthCm).HasColumnType("numeric(10,2)");
+            e.Property(x => x.WidthCm).HasColumnType("numeric(10,2)");
+            e.Property(x => x.HeightCm).HasColumnType("numeric(10,2)");
+            e.Property(x => x.PackagingUnit).HasColumnType("numeric(12,3)");
+            e.Property(x => x.CustomsTariff).HasMaxLength(20);
+            e.Property(x => x.CountryOfOrigin).HasMaxLength(2);
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
+        });
+        b.Entity<ProductImage>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.ProductId });
+            e.Property(x => x.StorageKey).HasMaxLength(100);
+            e.Property(x => x.ContentType).HasMaxLength(50);
+            e.Property(x => x.FileName).HasMaxLength(200);
+            e.Property(x => x.AltText).HasMaxLength(200);
+            e.HasOne(x => x.Product).WithMany(x => x.Images).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ProductCategory>(e =>
         {
-            e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            // Unique among its siblings (a root category has no parent: the NULLs count as equal).
+            e.HasIndex(x => new { x.TenantId, x.ParentId, x.Name }).IsUnique().AreNullsDistinct(false).HasFilter("\"UpdateState\" <> 0");
             e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.ImageKey).HasMaxLength(100);
+            e.Property(x => x.ImageType).HasMaxLength(50);
+            e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<NumberSequence>().HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
     }

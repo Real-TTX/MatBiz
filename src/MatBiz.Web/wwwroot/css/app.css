@@ -50,3 +50,18 @@
 .mb-bar--negative { fill: var(--mat-danger, #b42318); }
 .mb-axis { font-size: 11px; fill: currentColor; opacity: .7; }
 .mb-value { font-size: 10px; fill: currentColor; }
+
+/* Pictures of an article: a grid of squares, the main picture marked. */
+.mb-gallery { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .75rem; }
+.mb-gallery__item { border: 1px solid var(--mat-border, #ddd); border-radius: var(--mat-radius, 8px); overflow: hidden; background: var(--mat-surface-2, #f6f6f6); }
+.mb-gallery__item.is-main { border-color: var(--mat-accent, #17b0a7); box-shadow: 0 0 0 1px var(--mat-accent, #17b0a7); }
+.mb-gallery__item img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain; background: #fff; }
+.mb-gallery__bar { display: flex; align-items: center; justify-content: space-between; gap: .25rem; padding: .25rem .4rem; min-height: 2.25rem; }
+.mb-gallery__bar form { margin: 0; }
+/* Formatted long texts (article descriptions). */
+.mb-richtext h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
+.mb-richtext p { margin: 0 0 .6rem; }
+.mb-richtext ul { margin: 0 0 .6rem; padding-left: 1.25rem; }
+.mb-lead { font-size: 1.05rem; margin: 0 0 .75rem; }
+.mb-thumb { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--mat-radius, 8px); border: 1px solid var(--mat-border, #ddd); background: #fff; }
+.mb-thumb--lg { width: 10rem; height: 10rem; object-fit: contain; }

@@ -12,7 +12,10 @@
             <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" />
             <mb-select for="Input.CategoryId" label="Kategorie" items="Model.Categories" empty="(keine)" />
             <mb-select for="Input.Unit" label="Einheit" items="Model.Units" />
-            <mb-textarea for="Input.Description" label="Beschreibung" rows="3" full="true" hint="Erscheint auch auf einem geteilten Produktblatt." />
+            <mb-textarea for="Input.ShortDescription" label="Kurztext" rows="2" full="true" hint="Ein, zwei Sätze für Listen, Angebote und Shop." />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="8" full="true" hint="## Überschrift, - Aufzählung, **fett**, *kursiv*; Leerzeile = neuer Absatz. Erscheint auch auf einem geteilten Produktblatt." />
+            <mb-input for="Input.Manufacturer" label="Hersteller" autocomplete="off" />
+            <mb-input for="Input.ManufacturerNumber" label="Herstellernummer" autocomplete="off" />
         </div>
     </mb-card>
 
@@ -33,9 +36,17 @@
             <div class="mat-form__grid">
                 <mb-input for="Input.Gtin" label="EAN/GTIN" inputmode="numeric" maxlength="14" autocomplete="off" hint="8, 12, 13 oder 14 Ziffern." />
                 <mb-input for="Input.WeightKg" label="Gewicht (kg)" type="number" min="0" step="0.001" />
+                <mb-input for="Input.LengthCm" label="Länge (cm)" type="number" min="0" step="0.1" />
+                <mb-input for="Input.WidthCm" label="Breite (cm)" type="number" min="0" step="0.1" />
+                <mb-input for="Input.HeightCm" label="Höhe (cm)" type="number" min="0" step="0.1" />
+                <mb-input for="Input.PackagingUnit" label="Verpackungseinheit" type="number" min="0" step="any" hint="Stück je Packung." />
+                <mb-input for="Input.CustomsTariff" label="Zolltarifnummer" inputmode="numeric" autocomplete="off" />
+                <mb-input for="Input.CountryOfOrigin" label="Ursprungsland" maxlength="2" autocomplete="off" hint="Zwei Buchstaben, z. B. DE." />
             </div>
         </mb-card>
     </div>
+
+    <partial name="_CustomFields" model="Model.CustomForm" />
 
     <mb-card title="Weiteres" icon="tag">
         <div class="mat-form__grid">

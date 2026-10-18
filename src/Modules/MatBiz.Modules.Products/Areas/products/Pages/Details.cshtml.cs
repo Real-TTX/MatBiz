@@ -3,18 +3,26 @@ using MatBiz.Modules.Products.Services;
 using MatBiz.Sdk.Contracts;
 using MatBiz.Sdk.Security;
 using MatBiz.Sdk.Ui;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>An article: master data, prices (the purchase price and the margin only with the right to them), logistics for goods.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
-public sealed class DetailsModel(ProductService products, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class DetailsModel(ProductService products, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
 
     public Product Product { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
+
+    public string? Error { get; private set; }
+
+    /// <summary>The long description as safe HTML (simple formatting only).</summary>
+    public Microsoft.AspNetCore.Html.HtmlString DescriptionHtml => new(ProductText.ToHtml(Product.Description));
 
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
@@ -28,19 +36,70 @@ public sealed class DetailsModel(ProductService products, IPlatformContext platf
 
     public string ShareUrl => $"/Shares/Create?type={ProductShare.Type}&id={Id}&returnUrl={Uri.EscapeDataString($"/products/Details?id={Id}")}";
 
-    public async Task<IActionResult> OnGetAsync()
+    public async Task<IActionResult> OnGetAsync() => await LoadAsync() ? Page() : NotFound();
+
+    public async Task<IActionResult> OnPostImageAsync(IFormFile? image, string? altText)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        if (image is null || image.Length == 0)
+        {
+            Error = "Bitte wähle ein Bild aus.";
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        await using var content = image.OpenReadStream();
+        var result = await products.AddImageAsync(Id, content, image.FileName, altText, HttpContext.RequestAborted);
+        if (!result.Succeeded)
+        {
+            Error = result.Errors.Values.First();
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        Flash("Das Bild ist hochgeladen.");
+        return Redirect($"/products/Details?id={Id}#images");
+    }
+
+    public async Task<IActionResult> OnPostMainImageAsync(long imageId)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        await products.SetMainImageAsync(Id, imageId, HttpContext.RequestAborted);
+        return Redirect($"/products/Details?id={Id}#images");
+    }
+
+    public async Task<IActionResult> OnPostRemoveImageAsync(long imageId)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        await products.RemoveImageAsync(Id, imageId, HttpContext.RequestAborted);
+        Flash("Das Bild ist entfernt.");
+        return Redirect($"/products/Details?id={Id}#images");
+    }
+
+    private async Task<bool> LoadAsync()
     {
         var product = await products.FindAsync(Id, HttpContext.RequestAborted);
         if (product is null)
         {
-            return NotFound();
+            return false;
         }
 
         Product = product;
+        CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
         Names = await users.NamesAsync(new[] { product.CreateUserId, product.UpdateUserId }.OfType<long>());
         ViewData["OwnHead"] = true;
         Head(product.Name, product.Number, ("Artikel & Lager", null), ("Artikel", "/products"), (product.Name, null));
-        return Page();
+        return true;
     }
 
     public string Money(decimal? amount) => amount is { } value ? Fmt.Money(value, Currency) : "–";
