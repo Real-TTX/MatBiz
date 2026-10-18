@@ -275,6 +275,135 @@
     ]
   },
   {
+    "type": "crm.person.created",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Eine Person wurde angelegt.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "firstName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lastName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "phone",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "companies",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "crm.person.deleted",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Eine Person wurde gel\u00F6scht.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "firstName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lastName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "phone",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "companies",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "crm.person.updated",
+    "version": 1,
+    "moduleId": "crm",
+    "description": "Eine Person wurde ge\u00E4ndert oder einer Firma zugeordnet (mit allen Firmen).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "firstName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "lastName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "phone",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "companies",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "customFields",
+        "type": "object",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "documents.document.created",
     "version": 1,
     "moduleId": "documents",

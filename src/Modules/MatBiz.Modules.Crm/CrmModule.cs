@@ -39,6 +39,7 @@ public sealed class CrmModule : MatBizModule
     public static class Records
     {
         public const string Customer = "crm.customer";
+        public const string Person = "crm.person";
     }
 
     public static class Lists
@@ -46,6 +47,7 @@ public sealed class CrmModule : MatBizModule
         public const string Industry = "crm.industry";
         public const string Group = "crm.group";
         public const string Source = "crm.source";
+        public const string Salutation = "crm.salutation";
     }
 
     public static class Events
@@ -54,6 +56,9 @@ public sealed class CrmModule : MatBizModule
         public const string CustomerUpdated = "crm.customer.updated";
         public const string CustomerDeleted = "crm.customer.deleted";
         public const string NoteAdded = "crm.note.added";
+        public const string PersonCreated = "crm.person.created";
+        public const string PersonUpdated = "crm.person.updated";
+        public const string PersonDeleted = "crm.person.deleted";
     }
 
     public static class Settings
@@ -79,7 +84,13 @@ public sealed class CrmModule : MatBizModule
             .Event<CustomerEventPayload>(Events.CustomerDeleted, 1, "Ein Kunde wurde gelöscht.")
             .Event<NoteEventPayload>(Events.NoteAdded, 1, "Im Verlauf eines Kunden wurde ein Eintrag geschrieben.")
 
+            .Event<PersonEventPayload>(Events.PersonCreated, 1, "Eine Person wurde angelegt.")
+            .Event<PersonEventPayload>(Events.PersonUpdated, 1, "Eine Person wurde geändert oder einer Firma zugeordnet (mit allen Firmen).")
+            .Event<PersonEventPayload>(Events.PersonDeleted, 1, "Eine Person wurde gelöscht.")
+
             .CustomFields(Records.Customer, "Kunde")
+            .CustomFields(Records.Person, "Person")
+            .Lookup(Lists.Salutation, "Anrede", ("herr", "Herr"), ("frau", "Frau"), ("divers", "Divers"))
             .Lookup(Lists.Industry, "Branche", ("handel", "Handel"), ("handwerk", "Handwerk"), ("industrie", "Industrie"), ("it", "IT & Software"),
                 ("logistik", "Logistik"), ("gastronomie", "Gastronomie & Hotellerie"), ("gesundheit", "Gesundheit"), ("oeffentlich", "Öffentliche Hand"),
                 ("dienstleistung", "Dienstleistung"))
@@ -115,18 +126,21 @@ public sealed class CrmModule : MatBizModule
 
             .Menu("Vertrieb & Kunden", 10,
                 new MenuEntry("Kunden", "/crm/Customers", "users", Permissions.Read),
-                new MenuEntry("Ansprechpartner", "/crm/Contacts", "user", Permissions.Read))
+                new MenuEntry("Personen", "/crm/Persons", "user", Permissions.Read))
 
             .RecordPage("crm.customer", "Kunde", "users", "/crm/Customers/Details?id={id}")
+            .RecordPage("crm.person", "Person", "user", "/crm/Persons/Details?id={id}")
             .Database<CrmDbContext>(CrmDbContext.SchemaName)
             .DashboardTile<CustomerTile>()
             .Search<CustomerSearch>()
+            .Search<PersonSearch>()
             .Share<CustomerShare>();
     }
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped<CustomerService>();
+        services.AddScoped<PersonService>();
         services.AddScoped<IImportTarget, CustomerImport>();
         services.AddScoped<IExportSource, CustomerExport>();
     }

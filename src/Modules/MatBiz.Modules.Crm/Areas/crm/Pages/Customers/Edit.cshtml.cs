@@ -61,6 +61,10 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
         [Display(Name = "Bemerkungen")]
         public string? Remarks { get; set; }
 
+        public long? ParentId { get; set; }
+
+        public string? ParentLabel { get; set; }
+
         public CustomerInput ToInput() => new()
         {
             Kind = Kind,
@@ -78,6 +82,7 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
             OwnerUserId = OwnerUserId,
             Tags = (Tags ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Remarks = Remarks,
+            ParentId = ParentId,
         };
     }
 
@@ -92,6 +97,8 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
     public bool UsesCreditLimit => customers.UsesCreditLimit;
 
     public bool CanDelete => platform.Has(CrmModule.Permissions.Delete);
+
+    public string? ParentError => ModelState.TryGetValue("Input.ParentId", out var entry) && entry.Errors.Count > 0 ? entry.Errors[0].ErrorMessage : null;
 
     public List<SelectListItem> Owners { get; private set; } = [];
 
@@ -116,7 +123,7 @@ public sealed class EditModel(CustomerService customers, IPlatformContext platfo
             {
                 Kind = c.Kind, Status = c.Status, Name = c.Name, Email = c.Email, Phone = c.Phone, Website = c.Website, Street = c.Street,
                 PostalCode = c.PostalCode, City = c.City, Country = c.Country, VatId = c.VatId, CreditLimit = c.CreditLimit, OwnerUserId = c.OwnerUserId,
-                Tags = string.Join(", ", c.Tags), Remarks = c.Remarks,
+                Tags = string.Join(", ", c.Tags), Remarks = c.Remarks, ParentId = c.ParentId, ParentLabel = c.Parent?.Name,
             };
         }
         else

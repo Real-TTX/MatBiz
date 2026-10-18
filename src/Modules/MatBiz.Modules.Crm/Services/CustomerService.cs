@@ -38,6 +38,9 @@ public sealed record CustomerInput
 
     public long? OwnerUserId { get; init; }
 
+    /// <summary>The parent company (a group): never the customer itself or one of its subsidiaries.</summary>
+    public long? ParentId { get; init; }
+
     public IReadOnlyList<string>? Tags { get; init; }
 
     public string? Remarks { get; init; }
@@ -63,7 +66,14 @@ public sealed record ContactInput
     public string? Phone { get; init; }
 
     public bool IsPrimary { get; init; }
+
+    public string? Department { get; init; }
+
+    /// <summary>An existing person to link (its names win); without it a new person is created from the names.</summary>
+    public long? PersonId { get; init; }
 }
+
+public sealed record AddressInput(AddressKind Kind, string? Name, string? Street, string? PostalCode, string? City, string? Country, bool IsDefault);
 
 public sealed record NoteInput(NoteKind Kind, string Text, DateTime? OccurredUtc = null);
 
@@ -89,7 +99,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of customers, used by the pages and the REST API alike: checks, numbering, the events. Everything happens in the active
 /// tenant (the context of the module sees no other).
 /// </summary>
-public sealed partial class CustomerService(CrmDbContext db, ISettings settings, ICustomFields customFields)
+public sealed partial class CustomerService(CrmDbContext db, ISettings settings, ICustomFields customFields, PersonService persons)
 {
     [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();
@@ -107,7 +117,12 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
     public IQueryable<Customer> Query() => db.Customer.AsNoTracking();
 
     public Task<Customer?> FindAsync(long id, CancellationToken ct = default)
-        => db.Customer.Include(c => c.Contacts.OrderByDescending(x => x.IsPrimary).ThenBy(x => x.LastName)).FirstOrDefaultAsync(c => c.Id == id, ct);
+        => db.Customer.Include(c => c.Contacts.OrderByDescending(x => x.IsPrimary).ThenBy(x => x.LastName)).Include(c => c.Parent)
+            .Include(c => c.Addresses.OrderBy(a => a.Kind).ThenByDescending(a => a.IsDefault)).FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    /// <summary>The subsidiaries of a company.</summary>
+    public Task<List<Customer>> ChildrenAsync(long id, CancellationToken ct = default)
+        => db.Customer.AsNoTracking().Where(c => c.ParentId == id).OrderBy(c => c.Name).ToListAsync(ct);
 
     public Dictionary<string, string> Validate(CustomerInput input)
     {
@@ -166,6 +181,11 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
             return ChangeResult<Customer>.Fail(CustomErrors(custom));
         }
 
+        if (await ParentErrorAsync(null, input.ParentId, ct) is { } parentError)
+        {
+            return ChangeResult<Customer>.Fail(nameof(CustomerInput.ParentId), parentError);
+        }
+
         var customer = new Customer { Number = await NextNumberAsync(ct), CustomValues = custom.Json };
         Apply(customer, input);
         if (string.IsNullOrWhiteSpace(customer.Country))
@@ -201,6 +221,11 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         if (!custom.Succeeded)
         {
             return ChangeResult<Customer>.Fail(CustomErrors(custom));
+        }
+
+        if (await ParentErrorAsync(id, input.ParentId, ct) is { } parentError)
+        {
+            return ChangeResult<Customer>.Fail(nameof(CustomerInput.ParentId), parentError);
         }
 
         customer.CustomValues = custom.Json;
@@ -256,38 +281,65 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         }
 
         var errors = Validate(input);
+        if (input.PersonId is not null)
+        {
+            // Linking a person that exists: its names count, not the ones sent.
+            errors.Remove(nameof(ContactInput.LastName));
+        }
+
         if (errors.Count > 0)
         {
             return ChangeResult<Contact>.Fail(errors);
         }
 
         var contact = contactId is { } id
-            ? await db.Contact.FirstOrDefaultAsync(c => c.Id == id && c.CustomerId == customerId, ct)
+            ? await db.Contact.Include(c => c.Person).FirstOrDefaultAsync(c => c.Id == id && c.CustomerId == customerId, ct)
             : new Contact { CustomerId = customerId };
         if (contact is null)
         {
             return ChangeResult<Contact>.Fail(string.Empty, "Den Ansprechpartner gibt es nicht (mehr).");
         }
 
-        contact.FirstName = input.FirstName.Trim();
-        contact.LastName = input.LastName.Trim();
-        contact.Position = Normalize.Text(input.Position);
-        contact.Email = Normalize.Text(input.Email)?.ToLowerInvariant();
-        contact.Phone = Normalize.Text(input.Phone);
-        contact.IsPrimary = input.IsPrimary;
+        // The person behind the contact: the one chosen, the one it has, or a new one from the names. A change of the names reaches every company of the person.
+        var person = input.PersonId is { } personId ? await db.Person.FirstOrDefaultAsync(p => p.Id == personId, ct) : contact.Person;
+        if (input.PersonId is not null && person is null)
+        {
+            return ChangeResult<Contact>.Fail(nameof(ContactInput.PersonId), "Diese Person gibt es nicht (mehr).");
+        }
+
+        if (person is not null && await db.Contact.AnyAsync(c => c.PersonId == person.Id && c.CustomerId == customerId && c.Id != contact.Id, ct))
+        {
+            return ChangeResult<Contact>.Fail(nameof(ContactInput.PersonId), "Diese Person ist dem Kunden schon zugeordnet.");
+        }
+
+        if (person is null)
+        {
+            person = new Person
+            {
+                FirstName = input.FirstName.Trim(), LastName = input.LastName.Trim(), Email = Normalize.Text(input.Email)?.ToLowerInvariant(), Phone = Normalize.Text(input.Phone),
+            };
+            db.Person.Add(person);
+        }
+        else if (input.PersonId is null)
+        {
+            person.FirstName = input.FirstName.Trim();
+            person.LastName = input.LastName.Trim();
+            foreach (var other in await db.Contact.Where(c => c.PersonId == person.Id && c.Id != contact.Id).ToListAsync(ct))
+            {
+                other.FirstName = person.FirstName;
+                other.LastName = person.LastName;
+            }
+        }
+
+        contact.Person = person;
+        PersonService.Apply(contact, person, input.Position, input.Department, input.Email ?? (contactId is null ? person.Email : null), input.Phone ?? (contactId is null ? person.Phone : null),
+            input.IsPrimary);
         if (contactId is null)
         {
             db.Contact.Add(contact);
         }
 
-        // One primary contact per customer: choosing a new one takes it from the others.
-        if (input.IsPrimary)
-        {
-            foreach (var other in await db.Contact.Where(c => c.CustomerId == customerId && c.IsPrimary && c.Id != contact.Id).ToListAsync(ct))
-            {
-                other.IsPrimary = false;
-            }
-        }
+        await persons.OnePrimaryAsync(contact, ct);
 
         await db.SaveChangesAsync(ct);
         return ChangeResult<Contact>.Ok(contact);
@@ -407,6 +459,109 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         customer.OwnerUserId = input.OwnerUserId;
         customer.Tags = [.. (input.Tags ?? []).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
         customer.Remarks = Normalize.Text(input.Remarks);
+        customer.ParentId = input.ParentId;
+    }
+
+    /// <summary>Why a company cannot be the parent: unknown, the customer itself, or one of its subsidiaries (all the way down).</summary>
+    private async Task<string?> ParentErrorAsync(long? id, long? parentId, CancellationToken ct)
+    {
+        if (parentId is not { } parent)
+        {
+            return null;
+        }
+
+        if (parent == id)
+        {
+            return "Eine Firma ist nicht ihre eigene Mutterfirma.";
+        }
+
+        if (!await db.Customer.AnyAsync(c => c.Id == parent, ct))
+        {
+            return "Diese Mutterfirma gibt es nicht.";
+        }
+
+        // Walking up from the parent: meeting the customer means the parent is one of its subsidiaries.
+        var seen = new HashSet<long>();
+        long? current = parent;
+        while (current is { } c && seen.Add(c))
+        {
+            if (c == id)
+            {
+                return "Die Mutterfirma ist eine Tochter dieser Firma.";
+            }
+
+            current = await db.Customer.Where(x => x.Id == c).Select(x => x.ParentId).FirstOrDefaultAsync(ct);
+        }
+
+        return null;
+    }
+
+    public async Task<ChangeResult<CustomerAddress>> SaveAddressAsync(long customerId, long? addressId, AddressInput input, CancellationToken ct = default)
+    {
+        if (!await db.Customer.AnyAsync(c => c.Id == customerId, ct))
+        {
+            return ChangeResult<CustomerAddress>.Fail(string.Empty, "Den Kunden gibt es nicht (mehr).");
+        }
+
+        if (string.IsNullOrWhiteSpace(input.City) || input.City.Trim().Length > 100)
+        {
+            return ChangeResult<CustomerAddress>.Fail(nameof(AddressInput.City), "Bitte gib einen Ort ein.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Country) && !CountryPattern().IsMatch(input.Country.Trim().ToUpperInvariant()))
+        {
+            return ChangeResult<CustomerAddress>.Fail(nameof(AddressInput.Country), "Bitte den Ländercode mit zwei Buchstaben (DE, AT, CH …).");
+        }
+
+        var address = addressId is { } existing
+            ? await db.CustomerAddress.FirstOrDefaultAsync(a => a.Id == existing && a.CustomerId == customerId, ct)
+            : new CustomerAddress { CustomerId = customerId };
+        if (address is null)
+        {
+            return ChangeResult<CustomerAddress>.Fail(string.Empty, "Die Adresse gibt es nicht (mehr).");
+        }
+
+        var others = await db.CustomerAddress.Where(a => a.CustomerId == customerId && a.Kind == input.Kind && a.Id != address.Id).ToListAsync(ct);
+        address.Kind = input.Kind;
+        address.Name = Normalize.Text(input.Name);
+        address.Street = Normalize.Text(input.Street);
+        address.PostalCode = Normalize.Text(input.PostalCode);
+        address.City = input.City.Trim();
+        address.Country = string.IsNullOrWhiteSpace(input.Country) ? DefaultCountry : input.Country.Trim().ToUpperInvariant();
+
+        // One default per kind; the first address of a kind is its default.
+        address.IsDefault = input.IsDefault || others.Count == 0;
+        if (address.IsDefault)
+        {
+            others.ForEach(o => o.IsDefault = false);
+        }
+
+        if (addressId is null)
+        {
+            db.CustomerAddress.Add(address);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return ChangeResult<CustomerAddress>.Ok(address);
+    }
+
+    public async Task<bool> RemoveAddressAsync(long customerId, long addressId, CancellationToken ct = default)
+    {
+        var address = await db.CustomerAddress.FirstOrDefaultAsync(a => a.Id == addressId && a.CustomerId == customerId, ct);
+        if (address is null)
+        {
+            return false;
+        }
+
+        db.CustomerAddress.Remove(address);
+        if (address.IsDefault
+            && await db.CustomerAddress.Where(a => a.CustomerId == customerId && a.Kind == address.Kind && a.Id != addressId).OrderBy(a => a.Id).FirstOrDefaultAsync(ct) is { } next)
+        {
+            next.IsDefault = true;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return true;
     }
 
     /// <summary>The next customer number of the tenant: prefix and running number, taken with one atomic statement.</summary>
@@ -449,6 +604,13 @@ public static class Normalize
 public static class Labels
 {
     public static string Of(CustomerKind kind) => kind == CustomerKind.Company ? "Firma" : "Person";
+
+    public static string Of(AddressKind kind) => kind switch
+    {
+        AddressKind.Billing => "Rechnungsadresse",
+        AddressKind.Shipping => "Lieferadresse",
+        _ => "Sonstige Adresse",
+    };
 
     public static string Of(CustomerStatus status) => status switch
     {

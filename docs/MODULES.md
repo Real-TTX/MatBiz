@@ -30,8 +30,16 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - Die Werte liegen im Datensatz des Moduls (jsonb), stehen in Formular und Detailseite, in der REST-API und in den Ereignissen (`customFields`);
   zuerst für Kunden, die übrigen Module folgen
 
-## Referenzmodul CRM & Kunden (Phase 2)
-- Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Ansprechpartner, Verlauf (Notizen, Anrufe, Termine, E-Mails)
+## Referenzmodul CRM & Kunden (Phase 2, vertieft in Phase 4b)
+- Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Verlauf (Notizen, Anrufe, Termine, E-Mails)
+- **Personen als eigene Datensätze** (Anrede aus Werteliste, Titel, Vor-/Nachname, E-Mail, Telefon, Mobil, Geburtstag, eigene Felder): eine Person kann
+  **mehreren Firmen** zugeordnet sein – je Firma mit Rolle/Funktion, Abteilung, dienstlicher E-Mail und Telefon, Hauptkontakt (einer je Firma); ein
+  neuer Name gilt überall; Zuordnung lösen lässt die Person bestehen. Die bisherigen Ansprechpartner wurden zu Personen (API v1 der Ansprechpartner
+  unverändert, legt dahinter eine Person an)
+- **Firmengruppen**: Mutterfirma per Suche, Tochterfirmen auf der Kundenseite; nie die Firma selbst oder eine ihrer Töchter
+- **Mehrere Adressen** je Kunde (Rechnung, Lieferung, sonstige; Zusatzzeile; ein Standard je Art) neben der Hauptanschrift
+- Wertelisten Branche, Kundengruppe, Herkunft, Anrede; eigene Felder für Kunden und Personen
+- REST-API: `/persons` (Liste, anlegen, ändern, Firmen zuordnen/lösen), `/customers/{id}/addresses`, `parentId` am Kunden; Ereignisse `crm.person.*`
 - Liste mit Suche, Filter und Sortierung, CSV-Export, globale Suche, Dashboard-Kachel, Freigabelink (ohne interne Bemerkungen), REST-API, 4 Ereignisse,
   6 Einstellungen
 

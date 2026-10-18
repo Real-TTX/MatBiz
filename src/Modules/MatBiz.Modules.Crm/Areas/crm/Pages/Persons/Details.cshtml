@@ -1,0 +1,84 @@
+@page
+@model MatBiz.Modules.Crm.Pages.Persons.DetailsModel
+@{
+    var p = Model.Person;
+}
+
+@section TopbarActions {
+    @if (Model.CanWrite)
+    {
+        <div class="mat-topbar__actions">
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/crm/Persons/Edit?id=@p.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        </div>
+    }
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@(Model.SalutationLabel is null ? "" : Model.SalutationLabel + " ")@p.FullName</h1>
+        <p class="mat-page__sub">@(p.Links.Count == 0 ? "keiner Firma zugeordnet" : string.Join(" · ", p.Links.Where(l => l.Customer is not null).Select(l => l.Customer!.Name)))</p>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="person-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Kontakt" icon="mail">
+            <dl class="mat-kv">
+                <dt>E-Mail</dt><dd>@if (p.Email is null) { @Ui.None } else { <a href="mailto:@p.Email">@p.Email</a> }</dd>
+                <dt>Telefon</dt><dd>@if (p.Phone is null) { @Ui.None } else { <a href="tel:@p.Phone">@p.Phone</a> }</dd>
+                <dt>Mobil</dt><dd>@if (p.Mobile is null) { @Ui.None } else { <a href="tel:@p.Mobile">@p.Mobile</a> }</dd>
+                @if (p.BirthDate is { } birth) { <dt>Geburtstag</dt><dd>@Fmt.Date(birth)</dd> }
+            </dl>
+            @if (p.Remarks is not null) { <p class="mb-prewrap">@p.Remarks</p> }
+        </mb-card>
+        <partial name="_CustomValues" model="Model.CustomValues" />
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        <mb-card title="Firmen" icon="building">
+            @if (p.Links.Count == 0) { <p class="mat-hint" id="no-links">Noch keiner Firma zugeordnet.</p> }
+            <ul class="mat-itemlist" id="links">
+                @foreach (var l in p.Links)
+                {
+                    <li class="mat-item"><div class="mat-item__main">
+                        <span class="mat-item__body">
+                            <span class="mat-item__title"><a href="/crm/Customers/Details?id=@l.CustomerId&amp;tab=contacts">@l.Customer?.Name</a> @if (l.IsPrimary) { @Ui.Pill("Hauptkontakt", "accent") }</span>
+                            <span class="mat-item__text">@string.Join(" · ", new[] { l.Position, l.Department, l.Email, l.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)))</span>
+                        </span>
+                        @if (Model.CanWrite)
+                        {
+                            <form method="post" asp-page-handler="Unlink" asp-route-id="@p.Id" asp-route-customerId="@l.CustomerId">
+                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Zuordnung lösen" data-tip="Zuordnung lösen">@Ui.Icon("x")</button>
+                            </form>
+                        }
+                    </div></li>
+                }
+            </ul>
+            @if (Model.CanWrite)
+            {
+                <form class="mat-form" method="post" asp-page-handler="Link" asp-route-id="@p.Id" novalidate id="link-form">
+                    <div class="mat-form__grid">
+                        <div class="mat-field">
+                            <label class="mat-label" for="company">Firma <span class="mat-req" aria-hidden="true">*</span></label>
+                            <input class="mat-input" type="search" id="company" name="CompanyLabel" autocomplete="off" list="company-list" data-mb-record-picker="crm.customer"
+                                   data-mb-record-target="company-id" placeholder="Firma suchen …" />
+                            <input type="hidden" id="company-id" name="CompanyId" />
+                            <datalist id="company-list"></datalist>
+                            <span class="mat-hint">Ist die Person schon dort, wird die Zuordnung geändert.</span>
+                        </div>
+                        <mb-input name="Position" id="position" label="Rolle / Funktion" autocomplete="off" />
+                        <mb-input name="Department" id="department" label="Abteilung" autocomplete="off" />
+                        <mb-input name="WorkEmail" id="work-email" label="E-Mail dort" type="email" hint="Leer: die E-Mail der Person." />
+                        <mb-input name="WorkPhone" id="work-phone" label="Telefon dort" type="tel" />
+                        <mb-switch name="IsPrimary" id="is-primary" label="Hauptkontakt der Firma" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary" id="link">@Ui.Icon("plus")<span>Zuordnen</span></button></div>
+                </form>
+            }
+        </mb-card>
+    </div>
+</div>

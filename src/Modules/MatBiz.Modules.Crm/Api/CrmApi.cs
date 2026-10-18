@@ -32,18 +32,34 @@ public sealed record CustomerDto(
     string? Remarks,
     DateTime CreateDate,
     DateTime UpdateDate,
-    JsonElement? CustomFields = null)
+    JsonElement? CustomFields = null,
+    long? ParentId = null)
 {
     public static CustomerDto Of(Customer c) => new(c.Id, c.Number, c.Kind, c.Status, c.Name, c.Email, c.Phone, c.Website, c.Street, c.PostalCode, c.City, c.Country,
         c.VatId, c.CreditLimit, c.OwnerUserId, c.Tags, c.Remarks, DateTime.SpecifyKind(c.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(c.UpdateDate, DateTimeKind.Utc),
-        CustomFieldPost.Element(c.CustomValues));
+        CustomFieldPost.Element(c.CustomValues), c.ParentId);
 }
 
 public sealed record CustomerPage(IReadOnlyList<CustomerDto> Items, int Page, int PageSize, int Total);
 
-public sealed record ContactDto(long Id, long CustomerId, string FirstName, string LastName, string? Position, string? Email, string? Phone, bool IsPrimary)
+public sealed record ContactDto(long Id, long CustomerId, string FirstName, string LastName, string? Position, string? Email, string? Phone, bool IsPrimary,
+    long? PersonId = null, string? Department = null)
 {
-    public static ContactDto Of(Contact c) => new(c.Id, c.CustomerId, c.FirstName, c.LastName, c.Position, c.Email, c.Phone, c.IsPrimary);
+    public static ContactDto Of(Contact c) => new(c.Id, c.CustomerId, c.FirstName, c.LastName, c.Position, c.Email, c.Phone, c.IsPrimary, c.PersonId, c.Department);
+}
+
+public sealed record PersonLinkDto(long CustomerId, string? CustomerName, string? Position, string? Department, string? Email, string? Phone, bool IsPrimary);
+
+public sealed record PersonDto(long Id, string? Salutation, string? Title, string FirstName, string LastName, string? Email, string? Phone, string? Mobile, DateOnly? BirthDate,
+    string? Remarks, IReadOnlyList<PersonLinkDto> Companies, JsonElement? CustomFields)
+{
+    public static PersonDto Of(Person p) => new(p.Id, p.Salutation, p.Title, p.FirstName, p.LastName, p.Email, p.Phone, p.Mobile, p.BirthDate, p.Remarks,
+        [.. p.Links.Select(l => new PersonLinkDto(l.CustomerId, l.Customer?.Name, l.Position, l.Department, l.Email, l.Phone, l.IsPrimary))], CustomFieldPost.Element(p.CustomValues));
+}
+
+public sealed record AddressDto(long Id, long CustomerId, AddressKind Kind, string? Name, string? Street, string? PostalCode, string City, string? Country, bool IsDefault)
+{
+    public static AddressDto Of(CustomerAddress a) => new(a.Id, a.CustomerId, a.Kind, a.Name, a.Street, a.PostalCode, a.City, a.Country, a.IsDefault);
 }
 
 public sealed record NoteDto(long Id, long CustomerId, NoteKind Kind, DateTime OccurredDate, string Text, long? CreateUserId)
@@ -93,6 +109,84 @@ public static class CrmApi
             .RequirePermission(CrmModule.Permissions.Write)
             .WithName("crm.contacts.create")
             .WithSummary("Einen Ansprechpartner anlegen.");
+
+        api.MapGet("/customers/{id:long}/addresses", async Task<Results<Ok<List<AddressDto>>, ProblemHttpResult>> (long id, CustomerService customers, CancellationToken ct)
+                => await customers.FindAsync(id, ct) is { } c ? TypedResults.Ok(c.Addresses.Select(AddressDto.Of).ToList()) : NotFound("Der Kunde"))
+            .RequirePermission(CrmModule.Permissions.Read)
+            .WithName("crm.addresses.list")
+            .WithSummary("Die weiteren Adressen eines Kunden (Rechnung, Lieferung, sonstige).");
+
+        api.MapPost("/customers/{id:long}/addresses", async Task<Results<Created<AddressDto>, ValidationProblem, ProblemHttpResult>> (long id, AddressInput input,
+                CustomerService customers, CancellationToken ct) =>
+            {
+                var result = await customers.SaveAddressAsync(id, null, input, ct);
+                return result.Succeeded ? TypedResults.Created($"/api/v1/crm/customers/{id}/addresses", AddressDto.Of(result.Value!))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Der Kunde") : Invalid(result.Errors);
+            })
+            .RequirePermission(CrmModule.Permissions.Write)
+            .WithName("crm.addresses.create")
+            .WithSummary("Eine Adresse anlegen (die erste ihrer Art wird Standard).");
+
+        api.MapGet("/persons", async (PersonService persons, string? q, CancellationToken ct) =>
+            {
+                var query = persons.Query().Include(p => p.Links).ThenInclude(l => l.Customer).AsQueryable();
+                if (!string.IsNullOrWhiteSpace(q))
+                {
+                    var like = MatBiz.Sdk.Ui.SqlLike.Contains(q.Trim());
+                    query = query.Where(p => EF.Functions.ILike(p.LastName, like) || EF.Functions.ILike(p.FirstName, like) || (p.Email != null && EF.Functions.ILike(p.Email, like)));
+                }
+
+                return TypedResults.Ok((await query.OrderBy(p => p.LastName).ThenBy(p => p.FirstName).Take(500).ToListAsync(ct)).Select(PersonDto.Of).ToList());
+            })
+            .RequirePermission(CrmModule.Permissions.Read)
+            .WithName("crm.persons.list")
+            .WithSummary("Die Personen mit ihren Firmen (q: Name oder E-Mail; höchstens 500).");
+
+        api.MapGet("/persons/{id:long}", async Task<Results<Ok<PersonDto>, ProblemHttpResult>> (long id, PersonService persons, CancellationToken ct)
+                => await persons.FindAsync(id, ct) is { } p ? TypedResults.Ok(PersonDto.Of(p)) : NotFound("Die Person"))
+            .RequirePermission(CrmModule.Permissions.Read)
+            .WithName("crm.persons.get")
+            .WithSummary("Eine Person mit ihren Firmen.");
+
+        api.MapPost("/persons", async Task<Results<Created<PersonDto>, ValidationProblem>> (PersonInput input, PersonService persons, CancellationToken ct) =>
+            {
+                var result = await persons.SaveAsync(null, input, ct);
+                return result.Succeeded
+                    ? TypedResults.Created($"/api/v1/crm/persons/{result.Value!.Id}", PersonDto.Of((await persons.FindAsync(result.Value.Id, ct))!))
+                    : Invalid(result.Errors);
+            })
+            .RequirePermission(CrmModule.Permissions.Write)
+            .WithName("crm.persons.create")
+            .WithSummary("Eine Person anlegen.");
+
+        api.MapPut("/persons/{id:long}", async Task<Results<Ok<PersonDto>, ValidationProblem, ProblemHttpResult>> (long id, PersonInput input, PersonService persons,
+                CancellationToken ct) =>
+            {
+                var result = await persons.SaveAsync(id, input, ct);
+                return result.Succeeded ? TypedResults.Ok(PersonDto.Of((await persons.FindAsync(id, ct))!))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Die Person") : Invalid(result.Errors);
+            })
+            .RequirePermission(CrmModule.Permissions.Write)
+            .WithName("crm.persons.update")
+            .WithSummary("Eine Person ändern (die Namen gelten für alle ihre Firmen).");
+
+        api.MapPost("/persons/{id:long}/companies", async Task<Results<Ok<PersonDto>, ValidationProblem, ProblemHttpResult>> (long id, LinkInput input, PersonService persons,
+                CancellationToken ct) =>
+            {
+                var result = await persons.LinkAsync(id, input, ct);
+                return result.Succeeded ? TypedResults.Ok(PersonDto.Of((await persons.FindAsync(id, ct))!))
+                    : result.Errors.ContainsKey(string.Empty) ? NotFound("Die Person") : Invalid(result.Errors);
+            })
+            .RequirePermission(CrmModule.Permissions.Write)
+            .WithName("crm.persons.link")
+            .WithSummary("Eine Person einer Firma zuordnen oder die Zuordnung ändern (Rolle, Abteilung, dienstliche E-Mail und Telefon, Hauptkontakt).");
+
+        api.MapDelete("/persons/{id:long}/companies/{customerId:long}", async Task<Results<NoContent, ProblemHttpResult>> (long id, long customerId, PersonService persons,
+                CancellationToken ct)
+                => await persons.UnlinkAsync(id, customerId, ct) ? TypedResults.NoContent() : NotFound("Die Zuordnung"))
+            .RequirePermission(CrmModule.Permissions.Write)
+            .WithName("crm.persons.unlink")
+            .WithSummary("Die Zuordnung einer Person zu einer Firma lösen (die Person bleibt).");
 
         api.MapGet("/customers/{id:long}/notes", NotesAsync)
             .RequirePermission(CrmModule.Permissions.Read)

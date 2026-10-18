@@ -16,6 +16,13 @@ public enum CustomerStatus
     Inactive,
 }
 
+public enum AddressKind
+{
+    Billing,
+    Shipping,
+    Other,
+}
+
 public enum NoteKind
 {
     Note,
@@ -65,17 +72,89 @@ public class Customer : TenantEntity
     /// <summary>The values of the custom fields (JSON, see ICustomFields).</summary>
     public string? CustomValues { get; set; }
 
+    /// <summary>The parent company (a group of companies); never the company itself or one of its subsidiaries.</summary>
+    public long? ParentId { get; set; }
+
+    public Customer? Parent { get; set; }
+
     public List<Contact> Contacts { get; set; } = [];
 
     public List<CustomerNote> Notes { get; set; } = [];
+
+    public List<CustomerAddress> Addresses { get; set; } = [];
 }
 
-/// <summary>A contact person of a customer.</summary>
+/// <summary>
+/// A person of its own: one person can work for several companies (each link is a <see cref="Contact"/> with role, department and business
+/// e-mail/phone there). The names of the links follow the person.
+/// </summary>
+public class Person : TenantEntity
+{
+    /// <summary>A key of the value list <c>crm.salutation</c>.</summary>
+    public string? Salutation { get; set; }
+
+    public string? Title { get; set; }
+
+    public string FirstName { get; set; } = "";
+
+    public string LastName { get; set; } = "";
+
+    public string? Email { get; set; }
+
+    public string? Phone { get; set; }
+
+    public string? Mobile { get; set; }
+
+    public DateOnly? BirthDate { get; set; }
+
+    public string? Remarks { get; set; }
+
+    public string? CustomValues { get; set; }
+
+    public List<Contact> Links { get; set; } = [];
+
+    public string FullName => string.Join(' ', new[] { Title, FirstName, LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
+
+/// <summary>A further address of a customer (billing, shipping, other); the address on the customer itself is the main one.</summary>
+public class CustomerAddress : TenantEntity
+{
+    public long CustomerId { get; set; }
+
+    public Customer? Customer { get; set; }
+
+    public AddressKind Kind { get; set; }
+
+    /// <summary>An extra line: a department, a warehouse, "c/o …".</summary>
+    public string? Name { get; set; }
+
+    public string? Street { get; set; }
+
+    public string? PostalCode { get; set; }
+
+    public string City { get; set; } = "";
+
+    public string? Country { get; set; }
+
+    /// <summary>The one used by default for its kind.</summary>
+    public bool IsDefault { get; set; }
+}
+
+/// <summary>
+/// A person at a customer: the link of a <see cref="Person"/> to a company, with role, department and the business e-mail and phone there. The names are
+/// copies of the person's (kept in step when the person changes), so that lists and the API v1 of contacts stay as they were.
+/// </summary>
 public class Contact : TenantEntity
 {
     public long CustomerId { get; set; }
 
     public Customer? Customer { get; set; }
+
+    public long? PersonId { get; set; }
+
+    public Person? Person { get; set; }
+
+    public string? Department { get; set; }
 
     public string FirstName { get; set; } = "";
 
@@ -129,6 +208,10 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
 
     public DbSet<Contact> Contact => Set<Contact>();
 
+    public DbSet<Person> Person => Set<Person>();
+
+    public DbSet<CustomerAddress> CustomerAddress => Set<CustomerAddress>();
+
     public DbSet<CustomerNote> CustomerNote => Set<CustomerNote>();
 
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
@@ -147,12 +230,40 @@ public class CrmDbContext(DbContextOptions<CrmDbContext> options, ModuleDbDepend
             e.Property(x => x.Website).HasMaxLength(300);
             e.Property(x => x.Country).HasMaxLength(2);
             e.Property(x => x.VatId).HasMaxLength(30);
+            e.HasIndex(x => x.ParentId);
+            e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Person>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.LastName, x.FirstName });
+            e.Ignore(x => x.FullName);
+            e.Property(x => x.Salutation).HasMaxLength(60);
+            e.Property(x => x.Title).HasMaxLength(60);
+            e.Property(x => x.FirstName).HasMaxLength(100);
+            e.Property(x => x.LastName).HasMaxLength(100);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.Phone).HasMaxLength(60);
+            e.Property(x => x.Mobile).HasMaxLength(60);
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
+        });
+        b.Entity<CustomerAddress>(e =>
+        {
+            e.HasIndex(x => x.CustomerId);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Street).HasMaxLength(200);
+            e.Property(x => x.PostalCode).HasMaxLength(20);
+            e.Property(x => x.City).HasMaxLength(100);
+            e.Property(x => x.Country).HasMaxLength(2);
+            e.HasOne(x => x.Customer).WithMany(x => x.Addresses).HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Contact>(e =>
         {
             e.HasIndex(x => x.CustomerId);
             e.Ignore(x => x.FullName);
             e.HasOne(x => x.Customer).WithMany(x => x.Contacts).HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.PersonId);
+            e.Property(x => x.Department).HasMaxLength(100);
+            e.HasOne(x => x.Person).WithMany(x => x.Links).HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.SetNull);
         });
         b.Entity<CustomerNote>(e =>
         {

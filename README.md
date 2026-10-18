@@ -40,7 +40,7 @@ Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md]
 - **Eigene Felder** (Text, Zahl, Datum, Ja/Nein, Auswahl, Verweis auf Datensätze) und **Wertelisten** ohne Code, in Formular, Seite, API und Ereignissen
 
 **Kunden & Vertrieb**
-- **CRM**: Firmen und Personen, Ansprechpartner, Verlauf (Anrufe, Termine, Notizen)
+- **CRM**: Firmen und **Personen als eigene Datensätze** (eine Person für mehrere Firmen, mit Rolle), Firmengruppen, mehrere Adressen (Rechnung, Lieferung), Verlauf
 - **Angebote → Aufträge** mit Positionen aus dem Artikelstamm, Rabatt, MwSt. je Satz, **Druckansicht** als PDF
 - **Rechnungen** mit lückenloser Nummer beim Ausstellen, Zahlungseingängen, Storno per **Gutschrift**, Pflichtangaben im Druck
 
