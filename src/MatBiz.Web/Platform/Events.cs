@@ -49,19 +49,33 @@ public sealed class EventDispatcher(IServiceScopeFactory scopes, ModuleRegistry 
         }
     }
 
-    /// <summary>Delivers what is due in every outbox once; returns how many events were handled (the tests call it directly).</summary>
+    /// <summary>One pass at a time: two passes would read the same messages and deliver them twice (and a caller would not see the other's work done).</summary>
+    private readonly SemaphoreSlim _pass = new(1, 1);
+
+    /// <summary>
+    /// Delivers what is due in every outbox once; returns how many events were handled (the tests call it directly). A pass that is running (the
+    /// background one) is waited for, so that after this call everything that was due is delivered.
+    /// </summary>
     public async Task<int> DispatchOnceAsync(CancellationToken ct)
     {
-        var total = await DrainAsync(typeof(PlatformDbContext), PlatformCoreModule.ModuleId, ct);
-        foreach (var module in registry.Modules)
+        await _pass.WaitAsync(ct);
+        try
         {
-            foreach (var database in module.Description.Databases)
+            var total = await DrainAsync(typeof(PlatformDbContext), PlatformCoreModule.ModuleId, ct);
+            foreach (var module in registry.Modules)
             {
-                total += await DrainAsync(database.ContextType, module.Id, ct);
+                foreach (var database in module.Description.Databases)
+                {
+                    total += await DrainAsync(database.ContextType, module.Id, ct);
+                }
             }
-        }
 
-        return total;
+            return total;
+        }
+        finally
+        {
+            _pass.Release();
+        }
     }
 
     private async Task<int> DrainAsync(Type contextType, string source, CancellationToken ct)
