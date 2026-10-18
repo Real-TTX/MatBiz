@@ -37,6 +37,11 @@ public sealed class PurchasingModule : MatBizModule
         public const string Export = "purchasing.export";
     }
 
+    public static class Records
+    {
+        public const string Order = "purchasing.order";
+    }
+
     public static class Events
     {
         public const string OrderCreated = "purchasing.order.created";
@@ -94,6 +99,7 @@ public sealed class PurchasingModule : MatBizModule
                 new MenuEntry("Bestellungen", "/purchasing", "receipt", Permissions.Read))
 
             .RecordPage("purchasing.order", "Bestellung", "receipt", "/purchasing/Details?id={id}")
+            .CustomFields(Records.Order, "Bestellung")
             .Database<PurchasingDbContext>(PurchasingDbContext.SchemaName)
             .DashboardTile<PurchasingTile>()
             .Search<PurchasingSearch>();

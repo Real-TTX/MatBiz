@@ -20,11 +20,11 @@ public sealed record PurchaseLineDto(long Id, int Position, long? ProductId, str
 /// <summary>A purchase order as the API shows it (version 1 of the contract: fields may be added, never renamed or removed).</summary>
 public sealed record PurchaseOrderDto(long Id, string Number, PurchaseStatus Status, long SupplierId, string SupplierNumber, string SupplierName, string? CustomerAccount,
     DateOnly OrderDate, DateOnly? ExpectedDate, string? SupplierReference, string? Notes, string Currency, decimal NetTotal, decimal VatTotal, decimal GrossTotal,
-    IReadOnlyList<PurchaseLineDto>? Lines)
+    IReadOnlyList<PurchaseLineDto>? Lines, System.Text.Json.JsonElement? CustomFields = null)
 {
     public static PurchaseOrderDto Of(PurchaseOrder o, bool withLines = true) => new(o.Id, o.Number, o.Status, o.SupplierId, o.SupplierNumber, o.SupplierName,
         o.CustomerAccount, o.OrderDate, o.ExpectedDate, o.SupplierReference, o.Notes, o.Currency, o.NetTotal, o.VatTotal, o.GrossTotal,
-        withLines ? [.. o.Lines.OrderBy(l => l.Position).Select(PurchaseLineDto.Of)] : null);
+        withLines ? [.. o.Lines.OrderBy(l => l.Position).Select(PurchaseLineDto.Of)] : null, MatBiz.Sdk.Contracts.CustomFieldPost.Element(o.CustomValues));
 }
 
 public sealed record PurchaseOrderPage(IReadOnlyList<PurchaseOrderDto> Items, int Page, int PageSize, int Total);

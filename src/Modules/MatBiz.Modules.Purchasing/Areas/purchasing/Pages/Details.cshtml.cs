@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Purchasing.Pages;
 
 /// <summary>A purchase order: head, lines (with what arrived), the next steps, goods receipts (the open quantities are suggested).</summary>
 [RequirePermission(PurchasingModule.Permissions.Read)]
-public sealed class DetailsModel(PurchasingService purchasing, IPlatformContext platform, IRecordLinks links) : PageModelBase
+public sealed class DetailsModel(PurchasingService purchasing, IPlatformContext platform, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     public sealed class LineModel
     {
@@ -49,6 +49,8 @@ public sealed class DetailsModel(PurchasingService purchasing, IPlatformContext 
     public DateOnly? ReceiptDate { get; set; }
 
     public PurchaseOrder Order { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public List<GoodsReceipt> Receipts { get; private set; } = [];
 
@@ -176,6 +178,7 @@ public sealed class DetailsModel(PurchasingService purchasing, IPlatformContext 
         }
 
         Order = order;
+        CustomValues = await customFields.DisplayAsync(PurchasingModule.Records.Order, order.CustomValues, HttpContext.RequestAborted);
         Vat = PurchasingService.VatGroups(order.Lines);
         Receipts = await purchasing.ReceiptsAsync(Id, HttpContext.RequestAborted);
         if (PurchasingService.IsEditable(order))

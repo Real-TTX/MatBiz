@@ -9030,6 +9030,16 @@
               "null",
               "string"
             ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
           }
         }
       },
@@ -10761,7 +10771,8 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseLineDto"
             }
-          }
+          },
+          "customFields": {}
         }
       },
       "PurchaseOrderPage": {

@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Purchasing.Pages;
 
 /// <summary>The head of a purchase order: supplier (fixed once saved), dates, the supplier's reference, the notes on the order.</summary>
 [RequirePermission(PurchasingModule.Permissions.Write)]
-public sealed class EditModel(PurchasingService purchasing, IPlatformContext platform) : PageModelBase
+public sealed class EditModel(PurchasingService purchasing, IPlatformContext platform, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -90,7 +90,9 @@ public sealed class EditModel(PurchasingService purchasing, IPlatformContext pla
             Order = await purchasing.FindAsync(existing);
         }
 
-        var result = Id is { } id ? await purchasing.UpdateAsync(id, Input.ToInput(), HttpContext.RequestAborted) : await purchasing.CreateAsync(Input.ToInput(), HttpContext.RequestAborted);
+        var posted = CustomFieldPost.Read(Request.Form);
+        var input = Input.ToInput() with { CustomPost = posted };
+        var result = Id is { } id ? await purchasing.UpdateAsync(id, input, HttpContext.RequestAborted) : await purchasing.CreateAsync(input, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             if (result.Errors.ContainsKey(string.Empty))
@@ -100,7 +102,7 @@ public sealed class EditModel(PurchasingService purchasing, IPlatformContext pla
 
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError("Input." + field, message);
+                ModelState.AddModelError(field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             await PrepareAsync();
@@ -128,8 +130,14 @@ public sealed class EditModel(PurchasingService purchasing, IPlatformContext pla
         return Redirect("/purchasing");
     }
 
+    public CustomFieldForm CustomForm { get; private set; } = new(PurchasingModule.Records.Order, []);
+
     private async Task PrepareAsync()
     {
+        var posted = Request.HasFormContentType ? CustomFieldPost.Read(Request.Form) : null;
+        var errors = ModelState.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) && e.Value is { Errors.Count: > 0 })
+            .ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value!.Errors[0].ErrorMessage);
+        CustomForm = await customFields.FormAsync(PurchasingModule.Records.Order, Order?.CustomValues, posted, errors, HttpContext.RequestAborted);
         var title = Order is null ? "Neue Bestellung" : $"Bestellung {Order.Number}";
         ViewData["ActiveHref"] = "/purchasing";
         Head(title, Order?.SupplierName ?? "Die Nummer wird beim Speichern vergeben.", ("Einkauf", null), ("Bestellungen", "/purchasing"), (title, null));

@@ -19,6 +19,12 @@ public sealed record OrderInput
     public string? Notes { get; init; }
 
     public string? Remarks { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 /// <summary>A line as a person or the API sends it. With an article, what is left out comes from the supplier's price (price, article number) and the article (text, unit, VAT).</summary>
@@ -66,7 +72,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of purchase orders, for the pages and the REST API alike: a blocked supplier gets no order, lines take the supplier's price,
 /// an order is sent once and then only received (also in parts, never more than ordered without saying so) or cancelled, the events.
 /// </summary>
-public sealed class PurchasingService(PurchasingDbContext db, ISettings settings, TimeProvider clock)
+public sealed class PurchasingService(PurchasingDbContext db, ISettings settings, TimeProvider clock, ICustomFields customFields)
 {
     public DateOnly Today => Fmt.Today(clock);
 
@@ -121,6 +127,13 @@ public sealed class PurchasingService(PurchasingDbContext db, ISettings settings
             StatusDate = clock.GetUtcNow().UtcDateTime,
             Notes = settings.Get(PurchasingModule.ModuleId, PurchasingModule.Settings.DeliveryAddress),
         };
+        var custom = await customFields.ValidateAsync(PurchasingModule.Records.Order, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), null, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<PurchaseOrder>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        order.CustomValues = custom.Json;
         Copy(order, supplier);
         Apply(order, input, isNew: true);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -150,6 +163,13 @@ public sealed class PurchasingService(PurchasingDbContext db, ISettings settings
             return ChangeResult<PurchaseOrder>.Fail(nameof(OrderInput.SupplierId), "Der Lieferant einer Bestellung bleibt; lege für einen anderen eine neue an.");
         }
 
+        var custom = await customFields.ValidateAsync(PurchasingModule.Records.Order, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), order.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<PurchaseOrder>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        order.CustomValues = custom.Json;
         Apply(order, input, isNew: false);
         await db.SaveChangesAsync(ct);
         return ChangeResult<PurchaseOrder>.Ok(order);

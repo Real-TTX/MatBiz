@@ -58,6 +58,8 @@ public class PurchaseOrder : TenantEntity
     public string? Notes { get; set; }
 
     /// <summary>Internal; never printed.</summary>
+    public string? CustomValues { get; set; }
+
     public string? Remarks { get; set; }
 
     public string Currency { get; set; } = "EUR";
@@ -245,6 +247,7 @@ public class PurchasingDbContext(DbContextOptions<PurchasingDbContext> options, 
     {
         b.Entity<PurchaseOrder>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"UpdateState\" <> 0");
             e.HasIndex(x => new { x.TenantId, x.Status });
             e.HasIndex(x => new { x.TenantId, x.SupplierId });
