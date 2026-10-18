@@ -90,6 +90,58 @@
             }
         </mb-card>
         <partial name="_CustomValues" model="Model.CustomValues" />
+        @if (Model.Parent is { } parent)
+        {
+            <mb-card title="Variante" icon="layers">
+                <dl class="mat-kv" id="variant-of">
+                    <dt>Variante von</dt><dd><a href="/products/Details?id=@parent.Id">@parent.Name</a> <span class="mat-hint">@parent.Number</span></dd>
+                    @foreach (var (name, value) in VariantService.ValuesOf(p)) { <dt>@name</dt><dd>@value</dd> }
+                </dl>
+            </mb-card>
+        }
+        else
+        {
+            <mb-card title="Varianten" icon="layers">
+                @if (Model.Variants.Count > 0)
+                {
+                    <div class="mat-table-wrap">
+                        <table class="mat-table" id="variants">
+                            <caption class="mat-sr-only">Varianten</caption>
+                            <thead><tr><th scope="col">Variante</th><th scope="col" class="mat-hide-sm">EAN</th><th scope="col" class="mat-num">Preis netto</th><th scope="col">Status</th></tr></thead>
+                            <tbody>
+                                @foreach (var v in Model.Variants)
+                                {
+                                    <tr>
+                                        <td data-label="Variante">@Ui.NameWithSub(VariantService.Label(VariantService.ValuesOf(v), Model.Options), $"/products/Details?id={v.Id}", v.Number)</td>
+                                        <td data-label="EAN" class="mat-hide-sm mat-mono">@Ui.TextOrNone(v.Gtin)</td>
+                                        <td data-label="Preis netto" class="mat-num">@Model.Money(v.SalesPrice)</td>
+                                        <td data-label="Status">@Ui.Pill(Labels.Of(v.Status), Labels.Tone(v.Status))</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="mat-hint">Varianten sind eigene Artikel (eigene Nummer, EAN, Preis, Bestand) für jede Kombination der Merkmale.</p>
+                }
+                @if (Model.CanWrite)
+                {
+                    <form class="mat-form" method="post" asp-page-handler="VariantOptions" asp-route-id="@p.Id" novalidate id="variant-options-form">
+                        <mb-textarea name="OptionsText" id="variant-options" label="Merkmale" rows="3" full="true" value="@Model.OptionsText"
+                                     hint="Je Zeile ein Merkmal mit seinen Werten, z. B. „Größe: S, M, L“ – höchstens 3 Merkmale und 100 Kombinationen." />
+                        <div class="mat-btn-row">
+                            <button type="submit" class="mat-btn mat-btn--secondary" id="save-variant-options">@Ui.Icon("save")<span>Merkmale speichern</span></button>
+                            @if (Model.Options.Count > 0)
+                            {
+                                <button type="submit" class="mat-btn mat-btn--primary" id="generate-variants" formaction="/products/Details?handler=GenerateVariants&amp;id=@p.Id">@Ui.Icon("plus")<span>Fehlende Varianten anlegen</span></button>
+                            }
+                        </div>
+                    </form>
+                }
+            </mb-card>
+        }
     </div>
     <div class="mat-col-12 mat-col-lg-6">
         <mb-card title="Preise" icon="receipt">

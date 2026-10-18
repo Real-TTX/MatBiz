@@ -52,8 +52,11 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - **Vertieft (Phase 4b)**: **Bilder** je Artikel (bis 20, Hauptbild, Beschreibung für Screenreader; nur JPEG/PNG/WebP/GIF, erkannt an den Bytes, nie SVG,
   höchstens 5 MB; ausgeliefert nur angemeldet), **Kurztext** und **formatierte Beschreibung** (Überschriften, Aufzählungen, fett, kursiv – sicher
   gerendert), **Hersteller** und Herstellernummer, **Maße**, Verpackungseinheit, **Zolltarifnummer**, Ursprungsland, **eigene Felder**;
-  **Kategoriebaum** (Unterkategorien, gleicher Name an anderer Stelle erlaubt, nie unter sich selbst) mit **Bild** je Kategorie. Offen: Varianten,
-  Staffel-/Kundenpreise und Preislisten, Zubehör/Alternativen/Sets, Datenblätter als Anhang
+  **Kategoriebaum** (Unterkategorien, gleicher Name an anderer Stelle erlaubt, nie unter sich selbst) mit **Bild** je Kategorie
+- **Varianten**: am Hauptartikel bis zu 3 Merkmale (z. B. Größe: S, M, L; Farbe: Grau, Navy), ein Klick legt die fehlenden Kombinationen an (höchstens 100);
+  jede Variante ist ein **vollwertiger Artikel** (eigene Nummer, EAN, Preis, Bestand, „Variante von …“), übernimmt beim Anlegen Preise und Stammdaten –
+  Vertrieb, Einkauf, Lager und Rechnungen behandeln sie wie jeden Artikel; ein Hauptartikel mit Varianten wird nicht gelöscht
+- Offen: Staffel-/Kundenpreise und Preislisten, Zubehör/Alternativen/Sets, Datenblätter als Anhang
 
 ## Lieferanten (Phase 2)
 - Lieferanten mit Nummer pro Mandant (`L-00001`), Ansprechpartner, Anschrift, Zahlungsziel, unserer Kundennummer beim Lieferanten; Sperre nur mit Grund

@@ -131,6 +131,9 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<decimal?>("PackagingUnit")
                         .HasColumnType("numeric(12,3)");
 
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
                     b.Property<decimal?>("PurchasePrice")
                         .HasColumnType("numeric(18,4)");
 
@@ -170,6 +173,12 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<long?>("UpdateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("VariantOptions")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("VariantValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<decimal>("VatRate")
                         .HasColumnType("numeric(5,2)");
 
@@ -182,6 +191,8 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("ParentId");
 
                     b.HasIndex("TenantId");
 
@@ -402,7 +413,14 @@ namespace MatBiz.Modules.Products.Data.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("MatBiz.Modules.Products.Data.Product", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Category");
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("MatBiz.Modules.Products.Data.ProductCategory", b =>

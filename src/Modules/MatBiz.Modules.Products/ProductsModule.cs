@@ -113,6 +113,7 @@ public sealed class ProductsModule : MatBizModule
     {
         services.AddSingleton(new ImageStore(Path.Combine(context.DataDirectory, "images")));
         services.AddScoped<ProductService>();
+        services.AddScoped<VariantService>();
         services.AddScoped<IImportTarget, ProductImport>();
         services.AddScoped<IExportSource, ProductExport>();
     }

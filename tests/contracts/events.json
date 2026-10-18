@@ -1339,6 +1339,11 @@
         "name": "customFields",
         "type": "object",
         "nullable": true
+      },
+      {
+        "name": "parentId",
+        "type": "integer",
+        "nullable": true
       }
     ]
   },
@@ -1412,6 +1417,11 @@
         "name": "customFields",
         "type": "object",
         "nullable": true
+      },
+      {
+        "name": "parentId",
+        "type": "integer",
+        "nullable": true
       }
     ]
   },
@@ -1484,6 +1494,11 @@
       {
         "name": "customFields",
         "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "parentId",
+        "type": "integer",
         "nullable": true
       }
     ]

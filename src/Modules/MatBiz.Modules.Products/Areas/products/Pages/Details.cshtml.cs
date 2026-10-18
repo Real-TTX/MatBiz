@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>An article: master data, prices (the purchase price and the margin only with the right to them), logistics for goods.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
-public sealed class DetailsModel(ProductService products, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
+public sealed class DetailsModel(ProductService products, VariantService variants, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -18,6 +18,17 @@ public sealed class DetailsModel(ProductService products, IPlatformContext platf
     public Product Product { get; private set; } = null!;
 
     public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
+
+    public List<Product> Variants { get; private set; } = [];
+
+    public IReadOnlyList<VariantOption> Options { get; private set; } = [];
+
+    /// <summary>The main article of a variant.</summary>
+    public Product? Parent { get; private set; }
+
+    /// <summary>The attributes as the form shows them: one line per attribute, "Größe: S, M, L".</summary>
+    [BindProperty]
+    public string? OptionsText { get; set; }
 
     public string? Error { get; private set; }
 
@@ -63,6 +74,45 @@ public sealed class DetailsModel(ProductService products, IPlatformContext platf
         return Redirect($"/products/Details?id={Id}#images");
     }
 
+    public async Task<IActionResult> OnPostVariantOptionsAsync()
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        var options = (OptionsText ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(':', 2))
+            .Select(parts => new VariantOption(parts[0].Trim(), parts.Length < 2 ? [] : [.. parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]))
+            .ToList();
+        if (await variants.SetOptionsAsync(Id, options, HttpContext.RequestAborted) is { } error)
+        {
+            Error = error;
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        Flash("Die Merkmale sind gespeichert.");
+        return Redirect($"/products/Details?id={Id}#variants");
+    }
+
+    public async Task<IActionResult> OnPostGenerateVariantsAsync()
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        var (created, error) = await variants.GenerateAsync(Id, HttpContext.RequestAborted);
+        if (error is not null)
+        {
+            Error = error;
+            return await LoadAsync() ? Page() : NotFound();
+        }
+
+        Flash(created == 0 ? "Alle Varianten gibt es schon." : $"{Ui.Plural(created, "Variante", "Varianten")} angelegt.");
+        return Redirect($"/products/Details?id={Id}#variants");
+    }
+
     public async Task<IActionResult> OnPostMainImageAsync(long imageId)
     {
         if (!CanWrite)
@@ -96,6 +146,17 @@ public sealed class DetailsModel(ProductService products, IPlatformContext platf
 
         Product = product;
         CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
+        if (product.ParentId is { } parentId)
+        {
+            Parent = await products.FindAsync(parentId, HttpContext.RequestAborted);
+            Options = Parent is null ? [] : VariantService.OptionsOf(Parent);
+        }
+        else
+        {
+            Options = VariantService.OptionsOf(product);
+            Variants = await variants.VariantsAsync(product.Id, HttpContext.RequestAborted);
+            OptionsText ??= string.Join("\n", Options.Select(o => $"{o.Name}: {string.Join(", ", o.Values)}"));
+        }
         Names = await users.NamesAsync(new[] { product.CreateUserId, product.UpdateUserId }.OfType<long>());
         ViewData["OwnHead"] = true;
         Head(product.Name, product.Number, ("Artikel & Lager", null), ("Artikel", "/products"), (product.Name, null));

@@ -67,7 +67,7 @@ public sealed record CategoryInput(string Name, string? Description, int SortOrd
 
 /// <summary>The payload of the article events (version 1): what other modules need to know, never the purchase price.</summary>
 public sealed record ProductEventPayload(long Id, string Number, string Name, string Kind, string Status, string Unit, decimal? SalesPrice, decimal VatRate, string? Category,
-    string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null);
+    string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null, long? ParentId = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -201,7 +201,8 @@ public sealed partial class ProductService(ProductsDbContext db, ISettings setti
     private static Dictionary<string, string> CustomErrors(CustomFieldResult result)
         => result.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value, StringComparer.Ordinal);
 
-    public async Task<ChangeResult<Product>> CreateAsync(ProductInput input, CancellationToken ct = default)
+    /// <summary>Creates an article; a variant names its main article and its values (see <see cref="VariantService"/>).</summary>
+    public async Task<ChangeResult<Product>> CreateAsync(ProductInput input, CancellationToken ct = default, long? parentId = null, string? variantValues = null)
     {
         var errors = await ValidateAsync(input, ct);
         if (errors.Count > 0)
@@ -215,7 +216,11 @@ public sealed partial class ProductService(ProductsDbContext db, ISettings setti
             return ChangeResult<Product>.Fail(CustomErrors(custom));
         }
 
-        var product = new Product { Number = await NextNumberAsync(ct), VatRate = DefaultVatRate, Unit = Units.FirstOrDefault() ?? "Stück", CustomValues = custom.Json };
+        var product = new Product
+        {
+            Number = await NextNumberAsync(ct), VatRate = DefaultVatRate, Unit = Units.FirstOrDefault() ?? "Stück", CustomValues = custom.Json, ParentId = parentId,
+            VariantValues = variantValues,
+        };
         Apply(product, input);
 
         // The id is known only after the insert: the article and its event are one transaction.
@@ -260,8 +265,9 @@ public sealed partial class ProductService(ProductsDbContext db, ISettings setti
     public async Task<bool> DeleteAsync(long id, CancellationToken ct = default)
     {
         var product = await db.Product.Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id, ct);
-        if (product is null)
+        if (product is null || await db.Product.AnyAsync(p => p.ParentId == id, ct))
         {
+            // A main article with variants stays until its variants are gone.
             return false;
         }
 
@@ -416,7 +422,7 @@ public sealed partial class ProductService(ProductsDbContext db, ISettings setti
 
     public static ProductEventPayload Payload(Product p)
         => new(p.Id, p.Number, p.Name, p.Kind.ToString(), p.Status.ToString(), p.Unit, p.SalesPrice, p.VatRate, p.Category?.Name, p.ShortDescription, p.Manufacturer,
-            p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues));
+            p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues), p.ParentId);
 
     private void Apply(Product product, ProductInput input)
     {

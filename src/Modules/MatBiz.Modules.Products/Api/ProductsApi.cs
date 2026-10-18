@@ -49,7 +49,10 @@ public sealed record ProductDto(
     string? CustomsTariff = null,
     string? CountryOfOrigin = null,
     IReadOnlyList<ImageDto>? Images = null,
-    JsonElement? CustomFields = null)
+    JsonElement? CustomFields = null,
+    long? ParentId = null,
+    IReadOnlyDictionary<string, string>? VariantValues = null,
+    IReadOnlyList<VariantOption>? VariantOptions = null)
 {
     public static ProductDto Of(Product p, ProductService products)
     {
@@ -57,7 +60,8 @@ public sealed record ProductDto(
         return new(p.Id, p.Number, p.Kind, p.Status, p.Name, p.Description, p.CategoryId, p.Category?.Name, p.Unit, p.SalesPrice, ProductService.Gross(p), p.VatRate,
             purchase ? p.PurchasePrice : null, purchase ? ProductService.Margin(p) : null, products.Currency, p.Gtin, p.WeightKg, p.Tags, p.Remarks,
             DateTime.SpecifyKind(p.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(p.UpdateDate, DateTimeKind.Utc), p.ShortDescription, p.Manufacturer, p.ManufacturerNumber,
-            p.LengthCm, p.WidthCm, p.HeightCm, p.PackagingUnit, p.CustomsTariff, p.CountryOfOrigin, [.. p.Images.Select(ImageDto.Of)], CustomFieldPost.Element(p.CustomValues));
+            p.LengthCm, p.WidthCm, p.HeightCm, p.PackagingUnit, p.CustomsTariff, p.CountryOfOrigin, [.. p.Images.Select(ImageDto.Of)], CustomFieldPost.Element(p.CustomValues),
+            p.ParentId, p.ParentId is null ? null : VariantService.ValuesOf(p), p.ParentId is null ? VariantService.OptionsOf(p) : null);
     }
 }
 
@@ -128,6 +132,33 @@ public static class ProductsApi
             .DisableAntiforgery()
             .WithName("products.images.create")
             .WithSummary("Ein Bild hochladen (multipart/form-data, Feld file; höchstens 5 MB; das erste wird Hauptbild).");
+
+        api.MapGet("/products/{id:long}/variants", async (long id, ProductService products, VariantService variants, CancellationToken ct)
+                => TypedResults.Ok((await variants.VariantsAsync(id, ct)).Select(v => ProductDto.Of(v, products)).ToList()))
+            .RequirePermission(ProductsModule.Permissions.Read)
+            .WithName("products.variants.list")
+            .WithSummary("Die Varianten eines Artikels (jede ein vollwertiger Artikel).");
+
+        api.MapPut("/products/{id:long}/variant-options", async Task<Results<Ok<ProductDto>, ValidationProblem>> (long id, VariantOptionsInput input, ProductService products,
+                VariantService variants, CancellationToken ct) =>
+                await variants.SetOptionsAsync(id, input.Options, ct) is { } error
+                    ? Invalid(new Dictionary<string, string> { ["Options"] = error })
+                    : TypedResults.Ok(ProductDto.Of((await products.FindAsync(id, ct))!, products)))
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .WithName("products.variants.options")
+            .WithSummary("Die Merkmale der Varianten setzen (z. B. Größe: S, M, L; Farbe: Rot, Blau).");
+
+        api.MapPost("/products/{id:long}/variants", async Task<Results<Ok<List<ProductDto>>, ValidationProblem>> (long id, ProductService products, VariantService variants,
+                CancellationToken ct) =>
+            {
+                var (_, error) = await variants.GenerateAsync(id, ct);
+                return error is not null
+                    ? Invalid(new Dictionary<string, string> { ["Options"] = error })
+                    : TypedResults.Ok((await variants.VariantsAsync(id, ct)).Select(v => ProductDto.Of(v, products)).ToList());
+            })
+            .RequirePermission(ProductsModule.Permissions.Write)
+            .WithName("products.variants.generate")
+            .WithSummary("Die fehlenden Varianten aus den Merkmalen anlegen (übernimmt Preise und Stammdaten des Artikels).");
 
         api.MapGet("/categories/{id:long}/image", async Task<IResult> (long id, ProductService products, HttpContext http, CancellationToken ct) =>
                 await products.FindCategoryAsync(id, ct) is { ImageKey: { } key, ImageType: { } type } && products.OpenImage(key) is { } stream

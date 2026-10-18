@@ -85,6 +85,17 @@ public class Product : TenantEntity
     public string? CustomValues { get; set; }
 
     public List<ProductImage> Images { get; set; } = [];
+
+    /// <summary>The main article of a variant (a variant is a full article: own number, EAN, price, stock).</summary>
+    public long? ParentId { get; set; }
+
+    public Product? Parent { get; set; }
+
+    /// <summary>On a main article: the attributes and their values (JSON <c>[{"name": "Größe", "values": ["S", "M"]}]</c>).</summary>
+    public string? VariantOptions { get; set; }
+
+    /// <summary>On a variant: its values (JSON <c>{"Größe": "M", "Farbe": "Rot"}</c>).</summary>
+    public string? VariantValues { get; set; }
 }
 
 /// <summary>A picture of an article; exactly one is the main picture while there are any.</summary>
@@ -184,6 +195,10 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.CustomsTariff).HasMaxLength(20);
             e.Property(x => x.CountryOfOrigin).HasMaxLength(2);
             e.Property(x => x.CustomValues).HasColumnType("jsonb");
+            e.Property(x => x.VariantOptions).HasColumnType("jsonb");
+            e.Property(x => x.VariantValues).HasColumnType("jsonb");
+            e.HasIndex(x => x.ParentId);
+            e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<ProductImage>(e =>
         {
