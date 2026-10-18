@@ -423,6 +423,12 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             PostalCode = quote.PostalCode,
             City = quote.City,
             Country = quote.Country,
+            AddressAddition = quote.AddressAddition,
+            ShippingName = quote.ShippingName,
+            ShippingStreet = quote.ShippingStreet,
+            ShippingPostalCode = quote.ShippingPostalCode,
+            ShippingCity = quote.ShippingCity,
+            ShippingCountry = quote.ShippingCountry,
             CustomerVatId = quote.CustomerVatId,
             DocumentDate = Today,
             CustomerReference = quote.CustomerReference,
@@ -509,16 +515,31 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
         d.Remarks = Text(input.Remarks);
     }
 
+    private sealed record AddressRef(string Kind, string? Name, string? Street, string? PostalCode, string City, string? Country, bool IsDefault);
+
+    /// <summary>
+    /// The customer into the document: the default billing address when the customer has one (else the main address), the default shipping address
+    /// apart (none: the goods go to the billing address).
+    /// </summary>
     private static void Copy(SalesDocument d, CustomerRef c)
     {
         d.CustomerId = c.CustomerId;
         d.CustomerNumber = c.Number;
         d.CustomerName = c.Name;
-        d.Street = c.Street;
-        d.PostalCode = c.PostalCode;
-        d.City = c.City;
-        d.Country = c.Country;
         d.CustomerVatId = c.VatId;
+        var addresses = string.IsNullOrEmpty(c.Addresses) ? [] : System.Text.Json.JsonSerializer.Deserialize<List<AddressRef>>(c.Addresses, TierJson) ?? [];
+        var billing = addresses.FirstOrDefault(a => a.Kind == "Billing" && a.IsDefault);
+        d.AddressAddition = billing?.Name;
+        d.Street = billing is null ? c.Street : billing.Street;
+        d.PostalCode = billing is null ? c.PostalCode : billing.PostalCode;
+        d.City = billing is null ? c.City : billing.City;
+        d.Country = billing is null ? c.Country : billing.Country;
+        var shipping = addresses.FirstOrDefault(a => a.Kind == "Shipping" && a.IsDefault);
+        d.ShippingName = shipping?.Name;
+        d.ShippingStreet = shipping?.Street;
+        d.ShippingPostalCode = shipping?.PostalCode;
+        d.ShippingCity = shipping?.City;
+        d.ShippingCountry = shipping?.Country;
     }
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

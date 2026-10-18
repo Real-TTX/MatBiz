@@ -31,6 +31,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Addresses")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("City")
                         .HasColumnType("text");
 
@@ -210,6 +213,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("AddressAddition")
+                        .HasColumnType("text");
+
                     b.Property<string>("CancelReason")
                         .HasColumnType("text");
 
@@ -277,6 +283,21 @@ namespace MatBiz.Modules.Sales.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Remarks")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingCity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingCountry")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingPostalCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingStreet")
                         .HasColumnType("text");
 
                     b.Property<long?>("SourceId")

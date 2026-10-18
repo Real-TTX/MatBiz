@@ -6,6 +6,7 @@ body { font: 10.5pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-seri
 .sender { font-size: 8pt; color: #555; border-bottom: 1px solid #999; display: inline-block; margin-bottom: 4mm; }
 .head { display: flex; justify-content: space-between; gap: 12mm; margin-bottom: 12mm; }
 .address { line-height: 1.35; }
+.shipping { margin-top: 8mm; line-height: 1.35; font-size: 9.5pt; }
 .meta { text-align: right; }
 .meta td { padding: 0 0 0 6mm; }
 .meta td:first-child { color: #555; }

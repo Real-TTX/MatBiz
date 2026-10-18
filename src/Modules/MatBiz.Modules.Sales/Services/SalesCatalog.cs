@@ -46,6 +46,8 @@ public sealed class SalesCatalog(SalesDbContext db) : IEventHandler
             row.Country = Text(data, "country");
             row.VatId = Text(data, "vatId");
             row.Group = Text(data, "group");
+            row.Addresses = data.TryGetProperty("addresses", out var addresses) && addresses.ValueKind == JsonValueKind.Array && addresses.GetArrayLength() > 0
+                ? addresses.GetRawText() : null;
             row.IsDeleted = deleted;
             row.EventDate = envelope.OccurredUtc;
         }

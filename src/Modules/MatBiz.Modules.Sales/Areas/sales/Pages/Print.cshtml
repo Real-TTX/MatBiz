@@ -25,6 +25,7 @@
                 }
                 <div class="address">
                     <strong>@d.CustomerName</strong><br />
+                    @if (d.AddressAddition is not null) { @d.AddressAddition<br /> }
                     @if (d.Street is not null) { @d.Street<br /> }
                     @d.PostalCode @d.City<br />
                     @if (d.Country is not null && d.Country != "DE") { @d.Country }
@@ -40,6 +41,10 @@
                     @if (d.Kind == SalesKind.Quote && d.ValidUntil is { } until) { <tr><td>Gültig bis</td><td>@Fmt.Date(until)</td></tr> }
                     @if (d.Kind == SalesKind.Order && d.DeliveryDate is { } delivery) { <tr><td>Liefertermin</td><td>@Fmt.Date(delivery)</td></tr> }
                 </table>
+                @if (d.ShippingCity is not null)
+                {
+                    <div class="shipping"><strong>Lieferanschrift</strong><br />@if (d.ShippingName is not null) { @d.ShippingName<br /> }@if (d.ShippingStreet is not null) { @d.ShippingStreet<br /> }@d.ShippingPostalCode @d.ShippingCity@(d.ShippingCountry is not null && d.ShippingCountry != "DE" ? ", " + d.ShippingCountry : "")</div>
+                }
             </div>
         </div>
 

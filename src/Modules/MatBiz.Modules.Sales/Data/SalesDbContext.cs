@@ -40,6 +40,20 @@ public class SalesDocument : TenantEntity
 
     public string CustomerName { get; set; } = "";
 
+    /// <summary>An extra line of the billing address (a department, "c/o …").</summary>
+    public string? AddressAddition { get; set; }
+
+    /// <summary>Where the goods go when it is not the billing address (from the default shipping address of the customer).</summary>
+    public string? ShippingName { get; set; }
+
+    public string? ShippingStreet { get; set; }
+
+    public string? ShippingPostalCode { get; set; }
+
+    public string? ShippingCity { get; set; }
+
+    public string? ShippingCountry { get; set; }
+
     public string? Street { get; set; }
 
     public string? PostalCode { get; set; }
@@ -144,6 +158,9 @@ public class CustomerRef : AuditedEntity, ITenantOwned, INotAudited
     /// <summary>The customer group (a key of <c>crm.group</c>): prices per group.</summary>
     public string? Group { get; set; }
 
+    /// <summary>The further addresses of the customer (JSON as the customer events carry them).</summary>
+    public string? Addresses { get; set; }
+
     public bool IsDeleted { get; set; }
 
     public DateTime EventDate { get; set; }
@@ -232,6 +249,7 @@ public class SalesDbContext(DbContextOptions<SalesDbContext> options, ModuleDbDe
             e.HasOne(x => x.Document).WithMany(x => x.Lines).HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<CustomerRef>().HasIndex(x => new { x.TenantId, x.CustomerId }).IsUnique();
+        b.Entity<CustomerRef>().Property(x => x.Addresses).HasColumnType("jsonb");
         b.Entity<ProductRef>(e =>
         {
             e.HasIndex(x => new { x.TenantId, x.ProductId }).IsUnique();

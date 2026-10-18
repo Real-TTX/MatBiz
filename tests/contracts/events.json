@@ -122,6 +122,11 @@
         "name": "parentId",
         "type": "integer",
         "nullable": true
+      },
+      {
+        "name": "addresses",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -205,6 +210,11 @@
         "name": "parentId",
         "type": "integer",
         "nullable": true
+      },
+      {
+        "name": "addresses",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -287,6 +297,11 @@
       {
         "name": "parentId",
         "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "addresses",
+        "type": "array",
         "nullable": true
       }
     ]

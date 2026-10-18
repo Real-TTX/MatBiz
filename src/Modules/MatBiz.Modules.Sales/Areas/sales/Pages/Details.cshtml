@@ -67,7 +67,11 @@
         <mb-card title="Kunde" icon="users">
             <dl class="mat-kv">
                 <dt>Kunde</dt><dd>@d.CustomerName <span class="mat-muted">(@d.CustomerNumber)</span></dd>
-                <dt>Anschrift</dt><dd>@Ui.TextOrNone(string.Join(", ", new[] { d.Street, string.Join(" ", new[] { d.PostalCode, d.City }.Where(s => !string.IsNullOrWhiteSpace(s))), d.Country }.Where(s => !string.IsNullOrWhiteSpace(s))))</dd>
+                <dt>Anschrift</dt><dd>@Ui.TextOrNone(string.Join(", ", new[] { d.AddressAddition, d.Street, string.Join(" ", new[] { d.PostalCode, d.City }.Where(s => !string.IsNullOrWhiteSpace(s))), d.Country }.Where(s => !string.IsNullOrWhiteSpace(s))))</dd>
+                @if (d.ShippingCity is not null)
+                {
+                    <dt>Lieferanschrift</dt><dd id="shipping-address">@string.Join(", ", new[] { d.ShippingName, d.ShippingStreet, string.Join(" ", new[] { d.ShippingPostalCode, d.ShippingCity }.Where(s => !string.IsNullOrWhiteSpace(s))), d.ShippingCountry }.Where(s => !string.IsNullOrWhiteSpace(s)))</dd>
+                }
                 <dt>USt-IdNr.</dt><dd>@Ui.TextOrNone(d.CustomerVatId)</dd>
                 <dt>Referenz</dt><dd>@Ui.TextOrNone(d.CustomerReference)</dd>
             </dl>

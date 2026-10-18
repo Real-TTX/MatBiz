@@ -86,7 +86,10 @@ public sealed record NoteInput(NoteKind Kind, string Text, DateTime? OccurredUtc
 /// <summary>The payload of the customer events (version 1). Adding a field is compatible; renaming or removing one needs version 2.</summary>
 public sealed record CustomerEventPayload(long Id, string Number, string Name, string Kind, string Status, string? Email, string? City, string? Country,
     string? Street = null, string? PostalCode = null, string? VatId = null, JsonElement? CustomFields = null, string? Industry = null, string? Group = null,
-    long? ParentId = null);
+    long? ParentId = null, IReadOnlyList<AddressPayload>? Addresses = null);
+
+/// <summary>A further address in the customer events (billing, shipping, other; the default of its kind).</summary>
+public sealed record AddressPayload(string Kind, string? Name, string? Street, string? PostalCode, string City, string? Country, bool IsDefault);
 
 public sealed record NoteEventPayload(long CustomerId, long NoteId, string Kind, string Text);
 
@@ -217,7 +220,7 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
 
     public async Task<ChangeResult<Customer>> UpdateAsync(long id, CustomerInput input, CancellationToken ct = default)
     {
-        var customer = await db.Customer.FirstOrDefaultAsync(c => c.Id == id, ct);
+        var customer = await db.Customer.Include(c => c.Addresses).FirstOrDefaultAsync(c => c.Id == id, ct);
         if (customer is null)
         {
             return ChangeResult<Customer>.Fail(string.Empty, "Den Kunden gibt es nicht (mehr).");
@@ -255,7 +258,7 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
     /// <summary>Deletes softly (the row stays with UpdateState 0); its contacts and notes go with it.</summary>
     public async Task<bool> DeleteAsync(long id, CancellationToken ct = default)
     {
-        var customer = await db.Customer.Include(c => c.Contacts).Include(c => c.Notes).FirstOrDefaultAsync(c => c.Id == id, ct);
+        var customer = await db.Customer.Include(c => c.Contacts).Include(c => c.Notes).Include(c => c.Addresses).FirstOrDefaultAsync(c => c.Id == id, ct);
         if (customer is null)
         {
             return false;
@@ -445,7 +448,8 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
 
     public static CustomerEventPayload Payload(Customer c)
         => new(c.Id, c.Number, c.Name, c.Kind.ToString(), c.Status.ToString(), c.Email, c.City, c.Country, c.Street, c.PostalCode, c.VatId, CustomFieldPost.Element(c.CustomValues),
-            c.Industry, c.Group, c.ParentId);
+            c.Industry, c.Group, c.ParentId,
+            [.. c.Addresses.Select(a => new AddressPayload(a.Kind.ToString(), a.Name, a.Street, a.PostalCode, a.City, a.Country, a.IsDefault))]);
 
     /// <summary>The custom fields of a change: from a form, from the API, or none sent (then they stay; required ones of a new record still count).</summary>
     private static IReadOnlyDictionary<string, string[]> CustomInput(CustomerInput input) => input.CustomPost ?? CustomFieldPost.Read(input.CustomFields);
@@ -579,6 +583,7 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         }
 
         await db.SaveChangesAsync(ct);
+        await PublishUpdatedAsync(customerId, ct);
         return ChangeResult<CustomerAddress>.Ok(address);
     }
 
@@ -598,7 +603,16 @@ public sealed partial class CustomerService(CrmDbContext db, ISettings settings,
         }
 
         await db.SaveChangesAsync(ct);
+        await PublishUpdatedAsync(customerId, ct);
         return true;
+    }
+
+    /// <summary>The addresses travel with the customer: other modules (sales, invoices) learn a change from its event.</summary>
+    private async Task PublishUpdatedAsync(long customerId, CancellationToken ct)
+    {
+        var customer = await db.Customer.AsNoTracking().Include(c => c.Addresses).FirstAsync(c => c.Id == customerId, ct);
+        db.Publish(CrmModule.Events.CustomerUpdated, 1, Payload(customer));
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>The next customer number of the tenant: prefix and running number, taken with one atomic statement.</summary>
