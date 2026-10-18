@@ -1,0 +1,21 @@
+@page
+@model MatBiz.Modules.Service.Pages.EditModel
+
+<form class="mat-form" method="post" novalidate>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Input.CustomerId" value="@Model.Input.CustomerId" />
+    <mb-summary />
+    <mb-card title="Auftrag" icon="wrench">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Title" label="Betreff" required="true" full="true" autocomplete="off" />
+            <mb-select for="Input.Kind" label="Art" items="Model.Kinds" />
+            <mb-select for="Input.Priority" label="Priorität" items="Model.Priorities" />
+            <mb-select for="Input.EquipmentId" label="Anlage" items="Model.EquipmentItems" empty="(keine)" hint="Ohne Kundenangabe gilt der Kunde der Anlage." />
+            <mb-input for="Input.CustomerName" label="Kunde" autocomplete="off" />
+            <mb-select for="Input.TechnicianUserId" label="Techniker" items="Model.People" empty="(niemand)" />
+            <mb-input for="Input.ScheduledDate" label="Termin" type="date" />
+            <mb-textarea for="Input.Description" label="Beschreibung" rows="4" full="true" />
+        </div>
+    </mb-card>
+    <mb-buttons back-href="@(Model.Id is null ? "/service" : $"/service/Details?id={Model.Id}")" />
+</form>

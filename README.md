@@ -161,6 +161,12 @@ Plugins entwickeln: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEV
 - **Urlaub** (nie über das Verbleibende), **Krankmeldung** (sofort eingetragen), Sonstiges – nur ganze Arbeitstage, nie überlappend; Genehmigung
   durch das Recht „Abwesenheiten genehmigen“, nie der eigene Antrag; Zähler am Menüeintrag, Kachel „Heute abwesend“, Ereignisse für Benachrichtigungen
 
+**Service & Wartung (Phase 4)**
+- **Anlagen** beim Kunden (`A-00001`) mit Seriennummer, Standort, Inbetriebnahme und **Wartungsintervall**; die nächste Wartung folgt aus Intervall und letzter Wartung
+- **Fällige Wartungen** (einstellbarer Vorlauf) mit einem Klick als Wartungsauftrag – höchstens ein offener je Anlage; erledigt rückt der nächste Termin um das Intervall weiter
+- **Serviceaufträge** (`S-00001`): Reparatur, Wartung, Installation; Priorität, Techniker, Termin; Neu → Geplant → In Arbeit → Erledigt (nur mit Beschreibung der Lösung) → Abgerechnet oder Storniert
+- **Stunden und Material** nur auf offene Aufträge (Stunden in Viertelstunden, Stundensatz als Vorschlag aus den Einstellungen); Zähler neuer Aufträge am Menü, Kachel, Suche, CSV-Export, REST-API, Ereignisse `service.ticket.created` und `service.ticket.completed` (mit allen Positionen, für Rechnungen)
+
 ## Screenshots
 
 | Dashboard und Mandantenwechsel | Ein Kunde | Der Verlauf |
@@ -346,6 +352,7 @@ src/Modules/MatBiz.Modules.Accounting Buchhaltung
 src/Modules/MatBiz.Modules.Reporting Reporting & BI
 src/Modules/MatBiz.Modules.Projects  Projekte
 src/Modules/MatBiz.Modules.Hr        Personal & Zeiterfassung
+src/Modules/MatBiz.Modules.Service   Service & Wartung
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

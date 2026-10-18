@@ -1,0 +1,79 @@
+@page
+@model MatBiz.Modules.Service.Pages.EquipmentModel
+
+<mb-card title="Fällige Wartungen" icon="calendar">
+    @if (Model.Due.Count == 0) { <p class="mat-hint" id="no-due">Keine Wartung fällig.</p> }
+    <ul class="mat-itemlist" id="due">
+        @foreach (var e in Model.Due)
+        {
+            <li class="mat-item"><div class="mat-item__main">
+                <span class="mat-item__body">
+                    <span class="mat-item__title">@e.Name · @e.Number @(e.NextMaintenance < Model.Today ? Ui.Pill("überfällig", "error") : Ui.Pill("fällig " + Fmt.Date(e.NextMaintenance!.Value), "warn"))</span>
+                    <span class="mat-item__text">@(e.CustomerName ?? "ohne Kunde")@(e.Location is null ? "" : " · " + e.Location) · alle @e.IntervalMonths Monate</span>
+                </span>
+                @if (Model.OpenMaintenance.TryGetValue(e.Id, out var open))
+                {
+                    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/service/Details?id=@open.Id">@Ui.Icon("wrench")<span>@open.Number</span></a>
+                }
+                else if (Model.CanWrite)
+                {
+                    <form method="post" asp-page-handler="Plan" asp-route-equipmentId="@e.Id"><button type="submit" class="mat-btn mat-btn--primary mat-btn--sm">@Ui.Icon("plus")<span>Wartungsauftrag</span></button></form>
+                }
+            </div></li>
+        }
+    </ul>
+</mb-card>
+
+<mb-card title="Anlagen" icon="box">
+    @if (Model.All.Count == 0) { <p class="mat-hint">Noch keine Anlagen.</p> }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="equipment-table">
+                <caption class="mat-sr-only">Anlagen</caption>
+                <thead><tr><th scope="col">Anlage</th><th scope="col" class="mat-hide-sm">Kunde</th><th scope="col" class="mat-hide-sm">Letzte Wartung</th><th scope="col">Nächste Wartung</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                <tbody>
+                    @foreach (var e in Model.All)
+                    {
+                        <tr>
+                            <td data-label="Anlage">@Ui.NameWithSub(e.Name, null, $"{e.Number}{(e.SerialNumber is null ? "" : " · SN " + e.SerialNumber)}") @if (!e.Active) { @Ui.Pill("außer Betrieb", "plain") }</td>
+                            <td data-label="Kunde" class="mat-hide-sm">@Ui.TextOrNone(e.CustomerName)</td>
+                            <td data-label="Letzte Wartung" class="mat-hide-sm">@(e.LastMaintenance is { } last ? Fmt.Date(last) : "—")</td>
+                            <td data-label="Nächste Wartung">@(e.NextMaintenance is { } n ? Fmt.Date(n) : "ohne Vertrag")</td>
+                            <td class="mat-table__cell-actions">
+                                @if (Model.CanWrite) { <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/service/Edit?equipment=@e.Id" aria-label="Auftrag anlegen" data-tip="Auftrag anlegen">@Ui.Icon("wrench")</a> }
+                                @if (Model.CanManage) { <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/service/Equipment?id=@e.Id#equipment-form" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</mb-card>
+
+@if (Model.CanManage)
+{
+    <form class="mat-form" method="post" novalidate id="equipment-form">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Input.CustomerId" value="@Model.Input.CustomerId" />
+        <mb-card title="@(Model.Id is null ? "Neue Anlage" : "Anlage bearbeiten")" icon="plus">
+            @if (Model.Error is not null) { <div class="mat-alert mat-alert--danger" role="alert" id="equipment-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div> }
+            <div class="mat-form__grid">
+                <mb-input for="Input.Name" label="Bezeichnung" required="true" autocomplete="off" />
+                <mb-input for="Input.SerialNumber" label="Seriennummer" autocomplete="off" />
+                <mb-input for="Input.CustomerName" label="Kunde" autocomplete="off" />
+                <mb-input for="Input.Location" label="Standort" />
+                <mb-input for="Input.InstalledOn" label="In Betrieb seit" type="date" />
+                <mb-input for="Input.IntervalMonths" label="Wartungsintervall (Monate)" type="number" min="1" max="120" step="1" hint="Leer: kein Wartungsvertrag." />
+                <mb-input for="Input.NextMaintenance" label="Nächste Wartung" type="date" hint="Leer: aus Intervall und letzter Wartung." />
+                <mb-switch for="Input.Active" label="In Betrieb" />
+                <mb-textarea for="Input.Notes" label="Notizen" rows="2" full="true" />
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary" id="save-equipment">@Ui.Icon("save")<span>Speichern</span></button>
+                @if (Model.Id is not null) { <a class="mat-btn mat-btn--secondary" href="/service/Equipment">@Ui.Icon("plus")<span>Neue Anlage</span></a> }
+            </div>
+        </mb-card>
+    </form>
+}

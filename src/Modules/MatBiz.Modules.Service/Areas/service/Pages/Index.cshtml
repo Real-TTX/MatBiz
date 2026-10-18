@@ -1,0 +1,15 @@
+@page
+@model MatBiz.Modules.Service.Pages.IndexModel
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/service/Edit">@Ui.Icon("plus")<span>Neuer Auftrag</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary" href="/service/Equipment">@Ui.Icon("box")<span>Anlagen &amp; Wartung</span></a>
+    </div>
+</div>

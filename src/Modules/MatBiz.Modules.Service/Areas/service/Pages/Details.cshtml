@@ -1,0 +1,125 @@
+@page
+@model MatBiz.Modules.Service.Pages.DetailsModel
+@{
+    var t = Model.Ticket;
+    var next = ServiceService.NextStatuses(t.Status);
+}
+
+@section TopbarActions {
+    @if (Model.CanWrite && Model.IsOpen)
+    {
+        <div class="mat-topbar__actions">
+            <a class="mat-btn mat-btn--primary mat-btn--icon" href="/service/Edit?id=@t.Id" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a>
+        </div>
+    }
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>@t.Title</h1>
+        <p class="mat-page__sub">@t.Number · @Labels.Of(t.Kind)
+            @if (t.CustomerName is not null) { <span> · </span> if (Model.CustomerHref is { } href) { <a href="@href">@t.CustomerName</a> } else { @t.CustomerName } }
+            · <span id="ticket-status">@Ui.Pill(Labels.Of(t.Status), Labels.Tone(t.Status))</span></p>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="ticket-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Auftrag" icon="wrench">
+            <dl class="mat-kv" id="ticket-facts">
+                <dt>Priorität</dt><dd>@Ui.Pill(Labels.Of(t.Priority), Labels.Tone(t.Priority))</dd>
+                <dt>Anlage</dt><dd>@if (t.Equipment is { } e) { <a href="/service/Equipment?id=@e.Id#equipment-form">@e.Name</a> <span class="mat-hint">@e.Number@(e.SerialNumber is null ? "" : " · SN " + e.SerialNumber)</span> } else { @Ui.TextOrNone(null) }</dd>
+                <dt>Techniker</dt><dd>@Ui.Person(t.TechnicianUserId is { } u ? Model.Names.GetValueOrDefault(u) : null)</dd>
+                <dt>Termin</dt><dd>@(t.ScheduledDate is { } d ? Fmt.Date(d) : "—")</dd>
+                @if (t.DoneDate is { } done) { <dt>Erledigt am</dt><dd>@Fmt.Date(done)</dd> }
+                <dt>Stunden</dt><dd id="hours">@Fmt.Number(ServiceService.Hours(t), 2) h</dd>
+                <dt>Betrag</dt><dd id="amount">@Fmt.Money(ServiceService.Amount(t), Model.Currency)</dd>
+            </dl>
+            @if (t.Description is not null) { <p class="mb-prewrap">@t.Description</p> }
+        </mb-card>
+        @if (Model.CanWrite && next.Count > 0)
+        {
+            <form class="mat-form" method="post" novalidate id="status-form">
+                <input type="hidden" name="Id" value="@t.Id" />
+                <mb-card title="Weiter" icon="arrow-right">
+                    @if (next.Contains(TicketStatus.Done))
+                    {
+                        <mb-textarea name="Resolution" id="resolution" label="Was wurde gemacht?" rows="3" full="true" value="@Model.Resolution" hint="Nötig, um den Auftrag abzuschließen." />
+                    }
+                    else if (t.Resolution is not null)
+                    {
+                        <p class="mb-prewrap" id="resolution-text">@t.Resolution</p>
+                    }
+                    <div class="mat-btn-row">
+                        @foreach (var s in next)
+                        {
+                            <button type="submit" class="mat-btn @(s is TicketStatus.Done or TicketStatus.Billed ? "mat-btn--primary" : s == TicketStatus.Cancelled ? "mat-btn--ghost" : "mat-btn--secondary") mat-btn--sm"
+                                    formaction="/service/Details?handler=Status&amp;id=@t.Id&amp;status=@s" id="to-@s.ToString().ToLowerInvariant()">@Labels.Action(s)</button>
+                        }
+                    </div>
+                </mb-card>
+            </form>
+        }
+        else if (t.Resolution is not null)
+        {
+            <mb-card title="Erledigt" icon="check-circle"><p class="mb-prewrap" id="resolution-text">@t.Resolution</p></mb-card>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        @if (Model.CanWrite && Model.IsOpen)
+        {
+            <form class="mat-form" method="post" asp-page-handler="Item" asp-route-id="@t.Id" novalidate id="item-form">
+                <mb-card title="Stunden oder Material buchen" icon="clock">
+                    <div class="mat-form__grid">
+                        <mb-select name="ItemKind" id="item-kind" label="Art" items="Model.ItemKinds" />
+                        <mb-input name="WorkDate" id="work-date" label="Datum" type="date" value="@Fmt.Iso(Model.Today)" />
+                        <mb-input name="ItemText" id="item-text" label="Tätigkeit / Material" full="true" autocomplete="off" required="true" />
+                        <mb-input name="Quantity" id="quantity" label="Stunden / Menge" type="number" min="0.25" step="0.25" required="true" />
+                        <mb-input name="UnitPrice" id="unit-price" label="Einzelpreis" type="number" min="0" step="0.01" hint="@($"Leer: bei Arbeitszeit {Fmt.Money(Model.HourlyRate, Model.Currency)} je Stunde.")" />
+                    </div>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="add-item">@Ui.Icon("plus")<span>Buchen</span></button></div>
+                </mb-card>
+            </form>
+        }
+        <mb-card title="Stunden und Material" icon="receipt">
+            @if (t.Items.Count == 0)
+            {
+                <p class="mat-hint">Noch nichts gebucht.</p>
+            }
+            else
+            {
+                <div class="mat-table-wrap">
+                    <table class="mat-table" id="item-table">
+                        <caption class="mat-sr-only">Stunden und Material</caption>
+                        <thead><tr><th scope="col">Datum</th><th scope="col">Position</th><th scope="col" class="mat-num">Menge</th><th scope="col" class="mat-num mat-hide-sm">Preis</th><th scope="col" class="mat-num">Betrag</th><th scope="col"><span class="mat-sr-only">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var i in t.Items)
+                            {
+                                <tr>
+                                    <td data-label="Datum">@Fmt.Date(i.WorkDate)</td>
+                                    <td data-label="Position">@Ui.NameWithSub(i.Description, null, Labels.Of(i.Kind) + (i.UserId is { } u2 && Model.Names.GetValueOrDefault(u2) is { } who ? " · " + who : ""))</td>
+                                    <td data-label="Menge" class="mat-num">@Fmt.Number(i.Quantity, 2)@(i.Kind == ItemKind.Labor ? " h" : "")</td>
+                                    <td data-label="Preis" class="mat-num mat-hide-sm">@Fmt.Money(i.UnitPrice, Model.Currency)</td>
+                                    <td data-label="Betrag" class="mat-num">@Fmt.Money(Math.Round(i.Quantity * i.UnitPrice, 2), Model.Currency)</td>
+                                    <td class="mat-table__cell-actions">
+                                        @if (Model.CanWrite && Model.IsOpen)
+                                        {
+                                            <form method="post" asp-page-handler="RemoveItem" asp-route-id="@t.Id" asp-route-itemId="@i.Id">
+                                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Position entfernen" data-tip="Entfernen">@Ui.Icon("trash")</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </mb-card>
+    </div>
+</div>
