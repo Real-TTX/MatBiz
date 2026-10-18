@@ -52,6 +52,7 @@
     <ProjectReference Include="..\Modules\MatBiz.Modules.Projects\MatBiz.Modules.Projects.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Hr\MatBiz.Modules.Hr.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Service\MatBiz.Modules.Service.csproj" />
+    <ProjectReference Include="..\Modules\MatBiz.Modules.Production\MatBiz.Modules.Production.csproj" />
   </ItemGroup>
 
   <ItemGroup>

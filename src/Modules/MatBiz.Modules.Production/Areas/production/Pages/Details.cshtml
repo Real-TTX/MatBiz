@@ -1,0 +1,71 @@
+@page
+@model MatBiz.Modules.Production.Pages.DetailsModel
+@{
+    var o = Model.Order;
+}
+
+<div class="mat-page__head">
+    <div class="mat-page__title">
+        <h1>Fertigungsauftrag @o.Number</h1>
+        <p class="mat-page__sub">@Fmt.Number(o.Quantity) @o.Unit ·
+            @if (Model.ProductHref(o.ProductId) is { } href) { <a href="@href">@o.ProductName</a> } else { @o.ProductName }
+            · <span id="order-status">@Ui.Pill(Labels.Of(o.Status), Labels.Tone(o.Status))</span></p>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="order-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div>
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <mb-card title="Auftrag" icon="layers">
+            <dl class="mat-kv">
+                <dt>Artikel</dt><dd>@o.ProductName <span class="mat-hint">@o.ProductNumber</span></dd>
+                <dt>Menge</dt><dd id="quantity">@Fmt.Number(o.Quantity) @o.Unit</dd>
+                <dt>Start</dt><dd>@(o.PlannedStart is { } s ? Fmt.Date(s) : "—")</dd>
+                <dt>Termin</dt><dd>@if (o.DueDate is { } d) { if (ProductionService.IsOpen(o) && d < Model.Today) { @Ui.Pill(Fmt.Date(d) + " · verspätet", "error") } else { @Fmt.Date(d) } } else { <text>—</text> }</dd>
+                @if (o.CompletedDate is { } c) { <dt>Abgeschlossen am</dt><dd>@Fmt.Date(c)</dd> }
+                @if (o.CancelReason is not null) { <dt>Storniert</dt><dd>@o.CancelReason</dd> }
+            </dl>
+            @if (o.Notes is not null) { <p class="mb-prewrap">@o.Notes</p> }
+        </mb-card>
+        @if (Model.CanWrite && ProductionService.IsOpen(o))
+        {
+            <mb-card title="Weiter" icon="arrow-right">
+                <div class="mat-btn-row">
+                    @if (o.Status == OrderStatus.Planned)
+                    {
+                        <form method="post" asp-page-handler="Start" asp-route-id="@o.Id"><button type="submit" class="mat-btn mat-btn--secondary" id="start">@Ui.Icon("play")<span>Starten</span></button></form>
+                    }
+                    <form method="post" asp-page-handler="Complete" asp-route-id="@o.Id"><button type="submit" class="mat-btn mat-btn--primary" id="complete">@Ui.Icon("check")<span>Abschließen</span></button></form>
+                </div>
+                <form class="mat-form" method="post" asp-page-handler="Cancel" asp-route-id="@o.Id" novalidate>
+                    <mb-input name="Reason" id="reason" label="Grund für die Stornierung" autocomplete="off" />
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm" id="cancel">@Ui.Icon("x")<span>Stornieren</span></button></div>
+                </form>
+            </mb-card>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        <mb-card title="Komponenten" icon="list">
+            <p class="mat-hint">@(o.Status == OrderStatus.Completed ? "So viel wurde verbraucht und vom Lager abgebucht." : "So viel wird gebraucht; abgebucht wird beim Abschluss.")</p>
+            <div class="mat-table-wrap">
+                <table class="mat-table" id="component-table">
+                    <caption class="mat-sr-only">Komponenten</caption>
+                    <thead><tr><th scope="col">Komponente</th><th scope="col" class="mat-num">Menge</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in o.Components)
+                        {
+                            <tr>
+                                <td data-label="Komponente">@Ui.NameWithSub(c.ComponentName, Model.ProductHref(c.ComponentId), c.ComponentNumber)</td>
+                                <td data-label="Menge" class="mat-num">@Fmt.Number(c.Quantity) @c.Unit</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </mb-card>
+    </div>
+</div>

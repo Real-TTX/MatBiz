@@ -46,6 +46,7 @@ public sealed class StockModule : MatBizModule
     {
         public const string BookSales = "bookSales";
         public const string BookPurchasing = "bookPurchasing";
+        public const string BookProduction = "bookProduction";
     }
 
     /// <summary>The events of other modules this module books and keeps its read model from (all of them can be delivered again: each is booked once).</summary>
@@ -54,6 +55,7 @@ public sealed class StockModule : MatBizModule
         "products.product.created", "products.product.updated", "products.product.deleted",
         "purchasing.goods.received",
         "sales.order.confirmed", "sales.order.completed", "sales.order.cancelled",
+        "production.order.completed",
     ];
 
     public override void Describe(ModuleBuilder module)
@@ -69,6 +71,7 @@ public sealed class StockModule : MatBizModule
 
             .Setting(new SettingDefinition(Settings.BookPurchasing, "Wareneingänge des Einkaufs buchen", SettingType.Bool) { Default = "true", Group = "Automatik" })
             .Setting(new SettingDefinition(Settings.BookSales, "Abgeschlossene Aufträge abbuchen, bestätigte reservieren", SettingType.Bool) { Default = "true", Group = "Automatik" })
+            .Setting(new SettingDefinition(Settings.BookProduction, "Abgeschlossene Fertigungsaufträge buchen (Komponenten ab, Fertigprodukt zu)", SettingType.Bool) { Default = "true", Group = "Automatik" })
 
             .Menu("Artikel & Lager", 20,
                 new MenuEntry("Bestände", "/stock", "layers", Permissions.Read),

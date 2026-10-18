@@ -10,7 +10,8 @@ namespace MatBiz.Modules.Stock.Services;
 
 /// <summary>
 /// Books the stock from the events of other modules (version 1): goods receipts of purchasing come in, completed sales orders go out, confirmed
-/// orders reserve, cancelled ones release; the articles come from products (services are not kept in stock). Every event is booked once, also
+/// orders reserve, cancelled ones release; completed production orders take the components out and book the article in; the articles come from
+/// products (services are not kept in stock). Every event is booked once, also
 /// when it is delivered again.
 /// </summary>
 public sealed class StockBooker(StockDbContext db, StockService stock, ISettings settings) : IEventHandler
@@ -60,6 +61,24 @@ public sealed class StockBooker(StockDbContext db, StockService stock, ISettings
                         await stock.BookAsync(new Booking(item.ProductId, null, MovementKind.Issue, -item.Quantity, DateOnly.FromDateTime(Fmt.Local(envelope.OccurredUtc)),
                             "sales.order", completed, Text(data, "number"), Text(data, "customerName"), envelope.Id), allowNegative: true, ct);
                     }
+                }
+
+                break;
+            case "production.order.completed" when settings.Get(StockModule.ModuleId, StockModule.Settings.BookProduction) != "false" && Long(data, "id") is { } produced:
+                var date = ParseDate(Text(data, "completedDate")) ?? DateOnly.FromDateTime(Fmt.Local(envelope.OccurredUtc));
+                foreach (var item in Items(data))
+                {
+                    if (await IsGoodsAsync(item.ProductId, ct))
+                    {
+                        await stock.BookAsync(new Booking(item.ProductId, null, MovementKind.Issue, -item.Quantity, date, "production.order", produced, Text(data, "number"),
+                            "Verbrauch für " + Text(data, "productName"), envelope.Id), allowNegative: true, ct);
+                    }
+                }
+
+                if (Long(data, "productId") is { } output && data.TryGetProperty("quantity", out var made) && made.ValueKind == JsonValueKind.Number && made.GetDecimal() > 0)
+                {
+                    await stock.BookAsync(new Booking(output, null, MovementKind.Receipt, made.GetDecimal(), date, "production.order", produced, Text(data, "number"), "Fertigung", envelope.Id),
+                        allowNegative: true, ct);
                 }
 
                 break;

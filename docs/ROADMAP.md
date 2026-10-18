@@ -65,7 +65,7 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 22 | Projektmanagement | ✅ |
 | 23 | Personal & Zeiterfassung | ✅ |
 | 24 | Service & Wartung | ✅ |
-| 25 | Produktion & Produktionsplanung | ⬜ |
+| 25 | Produktion & Produktionsplanung | ✅ |
 | 26 | Kunden- und Lieferantenportale | ⬜ |
 | 27 | E-Commerce | ⬜ |
 

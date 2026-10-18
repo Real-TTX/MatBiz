@@ -1,0 +1,58 @@
+@page
+@model MatBiz.Modules.Production.Pages.BomsModel
+
+<mb-card title="Stücklisten" icon="list">
+    @if (Model.All.Count == 0) { <p class="mat-hint" id="no-boms">Noch keine Stücklisten.</p> }
+    <ul class="mat-itemlist" id="boms">
+        @foreach (var b in Model.All.OrderBy(b => Model.Name(b.ProductId)))
+        {
+            <li class="mat-item"><div class="mat-item__main">
+                <span class="mat-item__body">
+                    <span class="mat-item__title">@Model.Name(b.ProductId)</span>
+                    <span class="mat-item__text">@string.Join(" · ", b.Lines.Select(l => $"{Fmt.Number(l.Quantity)} × {Model.Name(l.ComponentId)}"))</span>
+                </span>
+                @if (Model.CanWrite) { <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/production/New?product=@b.ProductId">@Ui.Icon("plus")<span>Auftrag</span></a> }
+                @if (Model.CanEdit) { <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/production/Boms?product=@b.ProductId#bom-form" aria-label="Bearbeiten" data-tip="Bearbeiten">@Ui.Icon("edit")</a> }
+            </div></li>
+        }
+    </ul>
+</mb-card>
+
+@if (Model.CanEdit)
+{
+    @if (Model.Product is null)
+    {
+        <form class="mat-form" method="get" id="bom-form">
+            <mb-card title="Stückliste anlegen oder ändern" icon="plus">
+                <div class="mat-form__grid">
+                    <mb-select name="Product" id="bom-product" label="Artikel" items="Model.Articles" empty="(bitte wählen)" />
+                </div>
+                <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary" id="choose">@Ui.Icon("arrow-right")<span>Weiter</span></button></div>
+            </mb-card>
+        </form>
+    }
+    else
+    {
+        <form class="mat-form" method="post" novalidate id="bom-form">
+            <input type="hidden" name="Product" value="@Model.Product" />
+            <mb-card title="@($"Stückliste: {Model.Name(Model.Product.Value)}")" icon="list">
+                @if (Model.Error is not null) { <div class="mat-alert mat-alert--danger" role="alert" id="bom-error">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Error</div></div> }
+                <p class="mat-hint">Je eine Einheit des Artikels. Leere Zeilen werden ignoriert.</p>
+                @for (var i = 0; i < Model.Lines.Count; i++)
+                {
+                    <div class="mat-form__grid">
+                        <mb-select name="@($"Lines[{i}].ComponentId")" id="@($"line-{i}-component")" label="Komponente" items="Model.Components" empty="(keine)"
+                                   value="@Model.Lines[i].ComponentId?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                        <mb-input name="@($"Lines[{i}].Quantity")" id="@($"line-{i}-quantity")" label="Menge" type="number" min="0.001" step="any"
+                                  value="@Model.Lines[i].Quantity?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                    </div>
+                }
+                <mb-textarea name="Notes" id="bom-notes" label="Notizen" rows="2" full="true" value="@Model.Notes" />
+                <div class="mat-btn-row">
+                    <button type="submit" class="mat-btn mat-btn--primary" id="save-bom">@Ui.Icon("save")<span>Speichern</span></button>
+                    <a class="mat-btn mat-btn--secondary" href="/production/Boms">Anderer Artikel</a>
+                </div>
+            </mb-card>
+        </form>
+    }
+}

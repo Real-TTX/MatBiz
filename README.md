@@ -47,6 +47,7 @@ Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md]
 - **Artikel** mit Kategorien, Preisen netto/brutto, EAN-Prüfung; Einkaufspreise nur mit eigenem Recht
 - **Lieferanten** mit Einkaufskonditionen je Artikel; **Bestellungen** mit Wareneingang in Teilen
 - **Lager** je Lagerort: Zugang aus dem Wareneingang, Reservierung aus Aufträgen, Abgang beim Abschluss, Inventur, Umbuchung, Meldebestand
+- **Produktion**: Stücklisten und Fertigungsaufträge; beim Abschluss bucht das Lager die Komponenten ab und das Fertigprodukt zu
 
 **Finanzen & Auswertung**
 - **Doppelte Buchführung** (SKR03): Rechnungen und Zahlungen werden automatisch gebucht; Storno, Festschreibung, **Umsatzsteuer**, Summen und Salden
@@ -374,6 +375,7 @@ src/Modules/MatBiz.Modules.Reporting Reporting & BI
 src/Modules/MatBiz.Modules.Projects  Projekte
 src/Modules/MatBiz.Modules.Hr        Personal & Zeiterfassung
 src/Modules/MatBiz.Modules.Service   Service & Wartung
+src/Modules/MatBiz.Modules.Production Produktion
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

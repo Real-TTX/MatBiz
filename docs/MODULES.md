@@ -141,3 +141,12 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - **Fällige Wartungen** (einstellbarer Vorlauf) mit einem Klick als Wartungsauftrag – höchstens ein offener je Anlage; erledigt rückt der nächste Termin um das Intervall weiter
 - **Serviceaufträge** (`S-00001`): Reparatur, Wartung, Installation; Priorität, Techniker, Termin; Neu → Geplant → In Arbeit → Erledigt (nur mit Beschreibung der Lösung) → Abgerechnet oder Storniert
 - **Stunden und Material** nur auf offene Aufträge (Stunden in Viertelstunden, Stundensatz als Vorschlag aus den Einstellungen); Zähler neuer Aufträge am Menü, Kachel, Suche, CSV-Export, REST-API, Ereignisse `service.ticket.created` und `service.ticket.completed` (mit allen Positionen, für Rechnungen)
+
+## Produktion (Phase 4)
+- **Stücklisten**: je Artikel die Komponenten mit Menge je Einheit; keine Dienstleistung als Fertigprodukt, jede Komponente einmal, kein Artikel in seiner
+  eigenen Stückliste (auch nicht über mehrere Stufen)
+- **Fertigungsaufträge** (`FA-00001`): Artikel, Menge, Start und Termin; die Komponenten werden beim Anlegen aus der Stückliste mal Menge kopiert
+  (spätere Änderungen der Stückliste ändern offene Aufträge nicht); Geplant → Gestartet → Abgeschlossen, oder Storniert mit Grund; verspätete markiert
+- Beim **Abschluss** bucht das **Lager** über das Ereignis `production.order.completed` die Komponenten ab und das Fertigprodukt zu (abschaltbar in den
+  Einstellungen des Lagers); die Artikel kennt die Produktion aus den Ereignissen von `products` (Vergangenheit per Klick)
+- Kachel „Offene Fertigungsaufträge“, Suche, CSV-Export, REST-API (Stücklisten setzen, Aufträge anlegen, starten, abschließen, stornieren), 3 Ereignisse

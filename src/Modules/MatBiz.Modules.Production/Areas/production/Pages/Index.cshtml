@@ -1,0 +1,22 @@
+@page
+@model MatBiz.Modules.Production.Pages.IndexModel
+
+<div class="mat-list">
+    @if (!Model.KnowsProducts)
+    {
+        <div class="mat-alert mat-alert--info" role="status">@Ui.Icon("info")<div class="mat-alert__body">
+            Die Fertigung kennt noch keine Artikel. Artikel, die vor dem Einschalten angelegt wurden, liest ein Klick nach.
+            <form method="post" asp-page-handler="Catalog"><button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("download")<span>Artikel einlesen</span></button></form>
+        </div></div>
+    }
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    <partial name="_Table" model="Model.Table" />
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/production/New">@Ui.Icon("plus")<span>Neuer Fertigungsauftrag</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary" href="/production/Boms">@Ui.Icon("list")<span>Stücklisten</span></a>
+    </div>
+</div>
