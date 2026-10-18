@@ -34,6 +34,11 @@ public sealed class DocumentsModule : MatBizModule
         public const string Delete = "documents.delete";
     }
 
+    public static class Records
+    {
+        public const string Document = "documents.document";
+    }
+
     public static class Events
     {
         public const string DocumentCreated = "documents.document.created";
@@ -74,6 +79,7 @@ public sealed class DocumentsModule : MatBizModule
                 new MenuEntry("Dokumente", "/documents", "file-text", Permissions.Read))
 
             .RecordPage("documents.document", "Dokument", "file-text", "/documents/Details?id={id}")
+            .CustomFields(Records.Document, "Dokument")
             .Database<DocumentsDbContext>(DocumentsDbContext.SchemaName)
             .DashboardTile<DocumentTile>()
             .Search<DocumentSearch>();

@@ -25,6 +25,8 @@ public class Document : TenantEntity
 
     public List<string> Tags { get; set; } = [];
 
+    public string? CustomValues { get; set; }
+
     /// <summary>The number of the current version (1, 2, …).</summary>
     public int CurrentVersion { get; set; }
 
@@ -79,6 +81,7 @@ public class DocumentsDbContext(DbContextOptions<DocumentsDbContext> options, Mo
     {
         b.Entity<Document>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Title });
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.FileName).HasMaxLength(255);

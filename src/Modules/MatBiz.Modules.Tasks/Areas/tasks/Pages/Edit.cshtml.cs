@@ -16,7 +16,7 @@ namespace MatBiz.Modules.Tasks.Pages;
 /// the task is then about that record. The reason appears only for a cancelled task.
 /// </summary>
 [RequirePermission(TasksModule.Permissions.Write)]
-public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
+public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -122,8 +122,8 @@ public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUse
     public async Task<IActionResult> OnPostAsync()
     {
         var result = Id is { } id
-            ? await tasks.UpdateAsync(id, Input.ToInput(), HttpContext.RequestAborted)
-            : await tasks.CreateAsync(Input.ToInput(), HttpContext.RequestAborted);
+            ? await tasks.UpdateAsync(id, Input.ToInput() with { CustomPost = CustomFieldPost.Read(Request.Form) }, HttpContext.RequestAborted)
+            : await tasks.CreateAsync(Input.ToInput() with { CustomPost = CustomFieldPost.Read(Request.Form) }, HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             if (result.Errors.ContainsKey(string.Empty))
@@ -133,7 +133,7 @@ public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUse
 
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError("Input." + field, message);
+                ModelState.AddModelError(field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
             Task = Id is null ? null : await tasks.FindAsync(Id.Value);
@@ -160,8 +160,14 @@ public sealed class EditModel(TaskService tasks, IPlatformContext platform, IUse
         return Redirect("/tasks");
     }
 
+    public CustomFieldForm CustomForm { get; private set; } = new(TasksModule.Records.Task, []);
+
     private async Task PrepareAsync()
     {
+        var posted = Request.HasFormContentType ? CustomFieldPost.Read(Request.Form) : null;
+        var errors = ModelState.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) && e.Value is { Errors.Count: > 0 })
+            .ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value!.Errors[0].ErrorMessage);
+        CustomForm = await customFields.FormAsync(TasksModule.Records.Task, Task?.CustomValues, posted, errors, HttpContext.RequestAborted);
         var title = Task is null ? "Neue Aufgabe" : Task.Title;
         ViewData["ActiveHref"] = "/tasks";
         Head(title, Input.ReferenceType is null ? null : References.Describe(links, Input.ReferenceType, Input.ReferenceId, Input.ReferenceLabel),

@@ -90,6 +90,9 @@ namespace MatBiz.Modules.Tasks.Data.Migrations
                     b.Property<long?>("CreateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Description")
                         .HasColumnType("text");
 

@@ -15,7 +15,7 @@ namespace MatBiz.Modules.Tasks.Pages;
 /// overdue.
 /// </summary>
 [RequirePermission(TasksModule.Permissions.Read)]
-public sealed class IndexModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
+public sealed class IndexModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public ToolbarModel Toolbar { get; private set; } = null!;
 
@@ -37,7 +37,8 @@ public sealed class IndexModel(TaskService tasks, IPlatformContext platform, IUs
 
         Head("Aufgaben", platform.TenantName, ("Workflow", null), ("Aufgaben", null));
         var today = tasks.Today;
-        var result = await ListBuilder.RunAsync(tasks.Query(), Request, Spec(today), HttpContext.RequestAborted);
+        var result = await ListBuilder.RunAsync(tasks.Query(), Request,
+            await Spec(today).WithCustomFieldsAsync(TasksModule.Records.Task, t => t.CustomValues, customFields, lookups, HttpContext.RequestAborted), HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         IsFirst = result.Toolbar.Total == 0;

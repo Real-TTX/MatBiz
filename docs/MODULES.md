@@ -29,7 +29,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   Pflichtfeld, Hinweis, abschalten
 - **Filter**: Auswahl- und Ja/Nein-Felder erscheinen in den Listen (Kunden, Artikel, Lieferanten, Angebote/Aufträge, Bestellungen, Projekte, Serviceaufträge) als Filter – in der Datenbank, mit Suche und Seiten
 - Die Werte liegen im Datensatz des Moduls (jsonb), stehen in Formular und Detailseite, in der REST-API und in den Ereignissen (`customFields`);
-  für **Kunden, Personen, Artikel, Lieferanten, Angebote/Aufträge, Bestellungen, Projekte, Serviceaufträge, Anlagen und Mitarbeiter**
+  für **Kunden, Personen, Artikel, Lieferanten, Angebote/Aufträge, Bestellungen, Rechnungen (Entwürfe), Dokumente, Aufgaben, Projekte, Serviceaufträge, Anlagen und Mitarbeiter**
 
 ## Referenzmodul CRM & Kunden (Phase 2, vertieft in Phase 4b)
 - Kunden (Firmen und Personen) mit Kundennummer pro Mandant, Verlauf (Notizen, Anrufe, Termine, E-Mails)

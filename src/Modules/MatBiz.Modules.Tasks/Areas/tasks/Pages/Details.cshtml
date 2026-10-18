@@ -75,6 +75,7 @@
         }
     </div>
     <div class="mat-col-12 mat-col-lg-6" id="comments">
+        <partial name="_CustomValues" model="Model.CustomValues" />
         <mb-card title="Kommentare" icon="message-square">
             @if (t.Comments.Count == 0)
             {

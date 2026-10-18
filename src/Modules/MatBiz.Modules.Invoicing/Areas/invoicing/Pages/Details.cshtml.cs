@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Invoicing.Pages;
 
 /// <summary>An invoice: while a draft, the head and the lines change; issued, it takes payments or is cancelled by a credit note.</summary>
 [RequirePermission(InvoicingModule.Permissions.Read)]
-public sealed class DetailsModel(InvoicingService invoicing, IPlatformContext platform, IRecordLinks links) : PageModelBase
+public sealed class DetailsModel(InvoicingService invoicing, IPlatformContext platform, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     public sealed class HeadModel
     {
@@ -79,6 +79,10 @@ public sealed class DetailsModel(InvoicingService invoicing, IPlatformContext pl
 
     public Invoice Invoice { get; private set; } = null!;
 
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
+
+    public CustomFieldForm CustomForm { get; private set; } = new(InvoicingModule.Records.Invoice, []);
+
     public IReadOnlyList<VatAmount> Vat { get; private set; } = [];
 
     public List<SelectListItem> Products { get; private set; } = [];
@@ -113,7 +117,7 @@ public sealed class DetailsModel(InvoicingService invoicing, IPlatformContext pl
         var result = await invoicing.UpdateAsync(Id, new InvoiceInput
         {
             InvoiceDate = Header.InvoiceDate, ServiceDate = Header.ServiceDate, DueDate = Header.DueDate, CustomerReference = Header.CustomerReference,
-            Introduction = Header.Introduction, Terms = Header.Terms, Remarks = Header.Remarks,
+            Introduction = Header.Introduction, Terms = Header.Terms, Remarks = Header.Remarks, CustomPost = CustomFieldPost.Read(Request.Form),
         }, HttpContext.RequestAborted);
         return await DoneAsync(result.Succeeded ? null : result.Errors.Values.First(), "Gespeichert.", keepHead: true);
     }
@@ -227,6 +231,8 @@ public sealed class DetailsModel(InvoicingService invoicing, IPlatformContext pl
         }
 
         Invoice = invoice;
+        CustomValues = await customFields.DisplayAsync(InvoicingModule.Records.Invoice, invoice.CustomValues, HttpContext.RequestAborted);
+        CustomForm = await customFields.FormAsync(InvoicingModule.Records.Invoice, invoice.CustomValues, null, null, HttpContext.RequestAborted);
         Vat = InvoicingService.VatGroups(invoice.Lines);
         if (!keepHead)
         {

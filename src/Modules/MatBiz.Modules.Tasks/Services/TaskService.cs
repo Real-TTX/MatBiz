@@ -32,6 +32,12 @@ public sealed record TaskInput
     public string? CancelReason { get; init; }
 
     public IReadOnlyList<string>? Tags { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 public sealed record RuleInput
@@ -72,7 +78,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// The business rules of tasks and workflow rules, for the pages, the REST API and the workflow runner alike: checks (the assignee must work in the
 /// tenant, a cancellation needs a reason), the completion date, the events. Everything happens in the active tenant.
 /// </summary>
-public sealed class TaskService(TasksDbContext db, ISettings settings, IUserDirectory users, IEventCatalog catalog, TimeProvider clock)
+public sealed class TaskService(TasksDbContext db, ISettings settings, IUserDirectory users, IEventCatalog catalog, TimeProvider clock, ICustomFields customFields)
 {
     public DateOnly Today => Fmt.Today(clock);
 
@@ -133,6 +139,13 @@ public sealed class TaskService(TasksDbContext db, ISettings settings, IUserDire
         }
 
         var task = new TaskItem();
+        var custom = await customFields.ValidateAsync(TasksModule.Records.Task, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), task.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<TaskItem>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        task.CustomValues = custom.Json;
         Apply(task, input);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         db.TaskItem.Add(task);
@@ -158,6 +171,13 @@ public sealed class TaskService(TasksDbContext db, ISettings settings, IUserDire
         }
 
         var wasDone = task.Status == TaskStatus.Done;
+        var custom = await customFields.ValidateAsync(TasksModule.Records.Task, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), task.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<TaskItem>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        task.CustomValues = custom.Json;
         Apply(task, input);
         db.Publish(!wasDone && task.Status == TaskStatus.Done ? TasksModule.Events.TaskCompleted : TasksModule.Events.TaskUpdated, 1, Payload(task));
         await db.SaveChangesAsync(ct);

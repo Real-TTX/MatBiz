@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Documents.Pages;
 [RequirePermission(DocumentsModule.Permissions.Read)]
 [RequestFormLimits(MultipartBodyLengthLimit = 100L * 1024 * 1024)]
 [RequestSizeLimit(100L * 1024 * 1024)]
-public sealed class DetailsModel(DocumentService documents, IPlatformContext platform, IUserDirectory users) : PageModelBase
+public sealed class DetailsModel(DocumentService documents, IPlatformContext platform, IUserDirectory users, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -24,6 +24,8 @@ public sealed class DetailsModel(DocumentService documents, IPlatformContext pla
     public string? Comment { get; set; }
 
     public Document Document { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
@@ -81,6 +83,7 @@ public sealed class DetailsModel(DocumentService documents, IPlatformContext pla
         }
 
         Document = document;
+        CustomValues = await customFields.DisplayAsync(DocumentsModule.Records.Document, document.CustomValues, HttpContext.RequestAborted);
         Names = await users.NamesAsync(document.Versions.Select(v => v.CreateUserId).OfType<long>(), HttpContext.RequestAborted);
         ViewData["OwnHead"] = true;
         ViewData["ActiveHref"] = "/documents";

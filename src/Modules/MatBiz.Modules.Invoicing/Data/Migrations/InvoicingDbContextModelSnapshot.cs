@@ -129,6 +129,9 @@ namespace MatBiz.Modules.Invoicing.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<long>("CustomerId")
                         .HasColumnType("bigint");
 

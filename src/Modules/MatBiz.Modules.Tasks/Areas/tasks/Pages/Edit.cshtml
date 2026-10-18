@@ -21,6 +21,7 @@
         </div>
     </mb-card>
 
+    <partial name="_CustomFields" model="Model.CustomForm" />
     @if (Model.Task is not null)
     {
         <mb-buttons back-href="@($"/tasks/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/tasks/Edit?id={Model.Id}&handler=Delete" : null)"

@@ -22,6 +22,12 @@ public sealed record InvoiceInput
     public string? Terms { get; init; }
 
     public string? Remarks { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are.</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 public sealed record InvoiceLineInput
@@ -73,7 +79,7 @@ public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, strin
 /// the order of issue, without gaps) and fixes it; a mistake after that is undone by a credit note that cancels the whole invoice. Payments settle
 /// an invoice (never more than is open); its due date makes it overdue.
 /// </summary>
-public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, TimeProvider clock)
+public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, TimeProvider clock, ICustomFields customFields)
 {
     public static readonly decimal[] VatRates = [19m, 7m, 0m];
 
@@ -183,6 +189,13 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
         invoice.Introduction = Text(input.Introduction);
         invoice.Terms = Text(input.Terms);
         invoice.Remarks = Text(input.Remarks);
+        var custom = await customFields.ValidateAsync(InvoicingModule.Records.Invoice, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), invoice.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Invoice>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        invoice.CustomValues = custom.Json;
         await db.SaveChangesAsync(ct);
         return ChangeResult<Invoice>.Ok(invoice);
     }

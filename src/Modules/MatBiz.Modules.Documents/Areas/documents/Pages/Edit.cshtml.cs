@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Documents.Pages;
 
 /// <summary>Changes what describes a document (title, kind, tags, description) and deletes it; new files go in as versions on the details page.</summary>
 [RequirePermission(DocumentsModule.Permissions.Write)]
-public sealed class EditModel(DocumentService documents, IPlatformContext platform) : PageModelBase
+public sealed class EditModel(DocumentService documents, IPlatformContext platform, ICustomFields customFields) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -36,6 +36,8 @@ public sealed class EditModel(DocumentService documents, IPlatformContext platfo
 
     public Document Document { get; private set; } = null!;
 
+    public CustomFieldForm CustomForm { get; private set; } = new(DocumentsModule.Records.Document, []);
+
     public bool CanDelete => platform.Has(DocumentsModule.Permissions.Delete);
 
     public List<SelectListItem> Kinds { get; } = Options.Of<DocumentKind>(Labels.Of);
@@ -48,6 +50,7 @@ public sealed class EditModel(DocumentService documents, IPlatformContext platfo
         }
 
         Input = new InputModel { Title = Document.Title, Kind = Document.Kind, Description = Document.Description, Tags = string.Join(", ", Document.Tags) };
+        CustomForm = await customFields.FormAsync(DocumentsModule.Records.Document, Document.CustomValues, null, null, HttpContext.RequestAborted);
         return Page();
     }
 
@@ -57,6 +60,7 @@ public sealed class EditModel(DocumentService documents, IPlatformContext platfo
         {
             Title = Input.Title, Kind = Input.Kind, Description = Input.Description,
             Tags = (Input.Tags ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            CustomPost = CustomFieldPost.Read(Request.Form),
         };
         var result = await documents.UpdateAsync(Id, input, HttpContext.RequestAborted);
         if (!result.Succeeded)
@@ -68,9 +72,12 @@ public sealed class EditModel(DocumentService documents, IPlatformContext platfo
 
             foreach (var (field, message) in result.Errors)
             {
-                ModelState.AddModelError("Input." + field, message);
+                ModelState.AddModelError(field.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal) ? field : "Input." + field, message);
             }
 
+            CustomForm = await customFields.FormAsync(DocumentsModule.Records.Document, Document.CustomValues, CustomFieldPost.Read(Request.Form),
+                result.Errors.Where(e => e.Key.StartsWith(CustomFieldPost.Prefix, StringComparison.Ordinal)).ToDictionary(e => e.Key[CustomFieldPost.Prefix.Length..], e => e.Value),
+                HttpContext.RequestAborted);
             return Page();
         }
 

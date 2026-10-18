@@ -36,6 +36,11 @@ public sealed class TasksModule : MatBizModule
         public const string Rules = "tasks.rules";
     }
 
+    public static class Records
+    {
+        public const string Task = "tasks.task";
+    }
+
     public static class Events
     {
         public const string TaskCreated = "tasks.task.created";
@@ -72,6 +77,7 @@ public sealed class TasksModule : MatBizModule
                 new MenuEntry("Regeln", "/tasks/Rules", "zap", Permissions.Rules))
 
             .RecordPage("tasks.task", "Aufgabe", "check-square", "/tasks/Details?id={id}")
+            .CustomFields(Records.Task, "Aufgabe")
             .Database<TasksDbContext>(TasksDbContext.SchemaName)
             .DashboardTile<TaskTile>()
             .Search<TaskSearch>()

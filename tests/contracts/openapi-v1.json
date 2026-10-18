@@ -7090,6 +7090,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
           }
         }
       },
@@ -8176,7 +8186,8 @@
               "null",
               "string"
             ]
-          }
+          },
+          "customFields": {}
         }
       },
       "InvoiceKind": {
@@ -11774,6 +11785,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
           }
         }
       },

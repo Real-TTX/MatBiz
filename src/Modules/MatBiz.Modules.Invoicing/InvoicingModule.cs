@@ -37,6 +37,11 @@ public sealed class InvoicingModule : MatBizModule
         public const string Export = "invoicing.export";
     }
 
+    public static class Records
+    {
+        public const string Invoice = "invoicing.invoice";
+    }
+
     public static class Events
     {
         public const string InvoiceIssued = "invoicing.invoice.issued";
@@ -94,6 +99,7 @@ public sealed class InvoicingModule : MatBizModule
                 new MenuEntry("Rechnungen", "/invoicing", "receipt", Permissions.Read))
 
             .RecordPage("invoicing.invoice", "Rechnung", "receipt", "/invoicing/Details?id={id}")
+            .CustomFields(Records.Invoice, "Rechnung")
             .Database<InvoicingDbContext>(InvoicingDbContext.SchemaName)
             .DashboardTile<InvoicingTile>()
             .Search<InvoicingSearch>();

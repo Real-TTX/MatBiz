@@ -46,6 +46,9 @@ namespace MatBiz.Modules.Documents.Data.Migrations
                     b.Property<int>("CurrentVersion")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CustomValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Description")
                         .HasColumnType("text");
 

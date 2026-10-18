@@ -16,6 +16,12 @@ public sealed record DocumentInput
     public string? Description { get; init; }
 
     public IReadOnlyList<string>? Tags { get; init; }
+
+    /// <summary>The custom fields; left out, they stay as they are (a new upload checks none: they are filled afterwards).</summary>
+    public System.Text.Json.JsonElement? CustomFields { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
 }
 
 /// <summary>A file as it arrives: its name as the person's computer called it, its length, its content.</summary>
@@ -43,7 +49,7 @@ public sealed record Download(Stream Content, string FileName, string ContentTyp
 /// The business rules of documents, for the pages and the REST API alike: the kinds of file that are allowed, the size limit, versions, the events.
 /// Everything happens in the active tenant; the files of other tenants are out of reach because a file is found only through its row.
 /// </summary>
-public sealed class DocumentService(DocumentsDbContext db, DocumentStore store, ISettings settings)
+public sealed class DocumentService(DocumentsDbContext db, DocumentStore store, ISettings settings, ICustomFields customFields)
 {
     public const string DefaultExtensions = "pdf, docx, xlsx, pptx, odt, ods, odp, txt, csv, rtf, png, jpg, jpeg, gif, webp, tif, tiff, zip, xml, eml, msg";
 
@@ -167,6 +173,13 @@ public sealed class DocumentService(DocumentsDbContext db, DocumentStore store, 
             return ChangeResult<Document>.Fail(errors);
         }
 
+        var custom = await customFields.ValidateAsync(DocumentsModule.Records.Document, input.CustomPost ?? CustomFieldPost.Read(input.CustomFields), document.CustomValues, ct);
+        if (!custom.Succeeded)
+        {
+            return ChangeResult<Document>.Fail(custom.Errors.ToDictionary(e => CustomFieldPost.Prefix + e.Key, e => e.Value));
+        }
+
+        document.CustomValues = custom.Json;
         Apply(document, input);
         db.Publish(DocumentsModule.Events.DocumentUpdated, 1, Payload(document));
         await db.SaveChangesAsync(ct);

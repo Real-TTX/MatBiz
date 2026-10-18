@@ -75,6 +75,8 @@ public class Invoice : TenantEntity
 
     public string? Terms { get; set; }
 
+    public string? CustomValues { get; set; }
+
     public string? Remarks { get; set; }
 
     public string Currency { get; set; } = "EUR";
@@ -254,6 +256,7 @@ public class InvoicingDbContext(DbContextOptions<InvoicingDbContext> options, Mo
     {
         b.Entity<Invoice>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Number }).IsUnique().HasFilter("\"Number\" IS NOT NULL");
             e.HasIndex(x => new { x.TenantId, x.Status, x.DueDate });
             e.HasIndex(x => new { x.TenantId, x.OrderId });

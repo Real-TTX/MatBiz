@@ -9,7 +9,7 @@ namespace MatBiz.Modules.Tasks.Pages;
 
 /// <summary>A task: what, until when, who, about which record; done or open again with one click; the comments.</summary>
 [RequirePermission(TasksModule.Permissions.Read)]
-public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links) : PageModelBase
+public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, IUserDirectory users, IRecordLinks links, ICustomFields customFields) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -18,6 +18,8 @@ public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, I
     public string? CommentText { get; set; }
 
     public TaskItem Task { get; private set; } = null!;
+
+    public IReadOnlyList<CustomFieldDisplay> CustomValues { get; private set; } = [];
 
     public IReadOnlyDictionary<long, string> Names { get; private set; } = new Dictionary<long, string>();
 
@@ -77,6 +79,7 @@ public sealed class DetailsModel(TaskService tasks, IPlatformContext platform, I
         }
 
         Task = task;
+        CustomValues = await customFields.DisplayAsync(TasksModule.Records.Task, task.CustomValues, HttpContext.RequestAborted);
         var ids = task.Comments.Select(c => c.CreateUserId).Append(task.AssigneeUserId).Append(task.CreateUserId).OfType<long>();
         Names = await users.NamesAsync(ids, HttpContext.RequestAborted);
         ViewData["OwnHead"] = true;

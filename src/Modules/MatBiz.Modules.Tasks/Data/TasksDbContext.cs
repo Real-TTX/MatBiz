@@ -56,6 +56,8 @@ public class TaskItem : TenantEntity
 
     public List<string> Tags { get; set; } = [];
 
+    public string? CustomValues { get; set; }
+
     public List<TaskComment> Comments { get; set; } = [];
 }
 
@@ -116,6 +118,7 @@ public class TasksDbContext(DbContextOptions<TasksDbContext> options, ModuleDbDe
     {
         b.Entity<TaskItem>(e =>
         {
+            e.Property(x => x.CustomValues).HasColumnType("jsonb");
             e.HasIndex(x => new { x.TenantId, x.Status, x.DueDate });
             e.HasIndex(x => new { x.TenantId, x.AssigneeUserId, x.Status });
             e.HasIndex(x => new { x.TenantId, x.ReferenceType, x.ReferenceId });
