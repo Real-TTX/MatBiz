@@ -38,8 +38,8 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   unverändert, legt dahinter eine Person an)
 - **Firmengruppen**: Mutterfirma per Suche, Tochterfirmen auf der Kundenseite; nie die Firma selbst oder eine ihrer Töchter
 - **Mehrere Adressen** je Kunde (Rechnung, Lieferung, sonstige; Zusatzzeile; ein Standard je Art) neben der Hauptanschrift; sie reisen mit den
-  Kunden-Ereignissen: **Angebote und Aufträge** übernehmen die Standard-Rechnungsadresse (sonst die Hauptanschrift) und die **Lieferanschrift**, die
-  Druckansicht zeigt sie
+  Kunden-Ereignissen: **Angebote, Aufträge und Rechnungen** übernehmen die Standard-Rechnungsadresse (sonst die Hauptanschrift), Angebote und
+  Aufträge auch die **Lieferanschrift**; die Druckansichten zeigen sie
 - **Branche** und **Kundengruppe** als feste Felder aus Wertelisten (die Kundengruppe steuert Gruppenpreise); Wertelisten Herkunft und Anrede;
   eigene Felder für Kunden und Personen
 - REST-API: `/persons` (Liste, anlegen, ändern, Firmen zuordnen/lösen), `/customers/{id}/addresses`, `parentId` am Kunden; Ereignisse `crm.person.*`

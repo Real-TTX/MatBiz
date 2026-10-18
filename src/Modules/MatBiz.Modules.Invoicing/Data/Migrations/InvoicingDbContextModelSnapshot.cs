@@ -31,6 +31,9 @@ namespace MatBiz.Modules.Invoicing.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Addresses")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("City")
                         .HasColumnType("text");
 
@@ -99,6 +102,9 @@ namespace MatBiz.Modules.Invoicing.Data.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AddressAddition")
+                        .HasColumnType("text");
 
                     b.Property<long?>("CancelsId")
                         .HasColumnType("bigint");

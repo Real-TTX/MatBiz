@@ -404,7 +404,7 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
         {
             Kind = InvoiceKind.CreditNote,
             Status = InvoiceStatus.Draft,
-            CustomerId = invoice.CustomerId, CustomerNumber = invoice.CustomerNumber, CustomerName = invoice.CustomerName, Street = invoice.Street,
+            CustomerId = invoice.CustomerId, CustomerNumber = invoice.CustomerNumber, CustomerName = invoice.CustomerName, AddressAddition = invoice.AddressAddition, Street = invoice.Street,
             PostalCode = invoice.PostalCode, City = invoice.City, Country = invoice.Country, CustomerVatId = invoice.CustomerVatId,
             InvoiceDate = Today, ServiceDate = invoice.ServiceDate, OrderId = invoice.OrderId, OrderNumber = invoice.OrderNumber, CustomerReference = invoice.CustomerReference,
             CancelsId = invoice.Id, CancelsNumber = invoice.Number, Currency = invoice.Currency,
@@ -449,21 +449,31 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
         => new(i.Id, i.Kind.ToString(), i.Number ?? "", i.Status.ToString(), i.CustomerId, i.CustomerNumber, i.CustomerName, i.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             i.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), i.NetTotal, i.VatTotal, i.GrossTotal, i.PaidAmount, i.Currency, i.OrderId, i.CancelsId, VatGroups(i.Lines));
 
-    private Invoice NewDraft(CustomerRef c) => new()
+    private sealed record AddressRef(string Kind, string? Name, string? Street, string? PostalCode, string City, string? Country, bool IsDefault);
+
+    /// <summary>A new draft for a customer: to the default billing address when the customer has one, else to the main address.</summary>
+    private Invoice NewDraft(CustomerRef c)
     {
-        Kind = InvoiceKind.Invoice,
-        Status = InvoiceStatus.Draft,
-        CustomerId = c.CustomerId,
-        CustomerNumber = c.Number,
-        CustomerName = c.Name,
-        Street = c.Street,
-        PostalCode = c.PostalCode,
-        City = c.City,
-        Country = c.Country,
-        CustomerVatId = c.VatId,
-        InvoiceDate = Today,
-        Currency = Currency,
-    };
+        var addresses = string.IsNullOrEmpty(c.Addresses) ? []
+            : System.Text.Json.JsonSerializer.Deserialize<List<AddressRef>>(c.Addresses, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) ?? [];
+        var billing = addresses.FirstOrDefault(a => a.Kind == "Billing" && a.IsDefault);
+        return new()
+        {
+            Kind = InvoiceKind.Invoice,
+            Status = InvoiceStatus.Draft,
+            CustomerId = c.CustomerId,
+            CustomerNumber = c.Number,
+            CustomerName = c.Name,
+            AddressAddition = billing?.Name,
+            Street = billing is null ? c.Street : billing.Street,
+            PostalCode = billing is null ? c.PostalCode : billing.PostalCode,
+            City = billing is null ? c.City : billing.City,
+            Country = billing is null ? c.Country : billing.Country,
+            CustomerVatId = c.VatId,
+            InvoiceDate = Today,
+            Currency = Currency,
+        };
+    }
 
     private void Fix(Invoice i, string number)
     {

@@ -40,6 +40,8 @@ public sealed class InvoicingCatalog(InvoicingDbContext db) : IEventHandler
             row.City = Text(data, "city");
             row.Country = Text(data, "country");
             row.VatId = Text(data, "vatId");
+            row.Addresses = data.TryGetProperty("addresses", out var addresses) && addresses.ValueKind == JsonValueKind.Array && addresses.GetArrayLength() > 0
+                ? addresses.GetRawText() : null;
             row.IsDeleted = deleted;
             row.EventDate = envelope.OccurredUtc;
         }

@@ -25,12 +25,14 @@ public sealed record PaymentDto(long Id, DateOnly PaymentDate, decimal Amount, s
 public sealed record InvoiceDto(long Id, InvoiceKind Kind, string? Number, InvoiceStatus Status, long CustomerId, string CustomerNumber, string CustomerName,
     DateOnly InvoiceDate, DateOnly? ServiceDate, DateOnly? DueDate, long? OrderId, string? OrderNumber, long? CancelsId, string Currency,
     decimal NetTotal, decimal VatTotal, decimal GrossTotal, decimal PaidAmount, decimal OpenAmount, bool IsOverdue,
-    IReadOnlyList<InvoiceLineDto>? Lines, IReadOnlyList<PaymentDto>? Payments)
+    IReadOnlyList<InvoiceLineDto>? Lines, IReadOnlyList<PaymentDto>? Payments, string? AddressAddition = null, string? Street = null, string? PostalCode = null,
+    string? City = null, string? Country = null)
 {
     public static InvoiceDto Of(Invoice i, DateOnly today, bool details = true) => new(i.Id, i.Kind, i.Number, i.Status, i.CustomerId, i.CustomerNumber, i.CustomerName,
         i.InvoiceDate, i.ServiceDate, i.DueDate, i.OrderId, i.OrderNumber, i.CancelsId, i.Currency, i.NetTotal, i.VatTotal, i.GrossTotal, i.PaidAmount,
         InvoicingService.Open(i), InvoicingService.IsOverdue(i, today),
-        details ? [.. i.Lines.OrderBy(l => l.Position).Select(InvoiceLineDto.Of)] : null, details ? [.. i.Payments.OrderBy(p => p.PaymentDate).Select(PaymentDto.Of)] : null);
+        details ? [.. i.Lines.OrderBy(l => l.Position).Select(InvoiceLineDto.Of)] : null, details ? [.. i.Payments.OrderBy(p => p.PaymentDate).Select(PaymentDto.Of)] : null,
+        i.AddressAddition, i.Street, i.PostalCode, i.City, i.Country);
 }
 
 public sealed record InvoicePage(IReadOnlyList<InvoiceDto> Items, int Page, int PageSize, int Total);

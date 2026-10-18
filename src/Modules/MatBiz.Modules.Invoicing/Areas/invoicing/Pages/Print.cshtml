@@ -26,6 +26,7 @@
                 @if (company is not null || address is not null) { <div class="sender">@company@(address is null ? "" : " · " + address)</div> }
                 <div class="address">
                     <strong>@i.CustomerName</strong><br />
+                    @if (i.AddressAddition is not null) { @i.AddressAddition<br /> }
                     @if (i.Street is not null) { @i.Street<br /> }
                     @i.PostalCode @i.City<br />
                     @if (i.Country is not null && i.Country != "DE") { @i.Country }

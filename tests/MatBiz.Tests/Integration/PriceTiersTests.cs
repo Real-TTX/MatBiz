@@ -70,5 +70,11 @@ public sealed class PriceTiersTests(AppFixture app)
         Assert.Equal("Hamburg", order.GetProperty("city").GetString());
         Assert.Equal("Buchhaltung", order.GetProperty("addressAddition").GetString());
         Assert.Equal("Bremen", order.GetProperty("shippingCity").GetString());
+
+        // An invoice goes to the default billing address too.
+        var invoicing = app.ApiClient(await app.CreateKeyAsync(tenant, MatBiz.Modules.Invoicing.InvoicingModule.Permissions.Read, MatBiz.Modules.Invoicing.InvoicingModule.Permissions.Write));
+        var draft = await (await invoicing.PostAsJsonAsync("/api/v1/invoicing/invoices", new { customerId = dealer })).Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal("Hamburg", draft.GetProperty("city").GetString());
+        Assert.Equal("Buchhaltung", draft.GetProperty("addressAddition").GetString());
     }
 }

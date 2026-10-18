@@ -39,6 +39,9 @@ public class Invoice : TenantEntity
 
     public string CustomerName { get; set; } = "";
 
+    /// <summary>An extra line of the billing address (a department, "c/o …").</summary>
+    public string? AddressAddition { get; set; }
+
     public string? Street { get; set; }
 
     public string? PostalCode { get; set; }
@@ -156,6 +159,9 @@ public class CustomerRef : AuditedEntity, ITenantOwned, INotAudited
     public string? City { get; set; }
 
     public string? Country { get; set; }
+
+    /// <summary>The further addresses of the customer (JSON as the customer events carry them).</summary>
+    public string? Addresses { get; set; }
 
     public string? VatId { get; set; }
 
@@ -278,6 +284,7 @@ public class InvoicingDbContext(DbContextOptions<InvoicingDbContext> options, Mo
             e.HasOne(x => x.Invoice).WithMany(x => x.Payments).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<CustomerRef>().HasIndex(x => new { x.TenantId, x.CustomerId }).IsUnique();
+        b.Entity<CustomerRef>().Property(x => x.Addresses).HasColumnType("jsonb");
         b.Entity<OrderRef>(e =>
         {
             e.HasIndex(x => new { x.TenantId, x.OrderId }).IsUnique();
