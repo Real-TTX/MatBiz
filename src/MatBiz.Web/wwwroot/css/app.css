@@ -65,8 +65,3 @@
 .mb-lead { font-size: 1.05rem; margin: 0 0 .75rem; }
 .mb-thumb { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--mat-radius, 8px); border: 1px solid var(--mat-border, #ddd); background: #fff; }
 .mb-thumb--lg { width: 10rem; height: 10rem; object-fit: contain; }
-
-/* The app shell scrolls inside (the content, the menu list) - the document itself never does. Without this a wheel over a part that does not scroll
-   (the foot of the menu with the account) is handed on to the document, and any pixel of overflow lets the whole app slide out of the window. */
-html:has(> body > .mat-app), html:has(> body > .mat-app) > body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-.mat-nav, .mat-nav__foot { overscroll-behavior: contain; }
