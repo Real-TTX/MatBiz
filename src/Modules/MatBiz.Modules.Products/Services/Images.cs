@@ -163,3 +163,12 @@ public static partial class ProductText
 
     private static string Inline(string text) => Italic().Replace(Bold().Replace(WebUtility.HtmlEncode(text), "<strong>$1</strong>"), "<em>$1</em>");
 }
+
+/// <summary>The pictures of articles for other modules (<see cref="MatBiz.Sdk.Contracts.IProductImages"/>): only those of the active tenant.</summary>
+public sealed class ProductImageSource(ProductService products) : MatBiz.Sdk.Contracts.IProductImages
+{
+    public async Task<MatBiz.Sdk.Contracts.ProductImageFile?> OpenAsync(long imageId, CancellationToken ct = default)
+        => await products.FindImageAsync(imageId, ct) is { } image && products.OpenImage(image.StorageKey) is { } stream
+            ? new MatBiz.Sdk.Contracts.ProductImageFile(stream, image.ContentType, image.FileName)
+            : null;
+}

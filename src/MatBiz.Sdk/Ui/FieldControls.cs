@@ -291,10 +291,21 @@ public sealed class PickerTagHelper : FieldTagHelper
 
     public string? Placeholder { get; set; }
 
+    /// <summary>
+    /// Options from the server (MatUi FORM-25): <c>GET source?q=…&amp;page=…</c> answers <c>{ "items": [{ "value", "name", "description" }], "more": bool }</c>.
+    /// <see cref="Items"/> then hold only the chosen value(s), so that the closed field names them.
+    /// </summary>
+    public string? Source { get; set; }
+
     protected override string Control(string id, TagHelperAttributeList attributes)
     {
         var sb = new StringBuilder();
         sb.Append("<div class=\"mat-picker\" data-picker=\"select\"").Append(Multiple ? " data-multiple" : "").Append(Search ? " data-search" : "").Append(IsRequired ? "" : " data-clearable");
+        if (Source is not null)
+        {
+            sb.Append(" data-source-url=\"").Append(WebUtility.HtmlEncode(Source)).Append('"');
+        }
+
         if (Placeholder is not null)
         {
             sb.Append(" data-placeholder=\"").Append(WebUtility.HtmlEncode(Placeholder)).Append('"');

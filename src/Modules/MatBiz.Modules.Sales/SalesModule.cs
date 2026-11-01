@@ -63,6 +63,7 @@ public sealed class SalesModule : MatBizModule
         public const string Terms = "terms";
         public const string CompanyName = "companyName";
         public const string CompanyAddress = "companyAddress";
+        public const string ChannelCustomer = "channelCustomer";
     }
 
     /// <summary>The events of other modules this module keeps its read models from.</summary>
@@ -112,6 +113,12 @@ public sealed class SalesModule : MatBizModule
                 Max = 200, Group = "Belege", Hint = "z. B. Hafenstraße 1 · 24103 Kiel",
             })
 
+            .Setting(new SettingDefinition(Settings.ChannelCustomer, "Kunde für Bestellungen aus Kanälen", SettingType.Text)
+            {
+                Max = 40, Group = "Vertriebskanäle",
+                Hint = "Die Kundennummer (z. B. K-00001 „Online-Kunden“), auf die Bestellungen aus Shopify, eBay und Kleinanzeigen als Auftrag gebucht werden; der Käufer steht in der Lieferadresse.",
+            })
+
             .Menu("Vertrieb & Kunden", 10,
                 new MenuEntry("Angebote", "/sales?art=Quote", "file-text", Permissions.Read),
                 new MenuEntry("Aufträge", "/sales?art=Order", "receipt", Permissions.Read))
@@ -127,6 +134,9 @@ public sealed class SalesModule : MatBizModule
         {
             module.On<SalesCatalog>(type);
         }
+
+        // Orders from the sales channels become confirmed orders (when the module "channels" is on).
+        module.On<SalesChannelOrders>("channels.order.received");
     }
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)

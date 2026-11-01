@@ -1,0 +1,34 @@
+@page
+@model MatBiz.Modules.Channels.Pages.OrdersModel
+
+@if (Model.Syncs.Count > 0)
+{
+    <div class="mat-stats" id="order-sync">
+        @foreach (var s in Model.Syncs)
+        {
+            <div class="mat-stat@(s.LastError is null ? "" : " mat-stat--danger")" title="@s.LastError">
+                <span class="mat-stat__label">@ChannelLabels.Of(s.Channel)</span>
+                <span class="mat-stat__value">@(s.OrdersFetchedDate is { } d ? Fmt.Moment(d) : "–")</span>
+                <span class="mat-stat__delta">@(s.LastError is null ? "zuletzt abgeholt" : "Fehler beim Abholen")</span>
+            </div>
+        }
+    </div>
+}
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.IsFirst)
+    {
+        <div class="mat-empty" id="orders-first">
+            <span class="mat-empty__icon">@Ui.Icon("receipt")</span>
+            <div class="mat-empty__title">Noch keine Bestellungen</div>
+            <p>Bestellungen aus Shopify und eBay holt MatBiz alle zehn Minuten ab; ein Verkauf über Kleinanzeigen, Audio-Markt oder das HiFi-Forum
+                entsteht, wenn du ein Angebot als verkauft meldest. Der Vertrieb legt aus jeder Bestellung einen Auftrag an.</p>
+        </div>
+    }
+    else
+    {
+        <partial name="_Table" model="Model.Table" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+</div>

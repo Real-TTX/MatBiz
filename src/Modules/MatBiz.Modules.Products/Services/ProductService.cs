@@ -81,7 +81,7 @@ public sealed record CategoryInput(string Name, string? Description, int SortOrd
 public sealed record ProductEventPayload(long Id, string Number, string Name, string Kind, string Status, string Unit, decimal? SalesPrice, decimal VatRate, string? Category,
     string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null, long? ParentId = null,
     IReadOnlyList<PriceTierPayload>? Prices = null, string? Condition = null, string? SerialNumber = null, bool IsUnique = false, bool MarginScheme = false,
-    string? Gtin = null);
+    string? Gtin = null, string? Description = null, IReadOnlyList<long>? Images = null, string? ConditionNote = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -280,7 +280,7 @@ private IReadOnlyList<string>? _units;
         db.Product.Add(product);
         await db.SaveChangesAsync(ct);
         await db.Entry(product).Reference(p => p.Category).LoadAsync(ct);
-        db.Publish(ProductsModule.Events.ProductCreated, 1, Payload(product));
+        db.Publish(ProductsModule.Events.ProductCreated, 1, Payload(product, true));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return ChangeResult<Product>.Ok(product);
@@ -289,7 +289,7 @@ private IReadOnlyList<string>? _units;
     public async Task<ChangeResult<Product>> UpdateAsync(long id, ProductInput input, CancellationToken ct = default)
     {
         // The prices go with every event of the article (other modules keep them): they are loaded with it.
-        var product = await db.Product.Include(p => p.Prices).FirstOrDefaultAsync(p => p.Id == id, ct);
+        var product = await db.Product.Include(p => p.Prices).Include(p => p.Images).FirstOrDefaultAsync(p => p.Id == id, ct);
         if (product is null)
         {
             return ChangeResult<Product>.Fail(string.Empty, "Den Artikel gibt es nicht (mehr).");
@@ -310,7 +310,7 @@ private IReadOnlyList<string>? _units;
         product.CustomValues = custom.Json;
         Apply(product, input);
         await db.Entry(product).Reference(p => p.Category).LoadAsync(ct);
-        db.Publish(ProductsModule.Events.ProductUpdated, 1, Payload(product));
+        db.Publish(ProductsModule.Events.ProductUpdated, 1, Payload(product, true));
         await db.SaveChangesAsync(ct);
         return ChangeResult<Product>.Ok(product);
     }
@@ -473,10 +473,12 @@ private IReadOnlyList<string>? _units;
         }
     }
 
-    public static ProductEventPayload Payload(Product p)
+    /// <summary>The payload of an article event; <paramref name="withImages"/> when its pictures are loaded (else <c>Images</c> is null: unchanged).</summary>
+    public static ProductEventPayload Payload(Product p, bool withImages = false)
         => new(p.Id, p.Number, p.Name, p.Kind.ToString(), p.Status.ToString(), p.Unit, p.SalesPrice, p.VatRate, p.Category?.Name, p.ShortDescription, p.Manufacturer,
             p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues), p.ParentId, [.. p.Prices.Select(PricingService.Payload)], p.Condition, p.SerialNumber,
-            p.IsUnique, p.MarginScheme, p.Gtin);
+            p.IsUnique, p.MarginScheme, p.Gtin, p.Description,
+            withImages ? [.. p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.Id)] : null, p.ConditionNote);
 
     private void Apply(Product product, ProductInput input)
     {
@@ -552,6 +554,7 @@ private IReadOnlyList<string>? _units;
         try
         {
             await db.SaveChangesAsync(ct);
+            await PublishPicturesAsync(productId, ct);
         }
         catch
         {
@@ -572,6 +575,7 @@ private IReadOnlyList<string>? _units;
 
         all.ForEach(i => i.IsMain = i.Id == imageId);
         await db.SaveChangesAsync(ct);
+        await PublishPicturesAsync(productId, ct);
         return true;
     }
 
@@ -591,6 +595,7 @@ private IReadOnlyList<string>? _units;
         }
 
         await db.SaveChangesAsync(ct);
+        await PublishPicturesAsync(productId, ct);
         return true;
     }
 
@@ -622,6 +627,17 @@ private IReadOnlyList<string>? _units;
 
         await db.SaveChangesAsync(ct);
         return null;
+    }
+
+    /// <summary>An update event after the pictures of an article changed: the sales channels show them.</summary>
+    private async Task PublishPicturesAsync(long productId, CancellationToken ct)
+    {
+        var product = await db.Product.Include(p => p.Category).Include(p => p.Prices).Include(p => p.Images).AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId, ct);
+        if (product is not null)
+        {
+            db.Publish(ProductsModule.Events.ProductUpdated, 1, Payload(product, true));
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

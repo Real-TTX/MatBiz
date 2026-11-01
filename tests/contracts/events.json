@@ -1,5 +1,242 @@
 [
   {
+    "type": "channels.listing.ended",
+    "version": 1,
+    "moduleId": "channels",
+    "description": "Ein Angebot auf einem Kanal ist beendet.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "externalId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalUrl",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "channels.listing.published",
+    "version": 1,
+    "moduleId": "channels",
+    "description": "Ein Artikel ist auf einem Kanal online.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "externalId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalUrl",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "channels.listing.sold",
+    "version": 1,
+    "moduleId": "channels",
+    "description": "Ein Artikel wurde \u00FCber einen Kanal verkauft.",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "productNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "externalId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalUrl",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "channels.order.received",
+    "version": 1,
+    "moduleId": "channels",
+    "description": "Eine Bestellung kam \u00FCber einen Kanal herein (der Vertrieb legt daraus einen Auftrag an).",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "externalId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "buyerName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "buyerEmail",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "street",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "postalCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "city",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "country",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "total",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "shipping",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "items",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "crm.customer.created",
     "version": 1,
     "moduleId": "crm",
@@ -1141,6 +1378,21 @@
         "name": "gtin",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "images",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "conditionNote",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1249,6 +1501,21 @@
         "name": "gtin",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "images",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "conditionNote",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1355,6 +1622,21 @@
       },
       {
         "name": "gtin",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "images",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "conditionNote",
         "type": "string",
         "nullable": true
       }
