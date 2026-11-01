@@ -172,3 +172,47 @@ public sealed class ProductImageSource(ProductService products) : MatBiz.Sdk.Con
             ? new MatBiz.Sdk.Contracts.ProductImageFile(stream, image.ContentType, image.FileName)
             : null;
 }
+
+/// <summary>Articles created for other modules (<see cref="MatBiz.Sdk.Contracts.IProductCatalog"/>): with all the rules of <see cref="ProductService"/>.</summary>
+public sealed class ProductCatalogSource(ProductService products) : MatBiz.Sdk.Contracts.IProductCatalog
+{
+    public async Task<MatBiz.Sdk.Contracts.ProductDraftResult> CreateAsync(MatBiz.Sdk.Contracts.ProductDraft draft, CancellationToken ct = default)
+    {
+        var vat = products.DefaultVatRate;
+        var net = draft.GrossPrice is not { } gross ? (decimal?)null
+            : draft.MarginScheme ? gross : Math.Round(gross / (1 + vat / 100m), 4, MidpointRounding.AwayFromZero);
+        var name = draft.Name.Trim();
+        var result = await products.CreateAsync(new ProductInput
+        {
+            Name = name.Length > 200 ? name[..200] : name,
+            Description = draft.Description,
+            SalesPrice = net,
+            VatRate = vat,
+            Gtin = draft.Gtin is { } gtin && Gtin.IsValid(gtin) ? gtin : null,
+            Manufacturer = draft.Manufacturer,
+            ManufacturerNumber = draft.ManufacturerNumber,
+            Condition = draft.Condition,
+            IsUnique = draft.IsUnique,
+            MarginScheme = draft.MarginScheme,
+        }, ct);
+        if (!result.Succeeded)
+        {
+            foreach (var (content, _) in draft.Images)
+            {
+                await content.DisposeAsync();
+            }
+
+            return new MatBiz.Sdk.Contracts.ProductDraftResult(null, null, result.Errors);
+        }
+
+        foreach (var (content, fileName) in draft.Images)
+        {
+            await using (content)
+            {
+                await products.AddImageAsync(result.Value!.Id, content, fileName, draft.Name, ct);
+            }
+        }
+
+        return new MatBiz.Sdk.Contracts.ProductDraftResult(result.Value!.Id, result.Value.Number, new Dictionary<string, string>());
+    }
+}

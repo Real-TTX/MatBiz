@@ -131,6 +131,7 @@ public sealed class ProductsModule : MatBizModule
         services.AddScoped<IImportTarget, ProductImport>();
         services.AddScoped<IExportSource, ProductExport>();
         services.AddScoped<IProductImages, ProductImageSource>();
+        services.AddScoped<IProductCatalog, ProductCatalogSource>();
     }
 
     public override void MapApi(IEndpointRouteBuilder api) => ProductsApi.Map(api);

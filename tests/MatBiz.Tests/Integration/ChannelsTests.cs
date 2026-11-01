@@ -137,6 +137,30 @@ public sealed class ChannelsTests(AppFixture app)
         Assert.Equal("Ended", (await client.GetFromJsonAsync<JsonElement>($"/api/v1/channels/listings/{am.GetProperty("id").GetInt64()}", Json)).GetProperty("status").GetString());
     }
 
+    [DatabaseFact]
+    public async Task Another_module_creates_articles_through_the_catalog_with_the_rules_of_products()
+    {
+        var tenant = await app.CreateTenantAsync("Kanäle C");
+        var (id, number) = await app.AsAdminInAsync(tenant, async sp =>
+        {
+            var catalog = sp.GetRequiredService<MatBiz.Sdk.Contracts.IProductCatalog>();
+            var refused = await catalog.CreateAsync(new MatBiz.Sdk.Contracts.ProductDraft("  ", null, 10m, null, null, null));
+            Assert.Null(refused.Id);
+            Assert.True(refused.Errors.ContainsKey("Name"));
+            var made = await catalog.CreateAsync(new MatBiz.Sdk.Contracts.ProductDraft("Revox B77", "## Bandmaschine\n\nZweispur.", 1190m, "123", "Revox", null));
+            return (made.Id!.Value, made.Number);
+        });
+
+        var client = app.ApiClient(await app.CreateKeyAsync(tenant, ProductsModule.Permissions.Read));
+        var product = await client.GetFromJsonAsync<JsonElement>($"/api/v1/products/products/{id}", Json);
+        Assert.Equal(number, product.GetProperty("number").GetString());
+        Assert.Equal(1000m, product.GetProperty("salesPrice").GetDecimal());
+        Assert.Equal("Revox", product.GetProperty("manufacturer").GetString());
+
+        // An invalid EAN from the shop is left out instead of refusing the article.
+        Assert.Equal(JsonValueKind.Null, product.GetProperty("gtin").ValueKind);
+    }
+
     [Fact]
     public void Article_texts_become_safe_html()
     {

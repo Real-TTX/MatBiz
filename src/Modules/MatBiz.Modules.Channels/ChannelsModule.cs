@@ -157,7 +157,8 @@ public sealed class ChannelsModule : MatBizModule
 
             .Menu("Vertriebskanäle", 15,
                 new MenuEntry("Angebote", "/channels", "share", Permissions.Read),
-                new MenuEntry("Bestellungen", "/channels/Orders", "receipt", Permissions.Read))
+                new MenuEntry("Bestellungen", "/channels/Orders", "receipt", Permissions.Read),
+                new MenuEntry("Aus Shopify übernehmen", "/channels/Shopify", "download", Permissions.Write))
 
             .RecordPage("channels.listing", "Angebot auf einem Kanal", "share", "/channels/Product?listing={id}")
             .Database<ChannelsDbContext>(ChannelsDbContext.SchemaName)
@@ -176,7 +177,9 @@ public sealed class ChannelsModule : MatBizModule
         services.AddHttpClient(ShopifyAdapter.ClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddHttpClient(EbayAdapter.ClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<EbayTokens>();
-        services.AddScoped<IChannelAdapter, ShopifyAdapter>();
+        services.AddScoped<ShopifyAdapter>();
+        services.AddScoped<IChannelAdapter>(sp => sp.GetRequiredService<ShopifyAdapter>());
+        services.AddScoped<ShopifyImport>();
         services.AddScoped<IChannelAdapter, EbayAdapter>();
         services.AddHostedService<ChannelWorker>();
     }

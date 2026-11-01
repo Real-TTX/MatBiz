@@ -306,12 +306,19 @@ public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEn
         using var client = http.CreateClient(ClientName);
         using var request = new HttpRequestMessage(method, ApiBase + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Add("Content-Language", "de-DE");
         request.Headers.Add("Accept-Language", "de-DE");
         request.Headers.Add("X-EBAY-C-MARKETPLACE-ID", Marketplace);
-        if (body is not null)
+
+        // The Inventory API wants the language of the content on every write, also on a call without a body (publish, withdraw).
+        if (method != HttpMethod.Get)
         {
-            request.Content = JsonContent.Create(body);
+            request.Content = body is null ? new StringContent("") : JsonContent.Create(body);
+            if (body is null)
+            {
+                request.Content.Headers.ContentType = null;
+            }
+
+            request.Content.Headers.ContentLanguage.Add("de-DE");
         }
 
         using var response = await client.SendAsync(request, ct);
