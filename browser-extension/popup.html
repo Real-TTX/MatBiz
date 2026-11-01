@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>MatBiz</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body class="popup">
+  <header class="bar">
+    <h1>MatBiz</h1>
+    <label for="channel">Kanal</label>
+    <select id="channel"></select>
+  </header>
+
+  <main>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+    <section id="setup" hidden>
+      <p>MatBiz ist noch nicht eingerichtet. Bitte Adresse und API-Schlüssel eintragen.</p>
+      <button id="openSetup" type="button" class="primary">Einstellungen öffnen</button>
+    </section>
+
+    <section id="work" hidden>
+      <div id="tasks" aria-busy="false"></div>
+
+      <details id="soldBox">
+        <summary>Verkauft melden</summary>
+        <label class="field">
+          <span>Artikel suchen (aktive Anzeigen)</span>
+          <input id="soldSearch" type="search" placeholder="Name, Nummer oder Titel" autocomplete="off">
+        </label>
+        <div id="soldList"></div>
+      </details>
+
+      <details id="offerBox">
+        <summary>Artikel anbieten</summary>
+        <label class="field">
+          <span>Artikel suchen</span>
+          <input id="offerSearch" type="search" placeholder="mindestens 2 Zeichen" autocomplete="off">
+        </label>
+        <div id="offerList"></div>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <button id="reload" type="button">Neu laden</button>
+    <button id="openOptions" type="button">Einstellungen</button>
+  </footer>
+
+  <script src="shared/format.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
