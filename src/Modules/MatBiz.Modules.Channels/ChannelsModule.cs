@@ -180,6 +180,7 @@ public sealed class ChannelsModule : MatBizModule
         services.AddScoped<ShopifyAdapter>();
         services.AddScoped<IChannelAdapter>(sp => sp.GetRequiredService<ShopifyAdapter>());
         services.AddScoped<ShopifyImport>();
+        services.AddScoped<MatCmsExport>();
         services.AddScoped<IChannelAdapter, EbayAdapter>();
         services.AddHostedService<ChannelWorker>();
     }

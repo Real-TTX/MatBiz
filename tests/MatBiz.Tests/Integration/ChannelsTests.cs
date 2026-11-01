@@ -159,6 +159,13 @@ public sealed class ChannelsTests(AppFixture app)
 
         // An invalid EAN from the shop is left out instead of refusing the article.
         Assert.Equal(JsonValueKind.Null, product.GetProperty("gtin").ValueKind);
+
+        // The file for the MatCMS shop: the article number as the address, the final price in German notation.
+        await app.Services.GetRequiredService<EventDispatcher>().DispatchOnceAsync(CancellationToken.None);
+        var file = await app.AsAdminInAsync(tenant, sp => sp.GetRequiredService<MatCmsExport>().BuildAsync(CancellationToken.None));
+        var text = System.Text.Encoding.UTF8.GetString(file.Content).TrimStart('﻿');
+        Assert.StartsWith("slug;title;summary;description;price;tax;sku;stock;active;category\r\n", text, StringComparison.Ordinal);
+        Assert.Contains($"{number!.ToLowerInvariant()};Revox B77;;<h3>Bandmaschine</h3><p>Zweispur.</p>;1190,00;19;{number};;ja;", text, StringComparison.Ordinal);
     }
 
     [Fact]

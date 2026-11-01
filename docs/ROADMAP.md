@@ -90,15 +90,21 @@ Topas-Hifi pflegt Artikel heute doppelt (Shopify und WISO Mein Büro) und stellt
 Bestand werden **nur in MatBiz** gepflegt, die Kanäle bekommen sie von dort, ein Verkauf auf einem Kanal nimmt das Stück überall heraus.
 Buchhaltung, Projekte, Personal, Service und Produktion sind dafür geparkt (`parked/`).
 
+**Stand 2026-11-01:** Modul `channels` (Angebote je Artikel und Kanal, Seiten *Angebote*, *Bestellungen*, *Aus Shopify übernehmen*), Shopify- und
+eBay-Adapter als Hintergrundabgleich alle 2 Minuten (Bestellungen alle 10), Bestellungen aus Kanälen werden im Vertrieb zu bestätigten Aufträgen
+(Einstellung „Kunde für Bestellungen aus Kanälen“), DATEV-Export unter *Finanzen › DATEV-Export*, Browser-Erweiterung in `browser-extension/`.
+**Vor dem Echtbetrieb:** Shopify mit einem Entwicklungs-Shop und eBay in der Sandbox einmal durchspielen, die Erweiterung auf Kleinanzeigen,
+Audio-Markt und im HiFi-Forum ausprobieren (Selektoren), DATEV-Datei vom Steuerberater probeweise einlesen lassen.
+
 | # | Thema | Status | Inhalt |
 |---|---|---|---|
-| H1 | Artikel für den Handel | ⬜ | Zustand (neu, gebraucht, B-Ware, Vorführgerät) als Werteliste, **Einzelstück** mit Seriennummer (Menge 1), Zustandsbeschreibung, Ankaufpreis, **Differenzbesteuerung (§ 25a UStG)** in Beleg und Rechnung, Fotos in Kanal-Reihenfolge |
-| H2 | Vertriebskanäle (Kern) | ⬜ | Neues Modul `channels`: Kanäle je Mandant, **Angebot je Artikel × Kanal** (Status, externe Id/URL, Preis je Kanal, Titel/Text-Vorlagen), Bestandsabgleich: Verkauf/Reservierung → Angebote auf den anderen Kanälen beenden; Kanal-Adapter als Schnittstelle im SDK |
-| H3 | Shopify (Übergang) | ⬜ | Admin-GraphQL: einmaliger **Import** der vorhandenen Produkte nach MatBiz, danach MatBiz führend (Produkt, Bilder, Preis, Bestand nach Shopify), **Bestellungen** aus Shopify als Aufträge (Webhook); Adapter aus `../Matbiz-old` übernehmen |
-| H4 | eBay | ⬜ | Offizielle Sell-APIs (Inventory, Offer, Fulfillment, OAuth): Angebot einstellen/ändern/beenden, Bestand, verkaufte Artikel als Aufträge abholen |
-| H5 | Browser-Erweiterung „MatBiz“ (Chrome) | ⬜ | Für Kanäle ohne API (**Kleinanzeigen, Audio-Markt**, HiFi-Forum): Manifest V3, API-Schlüssel des Mandanten, Artikel suchen, das Formular der Seite **ausfüllen** (Titel, Text, Preis, Kategorie, Bilder), der Mensch schickt ab; Anzeigen-Id/URL zurück an MatBiz, „verkauft/beendet“ melden. Kein Bot, kein Captcha-Problem |
-| H6 | Ablösung WISO Mein Büro | ⬜ | Angebote/Rechnungen aus MatBiz (vorhanden), Übergabe an den Steuerberater (DATEV-Export) statt eigener Buchhaltung; Import der Kunden/Artikel aus WISO per CSV |
-| H7 | Shop über MatCMS | ⬜ | Später: Shop-Plugin von MatCMS als weiterer Kanal über dieselbe Schnittstelle; ersetzt Shopify |
+| H1 | Artikel für den Handel | ✅ | Zustand (neu, gebraucht, B-Ware, Vorführgerät) als Werteliste, **Einzelstück** mit Seriennummer (Menge 1), Zustandsbeschreibung, Ankaufpreis, **Differenzbesteuerung (§ 25a UStG)** in Beleg und Rechnung, Fotos in Kanal-Reihenfolge |
+| H2 | Vertriebskanäle (Kern) | ✅ | Neues Modul `channels`: Kanäle je Mandant, **Angebot je Artikel × Kanal** (Status, externe Id/URL, Preis je Kanal, Titel/Text-Vorlagen), Bestandsabgleich: Verkauf/Reservierung → Angebote auf den anderen Kanälen beenden; Kanal-Adapter als Schnittstelle im SDK |
+| H3 | Shopify (Übergang) | 🟡 gebaut, nicht gegen einen echten Shop geprüft | Admin-GraphQL: einmaliger **Import** der vorhandenen Produkte nach MatBiz, danach MatBiz führend (Produkt, Bilder, Preis, Bestand nach Shopify), **Bestellungen** aus Shopify als Aufträge (Webhook); Adapter aus `../Matbiz-old` übernehmen |
+| H4 | eBay | 🟡 gebaut, nicht gegen echtes eBay (Sandbox) geprüft | Offizielle Sell-APIs (Inventory, Offer, Fulfillment, OAuth): Angebot einstellen/ändern/beenden, Bestand, verkaufte Artikel als Aufträge abholen |
+| H5 | Browser-Erweiterung „MatBiz“ (Chrome) | 🟡 gebaut (`browser-extension/`), auf den echten Seiten noch nicht ausprobiert | Für Kanäle ohne API (**Kleinanzeigen, Audio-Markt**, HiFi-Forum): Manifest V3, API-Schlüssel des Mandanten, Artikel suchen, das Formular der Seite **ausfüllen** (Titel, Text, Preis, Kategorie, Bilder), der Mensch schickt ab; Anzeigen-Id/URL zurück an MatBiz, „verkauft/beendet“ melden. Kein Bot, kein Captcha-Problem |
+| H6 | Ablösung WISO Mein Büro | ✅ DATEV-Konten mit dem Steuerberater abstimmen | Angebote/Rechnungen aus MatBiz (vorhanden), Übergabe an den Steuerberater (DATEV-Export) statt eigener Buchhaltung; Import der Kunden/Artikel aus WISO per CSV |
+| H7 | Shop über MatCMS | 🟡 Brücke: CSV für den Produktimport des Shops; Kanal mit API, sobald der Shop eine hat | Später: Shop-Plugin von MatCMS als weiterer Kanal über dieselbe Schnittstelle; ersetzt Shopify |
 
 ### Phase 5 – Erweiterungen & Ökosystem
 | # | Modul | Status | Hinweis |

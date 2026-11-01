@@ -23,7 +23,7 @@ public sealed class ListingRow
 /// the list a form offers an article on a channel.
 /// </summary>
 [RequirePermission(ChannelsModule.Permissions.Read)]
-public sealed class IndexModel(ChannelService channels, IPlatformContext platform, IEventReplay replay) : PageModelBase
+public sealed class IndexModel(ChannelService channels, IPlatformContext platform, IEventReplay replay, MatCmsExport matCms) : PageModelBase
 {
     public sealed class OfferModel
     {
@@ -87,6 +87,13 @@ public sealed class IndexModel(ChannelService channels, IPlatformContext platfor
             more = number * 20 < total,
             total,
         });
+    }
+
+    /// <summary>The articles as a file for the product import of the MatCMS shop.</summary>
+    public async Task<IActionResult> OnGetMatCmsAsync()
+    {
+        var result = await matCms.BuildAsync(HttpContext.RequestAborted);
+        return File(result.Content, "text/csv; charset=utf-8", $"matcms-shop-produkte-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
     /// <summary>Reads the articles in from their events (once after switching the module on; again at any time, nothing doubles).</summary>

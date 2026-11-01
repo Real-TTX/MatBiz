@@ -44,6 +44,11 @@ Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md]
 - **Angebote → Aufträge** mit Positionen aus dem Artikelstamm, Rabatt, MwSt. je Satz, **Druckansicht** als PDF
 - **Rechnungen** mit lückenloser Nummer beim Ausstellen, Zahlungseingängen, Storno per **Gutschrift**, Pflichtangaben im Druck
 
+**Vertriebskanäle**
+- Artikel einmal pflegen, auf **Shopify, eBay, Kleinanzeigen, Audio-Markt und im HiFi-Forum** anbieten; ein verkauftes Einzelstück endet überall
+- Shopify und eBay über ihre APIs im Hintergrund, die übrigen über die **Browser-Erweiterung „MatBiz“**; Bestellungen werden zu Aufträgen
+- Gebrauchtware: **Zustand, Seriennummer, Einzelstück, Differenzbesteuerung (§ 25a)** bis in Angebot, Rechnung und Druck; **DATEV-Export** für den Steuerberater
+
 **Einkauf & Lager**
 - **Artikel** mit Bildern, **Varianten** (Größe, Farbe …), **Staffel- und Kundengruppenpreisen** (vom Vertrieb automatisch angewandt), formatierter Beschreibung, Kategoriebaum, Hersteller, Maßen, Zolltarifnummer, Preisen netto/brutto, EAN-Prüfung; Einkaufspreise nur mit eigenem Recht
 - **Lieferanten** mit Einkaufskonditionen je Artikel; **Bestellungen** mit Wareneingang in Teilen
@@ -366,7 +371,9 @@ src/Modules/MatBiz.Modules.Purchasing Einkauf
 src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
 src/Modules/MatBiz.Modules.Invoicing Rechnungen
 src/Modules/MatBiz.Modules.Reporting Reporting & BI
+src/Modules/MatBiz.Modules.Channels  Vertriebskanäle (Shopify, eBay, Kleinanzeigen, Audio-Markt, HiFi-Forum)
 parked/                          geparkte Module (Buchhaltung, Projekte, Personal, Service, Produktion), nicht im Build
+browser-extension/               Browser-Erweiterung „MatBiz“ (Chrome) für die Kanäle ohne API
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)

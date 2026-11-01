@@ -106,6 +106,13 @@ Neustart an) → **Aktualisieren** (höhere Version hochladen, die alte bleibt f
 (Dateien weg, optional die Daten). In-Process-Code ist in .NET nicht sicher sandboxbar (keine CAS mehr) – das ist dokumentiert: nicht vertrauenswürdige
 Erweiterungen gehören als Integrations-Plugin installiert.
 
+### ADR-9b Verträge zwischen Modulen statt Ereignissen (Ausnahme, 2026-11)
+Module reden über Ereignisse. Zwei Fälle brauchen eine Antwort sofort und sind deshalb Verträge im SDK, die das besitzende Modul registriert:
+`IProductImages` (die Kanäle laden die Bytes der Artikelbilder zu Shopify/eBay hoch) und `IProductCatalog` (die Kanäle legen beim Übernehmen
+aus Shopify Artikel an – mit allen Regeln des Artikel-Moduls, das auch die Ereignisse schreibt). Beide antworten nur im aktiven Mandanten; ist das
+Artikel-Modul aus, fehlt der Dienst, und der Aufrufer fragt nach `IEnumerable<…>`. Der Rest der Kanäle läuft über Ereignisse (Artikel als
+Lesemodell, `sales.order.confirmed`, `channels.order.received`).
+
 ### ADR-10 Betrieb, Observability, Fehlerbehandlung
 Strukturierte Logs (JSON in Produktion) mit Korrelations-Id je Request, Health-Checks (`/api/health`: Datenbank, Speicher, Backup-Alter, Outbox-Rückstau,
 fehlgeschlagene Webhooks), optional OpenTelemetry (Traces/Metriken per OTLP, wenn `OTEL_EXPORTER_OTLP_ENDPOINT` gesetzt ist), eine Systemseite mit

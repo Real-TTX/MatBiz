@@ -113,6 +113,24 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - REST-API: `GET /api/v1/transfer/exports/{type}`, `POST /api/v1/transfer/imports/{type}?dryRun=true` (multipart)
 - Neue SDK-Verträge: `IImportTarget`, `IExportSource`, `IModuleStatus`, Helfer `ImportValue` (Zahlen in deutscher und internationaler Schreibweise)
 
+## Vertriebskanäle (Phase 4c)
+- Ein Artikel wird **nur in MatBiz** gepflegt und auf **Shopify, eBay, Kleinanzeigen, Audio-Markt und im HiFi-Forum** angeboten: ein Angebot je
+  Artikel und Kanal (Entwurf → wartet auf Einstellen → online → wartet auf Beenden → beendet/verkauft, Fehler mit Grund), eigener Titel, Preis
+  (sonst Endpreis des Artikels mit dem **Aufschlag des Kanals**) und Kategorie je Angebot
+- **Shopify** (Admin-GraphQL, `productSet`) und **eBay** (Sell-APIs: Inventory, Offer, Fulfillment; Bilder über die Media-API) stellt MatBiz im
+  Hintergrund ein, ändert und beendet (alle 2 Minuten) und holt die **Bestellungen** (alle 10 Minuten); Zugangsdaten als geheime Einstellungen
+- **Kleinanzeigen, Audio-Markt, HiFi-Forum** haben keine API: die **Browser-Erweiterung „MatBiz“** (`browser-extension/`) zeigt die Aufgaben je
+  Kanal, füllt die Formulare (Text, Preis, Bilder) und meldet online/geändert/gelöscht/verkauft zurück; ohne Erweiterung geht es auf der Seite des
+  Artikels von Hand (Text zum Kopieren, Adresse melden)
+- **Einzelstück verkauft** (über einen Kanal, als verkauft gemeldet oder als bestätigter Auftrag in MatBiz) → alle anderen Angebote enden;
+  ein Artikel, der nicht mehr aktiv ist, endet überall; eine Änderung am Artikel markiert die Angebote online als „Änderung offen“
+- **Bestellungen aus Kanälen** werden über das Ereignis `channels.order.received` im Vertrieb zu **bestätigten Aufträgen** (Kunde aus der
+  Einstellung „Kunde für Bestellungen aus Kanälen“, Käufer als Lieferadresse, Referenz „eBay 12-34567-89012“) – damit reserviert das Lager
+- **Aus Shopify übernehmen**: Produkte mit gleicher SKU/EAN verknüpfen, alle anderen samt Bildern als Artikel anlegen (einmal zu Beginn)
+- **MatCMS-Shop**: Datei für dessen Produktimport (Adresse = Artikelnummer, damit eine neue Datei dieselben Produkte aktualisiert);
+  differenzbesteuerte Artikel bleiben draußen
+- REST-API `/api/v1/channels` (Kanäle, Artikel, Angebote, Aufgaben, Anzeigentext, Bestellungen), 4 Ereignisse, Kachel
+
 ## Vertrieb & Aufträge (Phase 3)
 - **Angebote** (Entwurf → versendet → angenommen/abgelehnt) und **Aufträge** (offen → bestätigt → abgeschlossen, oder storniert mit Grund), Nummern
   je Art und Mandant (`AN-00001`, `AU-00001`); aus einem Angebot wird mit einem Klick ein Auftrag mit denselben Positionen
