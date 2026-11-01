@@ -150,7 +150,7 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - Druckansicht mit den Pflichtangaben (Absender, USt-IdNr./Steuernummer, Leistungsdatum, MwSt. je Satz, Bankverbindung aus den Einstellungen)
 - Ereignisse `invoicing.invoice.issued/paid/cancelled` und `invoicing.payment.received` mit Beträgen je Steuersatz – die Grundlage der Buchhaltung
 
-## Finanzen & Buchhaltung (Phase 3)
+## Finanzen & Buchhaltung (Phase 3, geparkt seit 2026-11-01: `parked/`, nicht im Build)
 - **Doppelte Buchführung** auf einem Kontenrahmen (die SKR03-Konten, die ein Handelsunternehmen zuerst braucht; eigene Konten ergänzbar)
 - Rechnungen, Gutschriften und Zahlungen werden **automatisch gebucht** (Forderungen an Erlöse je Steuersatz und Umsatzsteuer, Bank an Forderungen),
   jede genau einmal; was vor dem Einschalten geschah, bucht ein Klick nach
@@ -165,27 +165,27 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - Eigene Faktentabelle aus den Ereignissen von Rechnungen, Zahlungen und Aufträgen (jedes Ereignis einmal, Vergangenheit per Klick) – die
   Auswertungen lesen nie die Daten anderer Module; Kachel „Umsatz“, Einzelwerte als CSV, REST-API `/api/v1/reporting/years/{year}`
 
-## Projekte (Phase 4)
+## Projekte (Phase 4, geparkt seit 2026-11-01)
 - Projekte (`P-00001`) mit Kunde, Projektleitung, Zeitraum, **Budget** in Stunden und Betrag, Stundensatz; Status geplant/läuft/pausiert/abgeschlossen
 - **Meilensteine** mit Termin (erreicht/offen, überfällige markiert); **Projektzeiten**: jede Person bucht ihre Stunden (Viertelstunden, höchstens
   24 am Tag, abrechenbar oder intern), auf abgeschlossene Projekte nicht mehr
 - **Stand**: gebucht gegen Budget (ab 80 % gelb, über 100 % rot), Wert der abrechenbaren Stunden; Seite „Meine Zeiten“ je Woche; Kachel, Suche,
   Zeiten als CSV, REST-API, Ereignis `projects.time.booked` (für Zeiterfassung und Rechnungen)
 
-## Personal & Zeiterfassung (Phase 4)
+## Personal & Zeiterfassung (Phase 4, geparkt seit 2026-11-01)
 - Mitarbeiter (`M-0001`) mit Wochenstunden, Urlaubstagen, Ein-/Austritt und dem Benutzerkonto, mit dem sie stempeln
 - **Kommen/Gehen** mit einem Klick; ohne Angabe gilt die gesetzliche Pause (über 6 h 30, über 9 h 45 Minuten); Wochenübersicht und
   **Stundensaldo** gegen das Soll (Arbeitstage × Wochenstunden / 5, genehmigte Abwesenheiten abgezogen)
 - **Urlaub** (nie über das Verbleibende), **Krankmeldung** (sofort eingetragen), Sonstiges – nur ganze Arbeitstage, nie überlappend; Genehmigung
   durch das Recht „Abwesenheiten genehmigen“, nie der eigene Antrag; Zähler am Menüeintrag, Kachel „Heute abwesend“, Ereignisse für Benachrichtigungen
 
-## Service & Wartung (Phase 4)
+## Service & Wartung (Phase 4, geparkt seit 2026-11-01)
 - **Anlagen** beim Kunden (`A-00001`) mit Seriennummer, Standort, Inbetriebnahme und **Wartungsintervall**; die nächste Wartung folgt aus Intervall und letzter Wartung
 - **Fällige Wartungen** (einstellbarer Vorlauf) mit einem Klick als Wartungsauftrag – höchstens ein offener je Anlage; erledigt rückt der nächste Termin um das Intervall weiter
 - **Serviceaufträge** (`S-00001`): Reparatur, Wartung, Installation; Priorität, Techniker, Termin; Neu → Geplant → In Arbeit → Erledigt (nur mit Beschreibung der Lösung) → Abgerechnet oder Storniert
 - **Stunden und Material** nur auf offene Aufträge (Stunden in Viertelstunden, Stundensatz als Vorschlag aus den Einstellungen); Zähler neuer Aufträge am Menü, Kachel, Suche, CSV-Export, REST-API, Ereignisse `service.ticket.created` und `service.ticket.completed` (mit allen Positionen, für Rechnungen)
 
-## Produktion (Phase 4)
+## Produktion (Phase 4, geparkt seit 2026-11-01)
 - **Stücklisten**: je Artikel die Komponenten mit Menge je Einheit; keine Dienstleistung als Fertigprodukt, jede Komponente einmal, kein Artikel in seiner
   eigenen Stückliste (auch nicht über mehrere Stufen)
 - **Fertigungsaufträge** (`FA-00001`): Artikel, Menge, Start und Termin; die Komponenten werden beim Anlegen aus der Stückliste mal Menge kopiert

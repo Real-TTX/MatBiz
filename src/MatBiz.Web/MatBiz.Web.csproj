@@ -47,12 +47,7 @@
     <ProjectReference Include="..\Modules\MatBiz.Modules.Purchasing\MatBiz.Modules.Purchasing.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Stock\MatBiz.Modules.Stock.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Invoicing\MatBiz.Modules.Invoicing.csproj" />
-    <ProjectReference Include="..\Modules\MatBiz.Modules.Accounting\MatBiz.Modules.Accounting.csproj" />
     <ProjectReference Include="..\Modules\MatBiz.Modules.Reporting\MatBiz.Modules.Reporting.csproj" />
-    <ProjectReference Include="..\Modules\MatBiz.Modules.Projects\MatBiz.Modules.Projects.csproj" />
-    <ProjectReference Include="..\Modules\MatBiz.Modules.Hr\MatBiz.Modules.Hr.csproj" />
-    <ProjectReference Include="..\Modules\MatBiz.Modules.Service\MatBiz.Modules.Service.csproj" />
-    <ProjectReference Include="..\Modules\MatBiz.Modules.Production\MatBiz.Modules.Production.csproj" />
   </ItemGroup>
 
   <ItemGroup>

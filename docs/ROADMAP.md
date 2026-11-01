@@ -2,7 +2,7 @@
 
 Inkrementell, in kleinen lauffähigen Schritten. Jeder Schritt endet mit grünem Build, grünen Tests und einem lauffähigen Stack (`scripts/redeploy.ps1`).
 
-Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
+Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen · ⏸ geparkt (Code in `parked/`, nicht im Build)
 
 ## Iteration 1 – Plattformkern, Referenzmodul, Plugin-Lebenszyklus
 
@@ -56,16 +56,16 @@ Legende: ✅ fertig · 🟡 Grundlage vorhanden · ⬜ offen
 | 17 | Einkauf & Bestellmanagement | ✅ |
 | 18 | Lager & Warenwirtschaft | ✅ |
 | 19 | Rechnungsmanagement | ✅ |
-| 20 | Finanzen & Buchhaltung | ✅ |
+| 20 | Finanzen & Buchhaltung | ⏸ geparkt |
 | 21 | Reporting & Business Intelligence | ✅ |
 
 ### Phase 4 – Erweiterte Unternehmensmodule
 | # | Modul | Status |
 |---|---|---|
-| 22 | Projektmanagement | ✅ |
-| 23 | Personal & Zeiterfassung | ✅ |
-| 24 | Service & Wartung | ✅ |
-| 25 | Produktion & Produktionsplanung | ✅ |
+| 22 | Projektmanagement | ⏸ geparkt |
+| 23 | Personal & Zeiterfassung | ⏸ geparkt |
+| 24 | Service & Wartung | ⏸ geparkt |
+| 25 | Produktion & Produktionsplanung | ⏸ geparkt |
 | 26 | Kunden- und Lieferantenportale | ⬜ |
 | 27 | E-Commerce | ⬜ |
 
@@ -83,6 +83,22 @@ das alle Module nutzen, dann CRM und Artikel, danach die übrigen nach demselben
 | V5 | Artikel vertieft | 🟡 | **Bilder** (Hauptbild, Galerie) für Artikel und Kategorien, formatierte Beschreibung (Kurz-/Langtext), **Kategoriebaum**, **Varianten** (Merkmale wie Größe/Farbe, je Variante Nummer, EAN, Preis, Bestand), Hersteller/Marke, Maße, Verpackungseinheiten, Zolltarifnummer, Zubehör/Alternativen/Sets, Anhänge (Datenblätter) über Dokumente, Staffel- und Kundenpreise, Preislisten |
 | V6 | Kunde/Lieferant als Rolle | 🟡 | Lieferanten verweisen auf eine Firma des CRM statt eigene Stammdaten zu führen (Übergang ohne Bruch) |
 | V7 | Übrige Module vertieft | 🟡 | Vertrieb, Einkauf, Lager, Rechnungen, Buchhaltung, Projekte, Personal, Service, Produktion nach demselben Muster (eigene Felder, Wertelisten, fehlende Fachfunktionen) |
+
+### Phase 4c – Fokus Handel: der Fall Topas-Hifi (ab 2026-11-01, hat Vorrang)
+
+Topas-Hifi pflegt Artikel heute doppelt (Shopify und WISO Mein Büro) und stellt sie von Hand bei eBay, Kleinanzeigen und Audio-Markt ein. Ziel: Artikel und
+Bestand werden **nur in MatBiz** gepflegt, die Kanäle bekommen sie von dort, ein Verkauf auf einem Kanal nimmt das Stück überall heraus.
+Buchhaltung, Projekte, Personal, Service und Produktion sind dafür geparkt (`parked/`).
+
+| # | Thema | Status | Inhalt |
+|---|---|---|---|
+| H1 | Artikel für den Handel | ⬜ | Zustand (neu, gebraucht, B-Ware, Vorführgerät) als Werteliste, **Einzelstück** mit Seriennummer (Menge 1), Zustandsbeschreibung, Ankaufpreis, **Differenzbesteuerung (§ 25a UStG)** in Beleg und Rechnung, Fotos in Kanal-Reihenfolge |
+| H2 | Vertriebskanäle (Kern) | ⬜ | Neues Modul `channels`: Kanäle je Mandant, **Angebot je Artikel × Kanal** (Status, externe Id/URL, Preis je Kanal, Titel/Text-Vorlagen), Bestandsabgleich: Verkauf/Reservierung → Angebote auf den anderen Kanälen beenden; Kanal-Adapter als Schnittstelle im SDK |
+| H3 | Shopify (Übergang) | ⬜ | Admin-GraphQL: einmaliger **Import** der vorhandenen Produkte nach MatBiz, danach MatBiz führend (Produkt, Bilder, Preis, Bestand nach Shopify), **Bestellungen** aus Shopify als Aufträge (Webhook); Adapter aus `../Matbiz-old` übernehmen |
+| H4 | eBay | ⬜ | Offizielle Sell-APIs (Inventory, Offer, Fulfillment, OAuth): Angebot einstellen/ändern/beenden, Bestand, verkaufte Artikel als Aufträge abholen |
+| H5 | Browser-Erweiterung „MatBiz“ (Chrome) | ⬜ | Für Kanäle ohne API (**Kleinanzeigen, Audio-Markt**, HiFi-Forum): Manifest V3, API-Schlüssel des Mandanten, Artikel suchen, das Formular der Seite **ausfüllen** (Titel, Text, Preis, Kategorie, Bilder), der Mensch schickt ab; Anzeigen-Id/URL zurück an MatBiz, „verkauft/beendet“ melden. Kein Bot, kein Captcha-Problem |
+| H6 | Ablösung WISO Mein Büro | ⬜ | Angebote/Rechnungen aus MatBiz (vorhanden), Übergabe an den Steuerberater (DATEV-Export) statt eigener Buchhaltung; Import der Kunden/Artikel aus WISO per CSV |
+| H7 | Shop über MatCMS | ⬜ | Später: Shop-Plugin von MatCMS als weiterer Kanal über dieselbe Schnittstelle; ersetzt Shopify |
 
 ### Phase 5 – Erweiterungen & Ökosystem
 | # | Modul | Status | Hinweis |

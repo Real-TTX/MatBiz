@@ -6,7 +6,7 @@
 
 **Das modulare ERP der Mat-Familie – selbst gehostet, schlank, erweiterbar.**
 
-Kunden, Vertrieb, Einkauf, Lager, Rechnungen, Buchhaltung, Projekte, Personal und Service in einer Oberfläche.
+Artikel, Lager, Vertriebskanäle, Kunden, Einkauf und Rechnungen in einer Oberfläche – zuerst für den Handel (neue und gebrauchte Ware).
 Ein Container plus PostgreSQL, deutsche Oberfläche, REST-API für alles, Plugins von Drittanbietern.
 
 </div>
@@ -23,8 +23,8 @@ Module brauchen: Anmeldung mit TOTP, Mandanten, Rechte, Konfiguration, Audit-Log
 die Administration. **Plugins** von Drittanbietern erweitern MatBiz, ohne den Code von MatBiz anzufassen – im Prozess (geprüft) oder als
 Integrations-Dienst außerhalb (echte Sandbox über die API).
 
-Die Module reden nur über **Ereignisse** miteinander: Ein bestätigter Auftrag reserviert im Lager, eine ausgestellte Rechnung wird automatisch gebucht
-und landet in den Kennzahlen – ohne dass ein Modul die Tabellen eines anderen liest.
+Die Module reden nur über **Ereignisse** miteinander: Ein bestätigter Auftrag reserviert im Lager, eine ausgestellte Rechnung
+landet in den Kennzahlen – ohne dass ein Modul die Tabellen eines anderen liest.
 
 Alle Funktionen im Detail: [docs/MODULES.md](docs/MODULES.md) · Architektur und Annahmen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
@@ -48,16 +48,11 @@ Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md]
 - **Artikel** mit Bildern, **Varianten** (Größe, Farbe …), **Staffel- und Kundengruppenpreisen** (vom Vertrieb automatisch angewandt), formatierter Beschreibung, Kategoriebaum, Hersteller, Maßen, Zolltarifnummer, Preisen netto/brutto, EAN-Prüfung; Einkaufspreise nur mit eigenem Recht
 - **Lieferanten** mit Einkaufskonditionen je Artikel; **Bestellungen** mit Wareneingang in Teilen
 - **Lager** je Lagerort: Zugang aus dem Wareneingang, Reservierung aus Aufträgen, Abgang beim Abschluss, Inventur, Umbuchung, Meldebestand
-- **Produktion**: Stücklisten und Fertigungsaufträge; beim Abschluss bucht das Lager die Komponenten ab und das Fertigprodukt zu
 
-**Finanzen & Auswertung**
-- **Doppelte Buchführung** (SKR03): Rechnungen und Zahlungen werden automatisch gebucht; Storno, Festschreibung, **Umsatzsteuer**, Summen und Salden
+**Auswertung**
 - **Kennzahlen** je Jahr mit Vorjahresvergleich, Monatsdiagramm und besten Kunden
 
-**Projekte, Personal & Service**
-- **Projekte** mit Budget, Meilensteinen und Projektzeiten je Person
-- **Zeiterfassung** mit Kommen/Gehen, gesetzlicher Pause und Stundensaldo; **Urlaub** mit Genehmigung, Krankmeldungen
-- **Service & Wartung**: Anlagen beim Kunden mit Wartungsintervall, fällige Wartungen mit einem Klick als Auftrag, Stunden und Material
+Buchhaltung, Projekte, Personal, Service und Produktion sind vorerst geparkt (`parked/`, nicht im Build; siehe [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 **Daneben**: Dokumente mit Versionen, Aufgaben mit Workflow-Regeln („wenn Ereignis, dann Aufgabe“), Import und Export als CSV, helles und dunkles
 Design, vollständig bedienbar auf dem Handy.
@@ -90,7 +85,7 @@ Suche, Filter als Dialog, Sortierung und CSV-Export haben alle Listen gemeinsam 
 | ![Person mit ihren Firmen](docs/images/person.png) | ![Ansprechpartner eines Kunden](docs/images/customer-contacts.png) | ![Eigene Felder für Kunden](docs/images/admin-fields.png) | ![Werteliste Branche](docs/images/admin-lookups.png) |
 
 Personen sind eigene Datensätze und können für mehrere Firmen arbeiten. Eigene Felder (Text, Zahl, Datum, Auswahl, Verweis auf einen Datensatz)
-und Wertelisten pflegt die Administration ohne Code – für Kunden, Personen, Artikel, Lieferanten, Projekte, Service und Personal.
+und Wertelisten pflegt die Administration ohne Code – für Kunden, Personen, Artikel, Lieferanten, Belege, Dokumente und Aufgaben.
 
 ### Artikel in der Tiefe
 
@@ -109,30 +104,11 @@ vollwertige Artikel mit eigener Nummer, EAN, Preis und Bestand sind.
 
 Der Wareneingang bucht zu, ein bestätigter Auftrag reserviert, ein abgeschlossener bucht ab – das Lager folgt den Ereignissen der anderen Module.
 
-### Buchhaltung und Kennzahlen
+### Kennzahlen
 
 ![Kennzahlen eines Jahres mit Monatsdiagramm](docs/images/reporting.png)
 
-| Journal | Auswertungen |
-|---|---|
-| ![Buchungsjournal](docs/images/accounting.png) | ![Ergebnis und Umsatzsteuer](docs/images/accounting-reports.png) |
-
-Rechnungen, Gutschriften und Zahlungen werden automatisch doppelt gebucht. Die Kennzahlen bauen eine eigene Faktentabelle aus den Ereignissen auf und
-lesen nie die Daten anderer Module.
-
-### Projekte, Zeiten und Personal
-
-| Ein Projekt | Meine Zeit | Abwesenheiten |
-|---|---|---|
-| ![Projekt mit Budget, Meilensteinen und Zeiten](docs/images/project.png) | ![Kommen und Gehen mit Wochenübersicht](docs/images/hr.png) | ![Offene Urlaubsanträge](docs/images/hr-absences.png) |
-
-### Service & Wartung
-
-| Serviceaufträge | Ein Auftrag | Anlagen und fällige Wartungen |
-|---|---|---|
-| ![Liste der Serviceaufträge](docs/images/service.png) | ![Serviceauftrag mit Stunden und Material](docs/images/service-ticket.png) | ![Anlagen mit fälligen Wartungen](docs/images/service-equipment.png) |
-
-Eine fällige Wartung wird mit einem Klick zum Auftrag; ist er erledigt, rückt der nächste Termin um das Intervall weiter.
+Die Kennzahlen bauen eine eigene Faktentabelle aus den Ereignissen auf und lesen nie die Daten anderer Module.
 
 ### Administration
 
@@ -142,7 +118,7 @@ Eine fällige Wartung wird mit einem Klick zum Auftrag; ist er erledigt, rückt 
 
 | Ein Plugin | Einstellungen eines Moduls | Backup-Pläne |
 |---|---|---|
-| ![Details eines Plugins](docs/images/admin-plugin.png) | ![Einstellungen des Service-Moduls](docs/images/admin-settings.png) | ![Backup-Pläne](docs/images/admin-backup.png) |
+| ![Details eines Plugins](docs/images/admin-plugin.png) | ![Einstellungen eines Moduls](docs/images/admin-settings.png) | ![Backup-Pläne](docs/images/admin-backup.png) |
 
 ### Dunkel, auf dem Handy, ohne Konto
 
@@ -150,9 +126,9 @@ Eine fällige Wartung wird mit einem Klick zum Auftrag; ist er erledigt, rückt 
 |---|---|---|
 | ![Dashboard im dunklen Design](docs/images/dashboard-dark.png) | ![Auftrag im dunklen Design](docs/images/sales-order-dark.png) | ![Umschalter für Mandant und Menü](docs/images/switcher.png) |
 
-| Handy | Das Menü | Ein Serviceauftrag | Freigabelink |
-|---|---|---|---|
-| ![Dashboard auf dem Handy](docs/images/phone-dashboard.png) | ![Menü auf dem Handy](docs/images/phone-menu.png) | ![Serviceauftrag auf dem Handy](docs/images/phone-ticket.png) | ![Freigegebene Kundenkarte](docs/images/share.png) |
+| Handy | Das Menü | Freigabelink |
+|---|---|---|
+| ![Dashboard auf dem Handy](docs/images/phone-dashboard.png) | ![Menü auf dem Handy](docs/images/phone-menu.png) | ![Freigegebene Kundenkarte](docs/images/share.png) |
 
 ## Schnellstart
 
@@ -389,12 +365,8 @@ src/Modules/MatBiz.Modules.Sales     Vertrieb & Aufträge
 src/Modules/MatBiz.Modules.Purchasing Einkauf
 src/Modules/MatBiz.Modules.Stock     Lager & Warenwirtschaft
 src/Modules/MatBiz.Modules.Invoicing Rechnungen
-src/Modules/MatBiz.Modules.Accounting Buchhaltung
 src/Modules/MatBiz.Modules.Reporting Reporting & BI
-src/Modules/MatBiz.Modules.Projects  Projekte
-src/Modules/MatBiz.Modules.Hr        Personal & Zeiterfassung
-src/Modules/MatBiz.Modules.Service   Service & Wartung
-src/Modules/MatBiz.Modules.Production Produktion
+parked/                          geparkte Module (Buchhaltung, Projekte, Personal, Service, Produktion), nicht im Build
 plugins/                         Beispiel-Plugin (Assembly) und Integrations-Manifest
 tests/MatBiz.Tests               Unit-, Integrations- und Vertragstests; tests/contracts = akzeptierte Verträge
 tests/e2e                        End-to-End-Prüfung mit Playwright (installiertes Edge)
