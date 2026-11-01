@@ -139,6 +139,28 @@ public static class ImportValue
     }
 
     /// <summary>A list in one cell, separated by commas or semicolons.</summary>
+    /// <summary>Ja/Nein the way a spreadsheet writes it: ja, nein, x, 1, 0, true, false, wahr, falsch; empty is null.</summary>
+    public static bool TryBool(string? text, out bool? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        switch (text.Trim().ToLowerInvariant())
+        {
+            case "ja" or "j" or "x" or "1" or "true" or "wahr" or "yes" or "y":
+                value = true;
+                return true;
+            case "nein" or "n" or "0" or "false" or "falsch" or "no" or "-":
+                value = false;
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public static string[] List(string? text)
         => (text ?? string.Empty).Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

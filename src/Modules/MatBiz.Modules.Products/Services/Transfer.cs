@@ -10,7 +10,7 @@ namespace MatBiz.Modules.Products.Services;
 /// Articles from a CSV file: one new article per row, with the checks of the page (GTIN, VAT rate, unit). The category is given by its name; the
 /// purchase price is taken only from someone with the right to it.
 /// </summary>
-public sealed class ProductImport(ProductService products, ProductsDbContext db) : IImportTarget
+public sealed class ProductImport(ProductService products, ProductsDbContext db, ILookups lookups) : IImportTarget
 {
     public string Type => "products.products";
 
@@ -27,12 +27,19 @@ public sealed class ProductImport(ProductService products, ProductsDbContext db)
         new("status", "Status", Hint: ImportValue.Choices<ProductStatus>(Labels.Of)),
         new("category", "Kategorie", Hint: "Name einer vorhandenen Kategorie"),
         new("unit", "Einheit", Aliases: ["ME", "Mengeneinheit"]),
-        new("salesPrice", "Verkaufspreis netto", Aliases: ["Preis", "VK", "Verkaufspreis"]),
+        new("salesPrice", "Verkaufspreis netto", Aliases: ["Preis", "VK", "Verkaufspreis", "VK netto", "Verkaufspreis (netto)", "Einzelpreis", "Nettopreis"]),
         new("vatRate", "MwSt %", Aliases: ["MwSt", "Steuersatz", "USt"]),
         new("purchasePrice", "Einkaufspreis netto", Hint: "nur mit dem Recht „Einkaufspreise sehen“", Aliases: ["EK", "Einkaufspreis"]),
         new("gtin", "EAN/GTIN", Aliases: ["EAN", "GTIN", "Barcode"]),
         new("weightKg", "Gewicht (kg)", Aliases: ["Gewicht"]),
-        new("description", "Beschreibung"),
+        new("description", "Beschreibung", Aliases: ["Langtext", "Artikelbeschreibung"]),
+        new("shortDescription", "Kurztext", Aliases: ["Kurzbeschreibung"]),
+        new("manufacturer", "Hersteller", Aliases: ["Marke", "Brand", "Vendor"]),
+        new("manufacturerNumber", "Herstellernummer", Aliases: ["Modell", "MPN", "Herstellerartikelnummer"]),
+        new("condition", "Zustand", Hint: "Bezeichnung oder Schlüssel der Werteliste Zustand (Neu, Gebraucht, B-Ware …)"),
+        new("serialNumber", "Seriennummer", Aliases: ["SN", "Serien-Nr."]),
+        new("isUnique", "Einzelstück", Hint: "ja/nein"),
+        new("marginScheme", "Differenzbesteuerung", Hint: "ja/nein (§ 25a UStG)", Aliases: ["§ 25a", "§25a"]),
         new("tags", "Schlagwörter", Aliases: ["Tags"]),
     ];
 
@@ -80,6 +87,28 @@ public sealed class ProductImport(ProductService products, ProductsDbContext db)
             }
         }
 
+        if (!ImportValue.TryBool(ImportValue.Text(row, "isUnique"), out var unique))
+        {
+            return (null, ImportRowResult.Fail("isUnique", "Bitte ja oder nein."));
+        }
+
+        if (!ImportValue.TryBool(ImportValue.Text(row, "marginScheme"), out var margin))
+        {
+            return (null, ImportRowResult.Fail("marginScheme", "Bitte ja oder nein."));
+        }
+
+        string? condition = null;
+        if (ImportValue.Text(row, "condition") is { } conditionText)
+        {
+            var values = await lookups.ValuesAsync(ProductsModule.Lists.Condition, false, ct);
+            condition = values.FirstOrDefault(v => string.Equals(v.Key, conditionText, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(v.Label, conditionText, StringComparison.OrdinalIgnoreCase))?.Key;
+            if (condition is null)
+            {
+                return (null, ImportRowResult.Fail("condition", $"Unbekannter Zustand. Möglich: {string.Join(", ", values.Select(v => v.Label))}."));
+            }
+        }
+
         long? categoryId = null;
         if (ImportValue.Text(row, "category") is { } categoryName)
         {
@@ -108,6 +137,13 @@ public sealed class ProductImport(ProductService products, ProductsDbContext db)
             WeightKg = weight,
             Description = ImportValue.Text(row, "description"),
             Tags = ImportValue.List(ImportValue.Text(row, "tags")),
+            ShortDescription = ImportValue.Text(row, "shortDescription"),
+            Manufacturer = ImportValue.Text(row, "manufacturer"),
+            ManufacturerNumber = ImportValue.Text(row, "manufacturerNumber"),
+            Condition = condition,
+            SerialNumber = ImportValue.Text(row, "serialNumber"),
+            IsUnique = unique ?? false,
+            MarginScheme = margin ?? false,
         }, null);
     }
 
@@ -121,7 +157,7 @@ public sealed class ProductImport(ProductService products, ProductsDbContext db)
 }
 
 /// <summary>All articles of the tenant as a table; purchase price and margin only for someone with the right to them.</summary>
-public sealed class ProductExport(ProductsDbContext db, ProductService products) : IExportSource
+public sealed class ProductExport(ProductsDbContext db, ProductService products, ILookups lookups) : IExportSource
 {
     public string Type => "products.products";
 
@@ -132,8 +168,10 @@ public sealed class ProductExport(ProductsDbContext db, ProductService products)
     public string Permission => ProductsModule.Permissions.Export;
 
     public IReadOnlyList<string> Columns => products.SeesPurchasePrices
-        ? [.. Base, "Einkaufspreis netto", "Marge %", "EAN/GTIN", "Gewicht (kg)", "Schlagwörter"]
-        : [.. Base, "EAN/GTIN", "Gewicht (kg)", "Schlagwörter"];
+        ? [.. Base, "Einkaufspreis netto", "Marge %", .. Rest]
+        : [.. Base, .. Rest];
+
+    private static readonly string[] Rest = ["EAN/GTIN", "Gewicht (kg)", "Schlagwörter", "Hersteller", "Herstellernummer", "Zustand", "Seriennummer", "Einzelstück", "Differenzbesteuerung"];
 
     private static readonly string[] Base = ["Nummer", "Art", "Status", "Name", "Kategorie", "Einheit", "Verkaufspreis netto", "MwSt %"];
 
@@ -141,6 +179,7 @@ public sealed class ProductExport(ProductsDbContext db, ProductService products)
     {
         var de = CultureInfo.GetCultureInfo("de-DE");
         var purchase = products.SeesPurchasePrices;
+        var conditions = (await lookups.ValuesAsync(ProductsModule.Lists.Condition, true, ct)).ToDictionary(v => v.Key, v => v.Label);
         await foreach (var p in db.Product.AsNoTracking().Include(p => p.Category).OrderBy(p => p.Number).AsAsyncEnumerable().WithCancellation(ct))
         {
             var row = new List<string?>
@@ -156,6 +195,12 @@ public sealed class ProductExport(ProductsDbContext db, ProductService products)
             row.Add(p.Gtin);
             row.Add(p.WeightKg?.ToString("0.###", de));
             row.Add(string.Join(", ", p.Tags));
+            row.Add(p.Manufacturer);
+            row.Add(p.ManufacturerNumber);
+            row.Add(p.Condition is null ? null : conditions.GetValueOrDefault(p.Condition, p.Condition));
+            row.Add(p.SerialNumber);
+            row.Add(p.IsUnique ? "ja" : "nein");
+            row.Add(p.MarginScheme ? "ja" : "nein");
             yield return row;
         }
     }

@@ -17,6 +17,32 @@ public sealed class RetailTests(AppFixture app)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [DatabaseFact]
+    public async Task Articles_from_a_spreadsheet_bring_their_condition_and_margin_scheme()
+    {
+        var tenant = await app.CreateTenantAsync("Handel Import");
+        var (bad, good) = await app.AsAdminInAsync(tenant, async sp =>
+        {
+            var target = sp.GetServices<MatBiz.Sdk.Contracts.IImportTarget>().Single(t => t.Type == "products.products");
+            var bad = await target.ValidateAsync(new Dictionary<string, string?> { ["name"] = "Marantz 2270", ["condition"] = "fast neu" }, CancellationToken.None);
+            var good = await target.ImportAsync(new Dictionary<string, string?>
+            {
+                ["name"] = "Marantz 2270", ["condition"] = "Gebraucht", ["isUnique"] = "ja", ["marginScheme"] = "x", ["manufacturer"] = "Marantz",
+                ["serialNumber"] = "2270-1", ["salesPrice"] = "899,00",
+            }, CancellationToken.None);
+            return (bad, good);
+        });
+
+        Assert.True(bad.Errors.ContainsKey("condition"));
+        Assert.Empty(good.Errors);
+        var client = app.ApiClient(await app.CreateKeyAsync(tenant, ProductsModule.Permissions.Read));
+        var product = await client.GetFromJsonAsync<JsonElement>($"/api/v1/products/products/{good.Id}", Json);
+        Assert.Equal("gebraucht", product.GetProperty("condition").GetString());
+        Assert.True(product.GetProperty("isUnique").GetBoolean());
+        Assert.True(product.GetProperty("marginScheme").GetBoolean());
+        Assert.Equal("Marantz", product.GetProperty("manufacturer").GetString());
+    }
+
+    [DatabaseFact]
     public async Task A_used_single_piece_keeps_its_condition_and_is_sold_under_the_margin_scheme()
     {
         var tenant = await app.CreateTenantAsync("Handel A");

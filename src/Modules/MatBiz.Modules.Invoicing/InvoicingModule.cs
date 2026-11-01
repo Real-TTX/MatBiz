@@ -60,6 +60,15 @@ public sealed class InvoicingModule : MatBizModule
         public const string CompanyAddress = "companyAddress";
         public const string CompanyTaxId = "companyTaxId";
         public const string BankDetails = "bankDetails";
+        public const string DatevConsultant = "datev.consultant";
+        public const string DatevClient = "datev.client";
+        public const string DatevFiscalYearStart = "datev.fiscalYearStart";
+        public const string DatevAccountLength = "datev.accountLength";
+        public const string DatevDebtor = "datev.debtor";
+        public const string DatevRevenue19 = "datev.revenue19";
+        public const string DatevRevenue7 = "datev.revenue7";
+        public const string DatevRevenue0 = "datev.revenue0";
+        public const string DatevRevenueMargin = "datev.revenueMargin";
     }
 
     public static readonly string[] CatalogEvents =
@@ -95,8 +104,22 @@ public sealed class InvoicingModule : MatBizModule
             .Setting(new SettingDefinition(Settings.CompanyAddress, "Anschrift des Unternehmens", SettingType.Text) { Max = 200, Group = "Pflichtangaben" })
             .Setting(new SettingDefinition(Settings.CompanyTaxId, "USt-IdNr. oder Steuernummer", SettingType.Text) { Max = 50, Group = "Pflichtangaben" })
 
+            .Setting(new SettingDefinition(Settings.DatevConsultant, "Beraternummer", SettingType.Text) { Max = 7, Pattern = "^[0-9]*$", Group = "DATEV-Export", Hint = "Vom Steuerberater (4 bis 7 Ziffern)." })
+            .Setting(new SettingDefinition(Settings.DatevClient, "Mandantennummer", SettingType.Text) { Max = 5, Pattern = "^[0-9]*$", Group = "DATEV-Export" })
+            .Setting(new SettingDefinition(Settings.DatevFiscalYearStart, "Wirtschaftsjahr beginnt im Monat", SettingType.Number) { Default = "1", Min = 1, Max = 12, Group = "DATEV-Export" })
+            .Setting(new SettingDefinition(Settings.DatevAccountLength, "Sachkontenlänge", SettingType.Number) { Default = "4", Min = 4, Max = 8, Group = "DATEV-Export" })
+            .Setting(new SettingDefinition(Settings.DatevDebtor, "Sammeldebitor", SettingType.Text) { Default = "10000", Max = 9, Pattern = "^[0-9]*$", Group = "DATEV-Export" })
+            .Setting(new SettingDefinition(Settings.DatevRevenue19, "Erlöskonto 19 %", SettingType.Text) { Default = "8400", Max = 8, Pattern = "^[0-9]*$", Group = "DATEV-Export", Hint = "SKR03; die Konten mit dem Steuerberater abstimmen." })
+            .Setting(new SettingDefinition(Settings.DatevRevenue7, "Erlöskonto 7 %", SettingType.Text) { Default = "8300", Max = 8, Pattern = "^[0-9]*$", Group = "DATEV-Export" })
+            .Setting(new SettingDefinition(Settings.DatevRevenue0, "Erlöskonto steuerfrei", SettingType.Text) { Default = "8100", Max = 8, Pattern = "^[0-9]*$", Group = "DATEV-Export" })
+            .Setting(new SettingDefinition(Settings.DatevRevenueMargin, "Erlöskonto Differenzbesteuerung (§ 25a)", SettingType.Text)
+            {
+                Default = "8200", Max = 8, Pattern = "^[0-9]*$", Group = "DATEV-Export", Hint = "Bitte vom Steuerberater bestätigen lassen.",
+            })
+
             .Menu("Finanzen", 50,
-                new MenuEntry("Rechnungen", "/invoicing", "receipt", Permissions.Read))
+                new MenuEntry("Rechnungen", "/invoicing", "receipt", Permissions.Read),
+                new MenuEntry("DATEV-Export", "/invoicing/Datev", "download", Permissions.Export))
 
             .RecordPage("invoicing.invoice", "Rechnung", "receipt", "/invoicing/Details?id={id}")
             .CustomFields(Records.Invoice, "Rechnung")
@@ -113,6 +136,7 @@ public sealed class InvoicingModule : MatBizModule
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped<InvoicingService>();
+        services.AddScoped<DatevExport>();
         services.AddScoped<IExportSource, InvoicingExport>();
     }
 
