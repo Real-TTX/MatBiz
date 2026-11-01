@@ -7,8 +7,8 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 /** A host in the own network (MatBiz in the shop, without a certificate): localhost, private IPv4 ranges, *.local, *.lan, *.home.arpa or a name without dot. */
 function isLocalNetwork(host) {
   if (LOCAL_HOSTS.has(host)) return true;
-  if (/^10./.test(host) || /^192.168./.test(host) || /^172.(1[6-9]|2d|3[01])./.test(host)) return true;
-  if (/.(local|lan|home.arpa)$/i.test(host)) return true;
+  if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
+  if (/\.(local|lan|home\.arpa)$/i.test(host)) return true;
   return !host.includes(".") && !host.includes(":");
 }
 
