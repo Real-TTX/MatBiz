@@ -101,6 +101,20 @@ public class Product : TenantEntity
 
     /// <summary>On a variant: its values (JSON <c>{"Größe": "M", "Farbe": "Rot"}</c>).</summary>
     public string? VariantValues { get; set; }
+
+    /// <summary>The condition (a key of the value list <c>products.condition</c>: neu, gebraucht, b-ware …); only for goods.</summary>
+    public string? Condition { get; set; }
+
+    /// <summary>What a buyer of a used piece should know: traces of use, what is missing, what was repaired.</summary>
+    public string? ConditionNote { get; set; }
+
+    public string? SerialNumber { get; set; }
+
+    /// <summary>A single piece (a used device, a demo unit): there is exactly one, so a sale on one channel ends the offers on all the others.</summary>
+    public bool IsUnique { get; set; }
+
+    /// <summary>Margin scheme (Differenzbesteuerung, § 25a UStG): the sales price is the final price, documents show no VAT for it.</summary>
+    public bool MarginScheme { get; set; }
 }
 
 /// <summary>
@@ -269,6 +283,10 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.VariantValues).HasColumnType("jsonb");
             e.HasIndex(x => x.ParentId);
             e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Condition).HasMaxLength(60);
+            e.Property(x => x.ConditionNote).HasMaxLength(4000);
+            e.Property(x => x.SerialNumber).HasMaxLength(100);
+            e.HasIndex(x => new { x.TenantId, x.SerialNumber });
         });
         b.Entity<ProductPrice>(e =>
         {

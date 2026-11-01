@@ -44,6 +44,7 @@ public sealed class ProductsModule : MatBizModule
     public static class Lists
     {
         public const string Unit = "products.unit";
+        public const string Condition = "products.condition";
     }
 
     public static class Events
@@ -112,6 +113,8 @@ public sealed class ProductsModule : MatBizModule
             .CustomFields(Records.Product, "Artikel")
             .Lookup(Lists.Unit, "Einheiten", ("stueck", "Stück"), ("stunde", "Stunde"), ("tag", "Tag"), ("kg", "kg"), ("m", "m"), ("m2", "m²"), ("liter", "Liter"),
                 ("paket", "Paket"))
+            .Lookup(Lists.Condition, "Zustand", ("neu", "Neu"), ("vorfuehr", "Vorführgerät"), ("b-ware", "B-Ware"), ("gebraucht", "Gebraucht"),
+                ("defekt", "Defekt / für Bastler"))
             .Search<ProductSearch>()
             .Share<ProductShare>();
     }

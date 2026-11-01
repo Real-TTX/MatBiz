@@ -18,7 +18,7 @@ namespace MatBiz.Modules.Invoicing.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("invoicing")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -261,6 +261,9 @@ namespace MatBiz.Modules.Invoicing.Data.Migrations
                     b.Property<long>("InvoiceId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("MarginScheme")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("NetAmount")
                         .HasColumnType("numeric(18,2)");
 
@@ -482,6 +485,9 @@ namespace MatBiz.Modules.Invoicing.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("MarginScheme")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")

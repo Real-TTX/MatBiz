@@ -18,7 +18,7 @@ namespace MatBiz.Modules.Sales.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("sales")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -159,6 +159,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("MarginScheme")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")
@@ -386,6 +389,9 @@ namespace MatBiz.Modules.Sales.Data.Migrations
 
                     b.Property<long>("DocumentId")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("MarginScheme")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("NetAmount")
                         .HasColumnType("numeric(18,2)");

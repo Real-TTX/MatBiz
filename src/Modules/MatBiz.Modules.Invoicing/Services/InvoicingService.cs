@@ -53,7 +53,7 @@ public sealed record InvoiceEventPayload(long Id, string Kind, string Number, st
     IReadOnlyList<VatAmount> Vat);
 
 /// <summary>The net amount and the tax of one VAT rate of an invoice (what accounting books).</summary>
-public sealed record VatAmount(decimal Rate, decimal Net, decimal Vat);
+public sealed record VatAmount(decimal Rate, decimal Net, decimal Vat, bool MarginScheme = false);
 
 /// <summary>The payload of <c>invoicing.payment.received</c> (version 1).</summary>
 public sealed record PaymentEventPayload(long PaymentId, long InvoiceId, string InvoiceNumber, long CustomerId, string CustomerName, decimal Amount, string PaymentDate,
@@ -61,7 +61,7 @@ public sealed record PaymentEventPayload(long PaymentId, long InvoiceId, string 
 
 /// <summary>A line of a sales order as the events of sales carry it.</summary>
 public sealed record OrderLine(int Position, long? ProductId, string? ProductNumber, string Description, decimal Quantity, string Unit, decimal UnitPrice,
-    decimal DiscountPercent, decimal VatRate, decimal NetAmount);
+    decimal DiscountPercent, decimal VatRate, decimal NetAmount, bool MarginScheme = false);
 
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
 {
@@ -155,7 +155,7 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
         invoice.Lines = [.. lines.OrderBy(l => l.Position).Select((l, index) => new InvoiceLine
         {
             Position = index + 1, ProductId = l.ProductId, ProductNumber = l.ProductNumber, Description = l.Description, Quantity = l.Quantity, Unit = l.Unit,
-            UnitPrice = l.UnitPrice, DiscountPercent = l.DiscountPercent, VatRate = l.VatRate, NetAmount = l.NetAmount,
+            UnitPrice = l.UnitPrice, DiscountPercent = l.DiscountPercent, VatRate = l.MarginScheme ? 0m : l.VatRate, NetAmount = l.NetAmount, MarginScheme = l.MarginScheme,
         })];
         Totals(invoice);
         db.Invoice.Add(invoice);
@@ -263,7 +263,9 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
             errors[nameof(InvoiceLineInput.DiscountPercent)] = "Der Rabatt liegt zwischen 0 und 100 %.";
         }
 
-        var vat = input.VatRate ?? product?.VatRate ?? 19m;
+        // An article under the margin scheme (§ 25a UStG): its price is the final price and the line shows no VAT.
+        var margin = product?.MarginScheme == true;
+        var vat = margin ? 0m : input.VatRate ?? product?.VatRate ?? 19m;
         if (!VatRates.Contains(vat))
         {
             errors[nameof(InvoiceLineInput.VatRate)] = "Erlaubt sind 19, 7 und 0 Prozent.";
@@ -285,6 +287,7 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
             UnitPrice = price!.Value,
             DiscountPercent = discount,
             VatRate = vat,
+            MarginScheme = margin,
         };
         line.NetAmount = LineNet(line);
         invoice.Lines.Add(line);
@@ -425,7 +428,7 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
             Lines = [.. invoice.Lines.OrderBy(l => l.Position).Select(l => new InvoiceLine
             {
                 Position = l.Position, ProductId = l.ProductId, ProductNumber = l.ProductNumber, Description = l.Description, Quantity = -l.Quantity, Unit = l.Unit,
-                UnitPrice = l.UnitPrice, DiscountPercent = l.DiscountPercent, VatRate = l.VatRate, NetAmount = -l.NetAmount,
+                UnitPrice = l.UnitPrice, DiscountPercent = l.DiscountPercent, VatRate = l.VatRate, NetAmount = -l.NetAmount, MarginScheme = l.MarginScheme,
             })],
         };
         Totals(credit);
@@ -447,8 +450,9 @@ public sealed class InvoicingService(InvoicingDbContext db, ISettings settings, 
     public static decimal LineNet(InvoiceLine l) => Math.Round(l.Quantity * l.UnitPrice * (1 - l.DiscountPercent / 100m), 2, MidpointRounding.AwayFromZero);
 
     public static IReadOnlyList<VatAmount> VatGroups(IEnumerable<InvoiceLine> lines)
-        => [.. lines.GroupBy(l => l.VatRate).OrderByDescending(g => g.Key)
-            .Select(g => new VatAmount(g.Key, g.Sum(l => l.NetAmount), Math.Round(g.Sum(l => l.NetAmount) * g.Key / 100m, 2, MidpointRounding.AwayFromZero)))];
+        => [.. lines.GroupBy(l => (l.VatRate, l.MarginScheme)).OrderBy(g => g.Key.MarginScheme).ThenByDescending(g => g.Key.VatRate)
+            .Select(g => new VatAmount(g.Key.VatRate, g.Sum(l => l.NetAmount), Math.Round(g.Sum(l => l.NetAmount) * g.Key.VatRate / 100m, 2, MidpointRounding.AwayFromZero),
+                g.Key.MarginScheme))];
 
     public static void Totals(Invoice i)
     {

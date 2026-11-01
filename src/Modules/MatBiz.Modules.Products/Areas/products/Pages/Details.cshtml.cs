@@ -32,6 +32,9 @@ public sealed class DetailsModel(ProductService products, VariantService variant
 
     public IReadOnlyList<LookupValue> Groups { get; private set; } = [];
 
+    /// <summary>The label of the condition of the article (its key when the value list no longer has it).</summary>
+    public string? ConditionLabel { get; private set; }
+
     public string GroupLabel(string? key) => key is null ? "alle Kunden" : Groups.FirstOrDefault(g => g.Key == key)?.Label ?? key;
 
     public IReadOnlyList<VariantOption> Options { get; private set; } = [];
@@ -255,6 +258,9 @@ public sealed class DetailsModel(ProductService products, VariantService variant
         Product = product;
         CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
         Groups = await lookups.ValuesAsync(PricingService.GroupList, true, HttpContext.RequestAborted);
+        ConditionLabel = product.Condition is { } condition
+            ? (await lookups.ValuesAsync(ProductsModule.Lists.Condition, true, HttpContext.RequestAborted)).FirstOrDefault(v => v.Key == condition)?.Label ?? condition
+            : null;
         Relations = await relations.OfAsync(product.Id, HttpContext.RequestAborted);
         Attachments = await attachments.OfAsync(product.Id, HttpContext.RequestAborted);
         UsedBy = await relations.UsedByAsync(product.Id, HttpContext.RequestAborted);

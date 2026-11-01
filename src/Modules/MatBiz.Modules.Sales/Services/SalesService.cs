@@ -55,11 +55,11 @@ public sealed record LineInput
 
 /// <summary>An article line of a document in the events (free lines without an article are left out).</summary>
 public sealed record SalesItem(long ProductId, string? ProductNumber, decimal Quantity, string Unit,
-    string? Description = null, decimal? UnitPrice = null, decimal? DiscountPercent = null, decimal? VatRate = null);
+    string? Description = null, decimal? UnitPrice = null, decimal? DiscountPercent = null, decimal? VatRate = null, bool MarginScheme = false);
 
 /// <summary>Every line of a document in the events, free lines too (for invoicing).</summary>
 public sealed record SalesLineItem(int Position, long? ProductId, string? ProductNumber, string Description, decimal Quantity, string Unit, decimal UnitPrice,
-    decimal DiscountPercent, decimal VatRate, decimal NetAmount);
+    decimal DiscountPercent, decimal VatRate, decimal NetAmount, bool MarginScheme = false);
 
 /// <summary>The payload of the sales events (version 1); <c>Items</c> are the article lines (added later, compatible).</summary>
 public sealed record SalesEventPayload(long Id, string Kind, string Number, string Status, long CustomerId, string CustomerNumber, string CustomerName,
@@ -67,7 +67,7 @@ public sealed record SalesEventPayload(long Id, string Kind, string Number, stri
     IReadOnlyList<SalesLineItem>? Lines = null, string? CustomerReference = null);
 
 /// <summary>The VAT of one rate on a document: the net sum of its lines and the tax on it.</summary>
-public sealed record VatGroup(decimal Rate, decimal Net, decimal Vat);
+public sealed record VatGroup(decimal Rate, decimal Net, decimal Vat, bool MarginScheme = false);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -307,7 +307,9 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             errors[nameof(LineInput.DiscountPercent)] = "Der Rabatt liegt zwischen 0 und 100 %.";
         }
 
-        var vat = input.VatRate ?? product?.VatRate ?? (lineId is not null ? line.VatRate : 19m);
+        // An article under the margin scheme (§ 25a UStG): its price is the final price and the line shows no VAT.
+        var margin = product?.MarginScheme ?? (input.ProductId is not null && input.ProductId == line.ProductId && line.MarginScheme);
+        var vat = margin ? 0m : input.VatRate ?? product?.VatRate ?? (lineId is not null ? line.VatRate : 19m);
         if (!VatRates.Contains(vat))
         {
             errors[nameof(LineInput.VatRate)] = "Erlaubt sind 19, 7 und 0 Prozent.";
@@ -335,6 +337,7 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
         line.UnitPrice = price!.Value;
         line.DiscountPercent = discount;
         line.VatRate = vat;
+        line.MarginScheme = margin;
         line.NetAmount = LineNet(line);
         if (lineId is null)
         {
@@ -464,7 +467,7 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
             Lines = [.. quote.Lines.OrderBy(l => l.Position).Select(l => new SalesLine
             {
                 Position = l.Position, ProductId = l.ProductId, ProductNumber = l.ProductNumber, Description = l.Description, Quantity = l.Quantity, Unit = l.Unit,
-                UnitPrice = l.UnitPrice, DiscountPercent = l.DiscountPercent, VatRate = l.VatRate, NetAmount = l.NetAmount,
+                UnitPrice = l.UnitPrice, DiscountPercent = l.DiscountPercent, VatRate = l.VatRate, NetAmount = l.NetAmount, MarginScheme = l.MarginScheme,
             })],
         };
         Totals(order);
@@ -492,8 +495,9 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
 
     /// <summary>The VAT per rate: the net sum of the lines of a rate, the tax rounded once per rate.</summary>
     public static IReadOnlyList<VatGroup> VatGroups(IEnumerable<SalesLine> lines)
-        => [.. lines.GroupBy(l => l.VatRate).OrderByDescending(g => g.Key)
-            .Select(g => new VatGroup(g.Key, g.Sum(l => l.NetAmount), Math.Round(g.Sum(l => l.NetAmount) * g.Key / 100m, 2, MidpointRounding.AwayFromZero)))];
+        => [.. lines.GroupBy(l => (l.VatRate, l.MarginScheme)).OrderBy(g => g.Key.MarginScheme).ThenByDescending(g => g.Key.VatRate)
+            .Select(g => new VatGroup(g.Key.VatRate, g.Sum(l => l.NetAmount), Math.Round(g.Sum(l => l.NetAmount) * g.Key.VatRate / 100m, 2, MidpointRounding.AwayFromZero),
+                g.Key.MarginScheme))];
 
     public static void Totals(SalesDocument d)
     {
@@ -506,9 +510,9 @@ public sealed class SalesService(SalesDbContext db, ISettings settings, TimeProv
     public static SalesEventPayload Payload(SalesDocument d)
         => new(d.Id, d.Kind.ToString(), d.Number, d.Status.ToString(), d.CustomerId, d.CustomerNumber, d.CustomerName, d.NetTotal, d.VatTotal, d.GrossTotal, d.Currency, d.SourceId,
             [.. d.Lines.Where(l => l.ProductId is not null).OrderBy(l => l.Position)
-                .Select(l => new SalesItem(l.ProductId!.Value, l.ProductNumber, l.Quantity, l.Unit, l.Description, l.UnitPrice, l.DiscountPercent, l.VatRate))],
+                .Select(l => new SalesItem(l.ProductId!.Value, l.ProductNumber, l.Quantity, l.Unit, l.Description, l.UnitPrice, l.DiscountPercent, l.VatRate, l.MarginScheme))],
             [.. d.Lines.OrderBy(l => l.Position).Select(l => new SalesLineItem(l.Position, l.ProductId, l.ProductNumber, l.Description, l.Quantity, l.Unit, l.UnitPrice,
-                l.DiscountPercent, l.VatRate, l.NetAmount))],
+                l.DiscountPercent, l.VatRate, l.NetAmount, l.MarginScheme))],
             d.CustomerReference);
 
     private Dictionary<string, string> Validate(SalesKind kind, DocumentInput input)

@@ -41,6 +41,18 @@
                 <dt>Schlagwörter</dt><dd>@if (p.Tags.Count == 0) { @Ui.None } else { foreach (var t in p.Tags) { <span class="mat-tag">@t</span> } }</dd>
             </dl>
         </mb-card>
+        @if (p.Kind == ProductKind.Goods && (p.Condition is not null || p.SerialNumber is not null || p.IsUnique || p.MarginScheme || p.ConditionNote is not null))
+        {
+            <mb-card title="Handel" icon="tag">
+                <dl class="mat-kv" id="retail">
+                    @if (Model.ConditionLabel is not null) { <dt>Zustand</dt><dd>@Model.ConditionLabel</dd> }
+                    @if (p.SerialNumber is not null) { <dt>Seriennummer</dt><dd class="mat-mono">@p.SerialNumber</dd> }
+                    <dt>Einzelstück</dt><dd>@(p.IsUnique ? "ja" : "nein")</dd>
+                    <dt>Besteuerung</dt><dd>@(p.MarginScheme ? "Differenzbesteuerung (§ 25a UStG)" : "Regelbesteuerung")</dd>
+                    @if (p.ConditionNote is not null) { <dt>Zustand im Detail</dt><dd style="white-space: pre-line">@p.ConditionNote</dd> }
+                </dl>
+            </mb-card>
+        }
         @if (p.ShortDescription is not null || p.Description is not null)
         {
             <mb-card title="Beschreibung" icon="file-text">

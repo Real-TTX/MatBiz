@@ -11,9 +11,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Modules.Sales.Api;
 
 public sealed record LineDto(long Id, int Position, long? ProductId, string? ProductNumber, string Description, decimal Quantity, string Unit, decimal UnitPrice,
-    decimal DiscountPercent, decimal VatRate, decimal NetAmount)
+    decimal DiscountPercent, decimal VatRate, decimal NetAmount, bool MarginScheme = false)
 {
-    public static LineDto Of(SalesLine l) => new(l.Id, l.Position, l.ProductId, l.ProductNumber, l.Description, l.Quantity, l.Unit, l.UnitPrice, l.DiscountPercent, l.VatRate, l.NetAmount);
+    public static LineDto Of(SalesLine l) => new(l.Id, l.Position, l.ProductId, l.ProductNumber, l.Description, l.Quantity, l.Unit, l.UnitPrice, l.DiscountPercent, l.VatRate, l.NetAmount,
+        l.MarginScheme);
 }
 
 /// <summary>A quote or an order as the API shows it (version 1 of the contract: fields may be added, never renamed or removed).</summary>

@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Products.Pages;
 
 /// <summary>Creates and changes an article. GTIN and weight appear only for goods; purchase price and margin only with the right to them.</summary>
 [RequirePermission(ProductsModule.Permissions.Write)]
-public sealed class EditModel(ProductService products, IPlatformContext platform, ICustomFields customFields) : PageModelBase
+public sealed class EditModel(ProductService products, IPlatformContext platform, ICustomFields customFields, ILookups lookups) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -64,6 +64,11 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         [Display(Name = "Verpackungseinheit")] public decimal? PackagingUnit { get; set; }
         [Display(Name = "Zolltarifnummer")] public string? CustomsTariff { get; set; }
         [Display(Name = "Ursprungsland")] public string? CountryOfOrigin { get; set; }
+        [Display(Name = "Zustand")] public string? Condition { get; set; }
+        [Display(Name = "Zustandsbeschreibung")] public string? ConditionNote { get; set; }
+        [Display(Name = "Seriennummer")] public string? SerialNumber { get; set; }
+        [Display(Name = "Einzelstück")] public bool IsUnique { get; set; }
+        [Display(Name = "Differenzbesteuerung (§ 25a UStG)")] public bool MarginScheme { get; set; }
 
         public ProductInput ToInput() => new()
         {
@@ -89,6 +94,11 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
             PackagingUnit = PackagingUnit,
             CustomsTariff = CustomsTariff,
             CountryOfOrigin = CountryOfOrigin,
+            Condition = Condition,
+            ConditionNote = ConditionNote,
+            SerialNumber = SerialNumber,
+            IsUnique = IsUnique,
+            MarginScheme = MarginScheme,
         };
     }
 
@@ -117,6 +127,8 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
 
     public List<SelectListItem> Categories { get; private set; } = [];
 
+    public List<SelectListItem> Conditions { get; private set; } = [];
+
     public CustomFieldForm CustomForm { get; private set; } = new(ProductsModule.Records.Product, []);
 
     public async Task<IActionResult> OnGetAsync()
@@ -136,7 +148,8 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
                 PurchasePrice = SeesPurchasePrices ? p.PurchasePrice : null, VatRate = decimal.Round(p.VatRate, 0), Gtin = p.Gtin, WeightKg = p.WeightKg,
                 Tags = string.Join(", ", p.Tags), Remarks = p.Remarks, ShortDescription = p.ShortDescription, Manufacturer = p.Manufacturer,
                 ManufacturerNumber = p.ManufacturerNumber, LengthCm = p.LengthCm, WidthCm = p.WidthCm, HeightCm = p.HeightCm, PackagingUnit = p.PackagingUnit,
-                CustomsTariff = p.CustomsTariff, CountryOfOrigin = p.CountryOfOrigin,
+                CustomsTariff = p.CustomsTariff, CountryOfOrigin = p.CountryOfOrigin, Condition = p.Condition, ConditionNote = p.ConditionNote,
+                SerialNumber = p.SerialNumber, IsUnique = p.IsUnique, MarginScheme = p.MarginScheme,
             };
         }
         else
@@ -204,5 +217,7 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         }
 
         Units = [.. units.Select(u => new SelectListItem(u, u))];
+        Conditions = [.. (await lookups.ValuesAsync(ProductsModule.Lists.Condition, false, HttpContext.RequestAborted))
+            .Where(v => v.Active || v.Key == Input.Condition).Select(v => new SelectListItem(v.Label, v.Key))];
     }
 }

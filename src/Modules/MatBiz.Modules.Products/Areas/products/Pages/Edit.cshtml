@@ -46,6 +46,18 @@
         </mb-card>
     </div>
 
+    <div data-show-if="Input.Kind" data-show-value="Goods">
+        <mb-card title="Handel" icon="tag">
+            <div class="mat-form__grid">
+                <mb-select for="Input.Condition" label="Zustand" items="Model.Conditions" empty="(keine Angabe)" />
+                <mb-input for="Input.SerialNumber" label="Seriennummer" autocomplete="off" />
+                <mb-switch for="Input.IsUnique" label="Einzelstück" hint="Es gibt genau dieses eine Stück: ein Verkauf auf einem Kanal beendet die Angebote auf allen anderen." />
+                <mb-switch for="Input.MarginScheme" label="Differenzbesteuerung (§ 25a UStG)" hint="Gebrauchtware von Privat: der Verkaufspreis ist der Endpreis, Belege weisen keine Umsatzsteuer aus." />
+                <mb-textarea for="Input.ConditionNote" label="Zustandsbeschreibung" rows="4" full="true" hint="Gebrauchsspuren, Zubehör, Reparaturen: erscheint in den Anzeigen der Kanäle." />
+            </div>
+        </mb-card>
+    </div>
+
     <partial name="_CustomFields" model="Model.CustomForm" />
 
     <mb-card title="Weiteres" icon="tag">

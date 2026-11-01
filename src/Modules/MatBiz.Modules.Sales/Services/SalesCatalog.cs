@@ -72,6 +72,7 @@ public sealed class SalesCatalog(SalesDbContext db) : IEventHandler
             row.Unit = Text(data, "unit") ?? row.Unit;
             row.SalesPrice = Number(data, "salesPrice");
             row.VatRate = Number(data, "vatRate") ?? row.VatRate;
+            row.MarginScheme = data.TryGetProperty("marginScheme", out var margin) && margin.ValueKind == JsonValueKind.True;
             row.Prices = data.TryGetProperty("prices", out var prices) && prices.ValueKind == JsonValueKind.Array && prices.GetArrayLength() > 0 ? prices.GetRawText() : null;
             row.IsDeleted = deleted;
             row.EventDate = envelope.OccurredUtc;

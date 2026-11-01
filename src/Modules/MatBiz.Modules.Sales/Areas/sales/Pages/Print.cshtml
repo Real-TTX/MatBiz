@@ -65,14 +65,14 @@
                         <td class="num">@Fmt.Number(l.Quantity, l.Quantity == decimal.Truncate(l.Quantity) ? 0 : 3) @l.Unit</td>
                         <td class="num">@Model.Money(l.UnitPrice)</td>
                         <td class="num">@(l.DiscountPercent == 0 ? "" : l.DiscountPercent.ToString("0.##", Fmt.Culture) + " %")</td>
-                        <td class="num">@l.VatRate.ToString("0.##", Fmt.Culture) %</td>
+                        <td class="num">@(l.MarginScheme ? "§ 25a" : l.VatRate.ToString("0.##", Fmt.Culture) + " %")</td>
                         <td class="num">@Model.Money(l.NetAmount)</td>
                     </tr>
                 }
             </tbody>
             <tbody>
                 <tr class="sum"><td colspan="6" class="num">Summe netto</td><td class="num">@Model.Money(d.NetTotal)</td></tr>
-                @foreach (var g in Model.Vat)
+                @foreach (var g in Model.Vat.Where(g => !g.MarginScheme))
                 {
                     <tr class="sum"><td colspan="6" class="num">zzgl. @g.Rate.ToString("0.##", Fmt.Culture) % MwSt auf @Model.Money(g.Net)</td><td class="num">@Model.Money(g.Vat)</td></tr>
                 }
@@ -80,6 +80,10 @@
             </tbody>
         </table>
 
+@if (d.Lines.Any(l => l.MarginScheme))
+        {
+            <p class="muted">Gebrauchtgegenstände/Sonderregelung: Für die mit § 25a gekennzeichneten Positionen gilt die Differenzbesteuerung nach § 25a UStG; die Umsatzsteuer wird nicht gesondert ausgewiesen.</p>
+        }
         @if (d.Terms is not null) { <p class="prewrap">@d.Terms</p> }
         @if (d.Kind == SalesKind.Quote && d.ValidUntil is { } valid) { <p class="muted">Dieses Angebot gilt bis zum @Fmt.Date(valid).</p> }
     </div>

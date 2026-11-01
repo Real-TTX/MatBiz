@@ -63,6 +63,7 @@ public sealed class InvoicingCatalog(InvoicingDbContext db) : IEventHandler
             row.Unit = Text(data, "unit") ?? row.Unit;
             row.SalesPrice = Number(data, "salesPrice");
             row.VatRate = Number(data, "vatRate") ?? row.VatRate;
+            row.MarginScheme = data.TryGetProperty("marginScheme", out var margin) && margin.ValueKind == JsonValueKind.True;
             row.IsDeleted = deleted;
             row.EventDate = envelope.OccurredUtc;
         }

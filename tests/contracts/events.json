@@ -1116,6 +1116,31 @@
         "name": "prices",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "condition",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "serialNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "isUnique",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "marginScheme",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "gtin",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1199,6 +1224,31 @@
         "name": "prices",
         "type": "array",
         "nullable": true
+      },
+      {
+        "name": "condition",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "serialNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "isUnique",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "marginScheme",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "gtin",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1281,6 +1331,31 @@
       {
         "name": "prices",
         "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "condition",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "serialNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "isUnique",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "marginScheme",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "gtin",
+        "type": "string",
         "nullable": true
       }
     ]

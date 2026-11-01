@@ -56,6 +56,18 @@ public sealed record ProductInput
 
     public string? CountryOfOrigin { get; init; }
 
+    /// <summary>The condition: a key of the value list <c>products.condition</c> (neu, vorfuehr, b-ware, gebraucht, defekt …).</summary>
+    public string? Condition { get; init; }
+
+    public string? ConditionNote { get; init; }
+
+    public string? SerialNumber { get; init; }
+
+    public bool IsUnique { get; init; }
+
+    /// <summary>Differenzbesteuerung (§ 25a UStG): the sales price is the final price.</summary>
+    public bool MarginScheme { get; init; }
+
     /// <summary>The custom fields (<c>{"material": "stahl"}</c>); left out, they stay as they are.</summary>
     public JsonElement? CustomFields { get; init; }
 
@@ -68,7 +80,8 @@ public sealed record CategoryInput(string Name, string? Description, int SortOrd
 /// <summary>The payload of the article events (version 1): what other modules need to know, never the purchase price.</summary>
 public sealed record ProductEventPayload(long Id, string Number, string Name, string Kind, string Status, string Unit, decimal? SalesPrice, decimal VatRate, string? Category,
     string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null, long? ParentId = null,
-    IReadOnlyList<PriceTierPayload>? Prices = null);
+    IReadOnlyList<PriceTierPayload>? Prices = null, string? Condition = null, string? SerialNumber = null, bool IsUnique = false, bool MarginScheme = false,
+    string? Gtin = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -201,6 +214,27 @@ private IReadOnlyList<string>? _units;
         if (!string.IsNullOrWhiteSpace(input.CountryOfOrigin) && !CountryPattern().IsMatch(input.CountryOfOrigin.Trim().ToUpperInvariant()))
         {
             errors[nameof(ProductInput.CountryOfOrigin)] = "Bitte den Ländercode mit zwei Buchstaben (DE, CN, IT …).";
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Condition)
+            && (await lookups.ValuesAsync(ProductsModule.Lists.Condition, true, ct)).All(v => !string.Equals(v.Key, input.Condition.Trim(), StringComparison.Ordinal)))
+        {
+            errors[nameof(ProductInput.Condition)] = "Diesen Zustand gibt es nicht (Administration › Wertelisten › Zustand).";
+        }
+
+        if ((input.SerialNumber?.Trim().Length ?? 0) > 100)
+        {
+            errors[nameof(ProductInput.SerialNumber)] = "Die Seriennummer ist zu lang (höchstens 100 Zeichen).";
+        }
+
+        if ((input.ConditionNote?.Trim().Length ?? 0) > 4000)
+        {
+            errors[nameof(ProductInput.ConditionNote)] = "Die Zustandsbeschreibung ist zu lang (höchstens 4000 Zeichen).";
+        }
+
+        if (input.MarginScheme && input.Kind != ProductKind.Goods)
+        {
+            errors[nameof(ProductInput.MarginScheme)] = "Differenzbesteuerung gibt es nur für Waren (Gebrauchtgegenstände).";
         }
 
         return errors;
@@ -441,7 +475,8 @@ private IReadOnlyList<string>? _units;
 
     public static ProductEventPayload Payload(Product p)
         => new(p.Id, p.Number, p.Name, p.Kind.ToString(), p.Status.ToString(), p.Unit, p.SalesPrice, p.VatRate, p.Category?.Name, p.ShortDescription, p.Manufacturer,
-            p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues), p.ParentId, [.. p.Prices.Select(PricingService.Payload)]);
+            p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues), p.ParentId, [.. p.Prices.Select(PricingService.Payload)], p.Condition, p.SerialNumber,
+            p.IsUnique, p.MarginScheme, p.Gtin);
 
     private void Apply(Product product, ProductInput input)
     {
@@ -473,6 +508,11 @@ private IReadOnlyList<string>? _units;
         product.PackagingUnit = goods ? input.PackagingUnit : null;
         product.CustomsTariff = goods ? Text(input.CustomsTariff)?.Replace(" ", string.Empty, StringComparison.Ordinal) : null;
         product.CountryOfOrigin = goods ? Text(input.CountryOfOrigin)?.ToUpperInvariant() : null;
+        product.Condition = goods ? Text(input.Condition) : null;
+        product.ConditionNote = goods ? Text(input.ConditionNote) : null;
+        product.SerialNumber = goods ? Text(input.SerialNumber) : null;
+        product.IsUnique = goods && input.IsUnique;
+        product.MarginScheme = goods && input.MarginScheme;
     }
 
     // ------------------------------------------------------------------------------------------------ pictures

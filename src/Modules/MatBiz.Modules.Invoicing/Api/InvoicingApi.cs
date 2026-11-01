@@ -11,9 +11,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Modules.Invoicing.Api;
 
 public sealed record InvoiceLineDto(long Id, int Position, long? ProductId, string? ProductNumber, string Description, decimal Quantity, string Unit, decimal UnitPrice,
-    decimal DiscountPercent, decimal VatRate, decimal NetAmount)
+    decimal DiscountPercent, decimal VatRate, decimal NetAmount, bool MarginScheme = false)
 {
-    public static InvoiceLineDto Of(InvoiceLine l) => new(l.Id, l.Position, l.ProductId, l.ProductNumber, l.Description, l.Quantity, l.Unit, l.UnitPrice, l.DiscountPercent, l.VatRate, l.NetAmount);
+    public static InvoiceLineDto Of(InvoiceLine l) => new(l.Id, l.Position, l.ProductId, l.ProductNumber, l.Description, l.Quantity, l.Unit, l.UnitPrice, l.DiscountPercent, l.VatRate, l.NetAmount,
+        l.MarginScheme);
 }
 
 public sealed record PaymentDto(long Id, DateOnly PaymentDate, decimal Amount, string? Method, string? Reference)

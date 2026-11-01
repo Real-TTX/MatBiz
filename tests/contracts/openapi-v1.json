@@ -6277,6 +6277,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "marginScheme": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -7685,6 +7689,32 @@
             "items": {
               "$ref": "#/components/schemas/ProductPriceDto"
             }
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "conditionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isUnique": {
+            "type": "boolean",
+            "default": false
+          },
+          "marginScheme": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -7843,6 +7873,30 @@
               "null",
               "string"
             ]
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "conditionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isUnique": {
+            "type": "boolean"
+          },
+          "marginScheme": {
+            "type": "boolean"
           },
           "customFields": {
             "oneOf": [

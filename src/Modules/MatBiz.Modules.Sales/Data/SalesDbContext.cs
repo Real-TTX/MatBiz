@@ -137,6 +137,9 @@ public class SalesLine : TenantEntity
 
     /// <summary>Quantity × price − discount, rounded to cents.</summary>
     public decimal NetAmount { get; set; }
+
+    /// <summary>Differenzbesteuerung (§ 25a UStG): the price is the final price, the line shows no VAT (its rate is 0).</summary>
+    public bool MarginScheme { get; set; }
 }
 
 /// <summary>The customers as this module knows them: a read model written only by the events of the module "crm".</summary>
@@ -197,6 +200,9 @@ public class ProductRef : AuditedEntity, ITenantOwned, INotAudited
 
     /// <summary>The further prices of the article (JSON as the article events carry them: minQuantity, price, customerGroup, validFrom, validTo).</summary>
     public string? Prices { get; set; }
+
+    /// <summary>The article is sold under the margin scheme (§ 25a UStG).</summary>
+    public bool MarginScheme { get; set; }
 
     public bool IsDeleted { get; set; }
 

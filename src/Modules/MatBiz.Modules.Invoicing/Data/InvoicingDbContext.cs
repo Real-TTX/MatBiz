@@ -121,6 +121,9 @@ public class InvoiceLine : TenantEntity
     public decimal VatRate { get; set; } = 19m;
 
     public decimal NetAmount { get; set; }
+
+    /// <summary>Differenzbesteuerung (§ 25a UStG): the price is the final price, the line shows no VAT (its rate is 0).</summary>
+    public bool MarginScheme { get; set; }
 }
 
 /// <summary>Money that came in for an invoice.</summary>
@@ -214,6 +217,9 @@ public class ProductRef : AuditedEntity, ITenantOwned, INotAudited
     public decimal? SalesPrice { get; set; }
 
     public decimal VatRate { get; set; } = 19m;
+
+    /// <summary>The article is sold under the margin scheme (§ 25a UStG).</summary>
+    public bool MarginScheme { get; set; }
 
     public bool IsDeleted { get; set; }
 

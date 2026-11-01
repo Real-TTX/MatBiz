@@ -19,7 +19,7 @@ namespace MatBiz.Modules.Products.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("products")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -75,6 +75,14 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<long?>("CategoryId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("Condition")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("ConditionNote")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<string>("CountryOfOrigin")
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)");
@@ -107,6 +115,9 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<decimal?>("HeightCm")
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<bool>("IsUnique")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -122,6 +133,9 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<string>("ManufacturerNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("MarginScheme")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -147,6 +161,10 @@ namespace MatBiz.Modules.Products.Data.Migrations
 
                     b.Property<decimal?>("SalesPrice")
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("ShortDescription")
                         .HasMaxLength(500)
@@ -208,6 +226,8 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.HasIndex("TenantId", "Number")
                         .IsUnique()
                         .HasFilter("\"UpdateState\" <> 0");
+
+                    b.HasIndex("TenantId", "SerialNumber");
 
                     b.ToTable("Product", "products");
                 });

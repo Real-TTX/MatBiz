@@ -138,7 +138,7 @@
                             <td data-label="Menge" class="mat-num">@Fmt.Number(l.Quantity, l.Quantity == decimal.Truncate(l.Quantity) ? 0 : 3) @l.Unit</td>
                             <td data-label="Einzelpreis" class="mat-num mat-hide-sm">@Model.Money(l.UnitPrice)</td>
                             <td data-label="Rabatt" class="mat-num mat-hide-sm">@(l.DiscountPercent == 0 ? "–" : l.DiscountPercent.ToString("0.##", Fmt.Culture) + " %")</td>
-                            <td data-label="MwSt" class="mat-num mat-hide-sm">@l.VatRate.ToString("0.##", Fmt.Culture) %</td>
+                            <td data-label="MwSt" class="mat-num mat-hide-sm">@(l.MarginScheme ? "§ 25a" : l.VatRate.ToString("0.##", Fmt.Culture) + " %")</td>
                             <td data-label="Netto" class="mat-num">@Model.Money(l.NetAmount)</td>
                             <td class="mat-table__cell-actions">
                                 @if (Model.Editable)
@@ -156,7 +156,7 @@
                     <tr><th scope="row" colspan="6" class="mat-num">Summe netto</th><td class="mat-num" id="net-total">@Model.Money(d.NetTotal)</td><td></td></tr>
                     @foreach (var g in Model.Vat)
                     {
-                        <tr><th scope="row" colspan="6" class="mat-num">MwSt @g.Rate.ToString("0.##", Fmt.Culture) % auf @Model.Money(g.Net)</th><td class="mat-num">@Model.Money(g.Vat)</td><td></td></tr>
+                        <tr><th scope="row" colspan="6" class="mat-num">@(g.MarginScheme ? "Differenzbesteuert (§ 25a UStG)" : "MwSt " + g.Rate.ToString("0.##", Fmt.Culture) + " %") auf @Model.Money(g.Net)</th><td class="mat-num">@Model.Money(g.Vat)</td><td></td></tr>
                     }
                     <tr><th scope="row" colspan="6" class="mat-num"><strong>Summe brutto</strong></th><td class="mat-num" id="gross-total"><strong>@Model.Money(d.GrossTotal)</strong></td><td></td></tr>
                 </tfoot>

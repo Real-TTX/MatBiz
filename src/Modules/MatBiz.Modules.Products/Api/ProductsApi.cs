@@ -53,7 +53,12 @@ public sealed record ProductDto(
     long? ParentId = null,
     IReadOnlyDictionary<string, string>? VariantValues = null,
     IReadOnlyList<VariantOption>? VariantOptions = null,
-    IReadOnlyList<ProductPriceDto>? Prices = null)
+    IReadOnlyList<ProductPriceDto>? Prices = null,
+    string? Condition = null,
+    string? ConditionNote = null,
+    string? SerialNumber = null,
+    bool IsUnique = false,
+    bool MarginScheme = false)
 {
     public static ProductDto Of(Product p, ProductService products)
     {
@@ -63,7 +68,7 @@ public sealed record ProductDto(
             DateTime.SpecifyKind(p.CreateDate, DateTimeKind.Utc), DateTime.SpecifyKind(p.UpdateDate, DateTimeKind.Utc), p.ShortDescription, p.Manufacturer, p.ManufacturerNumber,
             p.LengthCm, p.WidthCm, p.HeightCm, p.PackagingUnit, p.CustomsTariff, p.CountryOfOrigin, [.. p.Images.Select(ImageDto.Of)], CustomFieldPost.Element(p.CustomValues),
             p.ParentId, p.ParentId is null ? null : VariantService.ValuesOf(p), p.ParentId is null ? VariantService.OptionsOf(p) : null,
-            [.. p.Prices.Select(ProductPriceDto.Of)]);
+            [.. p.Prices.Select(ProductPriceDto.Of)], p.Condition, p.ConditionNote, p.SerialNumber, p.IsUnique, p.MarginScheme);
     }
 }
 
