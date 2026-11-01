@@ -64,6 +64,18 @@ Design, vollständig bedienbar auf dem Handy.
 
 ## Screenshots
 
+### Einmal pflegen, überall verkaufen
+
+![Artikel im Vertrieb: eine Zeile je Artikel, die Kanäle als Plaketten](docs/images/channels.png)
+
+Ein Artikel wird nur in MatBiz gepflegt. Auf seiner Seite schaltest du die Vertriebskanäle ein und drückst „Speichern und veröffentlichen“: Shopify
+und eBay stellt MatBiz selbst ein, Kleinanzeigen, Audio-Markt und das HiFi-Forum füllt die Browser-Erweiterung aus. Wird ein Einzelstück verkauft,
+endet es überall, und der Vertrieb legt einen Auftrag an.
+
+| Die Artikelseite | Ein Artikel auf seinen Kanälen | Auf dem Handy |
+|---|---|---|
+| ![Artikel bearbeiten mit Vertriebskanälen als Schalter](docs/images/product-edit.png) | ![Kanalwahl und Stand je Kanal](docs/images/channel-product.png) | ![Artikelseite auf dem Handy](docs/images/phone-product.png) |
+
 ### Vom Angebot zur Rechnung
 
 ![Ein Auftrag mit Positionen, Summen und Status](docs/images/sales-order.png)

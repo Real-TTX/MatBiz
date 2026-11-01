@@ -66,8 +66,9 @@ public sealed class ProductShare(ProductsDbContext db, ISettings settings) : ISh
             ("Art", Labels.Of(p.Kind)),
             ("Kategorie", p.Category?.Name),
             ("Einheit", p.Unit),
-            ("Preis netto", p.SalesPrice is { } net ? Fmt.Money(net, currency) : null),
-            ("Preis brutto", ProductService.Gross(p) is { } gross ? Fmt.Money(gross, currency) + " (inkl. " + Labels.Vat(p.VatRate) + " MwSt.)" : null),
+            ("Preis netto", p.MarginScheme ? null : p.SalesPrice is { } net ? Fmt.Money(net, currency) : null),
+            ("Preis brutto", ProductService.Gross(p) is { } gross
+                ? Fmt.Money(gross, currency) + (p.MarginScheme ? " (differenzbesteuert nach § 25a UStG)" : " (inkl. " + Labels.Vat(p.VatRate) + " MwSt.)") : null),
             ("EAN/GTIN", p.Gtin),
             ("Gewicht", p.WeightKg is { } kg ? Fmt.Number(kg, 2) + " kg" : null),
         ]);

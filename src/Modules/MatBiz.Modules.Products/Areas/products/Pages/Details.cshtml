@@ -186,9 +186,18 @@
     <div class="mat-col-12 mat-col-lg-6">
         <mb-card title="Preise" icon="receipt">
             <dl class="mat-kv">
-                <dt>Verkaufspreis netto</dt><dd>@Model.Money(p.SalesPrice)</dd>
-                <dt>Steuersatz</dt><dd>@Labels.Vat(p.VatRate)</dd>
-                <dt>Verkaufspreis brutto</dt><dd>@Model.Money(ProductService.Gross(p))</dd>
+                @if (p.MarginScheme)
+                {
+                    @* Margin scheme: the sales price is the final price; no VAT is added or shown. *@
+                    <dt>Endpreis</dt><dd id="final-price">@Model.Money(p.SalesPrice)</dd>
+                    <dt>Besteuerung</dt><dd>Differenzbesteuerung (§ 25a UStG), keine ausgewiesene MwSt.</dd>
+                }
+                else
+                {
+                    <dt>Verkaufspreis netto</dt><dd>@Model.Money(p.SalesPrice)</dd>
+                    <dt>Steuersatz</dt><dd>@Labels.Vat(p.VatRate)</dd>
+                    <dt>Verkaufspreis brutto</dt><dd>@Model.Money(ProductService.Gross(p))</dd>
+                }
                 @if (p.CompareAtPrice is { } compare) { <dt>Streichpreis netto</dt><dd id="compare-price"><s>@Model.Money(compare)</s></dd> }
                 @if (p.Handle is not null) { <dt>Adresse im Shop</dt><dd class="mat-mono">@p.Handle</dd> }
                 @if (Model.SeesPurchasePrices)

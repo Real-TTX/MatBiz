@@ -514,7 +514,9 @@ private IReadOnlyList<string>? _units;
     public static decimal? Margin(Product p)
         => p is { SalesPrice: > 0, PurchasePrice: { } purchase } ? Math.Round((p.SalesPrice.Value - purchase) / p.SalesPrice.Value * 100m, 1) : null;
 
-    public static decimal? Gross(Product p) => p.SalesPrice is { } net ? Math.Round(net * (1 + p.VatRate / 100m), 2) : null;
+    /// <summary>The final price: net plus VAT, or under the margin scheme the sales price itself (no VAT is added to it).</summary>
+    public static decimal? Gross(Product p)
+        => p.SalesPrice is not { } net ? null : p.MarginScheme ? Math.Round(net, 2) : Math.Round(net * (1 + p.VatRate / 100m), 2);
 
     /// <summary>The articles as CSV (semicolon, UTF-8 with BOM). The purchase price only with <paramref name="withPurchase"/>; cells that start with = + - @ are made harmless.</summary>
     public static string ToCsv(IEnumerable<Product> products, bool withPurchase)
