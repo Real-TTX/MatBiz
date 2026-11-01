@@ -73,3 +73,13 @@
 .mb-channels__item > .mat-hint, .mb-channels__item > .mat-collapse { grid-column: 1 / -1; }
 .mb-channels__state { display: inline-flex; align-items: center; gap: var(--mat-space-2, .5rem); }
 .mb-gallery__bar .mat-check { font-size: var(--mat-fs-sm, .85rem); }
+
+/* ---- the article page: pictures to sort, the text toolbar, inputs in table cells ----------------------------------------------------------- */
+.mb-images__thumb { width: 64px; height: 64px; object-fit: cover; border-radius: var(--mat-radius-sm, 6px); display: block; }
+.mb-images__main { display: none; color: var(--mat-accent-text, #0a7570); font-weight: 600; }
+.mb-images > .mat-item:first-child .mb-images__main { display: inline; }
+.mb-images .mat-item__aside { display: inline-flex; align-items: center; gap: var(--mat-space-3, .75rem); }
+.mb-md__bar { display: flex; flex-wrap: wrap; gap: var(--mat-space-1, .25rem); margin-bottom: var(--mat-space-2, .5rem); }
+.mb-md__bar [data-md="preview"] { margin-left: auto; }
+.mb-md__preview { border: 1px solid var(--mat-border, #ddd); border-radius: var(--mat-radius, 8px); padding: var(--mat-space-3, .75rem) var(--mat-space-4, 1rem); min-height: 10rem; }
+.mb-cell-input { min-width: 6rem; max-width: 10rem; }

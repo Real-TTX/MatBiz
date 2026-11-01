@@ -50,9 +50,36 @@ public interface IProductChannels
 
 /// <summary>A channel on the page of an article: whether the article is on it, the state in words and as a tone, the address of the offer.</summary>
 public sealed record ProductChannel(string Key, string Name, bool Automated, bool Enabled, bool Selected, string? Status, string? Tone, string? Url, decimal? Price,
-    string? Category, bool HasCategory, string? Problem);
+    string? Category, bool HasCategory, string? Problem)
+{
+    /// <summary>The own title on this channel (empty: made from the article), and the longest the channel takes.</summary>
+    public string? Title { get; init; }
 
-public sealed record ProductChannelChoice(string Key, bool Selected, decimal? Price = null, string? Category = null);
+    public string? DefaultTitle { get; init; }
+
+    public int TitleLength { get; init; } = 200;
+}
+
+public sealed record ProductChannelChoice(string Key, bool Selected, decimal? Price = null, string? Category = null, string? Title = null);
+
+/// <summary>
+/// The stock of an article for its page (the module "stock" registers it): what is there, reserved and available, and a count that sets the quantity
+/// in the default warehouse (an inventory booking). When the module is off, the article page shows no stock.
+/// </summary>
+public interface IProductStock
+{
+    /// <summary>Whether the actor may book stock (a count).</summary>
+    bool CanBook { get; }
+
+    /// <summary>The stock of the article, or null when the stock does not know it yet.</summary>
+    Task<ProductStockLevel?> OfAsync(long productId, CancellationToken ct = default);
+
+    /// <summary>Sets the counted quantity in the default warehouse; null when done or nothing to do, else the reason it failed.</summary>
+    Task<string?> CountAsync(long productId, decimal counted, string? note, CancellationToken ct = default);
+}
+
+/// <summary>On hand in all warehouses, reserved by orders, available; and the default warehouse with its quantity (the one a count sets).</summary>
+public sealed record ProductStockLevel(decimal OnHand, decimal Reserved, decimal Available, string DefaultWarehouse, decimal InDefaultWarehouse);
 
 /// <summary>The channel choice on a page (the partial <c>_ProductChannels</c>): the channels and which are checked now.</summary>
 public sealed record ProductChannelForm(IReadOnlyList<ProductChannel> Channels, IReadOnlySet<string> Checked);
@@ -64,7 +91,8 @@ public static class ProductChannelPost
     {
         var chosen = form["channel"].OfType<string>().ToHashSet(StringComparer.Ordinal);
         return [.. form["channelKey"].OfType<string>().Distinct(StringComparer.Ordinal).Select(key => new ProductChannelChoice(key, chosen.Contains(key),
-            Money(form[$"channelPrice.{key}"]), form[$"channelCategory.{key}"].ToString() is { Length: > 0 } category ? category.Trim() : null))];
+            Money(form[$"channelPrice.{key}"]), form[$"channelCategory.{key}"].ToString() is { Length: > 0 } category ? category.Trim() : null,
+            form[$"channelTitle.{key}"].ToString() is { Length: > 0 } title ? title.Trim() : null))];
     }
 
     public static IReadOnlySet<string> Checked(Microsoft.AspNetCore.Http.IFormCollection form) => form["channel"].OfType<string>().ToHashSet(StringComparer.Ordinal);

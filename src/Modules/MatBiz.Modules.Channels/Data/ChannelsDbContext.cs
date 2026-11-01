@@ -166,6 +166,15 @@ public class ProductRef : AuditedEntity, ITenantOwned, INotAudited
 
     public string? SeoDescription { get; set; }
 
+    /// <summary>The main article of a variant.</summary>
+    public long? ParentId { get; set; }
+
+    /// <summary>On a variant: its values (JSON <c>{"Farbe": "Silber"}</c>).</summary>
+    public string? VariantValues { get; set; }
+
+    /// <summary>On a main article: the attributes and their values (JSON <c>[{"name": "Farbe", "values": ["Schwarz", "Silber"]}]</c>).</summary>
+    public string? VariantOptions { get; set; }
+
     /// <summary>The ids of the pictures, the main picture first.</summary>
     public List<long> Images { get; set; } = [];
 
@@ -241,6 +250,9 @@ public class ChannelsDbContext(DbContextOptions<ChannelsDbContext> options, Modu
             e.Property(x => x.SalesPrice).HasColumnType("numeric(18,4)");
             e.Property(x => x.VatRate).HasColumnType("numeric(5,2)");
             e.Property(x => x.CompareAtPrice).HasColumnType("numeric(18,4)");
+            e.Property(x => x.VariantValues).HasColumnType("jsonb");
+            e.Property(x => x.VariantOptions).HasColumnType("jsonb");
+            e.HasIndex(x => new { x.TenantId, x.ParentId });
         });
         b.Entity<ChannelSync>().HasIndex(x => new { x.TenantId, x.Channel }).IsUnique();
     }

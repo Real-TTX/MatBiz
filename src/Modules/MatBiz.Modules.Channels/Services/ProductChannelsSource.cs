@@ -33,7 +33,12 @@ public sealed class ProductChannelsSource(ChannelsDbContext db, ChannelService c
                 listing?.ExternalUrl is { } url && ChannelService.IsWebAddress(url) ? url : null,
                 listing?.Price ?? (product is null ? null : channels.PriceOn(product, channel)), listing?.ChannelCategory,
                 channel is ChannelKind.Ebay or ChannelKind.Kleinanzeigen,
-                listing?.LastError ?? (listing?.Status == ListingStatus.Ending ? $"Wartet auf Beenden ({listing.EndReason})" : null)));
+                listing?.LastError ?? (listing?.Status == ListingStatus.Ending ? $"Wartet auf Beenden ({listing.EndReason})" : null))
+            {
+                Title = listing?.Title,
+                DefaultTitle = product is null ? null : ChannelService.DefaultTitle(product, channel),
+                TitleLength = ChannelService.TitleLength(channel),
+            });
         }
 
         return result;
@@ -73,6 +78,18 @@ public sealed class ProductChannelsSource(ChannelsDbContext db, ChannelService c
                 continue;
             }
 
+            if ((listing is null || !IsOpen(listing.Status)) && await channels.VariantProblemAsync(productId, channel, ct) is { } variantProblem)
+            {
+                problems[choice.Key] = variantProblem;
+                continue;
+            }
+
+            if (choice.Title is { Length: > 0 } title && title.Length > ChannelService.TitleLength(channel))
+            {
+                problems[choice.Key] = $"Der Titel ist zu lang (höchstens {ChannelService.TitleLength(channel)} Zeichen).";
+                continue;
+            }
+
             if (listing is { Status: ListingStatus.Sold } && (product?.IsUnique ?? true))
             {
                 problems[choice.Key] = "Dieses Einzelstück ist dort schon verkauft.";
@@ -92,10 +109,11 @@ public sealed class ProductChannelsSource(ChannelsDbContext db, ChannelService c
                 listing.EndedDate = null;
             }
 
-            if (listing.Price != choice.Price || listing.ChannelCategory != ChannelService.Cut(choice.Category, 200))
+            if (listing.Price != choice.Price || listing.ChannelCategory != ChannelService.Cut(choice.Category, 200) || listing.Title != ChannelService.Cut(choice.Title, 200))
             {
                 listing.Price = choice.Price;
                 listing.ChannelCategory = ChannelService.Cut(choice.Category, 200);
+                listing.Title = ChannelService.Cut(choice.Title, 200);
                 listing.NeedsUpdate = listing.Status == ListingStatus.Active;
             }
 

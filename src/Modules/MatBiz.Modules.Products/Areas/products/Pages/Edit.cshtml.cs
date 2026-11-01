@@ -17,7 +17,8 @@ namespace MatBiz.Modules.Products.Pages;
 /// checked channels (when the module "channels" is on). GTIN, weight and the retail fields only for goods; purchase price only with the right to it.
 /// </summary>
 [RequirePermission(ProductsModule.Permissions.Write)]
-public sealed class EditModel(ProductService products, IPlatformContext platform, ICustomFields customFields, ILookups lookups, IEnumerable<IProductChannels> channelSources)
+public sealed class EditModel(ProductService products, IPlatformContext platform, ICustomFields customFields, ILookups lookups, IEnumerable<IProductChannels> channelSources,
+    IEnumerable<IProductStock> stockSources, VariantService variantService)
     : PageModelBase
 {
     public sealed class InputModel
@@ -100,6 +101,22 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
 
     public bool HasChannels => channelSources.Any();
 
+    /// <summary>The stock of the article (null: the module "stock" is off, or it does not know the article yet).</summary>
+    public ProductStockLevel? Stock { get; private set; }
+
+    public bool HasStock => stockSources.Any();
+
+    public bool CanBookStock => stockSources.FirstOrDefault()?.CanBook ?? false;
+
+    /// <summary>The attributes of the variants, one per line: "Größe: S, M, L".</summary>
+    [BindProperty]
+    public string? VariantOptionsText { get; set; }
+
+    /// <summary>The variants of a main article, with their stock.</summary>
+    public List<(Product Variant, string Label, ProductStockLevel? Stock)> Variants { get; private set; } = [];
+
+    public bool IsVariant => Product?.ParentId is not null;
+
     /// <summary>The posted choice of channels (kept when the page comes back with errors).</summary>
     public HashSet<string> CheckedChannels { get; private set; } = new(StringComparer.Ordinal);
 
@@ -137,7 +154,7 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
     }
 
     /// <summary>Saves the article, its pictures and its channels; with <paramref name="publish"/> the checked channels get it online.</summary>
-    public async Task<IActionResult> OnPostAsync(bool publish, List<IFormFile>? images, long[]? removeImages, long? mainImage)
+    public async Task<IActionResult> OnPostAsync(bool publish, List<IFormFile>? images, long[]? removeImages, long[]? imageOrder, decimal? stockCount)
     {
         var ct = HttpContext.RequestAborted;
         var posted = CustomFieldPost.Read(Request.Form);
@@ -164,16 +181,17 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
 
         var product = result.Value!;
         var notes = new List<string>();
+        var infos = new List<string>();
 
-        // Pictures: remove, choose the main one, add the new ones.
+        // Pictures: remove, put in the order of the list (the first is the main picture), add the new ones behind.
         foreach (var imageId in removeImages ?? [])
         {
             await products.RemoveImageAsync(product.Id, imageId, ct);
         }
 
-        if (mainImage is { } main && !(removeImages ?? []).Contains(main))
+        if (imageOrder is { Length: > 0 })
         {
-            await products.SetMainImageAsync(product.Id, main, ct);
+            await products.SetImageOrderAsync(product.Id, [.. imageOrder.Where(i => !(removeImages ?? []).Contains(i))], ct);
         }
 
         foreach (var file in images ?? [])
@@ -191,6 +209,60 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
             }
         }
 
+        // Variants: the attributes (and the variants that are missing for them), then price and EAN per variant from the table.
+        if (product.ParentId is null && (VariantOptionsText ?? "").Replace("\r", "", StringComparison.Ordinal).Trim() != OptionsText(product))
+        {
+            var options = (VariantOptionsText ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line.Split(':', 2))
+                .Select(parts => new VariantOption(parts[0].Trim(), parts.Length < 2 ? [] : [.. parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]))
+                .ToList();
+            if (await variantService.SetOptionsAsync(product.Id, options, ct) is { } optionError)
+            {
+                notes.Add("Varianten: " + optionError);
+            }
+            else if (options.Count > 0)
+            {
+                var (created, generateError) = await variantService.GenerateAsync(product.Id, ct);
+                if (generateError is not null)
+                {
+                    notes.Add("Varianten: " + generateError);
+                }
+                else if (created > 0)
+                {
+                    infos.Add($"{Ui.Plural(created, "Variante", "Varianten")} angelegt.");
+                }
+            }
+        }
+
+        var stock = stockSources.FirstOrDefault();
+        foreach (var key in Request.Form.Keys.Where(k => k.StartsWith("variantPrice.", StringComparison.Ordinal)))
+        {
+            if (!long.TryParse(key["variantPrice.".Length..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var variantId))
+            {
+                continue;
+            }
+
+            var price = Number(Request.Form[key]);
+            if (await products.SetVariantFieldsAsync(variantId, price, Request.Form[$"variantGtin.{variantId}"], ct) is { } variantError)
+            {
+                notes.Add(variantError);
+            }
+
+            if (stock is { CanBook: true } && Number(Request.Form[$"variantStock.{variantId}"]) is { } variantCount
+                && Number(Request.Form[$"variantStockWas.{variantId}"]) != variantCount
+                && await stock.CountAsync(variantId, variantCount, "Bestand am Hauptartikel gesetzt", ct) is { } countError)
+            {
+                notes.Add(countError);
+            }
+        }
+
+        // Stock: a changed quantity of the default warehouse is a count (an inventory booking).
+        if (stock is { CanBook: true } && product.Kind == ProductKind.Goods && stockCount is { } counted
+            && Number(Request.Form["stockCountWas"]) != counted && await stock.CountAsync(product.Id, counted, null, ct) is { } stockError)
+        {
+            notes.Add("Bestand: " + stockError);
+        }
+
         // Channels: a check per channel shown on the page (a hidden field names each, so that an unchecked one counts as well).
         var published = 0;
         if (channelSources.FirstOrDefault() is { } source)
@@ -202,7 +274,7 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         }
 
         var saved = Id is null ? $"{product.Name} ist angelegt ({product.Number})" : $"{product.Name} ist gespeichert";
-        Flash(published > 0 ? $"{saved} und wird auf {Ui.Plural(published, "Kanal", "Kanälen")} veröffentlicht." : saved + ".");
+        Flash((published > 0 ? $"{saved} und wird auf {Ui.Plural(published, "Kanal", "Kanälen")} veröffentlicht." : saved + ".") + (infos.Count > 0 ? " " + string.Join(" ", infos) : ""));
         if (notes.Count > 0)
         {
             FlashError(string.Join(" ", notes));
@@ -226,6 +298,13 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         return Redirect("/products");
     }
 
+    private static decimal? Number(string? text)
+        => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v
+            : decimal.TryParse(text, NumberStyles.Number, CultureInfo.GetCultureInfo("de-DE"), out var de) ? de : null;
+
+    /// <summary>The attributes of a main article as text, one per line ("Größe: S, M, L").</summary>
+    public static string OptionsText(Product p) => string.Join("\n", VariantService.OptionsOf(p).Select(o => $"{o.Name}: {string.Join(", ", o.Values)}"));
+
     private async Task PrepareAsync(IReadOnlyDictionary<string, string[]>? posted = null, IReadOnlyDictionary<string, string>? customErrors = null)
     {
         var ct = HttpContext.RequestAborted;
@@ -248,6 +327,21 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         if (channelSources.FirstOrDefault() is { } source)
         {
             Channels = await source.OfAsync(Product?.Id ?? 0, ct);
+        }
+
+        var stock = stockSources.FirstOrDefault();
+        if (Product is { } p)
+        {
+            Stock = stock is null ? null : await stock.OfAsync(p.Id, ct);
+            VariantOptionsText ??= OptionsText(p);
+            if (p.ParentId is null)
+            {
+                var options = VariantService.OptionsOf(p);
+                foreach (var v in await variantService.VariantsAsync(p.Id, ct))
+                {
+                    Variants.Add((v, VariantService.Label(VariantService.ValuesOf(v), options), stock is null ? null : await stock.OfAsync(v.Id, ct)));
+                }
+            }
         }
     }
 }

@@ -82,6 +82,37 @@ public sealed class ChannelAdapterTests
     }
 
     [Fact]
+    public async Task Shopify_gets_an_article_with_variants_as_one_product_with_options()
+    {
+        var http = new FakeHttp((request, body) => body.Contains("locations(first: 1)", StringComparison.Ordinal)
+            ? (HttpStatusCode.OK, """{"data":{"locations":{"nodes":[{"id":"gid://shopify/Location/1"}]}}}""", null)
+            : (HttpStatusCode.OK, """{"data":{"productSet":{"product":{"id":"gid://shopify/Product/7","onlineStoreUrl":null},"userErrors":[]}}}""", null));
+        var adapter = new ShopifyAdapter(http, new Settings(new() { [ChannelsModule.Settings.ShopifyDomain] = "topas.myshopify.com", [ChannelsModule.Settings.ShopifyToken] = "shpat_x" }), []);
+        var ad = Ad() with { };
+        ad = ad with
+        {
+            Options = [new AdOption("Länge", ["1 m", "3 m"])],
+            Variants = [new AdVariant(2, "A-00002", new Dictionary<string, string> { ["Länge"] = "1 m" }, 23.80m, null, null, 4),
+                new AdVariant(3, "A-00003", new Dictionary<string, string> { ["Länge"] = "3 m" }, 35.70m, 41.65m, "4006381333931", 0)],
+        };
+
+        var result = await adapter.PublishAsync(new Listing { Channel = ChannelKind.Shopify }, ad, CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal("https://admin.shopify.com/store/topas/products/7", result.Url);
+        var input = JsonNode.Parse(http.Requests.Last().Body)!["variables"]!["input"]!;
+        Assert.Equal("Länge", input["productOptions"]![0]!["name"]!.GetValue<string>());
+        Assert.Equal(2, input["productOptions"]![0]!["values"]!.AsArray().Count);
+        var variants = input["variants"]!.AsArray();
+        Assert.Equal(2, variants.Count);
+        Assert.Equal("3 m", variants[1]!["optionValues"]![0]!["name"]!.GetValue<string>());
+        Assert.Equal("35.70", variants[1]!["price"]!.GetValue<string>());
+        Assert.Equal("41.65", variants[1]!["compareAtPrice"]!.GetValue<string>());
+        Assert.Equal(4, variants[0]!["inventoryQuantities"]![0]!["quantity"]!.GetValue<int>());
+        Assert.Equal("4006381333931", variants[1]!["barcode"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Shopify_reports_user_errors_and_reads_orders()
     {
         var http = new FakeHttp((request, body) => body.Contains("orders(", StringComparison.Ordinal)

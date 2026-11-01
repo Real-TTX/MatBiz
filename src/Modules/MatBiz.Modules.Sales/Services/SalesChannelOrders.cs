@@ -75,7 +75,7 @@ public sealed class SalesChannelOrders(SalesDbContext db, SalesService sales, IS
             var quantity = Number(item, "quantity") is { } q && q > 0 ? q : 1m;
             var gross = Number(item, "price") ?? 0m;
             var title = Text(item, "title") ?? "Artikel";
-            var product = item.TryGetProperty("productId", out var p) && p.TryGetInt64(out var productId)
+            var product = item.TryGetProperty("productId", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt64(out var productId)
                 ? await db.ProductRef.AsNoTracking().FirstOrDefaultAsync(r => r.ProductId == productId && !r.IsDeleted, ct)
                 : null;
             var line = product is not null

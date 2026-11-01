@@ -78,7 +78,7 @@ public sealed class ChannelsModule : MatBizModule
 
     /// <summary>The events of other modules this module listens to.</summary>
     public static readonly string[] CatalogEvents =
-        ["products.product.created", "products.product.updated", "products.product.deleted", "sales.order.confirmed"];
+        ["products.product.created", "products.product.updated", "products.product.deleted", "sales.order.confirmed", "stock.movement.booked"];
 
     public override void Describe(ModuleBuilder module)
     {

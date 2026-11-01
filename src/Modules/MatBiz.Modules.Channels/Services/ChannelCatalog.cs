@@ -51,6 +51,9 @@ public sealed class ChannelCatalog(ChannelsDbContext db, ChannelService channels
             row.Handle = Text(data, "handle") ?? row.Handle;
             row.SeoTitle = Text(data, "seoTitle");
             row.SeoDescription = Text(data, "seoDescription");
+            row.ParentId = data.TryGetProperty("parentId", out var parent) && parent.ValueKind == JsonValueKind.Number && parent.TryGetInt64(out var parentId) ? parentId : null;
+            row.VariantValues = data.TryGetProperty("variantValues", out var values) && values.ValueKind == JsonValueKind.Object ? values.GetRawText() : null;
+            row.VariantOptions = data.TryGetProperty("variantOptions", out var options) && options.ValueKind == JsonValueKind.Array ? options.GetRawText() : null;
             row.Gtin = Text(data, "gtin");
 
             // Older events carry no text or pictures: what is there stays.
@@ -72,12 +75,18 @@ public sealed class ChannelCatalog(ChannelsDbContext db, ChannelService channels
             return;
         }
 
+        if (envelope.Type == "stock.movement.booked" && data.TryGetProperty("productId", out var moved) && moved.TryGetInt64(out var movedId))
+        {
+            await channels.QuantityChangedAsync(movedId, ct);
+            return;
+        }
+
         if (envelope.Type == "sales.order.confirmed" && data.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
         {
             var number = Text(data, "number") ?? "";
             foreach (var item in items.EnumerateArray())
             {
-                if (item.TryGetProperty("productId", out var p) && p.TryGetInt64(out var productId)
+                if (item.TryGetProperty("productId", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt64(out var productId)
                     && await db.ProductRef.AsNoTracking().AnyAsync(r => r.ProductId == productId && r.IsUnique, ct))
                 {
                     await channels.EndOthersAsync(productId, null, $"verkauft (Auftrag {number})", ct);

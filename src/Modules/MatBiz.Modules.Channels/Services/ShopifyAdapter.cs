@@ -60,7 +60,35 @@ public sealed class ShopifyAdapter(IHttpClientFactory http, ISettings settings, 
 
         if (location is not null)
         {
-            variant["inventoryQuantities"] = new JsonArray(new JsonObject { ["locationId"] = location, ["name"] = "available", ["quantity"] = 1 });
+            variant["inventoryQuantities"] = new JsonArray(new JsonObject { ["locationId"] = location, ["name"] = "available", ["quantity"] = ad.Quantity });
+        }
+
+        JsonArray variants = [variant];
+        JsonArray productOptions = [new JsonObject { ["name"] = "Title", ["values"] = new JsonArray(new JsonObject { ["name"] = "Default Title" }) }];
+        if (ad.Variants.Count > 0)
+        {
+            productOptions = [.. ad.Options.Select(o => (JsonNode)new JsonObject
+            {
+                ["name"] = o.Name, ["values"] = new JsonArray([.. o.Values.Select(v => (JsonNode)new JsonObject { ["name"] = v })]),
+            })];
+            variants = [.. ad.Variants.Where(v => v.Price is not null).Select(v =>
+            {
+                var node = new JsonObject
+                {
+                    ["optionValues"] = new JsonArray([.. ad.Options.Select(o => (JsonNode)new JsonObject { ["optionName"] = o.Name, ["name"] = v.Values.GetValueOrDefault(o.Name) ?? o.Values[0] })]),
+                    ["price"] = v.Price!.Value.ToString("0.00", CultureInfo.InvariantCulture),
+                    ["sku"] = v.Number,
+                    ["inventoryItem"] = new JsonObject { ["tracked"] = true },
+                };
+                if (v.Gtin is not null) { node["barcode"] = v.Gtin; }
+                if (v.CompareAtPrice is { } c) { node["compareAtPrice"] = c.ToString("0.00", CultureInfo.InvariantCulture); }
+                if (location is not null)
+                {
+                    node["inventoryQuantities"] = new JsonArray(new JsonObject { ["locationId"] = location, ["name"] = "available", ["quantity"] = v.Quantity });
+                }
+
+                return (JsonNode)node;
+            })];
         }
 
         var input = new JsonObject
@@ -70,8 +98,8 @@ public sealed class ShopifyAdapter(IHttpClientFactory http, ISettings settings, 
             ["status"] = "ACTIVE",
             ["handle"] = ad.Handle,
             ["seo"] = new JsonObject { ["title"] = ad.SeoTitle ?? ad.Title, ["description"] = ad.SeoDescription ?? "" },
-            ["productOptions"] = new JsonArray(new JsonObject { ["name"] = "Title", ["values"] = new JsonArray(new JsonObject { ["name"] = "Default Title" }) }),
-            ["variants"] = new JsonArray(variant),
+            ["productOptions"] = productOptions,
+            ["variants"] = variants,
         };
         if (ad.Manufacturer is not null)
         {

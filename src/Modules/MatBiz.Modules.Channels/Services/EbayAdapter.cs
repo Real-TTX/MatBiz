@@ -134,7 +134,7 @@ public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEn
 
         var item = new JsonObject
         {
-            ["availability"] = new JsonObject { ["shipToLocationAvailability"] = new JsonObject { ["quantity"] = 1 } },
+            ["availability"] = new JsonObject { ["shipToLocationAvailability"] = new JsonObject { ["quantity"] = ad.Quantity } },
             ["condition"] = Condition(ad.Condition),
             ["product"] = product,
         };
@@ -155,7 +155,7 @@ public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEn
             ["sku"] = ad.Number,
             ["marketplaceId"] = Marketplace,
             ["format"] = "FIXED_PRICE",
-            ["availableQuantity"] = 1,
+            ["availableQuantity"] = ad.Quantity,
             ["categoryId"] = category,
             ["listingDescription"] = ad.Html,
             ["merchantLocationKey"] = Get(ChannelsModule.Settings.EbayLocation),

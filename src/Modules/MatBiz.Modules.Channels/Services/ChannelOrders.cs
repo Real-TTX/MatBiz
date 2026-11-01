@@ -58,7 +58,19 @@ public sealed class ChannelOrders(ChannelsDbContext db, ChannelService channels)
                 }
             }
 
-            if (listing is not null && listing.Status != ListingStatus.Sold)
+            var hasVariants = listing is not null && await db.ProductRef.AnyAsync(v => v.ParentId == listing.ProductId && !v.IsDeleted, ct);
+            if (hasVariants && item.Sku is { Length: > 0 } variantSku
+                && await db.ProductRef.AsNoTracking().FirstOrDefaultAsync(v => v.Number == variantSku && v.ParentId == listing!.ProductId, ct) is { } variant)
+            {
+                // One variant of an offer with variants was sold: the offer stays online with the new quantity; a single piece ends elsewhere.
+                product = variant;
+                listing!.NeedsUpdate = true;
+                if (variant.IsUnique)
+                {
+                    await channels.EndOthersAsync(variant.ProductId, null, $"verkauft über {ChannelLabels.Of(channel)}", ct);
+                }
+            }
+            else if (listing is not null && listing.Status != ListingStatus.Sold)
             {
                 await channels.SellAsync(listing, product, ct);
             }

@@ -118,6 +118,12 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
   Ziehen/Einfügen, Preise mit Streichpreis, Lager/Kennzeichnung, Versand, Suchmaschinen und Shop-Adresse links; Status, **Vertriebskanäle als
   Schalter**, Organisation, Zustand rechts) hat „Speichern“ und **„Speichern und veröffentlichen“**; ausschalten beendet das Angebot. Die
   Übersicht „Artikel im Vertrieb“ zeigt eine Zeile je Artikel mit den Kanälen als Plaketten (Vertrag `IProductChannels`, Baustein `_ProductChannels`)
+- Auf der Artikelseite außerdem: **Bilder per Ziehen sortieren** (oberstes = Hauptbild, auch per Tastatur), **Werkzeugleiste** für die Beschreibung
+  (Fett, Kursiv, Überschrift, Liste, Vorschau; Strg+B/I), **Bestand** setzen (als Inventurbuchung, Vertrag `IProductStock` des Lagers),
+  **Varianten** (Merkmale je Zeile, fehlende Varianten werden angelegt, Tabelle mit Preis, EAN und Bestand je Variante) und ein **eigener Titel je Kanal**
+- **Varianten auf den Kanälen**: Shopify bekommt den Hauptartikel als ein Produkt mit Optionen und allen Varianten (eigene SKU, Preis, EAN,
+  Bestand); die anderen Kanäle bekommen jede Variante einzeln. Die **Menge** auf Shopify und eBay kommt aus dem Lager (Einzelstück höchstens 1);
+  jede Lagerbewegung bringt die Angebote online auf den neuen Stand
 - Ein Artikel wird **nur in MatBiz** gepflegt und auf **Shopify, eBay, Kleinanzeigen, Audio-Markt und im HiFi-Forum** angeboten: ein Angebot je
   Artikel und Kanal (Entwurf → wartet auf Einstellen → online → wartet auf Beenden → beendet/verkauft, Fehler mit Grund), eigener Titel, Preis
   (sonst Endpreis des Artikels mit dem **Aufschlag des Kanals**) und Kategorie je Angebot

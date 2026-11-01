@@ -92,7 +92,8 @@ public sealed record ProductEventPayload(long Id, string Number, string Name, st
     string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null, long? ParentId = null,
     IReadOnlyList<PriceTierPayload>? Prices = null, string? Condition = null, string? SerialNumber = null, bool IsUnique = false, bool MarginScheme = false,
     string? Gtin = null, string? Description = null, IReadOnlyList<long>? Images = null, string? ConditionNote = null,
-    decimal? CompareAtPrice = null, string? Handle = null, string? SeoTitle = null, string? SeoDescription = null);
+    decimal? CompareAtPrice = null, string? Handle = null, string? SeoTitle = null, string? SeoDescription = null,
+    IReadOnlyDictionary<string, string>? VariantValues = null, IReadOnlyList<VariantOption>? VariantOptions = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -558,7 +559,8 @@ private IReadOnlyList<string>? _units;
             p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues), p.ParentId, [.. p.Prices.Select(PricingService.Payload)], p.Condition, p.SerialNumber,
             p.IsUnique, p.MarginScheme, p.Gtin, p.Description,
             withImages ? [.. p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.Id)] : null, p.ConditionNote,
-            p.CompareAtPrice, p.Handle, p.SeoTitle, p.SeoDescription);
+            p.CompareAtPrice, p.Handle, p.SeoTitle, p.SeoDescription,
+            p.ParentId is null ? null : VariantService.ValuesOf(p), p.ParentId is null && p.VariantOptions is not null ? VariantService.OptionsOf(p) : null);
 
     private void Apply(Product product, ProductInput input)
     {
@@ -660,6 +662,69 @@ private IReadOnlyList<string>? _units;
         await db.SaveChangesAsync(ct);
         await PublishPicturesAsync(productId, ct);
         return true;
+    }
+
+    /// <summary>Changes price and EAN of a variant from the variant table of its main article; null when done, else the reason.</summary>
+    public async Task<string?> SetVariantFieldsAsync(long variantId, decimal? salesPrice, string? gtin, CancellationToken ct = default)
+    {
+        var variant = await db.Product.Include(p => p.Category).Include(p => p.Prices).FirstOrDefaultAsync(p => p.Id == variantId && p.ParentId != null, ct);
+        if (variant is null)
+        {
+            return "Die Variante gibt es nicht (mehr).";
+        }
+
+        gtin = Text(gtin)?.Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (salesPrice is < 0)
+        {
+            return $"{variant.Number}: Der Preis kann nicht negativ sein.";
+        }
+
+        if (gtin is not null && !Gtin.IsValid(gtin))
+        {
+            return $"{variant.Number}: „{gtin}“ ist keine gültige EAN/GTIN.";
+        }
+
+        if (variant.SalesPrice == salesPrice && variant.Gtin == gtin)
+        {
+            return null;
+        }
+
+        variant.SalesPrice = salesPrice;
+        variant.Gtin = variant.Kind == ProductKind.Goods ? gtin : null;
+        db.Publish(ProductsModule.Events.ProductUpdated, 1, Payload(variant));
+        await db.SaveChangesAsync(ct);
+        return null;
+    }
+
+    /// <summary>Puts the pictures in the given order; the first is the main picture (pictures not named keep their place behind).</summary>
+    public async Task SetImageOrderAsync(long productId, IReadOnlyList<long> order, CancellationToken ct = default)
+    {
+        var all = await db.ProductImage.Where(i => i.ProductId == productId).ToListAsync(ct);
+        if (all.Count == 0 || order.Count == 0)
+        {
+            return;
+        }
+
+        var position = order.Distinct().Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
+        var sorted = all.OrderBy(i => position.TryGetValue(i.Id, out var p) ? p : int.MaxValue).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).ToList();
+        var changed = false;
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            var sort = (i + 1) * 10;
+            var main = i == 0;
+            if (sorted[i].SortOrder != sort || sorted[i].IsMain != main)
+            {
+                sorted[i].SortOrder = sort;
+                sorted[i].IsMain = main;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(ct);
+            await PublishPicturesAsync(productId, ct);
+        }
     }
 
     /// <summary>Removes a picture (the row softly, the file stays for a restore); the next one becomes the main picture.</summary>

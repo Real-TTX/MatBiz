@@ -91,6 +91,7 @@ public sealed class StockModule : MatBizModule
     {
         services.AddScoped<StockService>();
         services.AddScoped<IExportSource, StockExport>();
+        services.AddScoped<IProductStock, ProductStockSource>();
     }
 
     public override void MapApi(IEndpointRouteBuilder api) => StockApi.Map(api);

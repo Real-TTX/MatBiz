@@ -57,4 +57,85 @@
     };
     setTimeout(poll, 3000);
   }
+
+  // ---- the toolbar of a text with simple formatting (article descriptions): <div data-md-toolbar data-md-for="textarea id"> with buttons data-md="bold|italic|
+  // heading|list|preview" and a [data-md-preview] beside the textarea. The formatting is the one the server renders (## heading, - list, **bold**, *italic*);
+  // the preview draws it the same way, from text only (no markup of the text gets through). Ctrl+B and Ctrl+I work in the textarea. ---------------------------
+  var mdArea = function (bar) { return document.getElementById(bar.getAttribute('data-md-for')); };
+
+  var mdWrap = function (area, mark) {
+    var start = area.selectionStart, end = area.selectionEnd, text = area.value;
+    var chosen = text.slice(start, end) || (mark === '**' ? 'fett' : 'kursiv');
+    area.setRangeText(mark + chosen + mark, start, end, 'end');
+    area.setSelectionRange(start + mark.length, start + mark.length + chosen.length);
+  };
+
+  var mdLines = function (area, prefix) {
+    var text = area.value, start = text.lastIndexOf('\n', area.selectionStart - 1) + 1, end = text.indexOf('\n', area.selectionEnd);
+    if (end < 0) { end = text.length; }
+    var lines = text.slice(start, end).split('\n');
+    var all = lines.every(function (l) { return l.indexOf(prefix) === 0; });
+    var changed = lines.map(function (l) { return all ? l.slice(prefix.length) : (l.indexOf(prefix) === 0 ? l : prefix + l); }).join('\n');
+    area.setRangeText(changed, start, end, 'select');
+  };
+
+  var mdInline = function (text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/g, '$1<em>$2</em>');
+  };
+
+  var mdRender = function (text) {
+    var out = [];
+    text.replace(/\r\n/g, '\n').split(/\n{2,}/).forEach(function (block) {
+      var list = false;
+      block.split('\n').forEach(function (line) {
+        if (line.indexOf('- ') === 0) {
+          if (!list) { out.push('<ul>'); list = true; }
+          out.push('<li>' + mdInline(line.slice(2)) + '</li>');
+          return;
+        }
+        if (list) { out.push('</ul>'); list = false; }
+        if (line.indexOf('## ') === 0) { out.push('<h3>' + mdInline(line.slice(3)) + '</h3>'); }
+        else if (line.trim()) { out.push('<p>' + mdInline(line) + '</p>'); }
+      });
+      if (list) { out.push('</ul>'); }
+    });
+    return out.join('');
+  };
+
+  var mdAct = function (bar, action) {
+    var area = mdArea(bar);
+    if (!area) { return; }
+    if (action === 'preview') {
+      var preview = bar.parentNode.querySelector('[data-md-preview]');
+      var button = bar.querySelector('[data-md="preview"]');
+      var show = preview.hidden;
+      if (show) { preview.innerHTML = mdRender(area.value) || '<p class="mat-hint">Noch kein Text.</p>'; }
+      preview.hidden = !show;
+      area.hidden = show;
+      button.setAttribute('aria-pressed', show ? 'true' : 'false');
+      button.textContent = show ? 'Bearbeiten' : 'Vorschau';
+      return;
+    }
+    if (area.hidden) { return; }
+    area.focus();
+    if (action === 'bold') { mdWrap(area, '**'); }
+    else if (action === 'italic') { mdWrap(area, '*'); }
+    else if (action === 'heading') { mdLines(area, '## '); }
+    else if (action === 'list') { mdLines(area, '- '); }
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('[data-md-toolbar] [data-md]');
+    if (button) { event.preventDefault(); mdAct(button.closest('[data-md-toolbar]'), button.getAttribute('data-md')); }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.tagName !== 'TEXTAREA') { return; }
+    var bar = document.querySelector('[data-md-toolbar][data-md-for="' + event.target.id + '"]');
+    var key = event.key.toLowerCase();
+    if (bar && (key === 'b' || key === 'i')) { event.preventDefault(); mdAct(bar, key === 'b' ? 'bold' : 'italic'); }
+  });
 })();

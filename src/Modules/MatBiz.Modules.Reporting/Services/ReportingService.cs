@@ -57,7 +57,7 @@ public sealed class FactCollector(ReportingDbContext db) : IEventHandler
         }
 
         fact.EventId = envelope.Id;
-        fact.CustomerId = d.TryGetProperty("customerId", out var c) && c.TryGetInt64(out var id) ? id : null;
+        fact.CustomerId = d.TryGetProperty("customerId", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt64(out var id) ? id : null;
         fact.CustomerName = Text(d, "customerName") ?? "";
         db.Fact.Add(fact);
         await db.SaveChangesAsync(ct);

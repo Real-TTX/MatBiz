@@ -73,6 +73,9 @@ public sealed class VariantService(ProductsDbContext db, ProductService products
         }
 
         product.VariantOptions = clean.Count == 0 ? null : JsonSerializer.Serialize(clean, Json);
+        await db.Entry(product).Reference(p => p.Category).LoadAsync(ct);
+        await db.Entry(product).Collection(p => p.Prices).LoadAsync(ct);
+        db.Publish(ProductsModule.Events.ProductUpdated, 1, ProductService.Payload(product));
         await db.SaveChangesAsync(ct);
         return null;
     }

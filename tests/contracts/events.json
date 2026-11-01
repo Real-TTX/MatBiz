@@ -1413,6 +1413,16 @@
         "name": "seoDescription",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "variantValues",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "variantOptions",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -1556,6 +1566,16 @@
         "name": "seoDescription",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "variantValues",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "variantOptions",
+        "type": "array",
+        "nullable": true
       }
     ]
   },
@@ -1698,6 +1718,16 @@
       {
         "name": "seoDescription",
         "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "variantValues",
+        "type": "array",
+        "nullable": true
+      },
+      {
+        "name": "variantOptions",
+        "type": "array",
         "nullable": true
       }
     ]

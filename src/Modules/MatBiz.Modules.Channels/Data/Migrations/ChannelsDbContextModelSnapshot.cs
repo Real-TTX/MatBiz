@@ -329,6 +329,9 @@ namespace MatBiz.Modules.Channels.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("ProductId")
                         .HasColumnType("bigint");
 
@@ -360,12 +363,20 @@ namespace MatBiz.Modules.Channels.Data.Migrations
                     b.Property<long?>("UpdateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("VariantOptions")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("VariantValues")
+                        .HasColumnType("jsonb");
+
                     b.Property<decimal>("VatRate")
                         .HasColumnType("numeric(5,2)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ParentId");
 
                     b.HasIndex("TenantId", "ProductId")
                         .IsUnique();

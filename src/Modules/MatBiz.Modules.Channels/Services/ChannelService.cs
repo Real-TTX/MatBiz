@@ -60,13 +60,25 @@ public sealed record AdText(
     public string? SeoDescription { get; init; }
 
     public string? ShortDescription { get; init; }
+
+    /// <summary>How many pieces the channel may sell: what is available in stock (a single piece at most 1), or 1 when the stock does not know the article.</summary>
+    public int Quantity { get; init; } = 1;
+
+    /// <summary>On a main article with variants: the attributes, and the variants with their own number, price, EAN and quantity.</summary>
+    public IReadOnlyList<AdOption> Options { get; init; } = [];
+
+    public IReadOnlyList<AdVariant> Variants { get; init; } = [];
 }
+
+public sealed record AdOption(string Name, IReadOnlyList<string> Values);
+
+public sealed record AdVariant(long ProductId, string Number, IReadOnlyDictionary<string, string> Values, decimal? Price, decimal? CompareAtPrice, string? Gtin, int Quantity);
 
 /// <summary>
 /// The business rules of the offers: one per article and channel; offering, publishing, ending, selling; a single piece that is sold (on a channel or
 /// through an order in MatBiz) ends its offers on the other channels. Everything happens in the active tenant.
 /// </summary>
-public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILookups lookups, TimeProvider clock)
+public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILookups lookups, TimeProvider clock, IEnumerable<IProductStock> stock)
 {
     public const string ConditionList = "products.condition";
 
@@ -104,6 +116,54 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
         var compare = p.MarginScheme ? Math.Round(net, 2) : Math.Round(net * (1 + p.VatRate / 100m), 2, MidpointRounding.AwayFromZero);
         return compare > final ? compare : null;
     }
+
+    /// <summary>How many pieces a channel may sell (see <see cref="AdText.Quantity"/>).</summary>
+    public async Task<int> QuantityAsync(ProductRef p, CancellationToken ct)
+    {
+        if (stock.FirstOrDefault() is not { } source || await source.OfAsync(p.ProductId, ct) is not { } level)
+        {
+            return 1;
+        }
+
+        var available = (int)Math.Max(0, Math.Floor(level.Available));
+        return p.IsUnique ? Math.Min(1, available) : available;
+    }
+
+    public static IReadOnlyList<AdOption> OptionsOf(ProductRef p)
+        => p.VariantOptions is null ? [] : JsonSerializer.Deserialize<List<AdOption>>(p.VariantOptions, ChannelOrders.Json) ?? [];
+
+    public static IReadOnlyDictionary<string, string> ValuesOf(ProductRef p)
+        => p.VariantValues is null ? new Dictionary<string, string>() : JsonSerializer.Deserialize<Dictionary<string, string>>(p.VariantValues, ChannelOrders.Json) ?? [];
+
+    /// <summary>Whether a channel takes an article with variants as one offer (Shopify); the others get each variant on its own.</summary>
+    public static bool TakesVariants(ChannelKind channel) => channel == ChannelKind.Shopify;
+
+    /// <summary>Why an article cannot be offered on a channel the way it is (variants), or null.</summary>
+    public async Task<string?> VariantProblemAsync(long productId, ChannelKind channel, CancellationToken ct)
+    {
+        var product = await db.ProductRef.AsNoTracking().FirstOrDefaultAsync(p => p.ProductId == productId, ct);
+        if (product?.ParentId is not null && TakesVariants(channel))
+        {
+            return $"Varianten kommen auf {ChannelLabels.Of(channel)} mit ihrem Hauptartikel: bitte den Hauptartikel anbieten.";
+        }
+
+        if (product is { ParentId: null } && !TakesVariants(channel) && await db.ProductRef.AnyAsync(v => v.ParentId == productId && !v.IsDeleted, ct))
+        {
+            return $"{ChannelLabels.Of(channel)} kennt keine Varianten: bitte die Varianten einzeln anbieten.";
+        }
+
+        return null;
+    }
+
+    /// <summary>The stock of an article changed: its offers online (and those of its main article) need the new quantity.</summary>
+    internal async Task QuantityChangedAsync(long productId, CancellationToken ct)
+    {
+        var parent = await db.ProductRef.AsNoTracking().Where(p => p.ProductId == productId).Select(p => p.ParentId).FirstOrDefaultAsync(ct);
+        await db.Listing.Where(l => (l.ProductId == productId || l.ProductId == parent) && l.Status == ListingStatus.Active && ChannelService.AutomatedChannels.Contains(l.Channel))
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.NeedsUpdate, true), ct);
+    }
+
+    private static readonly ChannelKind[] AutomatedChannels = [ChannelKind.Shopify, ChannelKind.Ebay];
 
     /// <summary>A shop address for an article without one: its number, lower case.</summary>
     public static string ProductHandle(ProductRef p) => p.Number.ToLowerInvariant().Replace('/', '-').Replace('_', '-');
@@ -190,6 +250,16 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
         var text = string.Join("\n\n", parts.Select(x => (x.Heading is null ? "" : x.Heading + "\n") + Plain(x.Body)));
         var html = string.Join("\n", parts.Select(x => (x.Heading is null ? "" : $"<h3>{WebUtility.HtmlEncode(x.Heading)}</h3>") + Html(x.Body)));
         var title = listing?.Title is { Length: > 0 } own ? own : DefaultTitle(p, channel);
+        var options = OptionsOf(p);
+        var variants = new List<AdVariant>();
+        if (options.Count > 0)
+        {
+            foreach (var v in await db.ProductRef.AsNoTracking().Where(v => v.ParentId == p.ProductId && !v.IsDeleted && v.Status == "Active").OrderBy(v => v.Number).ToListAsync(ct))
+            {
+                variants.Add(new AdVariant(v.ProductId, v.Number, ValuesOf(v), PriceOn(v, channel), CompareFinal(v), v.Gtin, await QuantityAsync(v, ct)));
+            }
+        }
+
         return new AdText(p.ProductId, p.Number, title, text, html, PriceOn(p, channel, listing), "EUR", p.Condition, condition, p.ConditionNote, p.Manufacturer, p.ManufacturerNumber,
             p.Gtin, p.SerialNumber, p.MarginScheme, p.IsUnique, p.Images)
         {
@@ -198,6 +268,9 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
             SeoTitle = p.SeoTitle,
             SeoDescription = p.SeoDescription ?? p.ShortDescription,
             ShortDescription = p.ShortDescription,
+            Quantity = await QuantityAsync(p, ct),
+            Options = variants.Count == 0 ? [] : options,
+            Variants = variants,
         };
     }
 
@@ -221,6 +294,11 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
         if (product.Status != "Active")
         {
             return ChangeResult<Listing>.Fail("ProductId", "Nur aktive Artikel können angeboten werden.");
+        }
+
+        if (await VariantProblemAsync(productId, channel, ct) is { } variantProblem)
+        {
+            return ChangeResult<Listing>.Fail("ProductId", variantProblem);
         }
 
         if (price is <= 0)
@@ -495,7 +573,7 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
             return;
         }
 
-        await db.Listing.Where(l => l.ProductId == product.ProductId && l.Status == ListingStatus.Active)
+        await db.Listing.Where(l => (l.ProductId == product.ProductId || l.ProductId == product.ParentId) && l.Status == ListingStatus.Active)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.NeedsUpdate, true), ct);
     }
 
