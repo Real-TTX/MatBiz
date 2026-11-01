@@ -15,53 +15,46 @@
     </div>
 }
 
-@if (Model.CanWrite)
+@if (Model.CanWrite && Model.Enabled.Count == 0)
 {
-    @if (Model.Enabled.Count == 0)
-    {
-        <div class="mat-alert mat-alert--info" role="status" id="no-channels">
-            @Ui.Icon("info")
-            <div class="mat-alert__body">Noch kein Kanal eingeschaltet. Unter <a href="/Admin/Modules/Settings?id=channels">Administration › Module › Vertriebskanäle › Einstellungen</a>
-                schaltest du Shopify, eBay, Kleinanzeigen, Audio-Markt oder das HiFi-Forum ein.</div>
-        </div>
-    }
-    else
-    {
-        <mb-card title="Artikel anbieten" icon="plus">
-            <form class="mat-form" method="post" asp-page-handler="Offer" novalidate id="offer-form">
-                <mb-summary />
-                <div class="mat-form__grid">
-                    <mb-picker for="Offer.ProductId" label="Artikel" source="/channels?handler=Products" placeholder="Name, Nummer oder Seriennummer …" />
-                    <mb-select for="Offer.Channel" label="Kanal" items="Model.Channels" empty="(wählen)" />
-                    <mb-input for="Offer.Price" label="Preis auf dem Kanal (€)" type="number" min="0" step="0.01" hint="Leer: Endpreis des Artikels mit dem Aufschlag des Kanals." />
-                </div>
-                <div class="mat-btn-row">
-                    <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("share")<span>Anbieten</span></button>
-                </div>
-            </form>
-        </mb-card>
-    }
+    <div class="mat-alert mat-alert--info" role="status" id="no-channels">
+        @Ui.Icon("info")
+        <div class="mat-alert__body">Noch kein Kanal eingeschaltet. Unter <a href="/Admin/Modules/Settings?id=channels">Administration › Module › Vertriebskanäle › Einstellungen</a>
+            schaltest du Shopify, eBay, Kleinanzeigen, Audio-Markt oder das HiFi-Forum ein.</div>
+    </div>
 }
 
 @if (Model.CanWrite && Model.NoArticles)
 {
     <div class="mat-alert mat-alert--info" role="status" id="no-articles">
         @Ui.Icon("info")
-        <div class="mat-alert__body">Die Vertriebskanäle kennen noch keine Artikel. Lies die vorhandenen Artikel einmal ein; neue und geänderte kommen danach von selbst.
+        <div class="mat-alert__body">Der Vertrieb kennt noch keine Artikel. Lies die vorhandenen Artikel einmal ein; neue und geänderte kommen danach von selbst.
             <form method="post" asp-page-handler="Catalog" class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("refresh")<span>Artikel einlesen</span></button></form>
         </div>
     </div>
+}
+
+@if (Model.CanWrite && Model.Enabled.Count > 0 && !Model.NoArticles)
+{
+    <form class="mat-form" method="post" asp-page-handler="Open" novalidate id="open-form">
+        <div class="mat-form__grid">
+            <mb-picker for="Open.ProductId" label="Artikel in den Vertrieb bringen" source="/channels?handler=Products" placeholder="Name, Nummer oder Seriennummer …" full="true"
+                       hint="Öffnet den Artikel mit seinen Kanälen. Neue Artikel legst du unter Artikel an und veröffentlichst sie dort." />
+        </div>
+        <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("share")<span>Kanäle wählen</span></button></div>
+    </form>
 }
 
 <div class="mat-list">
     <partial name="_Toolbar" model="Model.Toolbar" />
     @if (Model.IsFirst)
     {
-        <div class="mat-empty" id="listings-first">
+        <div class="mat-empty mat-empty--first" id="listings-first">
             <span class="mat-empty__icon">@Ui.Icon("share")</span>
-            <div class="mat-empty__title">Noch keine Angebote</div>
-            <p>Biete oben einen Artikel auf einem Kanal an. Shopify und eBay stellt MatBiz selbst ein; Kleinanzeigen, Audio-Markt und das HiFi-Forum
-                füllt die Browser-Erweiterung „MatBiz“ für dich aus.</p>
+            <div class="mat-empty__title">Noch kein Artikel im Vertrieb</div>
+            <p>Lege einen Artikel an, schalte rechts seine Vertriebskanäle ein und drücke „Speichern und veröffentlichen“. Shopify und eBay stellt MatBiz selbst
+                ein; Kleinanzeigen, Audio-Markt und das HiFi-Forum füllt die Browser-Erweiterung „MatBiz“ für dich aus.</p>
+            <a class="mat-btn mat-btn--primary" href="/products/Edit">@Ui.Icon("plus")<span>Neuer Artikel</span></a>
         </div>
     }
     else
@@ -70,6 +63,7 @@
     }
     <partial name="_Pager" model="Model.Pager" />
     <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/products/Edit">@Ui.Icon("plus")<span>Neuer Artikel</span></a>
         <a class="mat-btn mat-btn--secondary" href="/channels?handler=MatCms" id="matcms-export"
            data-tip="Datei für Shop › Import &amp; Export im MatCMS-Shop; differenzbesteuerte Artikel bleiben draußen (der Shop weist immer MwSt. aus).">@Ui.Icon("download")<span>Für den MatCMS-Shop exportieren</span></a>
     </div>

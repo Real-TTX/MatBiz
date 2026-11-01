@@ -27,8 +27,24 @@
     </div>
 }
 
+@if (Model.CanWrite)
+{
+    <mb-card title="Kanäle wählen" icon="share">
+        <form class="mat-form" method="post" asp-page-handler="Channels" asp-route-id="@p.ProductId" novalidate id="channels-form">
+            <partial name="_ProductChannels" model="Model.Form" />
+            @if (Model.Form.Channels.Count > 0)
+            {
+                <div class="mat-btn-row">
+                    <button type="submit" name="publish" value="true" class="mat-btn mat-btn--primary" id="save-publish">@Ui.Icon("share")<span>Speichern und veröffentlichen</span></button>
+                    <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("save")<span>Speichern</span></button>
+                </div>
+            }
+        </form>
+    </mb-card>
+}
+
 <div class="mat-cols">
-@foreach (var v in Model.Views)
+@foreach (var v in Model.Views.Where(v => v.Listing is not null))
 {
     var l = v.Listing;
     var automated = ChannelService.IsAutomated(v.Channel);
@@ -86,25 +102,7 @@
                         </form>
                     }
 
-                    @if (l is null || l.Status is ListingStatus.Draft or ListingStatus.Ended or ListingStatus.Failed || (l.Status == ListingStatus.Sold && !p.IsUnique))
-                    {
-                        @if (p.Status == "Active")
-                        {
-                            <form class="mat-form" method="post" asp-page-handler="Offer" asp-route-id="@p.ProductId" novalidate id="offer-@key">
-                                <input type="hidden" name="channel" value="@v.Channel" />
-                                <div class="mat-form__grid">
-                                    <mb-input name="title" label="Titel" value="@l?.Title" maxlength="@ChannelService.TitleLength(v.Channel)" full="true" placeholder="@ChannelService.DefaultTitle(p, v.Channel)" />
-                                    <mb-input name="price" label="Eigener Preis (€)" type="number" min="0" step="0.01" value="@l?.Price?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
-                                    @if (v.Channel is ChannelKind.Ebay or ChannelKind.Kleinanzeigen)
-                                    {
-                                        <mb-input name="category" label="Kategorie" value="@l?.ChannelCategory" hint="@(v.Channel == ChannelKind.Ebay ? "eBay-Kategorie-Id; leer: Standard der Einstellungen." : "Kategoriepfad, z. B. Elektronik > Audio & Hifi.")" />
-                                    }
-                                </div>
-                                <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("share")<span>@(l is null ? "Anbieten" : "Wieder anbieten")</span></button></div>
-                            </form>
-                        }
-                    }
-                    else if (l.Status is ListingStatus.Active or ListingStatus.Queued)
+                    @if (l is { Status: ListingStatus.Active or ListingStatus.Queued })
                     {
                         <details class="mat-collapse">
                             <summary>Titel, Preis oder Kategorie ändern@Ui.Icon("chevron-down", "mat-accordion__chev")</summary>

@@ -269,6 +269,9 @@ namespace MatBiz.Modules.Channels.Data.Migrations
                     b.Property<string>("Category")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("CompareAtPrice")
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("Condition")
                         .HasColumnType("text");
 
@@ -288,6 +291,9 @@ namespace MatBiz.Modules.Channels.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Gtin")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Handle")
                         .HasColumnType("text");
 
                     b.PrimitiveCollection<List<long>>("Images")
@@ -328,6 +334,12 @@ namespace MatBiz.Modules.Channels.Data.Migrations
 
                     b.Property<decimal?>("SalesPrice")
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("SeoDescription")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SeoTitle")
+                        .HasColumnType("text");
 
                     b.Property<string>("SerialNumber")
                         .HasColumnType("text");

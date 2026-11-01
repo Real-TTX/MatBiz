@@ -156,6 +156,16 @@ public class ProductRef : AuditedEntity, ITenantOwned, INotAudited
 
     public string? ConditionNote { get; set; }
 
+    /// <summary>The struck-through former price (net, like the sales price).</summary>
+    public decimal? CompareAtPrice { get; set; }
+
+    /// <summary>The address part in a shop (<c>thorens-td-160</c>).</summary>
+    public string? Handle { get; set; }
+
+    public string? SeoTitle { get; set; }
+
+    public string? SeoDescription { get; set; }
+
     /// <summary>The ids of the pictures, the main picture first.</summary>
     public List<long> Images { get; set; } = [];
 
@@ -230,6 +240,7 @@ public class ChannelsDbContext(DbContextOptions<ChannelsDbContext> options, Modu
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.SalesPrice).HasColumnType("numeric(18,4)");
             e.Property(x => x.VatRate).HasColumnType("numeric(5,2)");
+            e.Property(x => x.CompareAtPrice).HasColumnType("numeric(18,4)");
         });
         b.Entity<ChannelSync>().HasIndex(x => new { x.TenantId, x.Channel }).IsUnique();
     }

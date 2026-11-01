@@ -68,6 +68,16 @@ public sealed record ProductInput
     /// <summary>Differenzbesteuerung (§ 25a UStG): the sales price is the final price.</summary>
     public bool MarginScheme { get; init; }
 
+    /// <summary>The struck-through former price (net, like the sales price).</summary>
+    public decimal? CompareAtPrice { get; init; }
+
+    /// <summary>The address part in a shop; empty: made from the name.</summary>
+    public string? Handle { get; init; }
+
+    public string? SeoTitle { get; init; }
+
+    public string? SeoDescription { get; init; }
+
     /// <summary>The custom fields (<c>{"material": "stahl"}</c>); left out, they stay as they are.</summary>
     public JsonElement? CustomFields { get; init; }
 
@@ -81,7 +91,8 @@ public sealed record CategoryInput(string Name, string? Description, int SortOrd
 public sealed record ProductEventPayload(long Id, string Number, string Name, string Kind, string Status, string Unit, decimal? SalesPrice, decimal VatRate, string? Category,
     string? ShortDescription = null, string? Manufacturer = null, string? ManufacturerNumber = null, JsonElement? CustomFields = null, long? ParentId = null,
     IReadOnlyList<PriceTierPayload>? Prices = null, string? Condition = null, string? SerialNumber = null, bool IsUnique = false, bool MarginScheme = false,
-    string? Gtin = null, string? Description = null, IReadOnlyList<long>? Images = null, string? ConditionNote = null);
+    string? Gtin = null, string? Description = null, IReadOnlyList<long>? Images = null, string? ConditionNote = null,
+    decimal? CompareAtPrice = null, string? Handle = null, string? SeoTitle = null, string? SeoDescription = null);
 
 /// <summary>The result of a change: the record, or the errors by field.</summary>
 public sealed record ChangeResult<T>(T? Value, IReadOnlyDictionary<string, string> Errors) where T : class
@@ -232,6 +243,30 @@ private IReadOnlyList<string>? _units;
             errors[nameof(ProductInput.ConditionNote)] = "Die Zustandsbeschreibung ist zu lang (höchstens 4000 Zeichen).";
         }
 
+        if (input.CompareAtPrice is < 0)
+        {
+            errors[nameof(ProductInput.CompareAtPrice)] = "Der Preis kann nicht negativ sein.";
+        }
+        else if (input.CompareAtPrice is { } compare && input.SalesPrice is { } sales && compare <= sales)
+        {
+            errors[nameof(ProductInput.CompareAtPrice)] = "Der Streichpreis muss höher sein als der Verkaufspreis.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Handle) && !HandlePattern().IsMatch(input.Handle.Trim()))
+        {
+            errors[nameof(ProductInput.Handle)] = "Nur Kleinbuchstaben, Ziffern und Bindestriche (z. B. thorens-td-160), höchstens 120 Zeichen.";
+        }
+
+        if ((input.SeoTitle?.Trim().Length ?? 0) > 120)
+        {
+            errors[nameof(ProductInput.SeoTitle)] = "Höchstens 120 Zeichen.";
+        }
+
+        if ((input.SeoDescription?.Trim().Length ?? 0) > 320)
+        {
+            errors[nameof(ProductInput.SeoDescription)] = "Höchstens 320 Zeichen.";
+        }
+
         if (input.MarginScheme && input.Kind != ProductKind.Goods)
         {
             errors[nameof(ProductInput.MarginScheme)] = "Differenzbesteuerung gibt es nur für Waren (Gebrauchtgegenstände).";
@@ -245,6 +280,42 @@ private IReadOnlyList<string>? _units;
 
     [System.Text.RegularExpressions.GeneratedRegex("^[A-Z]{2}$")]
     private static partial System.Text.RegularExpressions.Regex CountryPattern();
+
+    [System.Text.RegularExpressions.GeneratedRegex("^(?=.{1,120}$)[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial System.Text.RegularExpressions.Regex HandlePattern();
+
+    /// <summary>An address part from a name: lower case, umlauts written out, everything else a hyphen (<c>Thorens TD 160</c> → <c>thorens-td-160</c>).</summary>
+    public static string Slug(string name)
+    {
+        var sb = new StringBuilder();
+        foreach (var ch in name.Trim().ToLowerInvariant())
+        {
+            var part = ch switch
+            {
+                'ä' => "ae", 'ö' => "oe", 'ü' => "ue", 'ß' => "ss",
+                _ when char.IsAsciiLetterOrDigit(ch) => ch.ToString(),
+                _ => "-",
+            };
+            sb.Append(part);
+        }
+
+        var slug = System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
+        slug = slug.Length > 100 ? slug[..100].TrimEnd('-') : slug;
+        return slug.Length == 0 ? "artikel" : slug;
+    }
+
+    /// <summary>The handle an article gets: the one asked for, else one made from the name, made unique in the tenant with -2, -3 ….</summary>
+    private async Task<string> HandleAsync(string? wanted, string name, long? id, CancellationToken ct)
+    {
+        var baseHandle = string.IsNullOrWhiteSpace(wanted) ? Slug(name) : wanted.Trim();
+        var handle = baseHandle;
+        for (var n = 2; await db.Product.AnyAsync(p => p.Handle == handle && p.Id != id, ct); n++)
+        {
+            handle = $"{baseHandle}-{n}";
+        }
+
+        return handle;
+    }
 
     /// <summary>The custom fields of a change: from a form, from the API, or none sent (they stay).</summary>
     private Task<CustomFieldResult> CustomAsync(ProductInput input, string? previous, CancellationToken ct)
@@ -274,6 +345,7 @@ private IReadOnlyList<string>? _units;
             VariantValues = variantValues,
         };
         Apply(product, input);
+        product.Handle = await HandleAsync(input.Handle, product.Name, null, ct);
 
         // The id is known only after the insert: the article and its event are one transaction.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -307,8 +379,15 @@ private IReadOnlyList<string>? _units;
             return ChangeResult<Product>.Fail(CustomErrors(custom));
         }
 
+        if (!string.IsNullOrWhiteSpace(input.Handle) && input.Handle.Trim() != product.Handle
+            && await db.Product.AnyAsync(p => p.Handle == input.Handle.Trim() && p.Id != id, ct))
+        {
+            return ChangeResult<Product>.Fail(nameof(ProductInput.Handle), "Diese Adresse hat schon ein anderer Artikel.");
+        }
+
         product.CustomValues = custom.Json;
         Apply(product, input);
+        product.Handle = string.IsNullOrWhiteSpace(input.Handle) ? product.Handle ?? await HandleAsync(null, product.Name, id, ct) : input.Handle.Trim();
         await db.Entry(product).Reference(p => p.Category).LoadAsync(ct);
         db.Publish(ProductsModule.Events.ProductUpdated, 1, Payload(product, true));
         await db.SaveChangesAsync(ct);
@@ -478,7 +557,8 @@ private IReadOnlyList<string>? _units;
         => new(p.Id, p.Number, p.Name, p.Kind.ToString(), p.Status.ToString(), p.Unit, p.SalesPrice, p.VatRate, p.Category?.Name, p.ShortDescription, p.Manufacturer,
             p.ManufacturerNumber, CustomFieldPost.Element(p.CustomValues), p.ParentId, [.. p.Prices.Select(PricingService.Payload)], p.Condition, p.SerialNumber,
             p.IsUnique, p.MarginScheme, p.Gtin, p.Description,
-            withImages ? [.. p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.Id)] : null, p.ConditionNote);
+            withImages ? [.. p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.Id)] : null, p.ConditionNote,
+            p.CompareAtPrice, p.Handle, p.SeoTitle, p.SeoDescription);
 
     private void Apply(Product product, ProductInput input)
     {
@@ -515,6 +595,9 @@ private IReadOnlyList<string>? _units;
         product.SerialNumber = goods ? Text(input.SerialNumber) : null;
         product.IsUnique = goods && input.IsUnique;
         product.MarginScheme = goods && input.MarginScheme;
+        product.CompareAtPrice = input.CompareAtPrice;
+        product.SeoTitle = Text(input.SeoTitle);
+        product.SeoDescription = Text(input.SeoDescription);
     }
 
     // ------------------------------------------------------------------------------------------------ pictures

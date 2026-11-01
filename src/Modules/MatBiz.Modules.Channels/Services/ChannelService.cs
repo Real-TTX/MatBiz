@@ -47,7 +47,20 @@ public sealed record AdText(
     string? SerialNumber,
     bool MarginScheme,
     bool IsUnique,
-    IReadOnlyList<long> Images);
+    IReadOnlyList<long> Images)
+{
+    /// <summary>The struck-through former price as a final price (empty when there is none).</summary>
+    public decimal? CompareAtPrice { get; init; }
+
+    /// <summary>The address part in a shop (the article number when the article has none).</summary>
+    public string Handle { get; init; } = "";
+
+    public string? SeoTitle { get; init; }
+
+    public string? SeoDescription { get; init; }
+
+    public string? ShortDescription { get; init; }
+}
 
 /// <summary>
 /// The business rules of the offers: one per article and channel; offering, publishing, ending, selling; a single piece that is sold (on a channel or
@@ -79,6 +92,21 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
     /// <summary>The final price of an article (what a buyer pays): net plus VAT, or under the margin scheme the sales price itself.</summary>
     public static decimal? FinalPrice(ProductRef p)
         => p.SalesPrice is not { } net ? null : p.MarginScheme ? Math.Round(net, 2) : Math.Round(net * (1 + p.VatRate / 100m), 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>The struck-through price as a final price, only when it is above the final price.</summary>
+    public static decimal? CompareFinal(ProductRef p)
+    {
+        if (p.CompareAtPrice is not { } net || FinalPrice(p) is not { } final)
+        {
+            return null;
+        }
+
+        var compare = p.MarginScheme ? Math.Round(net, 2) : Math.Round(net * (1 + p.VatRate / 100m), 2, MidpointRounding.AwayFromZero);
+        return compare > final ? compare : null;
+    }
+
+    /// <summary>A shop address for an article without one: its number, lower case.</summary>
+    public static string ProductHandle(ProductRef p) => p.Number.ToLowerInvariant().Replace('/', '-').Replace('_', '-');
 
     /// <summary>The price on a channel: the own price of the offer, else the final price with the markup of the channel.</summary>
     public decimal? PriceOn(ProductRef p, ChannelKind channel, Listing? listing = null)
@@ -163,7 +191,14 @@ public sealed class ChannelService(ChannelsDbContext db, ISettings settings, ILo
         var html = string.Join("\n", parts.Select(x => (x.Heading is null ? "" : $"<h3>{WebUtility.HtmlEncode(x.Heading)}</h3>") + Html(x.Body)));
         var title = listing?.Title is { Length: > 0 } own ? own : DefaultTitle(p, channel);
         return new AdText(p.ProductId, p.Number, title, text, html, PriceOn(p, channel, listing), "EUR", p.Condition, condition, p.ConditionNote, p.Manufacturer, p.ManufacturerNumber,
-            p.Gtin, p.SerialNumber, p.MarginScheme, p.IsUnique, p.Images);
+            p.Gtin, p.SerialNumber, p.MarginScheme, p.IsUnique, p.Images)
+        {
+            CompareAtPrice = CompareFinal(p),
+            Handle = p.Handle ?? ProductHandle(p),
+            SeoTitle = p.SeoTitle,
+            SeoDescription = p.SeoDescription ?? p.ShortDescription,
+            ShortDescription = p.ShortDescription,
+        };
     }
 
     // ------------------------------------------------------------------------------------------------ changes

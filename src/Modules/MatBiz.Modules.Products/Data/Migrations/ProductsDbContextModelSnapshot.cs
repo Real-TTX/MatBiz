@@ -75,6 +75,9 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<long?>("CategoryId")
                         .HasColumnType("bigint");
 
+                    b.Property<decimal?>("CompareAtPrice")
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("Condition")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -111,6 +114,10 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.Property<string>("Gtin")
                         .HasMaxLength(14)
                         .HasColumnType("character varying(14)");
+
+                    b.Property<string>("Handle")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<decimal?>("HeightCm")
                         .HasColumnType("numeric(10,2)");
@@ -161,6 +168,14 @@ namespace MatBiz.Modules.Products.Data.Migrations
 
                     b.Property<decimal?>("SalesPrice")
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<string>("SerialNumber")
                         .HasMaxLength(100)
@@ -220,6 +235,10 @@ namespace MatBiz.Modules.Products.Data.Migrations
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Gtin");
+
+                    b.HasIndex("TenantId", "Handle")
+                        .IsUnique()
+                        .HasFilter("\"UpdateState\" <> 0 AND \"Handle\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "Name");
 

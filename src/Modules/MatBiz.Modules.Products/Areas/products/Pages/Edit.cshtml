@@ -1,79 +1,162 @@
 @page
 @model MatBiz.Modules.Products.Pages.EditModel
+@{
+    var p = Model.Product;
+}
 
-<form class="mat-form" method="post" novalidate>
+<form class="mat-form" method="post" enctype="multipart/form-data" novalidate id="product-form">
     <input type="hidden" name="Id" value="@Model.Id" />
     <mb-summary />
 
-    <mb-card title="Artikel" icon="box">
-        <div class="mat-form__grid">
-            <mb-radios for="Input.Kind" label="Art" items="Model.Kinds" />
-            <mb-select for="Input.Status" label="Status" items="Model.Statuses" hint="Ausgelaufene Artikel bleiben für alte Belege erhalten." />
-            <mb-input for="Input.Name" label="Name" required="true" full="true" autocomplete="off" />
-            <mb-select for="Input.CategoryId" label="Kategorie" items="Model.Categories" empty="(keine)" />
-            <mb-select for="Input.Unit" label="Einheit" items="Model.Units" />
-            <mb-textarea for="Input.ShortDescription" label="Kurztext" rows="2" full="true" hint="Ein, zwei Sätze für Listen, Angebote und Shop." />
-            <mb-textarea for="Input.Description" label="Beschreibung" rows="8" full="true" hint="## Überschrift, - Aufzählung, **fett**, *kursiv*; Leerzeile = neuer Absatz. Erscheint auch auf einem geteilten Produktblatt." />
-            <mb-input for="Input.Manufacturer" label="Hersteller" autocomplete="off" />
-            <mb-input for="Input.ManufacturerNumber" label="Herstellernummer" autocomplete="off" />
-        </div>
-    </mb-card>
+    <div class="mat-cols">
+        @* ---------------------------------------------------------------- the main column *@
+        <div class="mat-col-12 mat-col-lg-8">
+            <mb-card title="Artikel" icon="box">
+                <div class="mat-form__grid">
+                    <mb-input for="Input.Name" label="Titel" required="true" full="true" autocomplete="off" />
+                    <mb-textarea for="Input.ShortDescription" label="Kurztext" rows="2" full="true" hint="Ein, zwei Sätze für Listen, Angebote und Shop." />
+                    <mb-textarea for="Input.Description" label="Beschreibung" rows="10" full="true" hint="## Überschrift, - Aufzählung, **fett**, *kursiv*; Leerzeile = neuer Absatz. So erscheint sie auch in Shop und Anzeigen." />
+                </div>
+            </mb-card>
 
-    <mb-card title="Preise" icon="receipt">
-        <div class="mat-form__grid">
-            <mb-input for="Input.SalesPrice" label="@($"Verkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" />
-            <mb-select for="Input.VatRate" label="Steuersatz" items="Model.VatRates" />
-            @if (Model.SeesPurchasePrices)
+            <mb-card title="Bilder" icon="image">
+                @if (p is not null && p.Images.Count > 0)
+                {
+                    <ul class="mb-gallery" id="images">
+                        @foreach (var img in p.Images)
+                        {
+                            <li class="mb-gallery__item@(img.IsMain ? " is-main" : "")">
+                                <img src="/api/v1/products/images/@img.Id" alt="@(img.AltText ?? p.Name)" loading="lazy" />
+                                <span class="mb-gallery__bar">
+                                    <label class="mat-check"><input type="radio" name="mainImage" value="@img.Id" @(img.IsMain ? "checked" : "") /><span class="mat-check__text">Hauptbild</span></label>
+                                    <label class="mat-check"><input type="checkbox" name="removeImages" value="@img.Id" /><span class="mat-check__text">Entfernen</span></label>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+                <div class="mat-field mat-field--full">
+                    <label class="mat-label" for="images">@(p is null || p.Images.Count == 0 ? "Bilder hinzufügen" : "Weitere Bilder")</label>
+                    <div class="mat-upload" data-upload data-max-files="20" data-max-size="5MB" data-paste>
+                        <input class="mat-upload__input" type="file" id="images" name="images" multiple accept="image/jpeg,image/png,image/webp,image/gif" />
+                    </div>
+                    <span class="mat-hint">Hierher ziehen, auswählen oder einfügen: JPEG, PNG, WebP oder GIF, je höchstens 5 MB, bis zu 20 Bilder. Das erste wird Hauptbild.</span>
+                </div>
+            </mb-card>
+
+            <mb-card title="Preise" icon="receipt">
+                <div class="mat-form__grid">
+                    <mb-input for="Input.SalesPrice" label="@($"Verkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Bei Differenzbesteuerung der Endpreis." />
+                    <mb-select for="Input.VatRate" label="Steuersatz" items="Model.VatRates" />
+                    <mb-input for="Input.CompareAtPrice" label="@($"Streichpreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Der frühere Preis, im Shop durchgestrichen. Leer: keiner." />
+                    @if (Model.SeesPurchasePrices)
+                    {
+                        <mb-input for="Input.PurchasePrice" label="@($"Einkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Bei Gebrauchtware der Ankaufpreis. Nur mit dem Recht „Einkaufspreise sehen“." />
+                    }
+                </div>
+                @if (p is not null && ProductService.Gross(p) is { } gross)
+                {
+                    <p class="mat-hint" id="price-facts">Endpreis @(p.MarginScheme ? Fmt.Money(p.SalesPrice ?? 0) + " (differenzbesteuert)" : Fmt.Money(gross) + " brutto")@(Model.SeesPurchasePrices && ProductService.Margin(p) is { } margin ? $" · Marge {margin.ToString("0.0", Fmt.Culture)} %" : "")</p>
+                }
+            </mb-card>
+
+            <div data-show-if="Input.Kind" data-show-value="Goods">
+                <mb-card title="Lager und Kennzeichnung" icon="layers">
+                    <div class="mat-form__grid">
+                        <div class="mat-field">
+                            <span class="mat-label">Artikelnummer (SKU)</span>
+                            <span class="mat-mono">@(p?.Number ?? "wird beim Speichern vergeben")</span>
+                        </div>
+                        <mb-select for="Input.Unit" label="Einheit" items="Model.Units" />
+                        <mb-input for="Input.Gtin" label="EAN/GTIN (Barcode)" inputmode="numeric" maxlength="14" autocomplete="off" hint="8, 12, 13 oder 14 Ziffern." />
+                        <mb-input for="Input.SerialNumber" label="Seriennummer" autocomplete="off" />
+                        <mb-switch for="Input.IsUnique" label="Einzelstück" hint="Es gibt genau dieses eine Stück: ein Verkauf auf einem Kanal beendet die Angebote auf allen anderen." />
+                    </div>
+                </mb-card>
+
+                <mb-card title="Versand" icon="layers">
+                    <div class="mat-form__grid">
+                        <mb-input for="Input.WeightKg" label="Gewicht (kg)" type="number" min="0" step="0.001" />
+                        <mb-input for="Input.PackagingUnit" label="Verpackungseinheit" type="number" min="0" step="any" hint="Stück je Packung." />
+                        <mb-input for="Input.LengthCm" label="Länge (cm)" type="number" min="0" step="0.1" />
+                        <mb-input for="Input.WidthCm" label="Breite (cm)" type="number" min="0" step="0.1" />
+                        <mb-input for="Input.HeightCm" label="Höhe (cm)" type="number" min="0" step="0.1" />
+                        <mb-input for="Input.CustomsTariff" label="Zolltarifnummer" inputmode="numeric" autocomplete="off" />
+                        <mb-input for="Input.CountryOfOrigin" label="Ursprungsland" maxlength="2" autocomplete="off" hint="Zwei Buchstaben, z. B. DE." />
+                    </div>
+                </mb-card>
+            </div>
+
+            <mb-card title="Suchmaschinen und Adresse" icon="search">
+                <div class="mat-form__grid">
+                    <mb-input for="Input.Handle" label="Adresse im Shop" autocomplete="off" full="true" placeholder="@(p?.Handle ?? "wird aus dem Titel gemacht")" hint="Kleinbuchstaben, Ziffern und Bindestriche, z. B. thorens-td-160." />
+                    <mb-input for="Input.SeoTitle" label="Titel für Suchmaschinen" maxlength="120" full="true" hint="Leer: der Titel des Artikels." />
+                    <mb-textarea for="Input.SeoDescription" label="Beschreibung für Suchmaschinen" rows="2" full="true" hint="Bis 320 Zeichen; leer: der Kurztext." />
+                </div>
+            </mb-card>
+
+            <partial name="_CustomFields" model="Model.CustomForm" />
+
+            <mb-card title="Intern" icon="note">
+                <div class="mat-form__grid">
+                    <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="3" full="true" hint="Erscheint nie in einer Freigabe, im Shop oder in Anzeigen." />
+                </div>
+            </mb-card>
+        </div>
+
+        @* ---------------------------------------------------------------- the side column *@
+        <div class="mat-col-12 mat-col-lg-4">
+            <mb-card title="Status" icon="check">
+                <div class="mat-form__grid">
+                    <mb-select for="Input.Status" label="Status" items="Model.Statuses" full="true" hint="Nur aktive Artikel werden veröffentlicht; ausgelaufene bleiben für alte Belege." />
+                    <mb-radios for="Input.Kind" label="Art" items="Model.Kinds" full="true" />
+                </div>
+            </mb-card>
+
+            @if (Model.HasChannels)
             {
-                <mb-input for="Input.PurchasePrice" label="@($"Einkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Nur für Personen mit dem Recht „Einkaufspreise sehen“." />
+                <mb-card title="Vertriebskanäle" icon="share" sub="Wo der Artikel angeboten wird">
+                    <partial name="_ProductChannels" model="new ProductChannelForm(Model.Channels, Model.CheckedChannels)" />
+                </mb-card>
             }
-        </div>
-    </mb-card>
 
-    @* Only goods have a GTIN and a weight. *@
-    <div data-show-if="Input.Kind" data-show-value="Goods">
-        <mb-card title="Logistik" icon="layers">
-            <div class="mat-form__grid">
-                <mb-input for="Input.Gtin" label="EAN/GTIN" inputmode="numeric" maxlength="14" autocomplete="off" hint="8, 12, 13 oder 14 Ziffern." />
-                <mb-input for="Input.WeightKg" label="Gewicht (kg)" type="number" min="0" step="0.001" />
-                <mb-input for="Input.LengthCm" label="Länge (cm)" type="number" min="0" step="0.1" />
-                <mb-input for="Input.WidthCm" label="Breite (cm)" type="number" min="0" step="0.1" />
-                <mb-input for="Input.HeightCm" label="Höhe (cm)" type="number" min="0" step="0.1" />
-                <mb-input for="Input.PackagingUnit" label="Verpackungseinheit" type="number" min="0" step="any" hint="Stück je Packung." />
-                <mb-input for="Input.CustomsTariff" label="Zolltarifnummer" inputmode="numeric" autocomplete="off" />
-                <mb-input for="Input.CountryOfOrigin" label="Ursprungsland" maxlength="2" autocomplete="off" hint="Zwei Buchstaben, z. B. DE." />
+            <mb-card title="Organisation" icon="tag">
+                <div class="mat-form__grid">
+                    <mb-select for="Input.CategoryId" label="Kategorie" items="Model.Categories" empty="(keine)" full="true" />
+                    <mb-input for="Input.Manufacturer" label="Hersteller" autocomplete="off" full="true" />
+                    <mb-input for="Input.ManufacturerNumber" label="Modell / Herstellernummer" autocomplete="off" full="true" />
+                    <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt." full="true" />
+                </div>
+            </mb-card>
+
+            <div data-show-if="Input.Kind" data-show-value="Goods">
+                <mb-card title="Zustand" icon="star">
+                    <div class="mat-form__grid">
+                        <mb-select for="Input.Condition" label="Zustand" items="Model.Conditions" empty="(keine Angabe)" full="true" />
+                        <mb-textarea for="Input.ConditionNote" label="Zustandsbeschreibung" rows="4" full="true" hint="Gebrauchsspuren, Zubehör, Reparaturen: steht in den Anzeigen." />
+                        <mb-switch for="Input.MarginScheme" label="Differenzbesteuerung (§ 25a UStG)" full="true" hint="Gebrauchtware von Privat: der Verkaufspreis ist der Endpreis, Belege weisen keine Umsatzsteuer aus." />
+                    </div>
+                </mb-card>
             </div>
-        </mb-card>
+        </div>
     </div>
 
-    <div data-show-if="Input.Kind" data-show-value="Goods">
-        <mb-card title="Handel" icon="tag">
-            <div class="mat-form__grid">
-                <mb-select for="Input.Condition" label="Zustand" items="Model.Conditions" empty="(keine Angabe)" />
-                <mb-input for="Input.SerialNumber" label="Seriennummer" autocomplete="off" />
-                <mb-switch for="Input.IsUnique" label="Einzelstück" hint="Es gibt genau dieses eine Stück: ein Verkauf auf einem Kanal beendet die Angebote auf allen anderen." />
-                <mb-switch for="Input.MarginScheme" label="Differenzbesteuerung (§ 25a UStG)" hint="Gebrauchtware von Privat: der Verkaufspreis ist der Endpreis, Belege weisen keine Umsatzsteuer aus." />
-                <mb-textarea for="Input.ConditionNote" label="Zustandsbeschreibung" rows="4" full="true" hint="Gebrauchsspuren, Zubehör, Reparaturen: erscheint in den Anzeigen der Kanäle." />
-            </div>
-        </mb-card>
+    <div class="mat-btn-row" id="product-buttons">
+        @if (Model.HasChannels && Model.Channels.Count > 0)
+        {
+            <button type="submit" name="publish" value="true" class="mat-btn mat-btn--primary" id="save-publish">@Ui.Icon("share")<span>Speichern und veröffentlichen</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" id="save">@Ui.Icon("save")<span>Speichern</span></button>
+        }
+        else
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" id="save">@Ui.Icon("save")<span>Speichern</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary" href="@(p is null ? "/products" : $"/products/Details?id={p.Id}")">@Ui.Icon("back")<span>Zurück</span></a>
+        @if (p is not null && Model.CanDelete)
+        {
+            <span class="mat-btn-row__spacer"></span>
+            <button type="submit" formnovalidate formaction="@($"/products/Edit?id={p.Id}&handler=Delete")" class="mat-btn mat-btn--danger"
+                    data-confirm="Diesen Artikel löschen?" data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Löschen</span></button>
+        }
     </div>
-
-    <partial name="_CustomFields" model="Model.CustomForm" />
-
-    <mb-card title="Weiteres" icon="tag">
-        <div class="mat-form__grid">
-            <mb-input for="Input.Tags" label="Schlagwörter" hint="Mit Komma getrennt, z. B. Neuheit, Messe 2026." full="true" />
-            <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="4" full="true" hint="Intern; erscheint nie in einer Freigabe." />
-        </div>
-    </mb-card>
-
-    @if (Model.Product is not null)
-    {
-        <mb-buttons back-href="@($"/products/Details?id={Model.Id}")" delete-url="@(Model.CanDelete ? $"/products/Edit?id={Model.Id}&handler=Delete" : null)"
-                    delete-confirm="Diesen Artikel löschen?" />
-    }
-    else
-    {
-        <mb-buttons back-href="/products" />
-    }
 </form>

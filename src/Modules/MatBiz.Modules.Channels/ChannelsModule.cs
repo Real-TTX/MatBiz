@@ -156,7 +156,7 @@ public sealed class ChannelsModule : MatBizModule
             .Setting(new SettingDefinition(Settings.EbayFulfillmentPolicy, "Versandrichtlinie (Id)", SettingType.Text) { Max = 40, Group = "eBay", ShowIf = Settings.Enabled(ChannelKind.Ebay) })
 
             .Menu("Vertriebskanäle", 15,
-                new MenuEntry("Angebote", "/channels", "share", Permissions.Read),
+                new MenuEntry("Artikel im Vertrieb", "/channels", "share", Permissions.Read),
                 new MenuEntry("Bestellungen", "/channels/Orders", "receipt", Permissions.Read),
                 new MenuEntry("Aus Shopify übernehmen", "/channels/Shopify", "download", Permissions.Write))
 
@@ -181,6 +181,7 @@ public sealed class ChannelsModule : MatBizModule
         services.AddScoped<IChannelAdapter>(sp => sp.GetRequiredService<ShopifyAdapter>());
         services.AddScoped<ShopifyImport>();
         services.AddScoped<MatCmsExport>();
+        services.AddScoped<IProductChannels, ProductChannelsSource>();
         services.AddScoped<IChannelAdapter, EbayAdapter>();
         services.AddHostedService<ChannelWorker>();
     }

@@ -164,8 +164,53 @@ public sealed class ChannelsTests(AppFixture app)
         await app.Services.GetRequiredService<EventDispatcher>().DispatchOnceAsync(CancellationToken.None);
         var file = await app.AsAdminInAsync(tenant, sp => sp.GetRequiredService<MatCmsExport>().BuildAsync(CancellationToken.None));
         var text = System.Text.Encoding.UTF8.GetString(file.Content).TrimStart('﻿');
-        Assert.StartsWith("slug;title;summary;description;price;tax;sku;stock;active;category\r\n", text, StringComparison.Ordinal);
-        Assert.Contains($"{number!.ToLowerInvariant()};Revox B77;;<h3>Bandmaschine</h3><p>Zweispur.</p>;1190,00;19;{number};;ja;", text, StringComparison.Ordinal);
+        Assert.StartsWith("slug;title;summary;description;price;compare;tax;sku;stock;active;category;seo_title;seo_description\r\n", text, StringComparison.Ordinal);
+        Assert.Contains($"revox-b77;Revox B77;;<h3>Bandmaschine</h3><p>Zweispur.</p>;1190,00;;19;{number};;ja;", text, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_page_of_an_article_chooses_its_channels_and_publishes_them()
+    {
+        var (tenant, client, productId) = await SetUpAsync("Kanäle D");
+        var (states, problems) = await app.AsAdminInAsync(tenant, async sp =>
+        {
+            var choice = sp.GetRequiredService<MatBiz.Sdk.Contracts.IProductChannels>();
+            var problems = await choice.SaveAsync(productId,
+            [
+                new("Kleinanzeigen", true, null, "Elektronik > Audio & Hifi"), new("AudioMarkt", true, 470m), new("Ebay", true),
+            ], publish: true);
+            return (await choice.OfAsync(productId), problems);
+        });
+
+        // eBay is off: refused; the two others wait for the browser extension.
+        Assert.True(problems.ContainsKey("Ebay"));
+        Assert.Equal(["Kleinanzeigen", "AudioMarkt"], states.Where(s => s.Selected).Select(s => s.Key));
+        var listings = await client.GetFromJsonAsync<JsonElement>($"/api/v1/channels/listings?productId={productId}", Json);
+        Assert.All(listings.GetProperty("items").EnumerateArray(), l => Assert.Equal("Queued", l.GetProperty("status").GetString()));
+        Assert.Equal(470m, listings.GetProperty("items").EnumerateArray().Single(l => l.GetProperty("channel").GetString() == "AudioMarkt").GetProperty("price").GetDecimal());
+
+        // Saving without publishing keeps the state; unchecking ends.
+        await app.AsAdminInAsync(tenant, async sp => await sp.GetRequiredService<MatBiz.Sdk.Contracts.IProductChannels>()
+            .SaveAsync(productId, [new("Kleinanzeigen", true), new("AudioMarkt", false)], publish: false));
+        listings = await client.GetFromJsonAsync<JsonElement>($"/api/v1/channels/listings?productId={productId}", Json);
+        Assert.Equal("Ended", listings.GetProperty("items").EnumerateArray().Single(l => l.GetProperty("channel").GetString() == "AudioMarkt").GetProperty("status").GetString());
+        Assert.Equal("Queued", listings.GetProperty("items").EnumerateArray().Single(l => l.GetProperty("channel").GetString() == "Kleinanzeigen").GetProperty("status").GetString());
+    }
+
+    [DatabaseFact]
+    public async Task Articles_get_a_unique_shop_address_and_a_struck_through_price()
+    {
+        var tenant = await app.CreateTenantAsync("Kanäle E");
+        var client = app.ApiClient(await app.CreateKeyAsync(tenant, ProductsModule.Permissions.Write, ProductsModule.Permissions.Read));
+        var first = await ReadAsync(await client.PostAsJsonAsync("/api/v1/products/products", new { name = "Thorens TD 160", salesPrice = 400m, compareAtPrice = 500m }), HttpStatusCode.Created);
+        var second = await ReadAsync(await client.PostAsJsonAsync("/api/v1/products/products", new { name = "Thorens TD 160" }), HttpStatusCode.Created);
+        Assert.Equal("thorens-td-160", first.GetProperty("handle").GetString());
+        Assert.Equal("thorens-td-160-2", second.GetProperty("handle").GetString());
+        Assert.Equal(500m, first.GetProperty("compareAtPrice").GetDecimal());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/v1/products/products", new { name = "Billig", salesPrice = 400m, compareAtPrice = 300m })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/products/products", new { name = "X", handle = "Mit Leerzeichen" })).StatusCode);
+        Assert.Equal("schallplatten-spieler-aeoeue", MatBiz.Modules.Products.Services.ProductService.Slug("Schallplatten-Spieler äöü!"));
     }
 
     [Fact]

@@ -114,6 +114,10 @@ Was der Plattformkern und jedes eingebaute Modul kann – die Kurzfassung steht 
 - Neue SDK-Verträge: `IImportTarget`, `IExportSource`, `IModuleStatus`, Helfer `ImportValue` (Zahlen in deutscher und internationaler Schreibweise)
 
 ## Vertriebskanäle (Phase 4c)
+- **Vertrieb ist Teil des Artikels**: die Bearbeitungsseite des Artikels (zweispaltig wie im Shop-Backend: Titel, Beschreibung, Bilder per
+  Ziehen/Einfügen, Preise mit Streichpreis, Lager/Kennzeichnung, Versand, Suchmaschinen und Shop-Adresse links; Status, **Vertriebskanäle als
+  Schalter**, Organisation, Zustand rechts) hat „Speichern“ und **„Speichern und veröffentlichen“**; ausschalten beendet das Angebot. Die
+  Übersicht „Artikel im Vertrieb“ zeigt eine Zeile je Artikel mit den Kanälen als Plaketten (Vertrag `IProductChannels`, Baustein `_ProductChannels`)
 - Ein Artikel wird **nur in MatBiz** gepflegt und auf **Shopify, eBay, Kleinanzeigen, Audio-Markt und im HiFi-Forum** angeboten: ein Angebot je
   Artikel und Kanal (Entwurf → wartet auf Einstellen → online → wartet auf Beenden → beendet/verkauft, Fehler mit Grund), eigener Titel, Preis
   (sonst Endpreis des Artikels mit dem **Aufschlag des Kanals**) und Kategorie je Angebot

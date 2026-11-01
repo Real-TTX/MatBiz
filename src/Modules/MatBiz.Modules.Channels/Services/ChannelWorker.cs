@@ -141,10 +141,10 @@ public sealed class ChannelWorker(IServiceScopeFactory scopes, ILogger<ChannelWo
                     continue;
                 }
 
+                // An article that was just made may not be known here yet (its event follows): the offer waits; a deleted one ends by its event.
                 var product = await channels.ProductAsync(listing.ProductId, ct);
                 if (product is null)
                 {
-                    await channels.EndAsync(listing.Id, "Artikel gelöscht", ct);
                     continue;
                 }
 

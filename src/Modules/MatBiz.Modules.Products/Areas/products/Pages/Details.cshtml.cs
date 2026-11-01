@@ -11,7 +11,7 @@ namespace MatBiz.Modules.Products.Pages;
 /// <summary>An article: master data, prices (the purchase price and the margin only with the right to them), logistics for goods.</summary>
 [RequirePermission(ProductsModule.Permissions.Read)]
 public sealed class DetailsModel(ProductService products, VariantService variants, PricingService pricing, RelationService relations, AttachmentService attachments, IPlatformContext platform, IUserDirectory users,
-    ICustomFields customFields, ILookups lookups) : PageModelBase
+    ICustomFields customFields, ILookups lookups, IEnumerable<IProductChannels> channelSources) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long Id { get; set; }
@@ -31,6 +31,11 @@ public sealed class DetailsModel(ProductService products, VariantService variant
     public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> RelationKinds { get; } = MatBiz.Sdk.Ui.Options.Of<RelationKind>(Labels.Of);
 
     public IReadOnlyList<LookupValue> Groups { get; private set; } = [];
+
+    /// <summary>The sales channels of the article (empty when the module "channels" is off).</summary>
+    public IReadOnlyList<ProductChannel> Channels { get; private set; } = [];
+
+    public bool HasChannels => channelSources.Any();
 
     /// <summary>The label of the condition of the article (its key when the value list no longer has it).</summary>
     public string? ConditionLabel { get; private set; }
@@ -258,6 +263,11 @@ public sealed class DetailsModel(ProductService products, VariantService variant
         Product = product;
         CustomValues = await customFields.DisplayAsync(ProductsModule.Records.Product, product.CustomValues, HttpContext.RequestAborted);
         Groups = await lookups.ValuesAsync(PricingService.GroupList, true, HttpContext.RequestAborted);
+        if (channelSources.FirstOrDefault() is { } source)
+        {
+            Channels = await source.OfAsync(product.Id, HttpContext.RequestAborted);
+        }
+
         ConditionLabel = product.Condition is { } condition
             ? (await lookups.ValuesAsync(ProductsModule.Lists.Condition, true, HttpContext.RequestAborted)).FirstOrDefault(v => v.Key == condition)?.Label ?? condition
             : null;

@@ -12,7 +12,7 @@ namespace MatBiz.Modules.Channels.Pages;
 /// reports here (or through the browser extension) that the offer is online, changed, deleted or sold.
 /// </summary>
 [RequirePermission(ChannelsModule.Permissions.Read)]
-public sealed class ProductModel(ChannelService channels, IPlatformContext platform, IRecordLinks links) : PageModelBase
+public sealed class ProductModel(ChannelService channels, IPlatformContext platform, IRecordLinks links, IProductChannels choice) : PageModelBase
 {
     /// <summary>The article (id of the module "products").</summary>
     [BindProperty(SupportsGet = true)]
@@ -34,6 +34,29 @@ public sealed class ProductModel(ChannelService channels, IPlatformContext platf
 
     public List<ChannelView> Views { get; private set; } = [];
 
+    /// <summary>The switches per channel on top of the page.</summary>
+    public ProductChannelForm Form { get; private set; } = new([], new HashSet<string>());
+
+    /// <summary>Saves the choice of channels; with <paramref name="publish"/> the checked ones go online.</summary>
+    public async Task<IActionResult> OnPostChannelsAsync(bool publish)
+    {
+        if (!CanWrite)
+        {
+            return Forbid();
+        }
+
+        var choices = ProductChannelPost.Read(Request.Form);
+        var problems = await choice.SaveAsync(Id, choices, publish, HttpContext.RequestAborted);
+        var count = choices.Count(c => c.Selected && !problems.ContainsKey(c.Key));
+        Flash(publish && count > 0 ? $"Wird auf {Ui.Plural(count, "Kanal", "Kanälen")} veröffentlicht." : "Die Kanäle sind gespeichert.");
+        if (problems.Count > 0)
+        {
+            FlashError(string.Join(" ", problems.Select(p => $"{p.Key}: {p.Value}")));
+        }
+
+        return Redirect($"/channels/Product?id={Id}");
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (Listing is { } listingId && await channels.FindAsync(listingId, HttpContext.RequestAborted) is { } listing)
@@ -43,10 +66,6 @@ public sealed class ProductModel(ChannelService channels, IPlatformContext platf
 
         return await LoadAsync() ? Page() : NotFound();
     }
-
-    public async Task<IActionResult> OnPostOfferAsync(ChannelKind channel, string? title, decimal? price, string? category)
-        => await RunAsync(() => channels.OfferAsync(Id, channel, title, price, category, HttpContext.RequestAborted),
-            ChannelService.IsAutomated(channel) ? $"Wird auf {ChannelLabels.Of(channel)} eingestellt." : $"Wartet auf {ChannelLabels.Of(channel)}: mit der Browser-Erweiterung einstellen.");
 
     public async Task<IActionResult> OnPostEditAsync(long listingId, string? title, decimal? price, string? category)
         => await RunAsync(() => channels.EditAsync(listingId, title, price, category, HttpContext.RequestAborted), "Das Angebot ist geändert.");
@@ -120,7 +139,9 @@ public sealed class ProductModel(ChannelService channels, IPlatformContext platf
 
         var sub = string.Join(" · ", new[] { product.Number, ConditionLabel, ChannelService.FinalPrice(product) is { } final ? $"Endpreis {Fmt.Money(final)}" : null }
             .Where(x => x is not null));
-        Head(product.Name, sub, ("Vertriebskanäle", null), ("Angebote", "/channels"), (product.Name, null));
+        var states = await choice.OfAsync(product.ProductId, ct);
+        Form = new ProductChannelForm(states, states.Where(s => s.Selected).Select(s => s.Key).ToHashSet(StringComparer.Ordinal));
+        Head(product.Name, sub, ("Vertriebskanäle", null), ("Artikel im Vertrieb", "/channels"), (product.Name, null));
         return true;
     }
 }

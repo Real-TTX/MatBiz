@@ -115,6 +115,16 @@ public class Product : TenantEntity
 
     /// <summary>Margin scheme (Differenzbesteuerung, § 25a UStG): the sales price is the final price, documents show no VAT for it.</summary>
     public bool MarginScheme { get; set; }
+
+    /// <summary>The former price a shop shows struck through (net, like the sales price; "Streichpreis", Shopify: compare-at price).</summary>
+    public decimal? CompareAtPrice { get; set; }
+
+    /// <summary>The address part in a shop (<c>thorens-td-160</c>), unique per tenant; made from the name when empty.</summary>
+    public string? Handle { get; set; }
+
+    public string? SeoTitle { get; set; }
+
+    public string? SeoDescription { get; set; }
 }
 
 /// <summary>
@@ -287,6 +297,11 @@ public class ProductsDbContext(DbContextOptions<ProductsDbContext> options, Modu
             e.Property(x => x.ConditionNote).HasMaxLength(4000);
             e.Property(x => x.SerialNumber).HasMaxLength(100);
             e.HasIndex(x => new { x.TenantId, x.SerialNumber });
+            e.Property(x => x.CompareAtPrice).HasColumnType("numeric(18,4)");
+            e.Property(x => x.Handle).HasMaxLength(120);
+            e.HasIndex(x => new { x.TenantId, x.Handle }).IsUnique().HasFilter("\"UpdateState\" <> 0 AND \"Handle\" IS NOT NULL");
+            e.Property(x => x.SeoTitle).HasMaxLength(120);
+            e.Property(x => x.SeoDescription).HasMaxLength(320);
         });
         b.Entity<ProductPrice>(e =>
         {

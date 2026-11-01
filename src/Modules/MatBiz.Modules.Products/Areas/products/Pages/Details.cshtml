@@ -41,6 +41,34 @@
                 <dt>Schlagwörter</dt><dd>@if (p.Tags.Count == 0) { @Ui.None } else { foreach (var t in p.Tags) { <span class="mat-tag">@t</span> } }</dd>
             </dl>
         </mb-card>
+        @if (Model.HasChannels)
+        {
+            <mb-card title="Vertriebskanäle" icon="share">
+                @if (Model.Channels.Count == 0 || Model.Channels.All(c => !c.Selected && c.Status is null))
+                {
+                    <p class="mat-hint" id="channels-none">Noch auf keinem Kanal. Auf der Seite „Bearbeiten“ Kanäle einschalten und „Speichern und veröffentlichen“.</p>
+                }
+                else
+                {
+                    <dl class="mat-kv" id="channels">
+                        @foreach (var c in Model.Channels.Where(c => c.Selected || c.Status is not null))
+                        {
+                            <dt>@c.Name</dt>
+                            <dd>
+                                @Ui.Pill(c.Status ?? "nicht angeboten", c.Tone ?? "plain")
+                                @if (c.Price is { } price) { <span> @Fmt.Money(price)</span> }
+                                @if (c.Url is not null) { <a href="@c.Url" target="_blank" rel="noopener noreferrer">ansehen</a> }
+                                @if (c.Problem is not null) { <div class="mat-hint mat-text-danger">@c.Problem</div> }
+                            </dd>
+                        }
+                    </dl>
+                }
+                <div class="mat-btn-row">
+                    @if (Model.CanWrite) { <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/products/Edit?id=@p.Id">@Ui.Icon("edit")<span>Kanäle wählen</span></a> }
+                    <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/channels/Product?id=@p.Id">@Ui.Icon("share")<span>Details je Kanal</span></a>
+                </div>
+            </mb-card>
+        }
         @if (p.Kind == ProductKind.Goods && (p.Condition is not null || p.SerialNumber is not null || p.IsUnique || p.MarginScheme || p.ConditionNote is not null))
         {
             <mb-card title="Handel" icon="tag">
@@ -161,6 +189,8 @@
                 <dt>Verkaufspreis netto</dt><dd>@Model.Money(p.SalesPrice)</dd>
                 <dt>Steuersatz</dt><dd>@Labels.Vat(p.VatRate)</dd>
                 <dt>Verkaufspreis brutto</dt><dd>@Model.Money(ProductService.Gross(p))</dd>
+                @if (p.CompareAtPrice is { } compare) { <dt>Streichpreis netto</dt><dd id="compare-price"><s>@Model.Money(compare)</s></dd> }
+                @if (p.Handle is not null) { <dt>Adresse im Shop</dt><dd class="mat-mono">@p.Handle</dd> }
                 @if (Model.SeesPurchasePrices)
                 {
                     <dt>Einkaufspreis netto</dt><dd>@Model.Money(p.PurchasePrice)</dd>

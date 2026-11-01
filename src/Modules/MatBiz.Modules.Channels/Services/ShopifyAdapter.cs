@@ -53,6 +53,11 @@ public sealed class ShopifyAdapter(IHttpClientFactory http, ISettings settings, 
             variant["barcode"] = ad.Gtin;
         }
 
+        if (ad.CompareAtPrice is { } compare)
+        {
+            variant["compareAtPrice"] = compare.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
         if (location is not null)
         {
             variant["inventoryQuantities"] = new JsonArray(new JsonObject { ["locationId"] = location, ["name"] = "available", ["quantity"] = 1 });
@@ -63,6 +68,8 @@ public sealed class ShopifyAdapter(IHttpClientFactory http, ISettings settings, 
             ["title"] = ad.Title,
             ["descriptionHtml"] = ad.Html,
             ["status"] = "ACTIVE",
+            ["handle"] = ad.Handle,
+            ["seo"] = new JsonObject { ["title"] = ad.SeoTitle ?? ad.Title, ["description"] = ad.SeoDescription ?? "" },
             ["productOptions"] = new JsonArray(new JsonObject { ["name"] = "Title", ["values"] = new JsonArray(new JsonObject { ["name"] = "Default Title" }) }),
             ["variants"] = new JsonArray(variant),
         };

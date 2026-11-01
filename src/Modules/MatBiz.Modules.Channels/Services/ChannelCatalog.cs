@@ -47,6 +47,10 @@ public sealed class ChannelCatalog(ChannelsDbContext db, ChannelService channels
             row.Condition = Text(data, "condition");
             row.SerialNumber = Text(data, "serialNumber");
             row.ConditionNote = Text(data, "conditionNote");
+            row.CompareAtPrice = Number(data, "compareAtPrice");
+            row.Handle = Text(data, "handle") ?? row.Handle;
+            row.SeoTitle = Text(data, "seoTitle");
+            row.SeoDescription = Text(data, "seoDescription");
             row.Gtin = Text(data, "gtin");
 
             // Older events carry no text or pictures: what is there stays.

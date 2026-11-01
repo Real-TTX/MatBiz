@@ -20,7 +20,7 @@ public sealed class MatCmsExport(ChannelsDbContext db)
         var sold = (await db.Listing.AsNoTracking().Where(l => l.Status == ListingStatus.Sold).Select(l => l.ProductId).Distinct().ToListAsync(ct)).ToHashSet();
         var de = CultureInfo.GetCultureInfo("de-DE");
         var sb = new StringBuilder();
-        sb.Append("slug;title;summary;description;price;tax;sku;stock;active;category\r\n");
+        sb.Append("slug;title;summary;description;price;compare;tax;sku;stock;active;category;seo_title;seo_description\r\n");
         var count = 0;
         var leftOut = 0;
         foreach (var p in products)
@@ -35,10 +35,11 @@ public sealed class MatCmsExport(ChannelsDbContext db)
             var title = p.Manufacturer is { Length: > 0 } maker && !p.Name.StartsWith(maker, StringComparison.OrdinalIgnoreCase) ? $"{maker} {p.Name}" : p.Name;
             var cells = new[]
             {
-                p.Number.ToLowerInvariant(), title, p.ShortDescription ?? "", p.Description is null ? "" : ChannelService.Html(p.Description),
-                price?.ToString("0.00", de) ?? "", p.VatRate.ToString("0.##", de), p.Number,
+                p.Handle ?? ChannelService.ProductHandle(p), title, p.ShortDescription ?? "", p.Description is null ? "" : ChannelService.Html(p.Description),
+                price?.ToString("0.00", de) ?? "", ChannelService.CompareFinal(p)?.ToString("0.00", de) ?? "", p.VatRate.ToString("0.##", de), p.Number,
                 p.IsUnique ? (sold.Contains(p.ProductId) ? "0" : "1") : "",
                 p.Status == "Active" && price is not null && !(p.IsUnique && sold.Contains(p.ProductId)) ? "ja" : "nein", p.Category ?? "",
+                p.SeoTitle ?? "", p.SeoDescription ?? "",
             };
             sb.Append(string.Join(';', cells.Select(Cell))).Append("\r\n");
             count++;

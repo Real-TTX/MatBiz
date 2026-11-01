@@ -65,3 +65,11 @@
 .mb-lead { font-size: 1.05rem; margin: 0 0 .75rem; }
 .mb-thumb { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--mat-radius, 8px); border: 1px solid var(--mat-border, #ddd); background: #fff; }
 .mb-thumb--lg { width: 10rem; height: 10rem; object-fit: contain; }
+
+/* ---- the sales channels on the page of an article ------------------------------------------------------------------------------------ */
+.mb-channels { list-style: none; margin: 0 0 var(--mat-space-3, .75rem); padding: 0; display: grid; gap: var(--mat-space-3, .75rem); }
+.mb-channels__item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--mat-space-2, .5rem); padding-bottom: var(--mat-space-3, .75rem); border-bottom: 1px solid var(--mat-border, #ddd); }
+.mb-channels__item:last-child { border-bottom: 0; padding-bottom: 0; }
+.mb-channels__item > .mat-hint, .mb-channels__item > .mat-collapse { grid-column: 1 / -1; }
+.mb-channels__state { display: inline-flex; align-items: center; gap: var(--mat-space-2, .5rem); }
+.mb-gallery__bar .mat-check { font-size: var(--mat-fs-sm, .85rem); }

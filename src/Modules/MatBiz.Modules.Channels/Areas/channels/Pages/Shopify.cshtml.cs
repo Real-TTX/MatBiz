@@ -22,7 +22,7 @@ public sealed class ShopifyModel(ShopifyImport import, ShopifyAdapter shopify, C
 
     public async Task OnGetAsync()
     {
-        Head("Aus Shopify übernehmen", platform.TenantName, ("Vertriebskanäle", null), ("Angebote", "/channels"), ("Shopify", null));
+        Head("Aus Shopify übernehmen", platform.TenantName, ("Vertriebskanäle", null), ("Artikel im Vertrieb", "/channels"), ("Shopify", null));
         Problem = !channels.IsEnabled(ChannelKind.Shopify) ? "Shopify ist nicht eingeschaltet." : shopify.Missing;
         if (Problem is null)
         {

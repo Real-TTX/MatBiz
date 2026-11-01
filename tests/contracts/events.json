@@ -1393,6 +1393,26 @@
         "name": "conditionNote",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "compareAtPrice",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "handle",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "seoTitle",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "seoDescription",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1516,6 +1536,26 @@
         "name": "conditionNote",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "compareAtPrice",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "handle",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "seoTitle",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "seoDescription",
+        "type": "string",
+        "nullable": true
       }
     ]
   },
@@ -1637,6 +1677,26 @@
       },
       {
         "name": "conditionNote",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "compareAtPrice",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "handle",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "seoTitle",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "seoDescription",
         "type": "string",
         "nullable": true
       }
