@@ -26,7 +26,7 @@ Integrations-Dienst außerhalb (echte Sandbox über die API).
 Die Module reden nur über **Ereignisse** miteinander: Ein bestätigter Auftrag reserviert im Lager, eine ausgestellte Rechnung
 landet in den Kennzahlen – ohne dass ein Modul die Tabellen eines anderen liest.
 
-Alle Funktionen im Detail: [docs/MODULES.md](docs/MODULES.md) · Architektur und Annahmen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+Einrichtung für den Handel: [docs/EINRICHTUNG-HANDEL.md](docs/EINRICHTUNG-HANDEL.md) · Alle Funktionen im Detail: [docs/MODULES.md](docs/MODULES.md) · Architektur und Annahmen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 Plan und Stand: [docs/ROADMAP.md](docs/ROADMAP.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) · Entwicklung: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ## Auf einen Blick
