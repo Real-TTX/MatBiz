@@ -117,6 +117,9 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
 
     public bool IsVariant => Product?.ParentId is not null;
 
+    /// <summary>The rows of the attribute editor: the attributes there are, and empty rows up to three.</summary>
+    public List<(string Name, string Values)> OptionRows { get; private set; } = [];
+
     /// <summary>The posted choice of channels (kept when the page comes back with errors).</summary>
     public HashSet<string> CheckedChannels { get; private set; } = new(StringComparer.Ordinal);
 
@@ -154,8 +157,16 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
     }
 
     /// <summary>Saves the article, its pictures and its channels; with <paramref name="publish"/> the checked channels get it online.</summary>
-    public async Task<IActionResult> OnPostAsync(bool publish, List<IFormFile>? images, long[]? removeImages, long[]? imageOrder, decimal? stockCount)
+    public async Task<IActionResult> OnPostAsync(bool publish, List<IFormFile>? images, long[]? removeImages, long[]? imageOrder, decimal? stockCount,
+        string[]? optionName, string[]? optionValues)
     {
+        // The attribute editor posts rows of name and values; as text they are "Name: Wert, Wert" per line.
+        if (optionName is not null)
+        {
+            VariantOptionsText = string.Join("\n", optionName.Select((name, i) => (Name: name?.Trim() ?? "", Values: i < (optionValues?.Length ?? 0) ? optionValues![i]?.Trim() ?? "" : ""))
+                .Where(o => o.Name.Length > 0 || o.Values.Length > 0).Select(o => $"{o.Name}: {o.Values}"));
+        }
+
         var ct = HttpContext.RequestAborted;
         var posted = CustomFieldPost.Read(Request.Form);
         var input = Input.ToInput() with { CustomPost = posted };
@@ -298,6 +309,14 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
         return Redirect("/products");
     }
 
+    private void FillOptionRows()
+    {
+        while (OptionRows.Count < 3)
+        {
+            OptionRows.Add(("", ""));
+        }
+    }
+
     private static decimal? Number(string? text)
         => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v
             : decimal.TryParse(text, NumberStyles.Number, CultureInfo.GetCultureInfo("de-DE"), out var de) ? de : null;
@@ -329,11 +348,17 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
             Channels = await source.OfAsync(Product?.Id ?? 0, ct);
         }
 
+        OptionRows = [.. (VariantOptionsText ?? "").Replace("\r", "", StringComparison.Ordinal).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(':', 2)).Select(parts => (parts[0].Trim(), parts.Length < 2 ? "" : parts[1].Trim()))];
         var stock = stockSources.FirstOrDefault();
         if (Product is { } p)
         {
             Stock = stock is null ? null : await stock.OfAsync(p.Id, ct);
             VariantOptionsText ??= OptionsText(p);
+            if (OptionRows.Count == 0)
+            {
+                OptionRows = [.. VariantService.OptionsOf(p).Select(o => (o.Name, string.Join(", ", o.Values)))];
+            }
             if (p.ParentId is null)
             {
                 var options = VariantService.OptionsOf(p);
@@ -343,5 +368,7 @@ public sealed class EditModel(ProductService products, IPlatformContext platform
                 }
             }
         }
+
+        FillOptionRows();
     }
 }

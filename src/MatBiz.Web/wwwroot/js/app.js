@@ -138,4 +138,14 @@
     var key = event.key.toLowerCase();
     if (bar && (key === 'b' || key === 'i')) { event.preventDefault(); mdAct(bar, key === 'b' ? 'bold' : 'italic'); }
   });
+
+  // ---- "Weiteres Merkmal": shows the next hidden row of the attribute editor of an article ([data-mb-options] with [data-mb-option] rows) --------------
+  document.addEventListener('click', function (event) {
+    var add = event.target.closest && event.target.closest('[data-mb-option-add]');
+    if (!add) { return; }
+    var list = add.closest('.mat-card').querySelector('[data-mb-options]');
+    var next = list && list.querySelector('[data-mb-option][hidden]');
+    if (next) { next.hidden = false; var field = next.querySelector('input'); if (field) { field.focus(); } }
+    if (!list || !list.querySelector('[data-mb-option][hidden]')) { add.hidden = true; }
+  });
 })();

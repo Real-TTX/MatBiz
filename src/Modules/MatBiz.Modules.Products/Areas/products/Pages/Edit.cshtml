@@ -2,29 +2,36 @@
 @model MatBiz.Modules.Products.Pages.EditModel
 @{
     var p = Model.Product;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var options = Model.OptionRows;
 }
 
-<form class="mat-form" method="post" enctype="multipart/form-data" novalidate id="product-form">
+<form class="mat-form mb-product" method="post" enctype="multipart/form-data" novalidate id="product-form">
     <input type="hidden" name="Id" value="@Model.Id" />
     <mb-summary />
 
     <div class="mat-cols">
-        @* ---------------------------------------------------------------- the main column *@
-        <div class="mat-col-12 mat-col-lg-8">
+        @* ================================================================ the main column *@
+        <div class="mat-col-12 mat-col-lg-8 mat-stack">
             <mb-card title="Artikel" icon="box">
                 <div class="mat-form__grid">
-                    <mb-input for="Input.Name" label="Titel" required="true" full="true" autocomplete="off" />
+                    <mb-input for="Input.Name" label="Titel" required="true" full="true" autocomplete="off" placeholder="z. B. Thorens TD 160 Super Plattenspieler" />
                     <mb-textarea for="Input.ShortDescription" label="Kurztext" rows="2" full="true" hint="Ein, zwei Sätze für Listen, Angebote und Shop." />
-                    <div class="mat-field mat-field--full mb-md">
-                        <div class="mb-md__bar" role="toolbar" aria-label="Formatierung der Beschreibung" data-md-toolbar data-md-for="Input_Description">
-                            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-md="bold" aria-label="Fett" data-tip="Fett (Strg+B)"><strong>F</strong></button>
-                            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-md="italic" aria-label="Kursiv" data-tip="Kursiv (Strg+I)"><em>K</em></button>
-                            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-md="heading" aria-label="Überschrift" data-tip="Überschrift">Ü</button>
-                            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-md="list" aria-label="Aufzählung" data-tip="Aufzählung">• Liste</button>
-                            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-md="preview" aria-pressed="false" data-tip="So sieht es im Shop aus">Vorschau</button>
+                    <div class="mat-field mat-field--full">
+                        <label class="mat-label" for="Input_Description">Beschreibung</label>
+                        <div class="mb-editor">
+                            <div class="mb-editor__bar" role="toolbar" aria-label="Formatierung der Beschreibung" data-md-toolbar data-md-for="Input_Description">
+                                <button type="button" class="mb-editor__btn" data-md="bold" aria-label="Fett" data-tip="Fett (Strg+B)"><strong>F</strong></button>
+                                <button type="button" class="mb-editor__btn" data-md="italic" aria-label="Kursiv" data-tip="Kursiv (Strg+I)"><em>K</em></button>
+                                <span class="mb-editor__sep" aria-hidden="true"></span>
+                                <button type="button" class="mb-editor__btn" data-md="heading" aria-label="Überschrift" data-tip="Überschrift">Ü</button>
+                                <button type="button" class="mb-editor__btn" data-md="list" aria-label="Aufzählung" data-tip="Aufzählung">@Ui.Icon("list")</button>
+                                <button type="button" class="mb-editor__btn mb-editor__btn--end" data-md="preview" aria-pressed="false">Vorschau</button>
+                            </div>
+                            <textarea class="mb-editor__text" asp-for="Input.Description" rows="12"></textarea>
+                            <div class="mb-editor__preview mb-richtext" data-md-preview hidden></div>
                         </div>
-                        <mb-textarea for="Input.Description" label="Beschreibung" rows="10" full="true" hint="Markieren und oben formatieren; Leerzeile = neuer Absatz. So erscheint sie auch in Shop und Anzeigen." />
-                        <div class="mb-md__preview mb-richtext" data-md-preview hidden></div>
+                        <span class="mat-hint">Text markieren und oben formatieren; eine Leerzeile beginnt einen neuen Absatz. So erscheint er in Shop und Anzeigen.</span>
                     </div>
                 </div>
             </mb-card>
@@ -33,7 +40,7 @@
                 @if (p is not null && p.Images.Count > 0)
                 {
                     <ul class="mat-itemlist mb-images" id="images" aria-label="Bilder, das erste ist das Hauptbild" data-itemlist data-reorder>
-                        @foreach (var (img, index) in p.Images.Select((img, index) => (img, index)))
+                        @foreach (var img in p.Images)
                         {
                             <li class="mat-item" data-item-key="@img.Id">
                                 <input type="hidden" name="imageOrder" value="@img.Id" />
@@ -51,111 +58,168 @@
                             </li>
                         }
                     </ul>
-                    <p class="mat-hint">Zum Sortieren am Griff ziehen (oder Griff fokussieren, Leertaste, Pfeiltasten). Das oberste Bild ist das Hauptbild.</p>
                 }
-                <div class="mat-field mat-field--full">
-                    <label class="mat-label" for="images">@(p is null || p.Images.Count == 0 ? "Bilder hinzufügen" : "Weitere Bilder")</label>
-                    <div class="mat-upload" data-upload data-max-files="20" data-max-size="5MB" data-paste>
-                        <input class="mat-upload__input" type="file" id="images" name="images" multiple accept="image/jpeg,image/png,image/webp,image/gif" />
-                    </div>
-                    <span class="mat-hint">Hierher ziehen, auswählen oder einfügen: JPEG, PNG, WebP oder GIF, je höchstens 5 MB, bis zu 20 Bilder. Das erste wird Hauptbild.</span>
+                <div class="mat-upload" data-upload data-max-files="20" data-max-size="5MB" data-paste>
+                    <input class="mat-upload__input" type="file" id="images" name="images" multiple accept="image/jpeg,image/png,image/webp,image/gif"
+                           aria-label="@(p is null || p.Images.Count == 0 ? "Bilder hinzufügen" : "Weitere Bilder hinzufügen")" />
                 </div>
+                <p class="mat-hint">@(p is not null && p.Images.Count > 1 ? "Am Griff ziehen zum Sortieren (oder Griff fokussieren, Leertaste, Pfeiltasten). " : "")Das oberste Bild ist das Hauptbild. JPEG, PNG, WebP oder GIF bis 5 MB, auch aus der Zwischenablage.</p>
             </mb-card>
 
             <mb-card title="Preise" icon="receipt">
                 <div class="mat-form__grid">
-                    <mb-input for="Input.SalesPrice" label="@($"Verkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Bei Differenzbesteuerung der Endpreis." />
+                    <div class="mat-field">
+                        <label class="mat-label" for="Input_SalesPrice">Verkaufspreis netto</label>
+                        <div class="mat-input-group"><input class="mat-input" asp-for="Input.SalesPrice" type="number" min="0" step="0.01" value="@(Model.Input.SalesPrice?.ToString("0.00", inv))" /><span class="mb-addon">@Model.Currency</span></div>
+                        <span class="mat-hint">Bei Differenzbesteuerung der Endpreis.</span>
+                    </div>
                     <mb-select for="Input.VatRate" label="Steuersatz" items="Model.VatRates" />
-                    <mb-input for="Input.CompareAtPrice" label="@($"Streichpreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Der frühere Preis, im Shop durchgestrichen. Leer: keiner." />
+                    <div class="mat-field">
+                        <label class="mat-label" for="Input_CompareAtPrice">Streichpreis netto</label>
+                        <div class="mat-input-group"><input class="mat-input" asp-for="Input.CompareAtPrice" type="number" min="0" step="0.01" value="@(Model.Input.CompareAtPrice?.ToString("0.00", inv))" /><span class="mb-addon">@Model.Currency</span></div>
+                        <span class="mat-hint">Der frühere Preis, im Shop durchgestrichen.</span>
+                    </div>
                     @if (Model.SeesPurchasePrices)
                     {
-                        <mb-input for="Input.PurchasePrice" label="@($"Einkaufspreis netto ({Model.Currency})")" type="number" min="0" step="0.01" hint="Bei Gebrauchtware der Ankaufpreis. Nur mit dem Recht „Einkaufspreise sehen“." />
+                        <div class="mat-field">
+                            <label class="mat-label" for="Input_PurchasePrice">Einkaufspreis netto</label>
+                            <div class="mat-input-group"><input class="mat-input" asp-for="Input.PurchasePrice" type="number" min="0" step="0.01" value="@(Model.Input.PurchasePrice?.ToString("0.00", inv))" /><span class="mb-addon">@Model.Currency</span></div>
+                            <span class="mat-hint">Bei Gebrauchtware der Ankaufpreis; nur für dich sichtbar.</span>
+                        </div>
                     }
                 </div>
                 @if (p is not null && ProductService.Gross(p) is { } gross)
                 {
-                    <p class="mat-hint" id="price-facts">Endpreis @(p.MarginScheme ? Fmt.Money(p.SalesPrice ?? 0) + " (differenzbesteuert)" : Fmt.Money(gross) + " brutto")@(Model.SeesPurchasePrices && ProductService.Margin(p) is { } margin ? $" · Marge {margin.ToString("0.0", Fmt.Culture)} %" : "")</p>
+                    <dl class="mb-pricefacts" id="price-facts">
+                        <div><dt>Endpreis</dt><dd>@Fmt.Money(gross)@(p.MarginScheme ? " (§ 25a)" : "")</dd></div>
+                        @if (Model.SeesPurchasePrices && ProductService.Margin(p) is { } margin)
+                        {
+                            <div><dt>Marge</dt><dd>@margin.ToString("0.0", Fmt.Culture) %</dd></div>
+                            <div><dt>Gewinn</dt><dd>@Fmt.Money((p.SalesPrice ?? 0) - (p.PurchasePrice ?? 0))</dd></div>
+                        }
+                    </dl>
                 }
             </mb-card>
 
-            <div data-show-if="Input.Kind" data-show-value="Goods">
-                <mb-card title="Lager und Kennzeichnung" icon="layers">
+            <div class="mat-stack" data-show-if="Input.Kind" data-show-value="Goods">
+                <mb-card title="Lager" icon="layers">
                     <div class="mat-form__grid">
                         <div class="mat-field">
                             <span class="mat-label">Artikelnummer (SKU)</span>
-                            <span class="mat-mono">@(p?.Number ?? "wird beim Speichern vergeben")</span>
+                            <span class="mb-readonly mat-mono">@(p?.Number ?? "wird beim Speichern vergeben")</span>
                         </div>
-                        <mb-select for="Input.Unit" label="Einheit" items="Model.Units" />
-                        <mb-input for="Input.Gtin" label="EAN/GTIN (Barcode)" inputmode="numeric" maxlength="14" autocomplete="off" hint="8, 12, 13 oder 14 Ziffern." />
+                        <mb-input for="Input.Gtin" label="EAN/GTIN (Barcode)" inputmode="numeric" maxlength="14" autocomplete="off" />
                         <mb-input for="Input.SerialNumber" label="Seriennummer" autocomplete="off" />
-                        <mb-switch for="Input.IsUnique" label="Einzelstück" hint="Es gibt genau dieses eine Stück: ein Verkauf auf einem Kanal beendet die Angebote auf allen anderen." />
+                        <mb-select for="Input.Unit" label="Einheit" items="Model.Units" />
                     </div>
+                    <hr class="mat-divider" />
+                    <div class="mat-form__grid">
+                        <mb-switch for="Input.IsUnique" label="Einzelstück" full="true" hint="Es gibt genau dieses eine Stück: ein Verkauf auf einem Kanal beendet die Angebote auf allen anderen." />
+                    </div>
+                    @if (Model.HasStock && Model.Variants.Count == 0)
+                    {
+                        <div class="mb-stock" id="stock">
+                            @if (Model.CanBookStock)
+                            {
+                                <input type="hidden" name="stockCountWas" value="@(Model.Stock?.InDefaultWarehouse.ToString(inv))" />
+                                <div class="mat-field">
+                                    <label class="mat-label" for="stock-count">@(Model.Stock is null ? "Anfangsbestand" : $"Bestand im {Model.Stock.DefaultWarehouse}")</label>
+                                    <input class="mat-input" type="number" min="0" step="1" id="stock-count" name="stockCount"
+                                           value="@(Model.Stock?.InDefaultWarehouse.ToString("0.###", inv))" />
+                                </div>
+                            }
+                            @if (Model.Stock is { } stock)
+                            {
+                                <dl class="mb-pricefacts">
+                                    <div><dt>Am Lager</dt><dd>@Fmt.Number(stock.OnHand, 0)</dd></div>
+                                    <div><dt>Reserviert</dt><dd>@Fmt.Number(stock.Reserved, 0)</dd></div>
+                                    <div><dt>Verfügbar</dt><dd><strong>@Fmt.Number(stock.Available, 0)</strong></dd></div>
+                                </dl>
+                            }
+                        </div>
+                        <p class="mat-hint">Eine Änderung des Bestands wird als Inventur gebucht; Zugänge aus Bestellungen bucht der Wareneingang.</p>
+                    }
                 </mb-card>
-
-                @if (Model.HasStock && Model.Variants.Count == 0)
-                {
-                    <mb-card title="Bestand" icon="layers">
-                        @if (Model.Stock is { } stock)
-                        {
-                            <dl class="mat-kv" id="stock">
-                                <dt>Am Lager</dt><dd>@Fmt.Number(stock.OnHand, 0)</dd>
-                                <dt>Reserviert</dt><dd>@Fmt.Number(stock.Reserved, 0)</dd>
-                                <dt>Verfügbar</dt><dd><strong>@Fmt.Number(stock.Available, 0)</strong></dd>
-                            </dl>
-                        }
-                        @if (Model.CanBookStock)
-                        {
-                            <input type="hidden" name="stockCountWas" value="@(Model.Stock?.InDefaultWarehouse.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
-                            <div class="mat-form__grid">
-                                <mb-input name="stockCount" id="stock-count" label="@(Model.Stock is null ? "Anfangsbestand" : $"Bestand im {Model.Stock.DefaultWarehouse}")" type="number" min="0" step="1"
-                                          value="@(Model.Stock?.InDefaultWarehouse.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))"
-                                          hint="Eine Änderung wird als Inventur gebucht. Zugänge aus Bestellungen bucht der Wareneingang." />
-                            </div>
-                        }
-                        else if (Model.Stock is null)
-                        {
-                            <p class="mat-hint">Noch kein Bestand.</p>
-                        }
-                    </mb-card>
-                }
 
                 @if (!Model.IsVariant)
                 {
-                    <mb-card title="Varianten" icon="layers" sub="Größe, Farbe, Ausführung …">
-                        <div class="mat-form__grid">
-                            <mb-textarea name="VariantOptionsText" id="variant-options" label="Merkmale" rows="3" full="true" value="@Model.VariantOptionsText"
-                                         hint="Ein Merkmal je Zeile, z. B. „Farbe: Schwarz, Silber“. Beim Speichern legt MatBiz die fehlenden Varianten an." />
+                    <mb-card title="Varianten" icon="layers">
+                        @if (options.All(o => o.Name.Length == 0))
+                        {
+                            <p class="mat-hint mb-variants__intro">Gibt es den Artikel in mehreren Ausführungen, etwa Farbe oder Länge? Lege die Merkmale an; MatBiz erzeugt daraus die Varianten.</p>
+                        }
+                        <div class="mb-options" id="variant-options" data-mb-options>
+                            @for (var i = 0; i < options.Count; i++)
+                            {
+                                var o = options[i];
+                                var empty = o.Name.Length == 0 && o.Values.Length == 0;
+                                <div class="mb-options__row" @(empty && i > 0 && options[i - 1].Name.Length == 0 ? "hidden" : "") data-mb-option>
+                                    <div class="mat-field">
+                                        <label class="mat-label" for="option-name-@i">Merkmal</label>
+                                        <input class="mat-input" id="option-name-@i" name="optionName" value="@o.Name" maxlength="40" placeholder="z. B. Farbe" autocomplete="off" />
+                                    </div>
+                                    <div class="mat-field">
+                                        <label class="mat-label" for="option-values-@i">Werte</label>
+                                        <input class="mat-input" id="option-values-@i" name="optionValues" value="@o.Values" placeholder="z. B. Schwarz, Silber, Nussbaum" autocomplete="off" />
+                                    </div>
+                                    @if (o.Name.Length > 0)
+                                    {
+                                        <div class="mb-options__chips" aria-hidden="true">@foreach (var v in o.Values.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) { <span class="mat-tag">@v</span> }</div>
+                                    }
+                                </div>
+                            }
                         </div>
+                        <div class="mat-btn-row">
+                            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-mb-option-add>@Ui.Icon("plus")<span>Weiteres Merkmal</span></button>
+                        </div>
+                        <p class="mat-hint">Werte mit Komma trennen. Beim Speichern legt MatBiz die fehlenden Varianten an; jede ist ein eigener Artikel mit Nummer, Preis, EAN und Bestand.</p>
+
                         @if (Model.Variants.Count > 0)
                         {
-                            <div class="mat-table-wrap">
+                            <div class="mat-table-wrap mb-variants">
                                 <table class="mat-table" id="variant-table">
                                     <caption class="mat-sr-only">Varianten</caption>
-                                    <thead><tr><th scope="col">Variante</th><th scope="col" class="mat-num">Preis netto</th><th scope="col">EAN</th>@if (Model.HasStock) { <th scope="col" class="mat-num">Bestand</th> }</tr></thead>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Variante</th>
+                                            <th scope="col">Preis netto</th>
+                                            <th scope="col">EAN</th>
+                                            @if (Model.HasStock) { <th scope="col">Bestand</th> }
+                                            <th scope="col"><span class="mat-sr-only">Öffnen</span></th>
+                                        </tr>
+                                    </thead>
                                     <tbody>
                                         @foreach (var (v, label, vstock) in Model.Variants)
                                         {
                                             <tr>
-                                                <td data-label="Variante">@Ui.NameWithSub(label, $"/products/Edit?id={v.Id}", v.Number)</td>
-                                                <td data-label="Preis netto" class="mat-num">
-                                                    <input class="mat-input mb-cell-input" type="number" min="0" step="0.01" name="@($"variantPrice.{v.Id}")" aria-label="@($"Preis von {label}")"
-                                                           value="@(v.SalesPrice?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))" />
+                                                <th scope="row" data-label="Variante">
+                                                    <span class="mb-variants__values">@foreach (var value in VariantService.ValuesOf(v).Values) { <span class="mat-tag">@value</span> }</span>
+                                                    <span class="mb-variants__number mat-mono">@v.Number</span>
+                                                </th>
+                                                <td data-label="Preis netto">
+                                                    <div class="mat-input-group mat-input-group--sm">
+                                                        <input class="mat-input" type="number" min="0" step="0.01" name="@($"variantPrice.{v.Id}")" aria-label="@($"Preis von {label}")"
+                                                               value="@(v.SalesPrice?.ToString("0.00", inv))" /><span class="mb-addon">@Model.Currency</span>
+                                                    </div>
                                                 </td>
                                                 <td data-label="EAN">
                                                     <input class="mat-input mb-cell-input" inputmode="numeric" maxlength="14" name="@($"variantGtin.{v.Id}")" aria-label="@($"EAN von {label}")" value="@v.Gtin" />
                                                 </td>
                                                 @if (Model.HasStock)
                                                 {
-                                                    <td data-label="Bestand" class="mat-num">
+                                                    <td data-label="Bestand">
                                                         @if (Model.CanBookStock)
                                                         {
-                                                            <input type="hidden" name="@($"variantStockWas.{v.Id}")" value="@(vstock?.InDefaultWarehouse.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
-                                                            <input class="mat-input mb-cell-input" type="number" min="0" step="1" name="@($"variantStock.{v.Id}")" aria-label="@($"Bestand von {label}")"
-                                                                   value="@(vstock?.InDefaultWarehouse.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))" />
+                                                            <input type="hidden" name="@($"variantStockWas.{v.Id}")" value="@(vstock?.InDefaultWarehouse.ToString(inv))" />
+                                                            <input class="mat-input mb-cell-input mb-cell-input--qty" type="number" min="0" step="1" name="@($"variantStock.{v.Id}")" aria-label="@($"Bestand von {label}")"
+                                                                   value="@(vstock?.InDefaultWarehouse.ToString("0.###", inv))" />
                                                         }
                                                         else { @Fmt.Number(vstock?.Available ?? 0, 0) }
                                                     </td>
                                                 }
+                                                <td class="mat-table__cell-actions">
+                                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/products/Edit?id=@v.Id" aria-label="@($"{label} bearbeiten")" data-tip="Variante bearbeiten">@Ui.Icon("edit")</a>
+                                                </td>
                                             </tr>
                                         }
                                     </tbody>
@@ -165,13 +229,17 @@
                     </mb-card>
                 }
 
-                <mb-card title="Versand" icon="layers">
+                <mb-card title="Versand" icon="send">
                     <div class="mat-form__grid">
                         <mb-input for="Input.WeightKg" label="Gewicht (kg)" type="number" min="0" step="0.001" />
                         <mb-input for="Input.PackagingUnit" label="Verpackungseinheit" type="number" min="0" step="any" hint="Stück je Packung." />
+                    </div>
+                    <div class="mat-form__grid mat-form__grid--3">
                         <mb-input for="Input.LengthCm" label="Länge (cm)" type="number" min="0" step="0.1" />
                         <mb-input for="Input.WidthCm" label="Breite (cm)" type="number" min="0" step="0.1" />
                         <mb-input for="Input.HeightCm" label="Höhe (cm)" type="number" min="0" step="0.1" />
+                    </div>
+                    <div class="mat-form__grid">
                         <mb-input for="Input.CustomsTariff" label="Zolltarifnummer" inputmode="numeric" autocomplete="off" />
                         <mb-input for="Input.CountryOfOrigin" label="Ursprungsland" maxlength="2" autocomplete="off" hint="Zwei Buchstaben, z. B. DE." />
                     </div>
@@ -179,34 +247,36 @@
             </div>
 
             <mb-card title="Suchmaschinen und Adresse" icon="search">
+                @if (p is not null)
+                {
+                    <div class="mb-serp" aria-hidden="true">
+                        <div class="mb-serp__title">@(p.SeoTitle ?? p.Name)</div>
+                        <div class="mb-serp__url">…/products/@(p.Handle ?? "")</div>
+                        <div class="mb-serp__text">@(p.SeoDescription ?? p.ShortDescription ?? "Kurztext oder Beschreibung für Suchmaschinen eintragen.")</div>
+                    </div>
+                }
                 <div class="mat-form__grid">
-                    <mb-input for="Input.Handle" label="Adresse im Shop" autocomplete="off" full="true" placeholder="@(p?.Handle ?? "wird aus dem Titel gemacht")" hint="Kleinbuchstaben, Ziffern und Bindestriche, z. B. thorens-td-160." />
+                    <mb-input for="Input.Handle" label="Adresse im Shop" autocomplete="off" full="true" placeholder="@(p?.Handle ?? "wird aus dem Titel gemacht")" hint="Kleinbuchstaben, Ziffern und Bindestriche." />
                     <mb-input for="Input.SeoTitle" label="Titel für Suchmaschinen" maxlength="120" full="true" hint="Leer: der Titel des Artikels." />
                     <mb-textarea for="Input.SeoDescription" label="Beschreibung für Suchmaschinen" rows="2" full="true" hint="Bis 320 Zeichen; leer: der Kurztext." />
                 </div>
             </mb-card>
 
             <partial name="_CustomFields" model="Model.CustomForm" />
-
-            <mb-card title="Intern" icon="note">
-                <div class="mat-form__grid">
-                    <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="3" full="true" hint="Erscheint nie in einer Freigabe, im Shop oder in Anzeigen." />
-                </div>
-            </mb-card>
         </div>
 
-        @* ---------------------------------------------------------------- the side column *@
-        <div class="mat-col-12 mat-col-lg-4">
+        @* ================================================================ the side column *@
+        <div class="mat-col-12 mat-col-lg-4 mat-stack">
             <mb-card title="Status" icon="check">
                 <div class="mat-form__grid">
-                    <mb-select for="Input.Status" label="Status" items="Model.Statuses" full="true" hint="Nur aktive Artikel werden veröffentlicht; ausgelaufene bleiben für alte Belege." />
+                    <mb-select for="Input.Status" label="Status" items="Model.Statuses" full="true" hint="Nur aktive Artikel werden veröffentlicht." />
                     <mb-radios for="Input.Kind" label="Art" items="Model.Kinds" full="true" />
                 </div>
             </mb-card>
 
             @if (Model.HasChannels)
             {
-                <mb-card title="Vertriebskanäle" icon="share" sub="Wo der Artikel angeboten wird">
+                <mb-card title="Vertriebskanäle" icon="share">
                     <partial name="_ProductChannels" model="new ProductChannelForm(Model.Channels, Model.CheckedChannels)" />
                 </mb-card>
             }
@@ -220,34 +290,42 @@
                 </div>
             </mb-card>
 
-            <div data-show-if="Input.Kind" data-show-value="Goods">
+            <div class="mat-stack" data-show-if="Input.Kind" data-show-value="Goods">
                 <mb-card title="Zustand" icon="star">
                     <div class="mat-form__grid">
                         <mb-select for="Input.Condition" label="Zustand" items="Model.Conditions" empty="(keine Angabe)" full="true" />
                         <mb-textarea for="Input.ConditionNote" label="Zustandsbeschreibung" rows="4" full="true" hint="Gebrauchsspuren, Zubehör, Reparaturen: steht in den Anzeigen." />
-                        <mb-switch for="Input.MarginScheme" label="Differenzbesteuerung (§ 25a UStG)" full="true" hint="Gebrauchtware von Privat: der Verkaufspreis ist der Endpreis, Belege weisen keine Umsatzsteuer aus." />
+                        <mb-switch for="Input.MarginScheme" label="Differenzbesteuerung (§ 25a)" full="true" hint="Gebrauchtware von Privat: der Verkaufspreis ist der Endpreis, Belege weisen keine Umsatzsteuer aus." />
                     </div>
                 </mb-card>
             </div>
+
+            <mb-card title="Intern" icon="note">
+                <div class="mat-form__grid">
+                    <mb-textarea for="Input.Remarks" label="Bemerkungen" rows="3" full="true" hint="Erscheint nie in einer Freigabe, im Shop oder in Anzeigen." />
+                </div>
+            </mb-card>
         </div>
     </div>
 
-    <div class="mat-btn-row" id="product-buttons">
-        @if (Model.HasChannels && Model.Channels.Count > 0)
-        {
-            <button type="submit" name="publish" value="true" class="mat-btn mat-btn--primary" id="save-publish">@Ui.Icon("share")<span>Speichern und veröffentlichen</span></button>
-            <button type="submit" class="mat-btn mat-btn--secondary" id="save">@Ui.Icon("save")<span>Speichern</span></button>
-        }
-        else
-        {
-            <button type="submit" class="mat-btn mat-btn--primary" id="save">@Ui.Icon("save")<span>Speichern</span></button>
-        }
-        <a class="mat-btn mat-btn--secondary" href="@(p is null ? "/products" : $"/products/Details?id={p.Id}")">@Ui.Icon("back")<span>Zurück</span></a>
-        @if (p is not null && Model.CanDelete)
-        {
-            <span class="mat-btn-row__spacer"></span>
-            <button type="submit" formnovalidate formaction="@($"/products/Edit?id={p.Id}&handler=Delete")" class="mat-btn mat-btn--danger"
-                    data-confirm="Diesen Artikel löschen?" data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Löschen</span></button>
-        }
+    <div class="mb-savebar" id="product-buttons">
+        <div class="mat-btn-row">
+            @if (Model.HasChannels && Model.Channels.Count > 0)
+            {
+                <button type="submit" name="publish" value="true" class="mat-btn mat-btn--primary" id="save-publish">@Ui.Icon("share")<span>Speichern und veröffentlichen</span></button>
+                <button type="submit" class="mat-btn mat-btn--secondary" id="save">@Ui.Icon("save")<span>Speichern</span></button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" id="save">@Ui.Icon("save")<span>Speichern</span></button>
+            }
+            <a class="mat-btn mat-btn--ghost" href="@(p is null ? "/products" : $"/products/Details?id={p.Id}")">@Ui.Icon("back")<span>Zurück</span></a>
+            @if (p is not null && Model.CanDelete)
+            {
+                <span class="mat-btn-row__spacer"></span>
+                <button type="submit" formnovalidate formaction="@($"/products/Edit?id={p.Id}&handler=Delete")" class="mat-btn mat-btn--danger"
+                        data-confirm="Diesen Artikel löschen?" data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Löschen</span></button>
+            }
+        </div>
     </div>
 </form>
