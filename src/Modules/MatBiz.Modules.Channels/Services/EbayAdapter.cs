@@ -28,7 +28,7 @@ public sealed class EbayTokens
 /// Ending withdraws the offer. Orders come from the Fulfillment API. The account is the one of the refresh token in the settings.
 /// </summary>
 public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEnumerable<IProductImages> images, EbayTokens tokens, IPlatformContext platform,
-    TimeProvider clock) : IChannelAdapter
+    TimeProvider clock, EbayConnect? connect = null) : IChannelAdapter
 {
     public const string ClientName = "channels.ebay";
 
@@ -57,7 +57,7 @@ public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEn
             var missing = new List<string>();
             if (Get(ChannelsModule.Settings.EbayClientId) is null) { missing.Add("App-ID"); }
             if (Get(ChannelsModule.Settings.EbayClientSecret) is null) { missing.Add("Cert-ID"); }
-            if (Get(ChannelsModule.Settings.EbayRefreshToken) is null) { missing.Add("Refresh-Token"); }
+            if (Get(ChannelsModule.Settings.EbayRefreshToken) is null && connect is null) { missing.Add("Refresh-Token"); }
             if (Get(ChannelsModule.Settings.EbayLocation) is null) { missing.Add("Artikelstandort"); }
             if (Get(ChannelsModule.Settings.EbayPaymentPolicy) is null || Get(ChannelsModule.Settings.EbayReturnPolicy) is null
                 || Get(ChannelsModule.Settings.EbayFulfillmentPolicy) is null)
@@ -300,7 +300,7 @@ public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEn
         var token = await TokenAsync(ct);
         if (token is null)
         {
-            return new Answer(HttpStatusCode.Unauthorized, null, "eBay: die Anmeldung mit dem Refresh-Token ist fehlgeschlagen (abgelaufen oder falsche App-Daten).");
+            return new Answer(HttpStatusCode.Unauthorized, null, "eBay: keine gültige Anmeldung – unter Vertriebskanäle › eBay verbinden neu verbinden (oder App-Daten prüfen).");
         }
 
         using var client = http.CreateClient(ClientName);
@@ -350,7 +350,7 @@ public sealed class EbayAdapter(IHttpClientFactory http, ISettings settings, IEn
 
         var clientId = Get(ChannelsModule.Settings.EbayClientId);
         var secret = Get(ChannelsModule.Settings.EbayClientSecret);
-        var refresh = Get(ChannelsModule.Settings.EbayRefreshToken);
+        var refresh = (connect is null ? null : await connect.RefreshTokenAsync(ct)) ?? Get(ChannelsModule.Settings.EbayRefreshToken);
         if (clientId is null || secret is null || refresh is null)
         {
             return null;

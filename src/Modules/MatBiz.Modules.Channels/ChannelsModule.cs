@@ -51,6 +51,7 @@ public sealed class ChannelsModule : MatBizModule
         public const string EbayClientId = "ebay.clientId";
         public const string EbayClientSecret = "ebay.clientSecret";
         public const string EbayRefreshToken = "ebay.refreshToken";
+        public const string EbayRuName = "ebay.ruName";
         public const string EbaySandbox = "ebay.sandbox";
         public const string EbayMarketplace = "ebay.marketplace";
         public const string EbayCategory = "ebay.category";
@@ -129,10 +130,15 @@ public sealed class ChannelsModule : MatBizModule
                 Max = 200, Group = "eBay", ShowIf = Settings.Enabled(ChannelKind.Ebay), Hint = "Aus dem eBay Developer Program (Application Keys).",
             })
             .Setting(new SettingDefinition(Settings.EbayClientSecret, "Cert-ID (Client Secret)", SettingType.Secret) { Group = "eBay", ShowIf = Settings.Enabled(ChannelKind.Ebay) })
-            .Setting(new SettingDefinition(Settings.EbayRefreshToken, "Refresh-Token des Verkäuferkontos", SettingType.Secret)
+            .Setting(new SettingDefinition(Settings.EbayRuName, "RuName (eBay Redirect URL name)", SettingType.Text)
+            {
+                Max = 200, Group = "eBay", ShowIf = Settings.Enabled(ChannelKind.Ebay),
+                Hint = "Aus „User Tokens“ im eBay Developer Program; dort als Accept-URL die Adresse von Vertriebskanäle › eBay verbinden eintragen. Dann genügt der Knopf „Mit eBay verbinden“.",
+            })
+            .Setting(new SettingDefinition(Settings.EbayRefreshToken, "Refresh-Token (statt „Mit eBay verbinden“)", SettingType.Secret)
             {
                 Group = "eBay", ShowIf = Settings.Enabled(ChannelKind.Ebay),
-                Hint = "Aus der Nutzer-Anmeldung (OAuth) mit den Scopes sell.inventory, sell.fulfillment und sell.account; gilt 18 Monate.",
+                Hint = "Nur nötig ohne den Knopf „Mit eBay verbinden“: Scopes sell.inventory, sell.fulfillment, sell.account; gilt 18 Monate.",
             })
             .Setting(new SettingDefinition(Settings.EbaySandbox, "Sandbox (Test) statt echtem eBay", SettingType.Bool)
             {
@@ -158,7 +164,8 @@ public sealed class ChannelsModule : MatBizModule
             .Menu("Vertriebskanäle", 15,
                 new MenuEntry("Artikel im Vertrieb", "/channels", "share", Permissions.Read),
                 new MenuEntry("Bestellungen", "/channels/Orders", "receipt", Permissions.Read),
-                new MenuEntry("Aus Shopify übernehmen", "/channels/Shopify", "download", Permissions.Write))
+                new MenuEntry("Aus Shopify übernehmen", "/channels/Shopify", "download", Permissions.Write),
+                new MenuEntry("eBay verbinden", "/channels/Ebay", "link", Permissions.Write))
 
             .RecordPage("channels.listing", "Angebot auf einem Kanal", "share", "/channels/Product?listing={id}")
             .Database<ChannelsDbContext>(ChannelsDbContext.SchemaName)
@@ -177,6 +184,7 @@ public sealed class ChannelsModule : MatBizModule
         services.AddHttpClient(ShopifyAdapter.ClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddHttpClient(EbayAdapter.ClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<EbayTokens>();
+        services.AddScoped<EbayConnect>();
         services.AddScoped<ShopifyAdapter>();
         services.AddScoped<IChannelAdapter>(sp => sp.GetRequiredService<ShopifyAdapter>());
         services.AddScoped<ShopifyImport>();

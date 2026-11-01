@@ -1,0 +1,54 @@
+@page
+@model MatBiz.Modules.Channels.Pages.EbayModel
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="@(Model.Sandbox ? "eBay-Sandbox" : "eBay")" icon="link">
+            @if (Model.ConnectedUntil is { } until)
+            {
+                <div class="mat-alert mat-alert--success" role="status" id="ebay-connected">
+                    @Ui.Icon("check")
+                    <div class="mat-alert__body">Verbunden bis @Fmt.Date(DateOnly.FromDateTime(until)). Danach einmal neu verbinden.</div>
+                </div>
+            }
+            else
+            {
+                <p id="ebay-not-connected">Noch nicht verbunden. Mit dem Knopf meldest du dich mit dem Verkäuferkonto bei eBay an und erlaubst MatBiz, Angebote
+                    einzustellen und Bestellungen zu lesen. MatBiz bewahrt den Zugang verschlüsselt auf.</p>
+            }
+
+            @if (Model.Missing is not null)
+            {
+                <div class="mat-alert mat-alert--warning" role="status">
+                    @Ui.Icon("alert")
+                    <div class="mat-alert__body">@Model.Missing <a href="/Admin/Modules/Settings?id=channels">Einstellungen der Vertriebskanäle</a></div>
+                </div>
+            }
+
+            <div class="mat-btn-row">
+                <form method="post" asp-page-handler="Connect">
+                    <button type="submit" class="mat-btn mat-btn--primary" @(Model.Missing is null ? "" : "disabled")>@Ui.Icon("link")<span>@(Model.ConnectedUntil is null ? "Mit eBay verbinden" : "Neu verbinden")</span></button>
+                </form>
+                @if (Model.ConnectedUntil is not null)
+                {
+                    <span class="mat-btn-row__spacer"></span>
+                    <form method="post" asp-page-handler="Disconnect">
+                        <button type="submit" class="mat-btn mat-btn--danger" data-confirm="Die Verbindung zu eBay trennen? Angebote bleiben online, werden aber nicht mehr abgeglichen." data-confirm-ok="Trennen">@Ui.Icon("x")<span>Trennen</span></button>
+                    </form>
+                }
+            </div>
+        </mb-card>
+    </div>
+    <div class="mat-col-12 mat-col-lg-6">
+        <mb-card title="Einmal einrichten" icon="info">
+            <ol class="mb-steps">
+                <li>Im <a href="https://developer.ebay.com/my/keys" target="_blank" rel="noopener noreferrer">eBay Developer Program</a> eine App anlegen; App-ID und Cert-ID in die Einstellungen eintragen.</li>
+                <li>Unter „User Tokens“ eine Redirect-URL (RuName) anlegen, als <strong>Auth accepted URL</strong> diese Adresse eintragen:
+                    <div class="mat-mono" id="accept-url">@Model.AcceptUrl</div>
+                    Den RuName in die Einstellungen eintragen. (eBay verlangt für das echte eBay eine https-Adresse.)</li>
+                <li>Bei eBay die Geschäftsrichtlinien (Zahlung, Rücknahme, Versand) und einen Artikelstandort anlegen und ihre Ids eintragen.</li>
+                <li>Hier „Mit eBay verbinden“.</li>
+            </ol>
+        </mb-card>
+    </div>
+</div>

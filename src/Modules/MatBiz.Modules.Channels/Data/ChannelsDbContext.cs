@@ -195,6 +195,25 @@ public class ChannelSync : AuditedEntity, ITenantOwned, INotAudited
     public string? LastError { get; set; }
 }
 
+/// <summary>
+/// An access a channel gave this tenant (the refresh token of eBay after "Mit eBay verbinden"), encrypted with the data protection of the host; never
+/// in the audit log, never shown.
+/// </summary>
+public class ChannelCredential : AuditedEntity, ITenantOwned, INotAudited
+{
+    public long TenantId { get; set; }
+
+    public ChannelKind Channel { get; set; }
+
+    public string Protected { get; set; } = "";
+
+    /// <summary>Until when the access holds (eBay: 18 months).</summary>
+    public DateTime? ExpiresDate { get; set; }
+
+    /// <summary>Sandbox or the real marketplace: an access holds only where it was given.</summary>
+    public bool Sandbox { get; set; }
+}
+
 /// <summary>The database of the channel module: the schema <c>channels</c>, owned by this module alone.</summary>
 public class ChannelsDbContext(DbContextOptions<ChannelsDbContext> options, ModuleDbDependencies deps) : ModuleDbContext(options, deps)
 {
@@ -211,6 +230,8 @@ public class ChannelsDbContext(DbContextOptions<ChannelsDbContext> options, Modu
     public DbSet<ProductRef> ProductRef => Set<ProductRef>();
 
     public DbSet<ChannelSync> ChannelSync => Set<ChannelSync>();
+
+    public DbSet<ChannelCredential> ChannelCredential => Set<ChannelCredential>();
 
     protected override void OnModuleModelCreating(ModelBuilder b)
     {
@@ -255,6 +276,7 @@ public class ChannelsDbContext(DbContextOptions<ChannelsDbContext> options, Modu
             e.HasIndex(x => new { x.TenantId, x.ParentId });
         });
         b.Entity<ChannelSync>().HasIndex(x => new { x.TenantId, x.Channel }).IsUnique();
+        b.Entity<ChannelCredential>().HasIndex(x => new { x.TenantId, x.Channel, x.Sandbox }).IsUnique();
     }
 }
 

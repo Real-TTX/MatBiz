@@ -83,3 +83,4 @@
 .mb-md__bar [data-md="preview"] { margin-left: auto; }
 .mb-md__preview { border: 1px solid var(--mat-border, #ddd); border-radius: var(--mat-radius, 8px); padding: var(--mat-space-3, .75rem) var(--mat-space-4, 1rem); min-height: 10rem; }
 .mb-cell-input { min-width: 6rem; max-width: 10rem; }
+.mb-steps { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--mat-space-2, .5rem); }
