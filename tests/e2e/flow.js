@@ -13,8 +13,8 @@ const path = require('path');
 const fs = require('fs');
 
 const base = process.argv[2] || 'http://localhost:2501';
-const user = process.env.MB_USER || 'admin@matbiz.test';
-const pass = process.env.MB_PASS || 'MatBiz-Dev-2026!';
+const user = process.env.MB_USER || 'admin@example.com';
+const pass = process.env.MB_PASS || 'Start12345';
 const artifacts = path.join(__dirname, '..', '..', 'artifacts');
 const pluginZip = process.env.MB_PLUGIN || (fs.existsSync(artifacts)
   ? fs.readdirSync(artifacts).filter(f => f.startsWith('sample-hello-')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(f => path.join(artifacts, f)).pop() || ''

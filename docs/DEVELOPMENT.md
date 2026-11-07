@@ -13,7 +13,7 @@
 | pgAdmin | http://localhost:2502 | `admin@matbiz.example.com` / `matbiz`; Server `postgres`, Benutzer `postgres`, Passwort `matbiz` |
 | PostgreSQL | `localhost:12501` | `postgres` / `matbiz` (für Tests und Werkzeuge) |
 
-**Test-Zugang des Dev-Stacks** (nur lokal, von `tests/e2e/flow.js` und den Screenshot-Skripten benutzt): `admin@matbiz.test` / `MatBiz-Dev-2026!`.
+**Test-Zugang des Dev-Stacks** (nur lokal, von `tests/e2e/flow.js` und den Screenshot-Skripten benutzt): `admin@example.com` / `Start12345` (das Testkonto aller Mat-Apps).
 Überschreibbar mit `MB_USER` / `MB_PASS`.
 
 ## Tests
