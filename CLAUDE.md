@@ -2,7 +2,7 @@
 
 Modular ERP: ASP.NET Core 10 Razor Pages, EF Core 10 on PostgreSQL 17, one container (port **2501**) plus a database. User-facing text is **German**;
 code and comments English, docs German. Infrastructure (sessions, TOTP, backup, UI kit, Docker, CI) was taken from `../NextProject`; the look is MatDesign
-(`../MatDesign`, MatUi copied into `src/MatBiz.Web/wwwroot/ui`). Read `docs/ARCHITECTURE.md` (decisions), `docs/DEVELOPMENT.md` (conventions, dev
+(`../MatDesign`, MatUi copied into `src/MatBiz.Web/wwwroot/ui`). The look is `airy` (`data-look="airy"` on `<html>` in every layout, MatDesign rule COLOR-12). Read `docs/ARCHITECTURE.md` (decisions), `docs/DEVELOPMENT.md` (conventions, dev
 credentials), `docs/PLUGINS.md`, `docs/ROADMAP.md` (what is done and next).
 
 ## Commands
