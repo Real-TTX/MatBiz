@@ -13,6 +13,46 @@ A change that an app can see is written down under **Unreleased** in the pull re
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-02
+### Fixed
+
+- The status bar of an installed app on a phone (iOS) had another colour than the page under a look: it is painted in the colour of `<meta name="theme-color">`, which every app wrote for the flat look, while `airy` tints the page with the accent and lays a glow on its corner. Under a look (`data-look` on `<html>`) the script now writes the colour the header bar has into every theme-color meta (or a new one), at the start and after a change of the theme, the scheme, the accent or the colours of the system; on a phone (900 px and narrower) and in an installed app (`display-mode: standalone`) `airy` has no glow, so the bar and the page meet without a seam. A page without a look is unchanged. Nothing to do for an app but copy the files.
+
+## [0.13.0] - 2026-12-02
+### Added
+
+- The menus of a page in a shell's bar (docs/PLATFORM.md "The menus of the window in front", a proposal): a page that MatOS shows in a window declares its menus in `<template data-app-menu>` (JSON: `menus` of `label` and `items`, an item a `href` of the app, a `command`, a submenu or a separator; `disabled`, `checked`, `hidden`, `shortcut`), and MatOS shows them in its status bar while that window is in front, like the menu bar of a Mac. The script answers the shell's `mat-shell-hello` with the menus (`mat-app-menu`) only for its own origin or one of `data-app-shell`, and a chosen command (`mat-app-command`) sends the new event `mat:app-command` (`detail.command`) and clicks `[data-app-command="<command>"]`; `data-app-command-when="changed"` keeps that item disabled until its form changed. API `MatUi.appMenu.set(menus)`, `.item(command, props)`, `.update()`. Outside a frame nothing happens. Nothing to do for an app but copy the files; an app that wants menus adds the template.
+- The colours of two new apps, MatDrive (the drive of the family: files, sharing, versions, WebDAV) and MatOffice (the office suite: Docs, Sheets, Slides, Base): `[data-app="matdrive"]` sets `--mat-app-accent: #8e24aa` (white text on it, 7.0:1) and `[data-app="matoffice"]` sets `--mat-app-accent: #205a8e` (white text on it, 7.2:1; dark text on its dark variant, 4.8:1); both pass AA in light and dark. Nothing to do for the other apps but copy the files.
+- Five icons in the sprite that desktop programs drew for themselves until now (`DESK-09`): `clipboard`, `paste`, `pin`, `keyboard` and `power` (Lucide shapes, 24 × 24, a 2 px line like the others). The toolkit's library for desktop programs takes every icon from the sprite. Nothing to do for an app but copy the files.
+- Two icons in the sprite for a picture in a viewer: `zoom-in` (to the original size) and `zoom-out` (back to fit), Lucide shapes like the others. A desktop program drew a magnifier for it until now (`DESK-09`). Nothing to do for an app but copy the files.
+- The colour of a new app, MatCloud (the cloud of the Thix apps: clipboard, notes and settings on every device): `[data-app="matcloud"]` sets `--mat-app-accent: #0369a1` (white text on it, 5.9:1). Nothing to do for the other apps but copy the files.
+- The colour of a new app, MatAi (the AI gateway of the family): `[data-app="matai"]` sets `--mat-app-accent: #a21caf` (white text on it, 6.3:1, passes AA). MatAi sets it in its own `matai.css` until it copies this version and can drop that rule; nothing to do for the other apps but copy the files.
+- The colour of a new app, MatVote (polls, surveys and random draws through an anonymous link): `[data-app="matvote"]` sets `--mat-app-accent: #c2189b` (white text on it, 5.4:1, passes AA in light and dark). MatVote sets it in its own `app.css` until it copies this version and can drop that rule; nothing to do for the other apps but copy the files.
+- A new icon in the sprite, `vote` (a ballot box with a card in its slot and a check on the card): the glyph of the logo of MatVote (`IDENT-03`, one glyph per app logo, like `list-checks` for MatDo). `<svg class="mat-icon"><use href="#mat-i-vote"></use></svg>`. Nothing to do for an app but copy the files.
+- Two looks (`COLOR-12`), opt-in with `data-look` on `<html>`, the app's choice: `depth` (the page and the menu in a cool zinc grey, cards on a soft shadow, the main button and the logo on a shadow of the accent, fields with an inner shadow, radii of 8 px for controls and 12 px for cards and dialogs, a page title of 28 px and a heavier weight) and `airy` (depth on a page tinted with 6 % of the accent and a soft glow of it behind the corner of the menu, no line beside the menu, under the header bar or around a card, a toolbar, a table or an empty list, and fields filled instead of outlined). Tokens at the end of `matui.tokens.css` (before the colour schemes, the dark set twice), the few rules that tokens cannot do at the end of `matui.dialogs.css`, every one inside `:where()`, so the states of the controls, a brand and its component properties still win; a colour scheme wins over a look, and under `contrast` a look keeps only its radii. Without `data-look` nothing changes: nothing to do for an app that keeps the flat look. The sample app shows them with `/Preview?look=depth` and `?look=airy`.
+
+### Changed
+
+- Matcad is rust now: `[data-app="matcad"]` sets `--mat-app-accent: #9a3412` (white text on it, 7.3:1, passes AA in light and dark) instead of the blue `#2f6feb`, which was 0.31 from MatCMS and Matstat (`#2563eb`, below the 0.45 of `IDENT-04`) and one more blue next to Matddns; its new logo is a tile in that accent (`IDENT-03`). Nothing to do for the other apps but copy the files.
+- The search field (`FORM-23`, the header bar `SHELL-20`) is a plain search, not a command palette: `data-key` takes plain keys only (`data-key="/"` focuses the field quietly, `aria-keyshortcuts` still names it), and a key with a modifier in it (`mod+k`) is ignored, so there is no Ctrl+K or Cmd+K any more. A key that another element has as `data-shortcut` stays that element's, as before. An app with `data-key="/,mod+k"` keeps working with `/`; write `data-key="/"`.
+
+### Removed
+
+- The key badge in the search field: the script no longer draws `kbd.mat-search__key` (the `/` or Ctrl K at the right of an empty field), the CSS of `.mat-search__key` and the wider right padding for it are gone, and so is the text `hintKey` of `SRCH_TEXT` (`data-sr-hintkey` on `<html>` does nothing now). Nothing to do for an app but copy the files, unless it styled `.mat-search__key` itself.
+
+### Fixed
+
+- With `prefers-reduced-motion: reduce` a long page with many controls was slow to start: the rule of `matui.base.css` set every transition to `.01ms`, which still starts a transition on each change, and the script that sets up sliders, ratings, schedules and carousels measured the page again with each of them (the components page of MatDesign on a phone was busy for 32 s, without reduced motion 5 s). Transitions are `0s` there now (6 s); animations stay at `.01ms`. Nothing to do for an app, unless its own script waits for `transitionend` while the user asks for reduced motion: that event no longer comes then (a transition of 0 s does not run).
+
+## [0.12.0] - 2026-11-01
+### Added
+
+- A wizard for a set-up with several steps (`mat-wizard`, rule `FORM-26`): one wide card (`mat-auth__card mat-auth__card--wide mat-wizard`, 760 px at most) with `mat-wizard__head` (logo, `h1`, a muted line "Step 3 of 5: Contact"), the bar `mat-steps` (unchanged), the step `mat-wizard__step` (`mat-wizard__title` with an accent icon, `mat-wizard__text`, the fields) and the row of buttons `mat-btn-row mat-wizard__actions` (Continue, Skip, Back, a spacer, the way out; on a phone Continue has a line of its own). **One page per step** is plain markup with links and needs no script. **All steps in one page** is `data-wizard` on a `form.mat-form`: the script shows one step at a time (the others are `hidden`, their fields are still posted), marks the bar (`is-done`, `is-active` with `aria-current="step"`, a hidden text for each step), writes "Step n of N: label" into `[data-wizard-status]`, moves the focus to the title of the step that comes up and says the step in a polite live region. Continue (`[data-wizard-next]`) checks the fields of the step like the form check does (`FORM-05`), Back (`[data-wizard-back]`) and Skip (`[data-wizard-skip]`, offered on a step with `data-optional`) check nothing, the last step shows `[data-wizard-submit]` instead of Continue, Enter in a field is Continue, and a send that finds an earlier field wrong shows that step again. `data-label`, `data-start` and a step with an error shown first. New event `mat:wizard-step` (cancelable; `detail.wizard`, `from`, `to`, `direction`), API `MatUi.wizard.init / go / next / back / current`, texts `WZ_TEXT` in English and German (`data-wz-<name>` on `<html>`), `MatUi.refresh` wires added markup. Also `mat-auth__card--wide`, the wide variant of the sign-in card. Nothing to do for existing apps: no existing class or attribute changed.
+
+### Changed
+
+- The check of a form (`FORM-05`) is one function now (`validateFields`) that the submit handler and the wizard share; what it does is unchanged.
+
 ## [0.11.0] - 2026-10-31
 ### Added
 
