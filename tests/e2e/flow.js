@@ -1,5 +1,5 @@
 // End-to-end checks of a running MatBiz (the dev stack): the reference module, the API with keys and rights, webhooks with their signature,
-// share links, switching a module off, TOTP and the plugin life cycle. Uses the installed Edge (playwright-core, no browser download).
+// share links, switching a module off, TOTP and the plugin life cycle. On Windows Playwright's own headless shell (never Edge/Chrome), elsewhere the installed Edge (playwright-core).
 //
 //   cd tests/e2e && npm install && node flow.js http://localhost:2501
 //

@@ -2,6 +2,11 @@
   "name": "matbiz-e2e",
   "private": true,
   "description": "End-to-end checks of a running MatBiz (node flow.js http://localhost:2501)",
-  "scripts": { "flow": "node flow.js http://localhost:2501" },
-  "dependencies": { "playwright-core": "^1.48.0" }
+  "scripts": {
+    "flow": "node flow.js http://localhost:2501"
+  },
+  "dependencies": {
+    "playwright-core": "^1.48.0",
+    "sharp": "^0.35.6"
+  }
 }

@@ -29,8 +29,9 @@ cd tests/e2e; npm install; node flow.js http://localhost:2501
 - `tests/MatBiz.Tests/Core|Platform`: Unit-Tests ohne Datenbank.
 - `tests/MatBiz.Tests/Integration`: die Anwendung im Speicher gegen eine eigene, temporäre Datenbank (`AppFixture`).
 - `tests/MatBiz.Tests/Contracts`: OpenAPI und Ereigniskatalog gegen `tests/contracts`, MatPlatform-Definition, Icons im Sprite.
-- `tests/e2e/flow.js`: der laufende Stack im Browser (Playwright mit dem installierten Edge) inkl. Webhook-Empfänger auf Port 2599,
+- `tests/e2e/flow.js`: der laufende Stack im Browser (Playwright, unter Windows mit seiner eigenen Headless-Shell, nie Edge/Chrome) inkl. Webhook-Empfänger auf Port 2599,
   TOTP-Anmeldung und Plugin-Update mit Neustart.
+- `tests/e2e/demo`: Demo-Daten (Nordwind Handel GmbH, erfunden) und die Screenshots in `docs/images`, siehe `tests/e2e/demo/README.md`.
 
 ## Konventionen
 

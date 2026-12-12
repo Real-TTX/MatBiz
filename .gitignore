@@ -31,3 +31,6 @@ tmp/
 # Node tooling (screenshots / helper scripts)
 node_modules/
 artifacts/
+
+# Demo data run (tests/e2e/demo): API key, ids, screenshots, app data
+tests/e2e/demo/.state/

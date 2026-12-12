@@ -30,7 +30,8 @@ is off in the tenant and checks `RequirePermission` metadata (handlers of a page
 - `section` is a Razor keyword; `Ui` is a class in `MatBiz.Sdk.Ui` (the host's layout helpers live in `MatBiz.Web.Layout`).
 - jsonb columns (`Payload`, `Changes`) cannot be searched with `Contains` in LINQ.
 - API contract: after a deliberate compatible change run the tests with `MATBIZ_UPDATE_CONTRACTS=1` and commit `tests/contracts`.
-- The embedded browser pane cannot take screenshots here: use Playwright with the installed Edge (`channel: 'msedge'`).
+- The embedded browser pane cannot take screenshots here: use Playwright with its own headless shell (`%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*`),
+  never Edge/Chrome on Windows (each start costs a failed Windows logon). Demo data and README screenshots: `tests/e2e/demo/README.md`.
 
 ## Git
 
