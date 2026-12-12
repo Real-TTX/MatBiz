@@ -96,6 +96,13 @@ public sealed class ContractTests(AppFixture app)
         Assert.NotNull(current["paths"]?["/api/v1/stock/levels"]?["get"]);
         Assert.NotNull(current["paths"]?["/api/v1/invoicing/invoices"]?["get"]);
         Assert.NotNull(current["paths"]?["/api/v1/reporting/years/{year}"]?["get"]);
+
+        // Two modules with a type of the same name must not share one schema: a quote or an order is described as one, with its customer.
+        var sales = current["paths"]?["/api/v1/sales/documents/{id}"]?["get"]?["responses"]?["200"]?["content"]?["application/json"]?["schema"]?["$ref"]
+            ?.GetValue<string>();
+        Assert.Equal("#/components/schemas/SalesDocumentDto", sales);
+        Assert.NotNull(current["components"]?["schemas"]?["SalesDocumentDto"]?["properties"]?["customerName"]);
+        Assert.NotNull(current["components"]?["schemas"]?["DocumentDto"]?["properties"]?["fileName"]);
     }
 
     [Fact]

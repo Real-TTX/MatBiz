@@ -255,6 +255,16 @@ services.Configure<ForwardedHeadersOptions>(options =>
 services.AddOpenApi("v1", o =>
 {
     o.ShouldInclude = d => d.RelativePath?.StartsWith("api/v1/", StringComparison.Ordinal) == true;
+
+    // Sales has a DocumentDto, DocumentPage and DocumentInput of its own beside those of the documents module. By the bare type name both met under one
+    // schema, and every operation of /api/v1/sales pointed to the file schema (no customerId, customerName, lines …). Sales gets its own names; the
+    // documents module keeps the names of the accepted contract.
+    o.CreateSchemaReferenceId = t =>
+    {
+        var id = Microsoft.AspNetCore.OpenApi.OpenApiOptions.CreateDefaultSchemaReferenceId(t);
+        return id is not null && id.StartsWith("Document", StringComparison.Ordinal)
+            && t.Type.Namespace?.StartsWith("MatBiz.Modules.Sales", StringComparison.Ordinal) == true ? "Sales" + id : id;
+    };
     o.AddDocumentTransformer((document, _, _) =>
     {
         document.Info.Title = "MatBiz API";
