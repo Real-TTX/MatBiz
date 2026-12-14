@@ -1,0 +1,141 @@
+---
+id: E-01
+title: Gebrauchtware und Differenzbesteuerung
+phase: E
+lane: server
+repo: MatBiz
+size: M
+depends: [V-02, V-09]
+status: offen
+---
+
+# E-01 · Gebrauchtware und Differenzbesteuerung
+
+## Ziel
+
+Ein Händler führt gebrauchte Ware als das, was sie ist: mit Zustand, als Einzelstück, mit Ankaufbeleg und Ankaufpreis. Verkauft er
+sie nach § 25a UStG, zeigt die Rechnung für die Position keine Umsatzsteuer und trägt den Pflichthinweis; die Marge und die darin
+enthaltene Steuer stehen für Voranmeldung und DATEV bereit. Generation 2 kannte nur das Kennzeichen und rechnete keine Marge, das
+holt dieses Paket nach. Das Modul `used` ist eine Erweiterung; der Kern und das Modul `items` wissen nichts von ihm.
+
+## Vorher lesen
+
+- `docs/rebuild/ARCHITECTURE.md`, Abschnitte 3, 4.1 bis 4.3, 5.2, 5.3; `docs/rebuild/research/01-matbiz-generation-2.md`, Abschnitt 8;
+  `docs/rebuild/research/09-erp-markt-und-recht.md`, Abschnitt 2 (§ 25a steht dort nur als ungeprüftes Wissen „[K]").
+- Pakete: V-02 (`IItemReader`, `ItemRef`), V-03 (Steuerfall `margin`, `TaxMath.NetOfGross`, `TaxProfile.Rate`), V-04 (`AddDocumentType`,
+  `IDocuments`, `IDocumentTypeHandler`, `IDocumentValidator`, `ITaxProfiles`), K-13 (`ILineExtension` mit `LineStage`, `IRecordTabs`,
+  `IRecordActions`), V-09 (Ereignisse, `InvoiceEvent`), K-10 (Wertelisten), K-21 (`IImportTarget`).
+- Branch `gen2`, Ordner `src/Modules/MatBiz.Modules.Products`: `Data/ProductsDbContext.cs` (Felder `Condition`, `ConditionNote`,
+  `SerialNumber`, `IsUnique`, `MarginScheme` an `Product`), `Services/ProductService.cs` (Prüfungen: unbekannter Zustand, Seriennummer
+  höchstens 100 Zeichen, Zustandsbeschreibung höchstens 4000, § 25a nur für Waren), `ProductsModule.cs` (Werteliste
+  `products.condition`), `Services/Transfer.cs` (Importspalten `condition`, `serialNumber`, `isUnique`, `marginScheme` mit Aliasen).
+- Branch `gen2`: `src/Modules/MatBiz.Modules.Invoicing/Services/InvoicingService.cs` (Position mit § 25a: Satz 0, Preis ist Endpreis),
+  `tests/MatBiz.Tests/Integration/RetailTests.cs` (zwei Tests, kommen mit), `docs/EINRICHTUNG-HANDEL.md`.
+
+## Umfang
+
+1. Projekt `src/Modules/MatBiz.Used` mit `Models/`, `Data/` (internal: `UsedDbContext : BizDbContext`, Schema `used`, erste Migration),
+   `Business/` und `UsedModule : IBizModule`: Id `used`, `Tier = Extension`, Bereich „Ware", `Requires = [items, invoicing]`,
+   `Uses = [sales, channels]`, Feature `used`; Rechte, Menü, Einstellungen, Werteliste, Nummernkreis, Belegart, Ereignisse im Manifest.
+2. Reine Regel `src/MatBiz.Domain/Used/MarginScheme.cs`: `Compute(salePrice, purchasePrice, ratePercent)` → `MarginResult(Margin,
+   MarginNet, MarginVat)`. `Margin` = Verkaufspreis minus Ankaufpreis, mindestens 0; `MarginNet` = `TaxMath.NetOfGross(Margin,
+   ratePercent)`; `MarginVat` = `Margin − MarginNet`. Jedes Stück für sich, keine Verrechnung negativer Margen (siehe Hinweise).
+3. Werteliste `used.condition` (K-10) mit den Werten aus Generation 2: `neu` Neu, `vorfuehr` Vorführgerät, `b-ware` B-Ware,
+   `gebraucht` Gebraucht, `defekt` Defekt / für Bastler.
+4. Angaben am Artikel: `UsedItemService` und der Reiter „Gebrauchtware" am Artikel (`IRecordTabs` für `items.item`; der Reiter ist die
+   Seite `/used/Item`). Die Prüfungen aus `ProductService` kommen mit; die Angaben gibt es nur für Waren (`ItemRef.Kind`). Grundlage der
+   Marge ist `UsedItem.PurchasePrice` (Ankaufpreis des Stücks, nach dem Verkauf gesperrt); der Einkaufspreis aus V-02 ist nur Vorschlag.
+5. Ankaufbeleg als Belegart `used.voucher` (`AddDocumentType`): `Direction = Input`, Vorgabe-Steuerfall `input-none`, Nummernkreis
+   `used.voucher` mit `AK-{YYYY}-{NNNN}`, `NumberAt.Issued`, `MovesGoods` aus, API-Segment `vouchers`, Zustände `Draft`, `Issued`,
+   `Cancelled`; Felder `SellerIsPrivate` und `Declaration`. `VoucherHandler : IDocumentTypeHandler` trägt beim Ausstellen in
+   `context.Transaction` je Position Ankaufpreis, Datum und Beleg am Stück ein und veröffentlicht `used.voucher.issued`. Aktion
+   „Ankaufbeleg erstellen" am Artikel (`IRecordActions`). Das PDF kommt aus V-07.
+6. `UsedLineExtension : ILineExtension` (Id `used.piece`) für die Belegarten des Verkaufs (`sales.quote`, `sales.order` aus V-06,
+   `invoicing.invoice` aus V-09): zeigt Zustand und Seriennummer an der Position, lehnt bei
+   `LineStage.Commit` ab, wenn ein Einzelstück eine andere Menge als 1 hat (`used_unique_quantity`) oder schon verkauft ist
+   (`used_piece_sold`), und druckt „Zustand: … · Seriennummer: …" unter den Positionstext.
+7. `UsedDocumentValidator : IDocumentValidator`: Eine Position mit Steuerfall `margin` verlangt einen Artikel mit `MarginScheme`
+   (`used_not_margin_item`), einen Ankaufpreis (`used_purchase_price_missing`) und bei `used.requireVoucher` einen ausgestellten
+   Ankaufbeleg (`used_voucher_missing`); alle drei sperren das Ausstellen. Ein Artikel mit `MarginScheme` auf einer Position mit
+   anderem Steuerfall ergibt nur den Hinweis `used_margin_expected`. Prüfen in V-05 und V-06: Gibt es eine Naht, über die ein Modul
+   beim Einfügen eines Artikels den Steuerfall der Position vorschlägt, schlägt `used` dort `margin` vor; sonst wählt ihn ein Mensch,
+   und die Lücke wird als Datei mit `status: vorschlag` notiert.
+8. `MarginHandler` (`IEventHandler`) für `invoicing.invoice.issued` und `invoicing.creditNote.issued`: liest den Beleg über
+   `IDocuments.GetAsync` und schreibt je Position mit Steuerfall `margin` einen Eintrag in `MarginRecord` (Satz: `TaxProfile.Rate` der
+   Satzklasse der Position zum Leistungsdatum, Profil aus `ITaxProfiles.ForCompanyAsync()`). Die Rechnung setzt das Einzelstück auf
+   `Sold` und veröffentlicht `used.item.sold`; ein Gegenbeleg schreibt den Gegeneintrag und gibt das Stück frei. Idempotent über `LineAppId`.
+9. Seiten „Gebrauchtware" (Stücke mit Zustand, Status, Ankaufpreis), „Ankaufbelege" (Liste, Bearbeiten mit den Bausteinen aus V-05)
+   und „Margen" (Zeitraum, Summe von Marge und enthaltener Steuer, CSV); dieselben Daten in der API.
+10. `IImportTarget` `used.items` (K-21): Artikelnummer, Zustand, Zustandsbeschreibung, Seriennummer, Einzelstück,
+    Differenzbesteuerung, Ankaufpreis; Aliase aus `Transfer.cs`. Die Zeile findet ihren Artikel über die Nummer (`IItemReader.SearchAsync`).
+
+### Daten
+
+Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `AppId` ohne Fremdschlüssel.
+
+- `UsedItem`: `ItemAppId` (eindeutig je Firma), `Condition`, `ConditionNote` (4000), `SerialNumber` (100, Index), `IsUnique`,
+  `MarginScheme`, `PurchasePrice`, `PurchaseDate`, `VoucherAppId`, `VoucherNumber`, `Status` (`Available`, `Sold`), `SoldDocumentAppId`.
+- `MarginRecord` (nur anfügen; der Kontext verbietet Ändern und Löschen): `DocumentAppId`, `LineAppId` (eindeutig), `ItemAppId`,
+  `DocumentNumber`, `DocumentDate`, `SupplyDate`, `Quantity`, `SalePrice`, `PurchasePrice`, `Margin`, `MarginNet`, `MarginVat`,
+  `RatePercent`, `IsReversal`. Der Ankaufbeleg liegt im Belegkern (`kernel.Document`), seine beiden Felder in `Fields`.
+
+### Dienste (Business)
+
+- `UsedItemService`: `GetAsync(itemAppId)`, `SaveAsync(itemAppId, UsedItemInput, revision)`, `ListAsync(UsedItemQuery)`.
+- `MarginService`: `ListAsync(MarginQuery)`, `TotalsAsync(from, to)`. Ankaufbelege laufen über `IDocuments` (kein eigener Dienst).
+- Lese-Verträge in `MatBiz.Contracts/Used`: `IUsedItemReader.FindAsync(itemAppId)` → `UsedItemInfo` (Zustand mit Bezeichnung,
+  Zustandsbeschreibung, Seriennummer, Einzelstück, Differenzbesteuerung, Status; ohne Ankaufpreis) und
+  `IMarginReader.TotalsAsync(from, to)` → `MarginTotals` (Marge, Netto, Steuer je Satz). Ist das Modul aus, liefert der Kern leer.
+- DTOs: `UsedItemDto`, `UsedItemInput`, `UsedItemQuery`, `UsedItemInfo`, `MarginRecordDto`, `MarginQuery`, `MarginTotals`.
+
+### Schnittstellen
+
+| | |
+|---|---|
+| Seiten | `/used` (Stücke), `/used/Item` (Reiter am Artikel), `/used/Vouchers`, `/used/Vouchers/Edit`, `/used/Margins` |
+| API | unter `/api/apps/v1/used`: `GET items`, `GET/PUT items/{itemId}`, `GET margins`, `GET margins/totals`; `vouchers` mit allen Endpunkten aus `DocumentApi.MapDocumentType` (anlegen, ändern, `actions/issue`, Gegenbeleg, PDF) |
+| Rechte | `used.read`, `used.write`, `used.voucher` (Ankaufbelege ausstellen), `used.margin` (Ankaufpreis und Marge sehen) |
+| Ereignisse | veröffentlicht `used.voucher.issued`, `used.item.sold`; behandelt `invoicing.invoice.issued`, `invoicing.creditNote.issued` |
+| Einstellungen | `used.voucherText` (Erklärung des Verkäufers auf dem Ankaufbeleg), `used.requireVoucher` (Vorgabe an) |
+| Erweiterungspunkte | `IRecordTabs` und `IRecordActions` am Artikel, `ILineExtension`, `IDocumentValidator`, Belegart `used.voucher`, `IUsedItemReader`, `IMarginReader`, `IImportTarget` |
+
+## Nicht im Umfang
+
+- Der Steuerfall `margin` selbst (Satzregel, Pflichthinweis, Kategorie der E-Rechnung): V-03. Die Marge in der Voranmeldung: S-01. Das
+  Erlöskonto im DATEV-Export (Generation 2: `datev.revenueMargin`, Vorgabe 8200): S-02. Beide lesen über `IMarginReader`.
+- Seriennummern mit Bestand und Rückverfolgung: E-02; hier bleibt die Seriennummer ein Textfeld am Stück. Bestand und Wareneingang
+  des angekauften Stücks: W-01, W-03 (der Ankaufbeleg bucht kein Lager).
+- Angebote auf Kanälen und das Beenden eines verkauften Einzelstücks dort: E-03 (liest `IUsedItemReader`). Branche Handel: B-01.
+
+## Fertig, wenn
+
+- [ ] `MarginSchemeTests` (Domain): Verkauf 449,00, Ankauf 249,00, 19 % → Marge 200,00, Netto 168,07, Steuer 31,93; Marge ≤ 0 → 0.
+- [ ] `UsedTests.A_used_single_piece_keeps_its_condition_and_is_sold_under_the_margin_scheme` (Übernahme aus `RetailTests`, über die
+      neue API): Angebot → Auftrag → Rechnung behalten den Steuerfall `margin`; Stück 449,00 plus Versand 10,00 zu 19 % ergibt Steuer
+      1,90 und brutto 460,90; ein unbekannter Zustand und § 25a an einer Leistung werden abgelehnt.
+- [ ] `UsedTests.Articles_from_a_spreadsheet_bring_their_condition_and_margin_scheme` (Übernahme aus `RetailTests`, über `used.items`).
+- [ ] `UsedTests.Issuing_the_invoice_writes_the_margin_and_the_counter_document_reverses_it`: Eintrag, Gegeneintrag, Stück wieder
+      `Available`; dasselbe Ereignis zweimal zugestellt ändert nichts.
+- [ ] `UsedTests.A_voucher_gets_its_number_on_issue_and_sets_the_purchase_price`; ohne Ankaufpreis oder (bei `used.requireVoucher`)
+      ohne Ankaufbeleg wird die Rechnung nicht ausgestellt; `…A_single_piece_is_sold_once_and_only_with_quantity_one`.
+- [ ] `UsedTests.The_purchase_price_is_hidden_without_the_right`: API und Seiten ohne `used.margin` zeigen weder Ankaufpreis noch Marge.
+- [ ] Das PDF der Rechnung zeigt für die Position keine Steuer, den Hinweis des Steuerfalls und Zustand mit Seriennummer; der
+      Ankaufpreis steht nirgends, auch nicht im XML der E-Rechnung.
+- [ ] Modul aus: Reiter, Seiten und API sind weg (404 `module_off`), `IUsedItemReader` liefert leer, die Daten bleiben; Test dazu.
+- [ ] Ende zu Ende im Rahmen aus F-06: Ankaufbeleg ausstellen, Stück als Einzelstück kennzeichnen, verkaufen, Marge prüfen; bei 390 px.
+- [ ] Texte deutsch und englisch (`Resources/Texts/used.de.json`, `used.en.json`), Vertragstest und Ereigniskatalog aktualisiert,
+      Architekturtests grün, Build ohne Warnung.
+
+## Hinweise
+
+- Rechtliches: Der Bericht 09 führt § 25a nur als ungeprüftes Wissen („purchase price per item, no VAT shown, the note
+  Gebrauchtgegenstände/Sonderregelung"). Die Rechenregel in Schritt 2 (Einzeldifferenz, Satz der Satzklasse, keine Verrechnung
+  negativer Margen), die Voraussetzungen des § 25a und die Codes des Steuerfalls `margin` stehen als „zu prüfen" markiert; ein
+  Steuerberater prüft sie im Paket S-04, vor M3. Der Agent
+  erfindet keine weiteren Regeln (Gesamtdifferenz, Verzicht auf die Differenzbesteuerung); wer sie braucht, legt einen Vorschlag an.
+- Entscheidung des Inhabers: ob § 25a einen Ankaufbeleg verlangt. Der Plan nimmt `used.requireVoucher` = an (so setzt es auch B-01).
+- Der Hinweistext auf dem Beleg kommt aus dem Steuerfall (V-03); Generation 2 druckte ihn in `…/Invoicing/Areas/invoicing/Pages/
+  Print.cshtml`. Kein Modul rechnet Steuer selbst: Die Marge ist eine Regel in `MatBiz.Domain`, das Modul speichert ihr Ergebnis.
+- Der Ankaufpreis steht bewusst nicht an der Belegposition (deren Felder stehen in der API des Belegs und im Hash), sondern nur in
+  `UsedItem` und `MarginRecord` hinter `used.margin`. `MarginHandler` läuft kurz nach dem Ausstellen (Outbox); zwei Rechnungen über
+  dasselbe Stück in dieser Lücke meldet der zweite Eintrag in „Zu erledigen" (K-17).

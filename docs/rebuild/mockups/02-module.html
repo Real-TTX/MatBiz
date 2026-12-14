@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de" data-look="airy" data-app="matbiz">
+<head>
+<meta charset="utf-8">
+<title>MatBiz · Module und Branche (Mockup)</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="mockup.css">
+<script src="icons.js"></script>
+<style>
+  .branches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .branch { padding: 12px; border-radius: var(--mat-radius-lg); background: var(--mat-surface); border: 1px solid var(--mat-border); box-shadow: var(--mat-shadow-1); display: flex; flex-direction: column; gap: 6px; position: relative; }
+  .branch b { font-size: 13.5px; }
+  .branch small { color: var(--mat-text-muted); font-size: 11.5px; line-height: 1.35; }
+  .branch.on { border-color: var(--mat-accent); box-shadow: 0 0 0 2px var(--mat-accent-soft-strong), var(--mat-shadow-1); }
+  .branch.on::after { content: "Aktiv"; position: absolute; top: 10px; right: 10px; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--mat-accent); color: var(--mat-on-accent); }
+  .cols { display: grid; grid-template-columns: 1fr 1.5fr; gap: 16px; flex: 1 1 auto; min-height: 0; }
+  .mods { display: grid; gap: 0; }
+  .mod { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--mat-border); }
+  .mod b { font-weight: 600; }
+  .mod small { display: block; color: var(--mat-text-muted); font-size: 11.5px; }
+  .ext { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 16px 14px; flex: none; }
+  .ext.more { grid-auto-rows: 56px; gap: 7px; }
+  .ext.more .extc { grid-template-columns: 26px minmax(0, 1fr) auto; padding: 6px 10px; gap: 2px 8px; }
+  .ext.more .extc > .mk-ico { width: 26px; height: 26px; }
+  .extc { border: 1px solid var(--mat-border); border-radius: var(--mat-radius); padding: 9px 12px; display: grid; grid-template-columns: 28px 1fr auto; grid-template-areas: "ico title sw" "desc desc desc" "need need need"; gap: 4px 10px; align-items: center; align-content: start; background: var(--mat-surface); }
+  .extc > .mk-ico { grid-area: ico; width: 28px; height: 28px; border-radius: 8px; }
+  .extc > div:not(.mk-ico) { display: contents; }
+  .extc > .mk-switch { grid-area: sw; }
+  .extc b { grid-area: title; font-weight: 600; }
+  .extc small { grid-area: desc; color: var(--mat-text-muted); font-size: 11.5px; line-height: 1.35; }
+  .extc .need { grid-area: need; font-size: 11px; color: var(--mat-text-faint); }
+  .ext.more .extc { grid-template-areas: "ico title sw" "desc desc desc"; }
+  .ext.more .extc b { white-space: nowrap; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+  .ext.more .extc small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .extc.on { background: var(--mat-accent-soft); border-color: transparent; }
+  .extc.rec { border-style: dashed; border-color: var(--mat-accent); }
+  .sub { padding: 2px 16px 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mat-text-faint); }
+</style>
+</head>
+<body>
+<div class="mk-app">
+  <nav class="mk-nav">
+    <div class="mk-brand"><div class="mk-logo"><span></span><span></span><span></span><span></span></div><b>MatBiz</b></div>
+    <div class="mk-tenant"><div class="av">KW</div><div class="grow"><div class="strong">Klangwerk HiFi GmbH</div><small>Branche: Handel</small></div><svg class="i muted"><use href="#i-down"/></svg></div>
+    <a><svg class="i"><use href="#i-home"/></svg>Heute</a>
+    <a><svg class="i"><use href="#i-task"/></svg>Aufgaben<span class="cnt">4</span></a>
+    <h6>Verkauf</h6>
+    <a><svg class="i"><use href="#i-users"/></svg>Kunden</a>
+    <a><svg class="i"><use href="#i-quote"/></svg>Angebote<span class="cnt">7</span></a>
+    <a><svg class="i"><use href="#i-order"/></svg>Aufträge</a>
+    <a><svg class="i"><use href="#i-invoice"/></svg>Rechnungen<span class="cnt hot">3</span></a>
+    <h6>Ware</h6>
+    <a><svg class="i"><use href="#i-tag"/></svg>Artikel</a>
+    <a><svg class="i"><use href="#i-warehouse"/></svg>Lager</a>
+    <a><svg class="i"><use href="#i-cart"/></svg>Einkauf</a>
+    <a><svg class="i"><use href="#i-shop"/></svg>Vertriebskanäle</a>
+    <h6>Finanzen</h6>
+    <a><svg class="i"><use href="#i-bank"/></svg>Zahlungen</a>
+    <a><svg class="i"><use href="#i-tax"/></svg>Steuer</a>
+    <a><svg class="i"><use href="#i-chart"/></svg>Auswertungen</a>
+    <div class="foot col" style="gap:2px">
+      <a class="on"><svg class="i"><use href="#i-grid"/></svg>Module</a>
+      <a><svg class="i"><use href="#i-plug"/></svg>Verbindungen</a>
+      <a><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a>
+    </div>
+  </nav>
+
+  <div class="mk-main">
+    <header class="mk-top">
+      <div class="mk-crumb">Einstellungen<svg class="i"><use href="#i-right"/></svg><b>Module</b></div>
+      <div class="mk-search"><svg class="i"><use href="#i-search"/></svg>Suchen …</div>
+      <span class="mk-btn primary"><svg class="i"><use href="#i-plus"/></svg>Neu</span>
+      <span class="mk-iconbtn"><svg class="i lg"><use href="#i-bell"/></svg></span>
+      <span class="mk-avatar">MS</span>
+    </header>
+
+    <main class="mk-page">
+      <div class="mk-head">
+        <div class="grow"><h1>Module</h1><p>Die Branche schlägt vor, du entscheidest: Jedes Modul lässt sich für diese Firma ein- und ausschalten. Ausgeschaltet heißt: kein Menüpunkt, keine Seiten, keine API – die Daten bleiben erhalten.</p></div>
+        <span class="mk-btn"><svg class="i"><use href="#i-eye"/></svg>Vorschau des Menüs</span>
+      </div>
+
+      <!-- Industry presets -->
+      <div class="branches">
+        <div class="branch on"><div class="mk-ico"><svg class="i"><use href="#i-shop"/></svg></div><b>Handel</b><small>Laden, Online-Shop, Gebrauchtware</small></div>
+        <div class="branch"><div class="mk-ico c3"><svg class="i"><use href="#i-wrench"/></svg></div><b>Handwerk</b><small>Aufmaß, Baustellen, § 13b</small></div>
+        <div class="branch"><div class="mk-ico c2"><svg class="i"><use href="#i-clock"/></svg></div><b>Dienstleistung</b><small>Projekte, Zeiten, Abos</small></div>
+        <div class="branch"><div class="mk-ico c5"><svg class="i"><use href="#i-factory"/></svg></div><b>Produktion</b><small>Stücklisten, Fertigung</small></div>
+        <div class="branch"><div class="mk-ico c4"><svg class="i"><use href="#i-pos"/></svg></div><b>Gastronomie</b><small>Kasse, Chargen, MHD</small></div>
+        <div class="branch"><div class="mk-ico c6"><svg class="i"><use href="#i-truck"/></svg></div><b>Großhandel</b><small>Preislisten, Lagerplätze</small></div>
+        <div class="branch"><div class="mk-ico c0"><svg class="i"><use href="#i-layers"/></svg></div><b>Eigene Auswahl</b><small>Ohne Vorgabe starten</small></div>
+      </div>
+
+      <div class="cols">
+        <!-- Core modules -->
+        <section class="mk-card mk-pane">
+          <header><h3>Kernmodule</h3><span class="mk-pill plain">9 von 10 an</span><span class="more muted">in jeder Branche dabei</span></header>
+          <div class="mods">
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-users"/></svg></div><div><b>Kontakte</b><small>Kunden, Lieferanten, Personen, Adressen</small></div><span class="mk-switch on locked" title="wird von Rechnungen gebraucht"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-tag"/></svg></div><div><b>Artikel &amp; Leistungen</b><small>Preise, Varianten, Einheiten, Bilder</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-quote"/></svg></div><div><b>Angebote &amp; Aufträge</b><small>Belegkette bis zur Rechnung</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-invoice"/></svg></div><div><b>Rechnungen</b><small>E-Rechnung, Gutschriften, lückenlose Nummern</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-bank"/></svg></div><div><b>Zahlungen &amp; Mahnwesen</b><small>Zahlungseingänge, offene Posten, Mahnstufen</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-tax"/></svg></div><div><b>Steuer</b><small>Steuersätze, Voranmeldung, DATEV-Export</small></div><span class="mk-switch on locked"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-warehouse"/></svg></div><div><b>Lager &amp; Bestand</b><small>Lagerorte, Reservierung, Inventur</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-cart"/></svg></div><div><b>Einkauf</b><small>Bestellungen, Wareneingang, Eingangsrechnungen</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico"><svg class="i"><use href="#i-chart"/></svg></div><div><b>Auswertungen</b><small>Kennzahlen, eigene Ansichten, Export</small></div><span class="mk-switch on"></span></div>
+            <div class="mod"><div class="mk-ico c0"><svg class="i"><use href="#i-doc"/></svg></div><div><b>Dokumente</b><small>Ablage mit Versionen – oder MatPaper verbinden</small></div><span class="mk-switch"></span></div>
+          </div>
+        </section>
+
+        <!-- Extensions -->
+        <section class="mk-card mk-pane">
+          <header><h3>Erweiterungen</h3><span class="mk-pill plain">3 von 16 an</span>
+            <div class="row" style="margin-left:auto"><span class="mk-chip on">Alle</span><span class="mk-chip">Empfohlen für Handel</span><span class="mk-chip">Eingeschaltet</span></div></header>
+          <div class="sub">Für Handel empfohlen</div>
+          <div class="ext">
+            <div class="extc on"><div class="mk-ico"><svg class="i"><use href="#i-shop"/></svg></div><div><b>Vertriebskanäle</b><small>Shopify, eBay, Kleinanzeigen – ein Artikel, überall</small><div class="need">braucht Artikel, Lager</div></div><span class="mk-switch on"></span></div>
+            <div class="extc on"><div class="mk-ico"><svg class="i"><use href="#i-star"/></svg></div><div><b>Gebrauchtware</b><small>Zustand, Einzelstück, Differenzbesteuerung § 25a</small><div class="need">braucht Artikel, Steuer</div></div><span class="mk-switch on"></span></div>
+            <div class="extc on"><div class="mk-ico"><svg class="i"><use href="#i-scan"/></svg></div><div><b>Serien &amp; Chargen</b><small>Seriennummern, Chargen, MHD, Rückverfolgung</small><div class="need">braucht Lager</div></div><span class="mk-switch on"></span></div>
+            <div class="extc rec"><div class="mk-ico c4"><svg class="i"><use href="#i-pos"/></svg></div><div><b>Kasse</b><small>Verkauf am Tresen, Bon, TSE, Tagesabschluss</small><div class="need">braucht Artikel, Zahlungen</div></div><span class="mk-switch"></span></div>
+            <div class="extc rec"><div class="mk-ico c5"><svg class="i"><use href="#i-bank"/></svg></div><div><b>Bank</b><small>Kontoumsätze abgleichen, Zahlungen zuordnen</small><div class="need">braucht Zahlungen</div></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-sync"/></svg></div><div><b>Abos</b><small>Wiederkehrende Rechnungen, Verträge</small><div class="need">braucht Rechnungen</div></div><span class="mk-switch"></span></div>
+          </div>
+          <div class="sub">Weitere</div>
+          <div class="ext more">
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-project"/></svg></div><div><b>Projekte &amp; Zeiten</b><small>Budget, Zeiten, Abrechnung nach Aufwand</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-wrench"/></svg></div><div><b>Service &amp; Wartung</b><small>Anlagen beim Kunden, Wartungsintervalle</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-factory"/></svg></div><div><b>Produktion</b><small>Stücklisten, Fertigungsaufträge</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-edit"/></svg></div><div><b>Aufmaß &amp; Baustellen</b><small>Maße je Position, Abschlagsrechnungen</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-euro"/></svg></div><div><b>Buchhaltung</b><small>SKR03/04, doppelte Buchführung</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-calendar"/></svg></div><div><b>Vermietung</b><small>Mietartikel, Zeiträume, Kaution</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-users"/></svg></div><div><b>Personal</b><small>Arbeitszeiten, Urlaub, Abwesenheiten</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-euro"/></svg></div><div><b>Preislisten</b><small>Großhandel: Kundenpreise, Kreditlimit</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-rule"/></svg></div><div><b>Automatisierung</b><small>Regeln: wenn Ereignis, dann Aktion</small></div><span class="mk-switch"></span></div>
+            <div class="extc"><div class="mk-ico c0"><svg class="i"><use href="#i-spark"/></svg></div><div><b>Assistent</b><small>Belege erkennen, Texte vorschlagen (MatAi)</small></div><span class="mk-switch"></span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

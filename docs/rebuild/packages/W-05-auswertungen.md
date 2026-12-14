@@ -1,0 +1,133 @@
+---
+id: W-05
+title: Modul Auswertungen
+phase: W
+lane: server
+repo: MatBiz
+size: M
+depends: [V-09, K-18]
+status: offen
+---
+
+# W-05 · Modul Auswertungen
+
+## Ziel
+
+Das Modul `reports` sammelt aus den Ereignissen der anderen Module Einzelwerte in einer eigenen Tabelle und rechnet daraus Kennzahlen
+mit Vergleich zum Vorjahr, die besten Kunden und Artikel und frei zusammengestellte eigene Ansichten, jeweils als Diagramm, als
+Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst deshalb keines.
+
+## Vorher lesen
+
+- `docs/rebuild/ARCHITECTURE.md`, Abschnitte 3, 4.2, 4.3, 5.5 und 6 (`mat-chart`); `docs/rebuild/research/01-matbiz-generation-2.md`,
+  Abschnitt 6.
+- Generation 2 (Branch `gen2`), Ordner `src/Modules/MatBiz.Modules.Reporting`:
+  - `Data/ReportingDbContext.cs`: Entität `Fact` (`Kind`, `FactDate`, `CustomerId`, `CustomerName`, `Amount`, `Reference`, `EventId`),
+    eindeutig über (`TenantId`, `EventId`), Index über (`TenantId`, `Kind`, `FactDate`).
+  - `Services/ReportingService.cs`: `FactCollector` (jedes Ereignis einmal; Umsatz aus `invoicing.invoice.issued`, Zahlung aus
+    `invoicing.payment.received`, Auftragseingang aus `sales.order.confirmed`), `YearAsync`, `YearReport.Growth` (kein Vorjahr, kein
+    Wachstum), `CustomerFigures` mit Anteil, `RevenueTile`, `FactExport`.
+  - `ReportingModule.cs` (Rechte `reporting.read`, `reporting.export`), `Api/ReportingApi.cs` (ein Endpunkt), Seite
+    `Areas/reporting/Pages/Index.cshtml(.cs)` (baut das Diagramm noch selbst als SVG; das entfällt).
+  - `tests/MatBiz.Tests/Integration/ReportingTests.cs`: `Revenue_payments_and_the_best_customers_of_a_year`.
+- Pakete und ihr Code auf `next`: V-09 (`InvoiceEvent` mit `Taxes` und `Lines`, `IInvoiceReader`), V-06 (Ereignisse des Auftrags), V-10
+  (`payments.payment.recorded`, `payments.payment.reversed`), K-07 (Handler, Katalog), K-18 (`ITile`, Seite „Heute", Wechsel
+  des Zeitraums), K-12 (Listen). MatDesign, Paket U-01: `mat-chart` (Balken, Linie, Ring; Tabelle als Rückfall).
+- Mockup `docs/rebuild/mockups/01-heute.html`: Kachel „Umsatz Dezember … +12,4 % zum Vormonat", Diagramm „Umsatz netto 2026 2025" mit
+  dem Verweis „Auswertungen", Wechsel „Woche, Monat, Quartal, Jahr".
+
+## Umfang
+
+1. Projekt `src/Modules/MatBiz.Reports` mit `ReportsModule : IBizModule`: Id `reports`, `Tier.Core`, Bereich „Finanzen", kein `Requires`,
+   `Uses` `invoicing`, `sales`, `payments`, `purchasing`. Bereich und API in `MatBiz.Web`, Texte in `Resources/Texts/reports.de.json`
+   und `.en.json`.
+2. Tabelle `reports.Fact` (unten) und `FactCollector` nach der Vorlage, erweitert: Eine Rechnung ergibt einen Einzelwert je Position
+   (`Part` = Positionsnummer) mit Artikel, Menge, Netto und Steuerfall; eine Gutschrift dasselbe mit negativem Vorzeichen; ein
+   bestätigter Auftrag den Auftragseingang je Position; eine Zahlung und ihr Storno den Zahlungseingang. Eindeutig über
+   (`EventId`, `Part`): Ein zweimal zugestelltes Ereignis zählt einmal.
+3. Behandelt werden `invoicing.invoice.issued`, `invoicing.creditNote.issued`, `sales.order.confirmed`, `sales.order.cancelled`,
+   `payments.payment.recorded`, `payments.payment.reversed` (prüfen: Namen und Nutzlasten im Ereigniskatalog aus V-06 und V-10). Steht
+   `purchasing.invoice.approved` (W-04) im Katalog, kommt der Einzelwert „Aufwand" dazu; sonst bleibt er weg.
+4. `OnEnabledAsync` und die Aktion „Neu einlesen" (eigenes Recht) füllen die Tabelle nach: ausgestellte Rechnungen über
+   `IInvoiceReader.IssuedAsync`, anderes über die Wiederholung der Ereignisse (prüfen: `IEventReplay` oder sein Nachfolger in K-07).
+   Einlesen ist wiederholbar und verdoppelt nichts.
+5. Reine Regeln `MatBiz.Domain/Reports/PeriodRules.cs`: Grenzen von Woche, Monat, Quartal und Jahr zu einem Tag, der Zeitraum davor,
+   derselbe Zeitraum im Vorjahr (auch für einen angebrochenen Zeitraum: bis zum selben Tag), Veränderung in Prozent (ohne Basis keine).
+6. `ReportService` (unten): Kennzahlen eines Zeitraums mit Vorzeitraum und Vorjahr (Umsatz netto, Auftragseingang, Zahlungseingang,
+   Zahl der Rechnungen, Durchschnitt je Rechnung), Reihen je Tag, Woche oder Monat, die besten Kunden und Artikel mit Anteil am Umsatz.
+7. Eigene Ansichten: eine gespeicherte Auswahl aus Kennzahl, Gruppierung (Monat, Quartal, Kunde, Artikel, Steuerfall), Zeitraum
+   (fest oder gleitend, etwa „letzte 12 Monate"), Vergleich und Darstellung (Balken, Linie, Ring, nur Tabelle). Sie gehört einer Person
+   oder ist für die Firma freigegeben. `RunAsync` rechnet sie über einer festen, geprüften Auswahl von Spalten; freie Formeln gibt es nicht.
+8. Seite „Auswertungen": Wechsel des Zeitraums, vier Kennzahlen (`mat-stat`), Diagramm „Umsatz netto" mit Vorjahr, beste Kunden, beste
+   Artikel, darunter die eigenen Ansichten. Diagramme mit `mat-chart` (U-01), wenn der Baustein in der MatUi-Version des Repos da
+   ist; sonst `mat-meter` in der Tabelle. Jede Zahl führt zur Liste ihrer Einzelwerte, jeder Einzelwert zu seinem Beleg (`IRecordLinks`).
+9. CSV: jede Ansicht und die Liste der Einzelwerte, mit den Spalten der Anzeige, Trennzeichen und Zahlenformat wie im Export des Kerns
+   (K-21, siehe Hinweise).
+10. Beiträge zu „Heute" (K-18): Kachel `reports.revenue` („Umsatz" des gewählten Zeitraums mit Veränderung) und das Diagramm
+    `reports.revenueByMonth` (laufendes Jahr gegen Vorjahr). Beide folgen dem Wechsel des Zeitraums und fehlen, wenn das Modul aus ist.
+11. Demodaten „Klangwerk": keine eigenen; die Einzelwerte entstehen aus den Belegen der Demodaten. Geprüft wird nur, dass danach beide
+    Jahre Werte haben.
+
+### Daten
+
+| Tabelle (Schema `reports`) | Wichtige Spalten | Regel |
+|---|---|---|
+| `Fact` | `Kind` (`Revenue`, `OrderIntake`, `Payment`, `Expense`), `FactDate`, `ContactAppId`, `ContactName`, `ItemAppId`, `ItemNumber`, `ItemName`, `Quantity`, `Amount`, `TaxCase`, `DocumentType`, `DocumentAppId`, `Reference`, `EventId`, `Part` | eindeutig (`CompanyId`, `EventId`, `Part`); Index (`CompanyId`, `Kind`, `FactDate`); nie geändert, kein Audit, kein Eintrag im Änderungsprotokoll |
+| `View` | `Name`, `OwnerAccountId`, `Shared`, `Position`, `Definition` (jsonb: Kennzahl, Gruppierung, Zeitraum, Vergleich, Filter, Darstellung) | Name eindeutig je Person und unter den freigegebenen |
+
+### Dienste (Business)
+
+- `ReportService`: `SummaryAsync(PeriodInput)` → `SummaryDto`, `SeriesAsync(measure, PeriodInput, grain)` → `SeriesDto`,
+  `TopContactsAsync(PeriodInput, take)`, `TopItemsAsync(PeriodInput, take)`, `FactsAsync(ListRequest)`, `RebuildAsync()`.
+- `ReportViewService`: `ListAsync()`, `GetAsync(id)`, `SaveAsync(ViewInput, revision)`, `DeleteAsync(id)`, `RunAsync(id)` und
+  `RunAsync(ViewDefinition)` → `ReportResultDto` (Spalten, Zeilen, Summen, Reihen für das Diagramm), `CsvAsync(id)`.
+- DTOs in `MatBiz.Contracts/Reports`: `PeriodInput`, `SummaryDto` (je Kennzahl Wert, Vorzeitraum, Vorjahr, Veränderung), `SeriesDto`,
+  `RankingRowDto`, `FactDto`, `ViewDto`, `ViewInput`, `ViewDefinition`, `ReportResultDto`.
+
+### Schnittstellen
+
+| | |
+|---|---|
+| Seiten | `/reports`, `/reports/Facts`, `/reports/Views/Edit`, `/reports/Views/Run` |
+| API | unter `/api/apps/v1/reports`: `GET summary`, `GET series`, `GET top/contacts`, `GET top/items`, `GET facts`, `POST rebuild`, `GET/POST views`, `GET/PUT/DELETE views/{id}`, `GET views/{id}/result`, `GET views/{id}/csv` |
+| Rechte | `reports.read`, `reports.export`, `reports.manage` (Ansichten freigeben, neu einlesen) |
+| Ereignisse | veröffentlicht keine; behandelt die in Schritt 3 genannten |
+| Einstellungen | `reports.fiscalYearStartMonth` (1), `reports.topCount` (10) |
+| Erweiterungspunkte | Kachel und Diagramm für „Heute" (`ITile`); eigene Kennzahlen anderer Module sind nicht vorgesehen |
+
+## Nicht im Umfang
+
+- Der Baustein `mat-chart` selbst: U-01 (MatDesign). Die Seite „Heute" und ihr Wechsel des Zeitraums: K-18.
+- Kennzahlen der Voranmeldung und Steuer je Kennzahl: S-01. Summen- und Saldenliste, GuV, offene Posten als Bericht: E-11 und V-10.
+- Lagerwert, Umschlag und Bestandsberichte: W-01 liefert die Kachel „Lagerwert" selbst. Auswertung von Zeiten und Projekten: E-05.
+- Auswertungen im Desktop-Client: kein Paket dieses Plans (der Client liest `summary` und `series`, wenn er sie braucht).
+- Berichte per Mail nach Zeitplan, Export nach Excel, frei rechnende Formeln: nicht geplant; bei Bedarf `status: vorschlag`.
+
+## Fertig, wenn
+
+- [ ] Übernommen aus Generation 2 und auf die neue API umgestellt: `Revenue_payments_and_the_best_customers_of_a_year` (Umsatz 5.000,
+      Zahlungen 3.570, vier Rechnungen, bester Kunde mit 80 % Anteil; eine stornierte Rechnung zählt mit ihrer Gutschrift null).
+- [ ] Reine Tests `PeriodRulesTests`: Woche über den Jahreswechsel, Quartal, angebrochener Monat gegen denselben Stand im Vorjahr,
+      Schaltjahr, Geschäftsjahr ab einem anderen Monat, Veränderung ohne Basis.
+- [ ] Test `An_event_delivered_twice_counts_once` und `Rebuilding_twice_changes_nothing`.
+- [ ] Test `An_invoice_with_two_items_feeds_the_item_ranking` und `A_credit_note_lowers_revenue_and_ranking`.
+- [ ] Test `A_view_groups_revenue_by_tax_case_and_its_csv_has_the_same_rows` und `A_private_view_is_invisible_to_others`.
+- [ ] Test `Facts_of_another_company_never_show` und `With_the_module_off_handlers_do_not_run_and_switching_on_catches_up`.
+- [ ] API-Tests: `summary`, `series`, `top/items`, `views`; ohne `reports.read` 403, ohne `reports.export` kein CSV; Modul aus ergibt
+      404 `module_off` und die Kachel fehlt auf „Heute"; Vertragstest aktualisiert.
+- [ ] Ende zu Ende (Playwright, Rahmen aus F-06) mit den Demodaten: Seite zeigt Kennzahlen und Diagramm für beide Jahre, Wechsel auf
+      „Quartal" ändert die Zahlen, eine eigene Ansicht „Umsatz nach Kunde" anlegen, ausführen, als CSV laden; bei 390 px bedienbar.
+- [ ] Das Diagramm hat eine Tabelle als Rückfall und besteht in hell und dunkel; in `app.css` steht keine Farbe.
+- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+
+## Hinweise
+
+- Die Id des Moduls ist `reports` (ARCHITECTURE.md, Abschnitt 4.4), nicht mehr `reporting`; Rechte und Routen heißen entsprechend.
+- Umsatz ist netto und folgt dem Rechnungsdatum, nicht dem Zahlungseingang. Die Voranmeldung (S-01) rechnet eigenständig über
+  `IInvoiceReader`; beide Zahlen müssen für denselben Zeitraum übereinstimmen, ein Test in S-01 prüft das.
+- Einzelwerte tragen Namen von Kontakt und Artikel als Momentaufnahme. Ein später umbenannter Kunde erscheint unter dem alten Namen;
+  gruppiert wird deshalb über `ContactAppId` und angezeigt wird der jüngste Name.
+- K-21 (Import und Export) ist mit M1 fertig: Das Modul meldet seine Listen als Exportquelle an und nutzt dessen CSV-Schreiber.
+- Die Tabelle wächst mit jeder Position. Summen laufen in der Datenbank (`GROUP BY`), nicht im Speicher wie in der Vorlage.
+- Solange U-01 nicht veröffentlicht ist, bleibt die Seite bei `mat-stat`, `mat-meter` und Tabellen; ein eigenes SVG in der Seite
+  oder ein Diagramm-Skript von außen ist kein Ersatz.

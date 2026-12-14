@@ -1,0 +1,139 @@
+---
+id: E-10
+title: Kasse
+phase: E
+lane: server
+repo: MatBiz
+size: L
+depends: [W-01, V-10]
+status: offen
+---
+
+# E-10 · Kasse
+
+## Ziel
+
+Ein Laden oder eine Theke verkauft direkt: Artikel antippen oder scannen, Zahlungsart wählen, Wechselgeld sehen, Bon drucken. Jeder Verkauf
+ist ein festgeschriebener Beleg mit lückenloser Nummer, der Bestand sinkt, und am Abend steht ein Tagesabschluss mit gezähltem Bargeld.
+Das Modul `pos` ist eine Erweiterung. Für den echten Betrieb in Deutschland fehlt danach noch die technische Sicherheitseinrichtung (X-05).
+
+## Vorher lesen
+
+- `docs/rebuild/ARCHITECTURE.md`, Abschnitte 3, 4.1 bis 4.3, 5.2 (Festschreiben, Nummer in derselben Transaktion), 5.3 (Steuer), 5.5, 6, 7.
+- Die Pakete V-04 (`DocumentTypeDefinition`, `IDocuments`, `IDocumentTypeHandler` mit `context.Transaction` und `context.Publish`,
+  `CreateCounterAsync`), V-10 (Werteliste `payments.method`), W-01 (`IStockBooking.BookAsync(source, key, lines)`), V-07 (PDF).
+- Es gibt keine Vorlage in Generation 2. TapSale ist nur Vorbild für die Bedienung, nicht für den Code (Stand `origin/dev`):
+  `TapSale/src/TapSale.Web/Pages/Sale/Index.cshtml`, `wwwroot/js/sale.js` (Raster, Warenkorb, Zahlung), `Pages/Sale/Shift.cshtml`
+  (Schicht), `Models/Domain.cs` (`CashShift`, `Sale`, `SaleLine`), `Services/SaleCalculator.cs` mit `tests/TapSale.Tests/SaleCalculatorTests.cs`.
+- `docs/rebuild/research/09-erp-markt-und-recht.md`, Abschnitt 2 „Interfaces“, Zeile POS.
+
+## Umfang
+
+**Sitzung 1: Modul, Daten, Verkauf und Bon über die API.** Danach lässt sich ohne Oberfläche verkaufen und stornieren.
+
+1. Projekt `src/Modules/MatBiz.Pos` mit `PosModule : IBizModule`: Id `pos`, `Tier = Extension`, Bereich „Verkauf“,
+   `Requires = [items, payments]`, `Uses = [stock, contacts]`. Es meldet die Belegart `pos.receipt` (Kassenbon) am Belegkern an
+   (`AddDocumentType`): Nummernkreis `pos.receipt` (Muster `KB-{YYYY}-{NNNNNN}`), `NumberAt.Issued`, `MovesGoods`, Preise brutto, die
+   Zustände `Draft`, `Issued` und `Cancelled`. Den Entwurf sieht niemand: Er lebt nur zwischen Anlegen und Ausstellen in Schritt 4.
+2. Reine Regeln nach `MatBiz.Domain` als `PosMath`: Wechselgeld, Aufteilung auf mehrere Zahlungsarten (Summe der Zahlungen = Betrag des Bons,
+   Wechselgeld nur aus Bargeld), erwarteter Kassenbestand einer Schicht. Summen und Steuer rechnet der Belegkern, nicht dieses Modul.
+3. `Models/`, `Data/` (`internal`) und Migration für die Tabellen unten.
+4. `Business/SaleService.CompleteAsync`: prüft die offene Schicht und die Zahlungen, legt den Bon mit `IDocuments.CreateAsync` an und
+   stellt ihn sofort mit `TransitionAsync` aus (Nummer, Steuer je Satz, Hash). `PosReceiptHandler : IDocumentTypeHandler` schreibt in
+   derselben Transaktion (`context.Transaction`) `Sale` und `SalePayment` und veröffentlicht `pos.sale.completed`: kein Bon ohne
+   Verkauf, kein Verkauf ohne Bon. Der Aufruf verlangt einen `Idempotency-Key`; derselbe Schlüssel ergibt denselben Verkauf.
+   `CancelAsync` erzeugt den Gegenbeleg (`CreateCounterAsync`, sofort ausgestellt) und einen zweiten `Sale` der Art `Cancellation`.
+5. Bestand: Ist `stock` an, bucht `PosStockHandler` in diesem Modul auf `pos.sale.completed` die Positionen aus dem Lager der Kasse aus
+   und auf `pos.sale.cancelled` zurück, über `IStockBooking` (W-01) mit der Id des Ereignisses als Schlüssel, also genau einmal.
+6. Naht für X-05: `IReceiptSigner` in `MatBiz.Contracts` (`SignAsync(ReceiptToSign) → ReceiptSignature?`) mit einer leeren Umsetzung im
+   Kern. `SaleService` ruft sie vor dem Ausstellen auf und speichert das Ergebnis in `Sale.SignatureData`.
+7. API für Kassen, Schichten (nur öffnen) und Verkäufe; Tests der Sitzung.
+
+**Sitzung 2: Verkaufsseite und Bon.** Danach kann ein Mensch im Browser kassieren.
+
+8. Seite `/pos` aus MatUi-Mitteln (eine kleine Stylesheet-Datei im Bereich `pos` nur für die Anordnung des Rasters): Kasse wählen,
+   Schicht öffnen, Schnelltasten nach Gruppen, Suchfeld (ein Handscanner tippt wie eine Tastatur), Warenkorb mit Menge und Rabatt je
+   Position, Zahlung (bar mit gegebenem Betrag und Wechselgeld, Karte, Gutschein, gemischt), Abschluss.
+9. Bon: PDF im Bonformat über den PDF-Dienst aus V-07 (eigene Vorlage, 80 mm breit) und eine Druckansicht; „Letzten Bon drucken“ und
+   „Stornieren“ aus der Liste der Verkäufe einer Schicht (`/pos/Sales`).
+10. Einstellungen und Verwaltung: `/pos/Registers` (Kassen mit Lager und Schnelltasten), Bontext, Laufkundschaft als Standardkontakt.
+11. Hinweis „Übungsbetrieb“: Ist das Länderprofil der Firma DE und keine Signatur angemeldet, zeigt die Verkaufsseite dauerhaft einen
+    Hinweis, und jeder Bon trägt die Zeile „Übungsbeleg – kein Kassenbeleg“.
+
+**Sitzung 3: Tagesabschluss.** Danach ist ein Kassentag vollständig.
+
+12. Einlagen und Entnahmen (`CashMovement`), Zwischenbericht, Abschluss mit gezähltem Bargeld: Summen je Zahlungsart und Steuersatz,
+    erwarteter und gezählter Bestand, Differenz; lückenlose Nummer je Kasse (Nummernkreis `pos.closing`), danach unveränderlich.
+13. Seiten `/pos/Shifts` und `/pos/Shifts/Details` (Bericht, Druck, CSV), Kachel „Kasse heute“, Ereignis `pos.shift.closed`; dazu
+    Durchlauf von Ende zu Ende, Texte in `Resources/Texts/pos.de.json` und `pos.en.json`, Vertragsdateien.
+
+### Daten
+
+Schema `pos`, Standardspalten aus `BizDbContext`.
+
+- `Register`: `Name`, `Code`, `WarehouseId` (uuid aus `stock`, optional), `IsActive`.
+- `QuickKey`: `RegisterId` (null = alle Kassen), `ItemId` (uuid), `Label`, `Group`, `SortOrder`.
+- `Shift`: `RegisterId`, `Status` (Open, Closed), `OpenedAt`, `OpenedById`, `OpeningCash`, `ClosedAt`, `ClosedById`, `ExpectedCash`,
+  `CountedCash`, `Difference`, `ClosingNumber`, `ClosingData` (jsonb). Je Kasse höchstens eine offene Schicht (eindeutiger Teilindex).
+- `Sale`: `ShiftId`, `RegisterId`, `Kind` (Sale, Cancellation), `DocumentId` (uuid des Bons im Belegkern), `OriginalSaleId`, `ContactId`
+  (optional), `Total`, `Tendered`, `Change`, `StartedAt`, `FinishedAt`, `ClientKey` (eindeutig je Firma), `SignatureData` (jsonb, null).
+- `SalePayment`: `SaleId`, `Kind` (Cash, Card, Voucher, Other), `Method`, `Amount`, `Reference`.
+- `CashMovement`: `ShiftId`, `Kind` (Deposit, Withdrawal), `Amount`, `Reason`, `At`.
+
+### Dienste (Business)
+
+- `RegisterService`: `ListAsync()`, `SaveAsync(RegisterInput)`, `KeysAsync(registerId)`, `SaveKeysAsync(registerId, keys)`.
+- `ShiftService`: `OpenAsync(registerId, openingCash)`, `CurrentAsync(registerId)`, `AddCashMovementAsync(shiftId, CashMovementInput)`,
+  `ReportAsync(shiftId)`, `CloseAsync(shiftId, countedCash)`, `ListAsync(ShiftQuery)`.
+- `SaleService`: `CompleteAsync(SaleInput, clientKey)`, `CancelAsync(saleId, reason)`, `ListAsync(SaleQuery)`, `FindAsync(id)`, `ReceiptPdfAsync(id)`.
+- DTOs in `MatBiz.Contracts` (Namensraum `Pos`): `RegisterDto`, `QuickKeyDto`, `ShiftDto`, `ShiftReportDto`, `SaleDto`, `SaleInput`
+  (Positionen mit `ItemId`, Menge, Preis, Rabatt; Zahlungen), `SalePaymentDto`, `CashMovementInput`, `ReceiptToSign`, `ReceiptSignature`.
+
+### Schnittstellen
+
+| | |
+|---|---|
+| Seiten | `/pos`, `/pos/Sales`, `/pos/Shifts`, `/pos/Shifts/Details`, `/pos/Registers`, `/pos/Registers/Edit` |
+| API | `GET/PUT /api/apps/v1/pos/registers[/{id}]`, `GET/PUT …/registers/{id}/keys`, `POST …/registers/{id}/shifts`, `GET …/shifts[/{id}]`, `POST …/shifts/{id}/cash-movements`, `GET …/shifts/{id}/report`, `POST …/shifts/{id}/close`, `POST …/sales`, `GET …/sales[/{id}]`, `POST …/sales/{id}/cancel`, `GET …/sales/{id}/receipt.pdf` |
+| Rechte | `pos.sell`, `pos.cancel`, `pos.close` (Schicht abschließen, Einlagen und Entnahmen), `pos.read`, `pos.manage` |
+| Ereignisse | `pos.sale.completed`, `pos.sale.cancelled`, `pos.shift.closed` (veröffentlicht) |
+| Einstellungen | `receiptFooter`, `defaultContact` (Laufkundschaft), `askCustomer` (Kontakt am Bon anbieten) |
+| Erweiterungspunkte | Belegart `pos.receipt`, `IReceiptSigner` (für X-05), `ITile` „Kasse heute“; Features `pos`, `pos.signed` |
+
+## Nicht im Umfang
+
+- Technische Sicherheitseinrichtung, DSFinV-K-Export und Meldung der Kasse: X-05. Registrierkassenpflicht in Österreich (RKSV): X-04.
+- Kartenterminal ansteuern (ZVT oder ähnliches): Die Zahlungsart „Karte“ hält nur den Betrag fest; ein eigenes Paket als Vorschlag.
+- Verkauf ohne Verbindung zum Server: gibt es nicht (ARCHITECTURE 7). TapSales Abgleich ohne Netz wird nicht übernommen.
+- Kasse im Desktop-Client mit Bondrucker und Kassenlade: Drucken und Geräte gehören D-08; eine Kassenseite im Client ist ein Vorschlag.
+- Offene Rechnungen an der Kasse bezahlen und Rechnung zum Bon: bleibt bei V-10 und V-09. Branche Gastronomie: B-04.
+
+## Fertig, wenn
+
+- [ ] `PosMathTests`: Wechselgeld, zu wenig gegeben wird abgelehnt, gemischte Zahlung muss den Betrag treffen, erwarteter Kassenbestand.
+- [ ] `PosSaleTests.A_sale_issues_one_receipt_with_tax_per_rate`: Bon mit Nummer `KB-…`, zwei Steuersätze, jede Steuer einmal gerundet.
+- [ ] `PosSaleTests.The_same_key_makes_one_sale` und `PosSaleTests.No_sale_without_an_open_shift`.
+- [ ] `PosSaleTests.A_cancellation_is_a_counter_receipt`: Der erste Bon bleibt unverändert, der Gegenbeleg verweist auf ihn.
+- [ ] `PosStockTests`: Mit `stock` an sinkt der Bestand genau einmal und steigt beim Storno; mit `stock` aus gelingt der Verkauf ohne Buchung.
+- [ ] `PosShiftTests.Closing_counts_cash_and_numbers_reports_without_gaps`: Summen je Zahlungsart und Satz, Differenz, zwei Abschlüsse
+      derselben Kasse haben aufeinanderfolgende Nummern; eine abgeschlossene Schicht nimmt nichts mehr an.
+- [ ] `PosTrainingTests`: Im Länderprofil DE ohne Signatur trägt das Bon-PDF die Zeile „Übungsbeleg – kein Kassenbeleg“.
+- [ ] `PosApiTests`: `403` ohne Recht, `404 module_off` bei ausgeschaltetem Modul; Vertragstest mit `tests/contracts` grün.
+- [ ] Durchlauf von Ende zu Ende mit Playwright: Schicht öffnen, zwei Artikel, bar zahlen, Bon öffnen, stornieren, Einlage, Schicht
+      abschließen; Verkaufsseite geprüft bei 390 px und in Tablet-Breite.
+- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+
+## Hinweise
+
+- Recht (Recherchebericht 09): KassenSichV mit TSE, DSFinV-K-Export und Belegausgabepflicht stehen dort als nicht nachgeprüftes Wissen.
+  Belegt ist die Meldung der Kasse über ELSTER binnen eines Monats (§ 146a Abs. 4 AO, seit 2025, Bußgeld bis 25.000 EUR). Dieses Paket
+  erfüllt nichts davon; es hält nur die Naht bereit.
+- Entscheidung des Inhabers: ob eine Kasse mit TSE überhaupt gewollt ist. Der Plan rechnet damit, dass E-10 die Kasse baut und sie im
+  Länderprofil DE bis X-05 nur im Übungsbetrieb läuft.
+- Bleibt nach einem Absturz ein Entwurf der Art `pos.receipt` zurück, löscht ihn der Abschluss der Schicht (`DeleteDraftAsync`).
+- Bestand: gebucht wird nur über den Schreib-Vertrag `IStockBooking` aus W-01 (`MatBiz.Contracts/Stock`); am Lager wird nichts
+  geändert.
+- Umsätze der Kasse sind keine Rechnungen: `IInvoiceReader` (V-09) kennt sie nicht. prüfen: Naht in S-01 und S-02 für weitere
+  Umsatzquellen; fehlt sie, entsteht ein Vorschlagspaket, und bis dahin liefert der Tagesabschluss die Summen je Steuersatz als CSV.
+- Steuersätze kommen über die Satzklasse des Artikels aus der Steuer-Engine (`restaurant-food`, `standard`: Daten, kein Code).
+  `SalePayment.Kind` ist eine feste Liste (Wechselgeld, Kassenbestand); `Method` nennt dazu einen Wert der Werteliste `payments.method`.

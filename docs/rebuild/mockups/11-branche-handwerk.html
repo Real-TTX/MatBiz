@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="de" data-look="airy" data-app="matbiz">
+<head>
+<meta charset="utf-8">
+<title>MatBiz · Heute, Branche Handwerk (Mockup)</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="mockup.css">
+<script src="icons.js"></script>
+<style>
+  /* Caption of the mockup: says what this picture is meant to show. */
+  .cap { display: flex; align-items: center; gap: 10px; max-width: 408px; padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 550; line-height: 1.35; color: var(--mat-accent-text); background: var(--mat-accent-soft); border: 1px dashed color-mix(in srgb, var(--mat-accent) 55%, transparent); }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; flex: none; }
+  .dash { display: grid; grid-template-columns: minmax(0, 1fr) 408px; grid-template-rows: auto minmax(0, 1fr); gap: 16px; flex: 1 1 auto; min-height: 0; }
+  .dash .mk-card { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* One colour per Baustelle, shared by the table and the schedule */
+  .s1 { --c: #0a7570; --b: color-mix(in srgb, var(--mat-accent) 19%, transparent); }
+  .s2 { --c: #4f46e5; --b: rgba(99, 102, 241, .14); }
+  .s3 { --c: #b45309; --b: rgba(245, 158, 11, .18); }
+  .s4 { --c: #be185d; --b: rgba(236, 72, 153, .14); }
+  .s5 { --c: #1d4fc4; --b: rgba(37, 99, 235, .12); }
+  .s6 { --c: #0b7a44; --b: rgba(15, 157, 88, .14); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; background: var(--c); margin-right: 8px; }
+
+  /* Baustellen */
+  .sites { margin-bottom: 4px; }
+  .sites th, .sites td { padding-left: 8px; padding-right: 8px; }
+  .sites th:first-child, .sites td:first-child { padding-left: 16px; }
+  .sites th:last-child, .sites td:last-child { padding-right: 16px; }
+  .sites td { padding-top: 6px; padding-bottom: 6px; white-space: nowrap; }
+  .sites td small { padding-left: 16px; }
+  .sites td.num small { padding-left: 0; }
+  .prog { display: flex; align-items: center; gap: 8px; }
+  .prog .mk-bar { width: 52px; }
+  .prog span { width: 36px; text-align: right; font-size: 12px; color: var(--mat-text-muted); }
+
+  /* Zu erledigen */
+  .todos { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .todo { flex: 1 1 0; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 0 16px; border-top: 1px solid var(--mat-border); }
+  .todo b { font-weight: 600; display: block; }
+  .todo small { color: var(--mat-text-muted); display: block; }
+
+  /* Diese Woche: mat-schedule drawn by hand (people × workdays) */
+  .sched { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 14px; }
+  .sched .r { display: grid; grid-template-columns: 148px repeat(5, minmax(0, 1fr)); column-gap: 6px; align-items: center; }
+  .sched .days { padding-bottom: 8px; font-size: 11.5px; font-weight: 600; color: var(--mat-text-muted); }
+  .sched .days span { padding-left: 10px; white-space: nowrap; }
+  .sched .days span.today b { display: inline-block; margin-left: -8px; padding: 2px 8px; border-radius: 999px; font-weight: 700; color: var(--mat-accent-text); background: var(--mat-accent-soft-strong); }
+  .sched .p { flex: 1 1 0; border-top: 1px solid var(--mat-border); }
+  .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .who i { width: 26px; height: 26px; border-radius: 50%; background: var(--mat-surface-3); color: var(--mat-text-muted); font: 700 11.5px var(--mat-font); display: grid; place-items: center; flex: none; }
+  .who b { display: block; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+  .who small { display: block; color: var(--mat-text-muted); font-size: 11.5px; line-height: 1.25; }
+  .blk { height: 30px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--b); color: var(--c); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .blk.off { background: repeating-linear-gradient(135deg, var(--mat-surface-3) 0 6px, var(--mat-surface-2) 6px 12px); color: var(--mat-text-muted); font-weight: 550; }
+  .d1 { grid-column: 2; } .d2 { grid-column: 3; } .d3 { grid-column: 4; } .d4 { grid-column: 5; } .d5 { grid-column: 6; }
+  .w2 { grid-column-end: span 2; } .w3 { grid-column-end: span 3; } .w4 { grid-column-end: span 4; }
+
+  /* Hinweis */
+  .note { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
+  .note .lead { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .note .lead b { font-weight: 600; display: block; }
+  .note .lead p { color: var(--mat-text-muted); font-size: 12.5px; margin-top: 2px; }
+  .cases { margin-top: auto; border: 1px solid var(--mat-border); border-radius: var(--mat-radius); background: var(--mat-surface-2); }
+  .cases > div { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 12.5px; }
+  .cases > div + div { border-top: 1px solid var(--mat-border); }
+  .cases .grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<!-- Icons this page needs beyond icons.js (same 24x24 stroke style) -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="x-site" viewBox="0 0 24 24"><path d="M4.5 16v-1a7.5 7.5 0 0115 0v1"/><path d="M2.5 16h19v3h-19z"/><path d="M10 7.8V12M14 7.8V12"/></symbol>
+  <symbol id="x-ruler" viewBox="0 0 24 24"><path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7 12.5l2 2M10 9.5l2 2M13 6.5l2 2"/></symbol>
+</svg>
+
+<div class="mk-app">
+
+  <!-- Menu of the Branche "Handwerk": the group "Baustellen" comes from the extensions site + projects, no Vertriebskanäle -->
+  <nav class="mk-nav">
+    <div class="mk-brand"><div class="mk-logo"><span></span><span></span><span></span><span></span></div><b>MatBiz</b></div>
+    <div class="mk-tenant"><div class="av">EB</div><div class="grow"><div class="strong">Elektro Brandt GmbH</div><small>Branche: Handwerk</small></div><svg class="i muted"><use href="#i-down"/></svg></div>
+
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Heute</a>
+    <a><svg class="i"><use href="#i-task"/></svg>Aufgaben<span class="cnt">5</span></a>
+
+    <h6>Verkauf</h6>
+    <a><svg class="i"><use href="#i-users"/></svg>Kunden</a>
+    <a><svg class="i"><use href="#i-quote"/></svg>Angebote<span class="cnt">4</span></a>
+    <a><svg class="i"><use href="#i-order"/></svg>Aufträge</a>
+    <a><svg class="i"><use href="#i-invoice"/></svg>Rechnungen<span class="cnt hot">2</span></a>
+
+    <h6>Baustellen</h6>
+    <a><svg class="i"><use href="#x-site"/></svg>Baustellen<span class="cnt">6</span></a>
+    <a><svg class="i"><use href="#x-ruler"/></svg>Aufmaß<span class="cnt">1</span></a>
+    <a><svg class="i"><use href="#i-clock"/></svg>Zeiten</a>
+
+    <h6>Ware</h6>
+    <a><svg class="i"><use href="#i-tag"/></svg>Artikel &amp; Leistungen</a>
+    <a><svg class="i"><use href="#i-warehouse"/></svg>Lager</a>
+    <a><svg class="i"><use href="#i-cart"/></svg>Einkauf</a>
+
+    <h6>Finanzen</h6>
+    <a><svg class="i"><use href="#i-bank"/></svg>Zahlungen</a>
+    <a><svg class="i"><use href="#i-tax"/></svg>Steuer</a>
+    <a><svg class="i"><use href="#i-chart"/></svg>Auswertungen</a>
+
+    <div class="foot col" style="gap:2px">
+      <a><svg class="i"><use href="#i-grid"/></svg>Module</a>
+      <a><svg class="i"><use href="#i-plug"/></svg>Verbindungen</a>
+      <a><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a>
+    </div>
+  </nav>
+
+  <div class="mk-main">
+    <header class="mk-top">
+      <div class="mk-crumb"><b>Heute</b></div>
+      <div class="mk-search"><svg class="i"><use href="#i-search"/></svg>Suchen …</div>
+      <span class="mk-btn primary"><svg class="i"><use href="#i-plus"/></svg>Neu</span>
+      <span class="mk-iconbtn"><svg class="i lg"><use href="#i-bell"/></svg><span class="dot"></span></span>
+      <span class="mk-avatar">MS</span>
+    </header>
+
+    <main class="mk-page">
+      <div class="mk-head">
+        <div class="grow"><h1>Guten Morgen, Matthias</h1><p>Montag, 14. Dezember 2026 · 5 Dinge brauchen dich heute</p></div>
+        <div class="cap"><svg class="i lg"><use href="#i-layers"/></svg><span>Gleiche Software, andere Branche: Module, Begriffe und Kacheln kommen aus der Vorlage Handwerk.</span></div>
+        <div class="mk-seg"><span>Woche</span><span class="on">Monat</span><span>Quartal</span><span>Jahr</span></div>
+      </div>
+
+      <!-- KPI row: the tiles of the Branche -->
+      <div class="kpis">
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-euro"/></svg>Umsatz Dezember</div>
+          <div class="val">38.640,00 €</div>
+          <div class="sub"><span class="mk-delta up">+8,2 %</span>zum Vormonat</div>
+        </div>
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-invoice"/></svg>Offene Forderungen</div>
+          <div class="val">27.915,40 €</div>
+          <div class="sub"><span class="mk-pill bad">2 überfällig</span>6.380,00 €</div>
+        </div>
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#x-site"/></svg>Laufende Baustellen</div>
+          <div class="val">6</div>
+          <div class="sub">103.200 € von 252.400 € abgerechnet</div>
+        </div>
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-clock"/></svg>Stunden diese Woche</div>
+          <div class="val">212 h</div>
+          <div class="sub">144 h Baustellen · 68 h Kundendienst</div>
+        </div>
+      </div>
+
+      <div class="dash">
+        <!-- Baustellen -->
+        <section class="mk-card">
+          <header><h3>Baustellen</h3><span class="mk-pill plain">6 laufend</span><a class="more">Alle Baustellen</a></header>
+          <table class="mk-table sites">
+            <thead><tr><th>Baustelle</th><th>Kunde</th><th>Fortschritt</th><th class="num">Abgerechnet</th><th>Nächster Schritt</th></tr></thead>
+            <tbody>
+              <tr><td class="s1"><span class="dot"></span><span class="strong">Neubau Kita Sonnenweg</span><small>BV-2026-014 · Elmshorn</small></td><td>Hansebau GmbH</td><td><div class="prog"><div class="mk-bar"><i style="width:45%"></i></div><span>45 %</span></div></td><td class="num">18.400,00 €<small>von 92.000,00 €</small></td><td><span class="mk-pill warn">Aufmaß fehlt</span></td></tr>
+              <tr><td class="s2"><span class="dot"></span><span class="strong">Sanierung Westflügel</span><small>BV-2026-009 · Hamburg</small></td><td>Hotel Hafenblick KG</td><td><div class="prog"><div class="mk-bar"><i style="width:60%"></i></div><span>60 %</span></div></td><td class="num">12.600,00 €<small>von 42.000,00 €</small></td><td><span class="mk-pill info">2. Abschlagsrechnung</span></td></tr>
+              <tr><td class="s3"><span class="dot"></span><span class="strong">Wohnanlage Elbterrassen</span><small>BV-2026-007 · Wedel</small></td><td>Nordprojekt Bau GmbH</td><td><div class="prog"><div class="mk-bar"><i style="width:80%"></i></div><span>80 %</span></div></td><td class="num">51.200,00 €<small>von 64.000,00 €</small></td><td><span class="mk-pill">Abnahme am 18.12.</span></td></tr>
+              <tr><td class="s4"><span class="dot"></span><span class="strong">Praxisumbau</span><small>BV-2026-011 · Hamburg</small></td><td>Praxis Dr. Albers</td><td><div class="prog"><div class="mk-bar"><i style="width:100%"></i></div><span>100 %</span></div></td><td class="num">21.000,00 €<small>von 28.000,00 €</small></td><td><span class="mk-pill ok">Schlussrechnung</span></td></tr>
+              <tr><td class="s5"><span class="dot"></span><span class="strong">Wallboxen Tiefgarage</span><small>BV-2026-016 · Hamburg</small></td><td>Studio Nordlicht</td><td><div class="prog"><div class="mk-bar"><i style="width:25%"></i></div><span>25 %</span></div></td><td class="num">0,00 €<small>von 16.800,00 €</small></td><td><span class="mk-pill info">1. Abschlagsrechnung</span></td></tr>
+              <tr><td class="s6"><span class="dot"></span><span class="strong">Beleuchtung Gastraum</span><small>BV-2026-018 · Hamburg</small></td><td>Café Elbblick</td><td><div class="prog"><div class="mk-bar"><i style="width:0%"></i></div><span>0 %</span></div></td><td class="num">0,00 €<small>von 9.600,00 €</small></td><td><span class="mk-pill">Start am 11.01.</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- Zu erledigen -->
+        <section class="mk-card">
+          <header><h3>Zu erledigen</h3><span class="mk-pill plain">5</span><a class="more">Alle Aufgaben</a></header>
+          <div class="todos">
+            <div class="todo"><div class="mk-ico c3"><svg class="i"><use href="#x-ruler"/></svg></div><div><b>Aufmaß für »Neubau Kita Sonnenweg«</b><small>Rohinstallation EG ist fertig</small></div><span class="mk-btn sm">Erfassen</span></div>
+            <div class="todo"><div class="mk-ico c4"><svg class="i"><use href="#i-invoice"/></svg></div><div><b>2. Abschlagsrechnung fällig</b><small>Sanierung Westflügel · 12.600,00 €</small></div><span class="mk-btn sm">Erstellen</span></div>
+            <div class="todo"><div class="mk-ico c2"><svg class="i"><use href="#i-doc"/></svg></div><div><b>Bescheinigung § 48b läuft ab</b><small>Subunternehmer Trockenbau Wulf · 31.12.</small></div><span class="mk-btn sm">Anfordern</span></div>
+            <div class="todo"><div class="mk-ico c5"><svg class="i"><use href="#i-quote"/></svg></div><div><b>Angebot AN-2026-0104 läuft ab</b><small>Praxis Dr. Albers · 8.925,00 € · morgen</small></div><span class="mk-btn sm">Nachfassen</span></div>
+            <div class="todo"><div class="mk-ico c6"><svg class="i"><use href="#i-clock"/></svg></div><div><b>Stunden der KW 50 freigeben</b><small>4 Monteure · 152 h</small></div><span class="mk-btn sm">Freigeben</span></div>
+          </div>
+        </section>
+
+        <!-- Diese Woche -->
+        <section class="mk-card">
+          <header><h3>Diese Woche</h3><span class="mk-pill plain">KW 51</span><span class="muted" style="font-size:12px">4 Monteure · 144 h auf Baustellen</span><a class="more">Einsatzplan</a></header>
+          <div class="sched">
+            <div class="r days"><span></span><span class="today"><b>Mo 14.12.</b></span><span>Di 15.12.</span><span>Mi 16.12.</span><span>Do 17.12.</span><span>Fr 18.12.</span></div>
+            <div class="r p"><div class="who"><i>JP</i><div><b>Jonas Petersen</b><small>Meister</small></div></div><div class="blk s1 d1 w3">Neubau Kita Sonnenweg</div><div class="blk s2 d4 w2">Sanierung Westflügel</div></div>
+            <div class="r p"><div class="who"><i>MA</i><div><b>Mehmet Arslan</b><small>Geselle</small></div></div><div class="blk s2 d1 w2">Sanierung Westflügel</div><div class="blk s3 d3 w3">Wohnanlage Elbterrassen · Abnahme Fr</div></div>
+            <div class="r p"><div class="who"><i>LH</i><div><b>Lea Hoffmann</b><small>Gesellin</small></div></div><div class="blk s5 d1 w4">Wallboxen Tiefgarage</div><div class="blk off d5">Urlaub</div></div>
+            <div class="r p"><div class="who"><i>TS</i><div><b>Tim Schröder</b><small>Auszubildender</small></div></div><div class="blk s1 d1 w3">Neubau Kita Sonnenweg</div><div class="blk off d4">Berufsschule</div><div class="blk s3 d5">Elbterrassen</div></div>
+          </div>
+        </section>
+
+        <!-- Hinweis -->
+        <section class="mk-card">
+          <header><h3>Hinweis</h3><a class="more">Steuerfälle</a></header>
+          <div class="note">
+            <div class="lead"><div class="mk-ico c2"><svg class="i"><use href="#i-tax"/></svg></div><div><b>§ 13b – Steuerschuld des Empfängers</b><p>Rechnungen an Bauunternehmen stellt MatBiz ohne Umsatzsteuer aus, mit dem Hinweis »Steuerschuldnerschaft des Leistungsempfängers« und dem Code AE in der <span class="nowrap">E-Rechnung</span>.</p></div></div>
+            <div class="cases">
+              <div><span class="grow">Hansebau GmbH, Nordprojekt Bau GmbH</span><span class="mk-pill info plain">§ 13b · 0 %</span></div>
+              <div><span class="grow">Alle anderen Kunden</span><span class="mk-pill plain">Regelsatz 19 %</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

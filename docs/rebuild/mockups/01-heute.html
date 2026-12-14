@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de" data-look="airy" data-app="matbiz">
+<head>
+<meta charset="utf-8">
+<title>MatBiz · Heute (Mockup)</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="mockup.css">
+<script src="icons.js"></script>
+<style>
+  .dash { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1.08fr) minmax(0, 1fr); }
+  .dash .span2 { grid-column: span 2; }
+  .dash .mk-card { display: flex; flex-direction: column; overflow: hidden; }
+  .todo { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--mat-border); }
+  .todo b { font-weight: 600; display: block; }
+  .todo small { color: var(--mat-text-muted); }
+  .chart { flex: 1; padding: 4px 16px 14px; display: flex; flex-direction: column; min-height: 0; }
+  .chart svg { width: 100%; flex: 1; min-height: 0; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--mat-text-muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; background: var(--mat-accent); }
+  .legend i.prev { background: var(--mat-border-strong); }
+  .stockrow { display: grid; grid-template-columns: 1fr 86px 54px; gap: 12px; align-items: center; padding: 7px 16px; border-top: 1px solid var(--mat-border); }
+</style>
+</head>
+<body>
+<div class="mk-app">
+
+  <!-- Menu: only the modules that are switched on for this company -->
+  <nav class="mk-nav">
+    <div class="mk-brand"><div class="mk-logo"><span></span><span></span><span></span><span></span></div><b>MatBiz</b></div>
+    <div class="mk-tenant"><div class="av">KW</div><div class="grow"><div class="strong">Klangwerk HiFi GmbH</div><small>Branche: Handel</small></div><svg class="i muted"><use href="#i-down"/></svg></div>
+
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Heute</a>
+    <a><svg class="i"><use href="#i-task"/></svg>Aufgaben<span class="cnt">4</span></a>
+
+    <h6>Verkauf</h6>
+    <a><svg class="i"><use href="#i-users"/></svg>Kunden</a>
+    <a><svg class="i"><use href="#i-quote"/></svg>Angebote<span class="cnt">7</span></a>
+    <a><svg class="i"><use href="#i-order"/></svg>Aufträge</a>
+    <a><svg class="i"><use href="#i-invoice"/></svg>Rechnungen<span class="cnt hot">3</span></a>
+
+    <h6>Ware</h6>
+    <a><svg class="i"><use href="#i-tag"/></svg>Artikel</a>
+    <a><svg class="i"><use href="#i-warehouse"/></svg>Lager</a>
+    <a><svg class="i"><use href="#i-cart"/></svg>Einkauf</a>
+    <a><svg class="i"><use href="#i-shop"/></svg>Vertriebskanäle</a>
+
+    <h6>Finanzen</h6>
+    <a><svg class="i"><use href="#i-bank"/></svg>Zahlungen</a>
+    <a><svg class="i"><use href="#i-tax"/></svg>Steuer</a>
+    <a><svg class="i"><use href="#i-chart"/></svg>Auswertungen</a>
+
+    <div class="foot col" style="gap:2px">
+      <a><svg class="i"><use href="#i-grid"/></svg>Module</a>
+      <a><svg class="i"><use href="#i-plug"/></svg>Verbindungen</a>
+      <a><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a>
+    </div>
+  </nav>
+
+  <div class="mk-main">
+    <header class="mk-top">
+      <div class="mk-crumb"><b>Heute</b></div>
+      <div class="mk-search"><svg class="i"><use href="#i-search"/></svg>Suchen …</div>
+      <span class="mk-btn primary"><svg class="i"><use href="#i-plus"/></svg>Neu</span>
+      <span class="mk-iconbtn"><svg class="i lg"><use href="#i-bell"/></svg><span class="dot"></span></span>
+      <span class="mk-avatar">MS</span>
+    </header>
+
+    <main class="mk-page">
+      <div class="mk-head">
+        <div class="grow"><h1>Guten Morgen, Matthias</h1><p>Montag, 14. Dezember 2026 · 5 Dinge brauchen dich heute</p></div>
+        <div class="mk-seg"><span>Woche</span><span class="on">Monat</span><span>Quartal</span><span>Jahr</span></div>
+      </div>
+
+      <div class="dash">
+        <!-- KPI row -->
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-euro"/></svg>Umsatz Dezember</div>
+          <div class="val">48.920,00 €</div>
+          <div class="sub"><span class="mk-delta up">+12,4 %</span>zum Vormonat</div>
+        </div>
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-invoice"/></svg>Offene Forderungen</div>
+          <div class="val">17.384,50 €</div>
+          <div class="sub"><span class="mk-pill bad">3 überfällig</span>4.210,00 €</div>
+        </div>
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-quote"/></svg>Offene Angebote</div>
+          <div class="val">31.750,00 €</div>
+          <div class="sub">7 Angebote · 2 laufen diese Woche ab</div>
+        </div>
+        <div class="mk-card mk-kpi">
+          <div class="lbl"><svg class="i"><use href="#i-warehouse"/></svg>Lagerwert</div>
+          <div class="val">126.480,00 €</div>
+          <div class="sub"><span class="mk-pill warn">5 unter Meldebestand</span></div>
+        </div>
+
+        <!-- Revenue chart -->
+        <section class="mk-card span2">
+          <header><h3>Umsatz netto</h3><div class="legend" style="margin-left:12px"><span><i></i>2026</span><span><i class="prev"></i>2025</span></div><a class="more">Auswertungen</a></header>
+          <div class="chart">
+            <svg viewBox="0 0 640 210" preserveAspectRatio="none">
+              <g stroke="var(--mat-border)" stroke-width="1"><path d="M0 40H640M0 95H640M0 150H640M0 205H640"/></g>
+              <g fill="var(--mat-border-strong)">
+                <rect x="14" y="120" width="14" height="85" rx="3"/><rect x="67" y="128" width="14" height="77" rx="3"/><rect x="120" y="110" width="14" height="95" rx="3"/>
+                <rect x="173" y="102" width="14" height="103" rx="3"/><rect x="226" y="115" width="14" height="90" rx="3"/><rect x="279" y="98" width="14" height="107" rx="3"/>
+                <rect x="332" y="124" width="14" height="81" rx="3"/><rect x="385" y="130" width="14" height="75" rx="3"/><rect x="438" y="96" width="14" height="109" rx="3"/>
+                <rect x="491" y="88" width="14" height="117" rx="3"/><rect x="544" y="70" width="14" height="135" rx="3"/><rect x="597" y="62" width="14" height="143" rx="3"/>
+              </g>
+              <g fill="var(--mat-accent)">
+                <rect x="31" y="104" width="14" height="101" rx="3"/><rect x="84" y="118" width="14" height="87" rx="3"/><rect x="137" y="92" width="14" height="113" rx="3"/>
+                <rect x="190" y="84" width="14" height="121" rx="3"/><rect x="243" y="99" width="14" height="106" rx="3"/><rect x="296" y="76" width="14" height="129" rx="3"/>
+                <rect x="349" y="108" width="14" height="97" rx="3"/><rect x="402" y="112" width="14" height="93" rx="3"/><rect x="455" y="72" width="14" height="133" rx="3"/>
+                <rect x="508" y="58" width="14" height="147" rx="3"/><rect x="561" y="38" width="14" height="167" rx="3"/><rect x="614" y="118" width="14" height="87" rx="3" opacity=".55"/>
+              </g>
+            </svg>
+            <div class="row muted" style="justify-content:space-between;font-size:11.5px;padding:4px 10px 0"><span>Jan</span><span>Feb</span><span>Mär</span><span>Apr</span><span>Mai</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Okt</span><span>Nov</span><span>Dez</span></div>
+          </div>
+        </section>
+
+        <!-- To do -->
+        <section class="mk-card span2">
+          <header><h3>Zu erledigen</h3><span class="mk-pill plain">5</span><a class="more">Alle Aufgaben</a></header>
+          <div class="todo"><div class="mk-ico c4"><svg class="i"><use href="#i-invoice"/></svg></div><div><b>RE-2026-0412 ist 9 Tage überfällig</b><small>Studio Nordlicht · 1.904,00 € · 1. Mahnung vorbereitet</small></div><span class="mk-btn sm">Mahnen</span></div>
+          <div class="todo"><div class="mk-ico c3"><svg class="i"><use href="#i-quote"/></svg></div><div><b>Angebot AN-2026-0188 läuft morgen ab</b><small>Café Elbblick · 6.480,00 € · seit 12 Tagen ohne Antwort</small></div><span class="mk-btn sm">Nachfassen</span></div>
+          <div class="todo"><div class="mk-ico c5"><svg class="i"><use href="#i-truck"/></svg></div><div><b>Wareneingang B-2026-0073 erwartet</b><small>Audiovertrieb Süd · 14 Positionen · heute</small></div><span class="mk-btn sm">Buchen</span></div>
+          <div class="todo"><div class="mk-ico c2"><svg class="i"><use href="#i-tax"/></svg></div><div><b>Umsatzsteuer-Voranmeldung November</b><small>fällig am 10.01.2027 · Zahllast 3.218,40 €</small></div><span class="mk-btn sm">Prüfen</span></div>
+          <div class="todo"><div class="mk-ico c6"><svg class="i"><use href="#i-mail"/></svg></div><div><b>2 E-Rechnungen im Eingang</b><small>XRechnung von Audiovertrieb Süd und Stadtwerke · erkannt</small></div><span class="mk-btn sm">Öffnen</span></div>
+        </section>
+
+        <!-- Latest documents -->
+        <section class="mk-card span2">
+          <header><h3>Letzte Belege</h3><a class="more">Alle Belege</a></header>
+          <table class="mk-table tight">
+            <thead><tr><th>Beleg</th><th>Kunde</th><th>Datum</th><th class="num">Brutto</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="strong">RE-2026-0431</td><td>Hotel Hafenblick KG</td><td class="muted">14.12.</td><td class="num">3.867,50 €</td><td><span class="mk-pill info">Versendet</span></td></tr>
+              <tr><td class="strong">AU-2026-0297</td><td>Thomas Brandt</td><td class="muted">14.12.</td><td class="num">1.249,00 €</td><td><span class="mk-pill acc">Bestätigt</span></td></tr>
+              <tr><td class="strong">RE-2026-0430</td><td>Studio Nordlicht</td><td class="muted">11.12.</td><td class="num">892,50 €</td><td><span class="mk-pill ok">Bezahlt</span></td></tr>
+              <tr><td class="strong">AN-2026-0193</td><td>Café Elbblick</td><td class="muted">11.12.</td><td class="num">6.480,00 €</td><td><span class="mk-pill">Entwurf</span></td></tr>
+              <tr><td class="strong">GS-2026-0012</td><td>Praxis Dr. Albers</td><td class="muted">10.12.</td><td class="num neg">−238,00 €</td><td><span class="mk-pill warn">Gutschrift</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- Stock -->
+        <section class="mk-card span2">
+          <header><h3>Unter Meldebestand</h3><a class="more">Bestellvorschlag</a></header>
+          <div class="stockrow"><div><span class="strong">Lautsprecherkabel 2×2,5 mm² (50 m)</span><br><small class="muted">A-00214 · Hauptlager</small></div><div class="mk-bar"><i class="bad" style="width:12%"></i></div><div class="num strong neg">2 / 10</div></div>
+          <div class="stockrow"><div><span class="strong">Phono-Vorverstärker PV-20</span><br><small class="muted">A-00087 · Hauptlager</small></div><div class="mk-bar"><i class="warn" style="width:40%"></i></div><div class="num strong">2 / 5</div></div>
+          <div class="stockrow"><div><span class="strong">Plattenspieler-Riemen Typ B</span><br><small class="muted">A-00301 · Werkstatt</small></div><div class="mk-bar"><i class="warn" style="width:50%"></i></div><div class="num strong">10 / 20</div></div>
+          <div class="stockrow"><div><span class="strong">Netzleiste 8-fach, geschirmt</span><br><small class="muted">A-00156 · Hauptlager</small></div><div class="mk-bar"><i class="warn" style="width:66%"></i></div><div class="num strong">4 / 6</div></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

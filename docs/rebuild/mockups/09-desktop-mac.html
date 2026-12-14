@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="de" data-app="matbiz">
+<head>
+<meta charset="utf-8">
+<title>MatBiz · Desktop-Client unter macOS, dunkel: Auftrag (Mockup)</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="mockup.css">
+<script src="icons.js"></script>
+<style>
+  /* The native client (Avalonia + MatDesktop) draws with the BASE tokens, here in the dark appearance. */
+  body { overflow: hidden; background: #2b1d6b; }
+  .mk-desk.mac { display: flex; flex-direction: column; align-items: stretch; padding: 0; }
+  .stage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
+
+  /* macOS menu bar (a hint) */
+  .mbar { height: 26px; flex: none; display: flex; align-items: center; gap: 19px; padding: 0 16px 0 18px; font: 400 13px/1 -apple-system, "SF Pro Text", "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff; background: rgba(28, 18, 56, .34); text-shadow: 0 0 1px rgba(0, 0, 0, .25); }
+  .mbar .glyph { width: 13px; height: 13px; border-radius: 4px; background: #fff; }
+  .mbar b { font-weight: 700; }
+  .mbar .right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .mbar svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  .mk-window.dw {
+    color-scheme: dark;
+    --mat-bg: #151514; --mat-surface: #1E1E1C; --mat-surface-2: #252523; --mat-surface-3: #2C2C29; --dw-nav: #111110;
+    --mat-border: rgba(255, 255, 255, .09); --mat-border-strong: rgba(255, 255, 255, .18);
+    --mat-text: #ECEBE6; --mat-text-muted: #A3A199; --mat-text-faint: #7C7A73;
+    --mat-accent-text: #4fd3cb;
+    --mat-accent-soft: color-mix(in srgb, #17b0a7 13%, transparent);
+    --mat-accent-soft-strong: color-mix(in srgb, #17b0a7 24%, transparent);
+    --mat-success: #34c27f; --mat-success-bg: rgba(52, 194, 127, .15); --mat-success-text: #5fd39a;
+    --mat-warning-bg: rgba(242, 182, 90, .15); --mat-warning-text: #f2b65a;
+    --mat-danger-bg: rgba(255, 138, 156, .14); --mat-danger-text: #ff8a9c;
+    --mat-info-bg: rgba(143, 178, 255, .15); --mat-info-text: #8fb2ff;
+    --mat-font: -apple-system, "SF Pro Text", "Helvetica Neue", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+    width: 1320px; height: 800px; background: var(--mat-surface); color: var(--mat-text);
+    font: 400 14px/1.4 var(--mat-font);
+    border-radius: 12px;
+    box-shadow: 0 36px 80px -10px rgba(10, 4, 40, .7), 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .1);
+  }
+  .mk-window.dw { font-variant-numeric: normal; }
+  .dw .num, .dw .sum b, .dw .kv b { font-variant-numeric: tabular-nums; }
+  .dw .i { width: 18px; height: 18px; stroke-width: 1.6; }
+
+  /* Title bar: 68 px; traffic lights centred, 20 px from the left; the brand starts after 92 px; no caption buttons. */
+  .dw-title { height: 68px; flex: none; position: relative; display: flex; align-items: center; background: var(--mat-surface); border-bottom: 1px solid var(--mat-border); }
+  .dw-lights { position: absolute; left: 20px; top: 50%; margin-top: -6px; display: flex; gap: 8px; }
+  .dw-lights i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .3); }
+  .dw-lights i:nth-child(1) { background: #ff5f57; } .dw-lights i:nth-child(2) { background: #febc2e; } .dw-lights i:nth-child(3) { background: #28c840; }
+  .dw-brand { display: flex; align-items: center; gap: 11px; padding-left: 92px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .dw-brand em { font-style: normal; color: var(--mat-accent-text); }
+  .dw-logo { width: 32px; height: 32px; border-radius: 8px; background: var(--mat-accent); display: grid; grid-template: 7px 7px / 7px 7px; gap: 3px; place-content: center; }
+  .dw-logo span { border-radius: 2px; background: var(--mat-on-accent); }
+  .dw-logo span:last-child { background: transparent; box-shadow: inset 0 0 0 1.6px var(--mat-on-accent); }
+  .dw-lib { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 9px; border-radius: 6px; font-weight: 600; white-space: nowrap; }
+  .dw-lib .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mat-success); }
+  .dw-lib .i { width: 16px; height: 16px; color: var(--mat-text-muted); }
+
+  .dw-body { flex: 1 1 auto; min-height: 0; display: flex; }
+
+  /* Sidebar */
+  .dw-nav { width: 248px; flex: none; display: flex; flex-direction: column; padding: 12px 12px 8px; background: var(--dw-nav); border-right: 1px solid var(--mat-border); }
+  .dw-nav a { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-radius: 6px; color: var(--mat-text); flex: none; }
+  .dw-nav a .i { color: var(--mat-text-muted); }
+  .dw-nav a.on { background: var(--mat-accent-soft-strong); font-weight: 600; }
+  .dw-nav a.on .i { color: var(--mat-accent-text); }
+  .dw-nav h6 { margin: 11px 12px 3px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--mat-text-muted); }
+  .dw-nav .cnt { margin-left: auto; min-width: 22px; text-align: center; font-size: 11.5px; font-weight: 600; line-height: 18px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .09); color: var(--mat-text-muted); }
+  .dw-nav .cnt.hot { background: var(--mat-danger-bg); color: var(--mat-danger-text); }
+  .dw-nav .line { height: 1px; margin: 6px 12px; background: var(--mat-border); flex: none; }
+  .dw-nav .bottom { margin-top: auto; display: flex; flex-direction: column; }
+  .dw-state { display: flex; align-items: center; gap: 9px; height: 25px; padding: 0 0 0 12px; font-size: 12px; color: var(--mat-text-muted); white-space: nowrap; }
+  .dw-state .i { width: 16px; height: 16px; }
+  .dw-state.two { height: 36px; line-height: 15px; }
+  .dw-state .ic { position: relative; display: grid; }
+  .dw-state .ic b { position: absolute; right: -2px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--mat-success); box-shadow: 0 0 0 1.5px var(--dw-nav); }
+  .dw-ver { display: flex; align-items: center; height: 28px; padding: 0 8px 0 12px; font-size: 12px; color: var(--mat-text-muted); }
+  .dw-ver .i { margin-left: auto; }
+
+  /* Page: the document form */
+  .dw-page { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 24px 24px 20px 32px; }
+  .dw-page h1 { font-size: 26px; font-weight: 600; line-height: 34px; letter-spacing: -.012em; }
+  .dw-sub { margin-top: 3px; font-size: 13px; color: var(--mat-text-muted); }
+  .dw-tabs { display: flex; gap: 24px; margin-top: 14px; border-bottom: 1px solid var(--mat-border); flex: none; }
+  .dw-tabs span { position: relative; padding: 7px 2px 10px; color: var(--mat-text-muted); }
+  .dw-tabs span.on { color: var(--mat-accent-text); font-weight: 600; }
+  .dw-tabs span.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--mat-accent); }
+  .dw-cols { flex: 1 1 auto; min-height: 0; margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 20px; align-items: start; }
+
+  .dw-tools { display: flex; align-items: center; gap: 10px; }
+  .dw-combo { height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 0 12px; border: 1px solid var(--mat-border-strong); border-radius: 6px; background: var(--mat-surface); white-space: nowrap; flex: none; }
+  .dw-combo .i { width: 16px; height: 16px; color: var(--mat-text-muted); }
+  .dw-combo .k { color: var(--mat-text-muted); margin-right: -4px; }
+  .dw-seg { height: 34px; display: inline-flex; padding: 3px; gap: 2px; border-radius: 6px; background: var(--mat-bg); border: 1px solid var(--mat-border); }
+  .dw-seg span { padding: 0 13px; display: inline-flex; align-items: center; border-radius: 4px; font-size: 13px; color: var(--mat-text-muted); }
+  .dw-seg span.on { background: var(--mat-surface-3); color: var(--mat-text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--mat-border); }
+  .dw-quiet { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mat-text-muted); white-space: nowrap; }
+  .dw-quiet .i { width: 16px; height: 16px; }
+
+  /* LineEditor: the positions grid (drawn for mat-lines; in the client a control of MatDesktop) */
+  .le { margin-top: 12px; border: 1px solid var(--mat-border); border-radius: 8px; overflow: hidden; background: var(--mat-surface); }
+  .le-h, .le-r { display: grid; grid-template-columns: 36px minmax(0, 1fr) 60px 62px 96px 60px 56px 100px; }
+  .le-h { height: 36px; background: var(--mat-surface-2); border-bottom: 1px solid var(--mat-border); font-size: 13px; font-weight: 600; color: var(--mat-text-muted); }
+  .le-h > span, .le-r > div { display: flex; align-items: center; padding: 0 12px; min-width: 0; white-space: nowrap; }
+  .le-h > span + span, .le-r > div + div { border-left: 1px solid var(--mat-border); }
+  .le-h .num, .le-r .num { justify-content: flex-end; }
+  .le-r { height: 54px; border-bottom: 1px solid var(--mat-border); }
+  .le-r .pos { justify-content: center; padding: 0; color: var(--mat-text-muted); font-size: 13px; }
+  .le-r .art { flex-direction: column; align-items: flex-start; justify-content: center; line-height: 18px; }
+  .le-r .art small { font-size: 12px; line-height: 15px; color: var(--mat-text-muted); }
+  .le-r .tot { font-weight: 700; }
+  .le-r .none { color: var(--mat-text-faint); }
+  .le-r.cur { background: var(--mat-accent-soft); }
+  .le-r .edit { position: relative; background: var(--mat-bg); box-shadow: inset 0 0 0 2px var(--mat-accent); border-radius: 3px; }
+  .le-r .edit mark { background: color-mix(in srgb, #17b0a7 48%, transparent); color: #fff; padding: 1px 3px; border-radius: 2px; }
+  .le-add { height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 11px; color: var(--mat-text-faint); }
+  .le-add .i { width: 16px; height: 16px; color: var(--mat-text-muted); }
+  .le-add .dw-quiet { margin-left: auto; }
+
+  .le-foot { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 308px; gap: 20px; align-items: start; }
+  .dw-field label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+  .dw-area { min-height: 68px; padding: 8px 12px; border: 1px solid var(--mat-border-strong); border-radius: 6px; line-height: 20px; }
+  .dw-hint { margin-top: 8px; font-size: 12.5px; color: var(--mat-text-muted); }
+  .sum { border: 1px solid var(--mat-border); border-radius: 8px; padding: 8px 16px 10px; background: var(--mat-surface-2); }
+  .sum > div { display: flex; justify-content: space-between; align-items: baseline; height: 30px; line-height: 30px; color: var(--mat-text-muted); }
+  .sum > div b { font-weight: 400; color: var(--mat-text); }
+  .sum > div.total { margin-top: 6px; padding-top: 4px; height: 42px; line-height: 38px; border-top: 1px solid var(--mat-border-strong); color: var(--mat-text); font-weight: 600; }
+  .sum > div.total b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+
+  /* Info column */
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .dw-card { border: 1px solid var(--mat-border); border-radius: 8px; background: var(--mat-surface-2); padding: 12px 14px 12px; }
+  .dw-card h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--mat-text-muted); margin-bottom: 8px; }
+  .dw-card h3 .i { width: 16px; height: 16px; }
+  .dw-card p.lead { line-height: 20px; }
+  .dw-card p.lead b { font-weight: 600; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 28px; font-size: 13px; white-space: nowrap; border-top: 1px solid var(--mat-border); }
+  .kv > span:first-child { color: var(--mat-text-muted); overflow: hidden; text-overflow: ellipsis; }
+  .kv.first { margin-top: 10px; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .who .av { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; background: var(--mat-accent-soft-strong); color: var(--mat-accent-text); }
+  .who b { display: block; font-weight: 600; line-height: 19px; }
+  .who small { font-size: 12px; color: var(--mat-text-muted); }
+  .addr { margin: 9px 0 0; font-size: 13px; line-height: 19px; color: var(--mat-text-muted); }
+  .note { display: flex; align-items: flex-start; gap: 9px; padding: 2px 4px 0 14px; font-size: 12.5px; line-height: 18px; color: var(--mat-text-muted); }
+  .note .i { width: 16px; height: 16px; margin-top: 1px; }
+
+  /* Pills and buttons */
+  .dw-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: var(--mat-surface-3); color: var(--mat-text-muted); }
+  .dw-pill .i { width: 14px; height: 14px; stroke-width: 1.9; }
+  .dw-pill.warn { background: var(--mat-warning-bg); color: var(--mat-warning-text); }
+  .dw-pill.bad { background: var(--mat-danger-bg); color: var(--mat-danger-text); }
+  .dw-pill.info { background: var(--mat-info-bg); color: var(--mat-info-text); }
+  .dw-pill.mini { height: 20px; padding: 0 8px; font-size: 11.5px; }
+  .dw-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex: none; }
+  .dw-btn { height: 36px; display: inline-flex; align-items: center; gap: 9px; padding: 0 15px 0 13px; border: 1px solid var(--mat-border-strong); border-radius: 6px; background: var(--mat-surface); font-weight: 600; white-space: nowrap; }
+  .dw-btn .i { width: 16px; height: 16px; }
+  .dw-btn.primary { background: #17b0a7; color: #0b1020; border-color: transparent; }
+  .dw-btn.danger { margin-left: auto; color: var(--mat-danger-text); border-color: rgba(255, 138, 156, .42); }
+</style>
+</head>
+<body>
+
+<!-- Icons this page needs beyond the shared sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="p-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+  <symbol id="p-save" viewBox="0 0 24 24"><path d="M5 4h11l3.5 3.5V20H5z"/><path d="M8.5 4v5h6V4"/><path d="M8.5 20v-6h7v6"/></symbol>
+  <symbol id="p-back" viewBox="0 0 24 24"><path d="M20 12H5"/><path d="M11 6l-6 6 6 6"/></symbol>
+  <symbol id="p-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+</svg>
+
+<div class="mk-desk mac">
+
+  <!-- macOS menu bar; the app menu reads "Über MatBiz", "Einstellungen …", "MatBiz beenden" -->
+  <div class="mbar">
+    <span class="glyph"></span><b>MatBiz</b><span>Ablage</span><span>Bearbeiten</span><span>Darstellung</span><span>Fenster</span><span>Hilfe</span>
+    <div class="right">
+      <svg viewBox="0 0 24 24"><path d="M2.5 9.5a14 14 0 0119 0"/><path d="M6 13.5a9 9 0 0112 0"/><path d="M9.5 17a4 4 0 015 0"/></svg>
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15.2 15.2L20 20"/></svg>
+      <span>Mo. 14. Dez.&nbsp;&nbsp;09:41</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="mk-window dw">
+
+      <header class="dw-title">
+        <div class="dw-lights"><i></i><i></i><i></i></div>
+        <div class="dw-brand"><div class="dw-logo"><span></span><span></span><span></span><span></span></div><div>Mat<em>Biz</em></div></div>
+        <div class="dw-lib"><span class="dot"></span>Klangwerk HiFi GmbH<svg class="i"><use href="#i-down"/></svg></div>
+      </header>
+
+      <div class="dw-body">
+        <nav class="dw-nav">
+          <a><svg class="i"><use href="#i-home"/></svg>Heute</a>
+          <a><svg class="i"><use href="#i-task"/></svg>Aufgaben<span class="cnt">4</span></a>
+
+          <h6>Verkauf</h6>
+          <a><svg class="i"><use href="#i-users"/></svg>Kunden</a>
+          <a><svg class="i"><use href="#i-quote"/></svg>Angebote<span class="cnt">7</span></a>
+          <a class="on"><svg class="i"><use href="#i-order"/></svg>Aufträge</a>
+          <a><svg class="i"><use href="#i-invoice"/></svg>Rechnungen<span class="cnt hot">3</span></a>
+
+          <h6>Ware</h6>
+          <a><svg class="i"><use href="#i-tag"/></svg>Artikel</a>
+          <a><svg class="i"><use href="#i-warehouse"/></svg>Lager</a>
+          <a><svg class="i"><use href="#i-cart"/></svg>Einkauf</a>
+          <a><svg class="i"><use href="#i-shop"/></svg>Vertriebskanäle</a>
+
+          <h6>Finanzen</h6>
+          <a><svg class="i"><use href="#i-bank"/></svg>Zahlungen</a>
+          <a><svg class="i"><use href="#i-tax"/></svg>Steuer</a>
+          <a><svg class="i"><use href="#i-chart"/></svg>Auswertungen</a>
+
+          <div class="bottom">
+            <div class="line"></div>
+            <a><svg class="i"><use href="#i-plug"/></svg>Verbindungen</a>
+            <a><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a>
+            <div class="line"></div>
+            <div class="dw-state two"><span class="ic"><svg class="i"><use href="#i-server"/></svg><b></b></span><span>Verbunden mit<br>erp.klangwerk.example</span></div>
+            <div class="dw-state"><span class="ic"><svg class="i"><use href="#i-sync"/></svg></span>Abgeglichen vor 12 Sekunden</div>
+            <div class="dw-ver">Version 0.1.0 · nightly<svg class="i"><use href="#p-panel"/></svg></div>
+          </div>
+        </nav>
+
+        <main class="dw-page">
+          <div class="row gap-3"><h1>Auftrag AU-2026-0297</h1><span class="dw-pill info"><svg class="i"><use href="#i-clock"/></svg>Offen</span></div>
+          <p class="dw-sub">an Thomas Brandt · vom 14.12.2026 · Lieferung bis 18.12.2026</p>
+
+          <div class="dw-tabs"><span class="on">Positionen</span><span>Kopf</span><span>Lieferung</span><span>Verlauf</span></div>
+
+          <div class="dw-cols">
+            <div>
+              <div class="dw-tools">
+                <div class="dw-seg"><span>Netto</span><span class="on">Brutto</span></div>
+                <div class="dw-combo" style="width:212px"><span><span class="k">Preisliste:</span>&nbsp; Endkunden</span><svg class="i"><use href="#i-down"/></svg></div>
+                <span class="grow"></span>
+                <span class="dw-quiet"><svg class="i"><use href="#i-scan"/></svg>Scanner bereit</span>
+              </div>
+
+              <div class="le">
+                <div class="le-h"><span style="justify-content:center;padding:0">Pos</span><span>Artikel</span><span class="num">Menge</span><span>Einheit</span><span class="num">Einzelpreis</span><span class="num">Rabatt</span><span class="num">USt</span><span class="num">Gesamt</span></div>
+
+                <div class="le-r"><div class="pos">1</div><div class="art">Plattenspieler PS-200<small>A-00044</small></div><div class="num">1</div><div>Stk</div><div class="num">669,00 €</div><div class="num none">–</div><div class="num">19 %</div><div class="num tot">669,00 €</div></div>
+                <div class="le-r"><div class="pos">2</div><div class="art">Phono-Vorverstärker PV-20<small>A-00087</small></div><div class="num">1</div><div>Stk</div><div class="num">499,00 €</div><div class="num">10 %</div><div class="num">19 %</div><div class="num tot">449,10 €</div></div>
+                <div class="le-r"><div class="pos">3</div><div class="art">Lautsprecherkabel 2×2,5 mm² (50 m)<small>A-00214</small></div><div class="num">1</div><div>Rolle</div><div class="num">99,00 €</div><div class="num none">–</div><div class="num">19 %</div><div class="num tot">99,00 €</div></div>
+                <div class="le-r cur"><div class="pos">4</div><div class="art">Plattenspieler-Riemen Typ B<small>A-00301</small></div><div class="num edit"><mark>2</mark></div><div>Stk</div><div class="num">15,95 €</div><div class="num none">–</div><div class="num">19 %</div><div class="num tot">31,90 €</div></div>
+
+                <div class="le-add"><svg class="i"><use href="#i-plus"/></svg>Artikel suchen oder scannen …<span class="dw-quiet">4 Positionen · Preise brutto</span></div>
+              </div>
+
+              <div class="le-foot">
+                <div class="dw-field">
+                  <label>Bemerkung auf dem Beleg</label>
+                  <div class="dw-area">Lieferung nach telefonischer Absprache. Herr Brandt ist werktags ab 16 Uhr erreichbar.</div>
+                  <p class="dw-hint">Tab springt zur nächsten Zelle, Eingabe legt eine neue Position an.</p>
+                </div>
+                <div class="sum">
+                  <div><span>Summe netto</span><b>1.049,58 €</b></div>
+                  <div><span>19 % USt</span><b>199,42 €</b></div>
+                  <div class="total"><span>Gesamt brutto</span><b>1.249,00 €</b></div>
+                </div>
+              </div>
+            </div>
+
+            <aside class="side">
+              <section class="dw-card">
+                <h3><svg class="i"><use href="#i-warehouse"/></svg>Lager</h3>
+                <p class="lead"><b>PV-20:</b> 2 verfügbar, 1 reserviert für diesen Auftrag</p>
+                <div class="kv first"><span>Plattenspieler PS-200</span><b>3</b></div>
+                <div class="kv"><span>Lautsprecherkabel (50 m)</span><span class="row" style="gap:8px"><span class="dw-pill warn mini">knapp</span><b>2</b></span></div>
+                <div class="kv" style="margin-bottom:-6px"><span>Riemen Typ B</span><b>10</b></div>
+              </section>
+
+              <section class="dw-card">
+                <h3><svg class="i"><use href="#i-users"/></svg>Kunde</h3>
+                <div class="who"><div class="av">TB</div><div><b>Thomas Brandt</b><small>K-10231 · Privatkunde</small></div></div>
+                <p class="addr">Eichenallee 14, 22085 Hamburg<br>thomas.brandt@mail.example</p>
+                <div class="kv first"><span>Offene Posten</span><span class="row" style="gap:8px"><span class="dw-pill bad mini">1 überfällig</span><b>1.238,90 €</b></span></div>
+                <div class="kv" style="margin-bottom:-6px"><span>Letzte Rechnung</span><b>RE-2026-0422</b></div>
+              </section>
+
+              <div class="note"><svg class="i"><use href="#i-wifiOff"/></svg><span>Offline lesbar –<br>Schreiben braucht den Server</span></div>
+            </aside>
+          </div>
+
+          <div class="dw-actions">
+            <span class="dw-btn"><svg class="i"><use href="#p-save"/></svg>Speichern</span>
+            <span class="dw-btn primary"><svg class="i"><use href="#i-check"/></svg>Bestätigen</span>
+            <span class="dw-btn"><svg class="i"><use href="#i-truck"/></svg>Lieferschein</span>
+            <span class="dw-btn"><svg class="i"><use href="#i-invoice"/></svg>Rechnung</span>
+            <span class="dw-btn"><svg class="i"><use href="#p-back"/></svg>Zurück</span>
+            <span class="dw-btn danger"><svg class="i"><use href="#p-xc"/></svg>Stornieren</span>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

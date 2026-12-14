@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="de" data-app="matbiz">
+<head>
+<meta charset="utf-8">
+<title>MatBiz · Desktop-Client unter Windows: Rechnungen (Mockup)</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="mockup.css">
+<script src="icons.js"></script>
+<style>
+  /* The native client (Avalonia + MatDesktop) draws with the BASE tokens, not with the web look "airy". */
+  body { display: flex; flex-direction: column; overflow: hidden; background: #1d3b8f; }
+  .mk-desk { flex: 1 1 auto; height: auto; min-height: 0; padding: 0; }
+
+  .mk-window.dw {
+    --mat-bg: #F5F4F1; --mat-surface: #ffffff; --mat-surface-2: #F7F6F3; --mat-surface-3: #EEEDE9; --dw-nav: #EEEDE9;
+    --mat-border: rgba(31, 30, 27, .11); --mat-border-strong: rgba(31, 30, 27, .22);
+    --mat-text: #1F1E1B; --mat-text-muted: #5D5B55; --mat-text-faint: #85827A;
+    --mat-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    width: 1320px; height: 800px; background: var(--mat-surface); color: var(--mat-text);
+    font: 400 14px/1.4 var(--mat-font);
+    box-shadow: 0 32px 70px -12px rgba(8, 20, 60, .6), 0 0 0 1px rgba(0, 0, 0, .28);
+  }
+  .dw .i { width: 18px; height: 18px; stroke-width: 1.6; }
+  .dw .i.s { width: 16px; height: 16px; }
+
+  /* Title bar: 68 px, surface, 1 px line; brand as wide as the sidebar; library chooser in the centre. */
+  .dw-title { height: 68px; flex: none; position: relative; display: flex; align-items: center; background: var(--mat-surface); border-bottom: 1px solid var(--mat-border); }
+  .dw-brand { width: 248px; display: flex; align-items: center; gap: 11px; padding-left: 24px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .dw-brand em { font-style: normal; color: var(--mat-accent-text); }
+  .dw-logo { width: 32px; height: 32px; border-radius: 8px; background: var(--mat-accent); display: grid; grid-template: 7px 7px / 7px 7px; gap: 3px; place-content: center; }
+  .dw-logo span { border-radius: 2px; background: var(--mat-on-accent); }
+  .dw-logo span:last-child { background: transparent; box-shadow: inset 0 0 0 1.6px var(--mat-on-accent); }
+  .dw-lib { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 9px; border-radius: 6px; font-weight: 600; white-space: nowrap; }
+  .dw-lib .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mat-success); }
+  .dw-lib .i { width: 16px; height: 16px; color: var(--mat-text-muted); }
+  .dw-caption { position: absolute; top: 0; right: 0; display: flex; }
+  .dw-caption span { width: 46px; height: 32px; display: grid; place-items: center; }
+  .dw-caption svg { width: 10px; height: 10px; stroke: var(--mat-text); fill: none; stroke-width: 1; shape-rendering: crispEdges; }
+  .dw-caption span:last-child svg { shape-rendering: auto; }
+
+  .dw-body { flex: 1 1 auto; min-height: 0; display: flex; }
+
+  /* Sidebar: 248 px on the nav surface; the modules come from the server (GET me). */
+  .dw-nav { width: 248px; flex: none; display: flex; flex-direction: column; padding: 12px 12px 8px; background: var(--dw-nav); border-right: 1px solid var(--mat-border); }
+  .dw-nav a { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-radius: 6px; color: var(--mat-text); flex: none; }
+  .dw-nav a .i { color: var(--mat-text-muted); }
+  .dw-nav a.on { background: var(--mat-accent-soft-strong); font-weight: 600; }
+  .dw-nav a.on .i { color: var(--mat-accent-text); }
+  .dw-nav h6 { margin: 11px 12px 3px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--mat-text-muted); }
+  .dw-nav .cnt { margin-left: auto; min-width: 22px; text-align: center; font-size: 11.5px; font-weight: 600; line-height: 18px; padding: 0 6px; border-radius: 999px; background: rgba(31, 30, 27, .08); color: var(--mat-text-muted); }
+  .dw-nav .cnt.hot { background: var(--mat-danger-bg); color: var(--mat-danger-text); }
+  .dw-nav .line { height: 1px; margin: 6px 12px; background: var(--mat-border); flex: none; }
+  .dw-nav .bottom { margin-top: auto; display: flex; flex-direction: column; }
+  .dw-state { display: flex; align-items: center; gap: 9px; height: 25px; padding: 0 0 0 12px; font-size: 12px; color: var(--mat-text-muted); white-space: nowrap; }
+  .dw-state .i { width: 16px; height: 16px; }
+  .dw-state.two { height: 36px; line-height: 15px; }
+  .dw-state .ic { position: relative; display: grid; }
+  .dw-state .ic b { position: absolute; right: -2px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--mat-success); box-shadow: 0 0 0 1.5px var(--dw-nav); }
+  .dw-ver { display: flex; align-items: center; height: 28px; padding: 0 8px 0 12px; font-size: 12px; color: var(--mat-text-muted); }
+  .dw-ver .i { margin-left: auto; }
+
+  /* Page */
+  .dw-page { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 24px 24px 20px 32px; }
+  .dw-page h1 { font-size: 26px; font-weight: 600; line-height: 34px; letter-spacing: -.012em; }
+  .dw-sub { margin-top: 3px; font-size: 13px; color: var(--mat-text-muted); }
+  .dw-tools { display: flex; gap: 10px; margin-top: 16px; }
+  .dw-in, .dw-combo { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; border: 1px solid var(--mat-border-strong); border-radius: 6px; background: var(--mat-surface); white-space: nowrap; }
+  .dw-in { flex: 1 1 auto; min-width: 0; color: var(--mat-text-faint); }
+  .dw-in .i, .dw-combo .i { width: 16px; height: 16px; color: var(--mat-text-muted); }
+  .dw-combo { justify-content: space-between; flex: none; }
+
+  /* Table in a bordered card (DataTable of MatDesktop) */
+  .dw-card { flex: 1 1 auto; min-height: 0; margin-top: 16px; display: flex; flex-direction: column; border: 1px solid var(--mat-border); border-radius: 8px; overflow: hidden; background: var(--mat-surface); padding-bottom: 5px; }
+  .dw-th, .dw-tr { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) 78px 92px 118px; column-gap: 14px; align-items: center; }
+  .dw-th { height: 38px; flex: none; padding: 0 16px; margin-bottom: 5px; background: var(--mat-surface-2); border-bottom: 1px solid var(--mat-border); font-size: 13px; font-weight: 600; color: var(--mat-text-muted); }
+  .dw-tr { flex: 1 1 0; min-height: 40px; margin: 0 6px; padding: 0 10px; border-radius: 6px; }
+  .dw-tr.sel { background: var(--mat-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mat-accent) 62%, transparent); }
+  .dw-tr small { display: block; font-size: 12px; line-height: 16px; color: var(--mat-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dw-tr .no { line-height: 19px; }
+  .dw-tr .cust { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dw-tr .amt { font-weight: 700; }
+  .dw-th .num, .dw-tr .num { text-align: right; }
+
+  /* State pills with an icon */
+  .dw-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: var(--mat-surface-3); color: var(--mat-text-muted); }
+  .dw-pill .i { width: 14px; height: 14px; stroke-width: 1.9; }
+  .dw-pill.ok { background: var(--mat-success-bg); color: var(--mat-success-text); }
+  .dw-pill.warn { background: var(--mat-warning-bg); color: var(--mat-warning-text); }
+  .dw-pill.bad { background: var(--mat-danger-bg); color: var(--mat-danger-text); }
+  .dw-pill.info { background: var(--mat-info-bg); color: var(--mat-info-text); }
+
+  /* Footer action bar */
+  .dw-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex: none; }
+  .dw-btn { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 13px 0 11px; border: 1px solid var(--mat-border-strong); border-radius: 6px; background: var(--mat-surface); font-weight: 600; white-space: nowrap; }
+  .dw-btn .i { width: 16px; height: 16px; }
+  .dw-btn.primary { background: #17b0a7; color: #0b1020; border-color: transparent; }
+  .dw-btn.sm { height: 30px; padding: 0 11px 0 10px; font-size: 13px; gap: 7px; }
+  .dw-btn.icon { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .dw-btn.icon.off { color: var(--mat-text-faint); border-color: var(--mat-border); }
+  .dw-pager { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mat-text-muted); white-space: nowrap; }
+  .dw-pager .t { margin-right: 6px; }
+
+  /* Detail pane (drawn for mat-split: list left, preview right; editing stays on its own page) */
+  .dw-insp { width: 340px; flex: none; display: flex; flex-direction: column; padding: 24px 20px 18px; border-left: 1px solid var(--mat-border); background: #FBFAF8; }
+  .dw-insp .kind { font-size: 12px; color: var(--mat-text-muted); line-height: 16px; }
+  .dw-insp h2 { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -.01em; }
+  .dw-insp h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: var(--mat-text-muted); }
+  .dw-well { margin-top: 14px; display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-radius: 8px; background: var(--mat-surface-3); }
+  .dw-thumb { width: 92px; height: 130px; flex: none; background: #fff; border-radius: 2px; box-shadow: 0 1px 2px rgba(31, 30, 27, .18), 0 8px 18px -8px rgba(31, 30, 27, .35); }
+  .dw-thumb svg { display: block; width: 100%; height: 100%; }
+  .dw-well .meta { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--mat-text-muted); min-width: 0; }
+  .dw-well .meta b { font-size: 13px; font-weight: 600; color: var(--mat-text); }
+  .dw-well .meta .dw-btn { margin-top: 10px; align-self: flex-start; }
+  .dw-facts { margin-top: 10px; display: grid; grid-template-columns: 86px 1fr; }
+  .dw-facts > * { min-height: 34px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--mat-border); white-space: nowrap; }
+  .dw-facts > :nth-last-child(-n+2) { border-bottom: 0; }
+  .dw-facts dt { font-size: 13px; color: var(--mat-text-muted); }
+  .dw-facts dd { margin: 0; justify-content: flex-end; }
+  .dw-facts small { font-size: 12px; color: var(--mat-text-muted); }
+  .dw-chain { display: flex; flex-direction: column; }
+  .dw-chain > div { position: relative; display: grid; grid-template-columns: 18px 82px 1fr auto; align-items: center; height: 30px; font-size: 13px; white-space: nowrap; }
+  .dw-chain > div::before { content: ""; width: 9px; height: 9px; margin-left: 2px; border-radius: 50%; background: var(--mat-accent); z-index: 1; }
+  .dw-chain > div:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: 20px; height: 20px; width: 1px; background: var(--mat-border-strong); }
+  .dw-chain > div.next::before { background: #FBFAF8; box-shadow: inset 0 0 0 1.5px var(--mat-border-strong); }
+  .dw-chain > div.cur { font-weight: 600; }
+  .dw-chain > div.cur::before { box-shadow: 0 0 0 3px var(--mat-accent-soft-strong); }
+  .dw-chain span.k { color: var(--mat-text-muted); font-weight: 400; }
+  .dw-lock { margin-top: auto; display: flex; gap: 9px; align-items: flex-start; padding-top: 12px; border-top: 1px solid var(--mat-border); font-size: 12.5px; line-height: 18px; color: var(--mat-text-muted); }
+  .dw-lock .i { width: 16px; height: 16px; margin-top: 1px; }
+  .dw-chain span.d { color: var(--mat-text-muted); font-weight: 400; }
+
+  /* Windows 11 taskbar (a hint) */
+  .wtask { height: 46px; flex: none; position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; background: rgba(232, 239, 252, .86); border-top: 1px solid rgba(255, 255, 255, .55); font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  .wtask > i { position: relative; width: 40px; height: 40px; border-radius: 6px; display: grid; place-items: center; }
+  .wtask > i svg { width: 24px; height: 24px; display: block; }
+  .wtask > i.run::after, .wtask > i.on::after { content: ""; position: absolute; bottom: 1px; left: 50%; width: 6px; height: 3px; margin-left: -3px; border-radius: 2px; background: #8a8f9c; }
+  .wtask > i.on { background: rgba(255, 255, 255, .78); box-shadow: 0 0 0 1px rgba(0, 0, 0, .05); }
+  .wtask > i.on::after { width: 16px; margin-left: -8px; background: #0a8f88; }
+  .wtask .logo { width: 24px; height: 24px; border-radius: 6px; background: #17b0a7; display: grid; grid-template: 5px 5px / 5px 5px; gap: 2.5px; place-content: center; }
+  .wtask .logo span { border-radius: 1.5px; background: #0b1020; }
+  .wtask .logo span:last-child { background: transparent; box-shadow: inset 0 0 0 1.3px #0b1020; }
+  .wtask .tray { position: absolute; right: 14px; top: 0; height: 100%; display: flex; align-items: center; gap: 14px; color: #1b1f2a; font-size: 12px; line-height: 15px; }
+  .wtask .tray svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .wtask .tray .clock { text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- Icons this page needs beyond the shared sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="p-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+  <symbol id="p-okc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/></symbol>
+  <symbol id="p-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="p-open" viewBox="0 0 24 24"><path d="M3 18.5V6h6l2 2.5h8V11"/><path d="M3 18.5L6 11h15.5l-3 7.5z"/></symbol>
+  <symbol id="p-send" viewBox="0 0 24 24"><path d="M21 3.5L10.5 14"/><path d="M21 3.5l-6.5 17-4-6.5-6.5-4z"/></symbol>
+  <symbol id="p-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 8h6.8M12 12h8.2M12 16h6.8"/></symbol>
+</svg>
+
+<div class="mk-desk win">
+  <div class="mk-window win dw">
+
+    <header class="dw-title">
+      <div class="dw-brand"><div class="dw-logo"><span></span><span></span><span></span><span></span></div><div>Mat<em>Biz</em></div></div>
+      <div class="dw-lib"><span class="dot"></span>Klangwerk HiFi GmbH<svg class="i"><use href="#i-down"/></svg></div>
+      <div class="dw-caption">
+        <span><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></span>
+        <span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span>
+        <span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span>
+      </div>
+    </header>
+
+    <div class="dw-body">
+      <nav class="dw-nav">
+        <a><svg class="i"><use href="#i-home"/></svg>Heute</a>
+        <a><svg class="i"><use href="#i-task"/></svg>Aufgaben<span class="cnt">4</span></a>
+
+        <h6>Verkauf</h6>
+        <a><svg class="i"><use href="#i-users"/></svg>Kunden</a>
+        <a><svg class="i"><use href="#i-quote"/></svg>Angebote<span class="cnt">7</span></a>
+        <a><svg class="i"><use href="#i-order"/></svg>Aufträge</a>
+        <a class="on"><svg class="i"><use href="#i-invoice"/></svg>Rechnungen<span class="cnt hot">3</span></a>
+
+        <h6>Ware</h6>
+        <a><svg class="i"><use href="#i-tag"/></svg>Artikel</a>
+        <a><svg class="i"><use href="#i-warehouse"/></svg>Lager</a>
+        <a><svg class="i"><use href="#i-cart"/></svg>Einkauf</a>
+        <a><svg class="i"><use href="#i-shop"/></svg>Vertriebskanäle</a>
+
+        <h6>Finanzen</h6>
+        <a><svg class="i"><use href="#i-bank"/></svg>Zahlungen</a>
+        <a><svg class="i"><use href="#i-tax"/></svg>Steuer</a>
+        <a><svg class="i"><use href="#i-chart"/></svg>Auswertungen</a>
+
+        <div class="bottom">
+          <div class="line"></div>
+          <a><svg class="i"><use href="#i-plug"/></svg>Verbindungen</a>
+          <a><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a>
+          <div class="line"></div>
+          <div class="dw-state two"><span class="ic"><svg class="i"><use href="#i-server"/></svg><b></b></span><span>Verbunden mit<br>erp.klangwerk.example</span></div>
+          <div class="dw-state"><span class="ic"><svg class="i"><use href="#i-sync"/></svg></span>Abgeglichen vor 12 Sekunden</div>
+          <div class="dw-ver">Version 0.1.0 · nightly<svg class="i"><use href="#p-panel"/></svg></div>
+        </div>
+      </nav>
+
+      <main class="dw-page">
+        <h1>Rechnungen</h1>
+        <p class="dw-sub">41 Rechnungen in den letzten 30 Tagen. Offen sind 13 über 17.384,50 €, 3 davon überfällig.</p>
+
+        <div class="dw-tools">
+          <div class="dw-in"><svg class="i"><use href="#i-search"/></svg>Rechnungen suchen</div>
+          <div class="dw-combo" style="width:140px">Alle Zustände<svg class="i"><use href="#i-down"/></svg></div>
+          <div class="dw-combo" style="width:148px">Letzte 30 Tage<svg class="i"><use href="#i-down"/></svg></div>
+          <div class="dw-combo" style="width:152px">Neueste zuerst<svg class="i"><use href="#i-down"/></svg></div>
+        </div>
+
+        <div class="dw-card">
+          <div class="dw-th"><span>Nummer</span><span>Kunde</span><span>Datum</span><span class="num">Brutto</span><span>Status</span></div>
+
+          <div class="dw-tr sel"><div class="no">RE-2026-0431<small>Beschallung Frühstücksraum</small></div><div class="cust">Hotel Hafenblick KG</div><div>14.12.2026</div><div class="num amt">3.867,50 €</div><div><span class="dw-pill info"><svg class="i"><use href="#i-mail"/></svg>Versendet</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0430<small>Studiomonitore, Stative</small></div><div class="cust">Studio Nordlicht</div><div>11.12.2026</div><div class="num amt">892,50 €</div><div><span class="dw-pill ok"><svg class="i"><use href="#p-okc"/></svg>Bezahlt</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0429<small>Kopfhörer KH-7, Etui</small></div><div class="cust">Jana Okafor</div><div>10.12.2026</div><div class="num amt">249,90 €</div><div><span class="dw-pill"><svg class="i"><use href="#i-lock"/></svg>Ausgestellt</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0428<small>Mikrofonkabel, Stecker</small></div><div class="cust">Tonstudio Welle 7</div><div>09.12.2026</div><div class="num amt">794,60 €</div><div><span class="dw-pill info"><svg class="i"><use href="#i-mail"/></svg>Versendet</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0427<small>Vollverstärker VA-60</small></div><div class="cust">Studio Nordlicht</div><div>08.12.2026</div><div class="num amt">1.785,00 €</div><div><span class="dw-pill info"><svg class="i"><use href="#i-mail"/></svg>Versendet</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0426<small>Deckenlautsprecher</small></div><div class="cust">Praxis Dr. Albers</div><div>08.12.2026</div><div class="num amt">476,00 €</div><div><span class="dw-pill info"><svg class="i"><use href="#i-mail"/></svg>Versendet</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0425<small>Wartung Musikanlage</small></div><div class="cust">Café Elbblick</div><div>07.12.2026</div><div class="num amt">1.071,00 €</div><div><span class="dw-pill ok"><svg class="i"><use href="#p-okc"/></svg>Bezahlt</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0424<small>Aktivlautsprecher, Montage</small></div><div class="cust">Galerie am Fleet</div><div>04.12.2026</div><div class="num amt">1.547,00 €</div><div><span class="dw-pill info"><svg class="i"><use href="#i-mail"/></svg>Versendet</span></div></div>
+          <div class="dw-tr"><div class="no">RE-2026-0423<small>Zimmerradios, 12 Stück</small></div><div class="cust">Hotel Hafenblick KG</div><div>03.12.2026</div><div class="num amt">2.142,00 €</div><div><span class="dw-pill ok"><svg class="i"><use href="#p-okc"/></svg>Bezahlt</span></div></div>
+        </div>
+
+        <div class="dw-actions">
+          <span class="dw-btn primary"><svg class="i"><use href="#i-plus"/></svg>Neue Rechnung</span>
+          <span class="dw-btn"><svg class="i"><use href="#p-open"/></svg>PDF öffnen</span>
+          <span class="dw-btn"><svg class="i"><use href="#i-print"/></svg>Drucken</span>
+          <span class="dw-btn"><svg class="i"><use href="#p-send"/></svg>Senden</span>
+          <div class="dw-pager"><span class="t">1–9 von 41</span><span class="dw-btn icon off"><svg class="i"><use href="#p-left"/></svg></span><span class="dw-btn icon"><svg class="i"><use href="#i-right"/></svg></span></div>
+        </div>
+      </main>
+
+      <!-- Detail of the selected row -->
+      <aside class="dw-insp">
+        <div class="row" style="align-items:flex-start">
+          <div class="grow"><div class="kind">Rechnung</div><h2>RE-2026-0431</h2></div>
+          <span class="dw-btn sm" style="margin-top:6px"><svg class="i"><use href="#i-edit"/></svg>Öffnen</span>
+        </div>
+
+        <div class="dw-well">
+          <div class="dw-thumb">
+            <svg viewBox="0 0 98 139">
+              <rect x="10" y="11" width="9" height="9" rx="2" fill="#17b0a7"/>
+              <rect x="22" y="13" width="26" height="2.2" rx="1" fill="#1f1e1b"/><rect x="22" y="17" width="16" height="1.4" rx=".7" fill="#b9b6ae"/>
+              <g fill="#cfccc5"><rect x="10" y="31" width="30" height="1.6" rx=".8"/><rect x="10" y="35" width="24" height="1.6" rx=".8"/><rect x="10" y="39" width="27" height="1.6" rx=".8"/></g>
+              <g fill="#dedbd5"><rect x="64" y="31" width="24" height="1.6" rx=".8"/><rect x="68" y="35" width="20" height="1.6" rx=".8"/><rect x="66" y="39" width="22" height="1.6" rx=".8"/></g>
+              <rect x="10" y="52" width="38" height="3.2" rx="1" fill="#1f1e1b"/>
+              <rect x="10" y="62" width="78" height=".9" fill="#1f1e1b"/>
+              <g fill="#cfccc5"><rect x="10" y="67" width="40" height="1.6" rx=".8"/><rect x="10" y="74" width="34" height="1.6" rx=".8"/><rect x="10" y="81" width="44" height="1.6" rx=".8"/><rect x="10" y="88" width="30" height="1.6" rx=".8"/></g>
+              <g fill="#aeaba3"><rect x="74" y="67" width="14" height="1.6" rx=".8"/><rect x="76" y="74" width="12" height="1.6" rx=".8"/><rect x="73" y="81" width="15" height="1.6" rx=".8"/><rect x="77" y="88" width="11" height="1.6" rx=".8"/></g>
+              <g fill="#eceae5"><rect x="10" y="70.6" width="78" height=".6"/><rect x="10" y="77.6" width="78" height=".6"/><rect x="10" y="84.6" width="78" height=".6"/><rect x="10" y="91.6" width="78" height=".6"/></g>
+              <g fill="#cfccc5"><rect x="56" y="98" width="12" height="1.6" rx=".8"/><rect x="56" y="103" width="14" height="1.6" rx=".8"/></g>
+              <g fill="#aeaba3"><rect x="75" y="98" width="13" height="1.6" rx=".8"/><rect x="77" y="103" width="11" height="1.6" rx=".8"/></g>
+              <rect x="56" y="107.5" width="32" height=".9" fill="#1f1e1b"/>
+              <rect x="56" y="111" width="12" height="2.2" rx="1" fill="#1f1e1b"/><rect x="72" y="111" width="16" height="2.2" rx="1" fill="#1f1e1b"/>
+              <g fill="#e2dfd9"><rect x="10" y="126" width="20" height="1.2" rx=".6"/><rect x="38" y="126" width="22" height="1.2" rx=".6"/><rect x="68" y="126" width="20" height="1.2" rx=".6"/><rect x="10" y="129.5" width="16" height="1.2" rx=".6"/><rect x="38" y="129.5" width="18" height="1.2" rx=".6"/><rect x="68" y="129.5" width="17" height="1.2" rx=".6"/></g>
+            </svg>
+          </div>
+          <div class="meta">
+            <b>Beschallung Frühstücksraum</b>
+            <span>PDF/A-3 · 1 Seite · 118 KB</span>
+            <span>ZUGFeRD eingebettet</span>
+            <span class="dw-btn sm"><svg class="i"><use href="#i-eye"/></svg>Vorschau</span>
+          </div>
+        </div>
+
+        <dl class="dw-facts">
+          <dt>Kunde</dt><dd class="strong">Hotel Hafenblick KG</dd>
+          <dt>Datum</dt><dd>14.12.2026</dd>
+          <dt>Fällig</dt><dd><small>in 14 Tagen</small>28.12.2026</dd>
+          <dt>Brutto</dt><dd><small>netto 3.250,00 €</small><b style="font-weight:700">3.867,50 €</b></dd>
+          <dt>Status</dt><dd><small>heute, 09:44</small><span class="dw-pill info"><svg class="i"><use href="#i-mail"/></svg>Versendet</span></dd>
+          <dt>E-Rechnung</dt><dd><small>EN 16931</small><span class="dw-pill ok"><svg class="i"><use href="#p-okc"/></svg>Gültig</span></dd>
+        </dl>
+
+        <h3>Belegkette</h3>
+        <div class="dw-chain">
+          <div><span class="k">Angebot</span><span>AN-2026-0181</span><span class="d">24.11.</span></div>
+          <div><span class="k">Auftrag</span><span>AU-2026-0290</span><span class="d">02.12.</span></div>
+          <div><span class="k">Lieferschein</span><span>LS-2026-0204</span><span class="d">11.12.</span></div>
+          <div class="cur"><span class="k">Rechnung</span><span>RE-2026-0431</span><span class="d">14.12.</span></div>
+          <div class="next"><span class="k">Zahlung</span><span class="muted">offen, 3.867,50 €</span><span class="d">bis 28.12.</span></div>
+        </div>
+
+        <p class="dw-lock"><svg class="i"><use href="#i-lock"/></svg><span>Festgeschrieben am 14.12.2026. Korrigiert wird mit einer Gutschrift.</span></p>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- A hint of the Windows 11 taskbar; MatBiz is the active program -->
+<div class="wtask">
+  <i><svg viewBox="0 0 24 24"><g fill="#0b6fd6"><rect x="3" y="3" width="8.4" height="8.4" rx=".8"/><rect x="12.6" y="3" width="8.4" height="8.4" rx=".8"/><rect x="3" y="12.6" width="8.4" height="8.4" rx=".8"/><rect x="12.6" y="12.6" width="8.4" height="8.4" rx=".8"/></g></svg></i>
+  <i><svg viewBox="0 0 24 24" fill="none" stroke="#2a3040" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15.2 15.2L20 20"/></svg></i>
+  <i class="run"><svg viewBox="0 0 24 24"><path d="M2.5 6.5a1.5 1.5 0 011.5-1.5h5l2 2.2h9a1.5 1.5 0 011.5 1.5V9h-19z" fill="#e3a51c"/><rect x="2.5" y="8.5" width="19" height="11" rx="1.6" fill="#f8cf55"/></svg></i>
+  <i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.4" fill="#2f7de1"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+  <i class="run"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="#3a3f52"/><path d="M7.5 9l3 3-3 3M12.5 15.5h4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+  <i class="on"><span class="logo"><span></span><span></span><span></span><span></span></span></i>
+  <div class="tray">
+    <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+    <svg viewBox="0 0 24 24"><path d="M2.5 9.5a14 14 0 0119 0"/><path d="M6 13.5a9 9 0 0112 0"/><path d="M9.5 17a4 4 0 015 0"/></svg>
+    <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 010 6"/><path d="M18 6.5a8 8 0 010 11"/></svg>
+    <div class="clock">09:47<br>14.12.2026</div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,206 @@
+---
+id: V-04
+title: Belegkern
+phase: V
+lane: server
+repo: MatBiz
+size: L
+depends: [V-03, K-08, K-14]
+status: offen
+---
+
+# V-04 · Belegkern
+
+## Ziel
+
+Angebot, Auftrag, Lieferschein, Rechnung, Gutschrift, Bestellung und Eingangsrechnung werden Belegarten auf einem gemeinsamen Kern: ein
+Modell mit Positionen, eine Rechnung der Summen, ein Weg zum Festschreiben. Ein Modul meldet seine Belegart mit Zuständen an und
+bekommt dafür Momentaufnahme, Nummer in derselben Transaktion, Unveränderlichkeit mit Hash, Gegenbeleg und Belegkette, auch in Teilen.
+Die Regeln liegen rein in `MatBiz.Domain` (auch der Desktop-Client rechnet damit), die Ablage im Kern.
+
+## Vorher lesen
+
+- `docs/rebuild/ARCHITECTURE.md`, Abschnitte 3, 4.3, 5.1, 5.2, 5.5; `docs/rebuild/README.md`, Entscheidung 2;
+  `docs/rebuild/research/06-matbill-und-rechnungscode.md`, Abschnitt 2; Paket V-03 (`TaxEngine`, `TaxMath`, `TaxDecision`, `PriceMode`).
+- Was K-01, K-02, K-08 und K-14 auf `next` hinterlassen haben: `BizDbContext` und der Kontext des Kerns, Stammdaten der Firma,
+  der Nummerndienst (Aufruf in der Transaktion des Aufrufers), der Audit-Eintrag.
+- Branch `gen2`: `src/Modules/MatBiz.Modules.Invoicing/Services/InvoicingService.cs` (`IssueAsync`, `Fix`, `CancelAsync`: Nummer erst
+  beim Ausstellen, Gutschrift mit negierten Mengen), `src/Modules/MatBiz.Modules.Sales/Services/SalesService.cs` (`LineNet`, `Totals`,
+  `CreateOrderAsync`: Kopie von Kopf und Positionen), `tests/MatBiz.Tests/Platform/SalesRulesTests.cs`,
+  `tests/MatBiz.Tests/Integration/InvoicingTests.cs` (`A_credit_note_cancels_an_invoice_and_numbers_never_have_gaps`).
+- MatBill, `origin/dev` (nur lesen): `src/MatBill.Domain/Billing/InvoiceMath.cs`, `Amount.cs`; `src/MatBill/Services/NumberService.cs`
+  (Kommentar zur Nummer in der Transaktion); `tests/MatBill.Tests/Integration/FinanceTests.cs`
+  (`Cancelling_writes_a_cancellation_invoice_with_its_own_number_and_negative_amounts`).
+- Mockup `docs/rebuild/mockups/png/04-beleg.png`: Die Summen dort sind ein Testfall dieses Pakets.
+
+## Umfang
+
+**Sitzung 1: Regeln in `MatBiz.Domain/Documents/` (rein, mit Tests in `tests/MatBiz.Domain.Tests/Documents/`).**
+
+1. `MatBiz.Domain` referenziert das Paket `MatBill.Domain` 1.0.0 unverändert (Paketquelle aus F-02; steht die Referenz noch nicht im
+   Projekt, trägt dieses Paket sie ein). Genutzt
+   werden `InvoiceMath.Round`, `InvoiceMath.DueDate` und `Amount`; `InvoiceMath.Totals` kennt weder Rabatt noch Steuerfall und bleibt
+   Vergleichswert im Test.
+2. `DocumentMath.LineAmount(quantity, unitPrice, discountPercent)` = `Round(quantity × unitPrice × (100 − discountPercent) / 100)`
+   (Formel aus Generation 2). Der Betrag ist netto oder brutto, je nach `PriceMode` des Belegs. Textpositionen haben keinen Betrag.
+3. `DocumentMath.Totals(lines, priceMode, discount)` → `DocumentTotals(LinesTotal, Discount, Net, Tax, Gross, TaxLines)`:
+   a) Positionsbeträge je Gruppe (`CaseKey`, `Percent`) summieren. b) Belegrabatt je Gruppe abziehen: bei `DiscountPercent`
+   `Round(Summe × Prozent / 100)`; bei `DiscountAmount` `Round(Betrag × Summe / Gesamtsumme)`, die Gruppe mit der größten Summe bekommt
+   den Rest, damit die Teile genau den Betrag ergeben. c) `TaxMath.Breakdown` über die verminderten Summen: Steuer einmal je Gruppe.
+   d) `Net`, `Tax`, `Gross` sind die Summen der Steuerzeilen. Je Beleg gilt nur eine der beiden Rabattformen.
+4. `CashDiscount.Of(gross, percent, days, documentDate)` → `Amount` = `Round(gross × percent / 100)`, `Payable`, `Until`. Die
+   Fälligkeit ist `InvoiceMath.DueDate(documentDate, paymentTermDays)`.
+5. `DocumentFlow`: prüft die Zustände und Übergänge einer Belegart (jeder Zustand hat eine Phase, genau ein Anfangszustand, jede
+   Aktion eindeutig je Ausgangszustand, höchstens ein Übergang mit `Effect.Issue` je Weg) und nennt die erlaubten Aktionen eines Zustands.
+6. `DocumentHash.Compute(content)`: SHA-256 als 64 Zeichen Hex über eine feste Textform des festgeschriebenen Belegs (UTF-8, Felder in
+   fester Reihenfolge, Beträge mit 2, Mengen mit 3, Preise mit 4 Nachkommastellen in invarianter Schreibweise, Datum ISO): Firma,
+   Belegart, Art, Nummer, Daten, alle Momentaufnahmen, Texte, Felder, Positionen mit Steuerentscheidung, Steuerzeilen, Summen.
+
+**Sitzung 2: Ablage und Entwürfe in `MatBiz.Kernel/Documents/`, DTOs in `MatBiz.Contracts/Documents/`.**
+
+7. Tabellen und Migration im Kontext des Kerns (unten). `DocumentTypeDefinition` und `services.AddDocumentType(definition)`; das
+   Register kennt nur Belegarten eingeschalteter Module (prüfen: hat das Manifest aus K-05 einen Eintrag für Belegarten, ruft er dasselbe).
+8. `ITaxProfiles.ForCompanyAsync()` liefert das Profil zum Land der Firma (Vorgabe `DE`) und legt die Daten aller `ITaxProfileSource`
+   darüber (S-01 liefert später eine). Aus Firma und Momentaufnahme des Kontakts entsteht die `TaxSituation`.
+9. `IDocuments`: Entwurf anlegen (die Nummer gleich dabei bei `NumberAt.Created`), ändern (ganzer Beleg, `revision`), löschen, lesen,
+   auflisten, `CalculateAsync` ohne Speichern. Bei jedem Speichern: Steuerfall je Position (eigener, sonst der des Kopfes; fehlt der,
+   `TaxEngine.Suggest`), `TaxEngine.Decide` zum Leistungsdatum (sonst Belegdatum, sonst heute aus der Uhr des `Actor`), Summen, Hinweise
+   der Steuerfälle, `ILineExtensions.ValidateAllAsync` (K-13, `LineStage.Draft`) über die Positionen, Liste der Probleme. Die Daten der
+   Positionserweiterungen liegen je Erweiterungs-Id in `DocumentLine.Extensions`. Ein Entwurf darf Probleme haben; er wird trotzdem
+   gespeichert. Das Löschen eines Entwurfs schreibt das Ereignis `kernel.document.deleted` (`TypeId`, `AppId`, `Number` falls vergeben;
+   Präfix `kernel` wie alle Kernereignisse, K-07; gelöscht werden nur Entwürfe) in die Outbox, damit Module ihre Vormerkungen lösen.
+10. Wächter im Kontext des Kerns: Hat ein Beleg die Phase `Issued` oder `Cancelled`, dürfen sich nur `State`, `Phase`, `StateChangedAt`,
+    `StateReason`, `FirstSentDate`, `LastSentDate`, `Revision` und die Audit-Spalten ändern (Zustandsfelder, nicht im Hash); seine Positionen lassen sich weder ändern noch ergänzen noch löschen;
+    Soft-Delete ist verboten. Ein Verstoß bricht `SaveChanges` ab. Die Dienste lehnen vorher mit `document_issued` ab.
+
+**Sitzung 3: Festschreiben, Gegenbeleg, Kette, API.**
+
+11. `TransitionAsync` mit `Effect.Issue`, in einer Transaktion: Revision und Phase prüfen, mindestens eine Artikelposition, Kontakt und
+    Anschrift, `TaxEngine.Check`, `ILineExtensions.ValidateAllAsync` mit `LineStage.Commit` und alle `IDocumentValidator` ohne Problem;
+    neu rechnen; Momentaufnahme der Firma (`Seller`); Nummer aus dem Nummerndienst zum Belegdatum (bei `NumberAt.Issued`, lückenlos); `IssuedAt`, `IssuedBy`, Zustand, `ContentHash`; dann alle
+    `IDocumentIssueStep` und der `IDocumentTypeHandler`; speichern mit Audit-Eintrag. Scheitert ein Schritt, gibt es keine Nummer.
+12. Gegenbeleg `CreateCounterAsync`: nur für festgeschriebene Belege der Art `Regular`. Ohne Positionsliste entsteht ein Entwurf der
+    Art `Cancellation` mit allen Positionen, negierten Mengen, unveränderter Steuerentscheidung und negiertem Belegrabatt; mit
+    Positionsliste die Art `Correction` (Teilmengen, `DiscountAmount` wird nicht übernommen). Je Position gilt: Summe der Gegenmengen
+    höchstens die Menge des Originals (`quantity_exceeds_open`). Ist alles gegengebucht und der Gegenbeleg festgeschrieben, bekommt das
+    Original die Phase `Cancelled` und den `CancelledState` seiner Belegart.
+13. Nachfolger `CreateSuccessorAsync`: Die Zielart nennt die erlaubten Vorgänger (`Predecessors`). Quellen sind festgeschrieben und
+    nicht storniert, gehören zu derselben Firma, demselben Kontakt, Preismodus und Steuerfall (`sources_differ`). Kopiert werden
+    Momentaufnahme, Bedingungen, Bezug und die Positionen mit offener Menge; jede Position trägt `SourceLineAppId`. Den Zustand der
+    Quelle ändert der Kern nicht, das tut der Handler der Belegart.
+14. `OpenQuantitiesAsync(appId, targetTypeId)`: je Position `Quantity`, `Taken` (Mengen auf festgeschriebenen, nicht stornierten Belegen
+    der Zielart, deren Positionen über `SourceLineAppId` direkt oder über Zwischenbelege auf diese Position zurückgehen, abzüglich
+    Gegenbelege), `Drafted` (dasselbe auf Entwürfen) und `Open`: der kleinste Rest entlang der Position und ihrer Vorgänger. So wird
+    eine Menge nie zweimal übernommen, gleich auf welcher Stufe der Kette sie genommen wurde. `ChainAsync` liefert Vorgänger,
+    Nachfolger und Gegenbelege mit Art, Nummer, Zustand, Datum und Brutto.
+15. `DocumentApi.MapDocumentType(group, typeId)` in `src/MatBiz.Web/Api/Kernel/DocumentApi.cs` (unten) und die Testbelegart
+    `test.note` im Testprojekt, an der alle Tests dieses Pakets laufen. Texte in `doc.de.json` und `doc.en.json` (nicht `documents.*`: so heißt das Modul Dokumente).
+
+### Daten
+
+Schema `kernel`, alle Entitäten `internal`, Spalten aus ARCHITECTURE 5.1. Mengen `numeric(14,3)`, Preise `numeric(18,4)`, Prozente
+`numeric(5,2)`, Beträge `numeric(18,2)`. Verweise auf Kontakt und Artikel sind `AppId` ohne Fremdschlüssel.
+
+| Tabelle | Wichtige Spalten |
+|---|---|
+| `Document` | `TypeId`, `Kind` (Regular, Cancellation, Correction), `Phase` (Draft, Issued, Cancelled), `State`, `StateChangedAt`, `StateReason`, `Number`, `NumberRange`, `DocumentDate`, `SupplyDate`, `SupplyDateTo`, `DueDate`, `ValidUntil`, `ContactAppId`, `Contact` (jsonb: Nummer, Name, Zusatz, Ansprechperson, E-Mail, Land, `IsBusiness`, `VatId`, `TaxNumber`, `BuyerReference`, `InvoiceEmail`, Sprache), `BillingAddress`, `ShippingAddress` (jsonb), `Seller` (jsonb, ab dem Festschreiben), `Currency`, `PriceMode`, `TaxCase`, `ExemptionReason`, `DiscountPercent`, `DiscountAmount`, `DiscountLabel`, `PaymentTermDays`, `CashDiscountPercent`, `CashDiscountDays`, `Reference`, `Subject`, `IntroText`, `ClosingText`, `Language`, `Fields` (jsonb), `LinesTotal`, `DiscountTotal`, `NetTotal`, `TaxTotal`, `GrossTotal`, `TaxLines` (jsonb), `CounterOfAppId`, `IssuedAt`, `IssuedBy`, `ContentHash`, `FirstSentDate`, `LastSentDate` (Zustandsfelder, nach dem Festschreiben änderbar) |
+| `DocumentLine` | `DocumentId`, `Position`, `Kind` (Item, Text), `ItemAppId`, `ItemNumber`, `Name`, `Description`, `Quantity`, `Unit`, `UnitPrice`, `DiscountPercent`, `TaxCase`, `RateClass`, `TaxPercent`, `TaxCategory`, `Amount`, `SourceLineAppId`, `Fields` (jsonb), `Extensions` (jsonb, Daten je Erweiterungs-Id aus K-13) |
+| `DocumentLink` | `FromDocumentId`, `ToDocumentId`, `Kind` (Successor, Counter); eindeutig über alle drei |
+| `PaymentTerm` | `Name`, `NetDays`, `CashDiscountPercent`, `CashDiscountDays`, `IsDefault`, `SortOrder` |
+
+Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index auf (`CompanyId`, `TypeId`, `State`, `DocumentDate`),
+(`CompanyId`, `ContactAppId`) und `DocumentLine.SourceLineAppId`.
+
+### Dienste (Business)
+
+- `IDocuments`: `TypesAsync()`, `ListAsync(DocumentQuery)` → `DocumentPage`, `GetAsync(appId)`, `CreateAsync(typeId, DocumentInput)`,
+  `UpdateAsync(appId, DocumentInput, revision)`, `DeleteDraftAsync(appId, revision)`, `CalculateAsync(typeId, DocumentInput)`,
+  `TransitionAsync(appId, action, revision, reason = null)`, `CreateCounterAsync(appId, CounterInput)`,
+  `CreateSuccessorAsync(SuccessorInput)`, `ChainAsync(appId)`, `OpenQuantitiesAsync(appId, targetTypeId)`, `VerifyAsync(appId)`.
+  Jede Methode prüft das Recht der Belegart am `Actor` und ob das Modul der Belegart an ist (`module_off`).
+- `DocumentTypeDefinition`: `Id` (`<modul>.<name>`), `ModuleId`, `ApiSegment`, `NameKey`, `TitleKey`, `Direction` (`TaxDirection`),
+  `ContactRole`, `NumberRange`, `DefaultPattern`, `NumberAt` (Created, Issued), `ShowPrices`, `MovesGoods`, `States`
+  (`Key`, `Phase`, `LabelKey`, `Tone`), `Transitions` (`Action`, `From`, `To`, `Effect` None/Issue/Cancel, `RequiresReason`,
+  `Permission`), `CancelledState`, `Predecessors`, `CounterTypeId` (leer: dieselbe Art), `Fields` und `LineFields`
+  (`Key`, `Type`, `Required`, `LabelKey`), `Facts` (Schlüssel der Angaben im Kopf des Papiers), `ReadPermission`, `WritePermission`,
+  `IssuePermission`, `DeletePermission`.
+- Nähte für Module: `IDocumentValidator.ValidateAsync(context)` (fügt Probleme hinzu; läuft beim Speichern und Festschreiben, nur für
+  eingeschaltete Module), `IDocumentTypeHandler.OnTransitionAsync(context)` (einer je Belegart; `context.Publish(type, payload)`
+  schreibt das Ereignis in derselben Transaktion in die Outbox, `context.Transaction` für eigene Tabellen des Moduls),
+  `IDocumentIssueStep.OnIssuingAsync(DocumentIssueContext, ct)` (für alle Belegarten; V-07 und V-08 hängen PDF und XML daran).
+- `IContactUsage` (Vertrag aus V-01): `LastUsedAsync(contactAppId)` → Datum des jüngsten festgeschriebenen Belegs mit diesem Kontakt;
+  V-01 sperrt damit Kontakte in der Aufbewahrungsfrist, statt sie zu löschen.
+- `IDocuments.SetSentDatesAsync(appId, sentAt)` setzt `FirstSentDate` (nur beim ersten Mal) und `LastSentDate`, auch nach dem Festschreiben (V-11).
+- `IPaymentTerms`: `ListAsync()`, `SaveAsync(PaymentTermInput, revision)`, `DeleteAsync(appId)`; angelegt werden „Sofort", „14 Tage
+  netto", „30 Tage netto" und „14 Tage netto, 2 % Skonto in 7 Tagen".
+- DTOs: `DocumentDto` (Kopf, `Lines`, `Totals`, `Notes`, `Problems`, `Actions`), `DocumentLineDto`, `DocumentTotalsDto`,
+  `DocumentInput`, `DocumentLineInput` (`AppId` hält die Identität einer Position), `DocumentPartyDto`, `DocumentAddressDto`,
+  `DocumentListItem`, `DocumentQuery`, `DocumentPage`, `DocumentChainDto`, `DocumentOpenQuantity`, `CounterInput`, `SuccessorInput`,
+  `DocumentTypeDto`, `DocumentProblemDto(Code, Field, LineAppId, Blocking)`, `PaymentTermDto`.
+
+### Schnittstellen
+
+| | |
+|---|---|
+| Seiten | keine (V-05) |
+| API | je Belegart unter `/api/apps/v1/<modul>/<segment>`: `GET`, `POST`, `POST calculate`, `GET/PUT/DELETE {appId}`, `POST {appId}/actions/{action}`, `POST {appId}/counter`, `POST from` (Nachfolger), `GET {appId}/chain`, `GET {appId}/open-quantities?target=`; dazu `GET/PUT/DELETE /api/apps/v1/payment-terms` |
+| Rechte | die der Belegart; Zahlungsbedingungen: das Recht, die Firma zu verwalten (prüfen: Name aus K-02) |
+| Ereignisse | veröffentlicht `kernel.document.deleted` (Entwurf gelöscht); sonst veröffentlicht die Belegart ihre über `context.Publish` |
+| Einstellungen | keine |
+| Erweiterungspunkte | `AddDocumentType`, `IDocumentValidator`, `IDocumentTypeHandler`, `IDocumentIssueStep`, `ITaxProfileSource` |
+
+## Nicht im Umfang
+
+- Seiten, Editor, Verwaltung der Zahlungsbedingungen im Web: V-05. Belegarten selbst: V-06 (Angebot, Auftrag), V-09 (Rechnung,
+  Gutschrift), W-02, W-03, W-04. PDF und abgelegte Dateien am Beleg (`kernel.DocumentArtifact`): V-07. E-Rechnung: V-08.
+- Zahlungen, offene Posten, Skonto bei Zahlung mit Korrektur der Steuer: V-10. Versand: V-11. Periodensperre und Prüfer-Export: S-03.
+- Abschlags- und Schlussrechnung: E-07. Fremdwährung mit Kurs, Alternativ- und Bedarfspositionen, Zwischensummen: nicht geplant; bei
+  Bedarf Datei mit `status: vorschlag`. Rundung auf 0,05 CHF: X-04.
+- Änderungen an `MatBill.Domain` im Repo MatBill: kein Teil dieses Pakets (siehe Hinweise).
+
+## Fertig, wenn
+
+- [ ] `DocumentMathTests`: `A_line_is_quantity_times_price_less_discount_rounded_to_cents` (2 × 12,99 → 25,98; mit 10 % → 23,38;
+      1 × 0,325 → 0,33); `The_quote_of_the_mockup_adds_up` (Positionen 712,00, 649,00, 136,00, 840,00, 2040,00, 1123,20 zu 19 %,
+      `DiscountAmount` 54,82 → `LinesTotal` 5500,20, Netto 5445,38, Steuer 1034,62, Brutto 6480,00).
+- [ ] `A_percent_discount_reduces_every_tax_group` (100,00 zu 19 % und 50,00 zu 7 %, 10 % → Steuer 17,10 und 3,15, Brutto 155,25);
+      `An_amount_discount_is_spread_and_the_largest_group_takes_the_rest` (dieselben Positionen, 10,00 → Rabatt 6,67 und 3,33, Steuer
+      17,73 und 3,27, Netto 140,00, Brutto 161,00); `Gross_prices_keep_the_gross_total` (119,00 zu 19 % und 10,70 zu 7 % brutto →
+      Netto 110,00, Steuer 19,70, Brutto 129,70); `Without_discount_the_totals_equal_InvoiceMath`.
+- [ ] `Cash_discount_and_due_date`: Brutto 6480,00, 2 % in 7 Tagen, 14 Tage netto, Datum 2026-12-11 → Skonto 129,60, zahlbar 6350,40
+      bis 2026-12-18, fällig 2026-12-25. `DocumentHashTests.The_hash_is_stable_and_changes_with_every_field`; `DocumentFlowTests`.
+- [ ] `DocumentDraftTests`: anlegen, ändern, löschen; alte `revision` ergibt `409` mit dem aktuellen Stand; ein Entwurf mit
+      `tax_buyer_vat_id_missing` wird gespeichert und nennt das Problem; der Beleg einer anderen Firma ist unsichtbar; ein gelöschter
+      Entwurf schreibt `kernel.document.deleted` in die Outbox; eine Test-Erweiterung lässt im Entwurf durch, was sie beim Festschreiben
+      ablehnt, und ihre Daten liegen unter ihrer Id; `FirstSentDate` und `LastSentDate` lassen sich nach dem Festschreiben setzen.
+- [ ] `DocumentIssueTests.Issuing_takes_the_number_in_the_same_transaction`: zwei gleichzeitige Festschreibungen ergeben zwei
+      aufeinanderfolgende Nummern; wirft ein `IDocumentIssueStep`, bleibt der Beleg Entwurf und die nächste Nummer ist dieselbe.
+- [ ] `An_issued_document_never_changes`: Dienst antwortet `document_issued`; eine Änderung an Kopf oder Position direkt über den
+      Kontext bricht `SaveChanges` ab; `VerifyAsync` meldet eine per SQL geänderte Zeile.
+- [ ] `The_snapshot_survives_changes_of_company_and_contact`; `Issuing_is_refused_while_problems_block` (ohne Position, ohne Anschrift,
+      `tax_rate_missing`).
+- [ ] `DocumentCounterTests`: `A_full_counter_document_negates_every_total_and_cancels_the_original` (aus Generation 2 übernommen, mit
+      lückenlosen Nummern); `A_partial_counter_document_cannot_exceed_the_original`.
+- [ ] `DocumentChainTests.A_successor_takes_open_quantities_and_never_more`: 10 Stück, Nachfolger über 4 und 6, danach offen 0; über
+      eine Zwischenart genommen zählt ebenso; `The_chain_lists_predecessors_successors_and_counter_documents`.
+- [ ] `A_type_of_a_switched_off_module_answers_module_off`; API-Test und Vertragstest für `test.note` (siehe Hinweise zu K-16).
+- [ ] Architekturtest ergänzt: Nur `MatBiz.Kernel` kennt die Entitäten `Document*`; Texte deutsch und englisch, Build ohne Warnung.
+
+## Hinweise
+
+- Entscheidung des Inhabers (README, Entscheidung 2): Rechenregeln werden mit MatBill geteilt. Der Plan rechnet damit, dass MatBiz
+  `MatBill.Domain` 1.0.0 als Paket unverändert nutzt und alles Neue (Rabatt, Brutto, Steuerfälle, Skonto) in `MatBiz.Domain` liegt;
+  niemand ändert das Repo MatBill.
+- Nummer beim Anlegen oder beim Festschreiben: Steuerlich relevante Belege (Rechnung, Gutschrift, Storno und Korrektur, Lieferschein,
+  wenn so eingestellt) bekommen ihre Nummer beim Festschreiben, lückenlos (`NumberAt.Issued`, die Vorgabe). `NumberAt.Created` gibt es
+  für Angebot und Auftrag (Generation 2 und das Mockup zeigen dort Entwürfe mit Nummer, „AN-2026-0193, Entwurf"); ein gelöschter
+  Entwurf lässt dann eine Lücke.
+- Felder einer Belegart (`Fields`, `LineFields`) liegen als jsonb am Beleg, werden mit festgeschrieben und gehen in den Hash. Eigene
+  Tabellen eines Moduls verweisen über `DocumentAppId` und schreiben in `IDocumentTypeHandler` mit `context.Transaction`.
+- Ein Modul legt einen Beleg einer fremden Belegart über `IDocuments.CreateAsync` oder `CreateSuccessorAsync` an (Rechnungsentwurf
+  aus Service, Abo, Lieferschein); es referenziert dafür kein anderes Modul. Die Regeln der Zielart greifen über deren Validator.
+- K-04, K-05 und K-16 sind mit M1 fertig: Rechte prüft das Paket an der Schnittstelle des `Actor`, das Modul über das Register, und
+  `DocumentApi` bekommt seinen API- und Vertragstest hier. Aktionen laufen nur über `POST {appId}/actions/{action}`; welche erlaubt
+  sind, steht in `DocumentDto.Actions`. Eigene Pfade wie `/issue` gibt es nicht.
+- Kontakt und Artikel kommen als Werte in `DocumentInput`; der Kern fragt weder `IContactReader` noch `IItemReader` (das tut V-05).
+- Der Hash sichert den einzelnen Beleg. Eine Verkettung der Hashes über den Nummernkreis ist nicht gefordert; S-03 kann sie ergänzen.

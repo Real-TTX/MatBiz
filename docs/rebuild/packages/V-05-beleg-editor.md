@@ -1,0 +1,176 @@
+---
+id: V-05
+title: Beleg-Editor im Web
+phase: V
+lane: server
+repo: MatBiz
+size: L
+depends: [V-01, V-02, V-04]
+status: offen
+---
+
+# V-05 · Beleg-Editor im Web
+
+## Ziel
+
+Jede Belegart bekommt dieselben Bausteine für ihre Seiten: eine Bearbeiten-Seite wie im Mockup (Kontakt wählen, Steuerfall, Positionen
+im Raster mit Tastatur, Summen je Steuersatz), eine Ansicht mit Belegkette und Aktionen und eine Liste. Ein Modul schreibt danach nur
+noch dünne Seiten. Was beim Erfassen hilft (Vorgaben aus dem Kontakt, Text und Preis aus dem Artikel), liegt als Dienst in der
+Geschäftsschicht und steht damit auch in der API für den Desktop-Client.
+
+## Vorher lesen
+
+- `docs/rebuild/ARCHITECTURE.md`, Abschnitte 3, 4.3, 5.2, 5.3 und 6; `docs/rebuild/README.md`, Entscheidung 5.
+- Mockup `docs/rebuild/mockups/04-beleg.html` (Bild `png/04-beleg.png`): Kopf mit Kundenkarte, Ansprechpartner, Datum, „Gültig bis",
+  Steuerfall, Zahlungsbedingung; Umschalter Netto/Brutto; Raster mit Textzeile; Summen; Knöpfe; Seitenbereich. `mk-…` ist Zeichnung.
+- Code auf `next`: aus V-04 `IDocuments`, `DocumentInput`, `DocumentDto` (`Totals`, `Problems`, `Actions`), `DocumentTypeDefinition`,
+  `ITaxProfiles`, `IPaymentTerms`, `DocumentApi`; aus K-12 `ListRequest`, `ListDefinitionDto`, `ListViews`, `_BizTable`; aus K-14 die
+  Partial `_History`; aus K-13 `ILineExtensions`, `_RecordActions`, `_RecordTabs`.
+- Aus V-01 und V-02 auf `next`: `IContactReader`, `IItemReader` mit Umsetzung; U-02 (Markup und Ereignisse von `mat-lines`).
+- MatBill, `origin/dev` (nur lesen, `git -C ../MatBill show origin/dev:<Pfad>`): `src/MatBill/Pages/Shared/_DocumentEditor.cshtml`,
+  `_DocumentLine.cshtml` (Felder mit `data-field`, Namen `Input.Lines[2].Name`, Vorlage mit Index −1, `inputmode="decimal"`),
+  `DocumentModels.cs`, `src/MatBill/Services/DocumentInput.cs` (`LineInput`, `DocumentInputs`: Formular mit Textwerten),
+  `src/MatBill/wwwroot/js/app.js` (`initEditor`). Nicht übernehmen: das Papier (`mb-doc`), Rechnen im Skript, die Endpunkte
+  `/api/customers` und `/api/products` in `Program.cs` (sie greifen auf `MbDbContext`).
+- Branch `gen2`: `src/Modules/MatBiz.Modules.Sales/Services/SalesService.cs`, Methoden `Copy` (Rechnungsanschrift: Vorgabe der Art,
+  sonst Hauptanschrift; Lieferanschrift; Hauptansprechpartner) und `SaveLineAsync` (was fehlt, kommt aus dem Artikel; ein getippter
+  Preis gilt); `tests/MatBiz.Tests/Integration/PriceTiersTests.cs`.
+- MatDesign, `origin/dev`: `docs/RAZOR.md` (`<mat-field>`, `<mat-buttons>`, `_MatFormSummary`, `UiPageModel`), `docs/ADOPTING.md`
+  (`FORM-25`: `data-picker="select"` mit `data-source-url`, Antwort `{ items: [ { value, name, description } ], more, total }`).
+
+## Umfang
+
+**Sitzung 1: Erfassungshilfe in der Geschäftsschicht, API.**
+
+1. Lese-Verträge: `IContactReader` und `IItemReader` aus V-01 und V-02 gelten unverändert; ist ein Modul aus, liefert die leere
+   Umsetzung `Available` falsch, und der Editor arbeitet mit freien Feldern.
+2. `IDocumentEditor` in `src/MatBiz.Kernel/Documents/Editing/` (unten): `ApplyContactAsync` ist der Port von `Copy`, `ResolveLineAsync`
+   der von `SaveLineAsync`. Die Regel der Marge liegt rein in `src/MatBiz.Domain/Documents/MarginMath.cs`.
+2a. Schreib-Vertrag für Preise `IPriceSource` in `src/MatBiz.Contracts/Documents/` (`ResolveAsync(PriceRequest(ContactAppId, ItemAppId,
+   Quantity, Day, PriceMode, Currency))` → `PriceOffer?` mit `Price`, `Source`, `Label` und `Specificity`: Kontakt vor Gruppe vor
+   allgemein). `ResolveLineAsync` fragt nach `IItemReader.LineAsync` alle Quellen der eingeschalteten Module (E-15 liefert die erste);
+   es gewinnt nach der Einstellung `doc.priceRule` der spezifischste Preis (Vorgabe `specific`, bei Gleichstand der niedrigere) oder
+   der niedrigste (`lowest`). Ein getippter Preis gilt vor allem. Die Position merkt sich die Quelle als Hinweis im Editor; ohne
+   Quelle ist das Ergebnis dasselbe wie nur mit `IItemReader`.
+3. `DocumentApi.MapDocumentType` bekommt drei Endpunkte, die nichts speichern: `POST prepare`, `POST line`, `POST price-mode`.
+
+**Sitzung 2: Bearbeiten-Seite, ohne Skript benutzbar.**
+
+4. `src/MatBiz.Web/Documents/`: `DocumentForm` (Formularmodell mit Textwerten, Positionen als `Input.Lines[i].<Feld>`),
+   `DocumentFormBinder` (`ToInput`, `FromInput`; Zahlen liest `Amount.TryParse` aus `MatBill.Domain`, geschrieben wird in der Sprache
+   der Person; ein `DocumentProblemDto` landet im `ModelState` am Feld von Kopf oder Position) und die abstrakte Seite
+   `DocumentEditPage : UiPageModel` mit `TypeId`, `Defaults` und den Handlern `OnGetAsync(id, contact, copyOf)`, `OnPostSaveAsync`,
+   `OnPostDeleteAsync`, `OnPostContactAsync`, `OnPostLineAsync` (hinzufügen, entfernen, verschieben), `OnPostPriceModeAsync`,
+   `OnPostCalculateAsync` (JSON: `DocumentDto` aus `IDocuments.CalculateAsync`), `OnGetContactsAsync(q, page)`, `OnGetItemsAsync(q, page)`
+   (JSON in der Form von `FORM-25`). Die Seite einer Belegart erbt und nennt nur `TypeId` und `Defaults`.
+5. Partials in `src/MatBiz.Web/Pages/Shared/Documents/`: `_DocumentEditor`, `_DocumentHead`, `_DocumentLines`, `_DocumentLine`,
+   `_DocumentTotals`, `_DocumentSide`. Der Kopf zeigt die Kontaktkarte mit Auswahlfeld (Rolle nach `ContactRole`), Ansprechperson,
+   Rechnungs- und Lieferanschrift als Auswahl, Datum, Leistungsdatum, „Gültig bis", Bezug, Betreff, den Steuerfall (Fälle des Profils
+   in der Richtung der Belegart, Namen aus `TaxTexts`, der Vorschlag markiert; `ExemptionReason` nur, wenn der Fall ihn verlangt),
+   die Zahlungsbedingung aus `IPaymentTerms` und die Felder der Belegart (`Fields`). Ohne `IContactReader.Available` sind Name und
+   Anschrift freie Felder.
+6. Positionen zuerst als einfache Zeilen: je Position ein `tbody` mit Artikel (Auswahlfeld, freier Text erlaubt), Menge, Einheit,
+   Einzelpreis, Rabatt, Satzklasse (Auswahl mit dem Satz zum Leistungsdatum, „19 %"), Gesamt als `output`; in der Detailzeile
+   Beschreibung und abweichender Steuerfall; Textzeile (`Kind = Text`); versteckt `AppId`, `ItemAppId`, `SourceLineAppId`. Hinzufügen,
+   Entfernen und Verschieben sind Sende-Knöpfe an `OnPostLineAsync`. Am Telefon ist jede Position eine Karte (`td[data-label]`).
+7. Summen wie im Mockup aus `DocumentTotalsDto`: Zwischensumme, Belegrabatt (Prozent oder Betrag, mit Bezeichnung), Netto, je
+   Steuerzeile „19 % USt auf 5.445,38 €", Brutto; bei `Gross` „enthaltene USt"; darunter Hinweise der Steuerfälle und Skontozeile.
+   `src/MatBiz.Web/wwwroot/js/documents.js` (ohne Build-Schritt) sendet das Formular nach einer Änderung an `?handler=Calculate`
+   (150 ms gebündelt) und schreibt Beträge, Summen und Probleme in die Seite; ohne Skript tut das der Knopf „Neu berechnen".
+8. Vorführung: Das Beispielmodul `sample` (F-02) meldet die Belegart `sample.note` an und bekommt Liste, Bearbeiten und Ansicht aus
+   diesen Bausteinen; daran hängen die Seitentests und der Durchlauf.
+
+**Sitzung 3: Raster, Erweiterungen, Ansicht, Liste.**
+
+9. `mat-lines`: Trägt das eingebundene MatUi den Baustein (prüfen: Abschnitt `lines` in `matui.js` der Version aus `MatUiVersion`),
+   zeichnet `_DocumentLines` das Markup aus U-02 (`data-lines`, `data-lines-name="Input.Lines"`, `data-field`, Vorlage);
+   `documents.js` rechnet auf `mat:lines-change` neu und fragt auf `mat:lines-pick` `?handler=Line`, um Text, Einheit, Preis und
+   Satzklasse mit `MatUi.lines.set` zu setzen. Sonst bleiben die einfachen Zeilen. Geschaltet wird an einer Stelle (`UseLinesGrid`).
+10. Zusatzfelder (K-13): `ILineExtensions.For(LineScope(typeId, MovesGoods))` liefert je Position Felder für die Detailzeile, Namen
+    `Input.Lines[i].Ext[<Id>.<Schlüssel>]`, abgelegt in `DocumentLineInput.Extensions` unter der Id der Erweiterung; Fehler
+    `ext.<Id>.<Schlüssel>` stehen am Feld. Geprüft wird in `IDocuments` (V-04: `ValidateAllAsync` beim Speichern mit `Draft`, beim
+    Festschreiben mit `Commit`); der Editor zeigt nur die Probleme.
+11. Ansicht: abstrakte `DocumentViewPage` mit `_DocumentView` (nur lesen), `_DocumentChain` (`ChainAsync`), `_DocumentActions` (Knöpfe
+    aus `DocumentDto.Actions` als POST mit `data-confirm`; verlangt die Aktion einen Grund, ist sie ein kleines Formular mit einem
+    Feld), `_History` und den Beiträgen anderer Module (`_RecordActions`, `_RecordTabs`).
+12. Liste: abstrakte `DocumentListPage`; `DocumentLists.Definition(typeId)` → `ListDefinitionDto` (Filter Zustand, Kontakt, Zeitraum;
+    Sortierung Datum, Nummer, Betrag; Spalten Nummer, Datum, Kontakt, Zustand, Netto, Brutto), bildet `ListRequest` auf `DocumentQuery`
+    ab und zeichnet mit `ListViews` und `_BizTable` samt gespeicherten Ansichten.
+13. Seitenbereich: „Nächster Schritt" (Zustand, Aktionen, „Als … übernehmen" für jede Belegart, die diese als Vorgänger nennt),
+    „Marge" (nur wenn `MarginAsync` etwas liefert), „Verlauf". Seiten `/Settings/PaymentTerms` und `…/Edit` über `IPaymentTerms`.
+    Texte in `doc.de.json` und `doc.en.json` (die Dateien aus V-04). Dieses Paket legt keine Tabelle an.
+
+### Dienste (Business)
+
+- `IDocumentEditor`: `NewAsync(typeId, DocumentDefaults)` → `DocumentInput` (Datum aus der Uhr des `Actor`, Zahlungsbedingung mit
+  `IsDefault`); `ApplyContactAsync(typeId, input, contactAppId, personAppId = null)` (Momentaufnahme aus
+  `IContactReader.SnapshotAsync`, Zahlungsziel und Steuerfall des Kontakts, sonst `TaxEngine.Suggest`);
+  `ResolveLineAsync(typeId, input, itemAppId, quantity, typed = null)` → `DocumentLineInput` aus `IItemReader.LineAsync` mit
+  Preisgruppe des Kontakts, Belegdatum und Preismodus, danach die `IPriceSource` (Schritt 2a); `SwitchPriceModeAsync(typeId, input, priceMode)` (eine Artikelposition, deren
+  Preis dem des Artikels im alten Modus gleicht, bekommt den im neuen; alle anderen bleiben und stehen in `Kept`); `CopyAsync(appId)`
+  → neuer Entwurf ohne Nummer mit heutigem Datum; `MarginAsync(typeId, input)` → `DocumentMarginDto?` (Netto der Artikelpositionen
+  minus Menge mal Einkaufspreis aus `IItemReader.FindManyAsync`; `null` ohne das Recht auf Einkaufspreise).
+- `MarginMath.Of(net, cost)` → Betrag und Prozent vom Netto mit einer Nachkommastelle.
+- DTOs in `src/MatBiz.Contracts/Documents/`: `DocumentDefaults(PriceMode, ValidDays?, IntroText?, ClosingText?)`, `DocumentMarginDto`,
+  `PriceModeResult(Input, Kept)`, `PrepareInput`, `LineRequest`, `PriceRequest`, `PriceOffer`.
+- `IPriceSource` (Naht für Preisquellen anderer Module, Schritt 2a).
+
+### Schnittstellen
+
+| | |
+|---|---|
+| Seiten | Bausteine ohne eigene Adresse; `/sample/Notes`, `/sample/Notes/Edit`, `/sample/Notes/Details`; `/Settings/PaymentTerms`, `/Settings/PaymentTerms/Edit` |
+| API | je Belegart unter `/api/apps/v1/<modul>/<segment>`: `POST prepare` (`{ contactAppId?, personAppId?, copyOf? }` → `DocumentInput`), `POST line` (`{ input, itemAppId, quantity }` → `DocumentLineInput`), `POST price-mode` (`{ input, priceMode }` → `PriceModeResult`) |
+| Rechte | das Schreibrecht der Belegart für alle drei Endpunkte; Zahlungsbedingungen wie in V-04 |
+| Ereignisse | keine |
+| Einstellungen | `doc.priceRule` (`specific` oder `lowest`, Vorgabe `specific`); sonst reicht das Modul der Belegart Vorgaben als `DocumentDefaults` herein |
+| Erweiterungspunkte | `DocumentEditPage`, `DocumentViewPage`, `DocumentListPage`, die Partials, `IDocumentEditor`, `IPriceSource`; nimmt `ILineExtension` auf |
+
+## Nicht im Umfang
+
+- Regeln, Ablage, Festschreiben, Kette: V-04. Die Seiten der Belegarten: V-06, V-09, W-02, W-03, W-04. Kontakte und Artikel: V-01, V-02.
+- Der Baustein `mat-lines` und sein Skript: U-02 (MatDesign). Hier entsteht kein eigenes Raster-Skript und keine Kopie.
+- PDF und Seitenbilder: V-07. Der Knopf „Vorschau" speichert den Entwurf und zeigt dessen Seitenbilder, wenn `IDocumentOutput`
+  vorhanden ist (prüfen); eine Vorschau ungespeicherter Eingaben braucht eine Methode, die V-07 nicht hat: Vorschlag anlegen.
+- „Senden": V-11 (über `IRecordActions`). Textvorschläge: C-06; Einleitung, Schlusstext und Positionstext tragen dafür `data-doc-text`.
+  Karte „Lager" mit Verfügbarkeit: braucht `IStockReader` (W-01): P-12.
+- Editor im Desktop-Client: U-06, D-06. Selbsttätiges Speichern und Entwürfe ohne Netz: im Web nicht geplant (Client: D-09).
+
+## Fertig, wenn
+
+- [ ] `DocumentEditorTests` (Dienst, echte Datenbank, `FakeContactReader` und `FakeItemReader` im Testprojekt):
+      `Applying_a_contact_copies_addresses_person_and_terms_and_suggests_the_tax_case` (Vorgabe der Art, sonst Hauptanschrift;
+      Unternehmer in FR mit USt-IdNr. → `intra-eu-supply`); `A_line_takes_text_unit_and_price_from_the_item_and_a_typed_price_wins`
+      (aus `PriceTiersTests`: 15,00; ab 10 Stück 13,00; Gruppe `haendler` 12,00; getippt 9,50 bleibt);
+      `A_price_source_wins_by_specificity_or_by_lowest_price` (Test-Quelle mit Kontaktpreis; `doc.priceRule` beide Werte; ohne Quelle
+      wie vorher).
+- [ ] `Switching_the_price_mode_refetches_untouched_prices_and_keeps_typed_ones`; `A_copy_has_no_number_and_todays_date`;
+      `The_margin_needs_the_right_for_purchase_prices`; `MarginMathTests` in `tests/MatBiz.Domain.Tests/Documents` (Netto 5445,38 und
+      Einstand 3741,38 → 1704,00 und 31,3 %, die Zahlen des Mockups).
+- [ ] `DocumentFormBinderTests`: „1.234,56" und „1234.56" ergeben 1234,56; ein Problem an der zweiten Position steht an
+      `Input.Lines[1].Quantity`, `tax_buyer_vat_id_missing` am Steuerfall; ein Feld, das die Belegart nicht kennt, wird verworfen.
+- [ ] Seitentests an `sample.note` (`PageKit`): ohne Skript Position hinzufügen, speichern, wieder öffnen; eine alte `Revision`
+      speichert nichts und zeigt den Hinweis mit dem aktuellen Stand; ohne Schreibrecht 403; Modul aus 404.
+- [ ] `The_totals_of_the_mockup_show_on_the_page`: sechs Positionen, eine Textzeile, Nachlass 54,82 → „5.500,20", „5.445,38",
+      „1.034,62", „6.480,00"; mit englischer Sprache „5,500.20". `Calculate_returns_what_saving_would_store`.
+- [ ] API-Tests: `prepare`, `line` und `price-mode` antworten und speichern nichts; ohne Schreibrecht 403; Vertragstest aktualisiert.
+- [ ] `LineExtensionEditorTests` mit einer Test-Erweiterung: Ihr Feld erscheint in der Position, ein Fehler der Stufe `Draft` steht
+      am Feld, eine Ablehnung der Stufe `Commit` erscheint bei der Aktion.
+- [ ] `DocumentListTests` (Filter nach Zustand, Suche nach Nummer und Kontakt, gespeicherte Ansicht) und `DocumentViewTests` (Kette,
+      Aktionen des Zustands, Aktion mit Grund).
+- [ ] Ende zu Ende, `tests/e2e/flows/25-documents.mjs` (Rahmen aus F-06): Kontakt wählen, fünf Positionen erfassen (mit `mat-lines`
+      nur über die Tastatur, sonst über die Knöpfe), Nachlass, speichern, Aktion ausführen; bei 390 px sind Positionen Karten.
+- [ ] Texte deutsch und englisch, Architekturtests grün (kein EF Core und kein `Data`-Namensraum in `MatBiz.Web`), Build ohne Warnung.
+
+## Hinweise
+
+- **Entscheidung des Inhabers** (README, Entscheidung 5): Das Raster ist die eine Ausnahme von „kein Inline-Edit". Der Plan rechnet
+  mit Ja. Der Editor hängt trotzdem nicht an U-02: Er läuft mit einfachen Zeilen und schaltet auf `mat-lines`, sobald MatUi es trägt.
+- K-12 und K-13 (`ILineExtension`) sind mit M1 fertig; V-01 und V-02 stehen in `depends`, ihre Verträge gelten unverändert.
+- Im Browser wird nicht gerechnet: `documents.js` trägt Werte hin und her, Beträge kommen immer aus `IDocuments.CalculateAsync`. So
+  zeigen Web und Client dieselben Cent. Skripte kommen nur aus dem eigenen Web-Root (CSP), ohne Inline-Skript und Inline-Stil.
+- Schichten: Seiten und Handler rufen nur `IDocuments`, `IDocumentEditor`, `IPaymentTerms`, `ITaxProfiles` und die Lese-Verträge.
+  `DocumentForm` bleibt in `MatBiz.Web`; in `MatBiz.Kernel` gibt es keinen `HttpContext`.
+- `/documents/…` gehört dem Modul `documents` (Dokumente). Was dem Belegkern gehört, heißt `doc`: gemeinsame Seiten unter `/doc/…`
+  (Datei, Senden, Freigeben), Einstellungen `doc.*`, Texte `doc.*`. Die Bearbeitungsseiten einer Belegart liegen im Bereich ihres Moduls und erben von den Seiten dieses Pakets. Der Preismodus eines neuen Belegs ist `Net`, wenn
+  das Modul nichts anderes hereinreicht.

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="de" data-look="airy" data-app="matbiz">
+<head>
+<meta charset="utf-8">
+<title>MatBiz · Beleg-Editor, Angebot (Mockup)</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="mockup.css">
+<script src="icons.js"></script>
+<style>
+  .mk-page { gap: 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 16px; flex: 1 1 auto; min-height: 0; }
+  .left { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+  .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+  /* Head fields: filled, as the look "airy" draws them */
+  .headf { display: grid; grid-template-columns: minmax(0, 1.3fr) 222px minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 12px 16px 14px; }
+  .fl { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .fl > label { font-size: 11.5px; font-weight: 550; color: var(--mat-text-muted); }
+  .fbox { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: var(--mat-radius); background: var(--mat-surface-3); white-space: nowrap; overflow: hidden; }
+  .fbox .i { color: var(--mat-text-muted); }
+  .fbox .end { margin-left: auto; }
+  .fl.contact { grid-row: span 2; }
+  .ccard { flex: 1; border-radius: var(--mat-radius); background: var(--mat-surface-3); padding: 10px 10px 10px 12px; display: grid; grid-template-columns: 34px minmax(0, 1fr) 16px; gap: 10px; align-items: start; }
+  .ccard .av { width: 34px; height: 34px; border-radius: 9px; background: #7c3aed; color: #fff; font-weight: 700; font-size: 12px; display: grid; place-items: center; }
+  .ccard b { font-weight: 600; display: block; line-height: 1.3; }
+  .ccard small { display: block; color: var(--mat-text-muted); font-size: 11.5px; line-height: 1.42; white-space: nowrap; }
+  .ccard .i { margin-top: 2px; color: var(--mat-text-muted); }
+
+  /* Positions grid: the planned MatUi component "mat-lines" */
+  .lines { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }
+  .lhead { display: flex; align-items: center; gap: 10px; padding: 10px 16px 8px; }
+  .lhead h3 { font-size: 14px; font-weight: 650; }
+  .keys { display: flex; gap: 14px; margin-left: auto; color: var(--mat-text-muted); font-size: 11.5px; align-items: center; }
+  kbd { font: 600 10.5px var(--mat-font); padding: 1px 5px; border-radius: 4px; background: var(--mat-surface-3); border: 1px solid var(--mat-border); color: var(--mat-text-muted); }
+  .keys kbd { margin-right: 5px; }
+  .grid { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  .grid th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--mat-text-muted); padding: 6px 10px; background: var(--mat-surface-2); border-top: 1px solid var(--mat-border); border-bottom: 1px solid var(--mat-border); white-space: nowrap; }
+  .grid td { padding: 0 10px; height: 37px; border-bottom: 1px solid var(--mat-border); border-right: 1px solid var(--mat-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid td:last-child, .grid th:last-child { border-right: 0; }
+  .grid td.pos { color: var(--mat-text-faint); text-align: center; padding: 0; }
+  .grid td.pos .i { width: 13px; height: 13px; vertical-align: -2px; }
+  .grid .num, .grid th.num { text-align: right; }
+  .grid .art b { font-weight: 600; }
+  .grid .art span { color: var(--mat-text-faint); font-family: var(--mat-mono); font-size: 11.5px; margin-right: 8px; }
+  .grid tr.cur td { background: var(--mat-accent-soft); }
+  .grid tr.cur td.pos { color: var(--mat-accent-text); font-weight: 600; }
+  .grid td.cell { box-shadow: inset 0 0 0 2px var(--mat-accent); background: var(--mat-surface) !important; border-radius: 3px; }
+  .grid td.cell i { display: inline-block; width: 1.5px; height: 15px; background: var(--mat-text); vertical-align: -2px; margin-left: 1px; }
+  .grid tr.text td.txt { color: var(--mat-text-muted); font-style: italic; }
+  .grid tr.add td { color: var(--mat-text-faint); border-bottom: 0; border-right: 0; }
+  .grid tr.add b { color: var(--mat-accent-text); font-weight: 600; margin-right: 10px; }
+  .grid tr.add kbd { float: right; margin-top: 2px; }
+  .grid .grip { color: var(--mat-text-faint); text-align: center; padding: 0; }
+  .grid .grip .i { width: 14px; height: 14px; vertical-align: -2px; }
+  .rate7 { display: inline-block; padding: 0 6px; margin-right: -6px; border-radius: 999px; background: var(--mat-info-bg); color: var(--mat-info-text); font-weight: 600; font-size: 12px; line-height: 20px; }
+
+  .under { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; padding: 12px 16px 14px; border-top: 1px solid var(--mat-border); margin-top: auto; }
+  .tot { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; font-size: 13px; align-content: start; }
+  .tot .l { color: var(--mat-text-muted); }
+  .tot .net { font-weight: 600; color: var(--mat-text); }
+  .tot .sep { border-top: 1px solid var(--mat-border); padding-top: 4px; margin-top: 2px; }
+  .tot .sum { font-size: 17px; font-weight: 650; padding-top: 6px; margin-top: 4px; border-top: 1px solid var(--mat-border-strong); }
+  .tot { column-gap: 0; }
+  .tot > :nth-child(odd) { padding-right: 16px; }
+  .remark { background: var(--mat-surface-3); border-radius: var(--mat-radius); padding: 8px 10px; font-size: 12.5px; color: var(--mat-text); line-height: 1.45; flex: 1; }
+
+  .actions { display: flex; gap: 8px; align-items: center; flex: none; }
+
+  /* Side panel */
+  .side .mk-card > header { padding: 12px 14px 8px; }
+  .side .body { padding: 0 14px 12px; }
+  .side small { color: var(--mat-text-muted); font-size: 11.5px; line-height: 1.4; }
+  .kv { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
+  .kv > span:first-child { color: var(--mat-text-muted); }
+  .side .wide { justify-content: center; }
+  .right { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--mat-text-faint); }
+  .right .i { width: 12px; height: 12px; }
+  .mparts { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; font-size: 12px; color: var(--mat-text-muted); }
+  .mparts b { color: var(--mat-text); font-weight: 600; text-align: right; }
+  .stock { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; align-items: center; font-size: 12.5px; padding: 6px 0; border-top: 1px solid var(--mat-border); }
+  .stock:first-child { border-top: 0; padding-top: 0; }
+  .stock:last-child { padding-bottom: 0; }
+  .stock small { grid-column: 1 / -1; }
+  .stock .mk-pill { height: 20px; font-size: 11px; }
+  .hist { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .hist .mk-tl > div { grid-template-columns: 18px 1fr; padding: 5px 0; }
+  .hist .mk-tl b { font-weight: 600; display: block; line-height: 1.35; }
+</style>
+</head>
+<body>
+<!-- icons this page needs beyond the shared sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="x-send" viewBox="0 0 24 24"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></symbol>
+  <symbol id="x-text" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h8"/></symbol>
+  <symbol id="x-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.1"/><circle cx="15" cy="6" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="18" r="1.1"/><circle cx="15" cy="18" r="1.1"/></symbol>
+</svg>
+
+<div class="mk-app">
+  <nav class="mk-nav">
+    <div class="mk-brand"><div class="mk-logo"><span></span><span></span><span></span><span></span></div><b>MatBiz</b></div>
+    <div class="mk-tenant"><div class="av">KW</div><div class="grow"><div class="strong">Klangwerk HiFi GmbH</div><small>Branche: Handel</small></div><svg class="i muted"><use href="#i-down"/></svg></div>
+    <a><svg class="i"><use href="#i-home"/></svg>Heute</a>
+    <a><svg class="i"><use href="#i-task"/></svg>Aufgaben<span class="cnt">4</span></a>
+    <h6>Verkauf</h6>
+    <a><svg class="i"><use href="#i-users"/></svg>Kunden</a>
+    <a class="on"><svg class="i"><use href="#i-quote"/></svg>Angebote<span class="cnt">7</span></a>
+    <a><svg class="i"><use href="#i-order"/></svg>Aufträge</a>
+    <a><svg class="i"><use href="#i-invoice"/></svg>Rechnungen<span class="cnt hot">3</span></a>
+    <h6>Ware</h6>
+    <a><svg class="i"><use href="#i-tag"/></svg>Artikel</a>
+    <a><svg class="i"><use href="#i-warehouse"/></svg>Lager</a>
+    <a><svg class="i"><use href="#i-cart"/></svg>Einkauf</a>
+    <a><svg class="i"><use href="#i-shop"/></svg>Vertriebskanäle</a>
+    <h6>Finanzen</h6>
+    <a><svg class="i"><use href="#i-bank"/></svg>Zahlungen</a>
+    <a><svg class="i"><use href="#i-tax"/></svg>Steuer</a>
+    <a><svg class="i"><use href="#i-chart"/></svg>Auswertungen</a>
+    <div class="foot col" style="gap:2px">
+      <a><svg class="i"><use href="#i-grid"/></svg>Module</a>
+      <a><svg class="i"><use href="#i-plug"/></svg>Verbindungen</a>
+      <a><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a>
+    </div>
+  </nav>
+
+  <div class="mk-main">
+    <header class="mk-top">
+      <div class="mk-crumb">Verkauf<svg class="i"><use href="#i-right"/></svg>Angebote<svg class="i"><use href="#i-right"/></svg><b>AN-2026-0193</b></div>
+      <div class="mk-search"><svg class="i"><use href="#i-search"/></svg>Suchen …</div>
+      <span class="mk-btn primary"><svg class="i"><use href="#i-plus"/></svg>Neu</span>
+      <span class="mk-iconbtn"><svg class="i lg"><use href="#i-bell"/></svg><span class="dot"></span></span>
+      <span class="mk-avatar">MS</span>
+    </header>
+
+    <main class="mk-page">
+      <div class="mk-head">
+        <div class="grow">
+          <div class="row gap-3"><h1>Angebot AN-2026-0193</h1><span class="mk-pill">Entwurf</span></div>
+          <p>Beschallung Gastraum und Hörecke · zuletzt gespeichert um 09:41</p>
+        </div>
+        <div class="row gap-3">
+          <span class="muted" style="font-size:12px">Preise</span>
+          <div class="mk-seg"><span class="on">Netto</span><span>Brutto</span></div>
+          <span class="mk-btn"><svg class="i"><use href="#i-eye"/></svg>Vorschau</span>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div class="left">
+          <!-- Head of the document -->
+          <section class="mk-card">
+            <div class="headf">
+              <div class="fl contact">
+                <label>Kunde</label>
+                <div class="ccard"><div class="av">CE</div>
+                  <div><b>Café Elbblick</b><small>K-10057 · Gastronomie<br>Elbchaussee 211<br>22605 Hamburg</small></div>
+                  <svg class="i"><use href="#i-down"/></svg></div>
+              </div>
+              <div class="fl"><label>Ansprechpartner</label><div class="fbox">Jule Martens<svg class="i end"><use href="#i-down"/></svg></div></div>
+              <div class="fl"><label>Datum</label><div class="fbox"><svg class="i"><use href="#i-calendar"/></svg>11.12.2026</div></div>
+              <div class="fl"><label>Gültig bis</label><div class="fbox"><svg class="i"><use href="#i-calendar"/></svg>10.01.2027</div></div>
+              <div class="fl"><label>Steuerfall</label><div class="fbox">Regelbesteuerung (Inland)<svg class="i end"><use href="#i-down"/></svg></div></div>
+              <div class="fl" style="grid-column: span 2"><label>Zahlungsbedingung</label><div class="fbox">14 Tage netto, 2 % Skonto in 7 Tagen<svg class="i end"><use href="#i-down"/></svg></div></div>
+            </div>
+          </section>
+
+          <!-- Positions: mat-lines -->
+          <section class="mk-card lines">
+            <div class="lhead"><h3>Positionen</h3><span class="mk-pill plain">6</span>
+              <div class="keys"><span><kbd>Tab</kbd>nächste Zelle</span><span><kbd>↑</kbd><kbd>↓</kbd>Zeile</span><span><kbd>Alt ↑↓</kbd>verschieben</span><span><kbd>F4</kbd>Artikel suchen</span></div>
+            </div>
+            <table class="grid">
+              <colgroup><col style="width:38px"><col><col style="width:64px"><col style="width:66px"><col style="width:106px"><col style="width:80px"><col style="width:62px"><col style="width:114px"><col style="width:30px"></colgroup>
+              <thead><tr><th>Pos</th><th>Artikel</th><th class="num">Menge</th><th>Einheit</th><th class="num">Einzelpreis</th><th class="num">Rabatt %</th><th class="num">USt</th><th class="num">Gesamt</th><th></th></tr></thead>
+              <tbody>
+                <tr><td class="pos">1</td><td class="art"><span>A-00142</span><b>Deckenlautsprecher DL-6, weiß</b></td><td class="num">12</td><td>Stk</td><td class="num">89,00 €</td><td class="num faint">–</td><td class="num">19 %</td><td class="num strong">1.068,00 €</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr><td class="pos">2</td><td class="art"><span>A-00063</span><b>Streaming-Verstärker SV-100</b></td><td class="num">1</td><td>Stk</td><td class="num">649,00 €</td><td class="num faint">–</td><td class="num">19 %</td><td class="num strong">649,00 €</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr><td class="pos">3</td><td class="art"><span>A-00214</span><b>Lautsprecherkabel 2×2,5 mm² (50 m)</b></td><td class="num">2</td><td>Rolle</td><td class="num">68,00 €</td><td class="num faint">–</td><td class="num">19 %</td><td class="num strong">136,00 €</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr class="cur"><td class="pos">4</td><td class="art"><span>A-00045</span><b>Plattenspieler PS-300</b></td><td class="num">1</td><td>Stk</td><td class="num">1.580,00 €</td><td class="num cell">10<i></i></td><td class="num">19 %</td><td class="num strong">1.422,00 €</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr><td class="pos">5</td><td class="art"><span>A-00402</span><b>Buchpaket „Jazz &amp; Vinyl“ (5 Bände)</b></td><td class="num">1</td><td>Stk</td><td class="num">145,00 €</td><td class="num faint">–</td><td class="num"><span class="rate7">7 %</span></td><td class="num strong">145,00 €</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr class="text"><td class="pos"><svg class="i"><use href="#x-text"/></svg></td><td class="txt" colspan="7">Montage außerhalb der Öffnungszeiten; abgerechnet werden die Stunden laut Stundenzettel.</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr><td class="pos">6</td><td class="art"><span>L-00004</span><b>Montage und Einmessung vor Ort</b></td><td class="num">24</td><td>Std</td><td class="num">85,00 €</td><td class="num faint">–</td><td class="num">19 %</td><td class="num strong">2.040,00 €</td><td class="grip"><svg class="i"><use href="#x-grip"/></svg></td></tr>
+                <tr class="add"><td class="pos"><svg class="i"><use href="#i-plus"/></svg></td><td colspan="8"><b>Position hinzufügen …</b>Artikel suchen, Nummer eingeben oder Text schreiben<kbd>Enter</kbd></td></tr>
+              </tbody>
+            </table>
+            <div class="under">
+              <div class="fl"><label>Text unter den Positionen</label>
+                <div class="remark">Lieferung und Montage in der zweiten Januarwoche. Die Deckenlautsprecher werden in die vorhandene Abhangdecke eingebaut; Kabelwege nach Absprache vor Ort.</div></div>
+              <div class="tot">
+                <span class="l">Zwischensumme</span><span class="num">5.618,00 €</span>
+                <span class="l">Rabatt Position 4 (10 %)</span><span class="num neg">−158,00 €</span>
+                <span class="l net sep">Netto</span><span class="num net sep">5.460,00 €</span>
+                <span class="l">19 % USt auf 5.315,00 €</span><span class="num">1.009,85 €</span>
+                <span class="l">7 % USt auf 145,00 €</span><span class="num">10,15 €</span>
+                <span class="sum">Brutto</span><span class="sum num">6.480,00 €</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Buttons under the form: Speichern, Senden, Zurück, gap, Löschen -->
+          <div class="actions">
+            <span class="mk-btn primary"><svg class="i"><use href="#i-check"/></svg>Speichern</span>
+            <span class="mk-btn"><svg class="i"><use href="#x-send"/></svg>Senden</span>
+            <span class="mk-btn">Zurück</span>
+            <span class="grow"></span>
+            <span class="mk-btn danger">Löschen</span>
+          </div>
+        </div>
+
+        <!-- Side panel -->
+        <aside class="side">
+          <section class="mk-card">
+            <header><h3>Status</h3><span class="mk-pill" style="margin-left:auto">Entwurf</span></header>
+            <div class="body col" style="gap:8px">
+              <div class="kv"><span>Gültig bis</span><span>10.01.2027 · noch 27 Tage</span></div>
+              <span class="mk-btn wide"><svg class="i"><use href="#i-order"/></svg>Als Auftrag übernehmen</span>
+              <span class="mk-btn wide"><svg class="i"><use href="#x-send"/></svg>Senden</span>
+              <small>Der Auftrag übernimmt Positionen, Preise und Steuerfall und reserviert im Lager.</small>
+            </div>
+          </section>
+
+          <section class="mk-card">
+            <header><h3>Marge</h3><span class="right"><svg class="i"><use href="#i-lock"/></svg>Recht „Einkaufspreise“</span></header>
+            <div class="body col" style="gap:7px">
+              <div class="row" style="justify-content:space-between"><span class="strong" style="font-size:17px;letter-spacing:-.01em">1.707,90 €</span><span class="mk-delta up">31,3 %</span></div>
+              <div class="mk-bar"><i style="width:31.3%"></i></div>
+              <div class="mparts"><span>Ware</span><b>769,50 €</b><span>22,5 %</span><span>Montage</span><b>938,40 €</b><span>46,0 %</span></div>
+            </div>
+          </section>
+
+          <section class="mk-card">
+            <header><h3>Lager</h3><a class="more">Bestand</a></header>
+            <div class="body">
+              <div class="stock"><span>1 · Deckenlautsprecher DL-6</span><span class="mk-pill ok">verfügbar</span><small>12 benötigt · 30 im Hauptlager</small></div>
+              <div class="stock"><span>3 · Lautsprecherkabel (50 m)</span><span class="mk-pill warn">knapp</span><small>2 benötigt · 2 verfügbar · Nachschub B-2026-0073</small></div>
+              <div class="stock"><span>4 · Plattenspieler PS-300</span><span class="mk-pill ok">verfügbar</span><small>1 benötigt · 3 im Hauptlager</small></div>
+            </div>
+          </section>
+
+          <section class="mk-card hist">
+            <header><h3>Verlauf</h3></header>
+            <div class="body mk-tl">
+              <div class="done"><div><b>Position 5 ergänzt</b><small>Matthias · heute, 09:41</small></div></div>
+              <div class="done"><div><b>Position 1: Menge von 8 auf 12</b><small>Matthias · heute, 09:38</small></div></div>
+              <div class="done"><div><b>Als Kopie von AN-2026-0188 angelegt</b><small>Matthias · 11.12., 16:04</small></div></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>
