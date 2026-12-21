@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [F-02]
-status: offen
+status: in Arbeit
 ---
 
 # F-03 · CI: Image, Tests, NuGet-Pakete Domain und Contracts
