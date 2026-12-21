@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-01]
-status: offen
+status: in-arbeit
 ---
 
 # F-02 · Lösungsgerüst, Container, Port 2501
