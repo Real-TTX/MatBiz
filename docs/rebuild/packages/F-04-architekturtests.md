@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [F-02]
-status: offen
+status: in-arbeit
 ---
 
 # F-04 · Architekturtests für Schichten, Module, Texte
