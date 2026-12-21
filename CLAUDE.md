@@ -1,0 +1,50 @@
+# MatBiz: notes for working in this repository
+
+## What this is
+
+MatBiz is a modular ERP (server with web UI, client for Windows and macOS, connectable to MatCloud), rebuilt from scratch on branch
+`next`. Binding: `docs/rebuild/ARCHITECTURE.md` (decisions) and `docs/rebuild/PLAN.md` (work packages). User-facing texts live in the
+text catalogue in German and English; code and comments English, docs German.
+
+## Working a package
+
+- `node docs/rebuild/plan.mjs` shows what can start now; `--check` validates the whole plan.
+- One package per branch `wp/<id>-<short-name>`, in its own worktree off `next`. Do only what the package file
+  (`docs/rebuild/packages/<id>-*.md`) lists under "Umfang"; everything under "Nicht im Umfang" belongs to another package.
+- Keep `status:` in the head of the package file current (`offen`, `in Arbeit`, `blockiert`, `fertig`).
+
+## Generation 2
+
+The previous MatBiz lives on branch `gen2` (tag `gen2-final`). Read it with `git show gen2:<path>` or
+`git worktree add ../MatBiz-gen2 gen2`. Never build or ship from there; take files over only where a package names them.
+
+## Layers
+
+- `MatBiz.Domain`: pure rules without dependencies (document maths, tax cases, number patterns, pricing, stock rules).
+- `MatBiz.Contracts`: DTOs, names of modules/rights/features, events, read contracts between modules, the API client.
+- `MatBiz.Kernel`: module SDK and core services (IBizModule, BizDbContext, IBizHost, number ranges, settings, custom fields).
+- `MatBiz.<Module>`: per module `Models/`, `Data/` (internal), `Business/` (public services, DTOs only).
+- `MatBiz.Web`: Razor class library, `Areas/<Module>/Pages` and `Api/<Module>`; knows Business and Contracts only.
+- `MatBiz`: host (Program, accounts, sessions, MatPlatform copy, connections, backup, PWA).
+
+Pages and API call services only: no DbContext, no EF Core, no `IQueryable` outside a module's `Data/` and `Business/`.
+
+## Commands
+
+Arrive with F-02 (build, container) and F-06 (tests, end to end).
+
+## Gotchas
+
+- Write files with the editor tools, not heredocs: backslashes, `$`, backticks and apostrophes get mangled by the shell of the tool.
+- A form whose page binds `Id` with `SupportsGet` needs a hidden `Id` field (an `asp-page-handler` action does not keep query values).
+- `<partial>` needs `@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers` in every area's `_ViewImports`.
+- `section` is a Razor keyword.
+- `jsonb` columns cannot be searched with `Contains` in LINQ.
+- Playwright only with its own headless shell (`%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*`), never Edge or Chrome on
+  Windows (each start costs a failed Windows logon).
+- Never run tests against Docker Desktop on the development PC; never two test runs at the same time.
+
+## Git
+
+`next` is the branch of the rebuild; `main` and `dev` stay where they are until the owner decides otherwise. Commit and push under the
+owner's name only: no `Co-Authored-By` trailer, no "Generated with" line.

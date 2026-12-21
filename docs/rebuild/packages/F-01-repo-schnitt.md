@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: []
-status: offen
+status: fertig
 ---
 
 # F-01 · Schnitt im Repo: Generation 2 archivieren, Branch `next`
@@ -108,6 +108,10 @@ nicht existiert und `docs/rebuild/` dort als nicht eingecheckter Ordner liegt.
 Einen Build und Architekturtests gibt es in diesem Paket noch nicht; die übliche Zeile dazu entfällt.
 
 ## Hinweise
+
+- **Ausgeführt am 22.12.2026, mit einer Abweichung:** `docs/rebuild/` war schon auf `dev` eingecheckt (`ba7876c`). Daher zeigt
+  `gen2-final` auf `bb05a78`, den letzten Commit von Generation 2, und `next` zweigt von `dev` ab. `dev` steht also einen Commit
+  (nur die Planung) vor `gen2`; alles andere gilt wie beschrieben.
 
 - **Entscheidung des Inhabers** (README, Entscheidung 1): Der Neubau entsteht im Repo `MatBiz`. Der Plan rechnet mit der Empfehlung
   „Tag `gen2-final`, Branch `gen2`, Neubau auf `next`". Ohne dieses Ja wird nichts getaggt und nichts gepusht; sagt der Inhaber „neues

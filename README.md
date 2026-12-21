@@ -1,0 +1,18 @@
+# MatBiz
+
+Ein ERP aus Modulen für kleine Firmen: Kontakte, Artikel, Angebote, Aufträge, Rechnungen, Lager, Einkauf und Steuer, mit einem
+Server samt Weboberfläche, einem Client für Windows und macOS und der Anbindung an MatCloud. Jedes Modul lässt sich je Firma ein- und
+ausschalten; eine Branche stellt die passende Auswahl zusammen.
+
+**Stand: im Aufbau.** Der Neubau entsteht auf diesem Branch (`next`) nach Plan:
+
+- [Überblick](docs/rebuild/README.md): was anders wird, Module, Mockups, offene Entscheidungen
+- [Architektur](docs/rebuild/ARCHITECTURE.md): die Entscheidungen, an die sich jedes Paket hält
+- [Plan](docs/rebuild/PLAN.md): die Arbeitspakete mit Abhängigkeiten und Meilensteinen
+
+![MatBiz: Startseite „Heute" (Mockup)](docs/rebuild/mockups/png/01-heute.png)
+
+## Generation 2
+
+Das bisherige MatBiz liegt unverändert auf dem Branch `gen2` (Tag `gen2-final`). Es wird nicht weiterentwickelt; der Neubau übernimmt
+daraus nur, was ein Paket ausdrücklich nennt.
