@@ -1,3 +1,0 @@
-MatUi 0.13.0 (hash 58b23c3d07, build local-20261202)
-commit of MatDesign: 650d8a1 (MatDesign dev, tag matui-v0.13.0)
-synced: 2026-12-02
