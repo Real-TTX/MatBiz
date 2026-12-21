@@ -37,5 +37,8 @@ public sealed class DatabaseOptions
         Password = Password,
         Pooling = true,
         MaxPoolSize = 40,
+
+        // no Kerberos: the container has no libgssapi, and Npgsql would try (and log) it on every connection
+        GssEncryptionMode = GssEncryptionMode.Disable,
     }.ConnectionString;
 }
