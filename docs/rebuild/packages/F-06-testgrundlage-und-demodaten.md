@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-02]
-status: offen
+status: in-arbeit
 ---
 
 # F-06 · Testgrundlage, End-to-End-Rahmen, Demodaten „Klangwerk"
