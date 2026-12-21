@@ -1,0 +1,60 @@
+# MatBiz – Entwicklung (Image :nightly) mit pgAdmin
+#   docker compose -f docker-compose.dev.yml up -d
+#   App:     http://localhost:2501
+#   pgAdmin: http://localhost:2502   (ohne Anmeldung; Datenbank-Passwort: matbiz)
+name: matbiz-dev
+
+services:
+  web:
+    image: ghcr.io/real-ttx/matbiz:nightly
+    restart: unless-stopped
+    ports:
+      - "2501:2501"
+    volumes:
+      - matbiz-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: matbiz
+      POSTGRES_USER: matbiz
+      POSTGRES_PASSWORD: matbiz
+    volumes:
+      - matbiz-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matbiz -d matbiz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    ports:
+      - "2502:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@matbiz.example.com
+      PGADMIN_DEFAULT_PASSWORD: matbiz
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    configs:
+      - source: servers
+        target: /pgadmin4/servers.json
+    volumes:
+      - matbiz-pgadmin:/var/lib/pgadmin
+    depends_on:
+      - db
+
+configs:
+  servers:
+    content: |
+      {"Servers": {"1": {"Name": "MatBiz", "Group": "Servers", "Host": "db", "Port": 5432, "MaintenanceDB": "matbiz", "Username": "matbiz", "SSLMode": "prefer"}}}
+
+volumes:
+  matbiz-data:
+  matbiz-db:
+  matbiz-pgadmin:

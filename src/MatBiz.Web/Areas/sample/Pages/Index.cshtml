@@ -1,0 +1,22 @@
+@page
+@model MatBiz.Web.Areas.Sample.Pages.IndexModel
+@{
+    // no layout until F-05 brings MatUi and the shell
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="@MatBiz.Kernel.Texts.BizLanguages.Current">
+<head>
+  <meta charset="utf-8">
+  <title>@L["sample.Title"]</title>
+</head>
+<body>
+  <h1>@L["sample.Title"]</h1>
+  <ul>
+    @foreach (var note in Model.Notes)
+    {
+      <li><strong>@note.Title</strong> @note.Text</li>
+    }
+  </ul>
+</body>
+</html>

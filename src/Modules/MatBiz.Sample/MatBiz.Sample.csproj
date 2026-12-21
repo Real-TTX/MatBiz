@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The sample module (id "sample"): shows the way from a page through a service to a DTO. Kernel, EF Core and the tests' access come from
+       src/Modules/Directory.Build.props. -->
+
+</Project>

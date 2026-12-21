@@ -31,7 +31,18 @@ Pages and API call services only: no DbContext, no EF Core, no `IQueryable` outs
 
 ## Commands
 
-Arrive with F-02 (build, container) and F-06 (tests, end to end).
+- Build: `dotnet build MatBiz.slnx` (warnings are errors). MatBill.Domain comes from GitHub Packages: set `NUGET_AUTH_TOKEN` to a token
+  with `read:packages` (`gh auth refresh -s read:packages`, then `gh auth token`) unless it is already in the NuGet cache.
+- Tests: `dotnet test MatBiz.slnx` with `MATBIZ_TEST_DB` set to a PostgreSQL that is not Docker Desktop on the development PC, e.g. a
+  throwaway container on `ve-docker-2` (`Host=ve-docker-2;Port=<port>;Username=postgres;Password=…`); without it the `[DatabaseFact]`
+  tests are skipped. Never two test runs at the same time.
+- Run: `dotnet run --project src/MatBiz` with `MATBIZ__Database__Host=…` (and `__Port`, `__Username`, `__Password`); it creates the
+  database when it is missing and listens on http://localhost:2501 (`/api/health`, `/sample` in Development).
+- Container (owner's machine): `./scripts/redeploy.ps1` builds the image and starts the stack `local` (app 2501, pgAdmin 2502,
+  PostgreSQL 12501).
+
+A new module: folder `src/Modules/MatBiz.<Name>`, one line in `MatBiz.slnx`, pages under `src/MatBiz.Web/Areas/<id>/Pages`, API under
+`src/MatBiz.Web/Api/<id>`. End to end tests arrive with F-06.
 
 ## Gotchas
 

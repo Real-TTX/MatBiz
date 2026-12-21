@@ -1,0 +1,83 @@
+# MatBiz – Lokal (baut das Image aus diesem Ordner) mit pgAdmin
+#   ./scripts/redeploy.ps1              (baut neu und startet den Stack)
+#   docker compose -f docker-compose.local.yml up -d --build
+#   App:      http://localhost:2501
+#   pgAdmin:  http://localhost:2502   (ohne Anmeldung; Datenbank-Passwort: matbiz)
+#   Postgres: localhost:12501         (für "dotnet run" außerhalb von Docker: MATBIZ__Database__Host=localhost, MATBIZ__Database__Port=12501)
+# Der Bau braucht NUGET_AUTH_TOKEN (ein Token mit read:packages, z. B. gh auth token); die Skripte setzen es.
+name: matbiz-local
+
+services:
+  web:
+    build:
+      context: .
+      secrets:
+        - nuget_auth_token
+    image: matbiz:local
+    restart: unless-stopped
+    ports:
+      - "2501:2501"
+    environment:
+      MATBIZ__Modules__Sample: "true"     # das Beispielmodul (/sample) nur im lokalen Stack
+    volumes:
+      - matbiz-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    ports:
+      - "12501:5432"
+    environment:
+      POSTGRES_DB: matbiz
+      POSTGRES_USER: matbiz
+      POSTGRES_PASSWORD: matbiz
+    volumes:
+      - matbiz-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matbiz -d matbiz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    ports:
+      - "2502:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@matbiz.example.com
+      PGADMIN_DEFAULT_PASSWORD: matbiz
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    configs:
+      - source: servers
+        target: /pgadmin4/servers.json
+    volumes:
+      - matbiz-pgadmin:/var/lib/pgadmin
+    depends_on:
+      - db
+
+configs:
+  servers:
+    content: |
+      {"Servers": {"1": {"Name": "MatBiz (local)", "Group": "Servers", "Host": "db", "Port": 5432, "MaintenanceDB": "matbiz", "Username": "matbiz", "SSLMode": "prefer"}}}
+
+secrets:
+  nuget_auth_token:
+    environment: NUGET_AUTH_TOKEN
+
+volumes:
+  matbiz-data:
+  matbiz-db:
+  matbiz-pgadmin:
+
+# Ein festes Subnetz: auf einem Rechner mit vielen Stacks gehen Docker sonst die Adressbereiche aus
+# ("all predefined address pools have been fully subnetted").
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.25.0/24

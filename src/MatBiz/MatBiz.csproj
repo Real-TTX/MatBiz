@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The standalone MatBiz: the host that carries MatBiz.Web (Program, StandaloneBizHost, health; later accounts, sessions, the MatPlatform
+    copy, connections, backup, PWA). Assembly MatBiz (the container runs "dotnet MatBiz.dll"), namespace MatBiz.Host.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MatBiz.Host</RootNamespace>
+    <AssemblyName>MatBiz</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MatBiz.Web\MatBiz.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="Resources\**" />
+    <EmbeddedResource Include="Resources\Texts\*.json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>

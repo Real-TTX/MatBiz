@@ -1,0 +1,25 @@
+<Project>
+
+  <!--
+    What every module (src/Modules/MatBiz.<Name>) gets, so its project file stays almost empty: the root's properties, the kernel, EF Core
+    (compile-private: MatBiz.Web, which takes every module by pattern, does not see it) and its internals for the tests.
+    A new module: a folder src/Modules/MatBiz.<Name> with Models/, Data/ (internal), Business/ (public services, DTOs only), and one line in
+    MatBiz.slnx; its pages go to src/MatBiz.Web/Areas/<id>/Pages, its API to src/MatBiz.Web/Api/<id>.
+  -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\MatBiz.Kernel\MatBiz.Kernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.*" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.*" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" PrivateAssets="compile;contentfiles;analyzers;build" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Tests" />
+  </ItemGroup>
+
+</Project>
