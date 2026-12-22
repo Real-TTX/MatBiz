@@ -167,6 +167,7 @@ public sealed class ActorTests(BizFactory app)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddScoped<IAccounts>(_ => throw new InvalidOperationException());
+        builder.Services.AddScoped<IAccountInvitations>(_ => throw new InvalidOperationException());
         using var web = builder.Build();
         AccountsApi.Map(web.MapGroup("/api/apps/v1"));
 
@@ -184,6 +185,7 @@ public sealed class ActorTests(BizFactory app)
                 "POST /api/apps/v1/accounts",
                 "POST /api/apps/v1/accounts/{id:guid}/activate",
                 "POST /api/apps/v1/accounts/{id:guid}/deactivate",
+                "POST /api/apps/v1/accounts/{id:guid}/invite",
                 "PUT /api/apps/v1/account",
                 "PUT /api/apps/v1/accounts/{id:guid}",
             ],
