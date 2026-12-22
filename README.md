@@ -21,6 +21,16 @@ Einige Pakete (`MatBill.Domain`, `MatUi`, auch die eigenen `MatBiz.Domain` und `
 Packages, das auch zum Lesen ein Token will: einmal `gh auth refresh -h github.com -s read:packages`, dann `gh auth token` als
 Umgebungsvariable `NUGET_AUTH_TOKEN` setzen.
 
+## Als App installieren
+
+MatBiz lässt sich im Browser als App installieren (Manifest `manifest.webmanifest`, Service Worker `sw.js`). Seiten kommen immer zuerst
+aus dem Netz; eine schon geöffnete Seite bleibt ohne Netz lesbar und ist als Kopie gekennzeichnet, sonst erscheint „Keine Verbindung“.
+Ohne Netz wird nichts gespeichert. Beim Abmelden, auf der Anmeldeseite und beim Wechsel der Firma werden die behaltenen Seiten gelöscht.
+
+Die Symbole unter `src/MatBiz/wwwroot/img/` werden aus `branding/icon.svg` und `branding/icon-bleed.svg` (Icon-System von
+Matthix.Apps) gerendert und eingecheckt: `node tools/render-icons.mjs`, einmalig vorher `cd tests/e2e && npm install && npx
+playwright-core install chromium-headless-shell` (gerendert wird mit Playwrights eigener Headless-Shell, nie mit Edge oder Chrome).
+
 ## Einstellungen
 
 MatBiz läuft ohne jede dieser Variablen; sie verbinden es mit der Mat-Plattform (MatPlatform 2.7.0, Vertrag 2). In `docker-compose.yml`

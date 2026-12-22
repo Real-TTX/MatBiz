@@ -144,7 +144,10 @@ if (demo)
 
 app.UseMiddleware<SecurityHeaders>();
 app.UseForwardedHeaders();
-app.UseStaticFiles();
+
+// The installable app (K-23): the manifest with its own type; the browser never keeps the worker or the manifest, or an update would wait for days.
+// Static files come before the sign-in and the first setup, so both answer to anybody.
+app.UseStaticFiles(PwaFiles.Options());
 
 // the session of the cookie (K-03) before the language: a signed-in person reads the pages in the language of its account
 app.UseAuthentication();

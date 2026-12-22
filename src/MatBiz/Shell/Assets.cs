@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using MatUi.Razor;
 
@@ -20,8 +21,12 @@ public sealed class Assets
 
         using var reader = new StreamReader(file.CreateReadStream(), Encoding.UTF8);
         Sprite = reader.ReadToEnd();
+        Hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Sprite)))[..10];
     }
 
     /// <summary>The whole sprite as markup (<c>&lt;svg&gt;</c> with one <c>&lt;symbol id="mat-i-…"&gt;</c> per icon).</summary>
     public string Sprite { get; }
+
+    /// <summary>A short hash of the sprite: it changes with the version of MatUi (part of the service worker's version, K-23).</summary>
+    public string Hash { get; }
 }

@@ -66,5 +66,16 @@
   "host.Devices.Link.Next": "Next",
   "host.Devices.Link.Unknown": "This code does not exist or has expired. Start the sign-in in the program again.",
   "host.Devices.Link.Allowed": "{0} is connected.",
-  "host.Devices.Link.Denied": "{0} was denied."
+  "host.Devices.Link.Denied": "{0} was denied.",
+  "host.Offline.Title": "No connection",
+  "host.Offline.Text": "MatBiz cannot reach the server right now. Pages you had already opened can still be read; saving works again as soon as the connection is back.",
+  "host.Offline.Status": "Retrying automatically.",
+  "host.Offline.Retry": "Try again",
+  "host.Shell.Offline.Title": "No connection.",
+  "host.Shell.Offline.Text": "Nothing can be saved until the connection is back.",
+  "host.Shell.Offline.CopyFrom": "This is a saved copy from {0}, {1}. Nothing can be saved until the connection is back.",
+  "host.Shell.Offline.Back": "The connection is back.",
+  "host.Shell.Offline.StillOffline": "Still no connection.",
+  "host.Shell.Offline.Connecting": "Connecting …",
+  "host.Shell.Offline.NotSaved": "No connection: nothing was saved. Your input stays on the page; send it again once the connection is back."
 }

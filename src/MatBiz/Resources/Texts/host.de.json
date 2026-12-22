@@ -66,5 +66,16 @@
   "host.Devices.Link.Next": "Weiter",
   "host.Devices.Link.Unknown": "Diesen Code gibt es nicht oder er ist abgelaufen. Starte die Anmeldung im Programm neu.",
   "host.Devices.Link.Allowed": "{0} ist verbunden.",
-  "host.Devices.Link.Denied": "{0} wurde abgelehnt."
+  "host.Devices.Link.Denied": "{0} wurde abgelehnt.",
+  "host.Offline.Title": "Keine Verbindung",
+  "host.Offline.Text": "MatBiz erreicht den Server gerade nicht. Seiten, die du schon geöffnet hattest, kannst du weiter lesen; speichern geht wieder, sobald die Verbindung zurück ist.",
+  "host.Offline.Status": "Es wird automatisch erneut versucht.",
+  "host.Offline.Retry": "Erneut versuchen",
+  "host.Shell.Offline.Title": "Keine Verbindung.",
+  "host.Shell.Offline.Text": "Gespeichert werden kann erst wieder, wenn die Verbindung zurück ist.",
+  "host.Shell.Offline.CopyFrom": "Das ist eine gespeicherte Kopie vom {0}, {1} Uhr. Gespeichert werden kann erst wieder, wenn die Verbindung zurück ist.",
+  "host.Shell.Offline.Back": "Die Verbindung ist wieder da.",
+  "host.Shell.Offline.StillOffline": "Noch keine Verbindung.",
+  "host.Shell.Offline.Connecting": "Verbinde …",
+  "host.Shell.Offline.NotSaved": "Keine Verbindung: Es wurde nichts gespeichert. Deine Eingaben bleiben auf der Seite; sende sie erneut, sobald die Verbindung zurück ist."
 }
