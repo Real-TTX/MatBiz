@@ -66,8 +66,8 @@ public sealed class BizFactoryTests
         {
             // the services are configured while the app starts: what the variable says there is what the app sees
             await using var app = BizFactory.With(_ => duringStart = Environment.GetEnvironmentVariable(name));
-            // a person without a company: the page needs a sign-in (K-03), and no company switches the module off
-            using var sample = await app.ClientAs(TestActors.Member(7_777)).GetAsync(new Uri("/sample", UriKind.Relative));
+            // a person without a company: the page needs a sign-in (K-03) and its right (K-04), and no company switches the module off
+            using var sample = await app.ClientAs(TestActors.Member(7_777, MatBiz.Sample.SampleModule.NotesRead)).GetAsync(new Uri("/sample", UriKind.Relative));
 
             Assert.True(app.Services.GetRequiredService<IHostEnvironment>().IsDevelopment());
             Assert.Equal(HttpStatusCode.OK, sample.StatusCode);

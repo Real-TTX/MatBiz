@@ -82,9 +82,10 @@ public sealed class SampleTests
     [Fact]
     public async Task Without_a_company_there_are_no_notes_and_no_database_is_asked()
     {
+        // an administrator without a company passes the sign-in and the right (K-04); the service answers nothing without asking the database
         await using var app = new TestApp(db: null, sample: true);
 
-        var notes = await app.CreateClient().GetStringAsync(new Uri("/api/apps/v1/sample/notes", UriKind.Relative));
+        var notes = await app.As(Acting.Admin).CreateClient().GetStringAsync(new Uri("/api/apps/v1/sample/notes", UriKind.Relative));
 
         Assert.Equal("[]", notes);
     }

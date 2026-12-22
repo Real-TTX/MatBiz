@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Companies;
+using MatBiz.Sample;
 using MatBiz.Tests.Support;
 
 namespace MatBiz.Tests.Companies;
@@ -116,7 +117,8 @@ public sealed class CompanyPageTests(BizFactory app)
         var first = await app.CreateCompanyAsync($"Wechsel {tag} Eins", person);
         var second = await app.CreateCompanyAsync($"Wechsel {tag} Zwei", person);
         var foreign = await app.CreateCompanyAsync($"Wechsel {tag} Fremd");
-        var client = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+        // the form of the switch is posted with the token of the sample's page, which needs its right (K-04)
+        var client = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage, SampleModule.NotesRead));
 
         // two companies and none chosen yet: no company, so no master data
         using (var none = await client.GetAsync(new Uri("/Company", UriKind.Relative)))

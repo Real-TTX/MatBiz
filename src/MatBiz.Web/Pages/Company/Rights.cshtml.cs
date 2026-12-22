@@ -10,7 +10,7 @@ namespace MatBiz.Web.Pages.Company;
 
 /// <summary>
 /// The matrix of rights and roles (<c>/Company/Rights</c>): rows are the rights by module, columns the roles; one form with "Save" below it,
-/// the differences from the default marked, "back to the default" per default role. Under 720 px the same form shows one role per section.
+/// the differences from the default marked, "back to the default" per default role. Under 720 px MatUi draws each right as a card with one check per role.
 /// A check posts <c>Grant=&lt;role&gt;|&lt;right&gt;</c>, the revision of each role <c>Revision=&lt;role&gt;|&lt;revision&gt;</c>.
 /// </summary>
 [RequireRight(KernelRights.RolesManage)]

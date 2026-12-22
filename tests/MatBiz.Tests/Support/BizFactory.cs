@@ -6,6 +6,7 @@ using MatBiz.Host.Accounts.Web;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Rights;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -166,6 +167,28 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
             return new TestAccount(account.PersonId, account.Id, account.Email, password);
         });
+    }
+
+    /// <summary>
+    /// Creates an account (<see cref="CreateAccountAsync"/>) and makes it a member of the company <paramref name="companyId"/> through the persons of
+    /// the company (K-04) with the roles of the keys <paramref name="roles"/> (<c>viewer</c>, <c>staff</c>, <c>manager</c> or a role of the company's
+    /// own); without roles it gets the role of a new member.
+    /// </summary>
+    public async Task<TestAccount> CreatePersonAsync(long companyId, params string[] roles)
+    {
+        var account = await CreateAccountAsync();
+        await AsAsync(TestActors.System(companyId), async sp =>
+        {
+            List<Guid>? roleIds = null;
+            if (roles.Length > 0)
+            {
+                var all = await sp.GetRequiredService<RoleService>().ListAsync();
+                roleIds = [.. roles.Select(key => all.FirstOrDefault(r => r.Key == key)?.Id ?? throw new InvalidOperationException($"The company has no role '{key}'."))];
+            }
+
+            await sp.GetRequiredService<PeopleService>().AddByEmailAsync(account.Email, roleIds);
+        });
+        return account;
     }
 
     /// <summary>

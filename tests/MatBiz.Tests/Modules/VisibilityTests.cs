@@ -15,10 +15,12 @@ public sealed class VisibilityTests(ModuleFactory app)
         var company = await app.CreateCompanyAsync("Sichtbar");
         var modules = app.Modules;
 
-        Assert.Equal(["alpha.things.read", "sample.notes.write"], modules.RightsOf(company.Id).Select(r => r.Key).Order(StringComparer.Ordinal));
+        // the kernel's rights are always there (K-04); here the modules'
+        Assert.Equal(["alpha.things.read", "sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));
         Assert.Equal(["/alpha", "/sample"], modules.Contributions<MenuEntry>(company.Id).Select(e => e.Href).Order(StringComparer.Ordinal));
         Assert.Equal(["alpha.basic", "sample.notes"], (await modules.FeaturesAsync(company.Id)).Order(StringComparer.Ordinal));
-        Assert.Empty(modules.RightsOf(companyId: null));
+        Assert.Empty(ModuleRights(modules, companyId: null));
+        Assert.Contains("kernel.roles.manage", modules.RightsOf(companyId: null).Select(r => r.Key));
 
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.EnableAsync("beta", withRequirements: false));
         app.Probe.Condition = true;
@@ -35,7 +37,7 @@ public sealed class VisibilityTests(ModuleFactory app)
 
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("beta"));
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("alpha"));
-        Assert.Equal(["sample.notes.write"], modules.RightsOf(company.Id).Select(r => r.Key));
+        Assert.Equal(["sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));
         Assert.Equal(["/sample"], modules.Contributions<MenuEntry>(company.Id).Select(e => e.Href));
         Assert.Equal(["sample.notes"], await modules.FeaturesAsync(company.Id));
 
@@ -43,6 +45,9 @@ public sealed class VisibilityTests(ModuleFactory app)
         Assert.Contains(BetaModule.Write, modules.AllContributions<RightDefinition>().Select(r => r.Key));
         Assert.Contains(ModuleEvents.Enabled, modules.Contributions<Kernel.Events.EventDefinition>(company.Id).Select(e => e.Type));
     }
+
+    private static IEnumerable<string> ModuleRights(IModules modules, long? companyId) =>
+        modules.RightsOf(companyId).Where(r => r.ModuleId != "kernel").Select(r => r.Key).Order(StringComparer.Ordinal);
 
     [DatabaseFact]
     public async Task A_read_contract_falls_back_to_the_empty_implementation()

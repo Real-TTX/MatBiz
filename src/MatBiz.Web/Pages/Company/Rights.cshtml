@@ -10,8 +10,8 @@
 <partial name="_AccessTabs" model="@("Rights")" />
 <partial name="_MatFormSummary" model="ViewData.ModelState" />
 
-@* wide: one table per module, a column per role *@
-<form id="rights-form" class="mat-form mat-hide-sm" method="post" novalidate>
+@* one table per module, a column per role; under 720 px MatUi draws every right as a card with one labelled check per role *@
+<form id="rights-form" class="mat-form" method="post" novalidate>
     @foreach (var role in roles)
     {
         <input type="hidden" name="Revision" value="@(role.Id + "|" + role.Revision)" />
@@ -70,48 +70,3 @@
     </div>
 </form>
 
-@* narrow: one section per role, the rights of each module below it *@
-<form id="rights-form-narrow" class="mat-form biz-only-sm" method="post" novalidate>
-    @foreach (var role in roles)
-    {
-        <input type="hidden" name="Revision" value="@(role.Id + "|" + role.Revision)" />
-    }
-    @for (var i = 0; i < roles.Count; i++)
-    {
-        var role = roles[i];
-        <section class="mat-card" aria-label="@role.Name">
-            <div class="mat-card__head"><h2 class="mat-card__title">@role.Name</h2></div>
-            <div class="mat-card__body">
-                @foreach (var group in Model.Matrix.Groups)
-                {
-                    <h3 class="mat-muted">@group.ModuleName</h3>
-                    <div class="mat-checks" role="group" aria-label="@(role.Name + ": " + group.ModuleName)">
-                        @foreach (var row in group.Rows)
-                        {
-                            var cell = row.Cells[i];
-                            <label class="mat-check">
-                                <input type="checkbox" name="Grant" value="@(role.Id + "|" + row.Right.Key)" checked="@cell.Granted" />
-                                <span class="mat-check__text">
-                                    @row.Right.Label
-                                    @if (!cell.IsDefault)
-                                    {
-                                        <span class="mat-pill mat-pill--warn">@L["rights.Matrix.Changed"]</span>
-                                    }
-                                </span>
-                            </label>
-                        }
-                    </div>
-                }
-                @if (role.IsStandard)
-                {
-                    <div class="mat-btn-row">
-                        <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Reset&amp;role=@role.Id" formnovalidate data-confirm="@L["rights.Matrix.ResetConfirm", role.Name]">@UiHtml.Icon("undo")<span>@L["rights.Matrix.Reset"]</span></button>
-                    </div>
-                }
-            </div>
-        </section>
-    }
-    <div class="mat-btn-row">
-        <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("save")<span>@L["rights.Save"]</span></button>
-    </div>
-</form>

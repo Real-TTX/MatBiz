@@ -61,7 +61,7 @@ public static partial class ModuleRules
 
             foreach (var right in module.Of<RightDefinition>())
             {
-                if (!RightPattern().IsMatch(right.Key) || !HasPrefix(right.Key, id))
+                if (!Contracts.Rights.RightKey.IsValid(right.Key, id))
                 {
                     problems.Add($"Module '{id}': the right '{right.Key}' must begin with '{id}.' and have only lower case letters, digits, '_' and dots, at most 64 characters.");
                 }
