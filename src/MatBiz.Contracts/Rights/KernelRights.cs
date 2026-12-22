@@ -17,4 +17,10 @@ public static class KernelRights
 
     /// <summary>Change the settings of the company (<c>/Settings/General</c>, <c>/Settings/Module</c>, <c>PUT /api/apps/v1/settings/{module}?level=company</c>).</summary>
     public const string SettingsManage = "kernel.settings.manage";
+
+    /// <summary>See the event catalogue, the counters and the given-up events, and deliver one again (<c>/Settings/Events</c>, <c>GET /api/apps/v1/events</c>).</summary>
+    public const string EventsRead = "kernel.events.read";
+
+    /// <summary>Create, change, test and delete the webhooks of the company (<c>/Settings/Webhooks</c>, <c>/api/apps/v1/webhooks</c>).</summary>
+    public const string WebhooksManage = "kernel.webhooks.manage";
 }

@@ -1,0 +1,112 @@
+@page
+@model MatBiz.Web.Pages.Settings.EventsModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["events.Title"].Value;
+    ViewData["PageSub"] = L["events.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, null), (L["events.Title"].Value, null) };
+    ViewData["Width"] = "wide";
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Webhooks">@L["events.Webhooks.Title"]</a>
+}
+<div class="mat-stats" id="event-stats">
+    <div class="mat-stat">
+        <span class="mat-stat__label">@L["events.Stat.Pending"]</span>
+        <span class="mat-stat__value">@Model.Summary.Pending</span>
+    </div>
+    <div class="mat-stat">
+        <span class="mat-stat__label">@L["events.Stat.GivenUp"]</span>
+        <span class="mat-stat__value">@Model.Summary.GivenUp</span>
+    </div>
+    <div class="mat-stat">
+        <span class="mat-stat__label">@L["events.Stat.FailedDeliveries"]</span>
+        <span class="mat-stat__value">@Model.Summary.FailedDeliveries</span>
+    </div>
+</div>
+
+@if (Model.Failed.Items.Count > 0)
+{
+    <div class="mat-card" id="failed-events">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["events.Failed.Title"]</h2></div>
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["events.Failed.Text"]</p>
+            <mat-table caption="@L["events.Failed.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["events.Failed.Column.Event"]</th>
+                        <th scope="col">@L["events.Failed.Column.Error"]</th>
+                        <th scope="col">@L["events.Failed.Column.Time"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["events.Failed.Retry"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var failed in Model.Failed.Items)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["events.Failed.Column.Event"]">
+                                <div class="mat-table__name"><span class="mat-mono">@failed.Type<small>@failed.EventId</small></span></div>
+                            </td>
+                            <td data-label="@L["events.Failed.Column.Error"]">@failed.LastError <small class="mat-muted">@L["events.Deliveries.Attempts", failed.Attempts]</small></td>
+                            <td data-label="@L["events.Failed.Column.Time"]">@UiDates.Stamp(failed.OccurredUtc.UtcDateTime)</td>
+                            <td>
+                                <form method="post" asp-page-handler="Retry">
+                                    <input type="hidden" name="source" value="@failed.Source" />
+                                    <input type="hidden" name="eventId" value="@failed.EventId" />
+                                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@L["events.Failed.Retry"]</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+            <partial name="_MatPager" model="Model.Pager" />
+        </div>
+    </div>
+}
+
+<div class="mat-card" id="event-catalogue">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["events.Catalogue.Title"]</h2></div>
+    <div class="mat-card__body">
+        <p class="mat-muted">@L["events.Catalogue.Text"]</p>
+        <pre class="mat-code"><code>{ "id": "…", "type": "…", "version": 1, "occurredUtc": "…", "companyId": "…", "personId": null, "source": "…", "correlationId": "…", "data": { … } }</code></pre>
+    </div>
+    <div class="mat-accordion">
+        @foreach (var contract in Model.Events)
+        {
+            <details class="mat-accordion__item" name="event-catalogue">
+                <summary>
+                    <span class="mat-table__name"><span class="mat-mono">@contract.Type<small>v@(contract.Version) · @MatBiz.Web.Pages.Settings.EventsModel.ModuleName(contract.ModuleId)</small></span></span>
+                    @UiHtml.Icon("chevron-down", "mat-accordion__chev")
+                </summary>
+                <div class="mat-accordion__body">
+                    <p>@L[contract.DescriptionKey]</p>
+                    @if (contract.Fields.Count > 0)
+                    {
+                        <mat-table caption="@L["events.Catalogue.Fields"]">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["events.Catalogue.Column.Field"]</th>
+                                    <th scope="col">@L["events.Catalogue.Column.Type"]</th>
+                                    <th scope="col">@L["events.Catalogue.Column.Nullable"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var field in contract.Fields)
+                                {
+                                    <tr>
+                                        <td class="mat-table__primary mat-mono" data-label="@L["events.Catalogue.Column.Field"]">@field.Name</td>
+                                        <td class="mat-mono" data-label="@L["events.Catalogue.Column.Type"]">@field.Type</td>
+                                        <td data-label="@L["events.Catalogue.Column.Nullable"]">@(field.Nullable ? L["events.Catalogue.Yes"].Value : L["events.Catalogue.No"].Value)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </mat-table>
+                    }
+                    <p class="mat-muted">@L["events.Catalogue.Sample"]</p>
+                    <pre class="mat-code"><code>@MatBiz.Web.Pages.Settings.EventsModel.Sample(contract)</code></pre>
+                </div>
+            </details>
+        }
+    </div>
+</div>

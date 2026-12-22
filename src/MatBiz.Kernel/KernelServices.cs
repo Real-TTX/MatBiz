@@ -15,7 +15,7 @@ public static class KernelServices
 {
     /// <summary>
     /// Registers the core services of MatBiz: the kernel's database and the migrator, the change log, the audit log (the sink of
-    /// every save, <see cref="IAuditLog"/> and <see cref="AuditTrail"/>), the companies (K-02), files and attachments (K-15), the number ranges (K-08), the settings (K-09), the default layout of the database
+    /// every save, <see cref="IAuditLog"/> and <see cref="AuditTrail"/>), the companies (K-02), files and attachments (K-15), the number ranges (K-08), the settings (K-09), events and webhooks (K-07), the default layout of the database
     /// (<see cref="BizDataOptions"/>; a host that wants a prefix registers its own) and the register of the modules (K-05) with every module
     /// found next to the application (<see cref="ModuleDiscovery"/>; the development modules only with <c>Modules:Sample</c>).
     /// </summary>
@@ -37,6 +37,7 @@ public static class KernelServices
         Files.FileServices.AddFiles(services);
         Numbers.NumberServices.AddNumbers(services);
         Settings.SettingsServices.AddSettings(services);
+        Events.EventServices.AddEvents(services);
 
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;

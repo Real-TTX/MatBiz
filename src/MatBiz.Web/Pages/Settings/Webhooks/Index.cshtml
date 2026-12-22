@@ -1,0 +1,65 @@
+@page
+@model MatBiz.Web.Pages.Settings.Webhooks.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["events.Webhooks.Title"].Value;
+    ViewData["PageSub"] = L["events.Webhooks.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, null), (L["events.Webhooks.Title"].Value, null) };
+    var empty = new EmptyStateModel("plug", L["events.Webhooks.Empty.Title"].Value, L["events.Webhooks.Empty.Text"].Value, true, "/Settings/Webhooks/Edit", L["events.Webhooks.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Events">@L["events.Title"]</a>
+    <a class="mat-btn mat-btn--primary" href="/Settings/Webhooks/Edit">@L["events.Webhooks.New"]</a>
+}
+@if (Model.Webhooks.Count == 0)
+{
+    <partial name="_MatEmpty" model="empty" />
+}
+else
+{
+    <mat-table caption="@L["events.Webhooks.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["events.Webhooks.Column.Name"]</th>
+                <th scope="col">@L["events.Webhooks.Column.Events"]</th>
+                <th scope="col">@L["events.Webhooks.Column.Last"]</th>
+                <th scope="col">@L["events.Webhooks.Column.State"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var hook in Model.Webhooks)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["events.Webhooks.Column.Name"]">
+                        <div class="mat-table__name"><span><a href="/Settings/Webhooks/Edit?id=@hook.Id">@hook.Name</a><small class="mat-mono">@hook.Url</small></span></div>
+                    </td>
+                    <td data-label="@L["events.Webhooks.Column.Events"]">@(hook.EventTypes.Count == 0 ? L["events.Webhooks.AllEvents"].Value : string.Join(", ", hook.EventTypes))</td>
+                    <td data-label="@L["events.Webhooks.Column.Last"]">
+                        @if (hook.LastDeliveryUtc is { } last)
+                        {
+                            <span>@UiDates.Stamp(last.UtcDateTime)@(hook.LastStatusCode is { } code ? " · HTTP " + code : string.Empty)</span>
+                        }
+                        else
+                        {
+                            <span class="mat-muted">@L["events.Webhooks.Never"]</span>
+                        }
+                    </td>
+                    <td data-label="@L["events.Webhooks.Column.State"]">
+                        @if (!hook.IsActive)
+                        {
+                            <span class="mat-pill mat-pill--plain">@L["events.Webhooks.Off"]</span>
+                        }
+                        else if (hook.FailedInRow > 0)
+                        {
+                            <span class="mat-pill mat-pill--warn">@L["events.Webhooks.Failing", hook.FailedInRow]</span>
+                        }
+                        else
+                        {
+                            <span class="mat-pill mat-pill--ok">@L["events.Webhooks.On"]</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}

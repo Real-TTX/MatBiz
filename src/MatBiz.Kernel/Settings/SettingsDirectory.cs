@@ -45,12 +45,12 @@ public static class SettingsEntries
         new("company", "settings.Entry.Company", "settings.Entry.Company.Text", "briefcase", "/Company", KernelRights.CompanyManage, SettingsGroup.Company, 10),
         new("general", "settings.Entry.General", "settings.Entry.General.Text", "sliders", "/Settings/General", KernelRights.SettingsManage, SettingsGroup.Company, 20),
 
-        // the rights of the pages of K-07 and K-10 are named here as text until their constants are in KernelRights, so that no package waits for another
+        // the rights of the pages of K-10 are named here as text until their constants are in KernelRights, so that no package waits for another
         new("numbers", "settings.Entry.Numbers", "settings.Entry.Numbers.Text", "list-ordered", "/Settings/Numbers", KernelRights.NumbersManage, SettingsGroup.Company, 30),
         new("fields", "settings.Entry.Fields", "settings.Entry.Fields.Text", "text-box", "/Settings/Fields", "kernel.fields.manage", SettingsGroup.Data, 10),
         new("lookups", "settings.Entry.Lookups", "settings.Entry.Lookups.Text", "list", "/Settings/Lookups", "kernel.lookups.manage", SettingsGroup.Data, 20),
-        new("events", "settings.Entry.Events", "settings.Entry.Events.Text", "bell", "/Settings/Events", "kernel.events.read", SettingsGroup.Data, 30),
-        new("webhooks", "settings.Entry.Webhooks", "settings.Entry.Webhooks.Text", "link", "/Settings/Webhooks", "kernel.webhooks.manage", SettingsGroup.Data, 40),
+        new("events", "settings.Entry.Events", "settings.Entry.Events.Text", "bell", "/Settings/Events", KernelRights.EventsRead, SettingsGroup.Data, 30),
+        new("webhooks", "settings.Entry.Webhooks", "settings.Entry.Webhooks.Text", "link", "/Settings/Webhooks", KernelRights.WebhooksManage, SettingsGroup.Data, 40),
         new("audit", "settings.Entry.Audit", "settings.Entry.Audit.Text", "clock", "/Settings/Audit", KernelRights.AuditRead, SettingsGroup.Data, 50),
         new("companies", "settings.Entry.Companies", "settings.Entry.Companies.Text", "layers", "/Settings/Companies", null, SettingsGroup.Technical, 10),
         new("users", "settings.Entry.Users", "settings.Entry.Users.Text", "users", "/Settings/Users", null, SettingsGroup.Technical, 20),

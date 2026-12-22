@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace MatBiz.Contracts.Events;
 
 /// <summary>
-/// An event as it is stored, handed to the handlers and sent to webhooks: the same JSON everywhere. <see cref="Type"/> and
-/// <see cref="Version"/> are the contract (<c>contacts.contact.created</c>, 1). The type is laid out by K-05 (the manifest's handlers take it);
-/// its behaviour (reading the payload, writing the JSON) comes with K-07.
+/// An event as it is stored, handed to the handlers and sent to webhooks: the same JSON everywhere (<see cref="ToJson"/>, written with
+/// <see cref="BizJson.Options"/>). <see cref="Type"/> and <see cref="Version"/> are the contract (<c>contacts.contact.created</c>, 1); a handler
+/// reads the payload with <see cref="DataAs{T}"/>.
 /// </summary>
 /// <param name="Id">The id of the event (a handler that runs twice recognizes it).</param>
 /// <param name="Type">The type.</param>
@@ -25,4 +25,20 @@ public sealed record EventEnvelope(
     Guid? PersonId,
     string Source,
     string? CorrelationId,
-    JsonElement Data);
+    JsonElement Data)
+{
+    /// <summary>The payload as <typeparamref name="T"/> (read with <see cref="BizJson.Options"/>).</summary>
+    /// <exception cref="JsonException">The payload does not fit <typeparamref name="T"/>.</exception>
+    public T DataAs<T>() =>
+        Data.ValueKind is JsonValueKind.Undefined
+            ? throw new JsonException($"The event {Type} has no payload.")
+            : Data.Deserialize<T>(BizJson.Options) ?? throw new JsonException($"The payload of {Type} is null.");
+
+    /// <summary>The envelope as JSON, as a webhook gets it: <c>id</c>, <c>type</c>, <c>version</c>, <c>occurredUtc</c>, <c>companyId</c> … <c>data</c>.</summary>
+    public string ToJson() => JsonSerializer.Serialize(this, BizJson.Options);
+
+    /// <summary>Reads an envelope written by <see cref="ToJson"/>.</summary>
+    /// <exception cref="JsonException">It is no envelope.</exception>
+    public static EventEnvelope FromJson(string json) =>
+        JsonSerializer.Deserialize<EventEnvelope>(json, BizJson.Options) ?? throw new JsonException("The JSON is no event.");
+}

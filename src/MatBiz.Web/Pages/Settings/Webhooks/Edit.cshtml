@@ -1,0 +1,88 @@
+@page
+@model MatBiz.Web.Pages.Settings.Webhooks.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["events.Webhooks.New"].Value : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["events.Webhooks.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, null), (L["events.Webhooks.Title"].Value, "/Settings/Webhooks"), (title, null) };
+    ViewData["Width"] = "narrow";
+    var events = Model.Events;
+}
+@if (Model.NewSecret is { } secret)
+{
+    <div class="mat-card" id="webhook-secret-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["events.Webhooks.Secret.Title"]</h2></div>
+        <div class="mat-card__body">
+            <div class="mat-alert mat-alert--warning" role="alert">
+                <div class="mat-alert__body">@L["events.Webhooks.Secret.Once"]</div>
+            </div>
+            <pre class="mat-code" id="webhook-secret" data-copy="#webhook-secret"><code>@secret</code></pre>
+        </div>
+    </div>
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["events.Webhooks.Field.Name"]" required value="@Model.Name" maxlength="100" msg-required="@L["events.Error.NameRequired"]" full />
+            <mat-field name="Address" kind="url" label="@L["events.Webhooks.Field.Url"]" hint="@L["events.Webhooks.Field.Url.Hint"]" required value="@Model.Address" maxlength="2000"
+                       msg-required="@L["events.Error.UrlRequired"]" placeholder="https://example.com/matbiz/webhook" mono full />
+            <mat-field name="EventTypes" kind="picker" multiple label="@L["events.Webhooks.Field.Events"]" hint="@L["events.Webhooks.Field.Events.Hint"]"
+                       value="@Model.EventTypes" options="events" full />
+            <mat-field name="IsActive" kind="switch" label="@L["events.Webhooks.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["events.Webhooks.Create"].Value : L["events.Webhooks.Save"].Value)" back="/Settings/Webhooks"
+                 delete-handler="@(isNew ? null : "Delete")" delete-confirm="@L["events.Webhooks.DeleteConfirm"]">
+        @if (!isNew)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Test&amp;id=@Model.Id" formnovalidate>@L["events.Webhooks.Test"]</button>
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Secret&amp;id=@Model.Id" formnovalidate
+                    data-confirm="@L["events.Webhooks.Secret.RenewConfirm"]">@L["events.Webhooks.Secret.Renew"]</button>
+        }
+    </mat-buttons>
+</form>
+@if (!isNew)
+{
+    <div class="mat-card" id="deliveries">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["events.Deliveries.Title"]</h2></div>
+        <div class="mat-card__body">
+            @if (Model.Deliveries.Count == 0)
+            {
+                <p class="mat-muted">@L["events.Deliveries.Empty"]</p>
+            }
+            else
+            {
+                <mat-table caption="@L["events.Deliveries.Title"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["events.Deliveries.Column.Event"]</th>
+                            <th scope="col">@L["events.Deliveries.Column.State"]</th>
+                            <th scope="col">@L["events.Deliveries.Column.Answer"]</th>
+                            <th scope="col">@L["events.Deliveries.Column.Time"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var delivery in Model.Deliveries)
+                        {
+                            <tr>
+                                <td class="mat-table__primary mat-mono" data-label="@L["events.Deliveries.Column.Event"]">@delivery.EventType</td>
+                                <td data-label="@L["events.Deliveries.Column.State"]">
+                                    <span class="mat-pill mat-pill--@MatBiz.Web.Pages.Settings.Webhooks.EditModel.Tone(delivery.State)">@L["events.Delivery." + delivery.State]</span>
+                                    <small class="mat-muted">@L["events.Deliveries.Attempts", delivery.Attempts]</small>
+                                </td>
+                                <td data-label="@L["events.Deliveries.Column.Answer"]">@(delivery.LastStatusCode is { } code ? "HTTP " + code : string.Empty)@(delivery.LastError is { } error ? " " + error : string.Empty)</td>
+                                <td data-label="@L["events.Deliveries.Column.Time"]">@UiDates.Stamp((delivery.DeliveredUtc ?? delivery.CreatedUtc).UtcDateTime)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            }
+        </div>
+    </div>
+}

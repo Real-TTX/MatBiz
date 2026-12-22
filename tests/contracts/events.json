@@ -1,0 +1,130 @@
+[
+  {
+    "type": "kernel.company.changed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.CompanyChanged",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "slug",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.company.created",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.CompanyCreated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "slug",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.company.deactivated",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.CompanyDeactivated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "slug",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.module.disabled",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "kernel.Event.ModuleDisabled",
+    "fields": [
+      {
+        "name": "moduleId",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.module.enabled",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "kernel.Event.ModuleEnabled",
+    "fields": [
+      {
+        "name": "moduleId",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.webhook.test",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.WebhookTest",
+    "fields": [
+      {
+        "name": "message",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "webhook",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  }
+]
