@@ -34,7 +34,8 @@ internal static class DocumentOutputServices
             sp.GetRequiredService<StationeryService>(),
             sp.GetRequiredService<ILineExtensions>(),
             sp.GetRequiredService<IModules>(),
-            sp));
+            sp,
+            sp.GetRequiredService<ITaxProfiles>()));
         services.TryAddScoped<IDocumentOutput>(sp => new DocumentOutput(
             sp.GetRequiredService<IDocuments>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<PrintDocumentBuilder>(), sp.GetRequiredService<KernelDbContext>()));
         services.TryAddScoped(sp => new PdfIssueStep(sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<PrintDocumentBuilder>()));

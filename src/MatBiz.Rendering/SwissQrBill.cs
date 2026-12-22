@@ -89,18 +89,18 @@ public static class SwissQrBills
     public static string CreditorReference(string text)
     {
         var only = new string((text ?? string.Empty).Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
-        return Payments.CreateISO11649Reference(only.Length == 0 ? "0" : only[^Math.Min(21, only.Length)..]);
+        return Payments.CreateIso11649Reference(only.Length == 0 ? "0" : only[^Math.Min(21, only.Length)..]);
     }
 
     /// <summary>Whether <paramref name="iban"/> is a QR-IBAN (its institution identification between 30000 and 31999): it takes a QR reference only.</summary>
-    public static bool IsQrIban(string? iban) => !string.IsNullOrWhiteSpace(iban) && Payments.IsQRIBAN(iban.Replace(" ", string.Empty, StringComparison.Ordinal));
+    public static bool IsQrIban(string? iban) => !string.IsNullOrWhiteSpace(iban) && Payments.IsQrIban(iban.Replace(" ", string.Empty, StringComparison.Ordinal));
 
     /// <summary>The messages of the check of the guidelines (field and message key of the generator); empty when the bill is valid.</summary>
     public static IReadOnlyList<string> Check(PrintSwissQrBill bill, string language = "de")
     {
         ArgumentNullException.ThrowIfNull(bill);
         var result = QRBill.Validate(bill.ToBill(language));
-        return result.IsValid ? [] : [.. result.ValidationMessages.Where(m => m.Type == MessageType.Error).Select(m => $"{m.Field}: {m.MessageKey}")];
+        return result.IsValid ? [] : [.. result.ValidationMessages.Where(m => m.Type == ValidationMessage.MessageType.Error).Select(m => $"{m.Field}: {m.MessageKey}")];
     }
 
     /// <summary>The text of the Swiss QR code (SPC, version 0200, coding 1).</summary>
@@ -121,9 +121,12 @@ public static class SwissQrBills
 
         var clean = validation.CleanedBill;
         var svg = System.Text.Encoding.UTF8.GetString(QRBill.Generate(clean));
-        var amount = clean.Amount is { } a ? a.ToString("#,##0.00", fmt.Culture).Replace(fmt.Culture.NumberFormat.NumberGroupSeparator, " ", StringComparison.Ordinal) : null;
-        var reference = string.IsNullOrEmpty(clean.Reference) ? null : Payments.FormatReference(clean.Reference);
-        var account = Payments.FormatIBAN(clean.Account);
+        // the amount as the guidelines write it in every language: a space between the thousands, a point before the cents (1 949.75)
+        var amount = clean.Amount is { } a ? a.ToString("#,##0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " ", StringComparison.Ordinal) : null;
+        var reference = string.IsNullOrEmpty(clean.Reference) ? null
+            : clean.Reference.StartsWith("RF", StringComparison.Ordinal) ? string.Join(' ', clean.Reference.Chunk(4).Select(c => new string(c)))
+            : Payments.FormatQrReferenceNumber(clean.Reference);
+        var account = Payments.FormatIban(clean.Account);
 
         container.DefaultTextStyle(x => x.FontColor(Colors.Black).LineHeight(1.1f)).Column(col =>
         {

@@ -114,7 +114,8 @@ public sealed record CompanyDto
 /// <summary>
 /// What a page or a client sends to create or change a company. Empty texts are stored as nothing; <see cref="Slug"/> empty means "from the
 /// name" for a new company and "as it is" for a change; <see cref="Country"/>, <see cref="Currency"/>, <see cref="Language"/> and
-/// <see cref="TimeZone"/> empty take their defaults (<c>DE</c>, <c>EUR</c>, <c>de</c>, <c>Europe/Berlin</c>).
+/// <see cref="TimeZone"/> empty take their defaults (<c>DE</c>, <c>EUR</c>, <c>de</c>, <c>Europe/Berlin</c>); an empty currency takes the one of the
+/// country's tax profile when MatBiz has one (<c>CH</c>: <c>CHF</c>, X-04).
 /// </summary>
 public sealed record CompanyInput
 {

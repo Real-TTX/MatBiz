@@ -514,7 +514,7 @@ public sealed partial class CompanyService
             throw new BizException("invalid", "company.Error.Country") { Field = nameof(CompanyInput.Country) };
         }
 
-        var currency = Text(input.Currency, 3, nameof(CompanyInput.Currency))?.ToUpperInvariant() ?? CompanyDefaults.Currency;
+        var currency = Text(input.Currency, 3, nameof(CompanyInput.Currency))?.ToUpperInvariant() ?? TaxProfiles.Find(country)?.Currency ?? CompanyDefaults.Currency;
         if (!currency.All(c => c is >= 'A' and <= 'Z') || currency.Length != 3)
         {
             throw new BizException("invalid", "company.Error.Currency") { Field = nameof(CompanyInput.Currency) };

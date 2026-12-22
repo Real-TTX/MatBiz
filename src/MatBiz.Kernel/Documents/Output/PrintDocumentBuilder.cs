@@ -110,7 +110,8 @@ internal sealed class PrintDocumentBuilder(
     StationeryService stationery,
     ILineExtensions extensions,
     IModules modules,
-    IServiceProvider services)
+    IServiceProvider services,
+    ITaxProfiles taxes)
 {
     /// <summary>The culture of a language of MatBiz: <c>en</c> is <c>en-GB</c>, everything else <c>de-DE</c>; a culture name stays.</summary>
     public static string CultureOf(string? language) => language switch
@@ -143,6 +144,8 @@ internal sealed class PrintDocumentBuilder(
             : null;
 
         var draft = document.Phase == DocumentPhase.Draft;
+        var profile = await taxes.ForCompanyAsync(ct);
+        var terms = Terms(document, type, labels, fmt);
         var print = new PrintDocument
         {
             Title = T(type.TitleKey),
@@ -155,12 +158,13 @@ internal sealed class PrintDocumentBuilder(
             IntroText = Clean(document.IntroText),
             Lines = await LinesAsync(document, type, ct),
             PricesGross = document.PriceMode == PriceMode.Gross,
-            Totals = Totals(document),
+            Totals = Totals(document, profile, language),
             TaxNotes = [.. document.Notes.Select(n => n.Text).Append(Clean(document.ExemptionReason)).OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.Ordinal)],
-            Terms = Terms(document, type, labels, fmt),
+            Terms = terms,
             ClosingText = Clean(document.ClosingText),
             Stamp = draft ? labels.Draft : null,
             ShowPrices = type.ShowPrices,
+            SwissQrBill = terms is null || draft || profile.PaymentSlip != PaymentSlip.SwissQrBill ? null : SwissQrBillOf(document),
         };
         if (!AsksForPayment(document, type))
         {
@@ -374,9 +378,14 @@ internal sealed class PrintDocumentBuilder(
         return lines;
     }
 
-    private static PrintTotals Totals(DocumentDto document)
+    private static PrintTotals Totals(DocumentDto document, TaxProfile profile, string language)
     {
         var totals = document.Totals;
+
+        // the word for the tax and the names of the cases are the country's (X-04: "MWST" in Switzerland)
+        string? Label(DocumentTaxLineDto t) => t.Category == TaxCategory.S
+            ? (profile.TaxNameKey is { } name ? TaxTexts.Get(name, language) : null)
+            : TaxTexts.Get(profile.CaseNameKey(t.CaseKey), language);
         return new PrintTotals
         {
             LinesTotal = totals.LinesTotal,
@@ -388,9 +397,47 @@ internal sealed class PrintDocumentBuilder(
             Gross = totals.Gross,
 
             // the standard rate is "Umsatzsteuer" on paper; every other case says its name
-            TaxLines = [.. totals.TaxLines.Select(t => new PrintTaxLine(t.Category == TaxCategory.S ? null : t.Label, t.Percent, t.Net, t.Tax))],
+            TaxLines = [.. totals.TaxLines.Select(t => new PrintTaxLine(Label(t), t.Percent, t.Net, t.Tax))],
             CashDiscount = totals.CashDiscount is { } cash ? new PrintCashDiscount(cash.Percent, cash.Until, cash.Amount, cash.Payable) : null,
+            Rounding = totals.Rounding,
         };
+    }
+
+    /// <summary>
+    /// The Swiss payment part of an issued document that falls due (X-04): the account of the seller's snapshot, a QR reference from the digits
+    /// of the number with a QR-IBAN, else a creditor reference (RF…), the amount to pay (rounded to 0.05), the billing address as the debtor.
+    /// Null when the data do not pass the check of the guidelines (an IBAN from outside CH/LI, an address without town): the invoice is
+    /// printed without the payment part rather than with a wrong one.
+    /// </summary>
+    private static PrintSwissQrBill? SwissQrBillOf(DocumentDto document)
+    {
+        var seller = document.Seller;
+        if (seller is null || string.IsNullOrWhiteSpace(seller.Iban) || string.IsNullOrWhiteSpace(document.Number))
+        {
+            return null;
+        }
+
+        var address = document.BillingAddress;
+        var bill = new PrintSwissQrBill
+        {
+            Account = seller.Iban,
+            Creditor = new QrBillAddress(Cut(seller.Name, 70), Clean(seller.Street), null, Cut(seller.PostalCode, 16), Cut(seller.City, 35),
+                (Clean(seller.Country) ?? "CH").ToUpperInvariant()),
+            Amount = document.Totals.Payable,
+            Currency = document.Currency,
+            Debtor = address is null || string.IsNullOrWhiteSpace(address.City) ? null : new QrBillAddress(
+                Cut(address.Name ?? document.Contact?.Name, 70), Clean(address.Street), null, Cut(address.PostalCode, 16), Cut(address.City, 35),
+                (Clean(address.Country) ?? Clean(seller.Country) ?? "CH").ToUpperInvariant()),
+            Reference = SwissQrBills.IsQrIban(seller.Iban) ? SwissQrBills.QrReference(document.Number) : SwissQrBills.CreditorReference(document.Number),
+            Message = document.Number,
+        };
+        return SwissQrBills.Check(bill).Count == 0 ? bill : null;
+    }
+
+    private static string Cut(string? text, int length)
+    {
+        var clean = Clean(text) ?? string.Empty;
+        return clean.Length <= length ? clean : clean[..length];
     }
 
     /// <summary>The payment terms of a document with prices that is due (not a quote, not a counter document).</summary>

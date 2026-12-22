@@ -3,7 +3,6 @@ using MatBiz.Contacts.Business;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Fields;
-using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
@@ -302,10 +301,7 @@ public sealed class EditModel(ContactService contacts, ILookups lookups, ICustom
         Groups = await ChoicesAsync(ContactsModule.GroupList, Group, ct);
         PriceGroups = await ChoicesAsync(ContactsModule.GroupList, PriceGroup, ct);
         Sources = await ChoicesAsync(ContactsModule.SourceList, Source, ct);
-        var language = host.Actor.Language;
-        TaxCases = [new Choice(string.Empty, Text.T("contacts.None")), .. TaxProfiles.Germany.Cases
-            .Where(c => c.Direction == TaxDirection.Output || c.Key == TaxCase)
-            .Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), language)))];
+        TaxCases = [new Choice(string.Empty, Text.T("contacts.None")), .. (await contacts.TaxCasesAsync(TaxCase, ct)).Select(c => new Choice(c.Key, c.Name))];
         ParentName = ParentId is { } parent ? (await reader.FindAsync(parent, ct))?.Name : null;
         if (Id is null)
         {

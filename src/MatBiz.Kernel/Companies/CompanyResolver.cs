@@ -88,5 +88,6 @@ internal static class CompanyServices
         services.AddScoped(sp => new CompanyResolver(sp.GetRequiredService<KernelDbContext>()));
         services.AddScoped<ICompanyReader>(sp => new CompanyReader(sp.GetRequiredService<CompanyService>()));
         services.AddDemoData<CompanyDemo>();
+        services.AddDemoData<CountryCompaniesDemo>();
     }
 }
