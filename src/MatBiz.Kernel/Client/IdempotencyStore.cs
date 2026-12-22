@@ -109,6 +109,13 @@ public sealed class IdempotencyStore
     public Task AbandonAsync(long id, CancellationToken ct = default) =>
         _db.Set<IdempotencyKey>().Where(k => k.Id == id).ExecuteDeleteAsync(ct);
 
+    /// <summary>Removes every key older than <see cref="Lifetime"/> now (the clean-up of the platform, C-01); returns how many went.</summary>
+    internal Task<int> PurgeAsync(CancellationToken ct = default)
+    {
+        var cutoff = _host.Clock.GetUtcNow().UtcDateTime - Lifetime;
+        return _db.Set<IdempotencyKey>().Where(k => k.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
+    }
+
     // at most once a minute per process: the rows older than a day go
     private async Task CleanUpAsync(DateTime now, CancellationToken ct)
     {

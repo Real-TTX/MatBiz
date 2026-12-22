@@ -2,6 +2,7 @@ using MatBiz.Host.Accounts.Web;
 using MatBiz.Host.Devices.Web;
 using MatBiz.Kernel.Devices;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Platform;
 using MatBiz.Web.Api;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Localization;
@@ -27,6 +28,10 @@ internal static class DeviceServices
         services.TryAddScoped<RequestDevice>();
         services.TryAddScoped<DeviceService>();
         services.TryAddScoped<IDevices>(sp => sp.GetRequiredService<DeviceService>());
+
+        // C-01: the devices as a tile of the platform, the expired codes in its clean-up
+        services.AddPlatformStateSource<DevicePlatformValues>();
+        services.AddMaintenanceStep<DeviceCodeMaintenance>();
 
         services.AddAuthentication(SelectScheme)
             .AddScheme<AuthenticationSchemeOptions, DeviceTokenHandler>(DeviceTokenHandler.SchemeName, null)

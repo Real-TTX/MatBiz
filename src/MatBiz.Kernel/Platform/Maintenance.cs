@@ -47,3 +47,13 @@ internal sealed class Maintenance(IBizHost host, IEnumerable<IMaintenanceStep> s
         return results;
     }
 }
+
+/// <summary>The step of the clean-up for the keys of repeated calls of the client API (K-16): those older than a day.</summary>
+internal sealed class IdempotencyMaintenance(Client.IdempotencyStore store) : IMaintenanceStep
+{
+    public string Kind => "idempotencyKeys";
+
+    public string TextKey => "platform.Maintenance.IdempotencyKeys";
+
+    public Task<int> RunAsync(CancellationToken ct = default) => store.PurgeAsync(ct);
+}

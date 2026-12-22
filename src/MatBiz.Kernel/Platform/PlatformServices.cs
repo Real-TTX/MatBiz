@@ -55,6 +55,7 @@ public static class PlatformServices
         services.TryAddSingleton<IPlatformCatalog>(sp => sp.GetRequiredService<PlatformCatalog>());
         services.AddDatabaseCache<PlatformCatalog>();
         services.TryAddScoped<IMaintenance>(sp => new Maintenance(sp.GetRequiredService<IBizHost>(), sp.GetServices<IMaintenanceStep>()));
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IMaintenanceStep, IdempotencyMaintenance>(sp => new IdempotencyMaintenance(sp.GetRequiredService<Client.IdempotencyStore>())));
 
         services.TryAddScoped(sp => new EventPlatformValues(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IEventTopology>(), sp, sp.GetRequiredService<Data.KernelDbContext>()));

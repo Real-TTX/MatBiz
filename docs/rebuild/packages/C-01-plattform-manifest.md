@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-05, K-04, K-05, K-09, K-19]
-status: in-arbeit
+status: fertig
 ---
 
 # C-01 · Plattform-Manifest vollständig
@@ -101,21 +101,21 @@ Keine eigenen Tabellen. Bindungen und Verbindungsdaten hält MatPlatform unter `
 
 ## Fertig, wenn
 
-- [ ] `PlatformDefinitionTests` (Port aus MatDo): `The_description_is_valid` für `de` und `en` mit `MatPlatformValidator` (jeder Schlüssel
+- [x] `PlatformDefinitionTests` (Port aus MatDo): `The_description_is_valid` für `de` und `en` mit `MatPlatformValidator` (jeder Schlüssel
       einer Seite existiert, jedes Symbol ist im Sprite von MatUi, Beiträge gültig), `The_texts_follow_the_language`,
       `MAT_PUBLIC_URL_fixes_the_public_address`, `MatBiz_consumes_four_capabilities_all_optional_and_provides_none`.
-- [ ] Neu: `A_module_that_is_off_everywhere_contributes_no_permission_quick_action_or_value`, `Switching_a_module_on_shows_its_permissions_at_the_next_call`,
+- [x] Neu: `A_module_that_is_off_everywhere_contributes_no_permission_quick_action_or_value`, `Switching_a_module_on_shows_its_permissions_at_the_next_call`,
       `Every_permission_key_fits_the_contract_and_maps_back_to_one_right`.
-- [ ] `PlatformApiTests` (Port aus MatDo): `Health_answers_without_a_key`, `The_served_definition_is_valid_has_an_etag_and_no_secret`,
+- [x] `PlatformApiTests` (Port aus MatDo): `Health_answers_without_a_key`, `The_served_definition_is_valid_has_an_etag_and_no_secret`,
       `State_configure_and_actions_need_the_key`, `State_answers_every_tile_with_the_real_numbers_and_one_value_by_key`,
       `Configure_answers_every_field_and_saves_a_change_where_the_admin_page_reads_it`, `A_wrong_value_or_an_unknown_key_is_400_and_saves_nothing`,
       `The_clean_up_runs_and_an_unknown_or_link_action_is_404`, `The_Connections_area_is_for_administrators_and_says_what_MatBiz_uses`.
-- [ ] `Quotas_answer_the_companies_of_a_person_and_404_for_an_unknown_subject`; `The_todo_widget_lists_at_most_eight_rows`.
-- [ ] Ohne jede Plattform-Variable startet die App, meldet an, und `GET /api` ist gültig (der Test aus F-04 bleibt grün); mit einer von
+- [x] `Quotas_answer_the_companies_of_a_person_and_404_for_an_unknown_subject`; `The_todo_widget_lists_at_most_eight_rows`.
+- [x] Ohne jede Plattform-Variable startet die App, meldet an, und `GET /api` ist gültig (der Test aus F-04 bleibt grün); mit einer von
       Hand eingetragenen Bindung `mail.smtp` zeigt `GET /api/connections` sie als verbunden, das Kennwort nur als `{ "isSet": true }`.
-- [ ] `HealthTests`: `ok`, `degraded` mit Grund (gescheiterte Sicherung, wartende Ereignisse) und `down` (Datenbank weg) mit Status 503.
-- [ ] README und Compose-Datei nennen die Variablen; die Client-API unter `/api/apps/v1` ist unverändert (der Vertragstest aus K-16 bleibt grün).
-- [ ] Texte deutsch und englisch, Architekturtests grün (`AppPlatform` benutzt keinen `DbContext`), Build ohne Warnung.
+- [x] `HealthTests`: `ok`, `degraded` mit Grund (gescheiterte Sicherung, wartende Ereignisse) und `down` (Datenbank weg) mit Status 503.
+- [x] README und Compose-Datei nennen die Variablen; die Client-API unter `/api/apps/v1` ist unverändert (der Vertragstest aus K-16 bleibt grün).
+- [x] Texte deutsch und englisch, Architekturtests grün (`AppPlatform` benutzt keinen `DbContext`), Build ohne Warnung.
 
 ## Hinweise
 
@@ -149,7 +149,9 @@ Keine eigenen Tabellen. Bindungen und Verbindungsdaten hält MatPlatform unter `
   `AddPlatformListSource<T>()`, `AddMaintenanceStep<T>()`.
 - **Mail (K-20):** `failedMails` zählt alle aufgegebenen Mails; `degraded` nur, solange eine Mail am letzten Tag aufgegeben wurde (sonst hielte
   ein alter Fehler, den niemand erneut sendet, die Installation für immer `degraded`).
-- **Noch nicht da, weil die Pakete fehlen:** `devices` und Gerätecodes/Idempotenz-Schlüssel beim Aufräumen (K-16), `openTodos` und das Widget `todos` (K-17), die Seite `/Settings/Modules` (K-06; die Aktion
+- **Geräte (K-16):** Kachel `devices`; „Aufräumen" entfernt abgelaufene Gerätecodes und Idempotenz-Schlüssel älter als 24 Stunden
+  (`IdempotencyStore.PurgeAsync`) neben den Sitzungen.
+- **Noch nicht da, weil die Pakete fehlen:** `openTodos` und das Widget `todos` (K-17), die Seite `/Settings/Modules` (K-06; die Aktion
   `openModules` zeigt schon dorthin). Jedes dieser Pakete meldet seine Quelle bzw. seinen Schritt mit den Methoden oben an.
 - **Rollen der Rechte:** `admin` hat jedes Recht, `user` die bis zur Stufe der Rolle eines neuen Mitglieds (`RoleRules.MemberRole`,
   „Mitarbeit"); Rechte der Stufe „Leitung" nur `admin`.

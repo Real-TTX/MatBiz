@@ -49,5 +49,8 @@
   "platform.Value.ActiveUsers": "Aktive Benutzer",
   "platform.Value.LastBackup": "Letzte Sicherung",
   "platform.Value.FailedMails": "Gescheiterte Mails",
-  "platform.Maintenance.Sessions": "{0} Sitzungen"
+  "platform.Value.Devices": "Verbundene Geräte",
+  "platform.Maintenance.Sessions": "{0} Sitzungen",
+  "platform.Maintenance.DeviceCodes": "{0} abgelaufene Gerätecodes",
+  "platform.Maintenance.IdempotencyKeys": "{0} alte Wiederholungsschlüssel"
 }

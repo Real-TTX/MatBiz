@@ -49,5 +49,8 @@
   "platform.Value.ActiveUsers": "Active users",
   "platform.Value.LastBackup": "Last backup",
   "platform.Value.FailedMails": "Failed mails",
-  "platform.Maintenance.Sessions": "{0} sessions"
+  "platform.Value.Devices": "Connected devices",
+  "platform.Maintenance.Sessions": "{0} sessions",
+  "platform.Maintenance.DeviceCodes": "{0} expired device codes",
+  "platform.Maintenance.IdempotencyKeys": "{0} old repeat keys"
 }
