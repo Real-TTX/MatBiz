@@ -168,3 +168,33 @@ Schema `items`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1; Preise `num
   Export oder in Ereignissen. `ItemEvent` enthält deshalb keine Preise.
 - Schichten: `ItemsDbContext` ist `internal`; Dienste liefern DTOs, Listen kommen als Seite aus dem Dienst (K-12), Bilder als Bytes
   über `IFiles`; Dateiname und Kopfzeilen setzt die API.
+
+## Umsetzung (22.12.2026)
+
+- **Domain** (`MatBiz.Domain` 0.7.0): `Items/Gtin.cs`, `Items/PriceRules.cs` (`PriceTier`, `Resolve`, dazu `Choose` mit der Staffel, die den
+  Preis gab, und `Problem` für die Regeln einer Staffel), `Items/ItemMath.cs` (`Margin`, `Convert` über `TaxMath`, auf den Cent).
+- **Contracts** (0.26.0): `Items/ItemDtos.cs` (DTOs, `ItemKind`, `ItemStatus`, `ItemEvent`, dazu `ItemRevisionInput` für `DELETE` und
+  `ItemImageOrderInput`), `Items/IItemReader.cs` (`ItemRef`, `ItemLineRequest`, `ItemLine`; `ItemRef` und `ItemLine` tragen zusätzlich
+  `UnitLabel`, `ItemRef` `ParentAppId`). `ItemInput` und `CategoryInput` tragen `Revision` für `PUT`.
+- **Abweichung Recht:** `items.purchase_prices` statt `items.purchasePrices`, weil K-05 Rechte nur klein schreibt (`RightPattern`).
+- **Einheit:** gespeichert wird der Schlüssel der Werteliste `items.unit` (`stueck`, `stunde`, `rolle` …); DTOs nennen dazu `UnitLabel`.
+  Die API nimmt Schlüssel oder Bezeichnung. Leistung ohne Angabe: `stunde`, Ware: `stueck`.
+- **Nummern:** Nummernkreise `items.goods`/`items.service` mit `INumbers.NextAsync` in der Transaktion des Anlegens; eine von Hand
+  gesetzte Nummer ist je Firma eindeutig, gelöschte Artikel eingeschlossen (eindeutiger Index ohne Filter); `INumberUsage` für beide
+  Kreise, so überspringt der Kreis vergebene Nummern.
+- **Leere Umsetzung:** `NullItemReader` in `src/MatBiz.Kernel/Modules/`, angemeldet mit einer Zeile in `KernelServices.cs`
+  (`AddContractFallback`); V-01 macht dasselbe für `IContactReader`: beim Zusammenführen beide Zeilen behalten.
+- **Gruppenpreise:** nur solange `contacts` an ist (`IModules.IsOn`); ist es aus, verwirft `LineAsync` Gruppenpreise und `AddAsync`
+  lehnt eine Gruppe ab (`unknown_price_group`). Die Tests nutzen bis V-01 einen Platzhalter `PriceGroupsModule` (Id `contacts`, nur die
+  Werteliste `contacts.group` mit `haendler`) in `tests/MatBiz.Tests/Items/ItemsFactory.cs`: **Sobald V-01 auf `next` ist, den Platzhalter
+  dort entfernen** (sonst gibt es die Id zweimal).
+- **Marge** bei Bruttopreisen: der Verkaufspreis wird zum Satz der Klasse von heute netto gerechnet.
+- **Bilder:** Prüfung der Bytes (`ItemImageService.Sniff`), 5 MB, 20 je Artikel; die Datei geht mit `Purpose = "image"` über `IFiles` und
+  bekommt die Endung ihres Typs. Seiten zeigen sie über `/items/Image?id=`, die API über `GET items/{id}/images/{imageId}/content`
+  (zusätzlich zur Tabelle der Schnittstellen).
+- **Seiten:** `/items`, `/items/Details` mit `?tab=overview|prices|images|variants` (Reiter `items.*`, danach die anderer Module),
+  `/items/Edit`, `/items/Price`, `/items/Image`, `/items/Categories`, `/items/Categories/Edit`. Hochladen, Reihenfolge („Nach vorn“,
+  „Zum Hauptbild machen“), Entfernen, Merkmale und „Varianten erzeugen“ sind Handler der Seite `Details`.
+- **Demo:** `ItemsDemo` (Order 40): die sechs Artikel des Mockups mit festen Nummern, fünf Kategorien, `A-00214` mit Staffel ab 5 Rollen
+  (62,00) und Händlerpreis 55,00 (nur mit `contacts`), `A-00300` Wandhalter mit zwei Varianten.
+- Ereignisse: `items.item.updated` auch nach Änderungen an Preisen, Bildern, Merkmalen und beim Löschen einer Kategorie.
