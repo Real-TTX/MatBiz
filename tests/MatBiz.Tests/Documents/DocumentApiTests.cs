@@ -179,7 +179,7 @@ public sealed class DocumentApiTests(DocumentsFactory app)
         foreach (var name in new[] { "DocumentDto", "DocumentLineDto", "DocumentTotalsDto", "DocumentInput", "DocumentLineInput", "DocumentPage", "DocumentChainDto", "DocumentOpenQuantity", "PaymentTermDto" })
         {
             var properties = openApi["components"]?["schemas"]?[name]?["properties"]?.AsObject() ?? throw new InvalidOperationException($"The schema {name} is missing.");
-            schemas[name] = new JsonObject(properties.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value?["type"]?.ToJsonString() ?? "ref"))));
+            schemas[name] = new JsonObject(properties.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)(p.Value?["type"]?.DeepClone() ?? JsonValue.Create("ref")))));
         }
 
         var current = new JsonObject { ["operations"] = operations, ["schemas"] = schemas };
@@ -203,14 +203,14 @@ public sealed class DocumentApiTests(DocumentsFactory app)
         {
             foreach (var (property, type) in properties!.AsObject())
             {
-                var now = current["schemas"]?[schema]?[property]?.GetValue<string>();
+                var now = current["schemas"]?[schema]?[property];
                 if (now is null)
                 {
                     problems.Add($"{schema}.{property} was removed");
                 }
-                else if (now != type?.GetValue<string>())
+                else if (!JsonNode.DeepEquals(now, type))
                 {
-                    problems.Add($"{schema}.{property} changed its type from {type} to {now}");
+                    problems.Add($"{schema}.{property} changed its type from {type?.ToJsonString()} to {now.ToJsonString()}");
                 }
             }
         }

@@ -2935,7 +2935,7 @@ namespace MatBiz.Kernel.Data.Migrations
                     b.HasOne("MatBiz.Kernel.Documents.Document", "Document")
                         .WithMany("Lines")
                         .HasForeignKey("DocumentId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
 
                     b.Navigation("Document");

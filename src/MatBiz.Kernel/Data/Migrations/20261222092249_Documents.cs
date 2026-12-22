@@ -154,8 +154,7 @@ namespace MatBiz.Kernel.Data.Migrations
                         column: x => x.DocumentId,
                         principalSchema: "kernel",
                         principalTable: "Document",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(

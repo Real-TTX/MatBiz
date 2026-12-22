@@ -24,12 +24,14 @@ public static class DocumentApi
     {
         ArgumentNullException.ThrowIfNull(api);
 
-        api.MapGet("/payment-terms", (IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await terms.ListAsync(ct))));
+        api.MapGet("/payment-terms", (IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await terms.ListAsync(ct))))
+            .Produces<List<PaymentTermDto>>();
 
         api.MapPut("/payment-terms", (PaymentTermInput input, IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.ChangeAsync(
                 async () => Results.Ok(await terms.SaveAsync(input, input.Revision, ct)),
-                async () => (await terms.ListAsync(ct)).FirstOrDefault(t => t.Id == input.Id))));
+                async () => (await terms.ListAsync(ct)).FirstOrDefault(t => t.Id == input.Id))))
+            .Produces<PaymentTermDto>();
 
         api.MapDelete("/payment-terms/{id:guid}", (Guid id, IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(async () =>
         {
@@ -60,19 +62,23 @@ public static class DocumentApi
         group.MapGet(string.Empty, (string? q, string? state, DocumentPhase? phase, Guid? contact, DateOnly? from, DateOnly? to, int? page, int? pageSize, IDocuments documents, CancellationToken ct) =>
             CompanyApi.Run(async () => Results.Ok(await documents.ListAsync(
                 new DocumentQuery(typeId, q, state, phase, contact, from, to, new PageQuery(page ?? 1, Math.Min(pageSize ?? PageQuery.DefaultPageSize, 200))), ct))))
-            .RequireRight(type.ReadPermission);
+            .RequireRight(type.ReadPermission)
+            .Produces<DocumentPage>();
 
         group.MapPost(string.Empty, (DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.CreateAsync(input.Id, id => OfTypeAsync(documents, id, typeId, ct), () => documents.CreateAsync(typeId, input, ct), d => $"{type.ModuleId}/{type.ApiSegment}/{d.Id}")))
-            .RequireRight(type.WritePermission);
+            .RequireRight(type.WritePermission)
+            .Produces<DocumentDto>(StatusCodes.Status201Created);
 
         group.MapPost("/calculate", (DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await documents.CalculateAsync(typeId, input, ct))))
-            .RequireRight(type.WritePermission);
+            .RequireRight(type.WritePermission)
+            .Produces<DocumentDto>();
 
         group.MapGet("/{id:guid}", (Guid id, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound())))
-            .RequireRight(type.ReadPermission);
+            .RequireRight(type.ReadPermission)
+            .Produces<DocumentDto>();
 
         group.MapPut("/{id:guid}", (Guid id, DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.ChangeAsync(
@@ -82,7 +88,8 @@ public static class DocumentApi
                     return Results.Ok(await documents.UpdateAsync(id, input, input.Revision, ct));
                 },
                 () => OfTypeAsync(documents, id, typeId, ct))))
-            .RequireRight(type.WritePermission);
+            .RequireRight(type.WritePermission)
+            .Produces<DocumentDto>();
 
         group.MapDelete("/{id:guid}", (Guid id, [FromBody] DocumentActionInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.ChangeAsync(
@@ -103,7 +110,8 @@ public static class DocumentApi
                     return Results.Ok(await documents.TransitionAsync(id, action, input.Revision, input.Reason, ct));
                 },
                 () => OfTypeAsync(documents, id, typeId, ct))))
-            .RequireRight(type.ReadPermission);
+            .RequireRight(type.ReadPermission)
+            .Produces<DocumentDto>();
 
         group.MapPost("/{id:guid}/counter", (Guid id, CounterInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
         {
@@ -111,7 +119,8 @@ public static class DocumentApi
             var counter = await documents.CreateCounterAsync(id, input, ct);
             return Results.Created($"{type.ModuleId}/{type.ApiSegment}/{counter.Id}", counter);
         }))
-            .RequireRight(type.IssuePermission);
+            .RequireRight(type.IssuePermission)
+            .Produces<DocumentDto>(StatusCodes.Status201Created);
 
         group.MapPost("/from", (SuccessorInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.CreateAsync(
@@ -119,14 +128,16 @@ public static class DocumentApi
                 id => OfTypeAsync(documents, id, typeId, ct),
                 () => documents.CreateSuccessorAsync(input with { TypeId = typeId }, ct),
                 d => $"{type.ModuleId}/{type.ApiSegment}/{d.Id}")))
-            .RequireRight(type.WritePermission);
+            .RequireRight(type.WritePermission)
+            .Produces<DocumentDto>(StatusCodes.Status201Created);
 
         group.MapGet("/{id:guid}/chain", (Guid id, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
         {
             _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
             return Results.Ok(await documents.ChainAsync(id, ct));
         }))
-            .RequireRight(type.ReadPermission);
+            .RequireRight(type.ReadPermission)
+            .Produces<DocumentChainDto>();
 
         group.MapGet("/{id:guid}/open-quantities", (Guid id, string? target, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
         {
@@ -138,7 +149,8 @@ public static class DocumentApi
 
             return Results.Ok(await documents.OpenQuantitiesAsync(id, target, ct));
         }))
-            .RequireRight(type.ReadPermission);
+            .RequireRight(type.ReadPermission)
+            .Produces<List<DocumentOpenQuantity>>();
 
         return group;
     }

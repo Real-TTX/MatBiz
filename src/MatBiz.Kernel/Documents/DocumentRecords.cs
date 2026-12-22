@@ -268,7 +268,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.HasIndex(x => new { x.CompanyId, x.TypeId, x.State, x.DocumentDate });
         builder.HasIndex(x => new { x.CompanyId, x.ContactAppId });
         builder.HasIndex(x => x.CounterOfAppId);
-        builder.HasMany(x => x.Lines).WithOne(x => x.Document).HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(x => x.Lines).WithOne(x => x.Document).HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.ClientCascade);
     }
 }
 

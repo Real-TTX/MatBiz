@@ -3,8 +3,10 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Documents;
@@ -48,6 +50,12 @@ public sealed class DocumentDraftTests(DocumentsFactory app)
         Assert.Equal([19m, 0m, 7m], changed.Lines.Select(l => l.TaxPercent));
         Assert.Equal((48.97m, 4.90m, 44.07m), (changed.Totals.LinesTotal, changed.Totals.Discount, changed.Totals.Net));
         Assert.Equal("Feier", (await app.DocsAsync(company, d => d.GetAsync(draft.Id)))!.Subject);
+
+        // the line that is gone stays as a deleted row
+        var rows = await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<KernelDbContext>().Set<DocumentLine>()
+            .IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).Where(l => l.Document!.AppId == draft.Id).Select(l => l.UpdateState).ToListAsync());
+        Assert.Equal(4, rows.Count);
+        Assert.Equal(1, rows.Count(s => s == UpdateState.Deleted));
 
         await app.DocsAsync(company, async d =>
         {

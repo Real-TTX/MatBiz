@@ -125,13 +125,15 @@ internal sealed partial class DocumentService
             kept.Add(line);
         }
 
+        // a line that is gone is deleted (softly) and leaves the document; the relationship deletes on the client only (ClientCascade)
         foreach (var gone in existing.Values)
         {
-            document.Lines.Remove(gone);
             if (db.Entry(gone).State != EntityState.Detached)
             {
                 db.Remove(gone);
             }
+
+            document.Lines.Remove(gone);
         }
 
         return problems;

@@ -688,6 +688,81 @@
         }
       }
     },
+    "/api/apps/v1/payment-terms": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getPaymentTerms",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentTermDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putPaymentTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentTermInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentTermDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payment-terms/{id}": {
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deletePaymentTermsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/editions": {
       "get": {
         "tags": [
@@ -4106,6 +4181,160 @@
           }
         },
         "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
+      },
+      "PaymentTermDto": {
+        "required": [
+          "id",
+          "name",
+          "netDays",
+          "cashDiscountPercent",
+          "cashDiscountDays",
+          "isDefault",
+          "sortOrder",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name (\u006014 Tage netto\u0060)."
+          },
+          "netDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days until due.",
+            "format": "int32"
+          },
+          "cashDiscountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount.",
+            "format": "double"
+          },
+          "cashDiscountDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days of the cash discount.",
+            "format": "int32"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "The term new documents start with."
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The order in lists.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision.",
+            "format": "int64"
+          }
+        },
+        "description": "A payment term of the company."
+      },
+      "PaymentTermInput": {
+        "required": [
+          "id",
+          "name",
+          "netDays"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The term to change; null (or an unknown id) for a new one.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name (required, at most 100 characters)."
+          },
+          "netDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days until due (0 to 365).",
+            "format": "int32"
+          },
+          "cashDiscountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount (0 to 100).",
+            "format": "double",
+            "default": 0
+          },
+          "cashDiscountDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days of the cash discount (0 to the net days).",
+            "format": "int32",
+            "default": 0
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Make it the default.",
+            "default": false
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The order; null puts a new one last.",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (for a change).",
+            "format": "int64"
+          }
+        },
+        "description": "What a page or a client sends to save a payment term."
       },
       "PersonRolesInput": {
         "required": [

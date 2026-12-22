@@ -204,3 +204,47 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   sind, steht in `DocumentDto.Actions`. Eigene Pfade wie `/issue` gibt es nicht.
 - Kontakt und Artikel kommen als Werte in `DocumentInput`; der Kern fragt weder `IContactReader` noch `IItemReader` (das tut V-05).
 - Der Hash sichert den einzelnen Beleg. Eine Verkettung der Hashes über den Nummernkreis ist nicht gefordert; S-03 kann sie ergänzen.
+
+## Umsetzung (22.12.2026)
+
+- **Domain** (`MatBiz.Domain` 0.7.0, `Documents/`): `DocumentMath` (`LineAmount`, `Totals` mit `DocumentAmount`/`DocumentDiscount`,
+  `DueDate`), `CashDiscount.Of`, `DocumentFlow` mit `DocumentState`/`DocumentTransition` (Anfangszustand = der eine Zustand der Phase
+  `Draft`; `Issue` nur Draft → Issued, `Cancel` nur Issued → Cancelled, ohne Effekt bleibt die Phase; daraus folgt „höchstens ein Issue je
+  Weg"), `DocumentHash` (Textform `matbiz-document-1`, JSON kanonisch: Schlüssel sortiert, `null` weg, Zahlen als Dezimal). Die Enums
+  (`DocumentKind`, `DocumentPhase`, `DocumentEffect`, `NumberAt`, `DocumentLineKind`, `DocumentLinkKind`, `DocumentTone`) liegen in der
+  Domain, damit Contracts und Desktop sie teilen. Beim Betragsrabatt nimmt bei gleicher Summe die Gruppe mit dem höheren Satz den Rest.
+- **Belegart anmelden:** Statt `services.AddDocumentType` ist es der Eintrag im Manifest aus K-05 (der `ModuleBuilder` sah ihn vor):
+  `module.DocumentType(definition)` bzw. `DocumentType<THandler>(definition)`, dazu `DocumentValidator<T>()`, `DocumentIssueStep<T>()`,
+  `TaxProfileSource<T>()`. So gilt alles nur, solange das Modul an ist. `DocumentType` meldet den Nummernkreis mit an (Bezeichnung =
+  `NameKey`), wenn das Modul ihn nicht selbst meldet. `IDocumentTypes` prüft beim ersten Gebrauch alle Belegarten (Präfix, Segment,
+  Zustände, Vorgänger und Gegenbelegart vorhanden) und wirft sonst.
+- **Ablage:** `kernel.Document` (Datensatzart `kernel.document`), `DocumentLine` (`IAuditChild`, nicht im Änderungsprotokoll),
+  `DocumentLink` (echt gelöscht, mit Fremdschlüsseln im Schema `kernel`), `PaymentTerm` (`kernel.paymentTerm`); Migration `Documents`.
+  Zusätzlich zur Tabelle im Paket: `Document.ContactName` (aus der Momentaufnahme, für Liste und Suche), an der Position `TaxCaseOwn`
+  (Steuerfall der Position selbst, sonst folgt sie dem Kopf; `DocumentLineDto.OwnTaxCase` zum Zurückschicken), `TaxExemptionCode`,
+  `TaxNoteKey`, `TaxSelfAssessed` (die ganze `TaxDecision` als Momentaufnahme). Eingaben werden auf die Stellen der Spalten gerundet
+  (Menge 3, Preis 4, Prozent 2), damit der Hash vor und nach dem Speichern gleich ist.
+- **Wächter:** `KernelDbContext.SaveChangesAsync` ruft `DocumentGuard.CheckAsync` vor jedem Speichern (Code `document_issued`).
+- **Dienste:** `IDocuments` (wie im Paket, dazu `SetSentDatesAsync`, `VerifyAsync` → `DocumentVerificationDto`), `IPaymentTerms`
+  (Lesen jedes Mitglied, Ändern `kernel.company.manage`; die vier Vorgaben entstehen beim ersten Lesen in der Sprache der Firma),
+  `ITaxProfiles` (`ForCompanyAsync`, `SituationAsync`), `IContactUsage` (`MatBiz.Contracts/Contacts`, Datum des jüngsten festgeschriebenen
+  oder stornierten Belegs; V-01 legt die Schnittstelle evtl. gleich an: beim Zusammenführen eine von beiden behalten). Kontakt und Artikel
+  kommen als Werte; die Art der Leistung (Ware/Dienstleistung) für `TaxEngine.Suggest` ist vorerst immer `Goods` (es gibt kein Feld dafür).
+- **Probleme:** `DocumentProblemDto` trägt zusätzlich `Text` (in der Sprache der Person). Codes des Kerns: `lines_missing`,
+  `line_name_missing`, `contact_missing`, `address_missing` (Ort der Rechnungsanschrift), `field_required`, `field_invalid`,
+  `tax_line_only`, `quantity_exceeds_open`, `counter_line_unknown`, dazu alle `tax_*` der Engine und `ext.<Id>.<Key>` der Erweiterungen;
+  Texte `doc.Problem.<code>` (Test `Every_problem_of_a_document_has_its_text`). Festschreiben mit blockierenden Problemen wirft
+  `DocumentProblemsException` (`document_problems`, mit der Liste).
+- **Gegenbeleg:** ohne Positionen eine Stornierung der noch offenen Mengen (den Betragsrabatt negiert nur, wenn vorher nichts gegengebucht
+  war), mit Positionen eine Korrektur; offen = Menge − Gegenmengen aller Gegenbelege (auch Entwürfe). Die Positionen eines Gegenbelegs
+  behalten die Steuerentscheidung des Originals; Leistungsdatum wie das Original. Ist alles zurückgenommen, wird das Original
+  `Cancelled` und sein Handler hört die Aktion `counter`.
+- **Nachfolger/offene Mengen:** Wie im Paket; Entwürfe anderer Nachfolger zählen mit (`Drafted`), damit nichts doppelt übernommen wird.
+  Kopiert werden Kopf (Kontakt, Anschriften, Währung, Preismodus, Steuerfall, Bedingungen, Texte), Rabatt in Prozent und die Felder, die
+  die Zielart kennt.
+- **API:** `DocumentApi.MapDocumentType(group, typeId)` (alle Wege mit `Produces`), `GET/PUT/DELETE payment-terms`; Vertrag der Wege und
+  Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
+  `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.bill` liegen in
+  `tests/MatBiz.Tests/Documents/DocumentsFactory.cs`.
+- **Offen für spätere Pakete:** V-05 baut Seiten und Editor auf `IDocuments`/`CalculateAsync`; V-06/V-09 melden ihre Belegarten an;
+  V-07/V-08 hängen sich als `IDocumentIssueStep` an. Die Spalte `mat-lines` (U-02) braucht dieses Paket nicht.

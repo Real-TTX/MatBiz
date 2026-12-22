@@ -312,6 +312,29 @@
     ]
   },
   {
+    "type": "kernel.document.deleted",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.DocumentDeleted",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "kernel.import.completed",
     "version": 1,
     "moduleId": "kernel",

@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Kernel.Data.Migrations
 {
     [DbContext(typeof(KernelDbContext))]
-    [Migration("20261222085021_Documents")]
+    [Migration("20261222092249_Documents")]
     partial class Documents
     {
         /// <inheritdoc />
@@ -2938,7 +2938,7 @@ namespace MatBiz.Kernel.Data.Migrations
                     b.HasOne("MatBiz.Kernel.Documents.Document", "Document")
                         .WithMany("Lines")
                         .HasForeignKey("DocumentId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
 
                     b.Navigation("Document");
