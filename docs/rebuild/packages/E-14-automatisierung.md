@@ -179,7 +179,7 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
   Der Datensatz eines Ereignisses: Typ ohne letzten Teil, Id aus `id` oder `appId` der Nutzlast, nur wenn die Datensatzart bekannt ist.
 - **Dienste:** `RuleService` (`ListAsync`, `FindAsync`, `SaveAsync` → **`RuleSavedDto`** mit den neuen Geheimnissen, `SetActiveAsync`,
   `DeleteAsync`, `TriggersAsync`, `ActionsAsync`, `DryRunAsync`, zusätzlich `TemplatesAsync` und `RecentEventsAsync` für die Seite),
-  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.30.0), dazu `RuleSavedDto`,
+  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.31.0), dazu `RuleSavedDto`,
   `RuleSecretDto`, `RuleTemplateDto`, `RecentEventDto`, `ActionParameterDto`, `DryRunConditionDto`, `DryRunStepDto`.
 - **Seiten:** `/automation`, `/automation/Edit` (ohne eigenes Skript: Felder des Ereignisses und Parameter der Aktionen über
   `data-show-if` von MatUi; zehn Zeilen Bedingungen höchstens, fünf Plätze für Aktionen; Vorlagen mit `?template=welcome|cancelled`;
