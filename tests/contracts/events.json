@@ -140,6 +140,82 @@
     ]
   },
   {
+    "type": "kernel.mail.failed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "mail.Event.Failed",
+    "fields": [
+      {
+        "name": "delivery",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "template",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "record",
+        "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "to",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "attempt",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "kernel.mail.sent",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "mail.Event.Sent",
+    "fields": [
+      {
+        "name": "delivery",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "template",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "record",
+        "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "to",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "attempt",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "kernel.module.disabled",
     "version": 1,
     "moduleId": "kernel",

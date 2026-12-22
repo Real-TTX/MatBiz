@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using MatBiz.Contracts.Records;
 
 namespace MatBiz.Contracts.Mail;
 
 /// <summary>Which way mails should go (the setting <c>mail.route</c>); with <c>MATSMTP_HOST</c> set every route goes through MatSMTP.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<MailRoute>))]
 public enum MailRoute
 {
     /// <summary>MatSMTP when it is set, else the own server, else MatCloud.</summary>
@@ -19,6 +21,7 @@ public enum MailRoute
 }
 
 /// <summary>The way a mail goes right now: the route with what is set up.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<MailWay>))]
 public enum MailWay
 {
     /// <summary>Nothing is set up: no mail goes out.</summary>
@@ -35,6 +38,7 @@ public enum MailWay
 }
 
 /// <summary>How the connection to the own SMTP server is secured (the setting <c>mail.security</c>).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<MailSecurity>))]
 public enum MailSecurity
 {
     /// <summary>STARTTLS when the server offers it (port 587).</summary>
@@ -51,6 +55,7 @@ public enum MailSecurity
 }
 
 /// <summary>Where a mail stands.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<MailDeliveryState>))]
 public enum MailDeliveryState
 {
     /// <summary>Waiting for its (next) attempt.</summary>

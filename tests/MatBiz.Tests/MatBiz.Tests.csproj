@@ -20,6 +20,8 @@
     <!-- the migrations of the test modules' databases (Modules/Migrations) -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.*" />
+    <!-- an SMTP receiver inside the test process for the own mail server (K-20, Mail/SmtpTransportTests); only here -->
+    <PackageReference Include="SmtpServer" Version="11.1.0" />
   </ItemGroup>
 
   <ItemGroup>
