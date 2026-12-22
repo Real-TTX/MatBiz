@@ -51,5 +51,7 @@
   "tax.case.ch.input-reverse-charge": "Bezugsteuer (Art. 45 MWSTG)",
   "tax.class.ch.standard": "Normalsatz",
   "tax.class.ch.reduced": "Reduzierter Satz",
-  "tax.class.ch.accommodation": "Sondersatz Beherbergung"
+  "tax.class.ch.accommodation": "Sondersatz Beherbergung",
+  "tax.vatid.at": "UID-Nr.",
+  "tax.vatid.ch": "MWST-Nr."
 }

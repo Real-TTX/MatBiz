@@ -21,8 +21,11 @@ public sealed class CountryProfileTests
     [InlineData("AT", "basic-food", "2026-06-30", "tax_rate_missing")]
     [InlineData("AT", "restaurant-food", "2026-12-22", "10")]
     [InlineData("AT", "accommodation", "2026-12-22", "10")]
-    [InlineData("AT", "standard", "2021-01-01", "20")]
-    [InlineData("AT", "standard", "2020-12-31", "tax_rate_missing")]
+    [InlineData("AT", "standard", "2022-01-01", "20")]
+    [InlineData("AT", "standard", "2021-12-31", "tax_rate_missing")]
+    [InlineData("AT", "accommodation", "2021-12-31", "tax_rate_missing")]
+    [InlineData("AT", "restaurant-food", "2021-08-10", "tax_rate_missing")]
+    [InlineData("AT", "restaurant-food", "2022-01-01", "10")]
     [InlineData("AT", "zero", "2026-12-22", "tax_class_unknown")]
     [InlineData("AT", "luxury", "2026-12-22", "tax_class_unknown")]
     [InlineData("CH", "standard", "2026-12-22", "8.1")]
@@ -82,6 +85,42 @@ public sealed class CountryProfileTests
         Assert.Equal("tax.case.at.small-business", At.CaseNameKey(TaxCaseKeys.SmallBusiness));
         Assert.Equal("tax.case.taxable", At.CaseNameKey(TaxCaseKeys.Taxable));
         Assert.Equal("tax.case.small-business", TaxProfiles.Germany.CaseNameKey(TaxCaseKeys.SmallBusiness));
+    }
+
+    [Fact]
+    public void A_vat_id_of_the_own_country_is_no_intra_community_supply()
+    {
+        // a business in Graz entered with the country DE: the UID shows that it is domestic
+        var situation = new TaxSituation(TaxDirection.Output, false, "ATU12345678", false, "DE", true, "ATU87654321", SupplyKind.Goods);
+
+        Assert.Equal([TaxProblems.BuyerVatIdDomestic], TaxEngine.Check(At, TaxCaseKeys.IntraEuSupply, situation, null).Select(p => p.Code));
+        Assert.Empty(TaxEngine.Check(At, TaxCaseKeys.IntraEuSupply, situation with { PartnerVatId = "DE318204667" }, null));
+
+        // Germany keeps its result for a German VAT ID with the country DE (the country is refused, nothing more)
+        var german = new TaxSituation(TaxDirection.Output, false, "DE123456789", false, "DE", true, "DE987654321", SupplyKind.Goods);
+        Assert.Equal([TaxProblems.BuyerCountryNotAllowed], TaxEngine.Check(TaxProfiles.Germany, TaxCaseKeys.IntraEuSupply, german, null).Select(p => p.Code));
+    }
+
+    [Fact]
+    public void Every_case_and_class_of_every_profile_has_a_name_in_both_languages()
+    {
+        foreach (var profile in TaxProfiles.All)
+        {
+            foreach (var key in profile.Cases.Select(c => profile.CaseNameKey(c.Key)).Concat(profile.Rates.Select(r => profile.ClassNameKey(r.RateClass))))
+            {
+                Assert.True(TaxTexts.Has(key), profile.Country + ": " + key);
+                Assert.NotEqual(key, TaxTexts.Get(key, "de"));
+                Assert.NotEqual(key, TaxTexts.Get(key, "en"));
+            }
+        }
+
+        Assert.Equal("Ermäßigter Satz 10 %", TaxTexts.Get(At.ClassNameKey(TaxRateClasses.Reduced)));
+        Assert.Equal("Ermäßigter Satz 13 %", TaxTexts.Get(At.ClassNameKey(TaxRateClasses.ReducedSecond)));
+        Assert.Equal("Sondersatz Beherbergung", TaxTexts.Get(Ch.ClassNameKey(TaxRateClasses.Accommodation)));
+        Assert.Equal(("UID-Nr.", "MWST-Nr."), (TaxTexts.Get(At.VatIdLabelKey!), TaxTexts.Get(Ch.VatIdLabelKey!)));
+        Assert.Equal((true, false, false), (TaxProfiles.Germany.TaxNumberReplacesVatId, At.TaxNumberReplacesVatId, Ch.TaxNumberReplacesVatId));
+        Assert.Equal((10_000m, (decimal?)null, (decimal?)null), (At.BuyerVatIdAbove!.Value, TaxProfiles.Germany.BuyerVatIdAbove, Ch.BuyerVatIdAbove));
+        Assert.True(Ch.IsInland("LI") && Ch.IsInland("ch") && !Ch.IsInland("DE") && !At.IsInland("LI"));
     }
 
     [Fact]
@@ -185,6 +224,9 @@ public sealed class CountryProfileTests
     [InlineData("CH", "out", false, "DE", true, true, "service", "outside-scope")]
     [InlineData("CH", "out", false, "DE", false, false, "service", "outside-scope")]
     [InlineData("CH", "in", false, "CH", true, false, "goods", "input")]
+    [InlineData("CH", "out", false, "LI", true, false, "goods", "taxable")]
+    [InlineData("CH", "out", false, "LI", false, false, "service", "taxable")]
+    [InlineData("CH", "in", false, "LI", true, false, "goods", "input")]
     [InlineData("CH", "in", false, "DE", true, true, "goods", "input-none")]
     [InlineData("CH", "in", false, "DE", true, true, "service", "input-none")]
     public void The_engine_suggests_a_case_of_the_country(string country, string direction, bool smallBusiness, string partner, bool business,
@@ -224,6 +266,8 @@ public sealed class CountryProfileTests
     [InlineData("AT", "exempt", "AT", false, false, false, "tax_exemption_reason_missing")]
     [InlineData("CH", "export", "DE", true, false, false, "")]
     [InlineData("CH", "export", "CH", true, false, false, "tax_buyer_country_not_allowed")]
+    [InlineData("CH", "export", "LI", true, false, false, "tax_buyer_country_not_allowed")]
+    [InlineData("CH", "outside-scope", "LI", true, false, false, "tax_buyer_country_not_allowed")]
     [InlineData("CH", "outside-scope", "FR", false, false, false, "")]
     [InlineData("CH", "outside-scope", "CH", true, false, false, "tax_buyer_country_not_allowed")]
     [InlineData("CH", "small-business", "CH", false, false, true, "")]

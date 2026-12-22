@@ -180,6 +180,7 @@ public static class TaxProblems
     public const string BuyerNotBusiness = "tax_buyer_not_business";
     public const string BuyerIsBusiness = "tax_buyer_is_business";
     public const string BuyerCountryNotAllowed = "tax_buyer_country_not_allowed";
+    public const string BuyerVatIdDomestic = "tax_buyer_vat_id_domestic";
     public const string ExemptionReasonMissing = "tax_exemption_reason_missing";
     public const string NotSmallBusiness = "tax_not_small_business";
     public const string SmallBusinessOnly = "tax_small_business_only";

@@ -75,6 +75,24 @@ public static class VatId
         return true;
     }
 
+    /// <summary>
+    /// The number as it is printed: a Swiss UID in its official form (<c>CHE123456789MWST</c> becomes <c>CHE-123.456.789 MWST</c>), every other
+    /// number exactly as it is stored. The stored and the e-invoice form stay normalized.
+    /// </summary>
+    public static string Format(string? vatId)
+    {
+        var normalized = Normalize(vatId);
+        var bare = WithoutSwissSuffix(normalized);
+        if (!normalized.StartsWith(SwissPrefix, StringComparison.Ordinal) || bare.Length != SwissPrefix.Length + 9
+            || !bare.Skip(SwissPrefix.Length).All(c => c is >= '0' and <= '9'))
+        {
+            return vatId?.Trim() ?? string.Empty;
+        }
+
+        var suffix = normalized[bare.Length..];
+        return $"{SwissPrefix}-{bare[3..6]}.{bare[6..9]}.{bare[9..12]}" + (suffix.Length > 0 ? " " + suffix : string.Empty);
+    }
+
     private static string WithoutSwissSuffix(string normalized)
     {
         if (!normalized.StartsWith(SwissPrefix, StringComparison.Ordinal))

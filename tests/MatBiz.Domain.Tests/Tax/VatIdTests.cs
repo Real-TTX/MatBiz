@@ -80,6 +80,19 @@ public sealed class VatIdTests
         Assert.Equal(input.Trim()[..2].ToUpperInvariant(), VatId.Country(input));
     }
 
+    [Theory]
+    [InlineData("CHE123456789MWST", "CHE-123.456.789 MWST")]
+    [InlineData("che-123.456.789 tva", "CHE-123.456.789 TVA")]
+    [InlineData("CHE123456789", "CHE-123.456.789")]
+    [InlineData("ATU12345678", "ATU12345678")]
+    [InlineData(" DE318204667 ", "DE318204667")]
+    [InlineData("CHE12345678", "CHE12345678")]
+    [InlineData(null, "")]
+    public void A_number_is_printed_in_its_official_form(string? input, string expected)
+    {
+        Assert.Equal(expected, VatId.Format(input));
+    }
+
     [Fact]
     public void Greece_is_in_the_eu_with_both_codes()
     {

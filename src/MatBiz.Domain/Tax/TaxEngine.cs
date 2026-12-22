@@ -88,7 +88,7 @@ public static class TaxEngine
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(situation);
         var country = PartnerCountry(profile, situation);
-        var home = country == profile.Country;
+        var home = profile.IsInland(country);
         var inEu = profile.InEu && !home && EuCountries.Contains(country);
 
         if (situation.Direction == TaxDirection.Input)
@@ -172,7 +172,7 @@ public static class TaxEngine
 
         var requires = taxCase.Requires;
         var country = PartnerCountry(profile, situation);
-        var home = country == profile.Country;
+        var home = profile.IsInland(country);
 
         if (requires.HasFlag(TaxRequirement.SmallBusiness) && !situation.CompanySmallBusiness)
         {
@@ -210,6 +210,12 @@ public static class TaxEngine
         if (!countryAllowed)
         {
             problems.Add(new TaxProblem(TaxProblems.BuyerCountryNotAllowed, "PartnerCountry"));
+        }
+        else if (requires.HasFlag(TaxRequirement.BuyerInEu) && requires.HasFlag(TaxRequirement.BuyerVatId)
+            && VatId.IsPlausible(situation.PartnerVatId) && profile.IsInland(VatId.Country(situation.PartnerVatId)))
+        {
+            // the VAT ID of the buyer is one of the seller's own country: the buyer is no business of another member state (X-04)
+            problems.Add(new TaxProblem(TaxProblems.BuyerVatIdDomestic, "PartnerVatId"));
         }
 
         return problems;

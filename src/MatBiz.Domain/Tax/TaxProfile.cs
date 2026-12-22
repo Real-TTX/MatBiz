@@ -98,6 +98,37 @@ public sealed class TaxProfile
     public IReadOnlyList<string> Sources { get; init; } = [];
 
     /// <summary>
+    /// The countries that count as inland besides <see cref="Country"/> (Switzerland: Liechtenstein, ESTV and BAZG name it inland); a partner
+    /// there is treated as a domestic one by <see cref="TaxEngine.Suggest"/> and <see cref="TaxEngine.Check"/>. Buesingen (DE) is chosen by hand.
+    /// </summary>
+    public IReadOnlyList<string> AlsoInland { get; init; } = [];
+
+    /// <summary>Whether <paramref name="country"/> (ISO code) is inland for this profile: its own country or one of <see cref="AlsoInland"/>.</summary>
+    public bool IsInland(string? country)
+    {
+        var code = EuCountries.Normalize(country);
+        return code == Country || AlsoInland.Contains(code, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The gross total above which an invoice to a business names the VAT ID of the buyer (Austria: EUR 10,000, Par. 11 Abs. 1 Z 3 lit. b UStG
+    /// 1994); null for no such rule. A missing number is a notice, not a block (<see cref="ToCheck"/>).
+    /// </summary>
+    public decimal? BuyerVatIdAbove { get; init; }
+
+    /// <summary>
+    /// Whether the tax number may stand on an invoice instead of the VAT ID of the company (Germany, Par. 14 Abs. 4 Nr. 2 UStG); false where the
+    /// VAT number is required (Austria, Switzerland): then the paper names the VAT number and a document without one gets a notice.
+    /// </summary>
+    public bool TaxNumberReplacesVatId { get; init; } = true;
+
+    /// <summary>The key in <see cref="TaxTexts"/> of the word for the VAT number on the paper ("UID-Nr.", "MWST-Nr."); null takes the word of the paper.</summary>
+    public string? VatIdLabelKey { get; init; }
+
+    /// <summary>Names of the values of the profile itself that a tax adviser still has to confirm (S-04).</summary>
+    public IReadOnlyList<string> ToCheck { get; init; } = [];
+
+    /// <summary>
     /// The variant of the texts of the country (<c>at</c>, <c>ch</c>; null for Germany): a name of a case or class with the key
     /// <c>tax.case.&lt;variant&gt;.&lt;key&gt;</c> (<c>tax.class.&lt;variant&gt;.&lt;class&gt;</c>) replaces the German one (<see cref="CaseNameKey"/>).
     /// </summary>
@@ -153,6 +184,11 @@ public sealed class TaxProfile
             ServiceToConsumerAbroad = ServiceToConsumerAbroad,
             Sources = Sources,
             TextVariant = TextVariant,
+            AlsoInland = AlsoInland,
+            BuyerVatIdAbove = BuyerVatIdAbove,
+            TaxNumberReplacesVatId = TaxNumberReplacesVatId,
+            VatIdLabelKey = VatIdLabelKey,
+            ToCheck = ToCheck,
         };
     }
 

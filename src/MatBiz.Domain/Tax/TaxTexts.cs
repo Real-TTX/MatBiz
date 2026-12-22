@@ -30,6 +30,10 @@ public static class TaxTexts
     /// <summary>The word for the tax on Swiss documents ("MWST").</summary>
     public const string NameCh = "tax.name.ch";
 
+    /// <summary>The word for the VAT number of the company on Austrian ("UID-Nr.") and Swiss ("MWST-Nr.") paper.</summary>
+    public const string VatIdAt = "tax.vatid.at";
+    public const string VatIdCh = "tax.vatid.ch";
+
     /// <summary>All texts by key: German and English, from the embedded files <c>Resources/Texts/tax.de.json</c> and <c>tax.en.json</c>.</summary>
     public static IReadOnlyDictionary<string, (string De, string En)> Texts => All.Value;
 

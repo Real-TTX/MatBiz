@@ -51,5 +51,7 @@
   "tax.case.ch.input-reverse-charge": "Acquisition tax (art. 45 MWSTG)",
   "tax.class.ch.standard": "Standard rate",
   "tax.class.ch.reduced": "Reduced rate",
-  "tax.class.ch.accommodation": "Special rate for accommodation"
+  "tax.class.ch.accommodation": "Special rate for accommodation",
+  "tax.vatid.at": "VAT ID",
+  "tax.vatid.ch": "VAT No."
 }

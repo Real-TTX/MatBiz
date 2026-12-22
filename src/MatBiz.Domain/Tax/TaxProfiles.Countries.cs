@@ -14,35 +14,37 @@ public static partial class TaxProfiles
     private const string AtRis6 = "RIS, UStG 1994 Par. 6 Abs. 1 Z 1 und Z 27 (Fassung ab 2026-01-01, BGBl. I Nr. 98/2025), ris.bka.gv.at, gelesen 2026-12-22";
     private const string AtUspSmall = "USP, Kleinunternehmerregelung ab 2025 (aktualisiert 2025-02-26), usp.gv.at, gelesen 2026-12-22";
     private const string AtRis11 = "RIS, UStG 1994 Par. 11 Abs. 1 Z 3 lit. e und Abs. 1a, ris.bka.gv.at, gelesen 2026-12-22";
+    private const string AtRis11Uid = "RIS, UStG 1994 Par. 11 Abs. 1 Z 3 lit. b und lit. i (Fassung ab 2025-12-24), ris.bka.gv.at, gelesen 2026-12-22";
     private const string AtBmfU1a = "BMF, Ausfuellhilfe U 1a-2025 (Version 2025-10-03), formulare.bmf.gv.at, gelesen 2026-12-22";
     private const string AtBmfUva = "BMF, UVA-Struktur ab 7/2026 (Stand 2026-04-24) und Dokumentenversion UVA ab 07/2026 (Stand 2026-07-08), bmf.gv.at, gelesen 2026-12-22";
 
     // Switzerland: sources read on 2026-12-22.
     private const string ChEstvRates = "ESTV, MWST-Steuersaetze Schweiz (aktualisiert 2026-11-27), estv.admin.ch, gelesen 2026-12-22";
     private const string ChMwstg = "MWSTG SR 641.20 (Stand 2025-01-01), fedlex.admin.ch, gelesen 2026-12-22";
+    private const string ChInland = "ESTV, Versandhandel und Plattformbesteuerung, Fussnote 1 (aktualisiert 2026-11-27), estv.admin.ch, gelesen 2026-12-22";
 
     private static TaxProfile BuildAustria()
     {
         const string at = "AT";
-        var from2021 = new DateOnly(2021, 1, 1);
+        var from2022 = new DateOnly(2022, 1, 1);
 
-        // Par. 10 UStG 1994 reads 20/10/13 % in the version 2021-01-01 to 2026-06-30 and in the version from 2026-07-01 (RIS). Rates before
-        // 2021 are missing on purpose (as in the German profile). The reduced rates carry ValidFrom to check: temporary rules outside
-        // Par. 10 (e.g. the 5 % of 2020/2021 in Par. 28) were not read. The 19 % of Jungholz and Mittelberg (Par. 10 Abs. 4) is not modelled.
-        string[] start = [nameof(TaxRate.ValidFrom)];
+        // Par. 10 UStG 1994 reads 20/10/13 % in the version 2021-01-01 to 2026-06-30 and in the version from 2026-07-01 (RIS). The profile starts on
+        // 2022-01-01: the temporary 5 % of 2020 and 2021 lies outside Par. 10 and no official source of it is in the notes of X-04 (review
+        // tax-7); an older supply date gives tax_rate_missing, as in the German profile before 2021. The 19 % of Jungholz and Mittelberg
+        // (Par. 10 Abs. 4) is not modelled.
         TaxRate[] rates =
         [
-            new(at, TaxRateClasses.Standard, 20m, from2021, null) { Source = AtRis10 + "; " + AtUspRates },
-            new(at, TaxRateClasses.Reduced, 10m, from2021, null) { Source = AtRis10 + "; " + AtUspRates, ToCheck = start },
-            new(at, TaxRateClasses.ReducedSecond, 13m, from2021, null) { Source = AtRis10 + "; " + AtUspRates, ToCheck = start },
+            new(at, TaxRateClasses.Standard, 20m, from2022, null) { Source = AtRis10 + "; " + AtUspRates },
+            new(at, TaxRateClasses.Reduced, 10m, from2022, null) { Source = AtRis10 + "; " + AtUspRates },
+            new(at, TaxRateClasses.ReducedSecond, 13m, from2022, null) { Source = AtRis10 + "; " + AtUspRates },
 
             // Par. 10 Abs. 1a: selected basic foods (Anlage 3) from 2026-07-01. Before that day the class has no rate (those foods were in the
             // 10 % of Anlage 1, which was not checked item by item): an older supply date takes "reduced".
             new(at, TaxRateClasses.BasicFood, 4.9m, new DateOnly(2026, 7, 1), null) { Source = AtRis10 + "; " + AtUspRates },
 
             // Restaurant food and accommodation: 10 % under Par. 10 Abs. 2 (RIS; USP lists accommodation under 10 %).
-            new(at, TaxRateClasses.RestaurantFood, 10m, from2021, null) { Source = AtRis10, ToCheck = start },
-            new(at, TaxRateClasses.Accommodation, 10m, from2021, null) { Source = AtRis10 + "; " + AtUspRates, ToCheck = start },
+            new(at, TaxRateClasses.RestaurantFood, 10m, from2022, null) { Source = AtRis10 },
+            new(at, TaxRateClasses.Accommodation, 10m, from2022, null) { Source = AtRis10 + "; " + AtUspRates },
         ];
 
         // Kennzahlen of the U 30: the ones named here are in the explanations of the BMF (U 1a-2025, U 30a-2026, UVA-Struktur 7/2026). The rate
@@ -131,10 +133,16 @@ public static partial class TaxProfiles
             new(new DateOnly(2025, 1, 1), 55_000m, 60_500m) { Gross = true, Source = AtRis6 + "; " + AtUspSmall },
         ];
 
+        // Par. 11 Abs. 1 Z 3 lit. b (RIS): above EUR 10,000 in total the invoice to a business names the UID of the buyer; Par. 11 Abs. 1 names the
+        // UID of the supplier, the tax number does not replace it. Both are notices, not blocks, until a tax adviser confirms them.
         return new TaxProfile(at, "EUR", 0.01m, rates, list, limits)
         {
             TextVariant = "at",
-            Sources = [AtRis10, AtUspRates, AtRis6, AtUspSmall, AtRis11, AtBmfU1a, AtBmfUva],
+            BuyerVatIdAbove = 10_000m,
+            TaxNumberReplacesVatId = false,
+            VatIdLabelKey = TaxTexts.VatIdAt,
+            ToCheck = [nameof(TaxProfile.BuyerVatIdAbove), nameof(TaxProfile.TaxNumberReplacesVatId)],
+            Sources = [AtRis10, AtUspRates, AtRis6, AtUspSmall, AtRis11, AtRis11Uid, AtBmfU1a, AtBmfUva],
         };
     }
 
@@ -202,13 +210,19 @@ public static partial class TaxProfiles
         ];
 
         // CHF with the rounding to five centimes (V-03 model; the amount to pay is rounded, the tax is not).
+        // Liechtenstein is inland for the Swiss VAT (ESTV, BAZG 52.01); Buesingen (DE, 78266) too, but it cannot be told by the country: chosen by
+        // hand. Art. 26 Abs. 2 lit. a: the invoice names the registration number; the tax number replaces nothing.
         return new TaxProfile(ch, "CHF", 0.05m, rates, list, limits)
         {
             TextVariant = "ch",
+            AlsoInland = ["LI"],
+            TaxNumberReplacesVatId = false,
+            VatIdLabelKey = TaxTexts.VatIdCh,
+            ToCheck = [nameof(TaxProfile.AlsoInland), nameof(TaxProfile.TaxNumberReplacesVatId)],
             TaxNameKey = TaxTexts.NameCh,
             PaymentSlip = PaymentSlip.SwissQrBill,
             ServiceToConsumerAbroad = TaxCaseKeys.OutsideScope,
-            Sources = [ChEstvRates, ChMwstg],
+            Sources = [ChEstvRates, ChMwstg, ChInland],
         };
     }
 }
