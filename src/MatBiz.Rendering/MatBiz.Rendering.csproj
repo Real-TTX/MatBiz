@@ -12,7 +12,7 @@
     <RootNamespace>MatBiz.Rendering</RootNamespace>
     <AssemblyName>MatBiz.Rendering</AssemblyName>
 
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <AssemblyVersion>0.1.0.0</AssemblyVersion>
     <FileVersion>0.1.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
