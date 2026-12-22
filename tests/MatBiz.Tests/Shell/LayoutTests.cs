@@ -97,8 +97,8 @@ public sealed partial class LayoutTests
         var html = await app.ClientAs(admin).GetStringAsync(new Uri("/sample", UriKind.Relative));
 
         Assert.Contains("class=\"mat-table-wrap\"", html, StringComparison.Ordinal);
-        Assert.Contains("<caption class=\"mat-sr-only\">Beispielnotizen</caption>", html, StringComparison.Ordinal);
-        Assert.Contains($"data-label=\"Titel\"><a href=\"/sample/Edit?id={note.Id}\">Erste Notiz</a></td>", html, StringComparison.Ordinal);
+        Assert.Contains("<caption class=\"mat-sr-only\">Notizen</caption>", html, StringComparison.Ordinal);
+        Assert.Contains($"data-label=\"Titel\" data-column=\"title\" class=\"mat-table__primary\"><a href=\"/sample/Edit?id={note.Id}\">Erste Notiz</a></td>", html, StringComparison.Ordinal);
         Assert.Contains("<title>Beispielnotizen · MatBiz</title>", html, StringComparison.Ordinal);
     }
 

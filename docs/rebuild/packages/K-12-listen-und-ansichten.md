@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-11]
-status: in-arbeit
+status: fertig
 ---
 
 # K-12 · Listen-Baukasten und gespeicherte Ansichten
@@ -98,19 +98,19 @@ Schema `kernel`, Entität `internal`, Spalten aus ARCHITECTURE 5.1.
 
 ## Fertig, wenn
 
-- [ ] `ListRunnerTests` (Testentität, gegen PostgreSQL): `Search_filters_and_sort_combine`, `A_filter_value_the_list_does_not_offer_is_ignored`,
+- [x] `ListRunnerTests` (Testentität, gegen PostgreSQL): `Search_filters_and_sort_combine`, `A_filter_value_the_list_does_not_offer_is_ignored`,
       `A_page_behind_the_end_becomes_the_last_page`, `The_page_size_is_capped_at_200`, `Total_counts_all_and_matching_counts_the_filtered`.
-- [ ] `SqlLikeTests.Percent_and_underscore_are_searched_as_text`.
-- [ ] `ListRequestsTests`: Lesen von `q`, `sort`, `dir`, `page` und Filtern; unbekannte Sortierung fällt auf die Vorgabe zurück.
-- [ ] `SavedViewTests`: `A_view_belongs_to_one_person_in_one_company`, `Only_one_view_per_list_is_the_default`,
+- [x] `SqlLikeTests.Percent_and_underscore_are_searched_as_text`.
+- [x] `ListRequestsTests`: Lesen von `q`, `sort`, `dir`, `page` und Filtern; unbekannte Sortierung fällt auf die Vorgabe zurück.
+- [x] `SavedViewTests`: `A_view_belongs_to_one_person_in_one_company`, `Only_one_view_per_list_is_the_default`,
       `The_default_view_applies_when_the_address_says_nothing`, `What_the_address_says_wins_over_the_view`,
       `A_column_the_list_no_longer_has_is_dropped`.
-- [ ] Die Listenseite des Beispielmoduls hat kein `using Microsoft.EntityFrameworkCore` und ruft nur `ListAsync` und
+- [x] Die Listenseite des Beispielmoduls hat kein `using Microsoft.EntityFrameworkCore` und ruft nur `ListAsync` und
       `ListDefinitionAsync`; die Architekturtests aus F-04 bleiben grün.
-- [ ] Der Listen-Endpunkt des Beispielmoduls steht in `tests/contracts` und antwortet mit `items`, `total`, `matching`, `page`, `pageSize`.
-- [ ] Ende zu Ende (Rahmen aus F-06): suchen, im Dialog filtern, sortieren, blättern, Ansicht speichern, als Standard setzen, Spalte
+- [x] Der Listen-Endpunkt des Beispielmoduls steht in `tests/contracts` und antwortet mit `items`, `total`, `matching`, `page`, `pageSize`.
+- [x] Ende zu Ende (Rahmen aus F-06): suchen, im Dialog filtern, sortieren, blättern, Ansicht speichern, als Standard setzen, Spalte
       abwählen; bei 390 px erscheinen die Zeilen als Karten, Toolbar und Pager bleiben bedienbar.
-- [ ] Texte deutsch und englisch, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Build ohne Warnung.
 
 ## Hinweise
 
@@ -123,3 +123,26 @@ Schema `kernel`, Entität `internal`, Spalten aus ARCHITECTURE 5.1.
 - Die Namen in `Query` einer Ansicht sind die Namen der Adresse. Ändert ein Modul den Namen eines Filters, verliert die Ansicht nur
   diesen Filter; sie wird nicht ungültig.
 - jsonb-Spalten lassen sich in LINQ nicht mit `Contains` durchsuchen; Filter darauf gehen über `EF.Functions.JsonContains` (K-10).
+
+### Stand nach K-12 (22.12.2026)
+
+- **Ansichten ohne `mat-views`:** MatUi 0.18.1 hat den Baustein nicht (U-04 offen). Die Reihe ist `_BizViews`: Link-Reiter
+  (`nav.mat-tabs`, aktive Ansicht `is-active` mit `aria-current`, Standard mit Stern) als erstes Kind von `.mat-list`, am Ende
+  „Ansicht speichern“ und „Ansichten“. Nicht `mat-chips`, wie der Umfang sagt: `.mat-chip` kennt in 0.18.1 keinen Zustand aktiv/inaktiv
+  (jeder Chip ist getönt), und `.mat-list > .mat-chips` steht per `order` unter der Toolbar. Kommt U-04, ersetzt `_MatViews` die Partial.
+- **Adresse und Ansicht:** Jede Adresse, die Toolbar und Pager bauen, trägt `view=all` (`Keep`); so wirkt eine Ansicht nur über ihren
+  Reiter (`?view=<id>`) oder als Standard bei einer Adresse ohne jede Angabe, und „Filter entfernen“ oder „Zurücksetzen“ holt sie nicht
+  zurück. Mit `view=<id>` füllt die Ansicht Name für Name, was die Adresse offen lässt. Welche Ansicht aktiv ist, entscheidet der Vergleich
+  von Suche, Filtern, Sortierung und Spalten (`ListViewState.Active`). Spalten wählt nur die Seite `/Views/Edit` (`cols` in der Adresse
+  wird gelesen, aber die Toolbar hat keinen Knopf „Spalten“; das bringt U-04).
+- **Für Module:** `ListSpec<T>` mit `SortSpec<T>.By(…)`, `FilterSpec<T>`, `ColumnSpec`; Suche mit
+  `EF.Functions.ILike(x, SqlLike.Contains(text), SqlLike.Escape)` (ohne das dritte Argument schreibt Npgsql `ESCAPE ''` und `%` bleibt
+  ein Platzhalter; der Port aus Generation 2 hatte das übersehen). `services.AddList(id, href, …)` macht die Liste für `/Views` bekannt.
+  Vorlage: `SampleService` und `Areas/sample/Pages/Index`. Kennzahlen über einer Liste sind eine eigene Methode des Dienstes.
+- **API:** `GET /api/apps/v1/sample/notes` antwortet jetzt mit `PageResult` statt einer Reihe (alle Tests angepasst). Vertrag der Listen:
+  `tests/contracts/lists.json` (der OpenAPI-Vertrag von K-16 lässt `sample` aus). `views` steht in `openapi-v1.json`;
+  `name_taken` ist in `ApiProblems` ein Konflikt (409).
+- **Kopfzeile:** Die Liste der Notizen hat keinen eigenen Knopf in `TopActions` mehr (SHELL-17: dort steht „Neu“ als Symbolknopf);
+  „Neue Notiz“ steht unter dem Pager in `.mat-actions` (LIST-07) und fällt bei leerer Liste weg, weil der Leerzustand sie anbietet (LIST-11).
+- Contracts 0.18.0; Kern-Migration `SavedViews` (auf `ClientApi` von K-16).
+
