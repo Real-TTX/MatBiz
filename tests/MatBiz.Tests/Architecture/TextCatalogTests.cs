@@ -72,13 +72,10 @@ public sealed class TextCatalogTests
     {
         foreach (var language in BizLanguages.Codes)
         {
-            Assert.Equal(TaxTexts.Get(TaxTexts.ClassName(TaxRateClasses.Zero), language), OnThePage(language));
+            Assert.Equal(TaxTexts.Get(TaxTexts.ClassName(TaxRateClasses.Zero), language), Text.In(language, "items.RateClass.zero"));
         }
 
-        Assert.Equal("Nullsatz", OnThePage("de"));
-
-        // from the files, not through Text.In: that one is empty until a test has started the app
-        static string OnThePage(string language) => Entries.Single(e => e.Key == "items.RateClass.zero" && e.Language == language).Text;
+        Assert.Equal("Nullsatz", Text.In("de", "items.RateClass.zero"));
     }
 
     // Keys made at run time ("sample.Kind." + kind) escape the search above; a family of them gets a [Theory] here with every value,
