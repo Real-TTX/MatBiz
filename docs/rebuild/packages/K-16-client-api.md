@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [K-03, K-04, K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-16 · Client-API: Geräte-Anmeldung, `me`, `changes`, Vertrag
@@ -114,29 +114,29 @@ Firma der Person, bei mehreren die zuletzt im Web gewählte); `Idempotency-Key` 
 
 ## Fertig, wenn
 
-- [ ] `DeviceSignInTests` (Port von `AppSignInTests` aus MatDo): `A_device_waits_is_allowed_gets_its_token_once_and_the_token_works`,
+- [x] `DeviceSignInTests` (Port von `AppSignInTests` aus MatDo): `A_device_waits_is_allowed_gets_its_token_once_and_the_token_works`,
       `A_denied_device_gets_access_denied`, `An_expired_or_unknown_code_is_expired_and_the_page_asks_for_the_code`,
       `The_same_device_signing_in_again_replaces_the_old_one_and_disconnecting_ends_it`, `The_link_page_comes_back_after_the_sign_in`,
       `No_token_a_wrong_token_a_cookie_or_a_locked_account_answer_401`; neu: `A_device_disconnects_itself`,
       `Neither_a_token_nor_a_device_code_is_stored_in_plain_text`.
-- [ ] `MeTests`: `Me_names_only_modules_that_are_on_and_allowed`, `Switching_a_module_off_removes_it_and_its_features`,
+- [x] `MeTests`: `Me_names_only_modules_that_are_on_and_allowed`, `Switching_a_module_off_removes_it_and_its_features`,
       `Rights_follow_the_company_of_the_request`, `A_company_of_somebody_else_is_forbidden`, `A_feature_follows_its_check`.
-- [ ] `ChangesTests` mit einem Testmodul: `The_feed_names_what_changed_and_what_was_deleted`, `The_feed_pages_at_2000_and_loses_no_entry`,
+- [x] `ChangesTests` mit einem Testmodul: `The_feed_names_what_changed_and_what_was_deleted`, `The_feed_pages_at_2000_and_loses_no_entry`,
       `A_transaction_that_commits_late_is_not_skipped`, `A_cursor_of_another_company_answers_full`,
       `Records_the_person_may_not_read_do_not_appear`, `Entries_of_a_module_that_is_off_are_left_out`.
-- [ ] `RevisionTests`: Ein `PUT` mit alter `revision` antwortet `409` mit `current`, nichts ist gespeichert. `IdempotencyTests`: Derselbe
+- [x] `RevisionTests`: Ein `PUT` mit alter `revision` antwortet `409` mit `current`, nichts ist gespeichert. `IdempotencyTests`: Derselbe
       Schlüssel mit demselben Körper liefert dieselbe Antwort und legt nichts doppelt an, mit anderem Körper `422 idempotency_mismatch`.
       `A_create_with_a_known_client_id_answers_the_existing_record` (auch ohne `Idempotency-Key` und nach 24 Stunden).
-- [ ] Jeder Fehler unter `/api/apps/v1` hat die feste Form und ist nie eine HTML-Seite oder die Anmeldeseite (Test über 401, 404, 413, 429).
-- [ ] `/openapi/v1.json` ist gültig, `ContractTests.The_client_API_stays_backward_compatible` ist grün, `tests/contracts/openapi-v1.json` ist
+- [x] Jeder Fehler unter `/api/apps/v1` hat die feste Form und ist nie eine HTML-Seite oder die Anmeldeseite (Test über 401, 404, 413, 429).
+- [x] `/openapi/v1.json` ist gültig, `ContractTests.The_client_API_stays_backward_compatible` ist grün, `tests/contracts/openapi-v1.json` ist
       eingecheckt; `FilesApi` aus K-15 ist eingehängt und hat einen API-Test.
-- [ ] `MatBizClientTests` fahren Anmeldung, `me` und `changes` mit `MatBizClient` gegen die `WebApplicationFactory`; unbekannte Felder und
+- [x] `MatBizClientTests` fahren Anmeldung, `me` und `changes` mit `MatBizClient` gegen die `WebApplicationFactory`; unbekannte Felder und
       Enum-Werte lassen den Client nicht scheitern; `MatBiz.Contracts` hängt weder an ASP.NET noch an EF Core (Architekturtest).
-- [ ] Ende zu Ende (`tests/e2e`): Gerät starten, im Browser als `admin@example.com` den Code erlauben, `me` mit dem Schlüssel lesen, unter
+- [x] Ende zu Ende (`tests/e2e`): Gerät starten, im Browser als `admin@example.com` den Code erlauben, `me` mit dem Schlüssel lesen, unter
       „Verbundene Geräte" trennen, danach `401`. Beide Seiten sind bei 390 px bedienbar.
-- [ ] Test `An_administrator_revokes_a_device_of_another_person_with_an_audit_entry`: danach `401`; ohne Verwalterrolle wird
+- [x] Test `An_administrator_revokes_a_device_of_another_person_with_an_audit_entry`: danach `401`; ohne Verwalterrolle wird
       `RevokeAnyAsync` abgelehnt, `RevokeAsync` trennt kein fremdes Gerät.
-- [ ] Texte deutsch und englisch, Build ohne Warnung, Architekturtests grün und um zwei Regeln ergänzt (F-04): kein `HttpContext` unterhalb
+- [x] Texte deutsch und englisch, Build ohne Warnung, Architekturtests grün und um zwei Regeln ergänzt (F-04): kein `HttpContext` unterhalb
       von `Api/` und den Seiten; jeder Endpunkt unter `/api/apps/v1/<id>` gehört einem Modul, alle übrigen liegen in `Api/Kernel/`.
 
 ## Hinweise
@@ -150,3 +150,38 @@ Firma der Person, bei mehreren die zuletzt im Web gewählte); `Idempotency-Key` 
   (D-02). Eine Änderung des Passworts trennt keine Geräte (wie in MatDo); „Trennen" und ein gesperrtes Konto beenden den Schlüssel sofort.
 - Die Karte „Geräte" auf der Seite „Verbindungen" baut C-10 mit `IConnectionCard` aus C-04 und `IDevices.ListAllAsync`; dieses Paket
   liefert nur die Dienste (`ListAllAsync`, `RevokeAnyAsync`) und keine eigene Karte. Der Katalog (`Matthix.Apps/data/inventory/MatBiz.json`) gehört C-09.
+
+### Umsetzung (K-16)
+
+- **Gruppe und Rand:** `ClientApi.ClientGroup()` / `MapClientApi(guard)` in `src/MatBiz.Web/Api/ClientApi.cs`, vom Host über
+  `MapMatBizWeb(ClientApiGuard.Require, api => api.MapDeviceSignIn())` eingehängt. Jede statische Klasse in `Api/Kernel` mit
+  `Map(RouteGroupBuilder)` hängt sich selbst ein (auch `MailApi`, `MenuApi`, `FilesApi`), danach `MapModuleApis`. Die alte vorläufige Gruppe in
+  `MatBizWeb` ist weg; die Tests hängen keine Kern-API mehr per `IStartupFilter` ein (nur `FieldsFactory` für seine Test-API `things`).
+  `UseClientApi()` (nach `UseRouting`) ist der Rand: `no-store`, 4 MB (`BodyLimit` für größere, `FilesApi` hat sie), `400 invalid_json`,
+  `413 too_large`, jeder Fehler ohne Körper wird zur Problemform, eine Ausnahme `500 error` als JSON.
+- **Abweichung `/{**rest}`:** Es gibt keinen Fang-alles-Weg: Er hätte jedem falschen Verb eines bestehenden Wegs `404` statt `405` gegeben.
+  Den JSON-404 für unbekannte Wege liefert der Rand.
+- **Abweichung Fehlercodes:** Eine Regel, die nein sagt, ist jetzt `422` mit ihrem eigenen `code` (`required`, `invalid_iban` …), nicht mehr
+  `400`; `CompanyApi.Run` und `FilesApi.Run` nutzen `ApiProblems`, `SettingsApi` antwortet `422 invalid`. Die Tests von K-02 bis K-20 sind
+  angepasst. Konflikte (`conflict`, `type_fixed`, `key_taken`, `role_*`, `module_requires`, `module_required_by`) sind `409`.
+- **Enums als Text** in jeder JSON-Antwort (`ConfigureHttpJsonOptions` mit `JsonStringEnumConverter`), wie `MatBizJson` sie liest;
+  `PageKit.Json` der Tests liest sie genauso.
+- **Anmeldung im Host:** Standard-Schema ist `matbiz.select`: Wege unter `/api/apps/v1` gehen an `MatBizDevice` (`DeviceTokenHandler`,
+  `mbz_…` und `mbk_…`), alles andere an den Cookie. `StandaloneBizHost` macht in der Client-API den Handelnden nur aus dem Schlüssel
+  (Kanal `Device` bzw. `Key`), die Firma kommt aus `X-MatBiz-Company`; eine verbotene Firma antwortet vor allem anderen
+  `403 company_forbidden` (`ClientApiGate`). Der Zwischenspeicher der Geräte ist ein `IDatabaseCache` (K-19) und folgt den Epochen von
+  `SessionCache` (jede Änderung am Konto).
+- **Abweichung `IFeatureCheck`:** Die Bedingung eines Features ist die Naht `IFeatureCondition` aus K-05 (`Feature<TCondition>`), die auch
+  C-06 nennt; eine zweite Naht gibt es nicht. `me` fragt sie über `IModules.FeaturesAsync`.
+- **`changes`:** `IChangeFeed` (Kern) liest `IChangeLog`; der Cursor trägt Firma, Position und einen Fingerabdruck aus eingeschalteten
+  Modulen und Rechten: Ändert sich das, kommt `full: true` (so fehlt nach dem Wiedereinschalten nichts). Auch die Datensätze des Kerns
+  (Firma, Rollen, Zustand der Module …) stehen im Strom, ohne `record`. Fehlt ein Datensatz in der Antwort seines `IChangeRecords`, gilt er
+  als gelöscht.
+- **Für Module (ab V-01):** `IChangeRecords` je Datensatzart mit `services.AddChangeRecords<T>()`; `ApiRevision.ChangeAsync` für `PUT`/`DELETE`
+  (Konflikt → `409` mit `current`), `ApiRevision.CreateAsync` für `POST` mit `id` des Clients; `IdempotencyFilter` sitzt schon auf der Gruppe.
+  Ein Testmodul dafür steht in `tests/MatBiz.Tests/Client/ClientFactory.cs`. `MatBizClient.GetAsync/PostAsync/PutAsync` nehmen eine
+  `JsonTypeInfo<T>` aus dem Quellgenerator des Clients (trimmbar); `MatBizClient.Json(body, typeInfo)` macht den Körper.
+- **Contracts:** `MatBiz.Contracts` ist trimmbar (`IsTrimmable`); `BizJson` und die JSON-Methoden von `EventEnvelope` tragen deshalb
+  `RequiresUnreferencedCode` (nur der Server nutzt sie). Version 0.17.0.
+- **Vertrag:** `tests/contracts/openapi-v1.json` ohne das Beispielmodul `sample` (nur Entwicklung und Tests). Jede Operation hat einen
+  Namen (`kernel.getCompanyBankAccountsById`, `sample.getSampleNotes`) und ihr Modul als Schlagwort.
