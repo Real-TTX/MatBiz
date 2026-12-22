@@ -168,9 +168,9 @@ aus K-14 vorhanden). Der Firmenfilter von `BizDbContext` greift hier nicht von s
 - **Formular:** Ja/Nein und Auswahl auf der Ebene der Firma als Auswahl mit „Wie alle Firmen (…)"; ein Feld, das von einem anderen
   abhängt, bekommt auf der Ebene der Firma auch den leeren Wert in `show-value`, wenn der Wert aller Firmen es zeigt. Ein verborgenes Feld
   schickt nichts und bleibt, wie es ist (ein Schlüssel, der nicht in `Values` steht, bleibt unverändert).
-- **`/Settings`:** die Einträge des Kerns stehen in `SettingsEntries.Kernel`; die Rechte von K-07, K-08 und K-10 dort als Text
-  (`kernel.numbers.manage` …), damit kein Paket auf das andere wartet. Ein Eintrag erscheint nur, wenn es seine Razor-Seite gibt
-  (`SettingsPages.Existing`): Nummernkreise, Felder, Wertelisten, Ereignisse und Webhooks zeigen sich, sobald ihre Pakete zusammengeführt sind.
+- **`/Settings`:** die Einträge des Kerns stehen in `SettingsEntries.Kernel`; die Rechte von K-07 und K-10 dort als Text
+  (`kernel.events.read` …), damit kein Paket auf das andere wartet. Ein Eintrag erscheint nur, wenn es seine Razor-Seite gibt
+  (`SettingsPages.Existing`): Felder, Wertelisten, Ereignisse und Webhooks zeigen sich, sobald ihre Pakete zusammengeführt sind.
 - Das Beispielmodul erklärt fünf Einstellungen (`sample.forward`, `sample.forwardTo`, `sample.layout`, `sample.apiKey`, `sample.maxNotes`).
 - **API** `SettingsApi.Map` ist nicht eingehängt (K-16); die Tests hängen sie über einen `IStartupFilter` ein (`SettingsFactory`).
 - Ende zu Ende: `tests/e2e/flows/20-settings.mjs` (angemeldet über `flows/10-account.mjs`).

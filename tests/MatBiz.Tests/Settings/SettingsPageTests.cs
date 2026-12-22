@@ -35,7 +35,7 @@ public sealed partial class SettingsPageTests(SettingsFactory app)
             Assert.DoesNotContain("href=\"/Settings/Audit\"", html, StringComparison.Ordinal);
         }
 
-        // an administrator sees the installation too; a page that is not there yet (number ranges, K-08) shows to nobody
+        // an administrator sees the installation too; a page that is not there yet (webhooks, K-07) shows to nobody
         using (var admin = app.ClientAs(TestActors.Admin(company.Id)))
         {
             var html = await admin.AssertPageAsync("/Settings");
@@ -45,10 +45,10 @@ public sealed partial class SettingsPageTests(SettingsFactory app)
             }
 
             Assert.Contains("Technik", html, StringComparison.Ordinal);
-            if (!File.Exists(Path.Combine(SourceTree.Root, "src", "MatBiz.Web", "Pages", "Settings", "Numbers", "Index.cshtml"))
-                && !File.Exists(Path.Combine(SourceTree.Root, "src", "MatBiz.Web", "Pages", "Settings", "Numbers.cshtml")))
+            Assert.Contains("href=\"/Settings/Numbers\"", html, StringComparison.Ordinal);
+            if (!Directory.Exists(Path.Combine(SourceTree.Root, "src", "MatBiz.Web", "Pages", "Settings", "Webhooks")))
             {
-                Assert.DoesNotContain("href=\"/Settings/Numbers\"", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("href=\"/Settings/Webhooks\"", html, StringComparison.Ordinal);
             }
         }
 
