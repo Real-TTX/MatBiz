@@ -48,12 +48,17 @@ internal sealed record PrintCompany
 
     public string? Bank2Bic { get; init; }
 
-    /// <summary>The master data of the company, its default account and its second one.</summary>
+    /// <summary>
+    /// The master data of the company, its default account and its second one. A QR-IBAN takes payments with a QR reference only (X-04): the
+    /// footer never names one; when the default account is one, it names the first account that is none, else no account (the payment part
+    /// names the QR-IBAN).
+    /// </summary>
     public static PrintCompany Of(CompanyDto company)
     {
         ArgumentNullException.ThrowIfNull(company);
-        var first = company.DefaultBankAccount;
-        var second = company.BankAccounts.FirstOrDefault(b => b != first);
+        var plain = company.BankAccounts.Where(b => !SwissQrBills.IsQrIban(b.Iban)).ToList();
+        var first = company.DefaultBankAccount is { } chosen && !SwissQrBills.IsQrIban(chosen.Iban) ? chosen : plain.FirstOrDefault();
+        var second = plain.FirstOrDefault(b => b != first);
         return new PrintCompany
         {
             Name = company.Name,
@@ -84,6 +89,7 @@ internal sealed record PrintCompany
     {
         ArgumentNullException.ThrowIfNull(seller);
         var second = company is null ? null : Of(company);
+        var qrIban = SwissQrBills.IsQrIban(seller.Iban);
         return new PrintCompany
         {
             Name = seller.Name,
@@ -99,10 +105,10 @@ internal sealed record PrintCompany
             TaxNumber = seller.TaxNumber,
             VatId = seller.VatId,
             Register = seller.Register,
-            BankName = seller.BankName,
-            Iban = seller.Iban,
-            Bic = seller.Bic,
-            AccountHolder = seller.AccountHolder,
+            BankName = qrIban ? second?.BankName : seller.BankName,
+            Iban = qrIban ? second?.Iban : seller.Iban,
+            Bic = qrIban ? second?.Bic : seller.Bic,
+            AccountHolder = qrIban ? second?.AccountHolder : seller.AccountHolder,
             Bank2Name = second?.Bank2Name,
             Bank2Iban = second?.Bank2Iban,
             Bank2Bic = second?.Bank2Bic,
@@ -130,7 +136,7 @@ internal sealed record PrintCompany
         ["Bank2Iban"] = string.IsNullOrWhiteSpace(Bank2Iban) ? null : Domain.Companies.Iban.Format(Bank2Iban),
         ["Bank2Bic"] = Bank2Bic,
         ["TaxNumber"] = TaxNumber,
-        ["VatId"] = VatId,
+        ["VatId"] = string.IsNullOrWhiteSpace(VatId) ? null : Domain.Tax.VatId.Format(VatId),
         ["Register"] = Register,
     };
 }
@@ -155,13 +161,17 @@ internal static class PrintStationeryFactory
 {
     /// <summary>
     /// The letterhead of <paramref name="company"/> with <paramref name="values"/> (else <paramref name="defaults"/>) and <paramref name="logo"/>, the default
-    /// footer in <paramref name="language"/>; with <paramref name="needsVatId"/> the paper has to name the VAT ID of the company, not just its tax number.
+    /// footer in <paramref name="language"/>; with <paramref name="needsVatId"/> the paper has to name the VAT ID of the company, not just its tax number;
+    /// <paramref name="vatIdLabel"/> is the word of the country in front of the VAT ID in the standard footer ("MWST-Nr.", X-04), null keeps the paper's.
     /// </summary>
-    public static PrintStationery Build(PrintCompany company, StationeryValues values, StationeryDefaults defaults, CompanyLogoDto? logo, string language, bool needsVatId = false) => new()
+    public static PrintStationery Build(PrintCompany company, StationeryValues values, StationeryDefaults defaults, CompanyLogoDto? logo, string language,
+        bool needsVatId = false, string? vatIdLabel = null) => new()
     {
         CompanyLines = [.. new[] { company.Name, company.NameLine2 }.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!.Trim())],
         SenderLine = SenderLine.Build(company.Name, company.Street, company.PostalCode, company.City),
-        FooterColumns = WithTaxId(DocumentFooter.Fill(company.Placeholders(), values.FooterColumns, language), company, language, needsVatId),
+        FooterColumns = WithTaxId(
+            DocumentFooter.Fill(company.Placeholders(), values.FooterColumns?.Any(c => !string.IsNullOrWhiteSpace(c)) == true ? values.FooterColumns : Standard(language, vatIdLabel), language),
+            company, language, needsVatId, vatIdLabel),
         LogoImage = Drawable(logo),
         AccentColor = values.AccentOr(defaults.AccentColor),
         Design = values.DesignOrDefault,
@@ -181,7 +191,15 @@ internal static class PrintStationeryFactory
     /// shows neither (typed by hand counts too), the line of the VAT ID, else of the tax number, comes under its last column. With
     /// <paramref name="needsVatId"/> the tax number is no substitute (§ 14a (1) and (3) UStG): the VAT ID comes even beside it.
     /// </summary>
-    private static IReadOnlyList<IReadOnlyList<string>> WithTaxId(IReadOnlyList<IReadOnlyList<string>> columns, PrintCompany company, string language, bool needsVatId)
+    /// <summary>The standard footer of <paramref name="language"/>, the VAT ID under the word of the country when it has one of its own.</summary>
+    private static IReadOnlyList<string> Standard(string language, string? vatIdLabel)
+    {
+        var word = PrintLabels.For(language).VatIdWord + " {VatId}";
+        return [.. DocumentFooter.Default(language).Select(c => vatIdLabel is null ? c : c.Replace(word, vatIdLabel + " {VatId}", StringComparison.Ordinal))];
+    }
+
+    private static IReadOnlyList<IReadOnlyList<string>> WithTaxId(IReadOnlyList<IReadOnlyList<string>> columns, PrintCompany company, string language, bool needsVatId,
+        string? vatIdLabel)
     {
         static string Plain(string? text) => new([.. (text ?? string.Empty).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
 
@@ -193,8 +211,8 @@ internal static class PrintStationeryFactory
             return columns;
         }
 
-        var (placeholder, value) = first == 0 ? ("{VatId}", company.VatId!) : ("{TaxNumber}", company.TaxNumber!);
-        var line = DocumentFooter.Default(language).SelectMany(c => c.Split('\n')).First(l => l.Contains(placeholder, StringComparison.Ordinal))
+        var (placeholder, value) = first == 0 ? ("{VatId}", Domain.Tax.VatId.Format(company.VatId)) : ("{TaxNumber}", company.TaxNumber!);
+        var line = Standard(language, vatIdLabel).SelectMany(c => c.Split('\n')).First(l => l.Contains(placeholder, StringComparison.Ordinal))
             .Replace(placeholder, value.Trim(), StringComparison.Ordinal);
         return columns.Count == 0 ? [[line]] : [.. columns.SkipLast(1), [.. columns[^1], line]];
     }

@@ -88,7 +88,7 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
                 });
             }
 
-            groups.Add(new Group(category, rate, linesNet, linesNet - taxLine.Net, taxLine.Net, taxLine.Tax, Reason(document, @case, language), Code(@case, category)));
+            groups.Add(new Group(category, rate, linesNet, linesNet - taxLine.Net, taxLine.Net, taxLine.Tax, Reason(document, @case, profile, language), Code(@case, category, profile)));
         }
 
         // one breakdown per category and rate (two cases of reverse charge share one)
@@ -166,6 +166,11 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
                 ? new EInvoicePaymentTerms(Text.In(language, "doc.EInvoice.PayUntil", DocFmt.For(PrintDocumentBuilder.CultureOf(language)).Date(due)), document.CashDiscountPercent, document.CashDiscountDays)
                 : null,
             BankAccounts = string.IsNullOrWhiteSpace(seller.Iban) ? [] : [new EInvoiceBankAccount(seller.Iban, seller.Bic, seller.BankName, seller.AccountHolder)],
+
+            // the reference of the Swiss payment part, the same as on the paper (X-04): a QR-IBAN only takes payments that carry it
+            PaymentReference = document.Kind == DocumentKind.Regular && type.Direction == TaxDirection.Output
+                ? SwissPayment.Of(profile, document.Number, document.Currency, totals.Payable, seller, document.BillingAddress, document.Contact).Bill?.Reference
+                : null,
         };
     }
 
@@ -244,18 +249,27 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
         return notes;
     }
 
-    /// <summary>The mandatory note of the case (in the language of the document), else the reason given at the document.</summary>
-    private static string? Reason(DocumentDto document, TaxCase? @case, string language)
+    /// <summary>
+    /// The mandatory note of the case (in the language of the document), else the reason given at the document, else, for a case that asks for no
+    /// reason of its own (CH: not liable to VAT, X-04), its name as the paper prints it at the tax line.
+    /// </summary>
+    private static string? Reason(DocumentDto document, TaxCase? @case, TaxProfile profile, string language)
     {
         if (@case?.NoteKey is { } key)
         {
             return document.Notes.FirstOrDefault(n => n.Key == key)?.Text ?? TaxTexts.Get(key, language);
         }
 
-        return Clean(document.ExemptionReason);
+        return Clean(document.ExemptionReason)
+            ?? (@case is not null && !@case.Requires.HasFlag(TaxRequirement.ExemptionReason) ? TaxTexts.Get(profile.CaseNameKey(@case.Key), language) : null);
     }
 
-    private static string? Code(TaxCase? @case, EInvoiceCategory category) => Clean(@case?.ExemptionCode) ?? DefaultExemptionCode(category);
+    /// <summary>
+    /// The VATEX code: the case's own, else the one of the category. The codes of the EU fit a profile in the EU only (X-04): outside it only
+    /// "not subject to VAT" (O), whose meaning is neutral, and a code the case names itself.
+    /// </summary>
+    private static string? Code(TaxCase? @case, EInvoiceCategory category, TaxProfile profile) =>
+        Clean(@case?.ExemptionCode) ?? (profile.InEu || category == EInvoiceCategory.O ? DefaultExemptionCode(category) : null);
 
     private static bool Exempt(EInvoiceCategory category) => category is not (EInvoiceCategory.S or EInvoiceCategory.Z);
 

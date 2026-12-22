@@ -100,7 +100,15 @@ public static class SwissQrBills
     {
         ArgumentNullException.ThrowIfNull(bill);
         var result = QRBill.Validate(bill.ToBill(language));
-        return result.IsValid ? [] : [.. result.ValidationMessages.Where(m => m.Type == ValidationMessage.MessageType.Error).Select(m => $"{m.Field}: {m.MessageKey}")];
+        List<string> errors = result.IsValid ? [] : [.. result.ValidationMessages.Where(m => m.Type == ValidationMessage.MessageType.Error).Select(m => $"{m.Field}: {m.MessageKey}")];
+
+        // guidelines 2.4 (2.10, 2.12.1, 4.3.2): QR-IBAN and QR reference are for CHF only
+        if (IsQrIban(bill.Account) && !string.Equals(bill.Currency, "CHF", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add("reference: qr_ref_only_chf");
+        }
+
+        return errors;
     }
 
     /// <summary>The text of the Swiss QR code (SPC, version 0200, coding 1).</summary>
@@ -124,9 +132,9 @@ public static class SwissQrBills
     {
         var data = bill.ToBill(fmt.Culture.Name);
         var validation = QRBill.Validate(data);
-        if (!validation.IsValid)
+        if (Check(bill, fmt.Culture.Name) is { Count: > 0 } errors)
         {
-            throw new InvalidOperationException("The QR-bill is not valid: " + string.Join(", ", Check(bill)));
+            throw new InvalidOperationException("The QR-bill is not valid: " + string.Join(", ", errors));
         }
 
         var clean = validation.CleanedBill;
@@ -151,17 +159,26 @@ public static class SwissQrBills
                 row.ConstantItem(62 * Mm).BorderRight(0.6f).BorderColor(Colors.Black).Padding(5 * Mm).Column(r =>
                 {
                     r.Item().Text(labels.QrReceipt).Bold().FontSize(11);
-                    r.Item().PaddingTop(3 * Mm).Height(56 * Mm - 11 - 3 * Mm).ScaleToFit().Column(info =>
+                    var (creditor, debtor) = ReceiptAddresses(account, reference, clean);
+                    r.Item().PaddingTop(3 * Mm).Height(ReceiptInfoHeight).ScaleToFit().Column(info =>
                     {
-                        Block(info, labels.QrAccount, [account, .. Lines(clean.Creditor)], 6, 8);
+                        Block(info, labels.QrAccount, [account, .. creditor], 6, 8);
                         if (reference is not null)
                         {
                             Block(info, labels.QrReference, [reference], 6, 8);
                         }
 
-                        Block(info, clean.Debtor is null ? labels.QrPayableByBlank : labels.QrPayableBy, Lines(clean.Debtor), 6, 8);
+                        if (clean.Debtor is null)
+                        {
+                            info.Item().Text(labels.QrPayableByBlank).Bold().FontSize(6);
+                            info.Item().PaddingTop(1 * Mm).Width(52 * Mm).Height(20 * Mm).Svg(CornerMarks(52, 20)).FitArea();
+                        }
+                        else
+                        {
+                            Block(info, labels.QrPayableBy, debtor, 6, 8);
+                        }
                     });
-                    r.Item().Height(14 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 6, 8));
+                    r.Item().Height(14 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 6, 8, 30, 10));
                     r.Item().AlignRight().Text(labels.QrAcceptance).Bold().FontSize(6);
                 });
 
@@ -172,7 +189,7 @@ public static class SwissQrBills
                     {
                         left.Item().Text(labels.QrPaymentPart).Bold().FontSize(11);
                         left.Item().PaddingTop(5 * Mm).Width(46 * Mm).Height(46 * Mm).Svg(svg).FitArea();
-                        left.Item().PaddingTop(3 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 8, 10));
+                        left.Item().PaddingTop(5 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 8, 10, 40, 15));
                     });
                     p.RelativeItem().ScaleToFit().Column(right =>
                     {
@@ -187,21 +204,29 @@ public static class SwissQrBills
                             Block(right, labels.QrInformation, [clean.UnstructuredMessage], 8, 10);
                         }
 
-                        Block(right, clean.Debtor is null ? labels.QrPayableByBlank : labels.QrPayableBy, Lines(clean.Debtor), 8, 10);
+                        if (clean.Debtor is null)
+                        {
+                            right.Item().Text(labels.QrPayableByBlank).Bold().FontSize(8);
+                            right.Item().PaddingTop(1 * Mm).Width(65 * Mm).Height(25 * Mm).Svg(CornerMarks(65, 25)).FitArea();
+                        }
+                        else
+                        {
+                            Block(right, labels.QrPayableBy, Lines(clean.Debtor), 8, 10);
+                        }
                     });
                 });
             });
         });
     }
 
-    private static string[] Lines(Address? address)
+    private static string[] Lines(Address? address, bool withStreet = true)
     {
         if (address is null)
         {
             return [];
         }
 
-        var street = string.Join(' ', new[] { address.Street, address.HouseNo }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var street = withStreet ? string.Join(' ', new[] { address.Street, address.HouseNo }.Where(s => !string.IsNullOrWhiteSpace(s))) : string.Empty;
         var town = $"{(address.CountryCode is "CH" or "LI" ? string.Empty : address.CountryCode + "-")}{address.PostalCode} {address.Town}".Trim();
         return [.. new[] { address.Name, street, town }.Where(s => !string.IsNullOrWhiteSpace(s))];
     }
@@ -217,7 +242,108 @@ public static class SwissQrBills
         col.Item().Height(valueSize * 1.1f);
     }
 
-    private static void Amount(IContainer container, PrintLabels labels, string currency, string? amount, float headingSize, float valueSize)
+    /// <summary>The height of the information of the receipt: from below its title to the amount (56 mm from the top of the part, less title and gap).</summary>
+    private const float ReceiptInfoHeight = 56 * Mm - 11 - 3 * Mm;
+
+    /// <summary>The width of the text of the receipt: 62 mm less 5 mm on each side.</summary>
+    private const float ReceiptWidth = 52 * Mm;
+
+    /// <summary>
+    /// The lines of creditor and debtor on the receipt. When the information would not fit its room in 6/8 pt, the street and house number fall
+    /// away, first of the creditor, then of the debtor (guidelines 3.6.2 allow it on the receipt); the payment part keeps them. The width of a
+    /// line is measured with the advance widths of Liberation Sans, which are those of Arial and Helvetica.
+    /// </summary>
+    private static (string[] Creditor, string[] Debtor) ReceiptAddresses(string account, string? reference, Bill bill)
+    {
+        string[] creditor = Lines(bill.Creditor);
+        string[] debtor = Lines(bill.Debtor);
+        float Height() =>
+            Size([account, .. creditor]) + (reference is null ? 0 : Size([reference])) + (bill.Debtor is null ? (6 * 1.1f) + (21 * Mm) : Size(debtor));
+        static float Size(string[] lines) => (6 * 1.1f) + lines.Sum(l => LineCount(l, 8, ReceiptWidth) * 8 * 1.1f) + (8 * 1.1f);
+
+        if (Height() > ReceiptInfoHeight)
+        {
+            creditor = Lines(bill.Creditor, withStreet: false);
+        }
+
+        if (Height() > ReceiptInfoHeight)
+        {
+            debtor = Lines(bill.Debtor, withStreet: false);
+        }
+
+        return (creditor, debtor);
+    }
+
+    /// <summary>How many lines <paramref name="text"/> takes in Liberation Sans at <paramref name="size"/> pt in <paramref name="width"/> points, wrapped at spaces.</summary>
+    public static int LineCount(string text, float size, float width)
+    {
+        var lines = 1;
+        var used = 0f;
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var length = Advance(word) * size / 1000f;
+            var space = used == 0f ? 0f : Advance(" ") * size / 1000f;
+            if (used > 0f && used + space + length > width)
+            {
+                lines++;
+                used = 0f;
+                space = 0f;
+            }
+
+            // a word longer than the line breaks inside itself
+            while (length > width)
+            {
+                lines++;
+                length -= width;
+            }
+
+            used += space + length;
+        }
+
+        return lines;
+    }
+
+    /// <summary>The advance width of <paramref name="text"/> in thousandths of the font size (Helvetica/Arial/Liberation Sans; other letters as 0.6).</summary>
+    private static float Advance(string text) => text.Sum(c => c switch
+    {
+        ' ' or '!' or ',' or '.' or '/' or ':' or ';' or '[' or ']' or '\\' or 'I' or 'f' or 't' => 278f,
+        '\'' => 191f,
+        '"' => 355f,
+        '(' or ')' or '-' or '\u0060' or 'r' => 333f,
+        '*' => 389f,
+        '+' or '<' or '=' or '>' or '~' => 584f,
+        '%' => 889f,
+        '&' => 667f,
+        '@' => 1015f,
+        '^' => 469f,
+        '{' or '}' => 334f,
+        '|' => 260f,
+        'i' or 'j' or 'l' => 222f,
+        'J' or 'c' or 'k' or 's' or 'v' or 'x' or 'y' or 'z' => 500f,
+        'F' or 'T' or 'Z' or '\u00df' => 611f,
+        'L' => 556f,
+        'C' or 'D' or 'H' or 'N' or 'R' or 'U' or 'w' or '\u00dc' => 722f,
+        'G' or 'O' or 'Q' or '\u00d6' => 778f,
+        'M' or 'm' => 833f,
+        'W' => 944f,
+        'A' or 'B' or 'E' or 'K' or 'P' or 'S' or 'V' or 'X' or 'Y' or '\u00c4' => 667f,
+        _ when char.IsAsciiLetterOrDigit(c) || c is '#' or '$' or '?' or '_' or '\u00e4' or '\u00f6' or '\u00fc' or '\u00e9' or '\u00e8' => 556f,
+        _ => 600f,
+    });
+
+    /// <summary>The corner marks of a field to fill in by hand (guidelines 3.5.3), <paramref name="width"/> x <paramref name="height"/> mm, as SVG.</summary>
+    private static string CornerMarks(float width, float height)
+    {
+        const float arm = 3f;
+        var w = width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var h = height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var path = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"M0,{arm} V0 H{arm} M{width - arm},0 H{width} V{arm} M{width},{height - arm} V{height} H{width - arm} M{arm},{height} H0 V{height - arm}");
+        return $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}mm\" height=\"{h}mm\" viewBox=\"0 0 {w} {h}\">"
+            + $"<path d=\"{path}\" fill=\"none\" stroke=\"#000\" stroke-width=\"0.26\"/></svg>";
+    }
+
+    private static void Amount(IContainer container, PrintLabels labels, string currency, string? amount, float headingSize, float valueSize, float boxWidth, float boxHeight)
         => container.Row(row =>
         {
             row.ConstantItem(15 * Mm).Column(c =>

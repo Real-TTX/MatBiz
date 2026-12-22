@@ -39,5 +39,8 @@
   "QrPayableByBlank": "Zahlbar durch (Name/Adresse)",
   "QrCurrency": "Währung",
   "QrAmount": "Betrag",
-  "QrAcceptance": "Annahmestelle"
+  "QrAcceptance": "Annahmestelle",
+  "VatIncludedOf": "enthaltene {Tax}",
+  "TermsQrBill": "Bitte zahlen Sie den Betrag bis zum {DueDate} mit dem beiliegenden Zahlteil.",
+  "VatIdWord": "USt-IdNr."
 }

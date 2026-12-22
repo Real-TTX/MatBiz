@@ -159,7 +159,7 @@ public static class DocumentPdf
 
         if (items.Select(l => l.TaxPercent).Distinct().Count() > 1)
         {
-            columns.Add(new(1f, labels.TaxRate, true, l => fmt.Percent(l.TaxPercent) + " %"));
+            columns.Add(new(1f, doc.TaxName ?? labels.TaxRate, true, l => fmt.Percent(l.TaxPercent) + " %"));
         }
 
         columns.Add(new(1.9f, doc.PricesGross ? labels.AmountGross : labels.AmountNet, true, l => fmt.Money(l.Amount, doc.Currency)));
@@ -280,7 +280,7 @@ public static class DocumentPdf
                 Row(col, labels.NetTotal, money(totals.Net));
                 foreach (var tax in totals.TaxLines)
                 {
-                    Row(col, TaxLabel(tax, labels.Vat), money(tax.Tax));
+                    Row(col, TaxLabel(tax, doc.TaxName ?? labels.Vat), money(tax.Tax));
                 }
             }
 
@@ -313,7 +313,7 @@ public static class DocumentPdf
                 Row(col, labels.NetTotal, money(totals.Net), small: true);
                 foreach (var tax in totals.TaxLines)
                 {
-                    Row(col, TaxLabel(tax, labels.VatIncluded), money(tax.Tax), small: true);
+                    Row(col, TaxLabel(tax, doc.TaxName is { } name ? labels.VatIncludedOf.Replace("{Tax}", name, StringComparison.Ordinal) : labels.VatIncluded), money(tax.Tax), small: true);
                 }
             }
         });

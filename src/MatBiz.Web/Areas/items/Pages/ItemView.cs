@@ -69,12 +69,20 @@ public static class ItemView
         _ => "mat-badge--soft",
     };
 
-    /// <summary>The name of a rate class (<c>Regelsatz</c>); the key itself for one the catalogue does not know.</summary>
-    public static string RateClass(string rateClass)
+    /// <summary>
+    /// The name of a rate class: the country's own (<paramref name="countryName"/>, X-04), else the module's (<c>Regelsatz</c>), else the general
+    /// one of the tax engine (<c>Beherbergung</c>); never the key.
+    /// </summary>
+    public static string RateClass(string rateClass, string? countryName = null)
     {
+        if (!string.IsNullOrWhiteSpace(countryName))
+        {
+            return countryName;
+        }
+
         var key = "items.RateClass." + rateClass;
         var text = Text.T(key);
-        return text == key ? rateClass : text;
+        return text != key ? text : Domain.Tax.TaxTexts.Get(Domain.Tax.TaxTexts.ClassName(rateClass), BizLanguages.Current);
     }
 
     /// <summary>The word of a price mode.</summary>

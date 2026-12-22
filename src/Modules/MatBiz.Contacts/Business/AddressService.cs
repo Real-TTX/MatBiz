@@ -1,6 +1,7 @@
 using MatBiz.Contacts.Data;
 using MatBiz.Contacts.Models;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Settings;
@@ -18,12 +19,14 @@ public sealed class AddressService
     private readonly IBizHost _host;
     private readonly ContactsDbContext _db;
     private readonly IModuleSettings<ContactsModule> _settings;
+    private readonly ICompanyReader _companies;
 
-    internal AddressService(IBizHost host, ContactsDbContext db, IModuleSettings<ContactsModule> settings)
+    internal AddressService(IBizHost host, ContactsDbContext db, IModuleSettings<ContactsModule> settings, ICompanyReader companies)
     {
         _host = host;
         _db = db;
         _settings = settings;
+        _companies = companies;
     }
 
     /// <summary>The further addresses of a contact by kind, the default of a kind first; none for an unknown contact.</summary>
@@ -59,7 +62,7 @@ public sealed class AddressService
         var contact = await ContactAsync(contactAppId, ct);
         var city = ContactRules.Text(input.City, 100, nameof(AddressInput.City))
             ?? throw new BizException(ContactRules.Required, "contacts.Error.CityRequired") { Field = nameof(AddressInput.City) };
-        var fallback = contact.Country ?? (_settings.Get(ContactsModule.DefaultCountry) is { Length: 2 } country ? country : "DE");
+        var fallback = contact.Country ?? (_settings.Get(ContactsModule.DefaultCountry) is { Length: 2 } country ? country : (await _companies.CurrentAsync(ct)).Country);
         var countryCode = ContactRules.Country(input.Country, fallback, nameof(AddressInput.Country))!;
         if (!Enum.IsDefined(input.Kind))
         {

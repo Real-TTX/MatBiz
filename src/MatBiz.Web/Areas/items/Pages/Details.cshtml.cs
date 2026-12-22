@@ -46,6 +46,9 @@ public sealed class DetailsModel(
 
     public ItemDto Item { get; private set; } = null!;
 
+    /// <summary>The name of the rate class of the item in the country of the company (X-04).</summary>
+    public string RateClassName { get; private set; } = string.Empty;
+
     /// <summary>The main item of a variant.</summary>
     public ItemDto? Parent { get; private set; }
 
@@ -193,6 +196,7 @@ public sealed class DetailsModel(
         }
 
         Item = item;
+        RateClassName = ItemView.RateClass(item.RateClass, await items.RateClassNameAsync(item.RateClass, ct));
         Parent = item.ParentId is { } parent ? await items.GetAsync(parent, ct) : null;
         var record = new RecordRef(ItemsModule.ItemType, Id);
         Actions = await contributions.ActionsAsync(record, ct);

@@ -140,7 +140,7 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
             return Page();
         }
 
-        (RateClass, var mode) = items.Defaults;
+        (RateClass, var mode) = await items.DefaultsAsync(ct);
         PriceMode = mode.ToString();
         if (Request.Query.TryGetValue("kind", out var kind) && kind == nameof(ItemKind.Service))
         {
@@ -273,7 +273,13 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
     private async Task LoadAsync(string? currentUnit, CancellationToken ct)
     {
         Units = [.. (await items.UnitsAsync(ct)).Where(u => u.Active || u.Key == currentUnit).Select(u => new Choice(u.Key, u.Label))];
-        RateClasses = [.. (await items.RateClassesAsync(ct)).Select(r => new Choice(r, ItemView.RateClass(r)))];
+        var classes = new List<Choice>();
+        foreach (var rateClass in await items.RateClassesAsync(ct))
+        {
+            classes.Add(new Choice(rateClass, ItemView.RateClass(rateClass, await items.RateClassNameAsync(rateClass, ct))));
+        }
+
+        RateClasses = classes;
         Categories = [new Choice(string.Empty, Text.T("items.Field.NoCategory")), .. (await categories.TreeAsync(ct)).Select(c => new Choice(c.Id.ToString("D"), new string('\u00a0', c.Depth * 2) + c.Name))];
         if (Id is null)
         {

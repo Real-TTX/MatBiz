@@ -136,23 +136,34 @@ internal sealed class PrintDocumentBuilder(
         var company = await companies.CurrentAsync(ct);
         var logo = await companies.LogoAsync(ct);
         var values = await stationery.ValuesAsync(ct);
+        var profile = await taxes.ForCompanyAsync(ct);
         var who = document.Seller is { } seller ? PrintCompany.Of(seller, company) : PrintCompany.Of(company);
-        var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language, needsVatId: NamesBothVatIds(document, type));
+        var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language,
+            needsVatId: NamesBothVatIds(document, type) || !profile.TaxNumberReplacesVatId,
+            vatIdLabel: profile.VatIdLabelKey is { } vatIdLabel ? TaxTexts.Get(vatIdLabel, language) : null);
 
         var counterOf = document.CounterOfId is { } original
             ? await db.Set<Document>().AsNoTracking().Where(d => d.AppId == original).Select(d => d.Number).FirstOrDefaultAsync(ct)
             : null;
 
         var draft = document.Phase == DocumentPhase.Draft;
-        var profile = await taxes.ForCompanyAsync(ct);
         var terms = Terms(document, type, labels, fmt);
+
+        // the Swiss payment part of an issued document that falls due (SwissPayment); a draft gets none: nobody shall pay a draft
+        var bill = terms is null || draft || document.Seller is null ? null
+            : SwissPayment.Of(profile, document.Number, document.Currency, document.Totals.Payable, document.Seller, document.BillingAddress, document.Contact).Bill;
+        if (bill is not null)
+        {
+            terms = PrintTexts.Expand(labels.TermsQrBill, document.PaymentTermDays, document.DueDate, fmt);
+        }
+
         var print = new PrintDocument
         {
             Title = T(type.TitleKey),
             Number = document.Number,
             Language = culture,
             Currency = document.Currency,
-            Facts = Facts(document, type, counterOf, labels, fmt, T),
+            Facts = Facts(document, type, counterOf, profile, labels, fmt, T),
             RecipientLines = Recipient(document, company.Country),
             Subject = Clean(document.Subject),
             IntroText = Clean(document.IntroText),
@@ -164,7 +175,8 @@ internal sealed class PrintDocumentBuilder(
             ClosingText = Clean(document.ClosingText),
             Stamp = draft ? labels.Draft : null,
             ShowPrices = type.ShowPrices,
-            SwissQrBill = terms is null || draft || profile.PaymentSlip != PaymentSlip.SwissQrBill ? null : SwissQrBillOf(document),
+            SwissQrBill = bill,
+            TaxName = profile.TaxNameKey is { } taxName ? TaxTexts.Get(taxName, language) : null,
         };
         if (!AsksForPayment(document, type))
         {
@@ -202,7 +214,7 @@ internal sealed class PrintDocumentBuilder(
     /// The facts the type names, and two that no type can leave out: the document a counter document takes back, and the VAT ID of the buyer on a
     /// sale without VAT inside the EU (§ 14a UStG).
     /// </summary>
-    private static List<string> FactKeys(DocumentDto document, DocumentTypeDefinition type)
+    private static List<string> FactKeys(DocumentDto document, DocumentTypeDefinition type, TaxProfile profile)
     {
         List<string> keys = [.. type.Facts.Count > 0 ? type.Facts : PrintFacts.Default];
         void Require(string key, string after)
@@ -219,7 +231,7 @@ internal sealed class PrintDocumentBuilder(
             Require(PrintFacts.CounterOf, after: PrintFacts.Date);
         }
 
-        if (NamesBothVatIds(document, type))
+        if (NamesBothVatIds(document, type) || NamesBuyerVatIdByAmount(document, type, profile))
         {
             Require(PrintFacts.CustomerVatId, after: PrintFacts.CustomerNumber);
         }
@@ -227,7 +239,15 @@ internal sealed class PrintDocumentBuilder(
         return keys;
     }
 
-    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
+    /// <summary>
+    /// Whether the invoice names the VAT ID of the buyer because of its amount (X-04, <see cref="TaxProfile.BuyerVatIdAbove"/>: Austria, above EUR
+    /// 10,000 to a business).
+    /// </summary>
+    internal static bool NamesBuyerVatIdByAmount(DocumentDto document, DocumentTypeDefinition type, TaxProfile profile) =>
+        profile.BuyerVatIdAbove is { } limit && type.Direction == TaxDirection.Output && type.ShowPrices && document.Contact?.IsBusiness == true
+        && Math.Abs(document.Totals.Gross) > limit;
+
+    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, TaxProfile profile, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
     {
         string T(string key, params object[] args) => t(key, args);
         var facts = new List<PrintFact>();
@@ -239,7 +259,7 @@ internal sealed class PrintDocumentBuilder(
             }
         }
 
-        foreach (var key in FactKeys(document, type))
+        foreach (var key in FactKeys(document, type, profile))
         {
             switch (key)
             {
@@ -382,10 +402,8 @@ internal sealed class PrintDocumentBuilder(
     {
         var totals = document.Totals;
 
-        // the word for the tax and the names of the cases are the country's (X-04: "MWST" in Switzerland)
-        string? Label(DocumentTaxLineDto t) => t.Category == TaxCategory.S
-            ? (profile.TaxNameKey is { } name ? TaxTexts.Get(name, language) : null)
-            : TaxTexts.Get(profile.CaseNameKey(t.TaxCase), language);
+        // the names of the cases are the country's; a standard rated line names the tax (PrintDocument.TaxName: "MWST" in Switzerland)
+        string? Label(DocumentTaxLineDto t) => t.Category == TaxCategory.S ? null : TaxTexts.Get(profile.CaseNameKey(t.TaxCase), language);
         return new PrintTotals
         {
             LinesTotal = totals.LinesTotal,
@@ -401,43 +419,6 @@ internal sealed class PrintDocumentBuilder(
             CashDiscount = totals.CashDiscount is { } cash ? new PrintCashDiscount(cash.Percent, cash.Until, cash.Amount, cash.Payable) : null,
             Rounding = totals.Rounding,
         };
-    }
-
-    /// <summary>
-    /// The Swiss payment part of an issued document that falls due (X-04): the account of the seller's snapshot, a QR reference from the digits
-    /// of the number with a QR-IBAN, else a creditor reference (RF…), the amount to pay (rounded to 0.05), the billing address as the debtor.
-    /// Null when the data do not pass the check of the guidelines (an IBAN from outside CH/LI, an address without town): the invoice is
-    /// printed without the payment part rather than with a wrong one.
-    /// </summary>
-    private static PrintSwissQrBill? SwissQrBillOf(DocumentDto document)
-    {
-        var seller = document.Seller;
-        if (seller is null || string.IsNullOrWhiteSpace(seller.Iban) || string.IsNullOrWhiteSpace(document.Number))
-        {
-            return null;
-        }
-
-        var address = document.BillingAddress;
-        var bill = new PrintSwissQrBill
-        {
-            Account = seller.Iban,
-            Creditor = new QrBillAddress(Cut(seller.Name, 70), Clean(seller.Street), null, Cut(seller.PostalCode, 16), Cut(seller.City, 35),
-                (Clean(seller.Country) ?? "CH").ToUpperInvariant()),
-            Amount = document.Totals.Payable,
-            Currency = document.Currency,
-            Debtor = address is null || string.IsNullOrWhiteSpace(address.City) ? null : new QrBillAddress(
-                Cut(address.Name ?? document.Contact?.Name, 70), Clean(address.Street), null, Cut(address.PostalCode, 16), Cut(address.City, 35),
-                (Clean(address.Country) ?? Clean(seller.Country) ?? "CH").ToUpperInvariant()),
-            Reference = SwissQrBills.IsQrIban(seller.Iban) ? SwissQrBills.QrReference(document.Number) : SwissQrBills.CreditorReference(document.Number),
-            Message = document.Number,
-        };
-        return SwissQrBills.Check(bill).Count == 0 ? bill : null;
-    }
-
-    private static string Cut(string? text, int length)
-    {
-        var clean = Clean(text) ?? string.Empty;
-        return clean.Length <= length ? clean : clean[..length];
     }
 
     /// <summary>The payment terms of a document with prices that is due (not a quote, not a counter document).</summary>

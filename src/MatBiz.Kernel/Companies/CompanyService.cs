@@ -515,6 +515,14 @@ public sealed partial class CompanyService
         }
 
         var currency = Text(input.Currency, 3, nameof(CompanyInput.Currency))?.ToUpperInvariant() ?? TaxProfiles.Find(country)?.Currency ?? CompanyDefaults.Currency;
+
+        // a new country brings its currency when the company kept the one its old country preset (X-04: DE/EUR changed to CH gives CHF); a
+        // currency chosen on purpose stays, and a second save with the same country can still set EUR
+        if (company.Id != 0 && country != company.Country && currency == company.Currency
+            && TaxProfiles.Find(company.Country)?.Currency == company.Currency && TaxProfiles.Find(country)?.Currency is { } own)
+        {
+            currency = own;
+        }
         if (!currency.All(c => c is >= 'A' and <= 'Z') || currency.Length != 3)
         {
             throw new BizException("invalid", "company.Error.Currency") { Field = nameof(CompanyInput.Currency) };

@@ -39,7 +39,7 @@
   "company.Field.TimeZone": "Time zone",
   "company.Field.TaxNumber": "Tax number",
   "company.Field.VatId": "VAT ID",
-  "company.Field.VatId.Hint": "For example DE123456789.",
+  "company.Field.VatId.Hint": "For example DE123456789, ATU12345678 or CHE-123.456.789 MWST.",
   "company.Field.Register": "Court of registration and number",
   "company.Field.Register.Hint": "For example \"Amtsgericht Hamburg, HRB 12345\".",
   "company.Field.SmallBusiness": "Small business (section 19 UStG)",
@@ -117,7 +117,7 @@
   "company.Error.Language": "This language does not exist.",
   "company.Error.TimeZone": "Please choose a time zone.",
   "company.Error.Email": "This is no email address.",
-  "company.Error.VatId": "This is no VAT ID: two letters of the country, then the number (nine digits for DE).",
+  "company.Error.VatId": "This is no VAT ID. Examples: DE123456789, ATU12345678, CHE-123.456.789 MWST.",
   "company.Error.IbanRequired": "Please enter an IBAN.",
   "company.Error.Iban": "This IBAN is wrong: its check digits do not match.",
   "company.Error.IbanTaken": "The company has this IBAN already.",
@@ -157,5 +157,6 @@
   "company.Error.Choice": "Please choose one of the values offered.",
   "company.Error.Color": "This is no colour. Give it as # and six hex digits, for example #8b5e3c.",
   "company.Error.FooterColumns": "The footer has at most {0} columns.",
-  "company.Error.FooterLines": "A column of the footer has at most {0} lines."
+  "company.Error.FooterLines": "A column of the footer has at most {0} lines.",
+  "company.Tax.VatIdMissing": "Add the VAT number. It belongs on every invoice."
 }

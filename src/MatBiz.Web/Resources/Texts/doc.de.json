@@ -302,5 +302,11 @@
   "doc.Line.Agreed": "aus dem Vorgänger",
   "doc.Editor.KeyTaken": "Nicht gespeichert: Diesen Beleg hat inzwischen jemand geändert, Speichern legt einen neuen an.",
   "doc.Editor.KeyTaken.Open": "Gespeicherten Beleg öffnen",
-  "doc.Line.Conflict": "Jemand hat den Beleg inzwischen geändert; Speichern übernimmt, was du hier eingegeben hast."
+  "doc.Line.Conflict": "Jemand hat den Beleg inzwischen geändert; Speichern übernimmt, was du hier eingegeben hast.",
+  "doc.Problem.tax_buyer_vat_id_domestic": "Die USt-IdNr. des Kontakts ist aus dem eigenen Land. Wähle einen anderen Steuerfall.",
+  "doc.Problem.tax_buyer_vat_id_amount": "Über {0} gehört die UID des Kunden auf die Rechnung. Trag sie beim Kontakt ein.",
+  "doc.Problem.qr_bill_account": "Für den QR-Zahlteil mach ein Konto aus CH oder LI zum Standardkonto.",
+  "doc.Problem.qr_bill_qr_iban_chf": "Ein QR-IBAN geht nur mit CHF. Wähle CHF oder ein anderes Konto.",
+  "doc.Problem.qr_bill_address": "Für den QR-Zahlteil trag Postleitzahl und Ort deiner Firma ein.",
+  "doc.Problem.qr_bill_invalid": "Der QR-Zahlteil passt nicht zu den Daten. Prüf Konto und Anschriften."
 }

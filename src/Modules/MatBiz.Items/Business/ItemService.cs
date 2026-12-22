@@ -50,8 +50,12 @@ public sealed partial class ItemService
     /// <summary>Today in the time zone of the one who acts (the default day of a price).</summary>
     public DateOnly Today => _context.Today;
 
-    /// <summary>The rate class and price mode a new item starts with.</summary>
-    public (string RateClass, PriceMode PriceMode) Defaults => (_context.DefaultRateClass, _context.DefaultPriceMode);
+    /// <summary>The rate class and price mode a new item starts with (the class one the country knows, X-04).</summary>
+    public async Task<(string RateClass, PriceMode PriceMode)> DefaultsAsync(CancellationToken ct = default) =>
+        (await _context.DefaultRateClassAsync(ct), _context.DefaultPriceMode);
+
+    /// <summary>The name of a rate class where the country of the company has one of its own (X-04); null for the general name.</summary>
+    public Task<string?> RateClassNameAsync(string rateClass, CancellationToken ct = default) => _context.RateClassNameAsync(rateClass, ct);
 
     // ------------------------------------------------------------------------------------------------------------- the list
 
@@ -368,7 +372,7 @@ public sealed partial class ItemService
 
         var goods = input.Kind == ItemKind.Goods;
         var unit = await UnitAsync(input.Unit, isNew ? null : item.Unit, input.Kind, ct);
-        var rateClass = Clean(input.RateClass) ?? (isNew ? _context.DefaultRateClass : item.RateClass);
+        var rateClass = Clean(input.RateClass) ?? (isNew ? await _context.DefaultRateClassAsync(ct) : item.RateClass);
         if (!(await _context.RateClassesAsync(ct)).Contains(rateClass, StringComparer.Ordinal))
         {
             throw Error("unknown_rate_class", "items.Error.RateClass", nameof(ItemInput.RateClass));

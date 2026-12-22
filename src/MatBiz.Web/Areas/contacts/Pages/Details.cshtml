@@ -92,7 +92,7 @@
             <div class="mat-card" data-address="main">
                 <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Address.Main"]</h2></div>
                 <div class="mat-card__body">
-                    @foreach (var line in ContactView.Lines(c.Name, c.Addition, c.Street, c.PostalCode, c.City, c.Country))
+                    @foreach (var line in ContactView.Lines(c.Name, c.Addition, c.Street, c.PostalCode, c.City, c.Country, Model.Home))
                     {
                         <div>@line</div>
                     }
@@ -109,7 +109,7 @@
                         }
                     </div>
                     <div class="mat-card__body">
-                        @foreach (var line in ContactView.Lines(a.Name, a.Addition, a.Street, a.PostalCode, a.City, a.Country))
+                        @foreach (var line in ContactView.Lines(a.Name, a.Addition, a.Street, a.PostalCode, a.City, a.Country, Model.Home))
                         {
                             <div>@line</div>
                         }
@@ -184,7 +184,7 @@
                             <dt>@L["contacts.Field.Salutation"]</dt><dd>@salutation</dd>
                         }
                         <dt>@L["contacts.Field.Address"]</dt>
-                        <dd>@string.Join(", ", ContactView.Lines(null, c.Addition, c.Street, c.PostalCode, c.City, c.Country))</dd>
+                        <dd>@string.Join(", ", ContactView.Lines(null, c.Addition, c.Street, c.PostalCode, c.City, c.Country, Model.Home))</dd>
                         @if (c.Email is not null)
                         {
                             <dt>@L["contacts.Field.Email"]</dt><dd><a href="mailto:@c.Email">@c.Email</a></dd>

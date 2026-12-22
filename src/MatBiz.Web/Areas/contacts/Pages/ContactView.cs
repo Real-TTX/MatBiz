@@ -55,7 +55,7 @@ public static class ContactView
         [.. Enum.GetValues<NoteKind>().Select(k => new Choice(k.ToString(), NoteKind(k)))];
 
     /// <summary>The lines of an address (name, addition, street, postal code and city, country when it is not the company's).</summary>
-    public static IReadOnlyList<string> Lines(string? name, string? addition, string? street, string? postalCode, string? city, string? country, string? home = "DE")
+    public static IReadOnlyList<string> Lines(string? name, string? addition, string? street, string? postalCode, string? city, string? country, string? home)
     {
         var place = string.Join(' ', new[] { postalCode, city }.Where(s => !string.IsNullOrWhiteSpace(s)));
         return [.. new[] { name, addition, street, place, country == home ? null : country }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!)];

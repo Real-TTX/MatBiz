@@ -14,6 +14,12 @@
         <div class="mat-alert__body">@L["company.Tax.Missing"]</div>
     </div>
 }
+else if (Model.NeedsVatId)
+{
+    <div class="mat-alert mat-alert--warning" role="status">
+        <div class="mat-alert__body">@L["company.Tax.VatIdMissing"]</div>
+    </div>
+}
 <form class="mat-form" method="post" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

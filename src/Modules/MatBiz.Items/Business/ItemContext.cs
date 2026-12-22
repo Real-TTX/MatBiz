@@ -104,6 +104,24 @@ internal sealed class ItemContext(IServiceProvider services)
         return rates;
     }
 
+    /// <summary>
+    /// The rate class of a new item as the country knows it: the setting when the profile has that class, else <c>standard</c> (X-04: a company in
+    /// Austria or Switzerland has no class <c>zero</c>, and a company may change its country).
+    /// </summary>
+    public async Task<string> DefaultRateClassAsync(CancellationToken ct) =>
+        (await RateClassesAsync(ct)).Contains(DefaultRateClass, StringComparer.Ordinal) ? DefaultRateClass : TaxRateClasses.Standard;
+
+    /// <summary>
+    /// The name of a rate class in the country of the company where the country has a word of its own ("Ermäßigter Satz 13 %" in Austria, X-04);
+    /// null where the general name of the module serves.
+    /// </summary>
+    public async Task<string?> RateClassNameAsync(string rateClass, CancellationToken ct)
+    {
+        var profile = await ProfileAsync(ct);
+        var key = profile.ClassNameKey(rateClass);
+        return key == TaxTexts.ClassName(rateClass) ? null : TaxTexts.Get(key, Actor.Language);
+    }
+
     /// <summary>The rate classes an item may carry: those of the country of the company's profile.</summary>
     public async Task<IReadOnlyList<string>> RateClassesAsync(CancellationToken ct)
     {

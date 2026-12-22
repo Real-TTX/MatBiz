@@ -1,6 +1,7 @@
 using MatBiz.Contacts;
 using MatBiz.Contacts.Business;
 using MatBiz.Contracts.Audit;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
@@ -76,13 +77,17 @@ public sealed class DetailsModel(
 
     public IReadOnlyList<TimelineEntry> Timeline { get; private set; } = [];
 
-    public async Task<IActionResult> OnGetAsync([FromServices] IContactReader reader, CancellationToken ct)
+    /// <summary>The country of the company: an address there shows no country line (X-04: Switzerland for a company in Zurich).</summary>
+    public string Home { get; private set; } = string.Empty;
+
+    public async Task<IActionResult> OnGetAsync([FromServices] IContactReader reader, [FromServices] ICompanyReader companies, CancellationToken ct)
     {
         if (await contacts.GetAsync(Id, ct) is not { } contact)
         {
             return NotFound();
         }
 
+        Home = (await companies.CurrentAsync(ct)).Country;
         Contact = contact;
         var record = new RecordRef(ContactsModule.ContactType, Id);
         var href = "/contacts/Details?id=" + Id;

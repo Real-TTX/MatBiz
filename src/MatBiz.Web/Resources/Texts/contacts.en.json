@@ -196,7 +196,7 @@
   "contacts.Event.Deleted": "A contact was deleted.",
   "contacts.Event.NoteAdded": "An entry was written to the history of a contact.",
   "contacts.Setting.DefaultCountry": "Country of new contacts",
-  "contacts.Setting.DefaultCountry.Hint": "ISO 3166 country code (DE, AT, CH …); also for addresses without a country.",
+  "contacts.Setting.DefaultCountry.Hint": "Country code such as DE, AT or CH. Empty takes the country of the company.",
   "contacts.Setting.RequireEmail": "E-mail address is required",
   "contacts.Range.Contact": "Contacts",
   "contacts.Record.Contact": "Contact",

@@ -39,5 +39,8 @@
   "QrPayableByBlank": "Payable by (name/address)",
   "QrCurrency": "Currency",
   "QrAmount": "Amount",
-  "QrAcceptance": "Acceptance point"
+  "QrAcceptance": "Acceptance point",
+  "VatIncludedOf": "{Tax} included",
+  "TermsQrBill": "Please pay the amount by {DueDate} with the enclosed payment part.",
+  "VatIdWord": "VAT ID"
 }

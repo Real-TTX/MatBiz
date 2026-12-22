@@ -302,5 +302,11 @@
   "doc.Line.Agreed": "from the predecessor",
   "doc.Editor.KeyTaken": "Not stored: somebody changed this document since, saving makes a new one.",
   "doc.Editor.KeyTaken.Open": "Open the stored document",
-  "doc.Line.Conflict": "Somebody changed the document meanwhile; saving takes what you typed here."
+  "doc.Line.Conflict": "Somebody changed the document meanwhile; saving takes what you typed here.",
+  "doc.Problem.tax_buyer_vat_id_domestic": "The VAT ID of the contact is from your own country. Choose another tax case.",
+  "doc.Problem.tax_buyer_vat_id_amount": "Above {0} the invoice names the VAT ID of the customer. Add it to the contact.",
+  "doc.Problem.qr_bill_account": "For the QR payment part, make an account from CH or LI the default account.",
+  "doc.Problem.qr_bill_qr_iban_chf": "A QR-IBAN works with CHF only. Choose CHF or another account.",
+  "doc.Problem.qr_bill_address": "For the QR payment part, add the postal code and town of your company.",
+  "doc.Problem.qr_bill_invalid": "The QR payment part does not fit the data. Check the account and the addresses."
 }

@@ -40,8 +40,10 @@ public sealed class SwissQrBillTests
             Tax = 146.10m,
             Gross = 1949.76m,
             Rounding = -0.01m,
-            TaxLines = [new("MWST", 8.1m, 1803.66m, 146.10m)],
+            TaxLines = [new(null, 8.1m, 1803.66m, 146.10m)],
         },
+        TaxName = "MWST",
+        Terms = PrintLabels.For("de").TermsQrBill.Replace("{DueDate}", "03.11.2026", StringComparison.Ordinal),
         SwissQrBill = bill,
     };
 
@@ -175,6 +177,85 @@ public sealed class SwissQrBillTests
         Assert.Equal(new string('W', 70), QRBill.DecodeQrCodeText(Read(images[1])).Creditor.Name);
     }
 
+    [Fact]
+    public void The_long_addresses_of_real_customers_keep_the_receipt_on_its_page()
+    {
+        var bill = Bill() with
+        {
+            Creditor = new QrBillAddress("Genossenschaft Musikinstrumentenbau Z\u00fcrich-Oerlikon", "Industriestrasse West 12, Geb\u00e4ude 7, Postfach", null, "8050", "Z\u00fcrich", "CH"),
+            Debtor = new QrBillAddress("Evangelisch-reformierte Kirchgemeinde Z\u00fcrich, Kirchenkreis sieben acht", "Universit\u00e4tsstrasse 104, Geb\u00e4ude B, 3. Stock", null, "8006", "Z\u00fcrich", "CH"),
+        };
+        Assert.Empty(SwissQrBills.Check(bill));
+
+        var pdf = DocumentPdf.Render(Invoice(bill), Samples.Stationery());
+        Samples.KeepPicture("x04-swiss-invoice-longest-page2-qrbill", DocumentPdf.RenderImages(Invoice(bill), Samples.Stationery(), dpi: 200)[1]);
+        using var read = PdfDocument.Open(pdf);
+
+        Assert.Equal(2, read.NumberOfPages);
+        var words = read.GetPage(2).GetWords().Select(w => w.Text).ToList();
+        Assert.Contains("Annahmestelle", words);
+        Assert.Equal(2, words.Count(w => w == "Betrag"));
+        Assert.All(read.GetPage(2).Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value)), l => Assert.True(l.PointSize >= 5.9, $"{l.Value} {l.PointSize}"));
+
+        // the receipt dropped the streets, the payment part kept them
+        Assert.Contains("Industriestrasse", words);
+        var receipt = read.GetPage(2).GetWords().Where(w => w.BoundingBox.Left < 62 * Samples.Mm).Select(w => w.Text).ToList();
+        Assert.DoesNotContain("Industriestrasse", receipt);
+        Assert.Contains("Kirchgemeinde", receipt);
+    }
+
+    [Fact]
+    public void Measured_lines_follow_the_widths_of_the_font()
+    {
+        // 52 mm at 8 pt hold about 33 letters "n" (556/1000 em), but only 19 letters "W" (944/1000 em)
+        Assert.Equal(1, SwissQrBills.LineCount(new string('n', 33), 8, 52 * (float)Samples.Mm));
+        Assert.Equal(2, SwissQrBills.LineCount(new string('n', 34), 8, 52 * (float)Samples.Mm));
+        Assert.Equal(2, SwissQrBills.LineCount(new string('W', 20), 8, 52 * (float)Samples.Mm));
+        Assert.Equal(2, SwissQrBills.LineCount("Evangelisch-reformierte Kirchgemeinde Z\u00fcrich, Kirchenkreis", 8, 52 * (float)Samples.Mm));
+    }
+
+    [Fact]
+    public void A_bill_without_debtor_has_the_blank_fields_and_the_code_has_its_white_border()
+    {
+        using var pdf = PdfDocument.Open(DocumentPdf.Render(Invoice(Bill() with { Debtor = null }), Samples.Stationery()));
+        var page = pdf.GetPage(2);
+
+        // the heading of the blank field on the receipt and on the payment part
+        var text = string.Join(" ", page.GetWords().Select(w => w.Text));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(text, @"Zahlbar durch \(Name/Adresse\)").Count);
+
+        // 5 mm of white below the code: its lower edge lies 105 - 5 - 5 - 46 mm above the bottom less the line of the title (11 pt x 1.1)
+        var code = ((105 - 5 - 5 - 46) * Samples.Mm) - 12.1;
+        var currency = page.GetWords().Where(w => w.Text == "W\u00e4hrung").OrderByDescending(w => w.BoundingBox.Left).First();
+        Assert.True(currency.BoundingBox.Top <= code - (5 * Samples.Mm) + 0.5, $"{currency.BoundingBox.Top} vs {code - (5 * Samples.Mm)}");
+    }
+
+    [Fact]
+    public void Swiss_paper_says_mwst_everywhere_and_included_for_gross_prices()
+    {
+        var gross = Invoice(Bill()) with
+        {
+            TaxName = "MWST",
+            PricesGross = true,
+            Lines = [Samples.Item(1, "Webdesign", 1, 1081m, tax: 8.1m), Samples.Item(2, "Brot", 2, 10.26m, tax: 2.6m)],
+            Totals = new PrintTotals
+            {
+                LinesTotal = 1101.52m,
+                Net = 1020.00m,
+                Tax = 81.52m,
+                Gross = 1101.52m,
+                Rounding = -0.02m,
+                TaxLines = [new(null, 8.1m, 1000.00m, 81.00m), new(null, 2.6m, 20.00m, 0.52m)],
+            },
+        };
+        using var pdf = PdfDocument.Open(DocumentPdf.Render(gross, Samples.Stationery()));
+        var text = string.Join(" ", pdf.GetPage(1).GetWords().Select(w => w.Text));
+
+        Assert.Contains("enthaltene MWST 8,1 %", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("USt.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Umsatzsteuer", text, StringComparison.Ordinal);
+    }
+
     /// <summary>The letters of the first word <paramref name="text"/> on page <paramref name="page"/>.</summary>
     private static IReadOnlyList<UglyToad.PdfPig.Content.Letter> Word(PdfDocument pdf, int page, string text) =>
         [.. pdf.GetPage(page).GetWords().First(w => w.Text == text).Letters];
@@ -183,6 +264,10 @@ public sealed class SwissQrBillTests
     public void A_bill_that_breaks_the_guidelines_is_refused()
     {
         Assert.NotEmpty(SwissQrBills.Check(Bill("DE89370400440532013000")));
+
+        // a QR-IBAN and its QR reference are for CHF only (guidelines 2.4); an IBAN with a creditor reference may be in EUR
+        Assert.Contains("reference: qr_ref_only_chf", SwissQrBills.Check(Bill() with { Currency = "EUR" }));
+        Assert.Empty(SwissQrBills.Check(Bill(Iban) with { Currency = "EUR" }));
         Assert.NotEmpty(SwissQrBills.Check(Bill() with { Reference = SwissQrBills.CreditorReference("RE-2026-0042") }));
         Assert.NotEmpty(SwissQrBills.Check(Bill() with { Creditor = new QrBillAddress("Robert Schneider AG", "Rue du Lac", null, "2501", string.Empty, "CH") }));
         Assert.Contains("not valid", Assert.ThrowsAny<Exception>(() => DocumentPdf.Render(Invoice(Bill("DE89370400440532013000")), Samples.Stationery())).ToString(), StringComparison.Ordinal);

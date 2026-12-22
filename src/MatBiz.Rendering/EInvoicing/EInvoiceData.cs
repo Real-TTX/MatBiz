@@ -125,6 +125,9 @@ public sealed record EInvoiceData
 
     /// <summary>The accounts to pay to (BG-17), by credit transfer.</summary>
     public IReadOnlyList<EInvoiceBankAccount> BankAccounts { get; init; } = [];
+
+    /// <summary>The reference the payment carries (BT-83): the QR or creditor reference of a Swiss payment part (X-04); null for none.</summary>
+    public string? PaymentReference { get; init; }
 }
 
 /// <summary>An address of an e-invoice.</summary>

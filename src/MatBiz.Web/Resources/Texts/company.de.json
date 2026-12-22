@@ -39,7 +39,7 @@
   "company.Field.TimeZone": "Zeitzone",
   "company.Field.TaxNumber": "Steuernummer",
   "company.Field.VatId": "USt-IdNr.",
-  "company.Field.VatId.Hint": "Zum Beispiel DE123456789.",
+  "company.Field.VatId.Hint": "Zum Beispiel DE123456789, ATU12345678 oder CHE-123.456.789 MWST.",
   "company.Field.Register": "Registergericht und Nummer",
   "company.Field.Register.Hint": "Zum Beispiel „Amtsgericht Hamburg, HRB 12345“.",
   "company.Field.SmallBusiness": "Kleinunternehmer nach § 19 UStG",
@@ -117,7 +117,7 @@
   "company.Error.Language": "Diese Sprache gibt es nicht.",
   "company.Error.TimeZone": "Bitte wähle eine Zeitzone.",
   "company.Error.Email": "Das ist keine E-Mail-Adresse.",
-  "company.Error.VatId": "Das ist keine USt-IdNr.: zwei Buchstaben für das Land, dann die Nummer (für DE neun Ziffern).",
+  "company.Error.VatId": "Das ist keine USt-IdNr. Beispiele: DE123456789, ATU12345678, CHE-123.456.789 MWST.",
   "company.Error.IbanRequired": "Bitte eine IBAN eingeben.",
   "company.Error.Iban": "Diese IBAN stimmt nicht: Die Prüfziffern passen nicht.",
   "company.Error.IbanTaken": "Diese IBAN hat die Firma schon.",
@@ -157,5 +157,6 @@
   "company.Error.Choice": "Bitte einen der angebotenen Werte wählen.",
   "company.Error.Color": "Das ist keine Farbe. Gib sie als # und sechs Hex-Ziffern an, zum Beispiel #8b5e3c.",
   "company.Error.FooterColumns": "Die Fußzeile hat höchstens {0} Spalten.",
-  "company.Error.FooterLines": "Eine Spalte der Fußzeile hat höchstens {0} Zeilen."
+  "company.Error.FooterLines": "Eine Spalte der Fußzeile hat höchstens {0} Zeilen.",
+  "company.Tax.VatIdMissing": "Trag die UID- bzw. MWST-Nummer ein. Sie gehört auf jede Rechnung."
 }

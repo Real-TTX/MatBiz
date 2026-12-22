@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using MatBiz.Contacts.Data;
 using MatBiz.Contacts.Models;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
@@ -44,6 +45,7 @@ public sealed class ContactService
     private readonly IModuleSettings<ContactsModule> _settings;
     private readonly IEnumerable<IContactUsage> _usages;
     private readonly ITaxProfiles _taxes;
+    private readonly ICompanyReader _companies;
 
     // the context is internal, so the constructor is too: the module registers a factory (ContactsModule.ConfigureServices)
     internal ContactService(
@@ -54,7 +56,8 @@ public sealed class ContactService
         ILookups lookups,
         IModuleSettings<ContactsModule> settings,
         IEnumerable<IContactUsage> usages,
-        ITaxProfiles taxes)
+        ITaxProfiles taxes,
+        ICompanyReader companies)
     {
         _host = host;
         _db = db;
@@ -64,6 +67,7 @@ public sealed class ContactService
         _settings = settings;
         _usages = usages;
         _taxes = taxes;
+        _companies = companies;
     }
 
     /// <summary>
@@ -73,13 +77,25 @@ public sealed class ContactService
     public async Task<IReadOnlyList<(string Key, string Name)>> TaxCasesAsync(string? current, CancellationToken ct = default)
     {
         var profile = await _taxes.ForCompanyAsync(ct);
-        return [.. profile.Cases
+        List<(string Key, string Name)> cases = [.. profile.Cases
             .Where(c => c.Direction == TaxDirection.Output || c.Key == current)
             .Select(c => (c.Key, TaxTexts.Get(profile.CaseNameKey(c.Key), _host.Actor.Language)))];
+
+        // a stored case of another country (the company changed its country) stays shown with its general name, so it can be replaced
+        if (!string.IsNullOrWhiteSpace(current) && profile.Case(current) is null)
+        {
+            cases.Add((current, TaxTexts.Get(TaxTexts.CaseName(current), _host.Actor.Language)));
+        }
+
+        return cases;
     }
 
-    /// <summary>The country of a new contact (<see cref="ContactsModule.DefaultCountry"/>).</summary>
-    public string DefaultCountry => _settings.Get(ContactsModule.DefaultCountry) is { Length: 2 } country ? country : "DE";
+    /// <summary>
+    /// The country of a new contact: the setting <see cref="ContactsModule.DefaultCountry"/> when the company chose one, else the country of the
+    /// company (X-04: a customer of a company in Zurich is in Switzerland unless said otherwise).
+    /// </summary>
+    public async Task<string> DefaultCountryAsync(CancellationToken ct = default) =>
+        _settings.Get(ContactsModule.DefaultCountry) is { Length: 2 } country ? country : (await _companies.CurrentAsync(ct)).Country;
 
     /// <summary>Whether a contact needs an e-mail address (<see cref="ContactsModule.RequireEmail"/>).</summary>
     public bool RequiresEmail => _settings.GetBool(ContactsModule.RequireEmail);
@@ -377,7 +393,7 @@ public sealed class ContactService
 
         var invoiceEmail = ContactRules.Email(input.InvoiceEmail, nameof(ContactInput.InvoiceEmail));
         var website = ContactRules.Website(input.Website, nameof(ContactInput.Website));
-        var country = ContactRules.Country(input.Country, isNew ? DefaultCountry : null, nameof(ContactInput.Country));
+        var country = ContactRules.Country(input.Country, isNew ? await DefaultCountryAsync(ct) : null, nameof(ContactInput.Country));
         var language = ContactRules.Language(input.Language, nameof(ContactInput.Language));
 
         var vatId = VatId.Normalize(input.VatId);
@@ -403,8 +419,9 @@ public sealed class ContactService
             throw new BizException(ContactRules.Invalid, "contacts.Error.PaymentTermDays", 0, 365) { Field = nameof(ContactInput.PaymentTermDays) };
         }
 
+        // a case the country does not know is refused when it is chosen, never when it was stored before (a company that changed its country)
         var taxCase = ContactRules.Text(input.TaxCase);
-        if (taxCase is not null && (await _taxes.ForCompanyAsync(ct)).Case(taxCase) is null)
+        if (taxCase is not null && taxCase != contact.TaxCase && (await _taxes.ForCompanyAsync(ct)).Case(taxCase) is null)
         {
             throw new BizException(ContactRules.Invalid, "contacts.Error.TaxCase") { Field = nameof(ContactInput.TaxCase) };
         }

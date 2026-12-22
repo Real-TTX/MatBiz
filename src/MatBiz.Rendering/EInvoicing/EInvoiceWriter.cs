@@ -424,7 +424,14 @@ public static class EInvoiceWriter
             return;
         }
 
-        d.SetPaymentMeans(PaymentMeansTypeCodes.SEPACreditTransfer, texts.Get("CreditTransfer"));
+        // SEPA (58) is for EUR only; a transfer in another currency (CHF, X-04) is a credit transfer outside SEPA (30)
+        var sepa = string.Equals(data.Currency, "EUR", StringComparison.OrdinalIgnoreCase);
+        d.SetPaymentMeans(sepa ? PaymentMeansTypeCodes.SEPACreditTransfer : PaymentMeansTypeCodes.CreditTransferNonSEPA, texts.Get("CreditTransfer"));
+        if (Clean(data.PaymentReference) is { } reference)
+        {
+            d.PaymentReference = reference;
+        }
+
         foreach (var account in accounts)
         {
             d.AddCreditorFinancialAccount(Compact(account.Iban)!, Compact(account.Bic), bankName: Clean(account.BankName), name: Clean(account.AccountHolder) ?? data.Seller.Name);

@@ -78,6 +78,15 @@ public sealed record PrintLabels
 
     public string FooterTax { get; init; } = string.Empty;
 
+    /// <summary>The tax included in gross prices with the word of the country: <c>{Tax}</c> ("enthaltene MWST", X-04).</summary>
+    public string VatIncludedOf { get; init; } = string.Empty;
+
+    /// <summary>Payment terms when the Swiss payment part is enclosed: <c>{DueDate}</c> (X-04).</summary>
+    public string TermsQrBill { get; init; } = string.Empty;
+
+    /// <summary>The word in front of the VAT ID in the standard footer ("USt-IdNr."); another country's word replaces it (X-04).</summary>
+    public string VatIdWord { get; init; } = string.Empty;
+
     /// <summary>The line of the rounding of the amount to pay (CHF to 0.05, X-04).</summary>
     public string Rounding { get; init; } = string.Empty;
 

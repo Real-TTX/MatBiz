@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Records;
@@ -93,23 +94,11 @@ internal sealed partial class DocumentService
     /// Fixes a draft: works it out again at <see cref="LineStage.Commit"/>, refuses while a problem blocks, takes the snapshot of the company,
     /// the number (gapless, in this transaction) and the date of the issue.
     /// </summary>
-    private async Task IssueAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
+    /// <summary>The snapshot of the company at the issue: its master data and its default account.</summary>
+    internal static DocumentSellerDto SellerOf(CompanyDto company)
     {
-        if (document.IsFixed)
-        {
-            throw Issued();
-        }
-
-        var problems = await ComputeAsync(document, type, LineStage.Commit, [], ct);
-        var blocking = problems.Where(p => p.Blocking).ToList();
-        if (blocking.Count > 0)
-        {
-            throw new DocumentProblemsException(blocking);
-        }
-
-        var company = await CompanyAsync(ct);
         var bank = company.DefaultBankAccount;
-        document.Seller = Json(new DocumentSellerDto
+        return new DocumentSellerDto
         {
             Name = company.Name,
             NameLine2 = company.NameLine2,
@@ -132,7 +121,25 @@ internal sealed partial class DocumentService
             Iban = bank?.Iban,
             Bic = bank?.Bic,
             AccountHolder = bank?.AccountHolder,
-        });
+        };
+    }
+
+    private async Task IssueAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        if (document.IsFixed)
+        {
+            throw Issued();
+        }
+
+        var problems = await ComputeAsync(document, type, LineStage.Commit, [], ct);
+        var blocking = problems.Where(p => p.Blocking).ToList();
+        if (blocking.Count > 0)
+        {
+            throw new DocumentProblemsException(blocking);
+        }
+
+        var company = await CompanyAsync(ct);
+        document.Seller = Json(SellerOf(company));
 
         if (document.Number is null)
         {

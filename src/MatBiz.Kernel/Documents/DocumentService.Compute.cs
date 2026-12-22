@@ -24,6 +24,7 @@ internal sealed partial class DocumentService
     internal static class Codes
     {
         public const string LinesMissing = "lines_missing";
+        public const string BuyerVatIdByAmount = "tax_buyer_vat_id_amount";
         public const string LineNameMissing = "line_name_missing";
         public const string ContactMissing = "contact_missing";
         public const string AddressMissing = "address_missing";
@@ -250,6 +251,8 @@ internal sealed partial class DocumentService
         {
             Add(problems, Codes.AddressMissing, nameof(DocumentInput.BillingAddress), null);
         }
+
+        await CountryNoticesAsync(document, type, profile, party, address, totals, problems, ct);
 
         RequiredFields(problems, document.Fields, type.Fields, null, "Fields");
         foreach (var line in document.Lines.Where(l => l.Kind == DocumentLineKind.Item))
@@ -547,6 +550,52 @@ internal sealed partial class DocumentService
         line.TaxExemptionCode = decision?.ExemptionCode;
         line.TaxNoteKey = decision?.NoteKey;
         line.TaxSelfAssessed = decision?.SelfAssessed ?? false;
+    }
+
+    /// <summary>
+    /// The notices of the country of the company (X-04), none of them blocks: the VAT ID of the buyer above the amount of the profile (Austria), the
+    /// VAT number of the company where the tax number does not replace it (Austria, Switzerland), and why a document of a Swiss company would go
+    /// out without its payment part. What is not certain in law is a notice; the profile names it in <c>ToCheck</c>.
+    /// </summary>
+    private async Task CountryNoticesAsync(Document document, DocumentTypeDefinition type, TaxProfile profile, DocumentPartyDto? party,
+        DocumentAddressDto? address, DocumentTotals totals, List<DocumentProblemDto> problems, CancellationToken ct)
+    {
+        if (type.Direction != TaxDirection.Output || !type.ShowPrices || document.Kind != DocumentKind.Regular)
+        {
+            return;
+        }
+
+        if (profile.BuyerVatIdAbove is { } limit && party?.IsBusiness == true && Math.Abs(totals.Gross) > limit && string.IsNullOrWhiteSpace(party.VatId))
+        {
+            Notice(problems, Codes.BuyerVatIdByAmount, "Contact.VatId", limit.ToString("N0", CultureInfo.GetCultureInfo(Output.PrintDocumentBuilder.CultureOf(document.Language))) + " " + document.Currency);
+        }
+
+        // a German company reads nothing more here: its tax number replaces the VAT ID and it has no payment part
+        if (profile.TaxNumberReplacesVatId && profile.PaymentSlip == PaymentSlip.None)
+        {
+            return;
+        }
+
+        var company = await CompanyAsync(ct);
+        if (!profile.TaxNumberReplacesVatId && !company.SmallBusiness && string.IsNullOrWhiteSpace(company.VatId) && totals.TaxLines.Any(t => t.Tax != 0m))
+        {
+            Notice(problems, TaxProblems.SellerVatIdMissing, "Company");
+        }
+
+        if (profile.PaymentSlip == PaymentSlip.SwissQrBill
+            && Output.SwissPayment.Of(profile, document.Number, document.Currency, totals.Payable, SellerOf(company), address, party).Problem is { } payment)
+        {
+            Notice(problems, payment, "Company");
+        }
+    }
+
+    /// <summary>Adds a notice: a problem that does not block the issue; none when a problem with that code is there already (the engine's blocks).</summary>
+    private void Notice(List<DocumentProblemDto> problems, string code, string? field, params object[] args)
+    {
+        if (!problems.Any(p => p.Code == code))
+        {
+            problems.Add(new DocumentProblemDto(code, field, null, false, T("doc.Problem." + code, args)));
+        }
     }
 
     /// <summary>Adds a problem of the core (or of the tax engine) with its text <c>doc.Problem.&lt;code&gt;</c>.</summary>

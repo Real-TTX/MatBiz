@@ -147,6 +147,9 @@ public sealed record PrintDocument
     /// <summary>Whether prices and totals are printed (a delivery note shows none).</summary>
     public bool ShowPrices { get; init; } = true;
 
+    /// <summary>The word for the tax of the country ("MWST", X-04): the column of the rates and the tax lines say it; null keeps the words of the paper ("USt.", "Umsatzsteuer").</summary>
+    public string? TaxName { get; init; }
+
     /// <summary>The Swiss payment part with the receipt (X-04), printed on a page of its own at the end; null for none.</summary>
     public PrintSwissQrBill? SwissQrBill { get; init; }
 }

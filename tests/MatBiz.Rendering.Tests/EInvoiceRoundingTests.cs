@@ -27,6 +27,7 @@ public sealed class EInvoiceRoundingTests
         Taxes = [new EInvoiceTax(EInvoiceCategory.S, 8.1m, 100.33m, 8.13m)],
         Totals = new EInvoiceTotals(100.33m, 0m, 100.33m, 8.13m, 108.46m, 108.45m) { Rounding = -0.01m },
         BankAccounts = [new EInvoiceBankAccount("CH93 0076 2011 6238 5295 7", null, "Kantonalbank", "Seeklang AG")],
+        PaymentReference = SwissQrBills.CreditorReference("2026-0042"),
     };
 
     [Theory]
@@ -46,6 +47,10 @@ public sealed class EInvoiceRoundingTests
         Assert.Equal("-0.01", Amount("RoundingAmount"));
         Assert.Equal("108.45", Amount("DuePayableAmount"));
         Assert.Equal("CHF", Read(xml).Descendants(Ram + "InvoiceCurrencyCode").Single().Value);
+
+        // francs are no SEPA: a credit transfer outside SEPA (30), with the reference of the payment part (BT-83)
+        Assert.Equal("30", Read(xml).Descendants(Ram + "SpecifiedTradeSettlementPaymentMeans").Single().Element(Ram + "TypeCode")!.Value);
+        Assert.Equal(data.PaymentReference, Read(xml).Descendants(Ram + "PaymentReference").Single().Value);
     }
 
     [Fact]
@@ -53,6 +58,8 @@ public sealed class EInvoiceRoundingTests
     {
         var plain = EInvoiceWriter.Xml(Standard(), EInvoiceProfile.XRechnung);
         Assert.Empty(Read(plain).Descendants(Ram + "RoundingAmount"));
+        Assert.Empty(Read(plain).Descendants(Ram + "PaymentReference"));
+        Assert.Equal("58", Read(plain).Descendants(Ram + "SpecifiedTradeSettlementPaymentMeans").Single().Element(Ram + "TypeCode")!.Value);
 
         // BR-CO-16: the amount to pay is the total plus the rounding
         var wrong = Swiss() with { Totals = Swiss().Totals with { DuePayable = 108.46m } };

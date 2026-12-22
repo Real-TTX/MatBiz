@@ -186,7 +186,7 @@ public sealed class EditModel(ContactService contacts, ILookups lookups, ICustom
         IsCustomer = role != ContactQuery.Supplier;
         IsSupplier = role == ContactQuery.Supplier;
         IsBusiness = Kind == ContactKind.Company;
-        Country = contacts.DefaultCountry;
+        Country = await contacts.DefaultCountryAsync(ct);
         await LoadAsync(null, null, ct);
         return Page();
     }

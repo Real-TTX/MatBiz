@@ -1,5 +1,6 @@
 using MatBiz.Contacts.Business;
 using MatBiz.Contacts.Data;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
@@ -96,7 +97,8 @@ public sealed class ContactsModule : BizModule
         .Provides<IContactReader, ContactReader>()
         .Setting(new SettingDefinition(DefaultCountry, "contacts.Setting.DefaultCountry", SettingType.Text)
         {
-            Default = "DE", Required = true, Pattern = "^[A-Z]{2}$", HintKey = "contacts.Setting.DefaultCountry.Hint",
+            // no default: empty takes the country of the company (X-04), which the setting cannot know
+            Pattern = "^[A-Z]{2}$", HintKey = "contacts.Setting.DefaultCountry.Hint",
         })
         .Setting(new SettingDefinition(RequireEmail, "contacts.Setting.RequireEmail", SettingType.Bool) { Default = "false" })
         .NumberRange(NumberRange, "contacts.Range.Contact", "K-{NNNNN}")
@@ -153,8 +155,9 @@ public sealed class ContactsModule : BizModule
             sp.GetRequiredService<ILookups>(),
             sp.GetRequiredService<IModuleSettings<ContactsModule>>(),
             sp.GetServices<IContactUsage>(),
-            sp.GetRequiredService<ITaxProfiles>()));
-        services.AddScoped(sp => new AddressService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>(), sp.GetRequiredService<IModuleSettings<ContactsModule>>()));
+            sp.GetRequiredService<ITaxProfiles>(),
+            sp.GetRequiredService<ICompanyReader>()));
+        services.AddScoped(sp => new AddressService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>(), sp.GetRequiredService<IModuleSettings<ContactsModule>>(), sp.GetRequiredService<ICompanyReader>()));
         services.AddScoped(sp => new ContactLinkService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>()));
         services.AddScoped(sp => new ContactNoteService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ContactsDbContext>()));
         services.AddList(ContactService.ListId, "/contacts", (sp, ct) => sp.GetRequiredService<ContactService>().ListDefinitionAsync(ct));
