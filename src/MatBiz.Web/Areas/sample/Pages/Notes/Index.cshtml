@@ -6,7 +6,7 @@
     ViewData["PageSub"] = L["sample.Doc.List.Sub"].Value;
 }
 @section TopActions {
-    @if (Model.Type.CanWrite)
+    @if (Model.Type.CanWrite && Model.List.Result.Items.Count > 0)
     {
         <a class="mat-btn mat-btn--primary" href="@(Model.Href)/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", Model.Type.Name]</span></a>
     }

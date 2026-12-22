@@ -9,7 +9,11 @@
     var language = MatBiz.Kernel.Texts.BizLanguages.Current;
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--primary" href="/Settings/PaymentTerms/Edit" data-term-new>@UiHtml.Icon("plus")<span>@L["doc.Terms.New"]</span></a>
+    @* an empty list offers its button itself *@
+    @if (Model.Terms.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Settings/PaymentTerms/Edit" data-term-new>@UiHtml.Icon("plus")<span>@L["doc.Terms.New"]</span></a>
+    }
 }
 <div class="mat-list">
     @if (Model.Terms.Count == 0)
