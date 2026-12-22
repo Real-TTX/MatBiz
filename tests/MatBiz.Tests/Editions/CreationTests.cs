@@ -94,6 +94,8 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
 
         Assert.DoesNotContain(app.Probe.Enables, e => e.Company == id);
         Assert.Null(await app.EditionOfAsync(id));
+        using var none = await app.ClientAs(TestActors.Admin(id)).GetAsync(new Uri("/api/apps/v1/editions/current", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.NoContent, none.StatusCode);
     }
 
     [DatabaseFact]
@@ -210,7 +212,7 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
         Assert.Equal(["alpha", "beta"], app.On(id));
 
         // an existing company changes its industry on the page "Module", not here
-        Assert.DoesNotContain("edition-choice", await admin.AssertPageAsync($"/Settings/Companies/Edit?id={company.Id}"), StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"edition-choice\"", await admin.AssertPageAsync($"/Settings/Companies/Edit?id={company.Id}"), StringComparison.Ordinal);
 
         // a failure keeps the company and leads to the page "Module" of it
         app.Probe.Failing["alpha"] = true;

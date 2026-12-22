@@ -286,7 +286,9 @@ public sealed class EditionTests(EditionsFactory app)
         var entries = await app.AsAsync(TestActors.System(company), async sp =>
             await sp.GetRequiredService<KernelDbContext>().Set<AuditLog>().AsNoTracking()
                 .Where(a => a.CompanyId == company && a.Action == EditionService.AppliedAction).Select(a => new { a.ActorId, a.ActorName, a.Summary }).ToListAsync());
-        var entry = Assert.Single(entries);
+        // beside the own choice the company was made with (K-22)
+        Assert.Contains(entries, e => e.Summary == "own choice");
+        var entry = Assert.Single(entries, e => e.Summary == "probe 3");
         Assert.Equal((null, "System", "probe 3"), (entry.ActorId, entry.ActorName, entry.Summary));
     }
 

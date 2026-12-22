@@ -10,7 +10,10 @@
     ViewData["Width"] = "narrow";
 }
 @section Scripts {
-    <script src="/_content/MatBiz.Web/js/edition-choice.js" asp-append-version="true"></script>
+    @if (isNew)
+    {
+        <script src="/_content/MatBiz.Web/js/edition-choice.js" asp-append-version="true"></script>
+    }
 }
 @if (!isNew && !Model.IsActive)
 {

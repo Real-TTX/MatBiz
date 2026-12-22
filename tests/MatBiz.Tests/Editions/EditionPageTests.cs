@@ -163,10 +163,8 @@ public sealed class EditionPageTests(EditionsFactory app)
         var company = await app.NewCompanyAsync("Schnittstelle");
         var client = app.ClientAs(EditionActors.Manager(company));
 
-        using (var none = await client.GetAsync(new Uri("/api/apps/v1/editions/current", UriKind.Relative)))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, none.StatusCode);
-        }
+        // a company is made with its choice (K-22): here "own choice"
+        Assert.True((await client.GetJsonAsync<CompanyEditionDto>("/api/apps/v1/editions/current")).IsOwnChoice);
 
         using (var unknown = await client.GetAsync(new Uri("/api/apps/v1/editions/nothing/preview", UriKind.Relative)))
         {
