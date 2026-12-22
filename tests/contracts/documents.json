@@ -252,6 +252,14 @@
         "number",
         "string"
       ],
+      "payable": [
+        "number",
+        "string"
+      ],
+      "rounding": [
+        "number",
+        "string"
+      ],
       "tax": [
         "number",
         "string"

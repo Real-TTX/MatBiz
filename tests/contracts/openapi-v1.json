@@ -5910,7 +5910,7 @@
             "description": "An IANA time zone."
           }
         },
-        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \u0022from the\r\nname\u0022 for a new company and \u0022as it is\u0022 for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (\u0060DE\u0060, \u0060EUR\u0060, \u0060de\u0060, \u0060Europe/Berlin\u0060)."
+        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \u0022from the\r\nname\u0022 for a new company and \u0022as it is\u0022 for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (\u0060DE\u0060, \u0060EUR\u0060, \u0060de\u0060, \u0060Europe/Berlin\u0060); an empty currency takes the one of the\r\ncountry\u0027s tax profile when MatBiz has one (\u0060CH\u0060: \u0060CHF\u0060, X-04)."
       },
       "ContactInput": {
         "type": "object",

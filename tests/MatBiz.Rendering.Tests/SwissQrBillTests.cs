@@ -136,12 +136,36 @@ public sealed class SwissQrBillTests
     }
 
     /// <summary>The text of the one QR code on a page image.</summary>
+    /// <remarks>
+    /// The page image is transparent where nothing is drawn, so it is laid on white first (as on paper). The reader gets the area of the payment
+    /// part where the code stands (from 62 to 120 mm across, the lowest 105 mm of the A4 page) with a white margin around it.
+    /// </remarks>
     private static string Read(byte[] png)
     {
-        var image = ImageResult.FromMemory(png, ColorComponents.RedGreenBlue);
-        var source = new RGBLuminanceSource(image.Data, image.Width, image.Height, RGBLuminanceSource.BitmapFormat.RGB24);
+        var rgba = ImageResult.FromMemory(png, ColorComponents.RedGreenBlueAlpha);
+        var grey = new byte[rgba.Width * rgba.Height];
+        for (var i = 0; i < grey.Length; i++)
+        {
+            var luminance = ((rgba.Data[i * 4] * 299) + (rgba.Data[(i * 4) + 1] * 587) + (rgba.Data[(i * 4) + 2] * 114)) / 1000;
+            var alpha = rgba.Data[(i * 4) + 3];
+            grey[i] = (byte)(((luminance * alpha) + (255 * (255 - alpha))) / 255);
+        }
+
+        var image = (Width: rgba.Width, Height: rgba.Height, Data: grey);
+        int x0 = image.Width * 62 / 210, x1 = image.Width * 120 / 210, y0 = image.Height * (297 - 105) / 297, y1 = image.Height;
+        const int margin = 40;
+        int width = x1 - x0 + (2 * margin), height = y1 - y0 + (2 * margin);
+        var pixels = new byte[width * height];
+        Array.Fill(pixels, (byte)255);
+        for (var y = y0; y < y1; y++)
+        {
+            Array.Copy(image.Data, (y * image.Width) + x0, pixels, ((y - y0 + margin) * width) + margin, x1 - x0);
+        }
+
         var hints = new Dictionary<DecodeHintType, object> { [DecodeHintType.TRY_HARDER] = true, [DecodeHintType.CHARACTER_SET] = "UTF-8" };
-        var result = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source)), hints);
+        var source = new RGBLuminanceSource(pixels, width, height, RGBLuminanceSource.BitmapFormat.Gray8);
+        var result = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source)), hints)
+            ?? new QRCodeReader().decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), hints);
         Assert.NotNull(result);
         return result.Text;
     }

@@ -6,6 +6,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Rendering;
 using MatBiz.Tests.Support;
@@ -160,7 +161,7 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
         {
             var snapshot = await sp.GetRequiredService<IContactReader>().SnapshotAsync(contact) ?? throw new InvalidOperationException("The contact is gone.");
             var billing = snapshot.Billing;
-            return await sp.GetRequiredService<Kernel.Documents.IDocuments>().CreateAsync(TestDocumentsModule.Bill, new DocumentInput
+            return await sp.GetRequiredService<IDocuments>().CreateAsync(TestDocumentsModule.Bill, new DocumentInput
             {
                 DocumentDate = Day,
                 SupplyDate = Day,

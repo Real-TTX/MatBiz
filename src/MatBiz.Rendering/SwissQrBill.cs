@@ -153,13 +153,13 @@ public static class SwissQrBills
                     r.Item().AlignRight().Text(labels.QrAcceptance).Bold().FontSize(6);
                 });
 
-                // the payment part
-                row.ConstantItem(148 * Mm).Padding(5 * Mm).Row(p =>
+                // the payment part: the rest of the page (QuestPDF draws A4 595 points wide, 0.3 less than 210 mm)
+                row.RelativeItem().Padding(5 * Mm).Row(p =>
                 {
                     p.ConstantItem(51 * Mm).Column(left =>
                     {
                         left.Item().Text(labels.QrPaymentPart).Bold().FontSize(11);
-                        left.Item().PaddingTop(5 * Mm).Width(46 * Mm).Height(46 * Mm).Svg(svg);
+                        left.Item().PaddingTop(5 * Mm).Width(46 * Mm).Height(46 * Mm).Svg(svg).FitArea();
                         left.Item().PaddingTop(3 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 8, 10));
                     });
                     p.RelativeItem().Column(right =>

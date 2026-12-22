@@ -284,6 +284,14 @@ public static class DocumentPdf
                 }
             }
 
+            // the rounding of the amount to pay (CHF to 0.05, X-04): the total and the rounding first, the amount to pay is the big line
+            var rounded = totals.Rounding != 0m;
+            if (rounded)
+            {
+                Row(col, labels.GrandTotal, money(totals.Gross));
+                Row(col, labels.Rounding, money(totals.Rounding));
+            }
+
             // the total: under a grey line (classic), between two lines of ink (lines), white on the accent (accent)
             var grand = col.Item().PaddingTop(2, Unit.Millimetre);
             grand = design switch
@@ -295,20 +303,9 @@ public static class DocumentPdf
             var onAccent = design == DocumentDesigns.Accent;
             grand.Row(r =>
             {
-                r.RelativeItem().AlignBottom().Text(labels.GrandTotal).Bold().FontSize(11).FontColor(onAccent ? Colors.White : LetterFrame.Ink);
-                r.AutoItem().Text(money(totals.Gross)).Bold().FontSize(15).FontColor(onAccent ? Colors.White : accent);
+                r.RelativeItem().AlignBottom().Text(rounded ? labels.Payable : labels.GrandTotal).Bold().FontSize(11).FontColor(onAccent ? Colors.White : LetterFrame.Ink);
+                r.AutoItem().Text(money(totals.Gross + totals.Rounding)).Bold().FontSize(15).FontColor(onAccent ? Colors.White : accent);
             });
-
-            // the rounding of the amount to pay (CHF to 0.05, X-04)
-            if (totals.Rounding != 0m)
-            {
-                Row(col, labels.Rounding, money(totals.Rounding));
-                col.Item().PaddingVertical(1.2f).Row(r =>
-                {
-                    r.RelativeItem().Text(labels.Payable).SemiBold();
-                    r.AutoItem().Text(money(totals.Gross + totals.Rounding)).SemiBold();
-                });
-            }
 
             if (doc.PricesGross)
             {

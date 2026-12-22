@@ -385,7 +385,7 @@ internal sealed class PrintDocumentBuilder(
         // the word for the tax and the names of the cases are the country's (X-04: "MWST" in Switzerland)
         string? Label(DocumentTaxLineDto t) => t.Category == TaxCategory.S
             ? (profile.TaxNameKey is { } name ? TaxTexts.Get(name, language) : null)
-            : TaxTexts.Get(profile.CaseNameKey(t.CaseKey), language);
+            : TaxTexts.Get(profile.CaseNameKey(t.TaxCase), language);
         return new PrintTotals
         {
             LinesTotal = totals.LinesTotal,
