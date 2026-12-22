@@ -10,8 +10,9 @@ public sealed class ConnectionsPageTests
     public async Task Someone_who_is_no_administrator_gets_403()
     {
         await using var app = new TestApp(db: null, sample: false);
+        await using var person = app.As(Acting.Person);
 
-        using var response = await app.CreateClient().GetAsync(new Uri("/Settings/Connections", UriKind.Relative));
+        using var response = await person.CreateClient().GetAsync(new Uri("/Settings/Connections", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -34,10 +35,11 @@ public sealed class ConnectionsPageTests
     public async Task The_app_starts_without_any_platform_variable()
     {
         await using var app = new TestApp(db: null, sample: true);
+        await using var admin = app.As(Acting.Admin);
         HttpClient client;
         using (new EnvironmentScope(PlatformVariables.Cleared))
         {
-            client = app.CreateClient();
+            client = admin.CreateClient();
         }
 
         foreach (var address in new[] { "/", "/sample", "/api" })

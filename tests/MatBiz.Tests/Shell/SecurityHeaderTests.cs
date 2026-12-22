@@ -21,7 +21,8 @@ public sealed class SecurityHeaderTests
     {
         await using var app = new TestApp(db: null, sample: true);
 
-        using var response = await app.CreateClient().GetAsync(new Uri(address, UriKind.Relative));
+        // not followed: a page answers nobody with the way to the sign-in (K-03), and that answer carries the headers too
+        using var response = await app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false }).GetAsync(new Uri(address, UriKind.Relative));
 
         Assert.Equal(Policy, SecurityHeaders.Policy);
         Assert.Equal(Policy, Header(response, "Content-Security-Policy"));
@@ -38,7 +39,7 @@ public sealed class SecurityHeaderTests
         HttpClient client;
         using (new EnvironmentScope(new Dictionary<string, string?> { ["MAT_FRAME_ANCESTORS"] = "https://home.example" }))
         {
-            client = app.CreateClient();
+            client = app.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         }
 
         foreach (var address in new[] { "/", "/sample", "/api" })

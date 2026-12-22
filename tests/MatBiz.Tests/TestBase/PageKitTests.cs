@@ -13,7 +13,8 @@ public sealed class PageKitTests(BizFactory app)
     [DatabaseFact]
     public async Task The_pages_so_far_are_whole()
     {
-        var client = app.NewClient();
+        // a person without a company: the pages need a sign-in (K-03)
+        var client = app.ClientAs(TestActors.Member(7_778));
 
         await client.AssertPageAsync("/", "MatBiz");
         var sample = await client.AssertPageAsync("/sample");
@@ -30,7 +31,7 @@ public sealed class PageKitTests(BizFactory app)
     [DatabaseFact]
     public async Task A_page_without_a_form_has_no_token()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => app.NewClient().TokenAsync("/sample"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.ClientAs(TestActors.Member(7_779)).TokenAsync("/sample"));
     }
 
     [DatabaseFact]

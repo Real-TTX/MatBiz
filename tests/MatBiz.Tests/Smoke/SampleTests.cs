@@ -65,7 +65,8 @@ public sealed class SampleTests
     public async Task The_pages_speak_english_when_asked()
     {
         await using var app = new TestApp(db: null, sample: true);
-        var client = app.CreateClient();
+        await using var admin = app.As(Acting.Admin);
+        var client = admin.CreateClient();
         client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
 
         var list = await client.GetStringAsync(new Uri("/sample", UriKind.Relative));

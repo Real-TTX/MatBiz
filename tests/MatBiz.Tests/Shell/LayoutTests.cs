@@ -72,7 +72,8 @@ public sealed partial class LayoutTests
     public async Task The_shell_speaks_english_and_writes_letters_as_they_are()
     {
         await using var app = new TestApp(db: null, sample: true);
-        var client = app.CreateClient();
+        await using var admin = app.As(Acting.Admin);
+        var client = admin.CreateClient();
 
         var german = await client.GetStringAsync(new Uri("/", UriKind.Relative));
         Assert.Contains("MatBiz läuft.", german, StringComparison.Ordinal);

@@ -1,7 +1,8 @@
 // MatBiz end to end against a running app: every flow (flows/*.mjs, in the order of their names) in both views (1360 px light, 390 px
 // dark). A flow is a module whose default function gets { page, base, view, check, shot, noOverflow, look, account }; it may export
 // `shots` for shots.mjs. After every flow the run checks that the console stayed free of errors and that no request was answered with
-// 400 or more (a flow that expects such an answer asks with page.request, which is not watched). Ends with code 1 on any failure.
+// 400 or more (a flow that expects such an answer asks with page.request, which is not watched). Before the flows of a view, every
+// exported before({ page, base, account }) runs (the sign-in of flows/10-account.mjs). Ends with code 1 on any failure.
 //
 //   node tests/e2e/run.mjs http://localhost:2501
 //
@@ -15,6 +16,16 @@ const browser = await launchOrExit();
 try {
   await eachView(browser, async ({ view, page, watched }) => {
     console.log(`-- ${view.name}: ${view.width} px, ${view.colorScheme}`);
+
+    // a flow may export before({ page, base, account }): from K-03 on the sign-in, so every flow works as a signed-in person
+    for (const flow of flows.filter(f => typeof f.module.before === 'function')) {
+      try {
+        await flow.module.before({ page, base, account });
+      } catch (e) {
+        check(false, `${flow.name}: before ran (${e?.message || e})`);
+      }
+    }
+
     for (const flow of flows) {
       console.log(`   ${flow.name}`);
       watched.clear();

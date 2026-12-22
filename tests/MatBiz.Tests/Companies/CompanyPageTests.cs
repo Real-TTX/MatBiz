@@ -181,9 +181,9 @@ public sealed class CompanyPageTests(BizFactory app)
             Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{page} answered {(int)response.StatusCode}");
         }
 
-        // and nobody (no company) does not see master data
+        // and nobody does not see master data: the page leads to the sign-in (K-03)
         using var nobody = await app.NewClient().GetAsync(new Uri("/Company", UriKind.Relative));
-        Assert.Equal(HttpStatusCode.NotFound, nobody.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, nobody.StatusCode);
     }
 
     [DatabaseFact]

@@ -64,7 +64,7 @@ public sealed partial class SignInTests(BizFactory app)
         // an account without a password signs in as little as an unknown address
         var noPassword = await app.AsAsync(AccountKit.Administrator, sp => sp.GetRequiredService<IAccounts>().CreateAsync(
             new Contracts.Accounts.AccountInput { Name = "Ohne Kennwort", Email = "ohne-" + Guid.NewGuid().ToString("N")[..6] + "@example.test" }));
-        using var empty = await app.NewClient().PostLoginAsync(noPassword.Email, string.Empty + "Falsch-12345");
+        using var empty = await app.NewClient().PostLoginAsync(noPassword.Email, "Falsch-12345");
         Assert.Equal(Neutral(a), Neutral(await AccountKit.TextOf(empty)));
     }
 

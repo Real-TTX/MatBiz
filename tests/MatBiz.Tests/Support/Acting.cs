@@ -15,6 +15,9 @@ public static class Acting
     /// <summary>An administrator: has every right.</summary>
     public static BizActor Admin { get; } = BizActor.Nobody with { PersonId = 1, DisplayName = "Admin", IsAdmin = true };
 
+    /// <summary>A person who is no administrator.</summary>
+    public static BizActor Person { get; } = BizActor.Nobody with { PersonId = 2, DisplayName = "Person" };
+
     /// <summary>The app of <paramref name="app"/> whose requests all run as <paramref name="actor"/>.</summary>
     public static WebApplicationFactory<Program> As(this TestApp app, BizActor actor) =>
         app.WithWebHostBuilder(b => b.ConfigureTestServices(services =>

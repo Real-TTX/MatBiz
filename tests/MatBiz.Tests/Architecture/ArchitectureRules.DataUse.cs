@@ -14,19 +14,19 @@ public static partial class ArchitectureRules
     /// <summary>
     /// No type of <paramref name="types"/> (all of an assembly: <c>GetTypes()</c>) uses EF Core, Npgsql or a type of a MatBiz namespace <c>*.Data</c>/<c>*.Models</c> (in its base types,
     /// interfaces, fields, properties, signatures or method bodies), except the types of the namespaces <paramref name="allowedNamespaces"/> and of
-    /// the namespace a <c>*.Models</c> entry belongs to (<c>MatBiz.Host.Accounts.Models</c> → <c>MatBiz.Host.Accounts</c>, its business part, as a
+    /// the namespaces below them (<c>MatBiz.Host.Data.Migrations</c>), and of the namespace a <c>*.Models</c> entry belongs to (<c>MatBiz.Host.Accounts.Models</c> → <c>MatBiz.Host.Accounts</c>, its business part, as a
     /// module's <c>Business/</c> next to its <c>Models/</c>). Compiler-made types (lambdas, state machines) count as the type they are in.
     /// </summary>
     public static IReadOnlyList<string> DataUse(IEnumerable<Type> types, IReadOnlyCollection<string> allowedNamespaces)
     {
         ArgumentNullException.ThrowIfNull(types);
         ArgumentNullException.ThrowIfNull(allowedNamespaces);
-        var scope = allowedNamespaces
-            .Concat(allowedNamespaces.Where(n => n.EndsWith(".Models", StringComparison.Ordinal)).Select(n => n[..^".Models".Length]))
-            .ToHashSet(StringComparer.Ordinal);
+        var owners = allowedNamespaces.Where(n => n.EndsWith(".Models", StringComparison.Ordinal)).Select(n => n[..^".Models".Length]).ToHashSet(StringComparer.Ordinal);
+        bool InScope(string space) => owners.Contains(space)
+                                      || allowedNamespaces.Any(n => space == n || space.StartsWith(n + ".", StringComparison.Ordinal));
 
         return [.. types
-            .Where(t => !scope.Contains(Outermost(t).Namespace ?? string.Empty))
+            .Where(t => !InScope(Outermost(t).Namespace ?? string.Empty))
             .SelectMany(t => UsedTypes(t).Where(IsData).Select(u => $"{Outermost(t).FullName} uses {u.FullName ?? u.Name}"))
             .Distinct()
             .Order(StringComparer.Ordinal)];
