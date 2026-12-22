@@ -138,3 +138,18 @@ Migration im Kontext der Konten (`HostDbContext`, Schema `host`, aus K-03): am K
 - Rechte kommen aus MatIdentity je App, nicht je Firma (MatAccess kennt keine Firma): Sie gelten in jeder Firma, der die Person in
   MatBiz angehört, und ihre eigenen Rollen ruhen dort; Rechte nur für eine Firma lassen sich so nicht geben (K-04, C-01).
 - Die Kopie von MatPlatform wird nicht geändert; fehlt dort etwas, ist das eine Änderung in MatDesign.
+
+## Umsetzung
+
+- **Bindung `identity.oidc`:** MatPlatform 2.7.0 liest sie nicht selbst. Eingeschaltet wird MatIdentity nur über `MATIDENTITY_*` (ein
+  Vermittler wie Mattiverse setzt sie); von Hand eintragen lässt sich die Fähigkeit nicht (`ByHand: false` in `MatCapabilities`).
+- **Unbestätigte E-Mail:** MatPlatform 2.7.0 verknüpft dann gar nichts, auch nicht nach dem Kennwort (`CompleteSignInAsync` schickt nach
+  `?local=1&ssoError=1&unverified=1` und verwirft den Vorgang). Die Seite sagt das, das lokale Formular bleibt. Der Weg über das Kennwort
+  (`MatIdentityPendingLink`, auch mit TOTP) bleibt für eine Installation ohne `IMatIdentityAccountLinks` (Tests mit `PasswordLinkFactory`).
+  Der Test heißt deshalb `An_unconfirmed_address_links_nothing_and_leaves_the_password_sign_in` statt `…_asks_for_the_password_once`;
+  wer es wie im Plan will, braucht eine Änderung in MatDesign.
+- `IExternalSignIn` liegt im Host (`MatBiz.Host.Accounts`), `ExternalPerson` und `ExternalSignInResult` in `MatBiz.Contracts` (0.13.0).
+  Sitzungen über MatIdentity starten ohne den lokalen zweiten Schritt und werden auch von der Regel „zweiter Schritt Pflicht" nicht auf
+  `/Account/Security` geschickt. Jede Anmeldung, Verknüpfung und jedes Ende über MatIdentity vergisst die Rechte der Person (`RightsCache`).
+- Offen: `The_link_page_works_after_a_sign_in_through_matidentity` (K-16 ist noch nicht zusammengeführt); die Warnung der Verwaltung, wenn
+  kein Administrator mehr ein lokales Kennwort hat (nur Hinweis, nicht gebaut).

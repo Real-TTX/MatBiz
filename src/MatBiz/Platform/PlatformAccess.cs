@@ -7,7 +7,7 @@ namespace MatBiz.Host.Platform;
 
 /// <summary>
 /// MatIdentity behind <see cref="IExternalAccess"/> (K-04): a person with a subject of MatIdentity (<see cref="IAccounts.IdentitySubjectAsync"/>,
-/// <c>null</c> until C-02) is asked through <see cref="MatAccess.HasAsync"/> with the platform's key of the right (<see cref="PlatformKeys"/>);
+/// set by C-02 when the account is linked) is asked through <see cref="MatAccess.HasAsync"/> with the platform's key of the right (<see cref="PlatformKeys"/>);
 /// without one the own roles decide. One per request: the subject of a person is looked up once.
 /// </summary>
 public sealed class PlatformAccess(MatAccess access, IAccounts accounts) : IExternalAccess

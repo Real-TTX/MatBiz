@@ -7,6 +7,7 @@ using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Rights;
 using MatBiz.Kernel.Texts;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -92,7 +93,8 @@ internal sealed class ExternalSignInService(
     SignInService signIn,
     SessionCache cache,
     CompanyMemberService members,
-    IAuditLog audit) : IExternalSignIn
+    IAuditLog audit,
+    RightsCache rights) : IExternalSignIn
 {
     private DateTime Now => host.Clock.GetUtcNow().UtcDateTime;
 
@@ -120,7 +122,7 @@ internal sealed class ExternalSignInService(
                 await db.SaveChangesAsync(ct);
             }
 
-            cache.InvalidateUser(linked.Id);
+            Forget(linked.Id);
             return ExternalSignInResult.SignedIn(Person(linked));
         }
 
@@ -172,6 +174,7 @@ internal sealed class ExternalSignInService(
             await members.JoinNewPersonAsync(account.Id, ct);
         }
 
+        Forget(account.Id);
         return ExternalSignInResult.Created(Person(account));
     }
 
@@ -215,7 +218,7 @@ internal sealed class ExternalSignInService(
             await audit.WriteAsync("account.linked", SignInService.Record(account), account.Email, ct);
         }
 
-        cache.InvalidateUser(account.Id);
+        Forget(account.Id);
         return ExternalSignInResult.SignedIn(Person(account));
     }
 
@@ -241,7 +244,7 @@ internal sealed class ExternalSignInService(
         account.IdentitySubject = null;
         account.IdentityLinkedAt = null;
         await db.SaveChangesAsync(ct);
-        cache.InvalidateUser(account.Id);
+        Forget(account.Id);
         await audit.WriteAsync("account.unlinked", SignInService.Record(account), account.Email, ct);
     }
 
@@ -260,7 +263,14 @@ internal sealed class ExternalSignInService(
 
         if (sessionId is null)
         {
-            return accountId is { } id ? await signIn.EndAllSessionsAsync(id, null, ct) : 0;
+            if (accountId is not { } id)
+            {
+                return 0;
+            }
+
+            var ended = await signIn.EndAllSessionsAsync(id, null, ct);
+            Forget(id);
+            return ended;
         }
 
         // a token with a subject the app does not know ends nothing, even with a sid
@@ -281,10 +291,20 @@ internal sealed class ExternalSignInService(
         await db.SaveChangesAsync(ct);
         foreach (var person in sessions.Select(s => s.AccountId).Distinct())
         {
-            cache.InvalidateUser(person);
+            Forget(person);
         }
 
         return sessions.Count;
+    }
+
+    /// <summary>
+    /// Every kept answer about the person is stale: its session (<see cref="SessionCache"/>) and its rights (K-04: MatIdentity may have changed
+    /// role, rights or quotas; never keep rights past a sign-in or a sign-out through MatIdentity).
+    /// </summary>
+    private void Forget(long personId)
+    {
+        cache.InvalidateUser(personId);
+        rights.Forget(personId);
     }
 
     private IQueryable<Account> AllAccounts() => db.Account.IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]);
