@@ -136,7 +136,7 @@ public sealed class MenuTests
     public async Task A_core_entry_without_its_page_is_hidden()
     {
         // the page "Modules" (K-06) is not there: its entry does not show, the others do
-        var kit = new MenuKit(on: ["shop"], pages: new Pages("/Index", "/Settings/Index", "/Settings/Connections"));
+        var kit = new MenuKit(on: ["shop"], pages: new Pages("/Index", "/Settings/Index", "/Settings/Connections/Index"));
         var menu = await kit.BuildAsync(TestActors.Admin(Company));
         Assert.Equal(["connections", "settings"], menu.Manage.Select(i => i.Key));
         Assert.Equal(["/Settings/Connections", "/Settings"], menu.Manage.Select(i => i.Href));
@@ -152,7 +152,7 @@ public sealed class MenuTests
         var pages = app.Services.GetRequiredService<IMenuPages>();
         Assert.True(pages.Exists("/Index"));
         Assert.True(pages.Exists("/Settings/Index"));
-        Assert.True(pages.Exists("/Settings/Connections"));
+        Assert.True(pages.Exists("/Settings/Connections/Index"));
         Assert.False(pages.Exists("/Settings/Nowhere"));
     }
 
