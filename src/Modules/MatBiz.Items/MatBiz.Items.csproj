@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module items (id "items", V-02): items and services, prices, categories, pictures, variants. Kernel, EF Core and the tests' access come
+       from src/Modules/Directory.Build.props. -->
+
+</Project>

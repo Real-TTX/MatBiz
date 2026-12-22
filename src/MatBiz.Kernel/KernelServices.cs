@@ -60,6 +60,9 @@ public static class KernelServices
         Documents.DocumentServices.AddDocuments(services);
 
         ModuleServices.AddModuleRegister(services);
+
+        // V-02: the read contract of items while the module is off
+        services.AddContractFallback<Contracts.Items.IItemReader, NullItemReader>();
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"
