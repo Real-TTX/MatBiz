@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [K-03, K-04, K-05]
-status: offen
+status: in-arbeit
 ---
 
 # K-16 · Client-API: Geräte-Anmeldung, `me`, `changes`, Vertrag
