@@ -18,17 +18,8 @@ public sealed partial class WordingTests
 
     private static readonly HashSet<string> Keys = [.. German.Select(e => e.Key)];
 
-    /// <summary>
-    /// The files that do not speak to the person at the screen or are not there yet: <c>doc</c> is the paper for a customer, <c>staff</c> says "Sie"
-    /// until package R-03 is in.
-    /// </summary>
-    private static readonly HashSet<string> NotSpokenToYou = ["doc", "staff"];
-
-    /// <summary>
-    /// Icons two entries of the menu share today; the first package that touches such a module takes one out here (an entry that is no longer needed
-    /// does no harm). <c>file-text</c>: documents and the sample's notes, which exist in development only.
-    /// </summary>
-    private static readonly HashSet<string> SharedIcons = ["users", "calendar", "file-text"];
+    /// <summary>The files that do not speak to the person at the screen: <c>doc</c> is the paper for a customer.</summary>
+    private static readonly HashSet<string> NotSpokenToYou = ["doc"];
 
     [Fact]
     public void German_says_du() =>
@@ -59,7 +50,7 @@ public sealed partial class WordingTests
         var entries = ShellServices.Entries.Select(e => (Entry: e.TitleKey, e.Icon))
             .Concat(Manifests().SelectMany(m => m.Of<MenuEntry>()).Where(e => e.Icon is not null).Select(e => (Entry: e.TitleKey, Icon: e.Icon!)));
         Expect.None(entries.GroupBy(e => e.Icon, StringComparer.Ordinal)
-            .Where(g => g.Count() > 1 && !SharedIcons.Contains(g.Key))
+            .Where(g => g.Count() > 1)
             .Select(g => $"\"{g.Key}\": {string.Join(", ", g.Select(e => e.Entry))}"));
     }
 

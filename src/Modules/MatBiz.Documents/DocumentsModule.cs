@@ -54,7 +54,7 @@ public sealed class DocumentsModule : BizModule
 
     public override string Id => ModuleIds.Documents;
 
-    public override string Icon => "file-text";
+    public override string Icon => "folder";
 
     public override ModuleTier Tier => ModuleTier.Core;
 
@@ -67,7 +67,7 @@ public sealed class DocumentsModule : BizModule
         .Right(Read, "documents.Right.Read", RightLevel.Viewer)
         .Right(Write, "documents.Right.Write", RightLevel.Staff)
         .Right(Delete, "documents.Right.Delete", RightLevel.Manager)
-        .Menu(new MenuEntry("documents.Menu.Documents", "/documents", "file-text", Read, Order: 10))
+        .Menu(new MenuEntry("documents.Menu.Documents", "/documents", "folder", Read, Order: 10))
         .Create("documents.New", "/documents/Upload", "upload", Write, order: 100)
         .Feature(Feature)
         .Event<FiledDocumentEvent>(CreatedEvent, 1, "documents.Event.Created")

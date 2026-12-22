@@ -51,6 +51,9 @@ public sealed class AddressModel(ContactService contacts, AddressService address
     /// <summary>The name of the contact (the heading).</summary>
     public string ContactName { get; private set; } = string.Empty;
 
+    /// <summary>The list the contact stands in (the first crumb).</summary>
+    public (string Title, string Href) List { get; private set; } = ContactView.List(false, false);
+
     public IReadOnlyList<Choice> Kinds { get; } = ContactView.AddressKinds();
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
@@ -60,7 +63,7 @@ public sealed class AddressModel(ContactService contacts, AddressService address
             return NotFound();
         }
 
-        ContactName = contact.Name;
+        Show(contact);
         if (Id is not { } id)
         {
             Country = contact.Country;
@@ -89,7 +92,7 @@ public sealed class AddressModel(ContactService contacts, AddressService address
         catch (BizException ex)
         {
             AddError(ex.Field, Text.T(ex.TextKey, [.. ex.Args]));
-            ContactName = (await contacts.GetAsync(Contact, ct))?.Name ?? string.Empty;
+            Show(await contacts.GetAsync(Contact, ct));
             return Page();
         }
 
@@ -111,11 +114,17 @@ public sealed class AddressModel(ContactService contacts, AddressService address
         catch (BizException ex)
         {
             AddError(null, Text.T(ex.TextKey, [.. ex.Args]));
-            ContactName = (await contacts.GetAsync(Contact, ct))?.Name ?? string.Empty;
+            Show(await contacts.GetAsync(Contact, ct));
             return Page();
         }
 
         Flash(Text.T("contacts.Address.Deleted"));
         return Redirect($"/contacts/Details?id={Contact}&tab=addresses");
+    }
+
+    private void Show(ContactDto? contact)
+    {
+        ContactName = contact?.Name ?? string.Empty;
+        List = ContactView.List(contact is { IsCustomer: true }, contact is { IsSupplier: true });
     }
 }

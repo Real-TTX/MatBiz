@@ -13,7 +13,7 @@
     <a class="mat-btn mat-btn--secondary" href="@DocumentPaths.Download(d.Id)" id="document-download" download>@UiHtml.Icon("download")<span>@L["documents.Download"]</span></a>
     @if (Model.CanWrite)
     {
-        <a class="mat-btn mat-btn--primary" href="@DocumentPaths.Edit(d.Id)" id="document-edit">@UiHtml.Icon("edit")<span>@L["documents.Edit.Action"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="@DocumentPaths.Edit(d.Id)" id="document-edit">@UiHtml.Icon("edit")<span>@L["documents.Edit.Action"]</span></a>
     }
 }
 @if (Model.Tabs is { } tabs)
@@ -76,7 +76,7 @@
         }
     </div>
     <div class="mat-col-12 mat-col-lg-7 mat-stack">
-        <div class="mat-card" id="document-versions">
+        <div class="mat-card mat-card--flush" id="document-versions">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["documents.Versions.Title"]</h2></div>
             <div class="mat-card__body">
                 <mat-table caption="@L["documents.Versions.Title"]">
@@ -93,15 +93,15 @@
                         @foreach (var v in d.Versions)
                         {
                             <tr data-version="@v.Number">
-                                <td class="mat-num" data-label="@L["documents.Column.Version"]">
-                                    @v.Number
-                                    @if (v.Number == d.CurrentVersion)
-                                    {
-                                        <span class="mat-pill mat-pill--accent">@L["documents.Versions.Current"]</span>
-                                    }
-                                </td>
+                                <td class="mat-num" data-label="@L["documents.Column.Version"]">@v.Number</td>
                                 <td class="mat-table__primary" data-label="@L["documents.Column.File"]">
-                                    <div>@v.FileName</div>
+                                    <div>
+                                        @v.FileName
+                                        @if (v.Number == d.CurrentVersion)
+                                        {
+                                            <span class="mat-pill mat-pill--accent">@L["documents.Versions.Current"]</span>
+                                        }
+                                    </div>
                                     @if (!string.IsNullOrEmpty(v.Comment))
                                     {
                                         <div class="mat-muted" data-comment>@v.Comment</div>
@@ -112,9 +112,11 @@
                                     @UiDates.Stamp(v.Created)
                                     <div class="mat-muted">@(v.CreatedBy ?? L["documents.System"].Value)</div>
                                 </td>
-                                <td data-label="@L["documents.Download"]">
-                                    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@DocumentPaths.Download(d.Id, v.Number)" download data-download="@v.Number"
-                                       aria-label="@L["documents.Versions.Download", v.Number]" title="@L["documents.Versions.Download", v.Number]">@UiHtml.Icon("download")</a>
+                                <td class="mat-table__cell-actions" data-label="@L["documents.Download"]">
+                                    <div class="mat-table__actions">
+                                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@DocumentPaths.Download(d.Id, v.Number)" download data-download="@v.Number"
+                                           aria-label="@L["documents.Versions.Download", v.Number]" data-tip="@L["documents.Versions.Download", v.Number]">@UiHtml.Icon("download")</a>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -125,10 +127,8 @@
         @if (Model.History is { } history)
         {
             <div class="mat-card" id="history">
-                <div class="mat-card__body">
-                    <h2 class="mat-card__title">@L["audit.History.Title"]</h2>
-                    <partial name="_History" model="history" />
-                </div>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+                <div class="mat-card__body"><partial name="_History" model="history" /></div>
             </div>
         }
     </div>

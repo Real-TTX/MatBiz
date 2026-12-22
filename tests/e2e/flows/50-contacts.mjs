@@ -29,6 +29,7 @@ export default async function contacts({ page, base, view, check, shot, noOverfl
   const id = details.searchParams.get('id');
   check((await page.textContent('main'))?.includes('Elbchaussee 211'), 'the overview shows the address');
   check(await noOverflow(page), `the page of the contact fits ${view.width} px`);
+  check(await page.locator('.mat-crumbs a[href="/contacts?role=customer"]').count() === 1, 'the way back leads to the list of customers');
   await shot('contacts-details');
 
   // a contact person: a new person from first and last name, the main contact
@@ -42,6 +43,7 @@ export default async function contacts({ page, base, view, check, shot, noOverfl
   await page.click('main label.mat-switch:has(input[name="IsPrimary"])');
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.click('main form button[type="submit"]:not([formaction])')]);
   check((await page.textContent('main #persons'))?.includes(`Jule Martens ${view.name}`), 'the tab lists the new contact person');
+  await shot('contacts-persons');
 
   // two shipping addresses, the second one the default
   for (const [label, isDefault] of [['Hof', false], ['Lager', true]]) {

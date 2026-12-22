@@ -63,6 +63,7 @@ export default async function items({ page, base, view, check, shot, noOverflow,
   await submit();
   check(new URL(page.url()).searchParams.get('tab') === 'prices', `adding a price opens the tab of the prices (${page.url()})`);
   check(await page.locator('#item-prices tbody tr').count() === 1, 'the item has one further price');
+  await shot('items-prices');
   check(await noOverflow(page), `the tab of the prices fits ${view.width} px`);
 
   // a picture
@@ -85,6 +86,7 @@ export default async function items({ page, base, view, check, shot, noOverflow,
   await submit('main form[data-variant-options] button[type="submit"]:not([formaction])');
   await submit('main form[data-generate] button[type="submit"]');
   check(await page.locator('#item-variants tbody tr').count() === 2, 'two variants are made');
+  await shot('items-variants');
   check(await noOverflow(page), `the variants fit ${view.width} px`);
 
   // the list filtered by the category: the item and its two variants

@@ -349,12 +349,11 @@ public sealed class DocumentsTests(BizFactory app)
         Assert.Equal(1, change.Record?.GetProperty("versions").GetArrayLength());
         Assert.DoesNotContain(changes.Changes, c => c.Type == "documents.documentVersion");
 
-        // the tile on "Heute": one document, its size, new in 30 days
+        // the tile on "Heute": one document, new in 30 days
         var home = await app.AsAsync(actor, sp => sp.GetRequiredService<IHome>().LoadAsync(HomePeriod.Month));
         var tile = Assert.Single(home.Tiles, t => t.Id == "documents.overview");
         Assert.Equal(1m, tile.Kpi?.RawValue);
-        Assert.Contains("20", tile.Kpi?.Note, StringComparison.Ordinal);
-        Assert.Contains("1 neu in 30 Tagen", tile.Kpi?.Note, StringComparison.Ordinal);
+        Assert.Equal("1 neu in 30 Tagen", tile.Kpi?.Note);
 
         // change, version, delete: one event each, never the content or where the file lies
         var revision = document.GetProperty("revision").GetInt64();

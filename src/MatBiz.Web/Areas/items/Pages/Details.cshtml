@@ -11,13 +11,13 @@
     var mode = ItemView.PriceMode(item.PriceMode);
     ViewData["Title"] = item.Name;
     ViewData["PageSub"] = item.Number + " \u00b7 " + ItemView.Kind(item.Kind) + " \u00b7 " + ItemView.Status(item.Status);
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (item.Number, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (item.Name, null) };
     var noImages = new EmptyStateModel("image", L["items.Images.Empty.Title"].Value, L["items.Images.Empty.Text"].Value, true);
 }
 @section TopActions {
     @if (Model.CanWrite)
     {
-        <a class="mat-btn mat-btn--primary" href="/items/Edit?id=@item.Id">@UiHtml.Icon("edit")<span>@L["items.Edit.Action"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="/items/Edit?id=@item.Id">@UiHtml.Icon("edit")<span>@L["items.Edit.Action"]</span></a>
     }
 }
 <partial name="_RecordActions" model="Model.Actions" />
@@ -101,7 +101,7 @@
                     @if (item.CountryOfOrigin is { } country)
                     {
                         <dt>@L["items.Field.CountryOfOrigin"]</dt>
-                        <dd>@country</dd>
+                        <dd>@PlaceChoices.CountryName(country)</dd>
                     }
                 }
                 @if (item.Manufacturer is { } manufacturer)
@@ -158,10 +158,8 @@
     @if (Model.History is { } history)
     {
         <div class="mat-card" id="history">
-            <div class="mat-card__body">
-                <h2 class="mat-card__title">@L["audit.History.Title"]</h2>
-                <partial name="_History" model="history" />
-            </div>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="history" /></div>
         </div>
     }
 }
@@ -284,8 +282,8 @@ else if (Model.Active == DetailsModel.Images)
             <input type="hidden" name="Id" value="@item.Id" />
             <div class="mat-card">
                 <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Images.Add"]</h2></div>
-                <div class="mat-card__body mat-form">
-                    <mat-field name="File" kind="file" label="@L["items.Images.File"]" hint="@L["items.Images.File.Hint"]" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" required full />
+                <div class="mat-card__body mat-form__grid">
+                    <mat-field name="File" kind="file" label="@L["items.Images.File"]" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" max-size="5 MB" required full />
                     <mat-field name="AltText" label="@L["items.Images.AltText"]" maxlength="200" full />
                 </div>
             </div>
@@ -337,8 +335,8 @@ else
             <input type="hidden" name="Id" value="@item.Id" />
             <div class="mat-card">
                 <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Variants.Options"]</h2></div>
-                <div class="mat-card__body mat-form">
-                    <p class="mat-muted mat-field--full">@L["items.Variants.Options.Text", VariantService.MaxOptions, VariantService.MaxValues]</p>
+                <div class="mat-card__body mat-form__grid">
+                    <p class="mat-muted mat-field--full">@L["items.Variants.Options.Text"]</p>
                     @for (var i = 0; i < Model.OptionRows.Count; i++)
                     {
                         <mat-field name="OptionName" id="@("OptionName" + i)" label="@L["items.Variants.OptionName", i + 1]" value="@Model.OptionRows[i].Name" maxlength="40" />

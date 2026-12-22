@@ -14,12 +14,12 @@
         <div class="mat-card__head"><h2 class="mat-card__title">@L["documents.Upload.File"]</h2></div>
         <div class="mat-card__body mat-form">
             <mat-field name="file" kind="file" label="@L["documents.Field.File"]" required accept="@Model.Accept" max-size="@(Model.MaxSizeMb + " MB")"
-                       hint="@L["documents.Field.File.Hint", Model.MaxSizeMb]" msg-required="@L["documents.Error.FileRequired"]" full />
+                       msg-required="@L["documents.Error.FileRequired"]" full />
         </div>
     </div>
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["documents.Upload.Document"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Title" label="@L["documents.Field.Title"]" value="@Model.Title" maxlength="200" hint="@L["documents.Field.Title.Hint"]" autocomplete="off" full />
             <mat-field name="Kind" kind="select" label="@L["documents.Field.Kind"]" value="@Model.Kind" options="Model.Kinds" />
             <mat-field name="Tags" label="@L["documents.Field.Tags"]" value="@Model.Tags" hint="@L["documents.Field.Tags.Hint"]" autocomplete="off" />

@@ -8,7 +8,8 @@
     var name = (Model.FromPerson ? Model.PersonName : Model.CompanyName) ?? string.Empty;
     ViewData["Title"] = title;
     ViewData["PageSub"] = name;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, "/contacts"), (name, back), (title, null) };
+    ViewData["ActiveHref"] = Model.List.Href;
+    ViewData["Crumbs"] = new List<(string, string?)> { Model.List, (name, back), (title, null) };
     ViewData["Width"] = "narrow";
     var persons = Model.Person is { } p ? new List<Choice> { new(p.ToString("D"), Model.PersonName ?? p.ToString("D")) } : new List<Choice>();
     var companies = Model.Company is { } c ? new List<Choice> { new(c.ToString("D"), Model.CompanyName ?? c.ToString("D")) } : new List<Choice>();
@@ -17,11 +18,11 @@
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="FromPerson" value="@(Model.FromPerson ? "true" : "false")" />
     <div class="mat-card">
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             @if (Model.Exists || Model.FromPerson)
             {
                 <input type="hidden" name="Person" value="@Model.Person" />
-                <dl class="mat-kv"><dt>@L["contacts.Field.Person"]</dt><dd>@Model.PersonName</dd></dl>
+                <dl class="mat-kv mat-field--full"><dt>@L["contacts.Field.Person"]</dt><dd>@Model.PersonName</dd></dl>
             }
             else
             {
@@ -33,7 +34,7 @@
             @if (Model.Exists || !Model.FromPerson)
             {
                 <input type="hidden" name="Company" value="@Model.Company" />
-                <dl class="mat-kv"><dt>@L["contacts.Field.Company"]</dt><dd>@Model.CompanyName</dd></dl>
+                <dl class="mat-kv mat-field--full"><dt>@L["contacts.Field.Company"]</dt><dd>@Model.CompanyName</dd></dl>
             }
             else
             {

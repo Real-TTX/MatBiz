@@ -17,7 +17,7 @@
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.General"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Kind" kind="select" label="@L["items.Field.Kind"]" required value="@Model.Kind" options="Model.Kinds" />
             <mat-field name="Number" label="@L["items.Field.Number"]" value="@Model.Number" maxlength="40"
                        hint="@(isNew ? (Model.NextNumber is { } next ? L["items.Field.Number.Hint", next].Value : L["items.Field.Number.HintEmpty"].Value) : null)" mono />
@@ -30,7 +30,7 @@
     </div>
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.Prices"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Unit" kind="select" label="@L["items.Field.Unit"]" value="@Model.Unit" options="Model.Units" />
             <mat-field name="RateClass" kind="select" label="@L["items.Field.RateClass"]" hint="@L["items.Field.RateClass.Hint"]" value="@Model.RateClass" options="Model.RateClasses" />
             <mat-field name="SalesPrice" kind="number" label="@L["items.Field.SalesPrice"]" value="@Model.SalesPrice" min="0" step="0.01" />
@@ -43,7 +43,7 @@
     </div>
     <div class="mat-card" data-show-if="#Kind" data-show-value="Goods">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.Goods"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="TracksStock" kind="switch" label="@L["items.Field.TracksStock"]" hint="@L["items.Field.TracksStock.Hint"]" value="@(Model.TracksStock ? "true" : "false")" full />
             <mat-field name="Gtin" label="@L["items.Field.Gtin"]" value="@Model.Gtin" maxlength="20" mono />
             <mat-field name="WeightKg" kind="number" label="@L["items.Field.WeightKg"]" value="@Model.WeightKg" min="0" step="0.001" />
@@ -52,12 +52,12 @@
             <mat-field name="HeightCm" kind="number" label="@L["items.Field.HeightCm"]" value="@Model.HeightCm" min="0" step="0.1" />
             <mat-field name="PackagingUnit" kind="number" label="@L["items.Field.PackagingUnit"]" value="@Model.PackagingUnit" min="0" step="1" />
             <mat-field name="CustomsTariff" label="@L["items.Field.CustomsTariff"]" value="@Model.CustomsTariff" maxlength="14" mono />
-            <mat-field name="CountryOfOrigin" label="@L["items.Field.CountryOfOrigin"]" hint="@L["items.Field.CountryOfOrigin.Hint"]" value="@Model.CountryOfOrigin" maxlength="2" />
+            <mat-field name="CountryOfOrigin" kind="picker" label="@L["items.Field.CountryOfOrigin"]" value="@Model.CountryOfOrigin" options="PlaceChoices.Countries(Model.CountryOfOrigin)" clearable />
         </div>
     </div>
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.More"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Manufacturer" label="@L["items.Field.Manufacturer"]" value="@Model.Manufacturer" maxlength="200" />
             <mat-field name="ManufacturerNumber" label="@L["items.Field.ManufacturerNumber"]" value="@Model.ManufacturerNumber" maxlength="100" mono />
             <mat-field name="Tags" label="@L["items.Field.Tags"]" hint="@L["items.Field.Tags.Hint"]" value="@Model.Tags" full />

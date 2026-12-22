@@ -1,6 +1,8 @@
 @page
 @model MatBiz.Web.Areas.Contacts.Pages.DetailsModel
 @using MatBiz.Contracts.Contacts
+@using MatBiz.Domain.Tax
+@using MatBiz.Kernel.Texts
 @using MatBiz.Web.Areas.Contacts.Pages
 @inject MatBiz.Kernel.Hosting.IBizHost Host
 @{
@@ -8,11 +10,11 @@
     var c = Model.Contact;
     var locked = c.Status == ContactStatus.Locked;
     var writable = !locked && Host.Actor.Has(MatBiz.Contacts.ContactsModule.Write);
-    var list = c.IsSupplier && !c.IsCustomer ? "/contacts?role=supplier" : c.IsCustomer ? "/contacts?role=customer" : "/contacts";
+    var list = ContactView.List(c.IsCustomer, c.IsSupplier);
     ViewData["Title"] = c.Name;
     ViewData["PageSub"] = c.Number + " \u00b7 " + ContactView.Kind(c.Kind) + " \u00b7 " + ContactView.Role(c.IsCustomer, c.IsSupplier);
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, list), (c.Name, null) };
-    ViewData["ActiveHref"] = list == "/contacts" ? null : list;
+    ViewData["Crumbs"] = new List<(string, string?)> { list, (c.Name, null) };
+    ViewData["ActiveHref"] = list.Href;
     var href = "/contacts/Details?id=" + c.Id;
 }
 @section TopActions {
@@ -30,7 +32,7 @@
 @switch (Model.Active)
 {
     case DetailsModel.PersonsTab:
-        <div class="mat-card" id="persons">
+        <div class="mat-card @(Model.Links.Count > 0 ? "mat-card--flush" : null)" id="persons">
             <div class="mat-card__head">
                 <h2 class="mat-card__title">@(c.Kind == ContactKind.Company ? L["contacts.Tab.Persons"] : L["contacts.Tab.Companies"])</h2>
             </div>
@@ -57,7 +59,7 @@
                                 var otherId = c.Kind == ContactKind.Company ? link.PersonId : link.CompanyId;
                                 var otherName = c.Kind == ContactKind.Company ? link.PersonName : link.CompanyName;
                                 <tr data-link="@link.Id">
-                                    <td data-label="@L["contacts.Column.Name"]">
+                                    <td class="mat-table__primary" data-label="@L["contacts.Column.Name"]">
                                         <a href="/contacts/Details?id=@otherId">@otherName</a>
                                         @if (link.IsPrimary)
                                         {
@@ -67,10 +69,12 @@
                                     <td data-label="@L["contacts.Field.Position"]">@link.Position @(string.IsNullOrEmpty(link.Department) ? null : "\u00b7 " + link.Department)</td>
                                     <td data-label="@L["contacts.Field.Email"]">@link.Email</td>
                                     <td data-label="@L["contacts.Field.Phone"]">@link.Phone</td>
-                                    <td>
+                                    <td class="mat-table__cell-actions">
                                         @if (writable)
                                         {
-                                            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/contacts/Link?company=@link.CompanyId&person=@link.PersonId">@L["contacts.Edit.Action"]</a>
+                                            <div class="mat-table__actions">
+                                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/contacts/Link?company=@link.CompanyId&person=@link.PersonId" aria-label="@L["contacts.Edit.Action"]" data-tip="@L["contacts.Edit.Action"]">@UiHtml.Icon("edit")</a>
+                                            </div>
                                         }
                                     </td>
                                 </tr>
@@ -153,7 +157,10 @@
                                 {
                                     <div>@entry.Text</div>
                                 }
-                                <partial name="_AuditChanges" model="entry.Changes" />
+                                @if (entry.Changes is { } changes)
+                                {
+                                    <partial name="_AuditChanges" model="changes" />
+                                }
                             </li>
                         }
                     </ol>
@@ -250,7 +257,7 @@
                         }
                         @if (c.TaxCase is not null)
                         {
-                            <dt>@L["contacts.Field.TaxCase"]</dt><dd>@c.TaxCase</dd>
+                            <dt>@L["contacts.Field.TaxCase"]</dt><dd>@(TaxTexts.Has(TaxTexts.CaseName(c.TaxCase)) ? TaxTexts.Get(TaxTexts.CaseName(c.TaxCase), BizLanguages.Current) : c.TaxCase)</dd>
                         }
                         @if (Model.Labels.GetValueOrDefault("group") is { } group)
                         {

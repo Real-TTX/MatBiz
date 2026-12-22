@@ -1,5 +1,6 @@
 using MatBiz.Contracts.Contacts;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Texts;
 using MatUi.Razor;
 
 namespace MatBiz.Web.Areas.Contacts.Pages;
@@ -14,6 +15,14 @@ public static class ContactView
         (true, false) => Text.T("contacts.Role.Customer"),
         (false, true) => Text.T("contacts.Role.Supplier"),
         _ => Text.T("contacts.Role.Lead"),
+    };
+
+    /// <summary>The list a contact stands in, as the menu names it: title and address.</summary>
+    public static (string Title, string Href) List(bool customer, bool supplier) => (customer, supplier) switch
+    {
+        (true, _) => (Text.T("contacts.Title.Customers"), "/contacts?role=" + ContactQuery.Customer),
+        (false, true) => (Text.T("contacts.Title.Suppliers"), "/contacts?role=" + ContactQuery.Supplier),
+        _ => (Text.T("contacts.Title"), "/contacts"),
     };
 
     /// <summary>"Firma" or "Person".</summary>
@@ -58,6 +67,6 @@ public static class ContactView
     public static IReadOnlyList<string> Lines(string? name, string? addition, string? street, string? postalCode, string? city, string? country, string? home)
     {
         var place = string.Join(' ', new[] { postalCode, city }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        return [.. new[] { name, addition, street, place, country == home ? null : country }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!)];
+        return [.. new[] { name, addition, street, place, country == home ? null : PlaceChoices.CountryName(country) }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!)];
     }
 }

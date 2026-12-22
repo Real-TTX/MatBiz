@@ -6,14 +6,15 @@
     var back = $"/contacts/Details?id={Model.Contact}&tab=history";
     ViewData["Title"] = title;
     ViewData["PageSub"] = Model.ContactName;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, "/contacts"), (Model.ContactName, back), (title, null) };
+    ViewData["ActiveHref"] = Model.List.Href;
+    ViewData["Crumbs"] = new List<(string, string?)> { Model.List, (Model.ContactName, back), (title, null) };
     ViewData["Width"] = "narrow";
 }
 <form class="mat-form" method="post" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Contact" value="@Model.Contact" />
     <div class="mat-card">
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Kind" kind="select" label="@L["contacts.Field.NoteKind"]" value="@Model.Kind.ToString()" options="Model.Kinds" />
             <mat-field name="Text" kind="textarea" label="@L["contacts.Field.NoteText"]" required value="@Model.Text" maxlength="4000" rows="5" msg-required="@L["contacts.Error.NoteRequired"]" full />
         </div>

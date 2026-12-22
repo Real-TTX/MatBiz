@@ -58,6 +58,9 @@ public sealed class LinkModel(ContactService contacts, ContactLinkService links,
 
     public string? PersonName { get; private set; }
 
+    /// <summary>The list the contact the page came from stands in (the first crumb).</summary>
+    public (string Title, string Href) List { get; private set; } = ContactView.List(false, false);
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (Company is null && Person is null)
@@ -144,7 +147,10 @@ public sealed class LinkModel(ContactService contacts, ContactLinkService links,
 
     private async Task NamesAsync(CancellationToken ct)
     {
-        CompanyName = Company is { } company ? (await reader.FindAsync(company, ct))?.Name : null;
-        PersonName = Person is { } person ? (await reader.FindAsync(person, ct))?.Name : null;
+        var company = Company is { } companyId ? await reader.FindAsync(companyId, ct) : null;
+        var person = Person is { } personId ? await reader.FindAsync(personId, ct) : null;
+        (CompanyName, PersonName) = (company?.Name, person?.Name);
+        var from = FromPerson ? person : company;
+        List = ContactView.List(from is { IsCustomer: true }, from is { IsSupplier: true });
     }
 }

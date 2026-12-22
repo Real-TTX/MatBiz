@@ -16,7 +16,7 @@
     <input type="hidden" name="Shown" value="@Model.Shown" />
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Name" label="@L["items.Field.Name"]" required value="@Model.Name" maxlength="100" msg-required="@L["items.Error.NameRequired"]" full />
             <mat-field name="ParentId" kind="select" label="@L["items.Categories.Parent"]" value="@Model.ParentId" options="Model.Parents" />
             <mat-field name="SortOrder" kind="number" label="@L["items.Categories.SortOrder"]" value="@Model.SortOrder" step="1" />

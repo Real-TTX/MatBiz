@@ -105,7 +105,7 @@ public sealed class DetailsModel(
             [
                 new RecordTabDto(OverviewTab, Text.T("contacts.Tab.Overview"), "users", href),
                 new RecordTabDto(PersonsTab, personsTitle, "user", href + "&tab=persons"),
-                new RecordTabDto(AddressesTab, Text.T("contacts.Tab.Addresses"), "home", href + "&tab=addresses"),
+                new RecordTabDto(AddressesTab, Text.T("contacts.Tab.Addresses"), "pin", href + "&tab=addresses"),
                 new RecordTabDto(HistoryTab, Text.T("contacts.Tab.History"), "clock", href + "&tab=history"),
             ],
             Active,
@@ -143,7 +143,7 @@ public sealed class DetailsModel(
     /// <summary>The entries of the history and of the audit log, newest first.</summary>
     private static List<TimelineEntry> Merge(IReadOnlyList<NoteDto> written, IReadOnlyList<AuditEntryDto> changes)
     {
-        var entries = written.Select(n => new TimelineEntry(n.OccurredAt, ContactView.NoteIcon(n.Kind), ContactView.NoteKind(n.Kind), n.Text, null, [], null, n.Id))
+        var entries = written.Select(n => new TimelineEntry(n.OccurredAt, ContactView.NoteIcon(n.Kind), ContactView.NoteKind(n.Kind), n.Text, null, null, null, n.Id))
             .ToList();
 
         // the audit entries of the notes themselves are the notes above
@@ -157,7 +157,7 @@ public sealed class DetailsModel(
                 title,
                 change.Summary,
                 AuditView.Who(change),
-                change.Changes,
+                new AuditChangeList(change.Action, change.Changes),
                 change.Action == "deleted" ? "mat-timeline__error" : change.Action == "created" ? "mat-timeline__ok" : null,
                 null));
         }
@@ -172,7 +172,7 @@ public sealed class DetailsModel(
 /// <param name="Title">What it is.</param>
 /// <param name="Text">The text of a history entry, the summary of a change.</param>
 /// <param name="Who">Who changed it; null for a history entry.</param>
-/// <param name="Changes">The changed fields of a change.</param>
+/// <param name="Changes">The changed fields of a change; null for a history entry.</param>
 /// <param name="Css">The mark of the line in the timeline.</param>
 /// <param name="NoteId">The history entry; null for a change.</param>
-public sealed record TimelineEntry(DateTime At, string Icon, string Title, string? Text, string? Who, IReadOnlyList<AuditChangeDto> Changes, string? Css, Guid? NoteId);
+public sealed record TimelineEntry(DateTime At, string Icon, string Title, string? Text, string? Who, AuditChangeList? Changes, string? Css, Guid? NoteId);

@@ -24,6 +24,10 @@ public static class PlaceChoices
     /// <summary>The time zones by their city; <paramref name="value"/> is the stored IANA name.</summary>
     public static IReadOnlyList<Choice> TimeZones(string? value) => List(Zone, ["Europe/Berlin", "Europe/Vienna", "Europe/Zurich"], value);
 
+    /// <summary>The name of a country in the language of the page; a code without a name as it is, null for none.</summary>
+    public static string? CountryName(string? code) =>
+        string.IsNullOrWhiteSpace(code) ? null : TextCatalog.Find(Country + code, BizLanguages.Current) ?? code;
+
     /// <summary>The city of a time zone: its text, else the last part of the IANA name (<c>Indian/Reunion</c> is "Reunion").</summary>
     public static string TimeZoneName(string timeZone)
     {

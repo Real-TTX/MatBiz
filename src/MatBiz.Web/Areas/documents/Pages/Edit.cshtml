@@ -16,7 +16,7 @@
     <input type="hidden" name="Shown" value="@Model.Shown" />
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="Title" label="@L["documents.Field.Title"]" required value="@Model.Title" maxlength="200" msg-required="@L["documents.Error.TitleRequired"]" autocomplete="off" full />
             <mat-field name="Kind" kind="select" label="@L["documents.Field.Kind"]" value="@Model.Kind" options="Model.Kinds" />
             <mat-field name="Tags" label="@L["documents.Field.Tags"]" value="@Model.Tags" hint="@L["documents.Field.Tags.Hint"]" autocomplete="off" />

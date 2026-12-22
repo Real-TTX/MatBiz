@@ -26,6 +26,9 @@ public sealed class NoteModel(ContactService contacts, ContactNoteService notes)
     /// <summary>The name of the contact (the heading).</summary>
     public string ContactName { get; private set; } = string.Empty;
 
+    /// <summary>The list the contact stands in (the first crumb).</summary>
+    public (string Title, string Href) List { get; private set; } = ContactView.List(false, false);
+
     public IReadOnlyList<Choice> Kinds { get; } = ContactView.NoteKinds();
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
@@ -35,7 +38,7 @@ public sealed class NoteModel(ContactService contacts, ContactNoteService notes)
             return NotFound();
         }
 
-        ContactName = contact.Name;
+        Show(contact);
         return Page();
     }
 
@@ -48,11 +51,17 @@ public sealed class NoteModel(ContactService contacts, ContactNoteService notes)
         catch (BizException ex)
         {
             AddError(ex.Field, Kernel.Texts.Text.T(ex.TextKey, [.. ex.Args]));
-            ContactName = (await contacts.GetAsync(Contact, ct))?.Name ?? string.Empty;
+            Show(await contacts.GetAsync(Contact, ct));
             return Page();
         }
 
         Flash(Kernel.Texts.Text.T("contacts.Note.Saved"));
         return Redirect($"/contacts/Details?id={Contact}&tab=history");
+    }
+
+    private void Show(ContactDto? contact)
+    {
+        ContactName = contact?.Name ?? string.Empty;
+        List = ContactView.List(contact is { IsCustomer: true }, contact is { IsSupplier: true });
     }
 }
