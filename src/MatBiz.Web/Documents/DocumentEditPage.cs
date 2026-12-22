@@ -104,6 +104,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
             Input = DocumentFormBinder.FromInput(input, await Terms.ListAsync(ct), Language);
             Input.CopyOf = stored is null ? copyOf?.ToString("D") : null;
+
+            // a new document gets its key now: posted twice, the second post opens the first draft; the lines of a copy keep their ids by it
+            Input.Id ??= Guid.CreateVersion7().ToString("D");
             await ShowAsync(type, input, stored, showProblems: stored is not null, ct);
             View.ShowPreview = preview == true && stored is not null && OptionalService<Kernel.Documents.Output.IDocumentOutput>() is not null;
             View.FocusLine = focus;
@@ -123,6 +126,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
     /// <summary>"Position hinzufügen" (<paramref name="kind"/> <c>item</c>) and "Text hinzufügen" (<c>text</c>): saves the head, then opens the page of a new line.</summary>
     public Task<IActionResult> OnPostAddLineAsync(string? kind, CancellationToken ct) => SaveAsync(then: kind == "text" ? "text" : "item", ct);
+
+    /// <summary>The title of a line: saves the head first (nothing typed there is lost), then opens the page of the line.</summary>
+    public Task<IActionResult> OnPostOpenLineAsync(Guid line, CancellationToken ct) => SaveAsync(then: "line:" + line, ct);
 
     /// <summary>Moves the line <paramref name="line"/> to the place <paramref name="to"/> (from 0); the head is saved before. The focus stays on the line.</summary>
     public Task<IActionResult> OnPostMoveLineAsync(Guid line, int to, CancellationToken ct) => RunAsync(async (type, binding) =>
@@ -166,10 +172,18 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             return await RedrawAsync(type, binding, ct, keepForm: true);
         }
 
-        var (saved, _) = await StoreAsync(type, binding, ct);
+        var (saved, follow) = await StoreAsync(type, binding, ct);
         if (saved is null)
         {
             return Page();
+        }
+
+        // what was saved is what the page showed, or nothing is issued: other prices, a due date that went, prices without a price of the item
+        var shown = decimal.TryParse(Input.ShownGross, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var gross) ? gross : (decimal?)null;
+        if ((shown is { } before && before != saved.Totals.Gross) || binding.DueDropped || follow.Missing > 0)
+        {
+            Notice = string.Join(" ", new[] { PricesText(follow.Changed), MissingText(follow.Missing), binding.DueDropped ? T("doc.Editor.DueDropped") : null, T("doc.Editor.NotIssued") }.OfType<string>());
+            return await RedrawSavedAsync(type, saved, [], ct);
         }
 
         try
@@ -221,21 +235,31 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             return await RedrawAsync(type, binding, ct, keepForm: binding.Errors.Count > 0);
         }
 
-        // only what was chosen changes: a select that is not there (null) or says "kept" leaves the document as it is
+        // only what was chosen changes: a select acts when its value differs from the one it was drawn with (or "again": the contact anew)
         var input = binding.Input;
         var chosenPerson = Input.PersonId;
-        if (again || (chosenPerson is { Length: > 0 } && chosenPerson != KeptChoice))
+        var personChanged = chosenPerson is { Length: > 0 } && chosenPerson != KeptChoice && chosenPerson != Input.PersonChoiceShown;
+        if (again || personChanged)
         {
             var applied = await Editor.ApplyContactAsync(TypeId, input, contact, Guid.TryParse(chosenPerson, out var person) ? person : null, ct);
-            if (chosenPerson == KeptChoice && applied.Contact is { } party)
+            if (applied.Contact is { } party)
             {
-                // the person of the document stays: only the e-mail for invoices comes anew
-                applied = applied with
+                if (chosenPerson == KeptChoice)
                 {
-                    Contact = party with { ContactPerson = input.Contact?.ContactPerson, Email = input.Contact?.Email },
-                    BillingAddress = input.BillingAddress,
-                    ShippingAddress = input.ShippingAddress,
-                };
+                    // the person of the document stays: only the e-mail for invoices comes anew
+                    applied = applied with
+                    {
+                        Contact = party with { ContactPerson = input.Contact?.ContactPerson, Email = input.Contact?.Email },
+                        BillingAddress = input.BillingAddress,
+                        ShippingAddress = input.ShippingAddress,
+                    };
+                }
+                else if (!again)
+                {
+                    // another person: a typed e-mail for invoices stays; one that was only the e-mail before follows the new person's
+                    var typed = input.Contact?.InvoiceEmail;
+                    applied = applied with { Contact = party with { InvoiceEmail = typed is null || typed == input.Contact?.Email ? party.Email : typed } };
+                }
             }
 
             input = applied;
@@ -254,7 +278,8 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         }
 
         var mode = Enum.TryParse<PriceMode>(to, true, out var parsed) ? parsed : PriceMode.Net;
-        var result = await Editor.SwitchPriceModeAsync(TypeId, binding.Input, mode, ct);
+        var follow = await FollowAsync(binding.Input, ct);
+        var result = await Editor.SwitchPriceModeAsync(TypeId, follow.Input, mode, ct);
         if (result.Kept.Count > 0 && binding.Input.PriceMode != mode)
         {
             Notice = result.Kept.Count == 1 ? T("doc.Editor.PriceModeKept.One") : T("doc.Editor.PriceModeKept", result.Kept.Count);
@@ -275,7 +300,8 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             return await RedrawAsync(type, binding, ct, keepForm: binding.Errors.Count > 0);
         }
 
-        var (input, changed) = await FollowAsync(binding.Input, ct);
+        var follow = await FollowAsync(binding.Input, ct);
+        var input = follow.Input;
         var document = await Documents.CalculateAsync(TypeId, input, ct);
         var errors = new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary();
         foreach (var (field, text) in binding.Errors)
@@ -303,7 +329,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 amount = i < totals.Lines.Count ? totals.Lines[i] : string.Empty,
                 unitPrice = l.Kind == DocumentLineKind.Text ? string.Empty : DocumentFormat.Money(l.UnitPrice, document.Currency, Language),
             }),
-            notice = PricesText(changed),
+            notice = string.Join(" ", new[] { PricesText(follow.Changed), MissingText(follow.Missing), DueText(binding) }.OfType<string>()) is { Length: > 0 } said ? said : null,
             side = new
             {
                 due = document.DueDate is { } due ? DocumentFormat.Date(due, Language) : null,
@@ -348,18 +374,19 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             return await RedrawAsync(type, binding, ct, keepForm: true);
         }
 
-        var (saved, changed) = await StoreAsync(type, binding, ct);
+        var (saved, follow) = await StoreAsync(type, binding, ct);
         if (saved is null)
         {
             return Page();
         }
 
         var message = T(Id is null ? "doc.Editor.Created" : "doc.Editor.Saved", type.Name);
-        Flash(PricesText(changed) is { } prices ? message + " " + prices : message);
+        Flash(string.Join(" ", new[] { message, PricesText(follow.Changed), MissingText(follow.Missing), DueText(binding) }.OfType<string>()));
         return Redirect(then switch
         {
             "preview" => Request.Path + "?id=" + saved.Id + "&preview=true",
             "item" or "text" => ListHref(type) + "/Line?id=" + saved.Id + "&new=" + then,
+            { } line when line.StartsWith("line:", StringComparison.Ordinal) => ListHref(type) + "/Line?id=" + saved.Id + "&line=" + line[5..],
             _ => Request.Path + "?id=" + saved.Id,
         });
     }, ct);
@@ -369,21 +396,21 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
     /// contact, date and price mode) against the revision of the form; null when the page shows a conflict or a refusal instead. The number of prices
     /// that followed.
     /// </summary>
-    private async Task<(DocumentDto? Saved, int Changed)> StoreAsync(DocumentTypeDto type, DocumentBinding binding, CancellationToken ct)
+    private async Task<(DocumentDto? Saved, Followed Follow)> StoreAsync(DocumentTypeDto type, DocumentBinding binding, CancellationToken ct)
     {
-        var input = binding.Input;
-        if (Id is null && Guid.TryParse(Input.CopyOf, out var copyOf))
-        {
-            input = input with { Lines = (await Editor.CopyAsync(copyOf, ct)).Lines };
-        }
-
-        var (followed, changed) = await FollowAsync(input, ct);
+        var follow = await FollowAsync(binding.Input, ct);
         try
         {
+            if (Id is null && follow.Input.Id is { } key && await Documents.GetAsync(key, ct) is { } first && first.TypeId == TypeId)
+            {
+                // the same new document posted twice (a double click without the script): the first draft opens
+                return (first, follow with { Changed = 0, Missing = 0 });
+            }
+
             var saved = Id is { } id
-                ? await Documents.UpdateAsync(id, followed with { Id = id }, Input.Revision, ct)
-                : await Documents.CreateAsync(TypeId, followed, ct);
-            return (saved, changed);
+                ? await Documents.UpdateAsync(id, follow.Input with { Id = id }, Input.Revision, ct)
+                : await Documents.CreateAsync(TypeId, follow.Input, ct);
+            return (saved, follow);
         }
         catch (BizConflictException)
         {
@@ -397,31 +424,78 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             }
             else
             {
-                await RedrawAsync(type, binding, ct, keepForm: true, clear: false);
+                await RedrawAsync(type, binding, ct, keepForm: true, clear: false, follow: false);
             }
 
-            return (null, 0);
+            return (null, follow);
         }
         catch (BizException ex) when (Refusal(ex) is null)
         {
             ModelState.Clear();
             AddError(ex.Field is null ? null : DocumentFormBinder.FieldName(ex.Field), T(ex.TextKey, [.. ex.Args]));
-            await RedrawAsync(type, binding, ct, keepForm: true, clear: false);
-            return (null, 0);
+            await RedrawAsync(type, binding, ct, keepForm: true, clear: false, follow: false);
+            return (null, follow);
         }
     }
 
-    /// <summary>The prices of the stored lines after a change of contact, date or price mode of the head (<c>FollowPricesAsync</c>).</summary>
-    private async Task<(DocumentInput Input, int Changed)> FollowAsync(DocumentInput input, CancellationToken ct)
+    /// <summary>The input with the prices that fit the head, how many changed and how many have no price of the item any more.</summary>
+    private sealed record Followed(DocumentInput Input, int Changed, int Missing);
+
+    /// <summary>
+    /// The prices of the lines after a change of contact, date or price mode of the head (<c>FollowPricesAsync</c>): against the stored draft, or for a
+    /// copy that is not stored yet against the copy on the day of its original.
+    /// </summary>
+    private async Task<Followed> FollowAsync(DocumentInput input, CancellationToken ct)
     {
-        if (await StoredInputAsync(ct) is not { } stored)
+        if (await BasisAsync(ct) is not { } basis)
         {
-            return (input, 0);
+            return new Followed(input, 0, 0);
         }
 
-        var followed = await Editor.FollowPricesAsync(TypeId, stored, input, ct);
-        return (followed.Input, followed.Changed.Count);
+        var followed = await Editor.FollowPricesAsync(TypeId, basis.Before, input, ct);
+        return new Followed(followed.Input, followed.Changed.Count, followed.Missing.Count);
     }
+
+    /// <summary>What a post starts from: the stored draft, or a copy that is not stored yet (its lines with ids that stay over the posts).</summary>
+    private sealed record Basis(DocumentInput Input, DocumentInput Before);
+
+    private async Task<Basis?> BasisAsync(CancellationToken ct)
+    {
+        if (Id is { } id)
+        {
+            return await Documents.GetAsync(id, ct) is { } stored && stored.TypeId == TypeId ? new Basis(DocumentInputs.From(stored), DocumentInputs.From(stored)) : null;
+        }
+
+        if (!Guid.TryParse(Input.CopyOf, out var copyOf) || await Documents.GetAsync(copyOf, ct) is not { } original || original.TypeId != TypeId)
+        {
+            return null;
+        }
+
+        var key = Guid.TryParse(Input.Id, out var given) ? given : Guid.Empty;
+        var copy = await Editor.CopyAsync(copyOf, ct);
+        var ids = original.Lines.Select(l => CopyLineId(key, l.Id)).ToList();
+        var lines = copy.Lines.Select((l, i) => l with { Id = i < ids.Count ? ids[i] : CopyLineId(key, Guid.Empty) }).ToList();
+        var input = copy with { Id = key == Guid.Empty ? null : key, Lines = lines };
+        return new Basis(input, input with { DocumentDate = original.DocumentDate });
+    }
+
+    /// <summary>The id of a line of a copy: the same for the same page (its key) and line of the original, so the posts of one copy agree.</summary>
+    private static Guid CopyLineId(Guid key, Guid line)
+    {
+        var bytes = System.Security.Cryptography.MD5.HashData([.. key.ToByteArray(), .. line.ToByteArray()]);
+        return new Guid(bytes);
+    }
+
+    /// <summary>The note of lines whose item has no price under the new head; null for none.</summary>
+    private string? MissingText(int missing) => missing switch
+    {
+        0 => null,
+        1 => T("doc.Editor.PricesMissing.One"),
+        _ => T("doc.Editor.PricesMissing", missing),
+    };
+
+    /// <summary>The note of a due date that went with another term or date, or that stays although they changed; null for neither.</summary>
+    private string? DueText(DocumentBinding binding) => binding.DueDropped ? T("doc.Editor.DueDropped") : binding.DueKept ? T("doc.Editor.DueKept") : null;
 
     /// <summary>The note of prices that followed a change of the head; null when none did.</summary>
     private string? PricesText(int changed) => changed switch
@@ -469,13 +543,13 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
             ModelState.Clear();
             AddError(ex.Field is null ? null : DocumentFormBinder.FieldName(ex.Field), T(ex.TextKey, [.. ex.Args]));
-            return await RedrawAsync(type, await BindAsync(type, ct), ct, keepForm: true, clear: false);
+            return await RedrawAsync(type, await BindAsync(type, ct), ct, keepForm: true, clear: false, follow: false);
         }
     }
 
     /// <summary>The form of the head as a document, on the stored draft (its lines, and what the form does not carry).</summary>
     private async Task<DocumentBinding> BindAsync(DocumentTypeDto type, CancellationToken ct) =>
-        DocumentFormBinder.ToInput(Input, type, await Terms.ListAsync(ct), Language, await StoredInputAsync(ct));
+        DocumentFormBinder.ToInput(Input, type, await Terms.ListAsync(ct), Language, (await BasisAsync(ct))?.Input);
 
     /// <summary>
     /// The contact the picker names, when it is not the one of the snapshot (or none): taken with its snapshot, terms and tax case before anything
@@ -492,7 +566,20 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var picked = Input.ContactId?.Trim();
         if (string.IsNullOrEmpty(picked))
         {
-            input = input with { ContactId = null, Contact = null, BillingAddress = null, ShippingAddress = null };
+            // as if no contact had been chosen: the company's default term, no due date and no Leitweg-ID of the contact before
+            var standard = (await Terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
+            input = input with
+            {
+                ContactId = null,
+                Contact = null,
+                BillingAddress = null,
+                ShippingAddress = null,
+                PaymentTermDays = standard?.NetDays ?? 0,
+                CashDiscountPercent = standard?.CashDiscountPercent ?? 0m,
+                CashDiscountDays = standard?.CashDiscountDays ?? 0,
+                DueDate = null,
+                BuyerReference = null,
+            };
         }
         else
         {
@@ -534,8 +621,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var input = binding.Input;
         if (follow)
         {
-            (input, var changed) = await FollowAsync(input, ct);
-            Notice ??= PricesText(changed);
+            var follow2 = await FollowAsync(input, ct);
+            input = follow2.Input;
+            Notice ??= string.Join(" ", new[] { PricesText(follow2.Changed), MissingText(follow2.Missing), DueText(binding) }.OfType<string>()) is { Length: > 0 } said ? said : null;
         }
 
         if (!keepForm)
@@ -602,10 +690,6 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             _ => null,
         };
     }
-
-    /// <summary>The stored draft as an input (what the form does not carry stays as it is there); null for a new document.</summary>
-    private async Task<DocumentInput?> StoredInputAsync(CancellationToken ct) =>
-        Id is { } id && await Documents.GetAsync(id, ct) is { TypeId: var typeId } stored && typeId == TypeId ? DocumentInputs.From(stored) : null;
 
     /// <summary>
     /// What the core gives for <paramref name="input"/>; a value it refuses stands at its field (<paramref name="refused"/>), and the page computes what
@@ -677,6 +761,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var (persons, addresses) = await ChoicesAsync(input, ct);
         var margin = await MarginSafelyAsync(input, ct);
         var types = await Documents.TypesAsync(ct);
+        Input.ShownGross = calculated.Totals.Gross.ToString(System.Globalization.CultureInfo.InvariantCulture);
         View = new DocumentEditorView
         {
             Type = type,
@@ -741,12 +826,16 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             Country = a.Country,
         };
 
-        if (Input.BillingChoice is { Length: > 0 } billingChoice && billingChoice != KeptChoice && Find(billingChoice) is { } billing)
+        if (Input.BillingChoice is { Length: > 0 } billingChoice && billingChoice != KeptChoice && billingChoice != Input.BillingChoiceShown && Find(billingChoice) is { } billing)
         {
             input = input with { BillingAddress = Map(billing), Contact = input.Contact is null ? null : input.Contact with { Country = billing.Country ?? input.Contact.Country } };
         }
 
-        if (Input.ShippingChoice == SameChoice)
+        if (Input.ShippingChoice == Input.ShippingChoiceShown)
+        {
+            // unchanged: the shipping address of the document stays
+        }
+        else if (Input.ShippingChoice == SameChoice)
         {
             input = input with { ShippingAddress = null };
         }
@@ -780,6 +869,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var person = input.Contact?.ContactPerson;
         Input.PersonId = person is not null && persons.FirstOrDefault(p => Eq(p.Name, person)) is { } pm ? pm.AppId.ToString("D") : KeptChoice;
 
+        (Input.PersonChoiceShown, Input.BillingChoiceShown, Input.ShippingChoiceShown) = (Input.PersonId, Input.BillingChoice, Input.ShippingChoice);
         var kept = new Choice(KeptChoice, T("doc.Head.Kept"));
         List<Choice> personChoices = persons.Count == 0
             ? []

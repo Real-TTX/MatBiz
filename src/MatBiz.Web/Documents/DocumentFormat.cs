@@ -10,6 +10,9 @@ namespace MatBiz.Web.Documents;
 /// </summary>
 public static class DocumentFormat
 {
+    /// <summary>The places a form field writes: all a value has (saving without a change never rounds).</summary>
+    private const string AllPlaces = "##########################";
+
     /// <summary>The culture of <paramref name="language"/> (English with the euro: <c>en-IE</c>).</summary>
     public static CultureInfo Culture(string? language) =>
         CultureInfo.GetCultureInfo(language is not null && language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en-IE" : "de-DE");
@@ -34,15 +37,15 @@ public static class DocumentFormat
 
     /// <summary>An amount as a form field takes it (<c>1234,56</c>, without grouping); empty for zero when <paramref name="blankZero"/>.</summary>
     public static string Amount(decimal? amount, string? language, bool blankZero = false) =>
-        amount is not { } value || (blankZero && value == 0m) ? string.Empty : value.ToString("0.00", Culture(language));
+        amount is not { } value || (blankZero && value == 0m) ? string.Empty : value.ToString("0.00" + AllPlaces, Culture(language));
 
     /// <summary>A price as a form field takes it: two places, up to four when it has them (<c>0,325</c>), without grouping.</summary>
     public static string Price(decimal? price, string? language) =>
-        price is { } value ? value.ToString("0.00##", Culture(language)) : string.Empty;
+        price is { } value ? value.ToString("0.00" + AllPlaces, Culture(language)) : string.Empty;
 
     /// <summary>A quantity as a form field takes it, without needless places and without grouping (<c>1200</c>, <c>2,5</c>).</summary>
     public static string Quantity(decimal? quantity, string? language) =>
-        quantity is { } value ? value.ToString("0.###", Culture(language)) : string.Empty;
+        quantity is { } value ? value.ToString("0." + AllPlaces, Culture(language)) : string.Empty;
 
     /// <summary>A quantity to read, with grouping (<c>1.200</c>, <c>2,5</c>).</summary>
     public static string QuantityText(decimal? quantity, string? language) =>
@@ -50,7 +53,7 @@ public static class DocumentFormat
 
     /// <summary>A number of a field of the type or of an extension as the form takes it (up to four places, without grouping).</summary>
     public static string Number(decimal? number, string? language) =>
-        number is { } value ? value.ToString("0.####", Culture(language)) : string.Empty;
+        number is { } value ? value.ToString("0." + AllPlaces, Culture(language)) : string.Empty;
 
     /// <summary>A whole number as the form takes it (days).</summary>
     public static string Whole(int number) => number.ToString(CultureInfo.InvariantCulture);
@@ -89,7 +92,9 @@ public static class DocumentFormat
         }
 
         var groups = parts[0].Split(group);
-        if (groups.Any(g => g.Length == 0 || !g.All(char.IsAsciiDigit)) || (groups.Length > 1 && (groups[0].Length > 3 || groups.Skip(1).Any(g => g.Length != 3))))
+        // a group of thousands never starts with 0: "0.125" in German is 0.125 for Amount.TryParse, not 125
+        if (groups.Any(g => g.Length == 0 || !g.All(char.IsAsciiDigit))
+            || (groups.Length > 1 && (groups[0][0] == '0' || groups[0].Length > 3 || groups.Skip(1).Any(g => g.Length != 3))))
         {
             return false;
         }
@@ -106,7 +111,7 @@ public static class DocumentFormat
 
     /// <summary>A percent without needless places (<c>19</c>, <c>2,5</c>); empty for zero when <paramref name="blankZero"/>.</summary>
     public static string Percent(decimal? percent, string? language, bool blankZero = false) =>
-        percent is not { } value || (blankZero && value == 0m) ? string.Empty : value.ToString("0.##", Culture(language));
+        percent is not { } value || (blankZero && value == 0m) ? string.Empty : value.ToString("0." + AllPlaces, Culture(language));
 
     /// <summary>A percent with its sign that never breaks apart (<c>19 %</c>).</summary>
     public static string PercentSign(decimal percent, string? language) => Percent(percent, language) + Nbsp + "%";

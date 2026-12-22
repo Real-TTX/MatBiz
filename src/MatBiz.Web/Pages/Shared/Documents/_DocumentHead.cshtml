@@ -38,6 +38,7 @@
         {
             <mat-field name="Input.ContactId" kind="picker" label="@role" value="@form.ContactId" options="chosen" clearable full
                        picker="@("source-url=" + href + "?handler=Contacts")" placeholder="@L["doc.Head.Contact.Placeholder"]" />
+            <noscript><p class="mat-hint mat-field--full">@L["doc.Editor.NoScript"]</p></noscript>
             <div class="mat-field--full mat-stack mat-stack--sm" data-doc-contact>
                 <div class="mat-btn-row mat-btn-row--plain" data-doc-noscript>
                     <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formaction="@(href)?handler=Contact&amp;again=true" data-doc-apply-contact>@UiHtml.Icon("check")<span>@L["doc.Head.Contact.Apply"]</span></button>
@@ -98,6 +99,8 @@
             <mat-field name="Input.Contact.IsBusiness" kind="switch" label="@L["doc.Head.IsBusiness"]" value="@form.Contact.IsBusiness" full />
             @* what the free fields do not show still travels, so saving erases nothing *@
             <input type="hidden" name="Input.ContactId" value="@form.ContactId" />
+            <input type="hidden" name="Input.NameShown" value="@form.NameShown" />
+            <input type="hidden" name="Input.ContactPersonShown" value="@form.ContactPersonShown" />
             @foreach (var (name, value) in Hidden(form, new HashSet<string>(Visible.Concat(shown))))
             {
                 <input type="hidden" name="@name" value="@value" />

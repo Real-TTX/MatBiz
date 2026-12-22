@@ -92,6 +92,25 @@ public sealed class DocumentForm
     /// <summary>The Leitweg-ID (BT-10): only read for an XRechnung (the field is hidden otherwise and posts nothing).</summary>
     public string? BuyerReference { get; set; }
 
+    /// <summary>The name of the partner the form was drawn with (<c>=</c> in front; free fields only): an address with this name follows a new one.</summary>
+    public string? NameShown { get; set; }
+
+    /// <summary>The contact person the form was drawn with (<c>=</c> in front; free fields only).</summary>
+    public string? ContactPersonShown { get; set; }
+
+    /// <summary>The due date the form was drawn with (<c>=</c> in front): only that one goes with another term or date.</summary>
+    public string? DueShown { get; set; }
+
+    /// <summary>The choices of person and addresses the form was drawn with: only a select whose value differs changes something.</summary>
+    public string? PersonChoiceShown { get; set; }
+
+    public string? BillingChoiceShown { get; set; }
+
+    public string? ShippingChoiceShown { get; set; }
+
+    /// <summary>The gross total the page showed last (invariant; the script keeps it up to date): an action issues only what was shown.</summary>
+    public string? ShownGross { get; set; }
+
     /// <summary>A new document as a copy of this one: its lines come with it when it is saved first.</summary>
     public string? CopyOf { get; set; }
 }
@@ -152,6 +171,9 @@ public sealed class DocumentAddressForm
 /// <summary>A line of the document as the page of the line holds it (<c>Line.&lt;Field&gt;</c>).</summary>
 public sealed class DocumentLineForm
 {
+
+    /// <summary>The fields the page drew, by name (<c>ItemId,Name,…,Ext[vtest.serial.serial]</c>): only these overlay the stored line.</summary>
+    public string? Drawn { get; set; }
 
     /// <summary><c>Item</c> or <c>Text</c>.</summary>
     public string? Kind { get; set; }

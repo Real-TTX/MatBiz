@@ -3,7 +3,7 @@
 @using MatBiz.Web.Documents
 @*
     The lines of a document to read (V-05, the owner's decision of 22.12.2026, LIST-01: a line is edited on its own page): Pos, text with the item
-    number (the link opens the page of the line), quantity, unit, unit price, discount, rate, amount; a card each on the phone (td[data-label]).
+    number (a button that saves the head and opens the page of the line), quantity, unit, unit price, discount, rate, amount; a card each on the phone (td[data-label]).
     The problems of a line stand under its text. A line moves with its buttons; below the table "Position hinzufügen" and "Text hinzufügen". Every
     button here posts the head first (handlers MoveLine and AddLine of the page), so nothing typed in the head is lost.
 *@
@@ -62,7 +62,9 @@
                                 <div class="mat-text-start">
                                     @if (stored)
                                     {
-                                        <a class="mat-link" href="@Model.LineHref(line.Id)" autofocus="@focus" data-doc-line-link>@(string.IsNullOrWhiteSpace(line.Name) ? L["doc.Line.NoText"].Value : line.Name)</a>
+                                        @* the title saves the head first (OpenLine), so nothing typed there is lost *@
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm mat-text-start" formaction="@(href)?handler=OpenLine&amp;line=@line.Id" autofocus="@focus"
+                                                data-doc-line-link>@(string.IsNullOrWhiteSpace(line.Name) ? L["doc.Line.NoText"].Value : line.Name)</button>
                                     }
                                     else
                                     {

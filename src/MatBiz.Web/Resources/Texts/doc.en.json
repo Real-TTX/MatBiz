@@ -291,5 +291,13 @@
   "doc.Head.InvoiceEmail": "E-mail for invoices",
   "doc.Head.EInvoice": "E-invoice",
   "doc.Head.EInvoice.None": "none",
-  "doc.Head.BuyerReference": "Leitweg-ID"
+  "doc.Head.BuyerReference": "Leitweg-ID",
+  "doc.Error.QuantityRequired": "Enter a quantity.",
+  "doc.Editor.DueDropped": "\"Due on\" now follows the payment term.",
+  "doc.Editor.DueKept": "\"Due on\" stays as you entered it.",
+  "doc.Editor.PricesMissing": "{0} lines have no price for this contact. Check them.",
+  "doc.Editor.PricesMissing.One": "1 line has no price for this contact. Check it.",
+  "doc.Editor.NotIssued": "Check the changed values, then issue.",
+  "doc.Editor.NoScript": "Customer and item are chosen with JavaScript on.",
+  "doc.Line.Agreed": "from the predecessor"
 }

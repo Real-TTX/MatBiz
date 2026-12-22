@@ -17,6 +17,24 @@
     string? Error(string name) => ViewData.ModelState["Line." + name]?.Errors.FirstOrDefault()?.ErrorMessage;
     var chosen = form.ItemId is { Length: > 0 } item ? new List<Choice> { new(item, Model.ItemLabel ?? form.ItemNumber ?? item) } : new List<Choice>();
     var priceError = Error("UnitPrice");
+
+    // the fields this page draws: only they overlay the stored line (an item while items is off, data of an extension that is off stay)
+    var drawn = new List<string>();
+    if (Model.IsText)
+    {
+        drawn.Add("Name");
+    }
+    else
+    {
+        if (Model.ItemsAvailable)
+        {
+            drawn.Add("ItemId");
+        }
+
+        drawn.AddRange(["Name", "Description", "Quantity", "Unit", "UnitPrice", "DiscountPercent", "RateClass", "TaxCase"]);
+        drawn.AddRange(Model.Type.LineFields.Select(f => "Fields[" + f.Key + "]"));
+        drawn.AddRange(Model.Extensions.Select(e => "Ext[" + e.Key + "]"));
+    }
 }
 <form class="mat-form" method="post" novalidate id="line-form" asp-antiforgery="true" action="@(href)@(query)&amp;handler=Save"
       data-doc-line-editor data-calc-url="@(href)@(query)&amp;handler=Calculate" data-item-url="@(href)@(query)&amp;handler=Item" data-typed-text="@L["doc.Price.Typed"]">
@@ -34,6 +52,7 @@
     }
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <input type="hidden" name="Line.Kind" value="@form.Kind" />
+    <input type="hidden" name="Line.Drawn" value="@string.Join(",", drawn)" />
     <input type="hidden" name="Line.SourceLineId" value="@form.SourceLineId" />
     <div class="mat-card">
         <div class="mat-card__head mat-d-flex mat-items-center mat-gap-3">
@@ -58,6 +77,7 @@
                 {
                     <mat-field name="Line.ItemId" kind="picker" label="@L["doc.Line.Item"]" value="@form.ItemId" options="chosen" clearable full autofocus="@Model.Focus"
                                picker="@("source-url=" + href + "?handler=Items")" placeholder="@L["doc.Line.Item.Placeholder"]" />
+                    <noscript><p class="mat-hint mat-field--full">@L["doc.Editor.NoScript"]</p></noscript>
                     <div class="mat-field--full mat-btn-row mat-btn-row--plain" data-doc-noscript>
                         <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formaction="@(href)@(query)&amp;handler=Item" formnovalidate>@UiHtml.Icon("check")<span>@L["doc.Line.Item.Apply"]</span></button>
                     </div>

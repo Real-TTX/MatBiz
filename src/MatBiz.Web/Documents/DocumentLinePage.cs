@@ -283,8 +283,14 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     {
         var stored = LineId is { } lineId ? DocumentInputs.From(document).Lines.FirstOrDefault(l => l.Id == lineId) : null;
         var binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
-        if (takeItem && binding.ItemChanged && await TakeItemAsync(document, Line, ct) is { } taken)
+        if (takeItem && binding.ItemChanged)
         {
+            if (await TakeItemAsync(document, Line, ct) is not { } taken)
+            {
+                // a number or an id nobody knows: the line is not saved with the text and price of the item before
+                return binding with { Errors = [.. binding.Errors, new(DocumentFormBinder.LinePrefix + "." + nameof(DocumentLineForm.ItemId), T("doc.Error.ItemNotFound"))] };
+            }
+
             Line = taken;
             binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
         }
@@ -473,7 +479,8 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     private string? PriceHint(DocumentLineForm line)
     {
         var automatic = !string.IsNullOrEmpty(line.AutoPrice) && line.AutoPrice == line.UnitPrice;
-        return line.PriceMissing ? null
+        return !string.IsNullOrEmpty(line.SourceLineId) && !line.PriceMissing ? T("doc.Line.Agreed")
+            : line.PriceMissing ? null
             : automatic ? (string.IsNullOrEmpty(line.PriceSource) ? null : line.PriceSource)
             : !string.IsNullOrEmpty(line.ItemId) && !string.IsNullOrEmpty(line.UnitPrice) ? T("doc.Price.Typed") : null;
     }

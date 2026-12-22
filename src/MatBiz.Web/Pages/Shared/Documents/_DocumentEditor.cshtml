@@ -20,13 +20,19 @@
     <div class="mat-col-12">
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
     </div>
-    <input type="hidden" name="Id" value="@form.Id" />
+    <input type="hidden" name="Id" value="@Model.Stored?.Id" />
     <input type="hidden" name="Input.Id" value="@form.Id" />
     <input type="hidden" name="Input.Revision" value="@form.Revision" />
     <input type="hidden" name="Input.PriceMode" value="@form.PriceMode" />
     <input type="hidden" name="Input.Currency" value="@form.Currency" />
     <input type="hidden" name="Input.Language" value="@form.Language" />
     <input type="hidden" name="Input.CopyOf" value="@form.CopyOf" />
+    @* what the form was drawn with: only what changed acts; the action issues only what the page showed *@
+    <input type="hidden" name="Input.ShownGross" value="@form.ShownGross" data-doc-shown-gross />
+    <input type="hidden" name="Input.DueShown" value="@form.DueShown" />
+    <input type="hidden" name="Input.PersonChoiceShown" value="@form.PersonChoiceShown" />
+    <input type="hidden" name="Input.BillingChoiceShown" value="@form.BillingChoiceShown" />
+    <input type="hidden" name="Input.ShippingChoiceShown" value="@form.ShippingChoiceShown" />
     <div class="mat-col-12 mat-col-lg-8 mat-stack">
         <partial name="/Pages/Shared/Documents/_DocumentHead.cshtml" model="Model" />
     </div>

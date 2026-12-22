@@ -291,5 +291,13 @@
   "doc.Head.InvoiceEmail": "E-Mail für Rechnungen",
   "doc.Head.EInvoice": "E-Rechnung",
   "doc.Head.EInvoice.None": "keine",
-  "doc.Head.BuyerReference": "Leitweg-ID"
+  "doc.Head.BuyerReference": "Leitweg-ID",
+  "doc.Error.QuantityRequired": "Gib eine Menge ein.",
+  "doc.Editor.DueDropped": "„Fällig am“ folgt jetzt dem Zahlungsziel.",
+  "doc.Editor.DueKept": "„Fällig am“ bleibt, wie du es eingetragen hast.",
+  "doc.Editor.PricesMissing": "{0} Positionen haben für diesen Kontakt keinen Preis. Prüf sie.",
+  "doc.Editor.PricesMissing.One": "1 Position hat für diesen Kontakt keinen Preis. Prüf sie.",
+  "doc.Editor.NotIssued": "Prüf die geänderten Werte und schreib dann fest.",
+  "doc.Editor.NoScript": "Kunde und Artikel wählst du mit eingeschaltetem JavaScript.",
+  "doc.Line.Agreed": "aus dem Vorgänger"
 }

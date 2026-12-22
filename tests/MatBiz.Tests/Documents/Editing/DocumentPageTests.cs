@@ -59,7 +59,7 @@ public sealed class DocumentPageTests(EditorFactory app)
         Assert.Contains("77,35", page, StringComparison.Ordinal); // 25.00 + 40.00 net, 19 %
         var stored = await app.DocsAsync(admin, d => d.GetAsync(id));
         Assert.Equal(["Montage", "Anfahrt"], stored!.Lines.Select(l => l.Name));
-        Assert.Contains(EditorForms.LinePage + "?id=" + id + "&line=" + stored.Lines[0].Id, page, StringComparison.Ordinal);
+        Assert.Contains("handler=OpenLine&line=" + stored.Lines[0].Id, page, StringComparison.Ordinal);
 
         // a line moves with its button (the head is saved before)
         var raw = await RawAsync(client, Edit + "?id=" + id);

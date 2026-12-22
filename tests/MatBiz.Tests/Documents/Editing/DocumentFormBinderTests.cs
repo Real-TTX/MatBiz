@@ -324,4 +324,66 @@ public sealed class DocumentFormBinderTests
         Assert.Contains("Line.UnitPrice", LineErrors(new DocumentLineForm { ItemId = item, ItemOf = item, Name = "C", Quantity = "1", UnitPrice = string.Empty }));
         Assert.Empty(LineErrors(new DocumentLineForm { ItemId = item, ItemOf = item, Name = "C", Quantity = "1", UnitPrice = "0" }));
     }
+    [Fact]
+    public void A_number_under_one_is_never_grouped()
+    {
+        // V-05-pages-16: "0.125" in German was read as 125
+        decimal Read(string text, string language) => DocumentFormBinder.ToLine(new DocumentLineForm { Name = "A", Quantity = text }, Type, language).Line.Quantity;
+        Assert.Equal(0.125m, Read("0.125", "de"));
+        Assert.Equal(-0.125m, Read("-0.125", "de"));
+        Assert.Equal(0.125m, Read("0,125", "en"));
+        Assert.Equal(12345m, Read("12.345", "de"));
+        Assert.Equal(0.085m, DocumentFormBinder.ToLine(new DocumentLineForm { Name = "A", UnitPrice = "0.085" }, Type, "de").Line.UnitPrice);
+    }
+
+    [Fact]
+    public void Emptied_numbers_are_no_defaults()
+    {
+        // V-05-pages-10 (rest): an emptied quantity became 1, emptied days of "Andere" 0
+        var line = DocumentFormBinder.ToLine(new DocumentLineForm { Name = "A", Quantity = string.Empty, UnitPrice = "5", Drawn = "Name,Quantity,UnitPrice" }, Type, "de");
+        Assert.Contains(line.Errors, e => e.Key == "Line.Quantity");
+        var head = DocumentFormBinder.ToInput(new DocumentForm { PaymentTerm = DocumentFormBinder.CustomTerm, PaymentTermDays = string.Empty }, Type, [Net14], "de");
+        Assert.Contains(head.Errors, e => e.Key == "Input.PaymentTermDays");
+    }
+
+    [Fact]
+    public void A_due_date_typed_with_another_term_stays()
+    {
+        // V-05-pages-14: the date typed after the new term was dropped
+        var stored = new DocumentInput { PaymentTermDays = 14 };
+        var form = DocumentFormBinder.FromInput(stored, [Net14, Cash], "de");
+        (form.PaymentTerm, form.DueDate) = (Cash.Id.ToString("D"), "2027-01-31");
+        var binding = DocumentFormBinder.ToInput(form, Type, [Net14, Cash], "de", stored);
+        Assert.Equal((new DateOnly(2027, 1, 31), true, false), (binding.Input.DueDate!.Value, binding.DueKept, binding.DueDropped));
+    }
+
+    [Fact]
+    public void Data_of_extensions_the_page_does_not_draw_stay()
+    {
+        // V-05-pages-21, V-05-kernel-2: the page dropped data of an extension that is off and keys it does not draw, and a text's description
+        var stored = new DocumentLineInput
+        {
+            Name = "A",
+            Quantity = 1m,
+            Extensions = new Dictionary<string, JsonElement>
+            {
+                ["vtest.serial"] = JsonSerializer.SerializeToElement(new { serial = "SN-1", lot = "L7" }),
+                ["other.data"] = JsonSerializer.SerializeToElement(new { x = 1 }),
+            },
+        };
+        var form = DocumentFormBinder.Line(stored, "de");
+        form.Ext = new() { ["vtest.serial.serial"] = "SN-2" };
+        form.Drawn = "Name,Quantity,UnitPrice,Ext[vtest.serial.serial]";
+        var data = DocumentFormBinder.ToLine(form, Type, "de", stored).Line.Extensions!;
+        Assert.Equal(("SN-2", "L7", 1), (data["vtest.serial"].GetProperty("serial").GetString(), data["vtest.serial"].GetProperty("lot").GetString(), data["other.data"].GetProperty("x").GetInt32()));
+
+        form.Ext = [];
+        form.Drawn = "Name,Quantity,UnitPrice";
+        Assert.Equal(2, DocumentFormBinder.ToLine(form, Type, "de", stored).Line.Extensions!.Count);
+
+        var text = new DocumentLineInput { Kind = DocumentLineKind.Text, Name = "Ein Text", Description = "Ein Absatz" };
+        var textForm = DocumentFormBinder.Line(text, "de");
+        textForm.Drawn = "Name";
+        Assert.Equal("Ein Absatz", DocumentFormBinder.ToLine(textForm, Type, "de", text).Line.Description);
+    }
 }

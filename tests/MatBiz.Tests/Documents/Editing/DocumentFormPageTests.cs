@@ -471,7 +471,7 @@ public sealed class DocumentFormPageTests(EditorFactory app)
         var location = response.Headers.Location!.ToString();
         Assert.Contains("focus=" + moved, location, StringComparison.Ordinal);
         var page = await PageAsync(client, location.Split('#')[0]);
-        Assert.Matches("href=\"[^\"]*line=" + moved + "\"[^>]*autofocus", page);
+        Assert.Matches("formaction=\"[^\"]*line=" + moved + "\"[^>]*autofocus", page);
     }
 
     [DatabaseFact]

@@ -16,6 +16,12 @@ public sealed record DocumentBinding(DocumentInput Input, IReadOnlyList<KeyValue
 {
     /// <summary>Whether the picker names another contact than the one of the snapshot (or none): the page takes it first.</summary>
     public bool ContactChanged { get; init; }
+
+    /// <summary>A due date of its own went with another term or document date (the page says so, and does not issue in the same post).</summary>
+    public bool DueDropped { get; init; }
+
+    /// <summary>A due date typed together with another term or document date stays (the page says so).</summary>
+    public bool DueKept { get; init; }
 }
 
 /// <summary>What <see cref="DocumentFormBinder.ToLine"/> read from the page of a line.</summary>
@@ -120,8 +126,20 @@ public static class DocumentFormBinder
             };
         }
 
-        // free fields (without the module contacts): the name is also the name of the address, the country of the address the partner's
-        if (input.BillingAddress is { Name: null } billing && input.Contact?.Name is { } partnerName)
+        // free fields (without the module contacts): the name and the person are those of the addresses too while an address has none or still the one
+        // the form was drawn with (NameShown, ContactPersonShown); a name of an address that differs stays
+        if (form.NameShown is { } nameShown)
+        {
+            var (oldName, oldPerson) = (Shown(nameShown), Shown(form.ContactPersonShown));
+            // the billing address also takes them when it has none; the shipping address only follows what it had of the partner
+            DocumentAddressDto? Follow(DocumentAddressDto? address, bool fill) => address is null ? null : address with
+            {
+                Name = (fill && address.Name is null) || (address.Name is not null && address.Name == oldName) ? input.Contact?.Name ?? address.Name : address.Name,
+                ContactPerson = (fill && address.ContactPerson is null) || (address.ContactPerson is not null && address.ContactPerson == oldPerson) ? input.Contact?.ContactPerson : address.ContactPerson,
+            };
+            input = input with { BillingAddress = Follow(input.BillingAddress, fill: true), ShippingAddress = Follow(input.ShippingAddress, fill: false) };
+        }
+        else if (input.BillingAddress is { Name: null } billing && input.Contact?.Name is { } partnerName)
         {
             input = input with { BillingAddress = billing with { Name = partnerName } };
         }
@@ -146,18 +164,37 @@ public static class DocumentFormBinder
             var percentName = head + nameof(DocumentForm.CashDiscountPercent);
             input = input with
             {
-                PaymentTermDays = errors.Days(form.PaymentTermDays, head + nameof(DocumentForm.PaymentTermDays)) ?? 0,
+                PaymentTermDays = errors.Days(form.PaymentTermDays, head + nameof(DocumentForm.PaymentTermDays)) ?? Required(form.PaymentTerm == CustomTerm, form.PaymentTermDays, head + nameof(DocumentForm.PaymentTermDays)),
                 CashDiscountPercent = errors.Within(errors.Number(form.CashDiscountPercent, percentName), 0m, 100m, percentName, "doc.Error.Percent") ?? 0m,
                 CashDiscountDays = errors.Days(form.CashDiscountDays, head + nameof(DocumentForm.CashDiscountDays)) ?? 0,
             };
         }
 
-        // a due date of its own stays until another term or another document date is chosen; empty is the date plus the days of the term
+        // a due date of its own goes with another term or another document date while it is still the one the form was drawn with (DueShown); a date
+        // typed after the new term stays. Either way the page says it (DueDropped, DueKept).
         var dueDate = errors.Date(form.DueDate, head + nameof(DocumentForm.DueDate));
         var termChanged = form.TermShown is { Length: > 0 } shown && shown != form.PaymentTerm;
-        var dateChanged = stored is not null && stored.DocumentDate != input.DocumentDate && dueDate == stored.DueDate;
-        input = input with { DueDate = termChanged || dateChanged ? null : dueDate };
-        return new DocumentBinding(input, errors.List) { ContactChanged = contactChanged };
+        var dateChanged = stored is not null && stored.DocumentDate != input.DocumentDate;
+        var untouched = form.DueShown is null ? stored is null || dueDate == stored.DueDate : (form.DueDate ?? string.Empty) == (Shown(form.DueShown) ?? string.Empty);
+        var dropped = (termChanged || dateChanged) && untouched && dueDate is not null;
+        input = input with { DueDate = dropped ? null : dueDate };
+        return new DocumentBinding(input, errors.List)
+        {
+            ContactChanged = contactChanged,
+            DueDropped = dropped,
+            DueKept = (termChanged || dateChanged) && !untouched && dueDate is not null,
+        };
+
+        int Required(bool required, string? text, string field)
+        {
+            if (required && string.IsNullOrWhiteSpace(text))
+            {
+                // "Andere" with emptied days is no 0
+                errors.Fail(field, "doc.Error.Days");
+            }
+
+            return 0;
+        }
     }
 
     /// <summary>
@@ -174,11 +211,19 @@ public static class DocumentFormBinder
         var name = LinePrefix + ".";
         var basis = stored ?? new DocumentLineInput();
         var isText = form.IsText;
-        var itemId = !isText && Guid.TryParse(form.ItemId, out var item) ? item : (Guid?)null;
-        var itemChanged = itemId is not null && form.ItemOf is { } itemOf && !string.Equals(form.ItemId?.Trim(), itemOf.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        // what the page drew (Line.Drawn): only that overlays the stored line; what it did not draw stays as stored (an item while the module
+        // items is off, the data of an extension whose module is off, the description of a line of text). Without the list everything counts as drawn.
+        var drawn = form.Drawn is { } list ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal) : null;
+        bool D(string field) => drawn is null || drawn.Contains(field);
+
+        // the picker names an item (its id, or without the script a number) that is not the one text, number and price belong to: the page takes it first
+        var itemText = isText || !D(nameof(DocumentLineForm.ItemId)) ? null : form.ItemId?.Trim();
+        var itemId = Guid.TryParse(itemText, out var item) ? item : (Guid?)null;
+        var itemChanged = !string.IsNullOrEmpty(itemText) && form.ItemOf is { } itemOf && !string.Equals(itemText, itemOf.Trim(), StringComparison.OrdinalIgnoreCase);
 
         decimal? price = null;
-        if (!isText)
+        if (!isText && D(nameof(DocumentLineForm.UnitPrice)))
         {
             price = errors.Within(errors.Number(form.UnitPrice, name + nameof(DocumentLineForm.UnitPrice)), -MaxPrice, MaxPrice, name + nameof(DocumentLineForm.UnitPrice), "doc.Error.TooLarge");
             if (itemId is not null && string.IsNullOrWhiteSpace(form.UnitPrice) && !itemChanged)
@@ -187,29 +232,110 @@ public static class DocumentFormBinder
             }
         }
 
+        decimal? quantity = null;
+        if (!isText && D(nameof(DocumentLineForm.Quantity)))
+        {
+            quantity = errors.Within(errors.Number(form.Quantity, name + nameof(DocumentLineForm.Quantity)), -MaxQuantity, MaxQuantity, name + nameof(DocumentLineForm.Quantity), "doc.Error.TooLarge");
+            if (string.IsNullOrWhiteSpace(form.Quantity) && drawn is not null)
+            {
+                // an emptied quantity is no 1
+                errors.Fail(name + nameof(DocumentLineForm.Quantity), "doc.Error.QuantityRequired");
+            }
+        }
+
         // a price is the editor's (from the item, a tier, a group, a source) while it is what the editor gave; typed, it is the person's
         var automatic = itemId is not null && !string.IsNullOrEmpty(form.AutoPrice) && string.Equals(form.AutoPrice.Trim(), form.UnitPrice?.Trim(), StringComparison.Ordinal);
+        var keepItem = isText || !D(nameof(DocumentLineForm.ItemId));
         var line = basis with
         {
             Kind = isText ? DocumentLineKind.Text : DocumentLineKind.Item,
-            ItemId = itemId,
-            ItemNumber = itemId is null ? null : Clean(form.ItemNumber),
-            Name = Clean(form.Name),
-            Description = isText ? null : Clean(form.Description),
-            Quantity = isText ? 0m : errors.Within(errors.Number(form.Quantity, name + nameof(DocumentLineForm.Quantity)), -MaxQuantity, MaxQuantity, name + nameof(DocumentLineForm.Quantity), "doc.Error.TooLarge") ?? 1m,
-            Unit = isText ? null : Clean(form.Unit),
-            UnitPrice = price ?? 0m,
-            DiscountPercent = isText ? 0m : errors.Within(errors.Number(form.DiscountPercent, name + nameof(DocumentLineForm.DiscountPercent)), 0m, 100m, name + nameof(DocumentLineForm.DiscountPercent), "doc.Error.Percent") ?? 0m,
-            RateClass = isText ? null : Clean(form.RateClass),
-            TaxCase = isText ? null : Clean(form.TaxCase),
+            ItemId = keepItem ? (isText ? null : basis.ItemId) : itemId,
+            ItemNumber = keepItem ? (isText ? null : basis.ItemNumber) : itemId is null ? null : Clean(form.ItemNumber),
+            Name = D(nameof(DocumentLineForm.Name)) ? Clean(form.Name) : basis.Name,
+            Description = D(nameof(DocumentLineForm.Description)) ? Clean(form.Description) : basis.Description,
+            Quantity = isText ? 0m : D(nameof(DocumentLineForm.Quantity)) ? quantity ?? (drawn is null ? 1m : basis.Quantity) : basis.Quantity,
+            Unit = isText ? null : D(nameof(DocumentLineForm.Unit)) ? Clean(form.Unit) : basis.Unit,
+            UnitPrice = isText ? 0m : D(nameof(DocumentLineForm.UnitPrice)) ? price ?? 0m : basis.UnitPrice,
+            DiscountPercent = isText ? 0m : D(nameof(DocumentLineForm.DiscountPercent))
+                ? errors.Within(errors.Number(form.DiscountPercent, name + nameof(DocumentLineForm.DiscountPercent)), 0m, 100m, name + nameof(DocumentLineForm.DiscountPercent), "doc.Error.Percent") ?? 0m
+                : basis.DiscountPercent,
+            RateClass = isText ? null : D(nameof(DocumentLineForm.RateClass)) ? Clean(form.RateClass) : basis.RateClass,
+            TaxCase = isText ? null : D(nameof(DocumentLineForm.TaxCase)) ? Clean(form.TaxCase) : basis.TaxCase,
             SourceLineId = Guid.TryParse(form.SourceLineId, out var source) ? source : basis.SourceLineId,
             PriceSource = automatic ? Clean(form.PriceSource) ?? string.Empty : null,
             PriceMissing = false,
-            Fields = isText ? null : Fields(form.Fields, type.LineFields, name + "Fields", errors.Number),
-            Extensions = isText ? null : Extensions(form.Ext, key => extensionType?.Invoke(key), name + "Ext", errors.Number),
+            Fields = isText ? basis.Fields : drawn is null
+                ? Fields(form.Fields, type.LineFields, name + "Fields", errors.Number)
+                : Overlay(basis.Fields, Fields(form.Fields, type.LineFields, name + "Fields", errors.Number), type.LineFields.Select(f => f.Key).Where(k => D("Fields[" + k + "]"))),
+            Extensions = isText ? basis.Extensions : drawn is null
+                ? Extensions(form.Ext, key => extensionType?.Invoke(key), name + "Ext", errors.Number)
+                : OverlayExtensions(basis.Extensions, Extensions(form.Ext, key => extensionType?.Invoke(key), name + "Ext", errors.Number), drawn.Where(d => d.StartsWith("Ext[", StringComparison.Ordinal)).Select(d => d[4..^1])),
         };
 
         return new LineBinding(line, errors.List, itemChanged);
+    }
+
+    /// <summary>The fields of <paramref name="stored"/> with the <paramref name="drawn"/> keys taken from <paramref name="posted"/> (gone when not posted).</summary>
+    private static Dictionary<string, JsonElement>? Overlay(IReadOnlyDictionary<string, JsonElement>? stored, Dictionary<string, JsonElement>? posted, IEnumerable<string> drawn)
+    {
+        var result = stored is null ? new Dictionary<string, JsonElement>(StringComparer.Ordinal) : new Dictionary<string, JsonElement>(stored, StringComparer.Ordinal);
+        foreach (var key in drawn)
+        {
+            if (posted is not null && posted.TryGetValue(key, out var value))
+            {
+                result[key] = value;
+            }
+            else
+            {
+                result.Remove(key);
+            }
+        }
+
+        return result.Count == 0 ? null : result;
+    }
+
+    /// <summary>
+    /// The data of the extensions of <paramref name="stored"/> with the <paramref name="drawn"/> fields (<c>&lt;extension&gt;.&lt;key&gt;</c>) taken from
+    /// <paramref name="posted"/>; an extension or a key the page did not draw stays as it is (its module may be off and on again).
+    /// </summary>
+    private static Dictionary<string, JsonElement>? OverlayExtensions(IReadOnlyDictionary<string, JsonElement>? stored, Dictionary<string, JsonElement>? posted, IEnumerable<string> drawn)
+    {
+        var result = stored is null ? new Dictionary<string, JsonElement>(StringComparer.Ordinal) : new Dictionary<string, JsonElement>(stored, StringComparer.Ordinal);
+        foreach (var group in drawn.Where(d => d.LastIndexOf('.') > 0).GroupBy(d => d[..d.LastIndexOf('.')], StringComparer.Ordinal))
+        {
+            var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            if (result.TryGetValue(group.Key, out var old) && old.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in old.EnumerateObject())
+                {
+                    fields[property.Name] = property.Value.Clone();
+                }
+            }
+
+            var given = posted is not null && posted.TryGetValue(group.Key, out var value) && value.ValueKind == JsonValueKind.Object ? value : (JsonElement?)null;
+            foreach (var key in group.Select(d => d[(d.LastIndexOf('.') + 1)..]))
+            {
+                if (given is { } g && g.TryGetProperty(key, out var field))
+                {
+                    fields[key] = field.Clone();
+                }
+                else
+                {
+                    fields.Remove(key);
+                }
+            }
+
+            if (fields.Count == 0)
+            {
+                result.Remove(group.Key);
+            }
+            else
+            {
+                result[group.Key] = JsonSerializer.SerializeToElement(fields);
+            }
+        }
+
+        return result.Count == 0 ? null : result;
     }
 
     /// <summary>
@@ -261,6 +387,9 @@ public static class DocumentFormBinder
             Fields = Texts(input.Fields, language),
             EInvoiceFormat = (input.EInvoiceFormat ?? EInvoiceFormat.None).ToString(),
             BuyerReference = input.BuyerReference,
+            NameShown = ShownOf(input.Contact?.Name),
+            ContactPersonShown = ShownOf(input.Contact?.ContactPerson),
+            DueShown = ShownOf(DocumentFormat.Iso(input.DueDate)),
         };
     }
 
@@ -360,6 +489,12 @@ public static class DocumentFormBinder
             _ => prefix + nameof(DocumentLineForm.Name),
         };
     }
+
+    /// <summary>A value as a hidden field of what the form was drawn with: with a mark in front, so that an empty value still posts.</summary>
+    public static string ShownOf(string? value) => "=" + (value ?? string.Empty);
+
+    /// <summary>The value of a hidden field of <see cref="ShownOf"/>; null for an empty one.</summary>
+    private static string? Shown(string? posted) => posted is { Length: > 1 } text && text[0] == '=' ? text[1..] : null;
 
     private static void Add(ModelStateDictionary state, string key, string text)
     {

@@ -24,7 +24,37 @@
         return response.json();
     };
 
-    const idOf = name => name.replace(/[.[\]]/g, '_');
+    // the id of a field is its name with "_" for "." (MatUi's FieldTagHelper keeps the brackets: Input_Fields[project])
+    const idOf = name => name.replace(/\./g, '_');
+
+    // a field of a toolkit picker (select, date) gets its value through the toolkit, so that the text on screen is what is posted
+    const setValue = (el, value) => {
+        if (el.closest('.mat-picker') && window.MatUi && window.MatUi.picker) {
+            window.MatUi.picker.set(el, value);
+        } else {
+            el.value = value;
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    };
+
+    // one rule for every way out of a page: a post saves (the title of a line, the buttons); a link with unsaved changes makes the browser ask
+    const guard = form => {
+        let dirty = false;
+        const mark = event => {
+            if (event.isTrusted) {
+                dirty = true;
+            }
+        };
+        form.addEventListener('input', mark);
+        form.addEventListener('change', mark);
+        form.addEventListener('submit', () => { dirty = false; });
+        window.addEventListener('beforeunload', event => {
+            if (dirty) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        });
+    };
 
     const showError = (form, span, text) => {
         span.textContent = text || '';
@@ -160,6 +190,11 @@
                 }
 
                 sums?.classList.remove('mat-text-muted');
+                const shown = form.querySelector('[data-doc-shown-gross]');
+                if (shown && answer.document && answer.document.totals) {
+                    shown.value = String(answer.document.totals.gross);
+                }
+
                 showTotals(answer.totals, answer.lines || []);
                 showErrors(form, answer.errors || {});
                 showSide(answer.side);
@@ -182,6 +217,7 @@
         };
 
         enterMovesOn(form);
+        guard(form);
         form.addEventListener('input', event => {
             if (!event.target.closest('.mat-picker')) {
                 later();
@@ -203,7 +239,7 @@
                 // another term: the due date follows it again
                 const due = form.querySelector('[name="Input.DueDate"]');
                 if (due) {
-                    due.value = '';
+                    setValue(due, '');
                 }
             }
 
@@ -291,8 +327,7 @@
                     const el = field(name);
                     const key = name.charAt(0).toLowerCase() + name.slice(1);
                     if (el && (!(name in sent) || el.value === sent[name])) {
-                        el.value = answer.line[key] ?? '';
-                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                        setValue(el, answer.line[key] ?? '');
                     }
                 }
 
@@ -324,6 +359,8 @@
             showHint('');
             later();
         };
+
+        guard(form);
 
         // a post waits for an item that is still being taken
         form.addEventListener('submit', event => {
