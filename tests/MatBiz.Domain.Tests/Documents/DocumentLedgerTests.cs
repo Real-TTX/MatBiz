@@ -1,0 +1,181 @@
+using MatBiz.Domain.Documents;
+
+namespace MatBiz.Domain.Tests.Documents;
+
+/// <summary>What is open of a line, case by case; <see cref="ChainWalkTests"/> goes through what nobody thought of.</summary>
+public sealed class DocumentLedgerTests
+{
+    private readonly List<ChainLine> _lines = [];
+
+    [Fact]
+    public void An_order_written_again_does_not_open_what_is_billed_already()
+    {
+        // note 10, order 10, bill 10; the order is taken back and written again: its 10 pieces are the ones that are billed
+        var note = Line("note", null, 10m);
+        var order = Line("order", note, 10m);
+        var bill = Line("bill", order, 10m);
+        Back(order, 10m);
+        var again = Line("order", note, 10m);
+        Assert.Equal((0m, 0m), (Open(again), Open(note)));
+
+        // the bill is taken back as well: they can be billed again, once
+        Back(bill, 10m);
+        Assert.Equal((10m, 10m), (Open(again), Open(note)));
+        Line("bill", note, 10m);
+        Assert.Equal((0m, 0m), (Open(again), Open(note)));
+    }
+
+    [Fact]
+    public void A_part_that_is_billed_or_delivered_is_missing_in_the_order_written_again()
+    {
+        var note = Line("note", null, 10m);
+        var order = Line("order", note, 10m);
+        Line("bill", order, 4m);
+        Back(order, 10m);
+        var again = Line("order", note, 10m);
+        Assert.Equal(6m, Open(again));
+
+        // 5 of 10 were delivered from the first order, 10 from the second: 10 are billed, not 15
+        var other = Line("note", null, 10m);
+        var first = Line("order", other, 10m);
+        var five = Line("slip", first, 5m);
+        Back(first, 10m);
+        var second = Line("order", other, 10m);
+        var ten = Line("slip", second, 5m);
+        Assert.Equal((5m, 5m, 0m), (Open(five), Open(ten), Open(second, "slip")));
+        Line("bill", five, 5m);
+        Assert.Equal((5m, 5m, 5m), (Open(ten), Open(second), Open(other)));
+        Line("bill", second, 5m);
+        Assert.Equal((0m, 0m, 0m), (Open(ten), Open(second), Open(other)));
+    }
+
+    [Fact]
+    public void Two_orders_at_once_share_the_pieces_of_the_note()
+    {
+        var note = Line("note", null, 10m);
+        var one = Line("order", note, 5m);
+        var two = Line("order", note, 5m);
+        Line("bill", one, 5m);
+        Back(one, 5m);
+        var three = Line("order", note, 5m);
+        Assert.Equal((5m, 5m), (Open(two), Open(three)));
+        Line("bill", three, 5m);
+        Assert.Equal((0m, 0m, 0m), (Open(two), Open(three), Open(note)));
+    }
+
+    [Fact]
+    public void What_is_ordered_after_a_correction_is_no_more_than_the_correction_left()
+    {
+        // note 10, 4 taken back, order 6, bill 6; the order is written again: 6 pieces are left of the note and all are billed
+        var note = Line("note", null, 10m);
+        Back(note, 4m);
+        var order = Line("order", note, 6m);
+        Line("bill", order, 6m);
+        Back(order, 6m);
+        var again = Line("order", note, 6m);
+        Assert.Equal((0m, 0m), (Open(again), Open(note)));
+    }
+
+    [Fact]
+    public void What_was_ordered_before_a_correction_still_stands()
+    {
+        // 3 of the 5 of the one are billed, both orders stand when the note is taken back: the 5 of the other are billed too
+        var note = Line("note", null, 10m);
+        var one = Line("order", note, 5m);
+        var two = Line("order", note, 5m);
+        Line("bill", one, 3m);
+        Back(one, 5m);
+        Back(note, 10m);
+        Assert.Equal((5m, 0m, 0m), (Open(two), Open(one), Open(note)));
+
+        // 4 of 10 ordered, 6 taken back: 4 in all, whichever way they go
+        var other = Line("note", null, 10m);
+        var order = Line("order", other, 4m);
+        Back(other, 6m);
+        Assert.Equal((4m, 4m), (Open(order), Open(other)));
+        Line("bill", other, 4m);
+        Assert.Equal((0m, 0m), (Open(order), Open(other)));
+    }
+
+    [Fact]
+    public void A_withdrawn_document_leaves_what_others_hold_of_it()
+    {
+        // 10 ordered, 5 of them delivered, 4 billed from the order; then the order is withdrawn: 1 of the delivered pieces is not billed yet
+        var order = Line("order", null, 10m);
+        var slip = Line("slip", order, 5m);
+        Line("bill", order, 4m);
+        Change(order, l => l with { Phase = DocumentPhase.Cancelled });
+        Assert.Equal((1m, 0m), (Open(slip), Open(order)));
+    }
+
+    [Fact]
+    public void A_draft_that_goes_the_wrong_way_opens_nothing()
+    {
+        // changed by hand: a counter draft of +5 and a draft that turns a deduction around. Nothing is open beyond the line itself
+        var note = Line("note", null, 10m);
+        _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = note, Quantity = 5m, Document = Guid.NewGuid(), TypeId = "note", Kind = DocumentKind.Correction });
+        Assert.Equal(10m, Open(note));
+        Assert.Equal(10m, DocumentLedger.CounterOpen(_lines[0], _lines));
+
+        var deduction = Line("note", null, -1m);
+        _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = deduction, Quantity = 1m, Document = Guid.NewGuid(), TypeId = "bill" });
+        Assert.Equal(-1m, Open(deduction));
+        var ledger = new DocumentLedger(_lines, "bill");
+        ledger.Take(deduction, 1m);
+        Assert.Equal(-1m, ledger.Open(deduction));
+        ledger.Take(deduction, -1m);
+        Assert.Equal((0m, -1m), (ledger.Open(deduction), ledger.Used(deduction)));
+    }
+
+    [Fact]
+    public void Drafts_count_and_the_document_at_hand_does_not()
+    {
+        var note = Line("note", null, 10m);
+        var draft = new ChainLine { Id = Guid.NewGuid(), Before = note, Quantity = 6m, Document = Guid.NewGuid(), TypeId = "bill" };
+        _lines.Add(draft);
+        var ledger = new DocumentLedger(_lines, "bill");
+        Assert.Equal((0m, 6m, 4m), (ledger.Taken(note), ledger.Drafted(note), ledger.Open(note)));
+        Assert.Equal(10m, new DocumentLedger(_lines, "bill", draft.Document).Open(note));
+        Assert.Equal((false, 0m), (ledger.Knows(Guid.NewGuid()), ledger.Open(Guid.NewGuid())));
+    }
+
+    private Guid Line(string type, Guid? before, decimal quantity) => Add(type, before, quantity, DocumentKind.Regular);
+
+    /// <summary>An issued counter document over a part of a line; the document of the line is cancelled when nothing is left.</summary>
+    private void Back(Guid line, decimal quantity)
+    {
+        var original = _lines.Single(l => l.Id == line);
+        if (DocumentLedger.CounterOpen(original, _lines) == quantity)
+        {
+            Change(line, l => l with { Phase = DocumentPhase.Cancelled });
+        }
+
+        Add(original.TypeId, line, -quantity, DocumentKind.Correction);
+    }
+
+    private Guid Add(string type, Guid? before, decimal quantity, DocumentKind kind)
+    {
+        var line = new ChainLine
+        {
+            Id = Guid.NewGuid(),
+            Before = before,
+            Quantity = quantity,
+            Document = Guid.NewGuid(),
+            TypeId = type,
+            Kind = kind,
+            Phase = DocumentPhase.Issued,
+            IssuedAt = new DateTime(2026, 12, 22, 9, 0, 0, DateTimeKind.Utc),
+            Order = _lines.Count,
+        };
+        _lines.Add(line);
+        return line.Id;
+    }
+
+    private void Change(Guid line, Func<ChainLine, ChainLine> change)
+    {
+        var index = _lines.FindIndex(l => l.Id == line);
+        _lines[index] = change(_lines[index]);
+    }
+
+    private decimal Open(Guid line, string type = "bill") => new DocumentLedger(_lines, type).Open(line);
+}

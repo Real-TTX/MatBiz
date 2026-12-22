@@ -1,0 +1,231 @@
+namespace MatBiz.Domain.Documents;
+
+/// <summary>An item line of a document as its chain sees it: its quantity, the line it was made from, and the document it stands on.</summary>
+public sealed record ChainLine
+{
+    /// <summary>The id of the line.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>The line it was made from; on a counter document the line it takes back.</summary>
+    public Guid? Before { get; init; }
+
+    /// <summary>The quantity: negative for a deduction, and on a counter document with the other sign than the line it takes back.</summary>
+    public required decimal Quantity { get; init; }
+
+    /// <summary>The id of its document.</summary>
+    public required Guid Document { get; init; }
+
+    /// <summary>The type of its document.</summary>
+    public required string TypeId { get; init; }
+
+    /// <summary>Whether its document is a regular one or a counter document.</summary>
+    public DocumentKind Kind { get; init; }
+
+    /// <summary>The phase of its document.</summary>
+    public DocumentPhase Phase { get; init; }
+
+    /// <summary>When its document was issued; null for a draft.</summary>
+    public DateTime? IssuedAt { get; init; }
+
+    /// <summary>The order in which the documents were made: it decides between two that were issued at the same moment.</summary>
+    public long Order { get; init; }
+}
+
+/// <summary>
+/// What is left of lines for documents of one type (V-04), while one document takes from them. What a line gives is gone from it and from every
+/// line before it, so a piece reaches a bill once, whichever way it goes: straight from the order, through one delivery or through two. All
+/// quantities have the sign of their line (a deduction of -1 has -1 open).
+/// </summary>
+/// <remarks>
+/// Three things limit what a line has open: the line itself less its counter documents and less what was taken; the same for every line before
+/// it; and what counter documents leave of those (<c>Standing</c>). A counter document takes back what is still free first: what was ordered or
+/// delivered before a correction still stands, but the correction leaves nothing beside it.
+/// </remarks>
+public sealed class DocumentLedger
+{
+    private const int MaxDepth = 32;
+
+    private readonly Dictionary<Guid, ChainLine> _lines;
+    private readonly ILookup<Guid, ChainLine> _after;
+    private readonly Dictionary<Guid, Entry> _entries = [];
+    private readonly string _targetTypeId;
+    private readonly Guid? _document;
+
+    /// <summary>A ledger for documents of <paramref name="targetTypeId"/>.</summary>
+    /// <param name="lines">The lines asked for with every line before them and every line made from one of those, counter documents too.</param>
+    /// <param name="targetTypeId">The type of the documents that take.</param>
+    /// <param name="document">The document at hand, when it is among the lines: what it takes is told with <see cref="Take"/>.</param>
+    public DocumentLedger(IEnumerable<ChainLine> lines, string targetTypeId, Guid? document = null)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentException.ThrowIfNullOrEmpty(targetTypeId);
+        _lines = lines.DistinctBy(l => l.Id).ToDictionary(l => l.Id);
+        _after = _lines.Values.Where(l => l.Before is not null).ToLookup(l => l.Before!.Value);
+        _targetTypeId = targetTypeId;
+        _document = document;
+    }
+
+    /// <summary>Whether the ledger has the line.</summary>
+    public bool Knows(Guid line) => _lines.ContainsKey(line);
+
+    /// <summary>Whether the document of the line is cancelled: it has nothing open.</summary>
+    public bool IsCancelled(Guid line) => _lines.TryGetValue(line, out var found) && found.Phase == DocumentPhase.Cancelled;
+
+    /// <summary>What issued documents of the type took of the line, directly or through others, less their issued counter documents.</summary>
+    public decimal Taken(Guid line) => Find(line)?.Taken ?? 0m;
+
+    /// <summary>The same for drafts.</summary>
+    public decimal Drafted(Guid line) => Find(line)?.Drafted ?? 0m;
+
+    /// <summary>What is taken, drafted, and taken by the document at hand.</summary>
+    public decimal Used(Guid line) => Find(line)?.Used ?? 0m;
+
+    /// <summary>What counter documents of its own document take back of the line (drafts too): with the other sign.</summary>
+    public decimal Countered(Guid line) => Find(line)?.Countered ?? 0m;
+
+    /// <summary>The lines of the documents that took from the line (issued less their counter documents, and drafts), one entry per line.</summary>
+    public IReadOnlyList<(Guid Document, decimal Quantity)> Targets(Guid line) => Find(line)?.Targets ?? [];
+
+    /// <summary>What may still be taken of the line.</summary>
+    public decimal Open(Guid line)
+    {
+        var path = Path(line);
+        if (path.Count == 0 || IsCancelled(line))
+        {
+            return 0m;
+        }
+
+        var self = path[0];
+        var open = self.Size(self.Line.Quantity + self.Countered - self.Used);
+        foreach (var before in path.Skip(1))
+        {
+            open = Math.Min(open, before.Size(before.Standing - before.Used));
+        }
+
+        return self.Sign * open;
+    }
+
+    /// <summary>Takes <paramref name="quantity"/> off the line and every line before it; a quantity that goes the other way takes nothing.</summary>
+    public void Take(Guid line, decimal quantity)
+    {
+        foreach (var entry in Path(line))
+        {
+            entry.Used += entry.Sign * entry.Size(quantity);
+        }
+    }
+
+    /// <summary>What may still be taken back of a line of an original: its quantity less its counter documents, drafts too, but for <paramref name="document"/>.</summary>
+    public static decimal CounterOpen(ChainLine line, IEnumerable<ChainLine> after, Guid? document = null)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(after);
+        var entry = new Entry(line);
+        var back = after.Where(l => l.Before == line.Id && IsCounter(l) && l.Document != document).Sum(l => entry.Size(-l.Quantity));
+        return entry.Sign * Math.Max(0m, Math.Abs(line.Quantity) - back);
+    }
+
+    /// <summary>A line of a counter document that counts: a cancelled one took nothing back.</summary>
+    private static bool IsCounter(ChainLine line) => line.Kind != DocumentKind.Regular && line.Phase != DocumentPhase.Cancelled;
+
+    /// <summary>Whether the document of <paramref name="line"/> was issued before the one of <paramref name="other"/>; a draft comes last.</summary>
+    private static bool IsBefore(ChainLine line, ChainLine other) => Moment(line).CompareTo(Moment(other)) < 0;
+
+    private static (DateTime, long) Moment(ChainLine line) => (line.IssuedAt ?? DateTime.MaxValue, line.Order);
+
+    /// <summary>The line and the lines before it, back to the first document.</summary>
+    private List<Entry> Path(Guid line)
+    {
+        var path = new List<Entry>();
+        Guid? current = line;
+        while (path.Count < MaxDepth && current is { } id && Find(id) is { } entry)
+        {
+            path.Add(entry);
+            current = entry.Line.Before;
+        }
+
+        return path;
+    }
+
+    private Entry? Find(Guid line) => _lines.TryGetValue(line, out var found) ? EntryOf(found, 0) : null;
+
+    private Entry EntryOf(ChainLine line, int depth)
+    {
+        if (!_entries.TryGetValue(line.Id, out var entry))
+        {
+            _entries[line.Id] = entry = Read(line, depth);
+        }
+
+        return entry;
+    }
+
+    private Entry Read(ChainLine line, int depth)
+    {
+        var entry = new Entry(line);
+        var held = new List<(ChainLine Line, decimal Size)>();
+        foreach (var child in _after[line.Id].Where(l => l.Kind == DocumentKind.Regular && l.Document != _document))
+        {
+            if (child.TypeId != _targetTypeId)
+            {
+                if (depth < MaxDepth)
+                {
+                    // a document of another type holds what stands of it, or what was taken through it before it was taken back
+                    var through = EntryOf(child, depth + 1);
+                    entry.Taken += through.Taken;
+                    entry.Drafted += through.Drafted;
+                    entry.Targets.AddRange(through.Targets);
+                    held.Add((child, Math.Max(entry.Size(through.Standing), entry.Size(through.Taken))));
+                }
+            }
+            else if (child.Phase == DocumentPhase.Issued)
+            {
+                var back = _after[child.Id].Where(l => IsCounter(l) && l.Phase == DocumentPhase.Issued).Sum(l => l.Quantity);
+                var quantity = entry.Sign * entry.Size(child.Quantity + back);
+                entry.Taken += quantity;
+                entry.Targets.Add((child.Document, quantity));
+            }
+            else if (child.Phase == DocumentPhase.Draft)
+            {
+                var quantity = entry.Sign * entry.Size(child.Quantity);
+                entry.Drafted += quantity;
+                entry.Targets.Add((child.Document, quantity));
+            }
+        }
+
+        // the most that ever goes out of the line: its quantity, and after each correction what is left or what others held of it by then
+        var left = Math.Abs(line.Quantity);
+        var limit = left;
+        foreach (var counter in _after[line.Id].Where(IsCounter).OrderBy(Moment))
+        {
+            left -= Math.Min(left, entry.Size(-counter.Quantity));
+            limit = Math.Min(limit, Math.Max(left, held.Where(h => IsBefore(h.Line, counter)).Sum(h => h.Size)));
+        }
+
+        entry.Countered = entry.Sign * (left - Math.Abs(line.Quantity));
+        entry.Standing = entry.Sign * Math.Max(line.Phase == DocumentPhase.Issued ? left : 0m, Math.Min(limit, held.Sum(h => h.Size)));
+        entry.Used = entry.Taken + entry.Drafted;
+        return entry;
+    }
+
+    private sealed class Entry(ChainLine line)
+    {
+        public ChainLine Line { get; } = line;
+
+        public int Sign { get; } = Math.Sign(line.Quantity);
+
+        public decimal Taken { get; set; }
+
+        public decimal Drafted { get; set; }
+
+        public decimal Countered { get; set; }
+
+        /// <summary>What the lines after this one may take in all: what is left after its counter documents, or what others hold of it, when that is more.</summary>
+        public decimal Standing { get; set; }
+
+        public decimal Used { get; set; }
+
+        public List<(Guid Document, decimal Quantity)> Targets { get; } = [];
+
+        /// <summary>How much <paramref name="quantity"/> is in the direction of the line; nothing when it goes the other way.</summary>
+        public decimal Size(decimal quantity) => Math.Max(0m, Sign * quantity);
+    }
+}

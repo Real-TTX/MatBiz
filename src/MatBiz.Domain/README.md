@@ -91,6 +91,10 @@ Die Regeln des Belegkerns (V-04, Namensraum `MatBiz.Domain.Documents`); die Abla
   Steuerzeilen. Je Beleg gilt nur eine Rabattform.
 - **Skonto und Fälligkeit:** `CashDiscount.Of(brutto, %, tage, belegdatum)` (`Amount`, `Payable`, `Until`); `DocumentMath.DueDate` ist
   `InvoiceMath.DueDate` aus MatBill.Domain.
+- **Belegkette:** `DocumentLedger` (aus `ChainLine`s) sagt je Position, was für eine Zielart genommen, vorgemerkt und offen ist, entlang aller
+  Positionen davor; kein Stück wird zweimal berechnet. `DiscountShare` ist der Anteil eines Betragsrabatts für einen Nachfolger oder einen
+  Gegenbeleg: nach dem Wert von allem, was bisher genommen ist, abzüglich dessen, was die Belege davor haben. Beides prüfen Tausende
+  zufällige Ketten (`ChainWalkTests`).
 - **Zustände:** `DocumentFlow` prüft Zustände (`DocumentState`, je eine `DocumentPhase`) und Übergänge (`DocumentTransition` mit
   `DocumentEffect`): genau ein Zustand der Phase `Draft` (der Anfangszustand), jede Aktion eindeutig je Ausgangszustand, `Issue` nur von
   `Draft` nach `Issued`, `Cancel` nur von `Issued` nach `Cancelled`, ohne Effekt bleibt die Phase. So stellt kein Weg zweimal aus.
