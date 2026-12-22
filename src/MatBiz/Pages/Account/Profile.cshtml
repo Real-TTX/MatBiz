@@ -1,0 +1,33 @@
+@page
+@model MatBiz.Host.Pages.Account.ProfileModel
+@{
+    ViewData["Title"] = L["account.Profile.Title"].Value;
+    ViewData["PageSub"] = L["account.Profile.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Profile.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var languages = new List<Choice> { new("de", L["account.Language.de"].Value), new("en", L["account.Language.en"].Value) };
+    var themes = new List<Choice> { new("system", L["host.Theme.System"].Value), new("light", L["host.Theme.Light"].Value), new("dark", L["host.Theme.Dark"].Value) };
+}
+<partial name="_AccountTabs" model="@("Profile")" />
+<form id="profile-form" class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["account.Field.Name"]" value="@Model.Name" autocomplete="name" maxlength="200" required msg-required="@L["account.Error.NameRequired"]" full />
+            <div class="mat-field mat-field--full">
+                <span class="mat-label">@L["account.Field.Email"]</span>
+                <input class="mat-input" id="profile-email" value="@Model.Email" disabled aria-describedby="profile-email-hint" />
+                <span class="mat-hint" id="profile-email-hint">@L["account.Profile.EmailHint"]</span>
+            </div>
+            <mat-field name="Language" kind="select" label="@L["account.Field.Language"]" value="@Model.Language" options="languages" />
+            <mat-field name="Theme" kind="select" label="@L["account.Field.Theme"]" value="@Model.Theme" options="themes" />
+            <mat-field name="TimeZone" label="@L["account.Field.TimeZone"]" hint="@L["account.Field.TimeZoneHint"]" value="@Model.TimeZone" maxlength="64" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["account.Save"].Value" back="/" />
+</form>
+<form id="logout-form" class="mat-form" method="post" asp-page="/Account/Logout">
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("logout")<span>@L["account.Logout"]</span></button>
+    </div>
+</form>

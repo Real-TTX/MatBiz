@@ -8,6 +8,9 @@ public sealed class RequestCompany
 {
     /// <summary>The key of the company; null when the request works in none.</summary>
     public long? CompanyId { get; set; }
+
+    /// <summary>The rights of the person of the request in that company (K-03, <c>IRightsResolver</c>); empty until resolved.</summary>
+    public IReadOnlySet<string> Rights { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 }
 
 /// <summary>A host that finds the company of a request itself, once per request (<see cref="RequestCompanyMiddleware"/>). A host whose actor is fixed has no need to.</summary>

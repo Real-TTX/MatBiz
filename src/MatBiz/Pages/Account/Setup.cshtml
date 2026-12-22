@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Host.Pages.Account.SetupModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["account.Setup.Title"].Value;
+}
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1>@L["account.Setup.Title"]</h1>
+        <p class="mat-muted">@L["account.Setup.Sub"]</p>
+    </div>
+    <form id="setup-form" class="mat-form" method="post" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <mat-field name="Company" label="@L["account.Field.Company"]" hint="@L["account.Setup.CompanyHint"]" value="@Model.Company" autocomplete="organization" maxlength="200" required msg-required="@L["account.Error.CompanyRequired"]" full />
+        <mat-field name="Name" label="@L["account.Field.Name"]" value="@Model.Name" autocomplete="name" maxlength="200" required msg-required="@L["account.Error.NameRequired"]" full />
+        <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" hint="@L["account.Setup.EmailHint"]" value="@Model.Email" autocomplete="username" inputmode="email" maxlength="254" required msg-required="@L["account.Error.EmailRequired"]" full />
+        <mat-field name="Password" kind="password" label="@L["account.Field.Password"]" hint="@L["account.Field.PasswordHint"]" autocomplete="new-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
+        <mat-field name="PasswordRepeat" kind="password" label="@L["account.Field.PasswordRepeat"]" autocomplete="new-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("check")<span>@L["account.Setup.Submit"]</span></button>
+        </div>
+    </form>
+</div>

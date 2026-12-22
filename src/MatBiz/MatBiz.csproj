@@ -21,6 +21,20 @@
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
+  <!--
+    The host's own database (K-03, schema host: accounts, sessions; later devices and backup): HostDbContext in Data/ and the entities in
+    Accounts/Models/ need EF Core. The architecture test allows exactly these namespaces and the accounts' services (LayerTests.HostDataExceptions).
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.*" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
+    <!-- dotnet ef migrations add with the host as its own startup project; flows nowhere -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <!-- the QR code of the second step, drawn as SVG -->
+    <PackageReference Include="QRCoder" Version="1.*" />
+  </ItemGroup>
+
   <ItemGroup>
     <Content Remove="Resources\**" />
     <EmbeddedResource Include="Resources\Texts\*.json" WithCulture="false" />

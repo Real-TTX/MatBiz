@@ -1,0 +1,93 @@
+@page
+@model MatBiz.Host.Pages.Account.SecurityModel
+@{
+    ViewData["Title"] = L["account.Security.Title"].Value;
+    ViewData["PageSub"] = L["account.Security.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Profile.Title"].Value, "/Account/Profile"), (L["account.Security.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_AccountTabs" model="@("Security")" />
+@if (Model.Required)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="security-required">
+        <div class="mat-alert__body">@L["account.Security.Required"]</div>
+    </div>
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+
+@if (Model.RecoveryCodes is not null)
+{
+    <div class="mat-card" id="recovery-codes">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["account.Security.Codes"]</h2></div>
+        <div class="mat-card__body">
+            <div class="mat-alert mat-alert--warning" role="status"><div class="mat-alert__body">@L["account.Security.CodesOnce"]</div></div>
+            <ul class="mat-mono" id="recovery-code-list">
+                @foreach (var code in Model.RecoveryCodes)
+                {
+                    <li>@code</li>
+                }
+            </ul>
+            <div class="mat-btn-row">
+                <button type="button" class="mat-btn mat-btn--secondary" data-copy="#recovery-code-list">@UiHtml.Icon("copy")<span>@L["account.Security.Copy"]</span></button>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="mat-card" id="second-step">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["account.Security.SecondStep"]</h2></div>
+    <div class="mat-card__body">
+        @if (Model.HasSecondStep)
+        {
+            <p><span class="mat-pill mat-pill--ok">@L["account.Security.On"]</span> @L["account.Security.Remaining", Model.RemainingCodes]</p>
+            <form method="post" class="mat-btn-row">
+                <button type="submit" asp-page-handler="Codes" class="mat-btn mat-btn--secondary">@UiHtml.Icon("refresh")<span>@L["account.Security.NewCodes"]</span></button>
+                <button type="submit" asp-page-handler="Disable" class="mat-btn mat-btn--danger" data-confirm="@L["account.Security.DisableConfirm"]">@UiHtml.Icon("trash")<span>@L["account.Security.Disable"]</span></button>
+            </form>
+        }
+        else if (Model.Enrollment is not null)
+        {
+            <ol>
+                <li>@L["account.Security.Step1"]</li>
+                <li>@L["account.Security.Step2"]</li>
+                <li>@L["account.Security.Step3"]</li>
+            </ol>
+            <p><img id="totp-qr" src="@Model.QrImage" alt="@L["account.Security.QrAlt"]" width="200" height="200" /></p>
+            <p class="mat-hint">@L["account.Security.Key"] <span class="mat-mono" id="totp-secret">@Model.Enrollment.Secret</span></p>
+            <form id="confirm-form" class="mat-form" method="post" asp-page-handler="Confirm" novalidate>
+                <mat-field name="Code" label="@L["account.Field.Code"]" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required msg-required="@L["account.Error.CodeRequired"]" full />
+                <div class="mat-btn-row">
+                    <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("check")<span>@L["account.Security.Confirm"]</span></button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <p class="mat-muted">@L["account.Security.Intro"]</p>
+            <form method="post" asp-page-handler="Begin" class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary" id="begin-second-step">@UiHtml.Icon("shield")<span>@L["account.Security.Begin"]</span></button>
+            </form>
+        }
+    </div>
+</div>
+
+<form id="password-form" class="mat-form" method="post" asp-page-handler="Password" novalidate>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L[Model.HasPassword ? "account.Security.ChangePassword" : "account.Security.SetPassword"]</h2></div>
+        <div class="mat-card__body mat-form">
+            @if (Model.HasPassword)
+            {
+                <mat-field name="Current" kind="password" label="@L["account.Field.CurrentPassword"]" autocomplete="current-password" full />
+            }
+            <mat-field name="New" kind="password" label="@L["account.Field.NewPassword"]" hint="@L["account.Field.PasswordHint"]" autocomplete="new-password" full />
+            <mat-field name="Repeat" kind="password" label="@L["account.Field.PasswordRepeat"]" autocomplete="new-password" full />
+        </div>
+    </div>
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("key")<span>@L["account.Security.SavePassword"]</span></button>
+    </div>
+</form>
+
+<form id="end-others-form" method="post" asp-page-handler="EndOthers" class="mat-btn-row">
+    <button type="submit" class="mat-btn mat-btn--secondary" data-confirm="@L["account.Security.EndOthersConfirm"]">@UiHtml.Icon("logout")<span>@L["account.Security.EndOthers"]</span></button>
+</form>

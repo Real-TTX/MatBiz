@@ -1,0 +1,22 @@
+@page
+@model MatBiz.Host.Pages.Account.LoginModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["account.Login.Title"].Value;
+}
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1>MatBiz</h1>
+        <p class="mat-muted">@L["account.Login.Title"]</p>
+    </div>
+    <form id="login-form" class="mat-form" method="post" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+        <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" value="@Model.Email" autocomplete="username" inputmode="email" required msg-required="@L["account.Error.EmailRequired"]" full />
+        <mat-field name="Password" kind="password" label="@L["account.Field.Password"]" autocomplete="current-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("login")<span>@L["account.Login.Submit"]</span></button>
+        </div>
+    </form>
+</div>

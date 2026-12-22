@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using MatBiz.Host.Accounts.Web;
 using MatBiz.Host.Platform;
 using MatBiz.Kernel.Texts;
 using Microsoft.AspNetCore.Html;
@@ -8,9 +9,9 @@ namespace MatBiz.Host.Shell;
 /// <summary>
 /// The attributes of <c>&lt;html&gt;</c> on every page of the host's layouts: the language, the app (<c>data-app</c>, whose accent <c>app.css</c> sets), MatUi's
 /// look <c>airy</c> and density <c>compact</c>, and the words matui.js writes itself (its dialogs, the messages of a form, the theme button) from the text
-/// catalogue in the language of the request.
+/// catalogue in the language of the request; the theme of a signed-in person (K-03) as <c>data-theme</c>.
 /// </summary>
-public sealed class ShellRoot(HtmlEncoder encoder)
+public sealed class ShellRoot(HtmlEncoder encoder, IHttpContextAccessor accessor)
 {
     /// <summary>MatUi's look of every page.</summary>
     public const string Look = "airy";
@@ -48,6 +49,11 @@ public sealed class ShellRoot(HtmlEncoder encoder)
             Attribute("data-look", Look),
             Attribute("data-density", Density),
         };
+        if (SessionCookie.Current(accessor.HttpContext) is { Theme: "light" or "dark" } session)
+        {
+            parts.Add(Attribute("data-theme", session.Theme));
+        }
+
         parts.AddRange(Words.Select(w => Attribute(w.Attribute, Text.In(language, w.Key))));
         return new HtmlString(string.Join(' ', parts));
     }

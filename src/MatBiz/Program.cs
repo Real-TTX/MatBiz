@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using MatBiz.Host;
+using MatBiz.Host.Accounts;
 using MatBiz.Host.Platform;
 using MatBiz.Host.Shell;
 using MatBiz.Kernel;
@@ -49,6 +50,9 @@ builder.Services.AddScoped<IBizHost, StandaloneBizHost>();
 
 builder.Services.AddMatBizKernel(builder.Configuration);
 builder.Services.AddMatBizWeb();
+
+// Accounts, sessions, the second step and the first start (K-03): the host's database (schema host), the session cookie, the gate of every page.
+builder.Services.AddMatBizAccounts();
 TextCatalog.AddSource(typeof(Program).Assembly);
 
 // The keys that protect cookies and secrets are in the volume: they survive a restart of the container.
@@ -102,6 +106,9 @@ if (settings.Database.EnsureOnStart)
 
     // the modules of every company: a core module that came with an update is prepared in every active company (K-05)
     await app.Services.GetRequiredService<ModuleStartup>().PrepareAsync();
+
+    // a start without a screen: the first administrator from MATBIZ_ADMIN_EMAIL / MATBIZ_ADMIN_PASSWORD while there is no account
+    await app.Services.SeedAdministratorAsync(app.Configuration, app.Logger);
 }
 
 if (demo)
@@ -113,6 +120,9 @@ if (demo)
 app.UseMiddleware<SecurityHeaders>();
 app.UseForwardedHeaders();
 app.UseStaticFiles();
+
+// the session of the cookie (K-03) before the language: a signed-in person reads the pages in the language of its account
+app.UseAuthentication();
 app.UseRequestLocalization();
 
 // The company of the request (K-02): the cookie matbiz.company, checked against the memberships on every request.

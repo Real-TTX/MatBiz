@@ -1,0 +1,61 @@
+@page
+@model MatBiz.Host.Pages.Settings.Users.EditModel
+@{
+    var isNew = Model.Id is null;
+    var title = isNew ? L["account.Users.New"].Value : Model.Account?.Name ?? L["account.Users.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["account.Users.SubNew"].Value : Model.Account?.Email;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, null), (L["account.Users.Title"].Value, "/Settings/Users"), (title, null) };
+    ViewData["Width"] = "narrow";
+    var roles = new List<Choice> { new("User", L["account.Role.User"].Value), new("Admin", L["account.Role.Admin"].Value) };
+}
+<form id="user-form" class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["account.Users.Account"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["account.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required msg-required="@L["account.Error.NameRequired"]" full />
+            <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" hint="@L["account.Users.EmailHint"]" value="@Model.Email" maxlength="254" autocomplete="off" inputmode="email" required msg-required="@L["account.Error.EmailRequired"]" full />
+            <mat-field name="Role" kind="select" label="@L["account.Field.Role"]" hint="@L["account.Users.RoleHint"]" value="@Model.Role" options="roles" />
+            <mat-field name="IsActive" kind="switch" label="@L["account.Users.MaySignIn"]" value="@(Model.IsActive ? "true" : "false")" />
+            <mat-field name="Password" kind="password" label="@L[isNew ? "account.Field.Password" : "account.Field.NewPassword"]" hint="@L[isNew ? "account.Users.PasswordHintNew" : "account.Users.PasswordHint"]" autocomplete="new-password" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["account.Users.Companies"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Companies" kind="picker" multiple label="@L["account.Users.WorksIn"]" hint="@L["account.Users.CompaniesHint"]" value="@Model.Companies" options="Model.CompanyChoices" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["account.Users.Create"].Value : L["account.Save"].Value)" back="/Settings/Users" />
+</form>
+
+@if (Model.Account is { } account)
+{
+    <div class="mat-card" id="user-sign-in">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["account.Users.SignIn"]</h2></div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["account.Users.SecondStep"]</dt>
+                <dd>@L[account.HasSecondStep ? "account.Security.On" : "account.Security.Off"]</dd>
+                <dt>@L["account.Users.LastSignIn"]</dt>
+                <dd>@(account.LastSignInDate is null ? L["account.Users.Never"].Value : UiDates.Stamp(account.LastSignInDate))</dd>
+                <dt>@L["account.Users.Failed"]</dt>
+                <dd>@account.FailedSignIns @(account.LockedUntil is null ? string.Empty : L["account.Users.LockedUntil", UiDates.Stamp(account.LockedUntil)].Value)</dd>
+            </dl>
+            <form method="post" class="mat-btn-row">
+                <input type="hidden" name="Id" value="@Model.Id" />
+                @if (account.LockedUntil is not null || account.FailedSignIns > 0)
+                {
+                    <button type="submit" asp-page-handler="Unlock" class="mat-btn mat-btn--secondary">@UiHtml.Icon("lock")<span>@L["account.Users.Unlock"]</span></button>
+                }
+                @if (account.HasSecondStep)
+                {
+                    <button type="submit" asp-page-handler="ResetSecondStep" class="mat-btn mat-btn--secondary" data-confirm="@L["account.Users.ResetConfirm"]">@UiHtml.Icon("shield")<span>@L["account.Users.ResetSecondStep"]</span></button>
+                }
+            </form>
+        </div>
+    </div>
+}

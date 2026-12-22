@@ -1,0 +1,21 @@
+@page
+@model MatBiz.Host.Pages.Account.TwoFactorModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["account.TwoFactor.Title"].Value;
+}
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1>@L["account.TwoFactor.Title"]</h1>
+        <p class="mat-muted">@L["account.TwoFactor.Sub"]</p>
+    </div>
+    <form id="two-factor-form" class="mat-form" method="post" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <mat-field name="Code" label="@L["account.Field.Code"]" hint="@L["account.TwoFactor.Hint"]" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required msg-required="@L["account.Error.CodeRequired"]" full />
+        <div class="mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("shield")<span>@L["account.TwoFactor.Submit"]</span></button>
+        </div>
+    </form>
+    <p class="mat-muted"><a href="/Account/Login">@L["account.TwoFactor.Cancel"]</a></p>
+</div>

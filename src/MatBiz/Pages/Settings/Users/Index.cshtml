@@ -1,0 +1,70 @@
+@page
+@model MatBiz.Host.Pages.Settings.Users.IndexModel
+@{
+    ViewData["Title"] = L["account.Users.Title"].Value;
+    ViewData["PageSub"] = L["account.Users.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, null), (L["account.Users.Title"].Value, null) };
+    var rows = Model.Accounts.Items;
+    var empty = new EmptyStateModel("search", L["account.Users.NoMatch.Title"].Value, L["account.Users.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["account.Users.Reset"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Settings/Users/Edit">@L["account.Users.New"]</a>
+}
+<div class="mat-list">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (rows.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["account.Users.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["account.Field.Name"]</th>
+                    <th scope="col">@L["account.Field.Email"]</th>
+                    <th scope="col">@L["account.Field.Role"]</th>
+                    <th scope="col">@L["account.Users.SecondStep"]</th>
+                    <th scope="col">@L["account.Users.LastSignIn"]</th>
+                    <th scope="col">@L["account.Users.Status"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var account in rows)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["account.Field.Name"]"><a href="/Settings/Users/Edit?id=@account.Id">@account.Name</a></td>
+                        <td data-label="@L["account.Field.Email"]">@account.Email</td>
+                        <td data-label="@L["account.Field.Role"]">@L["account.Role." + account.Role]</td>
+                        <td data-label="@L["account.Users.SecondStep"]">
+                            @if (account.HasSecondStep)
+                            {
+                                <span class="mat-pill mat-pill--ok">@L["account.Security.On"]</span>
+                            }
+                            else
+                            {
+                                <span class="mat-pill mat-pill--plain">@L["account.Security.Off"]</span>
+                            }
+                        </td>
+                        <td data-label="@L["account.Users.LastSignIn"]">@(account.LastSignInDate is null ? L["account.Users.Never"].Value : UiDates.Stamp(account.LastSignInDate))</td>
+                        <td data-label="@L["account.Users.Status"]">
+                            @if (!account.IsActive)
+                            {
+                                <span class="mat-pill mat-pill--plain">@L["account.Users.Inactive"]</span>
+                            }
+                            else if (account.IsLocked)
+                            {
+                                <span class="mat-pill mat-pill--error">@L["account.Users.Locked"]</span>
+                            }
+                            else
+                            {
+                                <span class="mat-pill mat-pill--ok">@L["account.Users.Active"]</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        <partial name="_MatPager" model="Model.Pager" />
+    }
+</div>

@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Host.Pages.Settings.SecurityModel
+@{
+    ViewData["Title"] = L["account.Policy.Title"].Value;
+    ViewData["PageSub"] = L["account.Policy.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, null), (L["account.Policy.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var policies = new List<Choice>
+    {
+        new("Off", L["account.Policy.Off"].Value),
+        new("Admins", L["account.Policy.Admins"].Value),
+        new("All", L["account.Policy.All"].Value),
+    };
+}
+<form id="policy-form" class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="SessionDays" kind="number" label="@L["account.Policy.SessionDays"]" hint="@L["account.Policy.SessionDaysHint"]" value="@Model.SessionDays.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="1" max="90" required full />
+            <mat-field name="RequireTotp" kind="radios" label="@L["account.Policy.RequireTotp"]" value="@Model.RequireTotp" options="policies" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["account.Save"].Value" back="/" />
+</form>

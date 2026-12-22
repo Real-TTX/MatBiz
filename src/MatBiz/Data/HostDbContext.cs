@@ -1,0 +1,74 @@
+using MatBiz.Host.Accounts.Models;
+using MatBiz.Kernel.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace MatBiz.Host.Data;
+
+/// <summary>
+/// The host's own database, schema <c>host</c> (K-03): accounts, sessions, the second step, preferences and the rules of the sign-in. Later
+/// K-16 (devices) and K-19 (backup) put their tables here. Migrated by <c>BizMigrator</c> after the kernel; only the host's account services
+/// use it, never a page.
+/// </summary>
+internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, BizDbDependencies deps) : BizDbContext(options, deps)
+{
+    /// <summary>The schema (without the host's prefix).</summary>
+    public const string HostSchema = "host";
+
+    public override string Schema => HostSchema;
+
+    public DbSet<Account> Account => Set<Account>();
+
+    public DbSet<AccountTotp> AccountTotp => Set<AccountTotp>();
+
+    public DbSet<AccountRecoveryCode> AccountRecoveryCode => Set<AccountRecoveryCode>();
+
+    public DbSet<AccountSession> AccountSession => Set<AccountSession>();
+
+    public DbSet<AccountPreference> AccountPreference => Set<AccountPreference>();
+
+    public DbSet<SecurityPolicy> SecurityPolicy => Set<SecurityPolicy>();
+
+    protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Account>(e =>
+        {
+            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.DisplayName).HasMaxLength(Accounts.Models.Account.NameLength);
+            e.Property(x => x.PasswordHash).HasMaxLength(200);
+            e.Property(x => x.Language).HasMaxLength(Accounts.Models.Account.LanguageLength);
+            e.Property(x => x.TimeZone).HasMaxLength(Accounts.Models.Account.TimeZoneLength);
+            e.Property(x => x.Theme).HasMaxLength(Accounts.Models.Account.ThemeLength);
+            e.HasOne(x => x.Totp).WithOne(t => t.Account).HasForeignKey<AccountTotp>(t => t.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AccountTotp>(e =>
+        {
+            e.HasIndex(x => x.AccountId).IsUnique();
+            e.Property(x => x.Secret).HasMaxLength(1000);
+            e.HasMany(x => x.RecoveryCodes).WithOne(r => r.AccountTotp).HasForeignKey(r => r.AccountTotpId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AccountRecoveryCode>(e => e.Property(x => x.CodeHash).HasMaxLength(64));
+
+        modelBuilder.Entity<AccountSession>(e =>
+        {
+            e.HasIndex(x => x.Token).IsUnique();
+            e.HasIndex(x => x.AccountId);
+            e.Property(x => x.IpAddress).HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasMaxLength(AccountSession.UserAgentLength);
+            e.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AccountPreference>(e =>
+        {
+            e.HasIndex(x => new { x.AccountId, x.Key }).IsUnique();
+            e.Property(x => x.Key).HasMaxLength(AccountPreference.KeyLength);
+            e.Property(x => x.Value).HasMaxLength(AccountPreference.ValueLength);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}
+
+/// <summary>For <c>dotnet ef</c>: <c>dotnet ef migrations add &lt;Name&gt; --project src/MatBiz --startup-project src/MatBiz --output-dir Data/Migrations</c>.</summary>
+internal sealed class HostDesignTimeFactory : BizDesignTimeFactory<HostDbContext>;
