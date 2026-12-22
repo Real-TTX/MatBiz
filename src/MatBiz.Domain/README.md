@@ -14,3 +14,62 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | Typ | Regel |
 |---|---|
 | `Rounding` | kaufmännisches Runden auf n Stellen (ab der Hälfte weg von null) |
+| `PriceMode` | Preise eines Belegs netto oder brutto |
+| `Tax.*` | Steuer-Engine: Länderprofil, Sätze mit Gültigkeit, Steuerfälle als Daten (Abschnitt „Tax") |
+
+## Tax
+
+Die eine Stelle, die Umsatzsteuer bestimmt und rechnet (Namensraum `MatBiz.Domain.Tax`). Kein Modul rechnet Steuer selbst: Belegkern,
+PDF, E-Rechnung, Voranmeldung und DATEV lesen nur diese Daten.
+
+- **Profil:** `TaxProfiles.Germany` (`TaxProfiles.Find("DE")`; andere Länder `null`, AT und CH kommen mit X-04). Ein Profil hat Währung,
+  Bargeldrundung, Sätze je Satzklasse mit Zeitraum (`TaxRate`, `ValidTo` einschließlich), Steuerfälle (`TaxCase`) und die Grenzen des
+  § 19. Zwei Sätze derselben Klasse und desselben Landes dürfen sich nicht überschneiden (der Konstruktor wirft). `TaxProfile.With(rates,
+  cases)` legt Daten darüber (gleicher Schlüssel ersetzt: Satz über Land, Klasse und Beginn, Fall über `Key`).
+- **Satz:** `TaxProfile.Rate(klasse, leistungsdatum, land)`. Maßgeblich ist das Leistungsdatum. Sätze vor 2021 fehlen absichtlich
+  (`tax_rate_missing`, bis X-06 sie nachträgt).
+- **Engine:** `TaxEngine.Decide` (Fall + Klasse + Leistungsdatum → `TaxDecision`, die der Belegkern je Position speichert, oder ein
+  `TaxProblem`), `TaxEngine.Suggest` (Vorschlag eines Falls, keine Rechtsauskunft) und `TaxEngine.Check` (was dem gewählten Fall fehlt).
+  Fachliche Fehler sind Ergebnisse mit Code (`TaxProblems`), keine Ausnahmen.
+- **Texte:** `TaxTexts.Get(key, "de"|"en")`: Pflichthinweise (`tax.note.*`), Namen der Fälle (`tax.case.<schlüssel>`) und Satzklassen
+  (`tax.class.<klasse>`), damit Server, PDF und Desktop-Client denselben Wortlaut haben.
+- **Hilfen:** `EuCountries` (die 27 Mitgliedstaaten, `EL` gilt als `GR`), `VatId` (`Normalize`, `Country`, `IsPlausible`, nur die Form).
+- Enums werden als Text gespeichert und übertragen (`JsonStringEnumConverter`).
+
+### Rundungsregel
+
+Zwei Stellen, ab der Hälfte weg von null (wie `InvoiceMath.Round` in MatBill.Domain). `TaxMath.Breakdown(beträge, PriceMode)` gruppiert
+die Positionen nach Fall und Satz und rundet die Steuer **einmal je Gruppe** auf die Summe, nie je Position:
+
+- netto: Netto = Summe, Steuer = `Round(Netto × Satz / 100)`, Brutto = Netto + Steuer;
+- brutto: Brutto = Summe, Netto = `Round(Brutto × 100 / (100 + Satz))`, Steuer = Brutto − Netto;
+- Fälle mit `SelfAssessed` (Empfänger schuldet die Steuer): Steuer 0, Netto = Brutto = Summe, `SelfAssessedTax` = `Round(Netto × Satz / 100)`;
+- Reihenfolge der Steuerzeilen: Satz absteigend, dann `Sort` des Falls.
+
+### Schlüssel der Fälle (Vertrag, nie umbenennen)
+
+| Schlüssel | Richtung | Satz | Kategorie | Hinweis |
+|---|---|---|---|---|
+| `taxable` | Ausgang | nach Klasse | S, Z bei 0 % | – |
+| `exempt` | Ausgang | keiner | E | Text des Belegs |
+| `small-business` | Ausgang | keiner | E | § 19 UStG |
+| `reverse-charge` | Ausgang | keiner | AE | Steuerschuldnerschaft des Leistungsempfängers |
+| `eu-service` | Ausgang | keiner | AE | wie `reverse-charge` |
+| `intra-eu-supply` | Ausgang | keiner | K | steuerfreie innergemeinschaftliche Lieferung |
+| `export` | Ausgang | keiner | G | steuerfreie Ausfuhrlieferung |
+| `outside-scope` | Ausgang | keiner | O | nicht im Inland steuerbar |
+| `margin` | Ausgang | keiner | E (`VATEX-EU-F`) | § 25a, nur je Position |
+| `oss` | Ausgang | Zielland | S | – |
+| `input` | Eingang | nach Klasse | S | – |
+| `input-reverse-charge` | Eingang | nach Klasse, selbst geschuldet | AE | – |
+| `input-intra-eu` | Eingang | nach Klasse, selbst geschuldet | K | – |
+| `input-none` | Eingang | keiner | E | – |
+
+Satzklassen: `standard`, `reduced`, `zero`, `restaurant-food`.
+
+### Zu prüfen
+
+Kennzahlen der Voranmeldung, DATEV-Schlüssel, Wortlaut der Hinweise, Kategorie und Befreiungscode von `margin`, die Voraussetzungen von
+§ 13b, innergemeinschaftlicher Lieferung, Ausfuhr, nicht steuerbarer Leistung, OSS und § 25a, der Beginn des Satzes 19 % für
+`restaurant-food` (2024-01-01) und die Tabelle von `Suggest` sind Annahmen des Plans oder ungeprüftes Wissen. Jeder solche Wert nennt
+sein Feld in `ToCheck` (`TaxCase.ToCheck`, `TaxRate.ToCheck`); eine Steuerberatung prüft sie im Paket S-04 vor M3 und leert die Liste.

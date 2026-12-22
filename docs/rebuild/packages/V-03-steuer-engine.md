@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-02]
-status: in-arbeit
+status: fertig
 ---
 
 # V-03 · Steuer-Engine
@@ -133,31 +133,31 @@ Reine Funktionen, kein Dienst mit Zustand:
 
 ## Fertig, wenn
 
-- [ ] `TaxRateTests.The_rate_follows_the_date_of_supply` (Theory): `standard` am 2026-12-13 → 19; `reduced` → 7; `zero` → 0;
+- [x] `TaxRateTests.The_rate_follows_the_date_of_supply` (Theory): `standard` am 2026-12-13 → 19; `reduced` → 7; `zero` → 0;
       `restaurant-food` am 2025-12-31 → 19 und am 2026-01-01 → 7; `standard` am 2020-12-31 → `tax_rate_missing`; Klasse `luxury` →
       `tax_class_unknown`. `Overlapping_rates_of_one_class_are_refused`.
-- [ ] `TaxMathTests.Tax_is_rounded_once_on_the_sum_of_a_group` (Theory, netto): 1500,00 zu 19 % → 285,00; drei Beträge 0,33 zu 19 % →
+- [x] `TaxMathTests.Tax_is_rounded_once_on_the_sum_of_a_group` (Theory, netto): 1500,00 zu 19 % → 285,00; drei Beträge 0,33 zu 19 % →
       Netto 0,99, Steuer 0,19 (je Position gerundet wären es 0,18); 7,50 zu 19 % → 1,43; 3,50 zu 7 % → 0,25; −7,50 zu 19 % → −1,43.
-- [ ] `TaxMathTests.Gross_prices_are_split_once_per_group` (Theory, brutto): 119,00 zu 19 % → Netto 100,00, Steuer 19,00; 100,00 zu
+- [x] `TaxMathTests.Gross_prices_are_split_once_per_group` (Theory, brutto): 119,00 zu 19 % → Netto 100,00, Steuer 19,00; 100,00 zu
       19 % → 84,03 und 15,97; 9,99 zu 7 % → 9,34 und 0,65; drei Beträge 0,99 zu 19 % → Brutto 2,97, Netto 2,50, Steuer 0,47;
       −100,00 zu 19 % → −84,03 und −15,97.
-- [ ] `TaxMathTests.The_groups_of_generation_2_still_add_up`: Beträge 30,03 und 0,10 zu 19 %, 4,99 zu 7 %, 100,00 zu 0 % → Gruppen
+- [x] `TaxMathTests.The_groups_of_generation_2_still_add_up`: Beträge 30,03 und 0,10 zu 19 %, 4,99 zu 7 %, 100,00 zu 0 % → Gruppen
       19 % (30,13 / 5,72), 7 % (4,99 / 0,35), 0 % (100,00 / 0,00); Netto 135,12, Steuer 6,07, Brutto 141,19 (aus `SalesRulesTests`).
-- [ ] `TaxMathTests.A_margin_line_shows_no_tax`: 449,00 mit `margin` und 10,00 mit `taxable` 19 % → Brutto 460,90, Steuer 1,90;
+- [x] `TaxMathTests.A_margin_line_shows_no_tax`: 449,00 mit `margin` und 10,00 mit `taxable` 19 % → Brutto 460,90, Steuer 1,90;
       `A_self_assessed_case_shows_no_tax_but_carries_it`: `input-reverse-charge`, 1000,00 zu 19 % → `Tax` 0, `SelfAssessedTax` 190,00.
-- [ ] `TaxSuggestTests` (Theory, Firma in DE mit USt-IdNr.): Kleinunternehmer → `small-business`; Käufer DE → `taxable`; FR,
+- [x] `TaxSuggestTests` (Theory, Firma in DE mit USt-IdNr.): Kleinunternehmer → `small-business`; Käufer DE → `taxable`; FR,
       Unternehmer mit USt-IdNr., Ware → `intra-eu-supply`, Leistung → `eu-service`; FR, Unternehmer ohne USt-IdNr. → `taxable`; FR,
       privat, Ware → `taxable`, mit `CompanyUsesOss` → `oss`; CH, Ware → `export`; CH, Unternehmer, Leistung → `outside-scope`;
       Firma ohne USt-IdNr. und Käufer FR → `taxable`. Eingang: Lieferant DE → `input`; FR mit USt-IdNr., Ware → `input-intra-eu`,
       Leistung → `input-reverse-charge`; Firma Kleinunternehmer → `input-none`.
-- [ ] `TaxCheckTests` (Theory): `intra-eu-supply` ohne USt-IdNr. des Käufers → `tax_buyer_vat_id_missing`, ohne die der Firma →
+- [x] `TaxCheckTests` (Theory): `intra-eu-supply` ohne USt-IdNr. des Käufers → `tax_buyer_vat_id_missing`, ohne die der Firma →
       `tax_seller_vat_id_missing`, Käufer in DE → `tax_buyer_country_not_allowed`; `export` nach FR → `tax_buyer_country_not_allowed`;
       `taxable` als Kleinunternehmer → `tax_small_business_only`; `small-business` ohne Kennzeichen der Firma → `tax_not_small_business`;
       `exempt` ohne Grund → `tax_exemption_reason_missing`; `reverse-charge` an Privat → `tax_buyer_not_business`.
-- [ ] `TaxProfileTests.Every_case_of_the_german_profile_is_complete`: Schlüssel eindeutig, Kategorie aus S, Z, E, AE, K, G, O, jeder
+- [x] `TaxProfileTests.Every_case_of_the_german_profile_is_complete`: Schlüssel eindeutig, Kategorie aus S, Z, E, AE, K, G, O, jeder
       `NoteKey` in `TaxTexts` deutsch und englisch, `EuCountries` hat 27 Einträge; `With_replaces_by_key_and_adds_rates`.
-- [ ] `VatIdTests`: „de 123.456.789" wird `DE123456789`; `EL` ist Griechenland; „DE" allein ist nicht plausibel.
-- [ ] `MatBiz.Domain` hat weiterhin keine Paket- oder Projektreferenz, die dieses Paket hinzufügt; Architekturtests grün, Build ohne
+- [x] `VatIdTests`: „de 123.456.789" wird `DE123456789`; `EL` ist Griechenland; „DE" allein ist nicht plausibel.
+- [x] `MatBiz.Domain` hat weiterhin keine Paket- oder Projektreferenz, die dieses Paket hinzufügt; Architekturtests grün, Build ohne
       Warnung.
 
 ## Hinweise
@@ -176,3 +176,18 @@ Reine Funktionen, kein Dienst mit Zustand:
   Regel (`MarginScheme.Compute`, E-01) und fließt nicht in `TaxMath.Breakdown`.
 - `oss` braucht Sätze des Ziellands. Ohne Daten der Firma (S-01) endet `Decide` mit `tax_rate_missing`; das ist gewollt.
 - Die Schlüssel der Fälle sind Vertrag: Sie stehen in Belegen, Ereignissen, im XML und im Export und werden nie umbenannt.
+
+## Umsetzung (22.12.2026)
+
+- Die Markierung „zu prüfen" heißt im Code `ToCheck`: `TaxCase.ToCheck` und `TaxRate.ToCheck` nennen die Felder, die S-04 bestätigen
+  muss (`Reporting`, `DatevKeys` bei allen vierzehn Fällen; `NoteKey` = Wortlaut der Hinweise; `Requires` bei `reverse-charge`,
+  `eu-service`, `intra-eu-supply`, `export`, `outside-scope`, `margin`, `oss`; `Category` und `ExemptionCode` bei `margin`; `ValidFrom` beim
+  Satz `restaurant-food` 19 %). S-04 leert die Liste je bestätigtem Wert.
+- „nicht BuyerBusiness" bei `oss` ist das eigene Flag `TaxRequirement.BuyerConsumer` (Code `tax_buyer_is_business`). Weitere Codes über die
+  Tabelle hinaus: `tax_direction_mismatch` (Fall der anderen Richtung), `tax_seller_vat_id_invalid` und `tax_buyer_vat_id_invalid` (Nummer
+  da, Form nicht plausibel). `tax_small_business_only` gilt für jeden Ausgangsfall mit Satz (`taxable`, `oss`).
+- `TaxMath.Breakdown` nimmt optional das Profil für `Sort`; ohne Profil gilt bei gleichem Satz der Schlüssel. Fälle mit `SelfAssessed`
+  werden auch im Bruttomodus nicht herausgerechnet (der Beleg enthält keine Steuer): Netto = Brutto = Summe.
+- `Suggest` für Zeilen, die die Tabelle nicht nennt (zu prüfen in S-04): Leistung an Privat außerhalb der EU → `taxable`; `oss` nur für
+  Ware; Eingang aus dem Ausland ohne die Voraussetzungen von `input-intra-eu`/`input-reverse-charge` → `input-none`.
+- Befreiungscodes (VATEX) stehen nur bei `margin`; ob AE, K, G und O einen Code brauchen, klären V-08 und S-04.
