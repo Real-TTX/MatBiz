@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Dokumente" (id "documents", V-13): files that belong to no single record, with versions; the files lie in the kernel's file
+       store (K-15). Kernel, EF Core and the tests' access come from src/Modules/Directory.Build.props. -->
+
+</Project>

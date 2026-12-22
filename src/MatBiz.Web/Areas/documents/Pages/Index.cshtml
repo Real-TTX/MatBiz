@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Documents.Pages.IndexModel
+@using MatBiz.Contracts.Filing
+@using MatBiz.Web.Areas.Documents
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["documents.Title"].Value;
+    ViewData["PageSub"] = L["documents.Sub"].Value;
+    var list = Model.List;
+    var canWrite = Model.CanWrite;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<FiledDocumentListItemDto>("title", @<text><a href="@DocumentPaths.Details(item.Id)" data-document="@item.Id">@item.Title</a></text>),
+            BizTable.Column<FiledDocumentListItemDto>("kind", @<text>@item.KindLabel</text>),
+            BizTable.Column<FiledDocumentListItemDto>("file", @<text>@item.FileName</text>, hideOnPhone: true),
+            BizTable.Column<FiledDocumentListItemDto>("size", @<text>@UiHtml.Bytes(item.Size)</text>, hideOnPhone: true),
+            BizTable.Column<FiledDocumentListItemDto>("version", @<text>@item.CurrentVersion</text>, hideOnPhone: true),
+            BizTable.Column<FiledDocumentListItemDto>("updated", @<text>@UiDates.Stamp(item.Updated)</text>, hideOnPhone: true),
+        ],
+        d => canWrite
+            ? [new RowAction("download", L["documents.Download"].Value, DocumentPaths.Download(d.Id)), new RowAction("edit", L["documents.Edit.Action"].Value, DocumentPaths.Edit(d.Id))]
+            : [new RowAction("download", L["documents.Download"].Value, DocumentPaths.Download(d.Id))]);
+}
+@section TopActions {
+    @if (canWrite)
+    {
+        <a class="mat-btn mat-btn--primary" href="/documents/Upload" id="documents-upload">@UiHtml.Icon("upload")<span>@L["documents.Upload.Action"]</span></a>
+    }
+}
+<div class="mat-list" id="documents">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("file-text", L["documents.Empty.Title"].Value, L["documents.Empty.Text"].Value, canWrite ? "/documents/Upload" : null, canWrite ? L["documents.Upload.Action"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Areas.Documents.Pages.EditModel
+@using MatBiz.Web.Areas.Documents
+@{
+    Layout = "_BizLayout";
+    var title = string.IsNullOrEmpty(Model.Shown) ? L["documents.Edit.Title"].Value : Model.Shown;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["documents.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["documents.Title"].Value, "/documents"), (title, DocumentPaths.Details(Model.Id)), (L["documents.Edit.Action"].Value, null) };
+    ViewData["ActiveHref"] = "/documents";
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="document-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Title" label="@L["documents.Field.Title"]" required value="@Model.Title" maxlength="200" msg-required="@L["documents.Error.TitleRequired"]" autocomplete="off" full />
+            <mat-field name="Kind" kind="select" label="@L["documents.Field.Kind"]" value="@Model.Kind" options="Model.Kinds" />
+            <mat-field name="Tags" label="@L["documents.Field.Tags"]" value="@Model.Tags" hint="@L["documents.Field.Tags.Hint"]" autocomplete="off" />
+            <mat-field name="Description" kind="textarea" label="@L["documents.Field.Description"]" value="@Model.Description" maxlength="4000" full />
+        </div>
+    </div>
+    <partial name="_CustomFields" model="Model.Custom" />
+    <mat-buttons save="@L["documents.Save"].Value" back="@DocumentPaths.Details(Model.Id)" delete-handler="@(Model.CanDelete ? "Delete" : null)"
+                 delete-confirm="@L["documents.DeleteConfirm"]" />
+</form>

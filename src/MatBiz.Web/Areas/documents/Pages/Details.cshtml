@@ -1,0 +1,135 @@
+@page
+@model MatBiz.Web.Areas.Documents.Pages.DetailsModel
+@using MatBiz.Web.Areas.Documents
+@{
+    Layout = "_BizLayout";
+    var d = Model.Document;
+    ViewData["Title"] = d.Title;
+    ViewData["PageSub"] = L["documents.Details.Sub", d.KindLabel, d.FileName, d.CurrentVersion].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["documents.Title"].Value, "/documents"), (d.Title, null) };
+    ViewData["ActiveHref"] = "/documents";
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="@DocumentPaths.Download(d.Id)" id="document-download" download>@UiHtml.Icon("download")<span>@L["documents.Download"]</span></a>
+    @if (Model.CanWrite)
+    {
+        <a class="mat-btn mat-btn--primary" href="@DocumentPaths.Edit(d.Id)" id="document-edit">@UiHtml.Icon("edit")<span>@L["documents.Edit.Action"]</span></a>
+    }
+}
+@if (Model.Tabs is { } tabs)
+{
+    @* what other modules add to a document (K-13): their actions in the head, their tabs beside the document's own page *@
+    <partial name="_RecordActions" model="Model.Actions" />
+    <partial name="_RecordTabs" model="tabs" />
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5 mat-stack">
+        <div class="mat-card" id="document-facts">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["documents.Details.Facts"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["documents.Field.Kind"]</dt>
+                    <dd data-fact="kind">@d.KindLabel</dd>
+                    <dt>@L["documents.Field.File"]</dt>
+                    <dd data-fact="file"><a href="@DocumentPaths.Download(d.Id)" download>@d.FileName</a></dd>
+                    <dt>@L["documents.Column.Size"]</dt>
+                    <dd data-fact="size">@UiHtml.Bytes(d.Size)</dd>
+                    <dt>@L["documents.Column.Version"]</dt>
+                    <dd data-fact="version">@d.CurrentVersion</dd>
+                    <dt>@L["documents.Field.Tags"]</dt>
+                    <dd data-fact="tags">
+                        @if (d.Tags.Count == 0)
+                        {
+                            <span class="mat-muted">@L["documents.None"]</span>
+                        }
+                        else
+                        {
+                            foreach (var tag in d.Tags)
+                            {
+                                <span class="mat-tag">@tag</span>
+                            }
+                        }
+                    </dd>
+                    <dt>@L["documents.Field.Description"]</dt>
+                    <dd data-fact="description">@(string.IsNullOrEmpty(d.Description) ? L["documents.None"].Value : d.Description)</dd>
+                    <dt>@L["documents.Column.Created"]</dt>
+                    <dd data-fact="created">@UiDates.Stamp(d.Created)</dd>
+                </dl>
+            </div>
+        </div>
+        <partial name="_CustomValues" model="Model.CustomValues" />
+        @if (Model.CanWrite)
+        {
+            <form class="mat-form" method="post" asp-page-handler="Version" enctype="multipart/form-data" novalidate id="document-version">
+                <partial name="_MatFormSummary" model="ViewData.ModelState" />
+                <input type="hidden" name="Id" value="@d.Id" />
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["documents.Version.New"]</h2></div>
+                    <div class="mat-card__body mat-form">
+                        <mat-field name="file" kind="file" label="@L["documents.Field.File"]" required accept="@Model.Accept" max-size="@(Model.MaxSizeMb + " MB")"
+                                   hint="@L["documents.Version.Hint"]" msg-required="@L["documents.Error.FileRequired"]" full />
+                        <mat-field name="Comment" label="@L["documents.Field.Comment"]" value="@Model.Comment" maxlength="300" autocomplete="off" full />
+                    </div>
+                </div>
+                <mat-buttons save="@L["documents.Version.Upload"].Value" save-icon="upload" />
+            </form>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-7 mat-stack">
+        <div class="mat-card" id="document-versions">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["documents.Versions.Title"]</h2></div>
+            <div class="mat-card__body">
+                <mat-table caption="@L["documents.Versions.Title"]">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="mat-num">@L["documents.Column.Version"]</th>
+                            <th scope="col">@L["documents.Column.File"]</th>
+                            <th scope="col" class="mat-num">@L["documents.Column.Size"]</th>
+                            <th scope="col">@L["documents.Versions.Uploaded"]</th>
+                            <th scope="col"><span class="mat-sr-only">@L["documents.Download"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in d.Versions)
+                        {
+                            <tr data-version="@v.Number">
+                                <td class="mat-num" data-label="@L["documents.Column.Version"]">
+                                    @v.Number
+                                    @if (v.Number == d.CurrentVersion)
+                                    {
+                                        <span class="mat-pill mat-pill--accent">@L["documents.Versions.Current"]</span>
+                                    }
+                                </td>
+                                <td class="mat-table__primary" data-label="@L["documents.Column.File"]">
+                                    <div>@v.FileName</div>
+                                    @if (!string.IsNullOrEmpty(v.Comment))
+                                    {
+                                        <div class="mat-muted" data-comment>@v.Comment</div>
+                                    }
+                                </td>
+                                <td class="mat-num" data-label="@L["documents.Column.Size"]">@UiHtml.Bytes(v.Size)</td>
+                                <td data-label="@L["documents.Versions.Uploaded"]">
+                                    @UiDates.Stamp(v.Created)
+                                    <div class="mat-muted">@(v.CreatedBy ?? L["documents.System"].Value)</div>
+                                </td>
+                                <td data-label="@L["documents.Download"]">
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@DocumentPaths.Download(d.Id, v.Number)" download data-download="@v.Number"
+                                       aria-label="@L["documents.Versions.Download", v.Number]" title="@L["documents.Versions.Download", v.Number]">@UiHtml.Icon("download")</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </div>
+        </div>
+        @if (Model.History is { } history)
+        {
+            <div class="mat-card" id="history">
+                <div class="mat-card__body">
+                    <h2 class="mat-card__title">@L["audit.History.Title"]</h2>
+                    <partial name="_History" model="history" />
+                </div>
+            </div>
+        }
+    </div>
+</div>
