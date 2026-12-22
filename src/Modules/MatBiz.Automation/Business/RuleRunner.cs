@@ -1,6 +1,7 @@
 using MatBiz.Automation.Data;
 using MatBiz.Contracts.Automation;
 using MatBiz.Contracts.Events;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -26,8 +27,9 @@ public sealed class RuleRunner(IServiceProvider services) : IEventHandler
 }
 
 /// <summary>
-/// Removes the finished runs (done or skipped) of the company that are older than <c>automation.keepRunsDays</c>, with their steps; failed runs
-/// stay until they are done. Runs as a job of the module in each company where it is on.
+/// Keeps the protocol of the company to <c>automation.keepRunsDays</c>: finished runs (done or skipped) and failed runs of a deleted rule go with
+/// their steps; a failed run of a living rule stays in the protocol, but the event it kept (names, amounts) and its secrets go, so it can no
+/// longer be run again. Runs as a job of the module in each company where it is on.
 /// </summary>
 /// <param name="services">The services of the job's scope.</param>
 public sealed class RunCleanup(IServiceProvider services) : IModuleJob
@@ -38,8 +40,13 @@ public sealed class RunCleanup(IServiceProvider services) : IModuleJob
         var db = services.GetRequiredService<AutomationDbContext>();
         var days = services.GetRequiredService<IModuleSettings<AutomationModule>>().GetInt(AutomationModule.KeepRunsDays, AutomationModule.DefaultKeepRunsDays);
         var before = host.Clock.GetUtcNow().UtcDateTime.AddDays(-Math.Max(1, days));
-        var old = db.RuleRun.Where(r => (r.Status == RuleRunStatus.Done || r.Status == RuleRunStatus.Skipped) && r.FinishedDate != null && r.FinishedDate < before);
+        var deleted = db.Rule.IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).Where(r => r.UpdateState == UpdateState.Deleted).Select(r => r.Id);
+        var old = db.RuleRun.Where(r =>
+            ((r.Status == RuleRunStatus.Done || r.Status == RuleRunStatus.Skipped) && r.FinishedDate != null && r.FinishedDate < before)
+            || (r.Status == RuleRunStatus.Failed && r.StartedDate < before && deleted.Contains(r.RuleId)));
         await db.RuleRunStep.Where(s => old.Any(r => r.Id == s.RuleRunId)).ExecuteDeleteAsync(ct);
         await old.ExecuteDeleteAsync(ct);
+        await db.RuleRun.Where(r => r.Status == RuleRunStatus.Failed && r.StartedDate < before && (r.Envelope != null || r.SecretsProtected != null))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Envelope, (string?)null).SetProperty(r => r.SecretsProtected, (string?)null), ct);
     }
 }

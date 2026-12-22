@@ -7,6 +7,7 @@ using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
@@ -14,9 +15,9 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Automation.Business;
 
 /// <summary>
-/// The protocol of the runs of the company: newest first, by rule and state; a failed run can be run again by hand ("Erneut ausführen"), which
-/// does only the steps that are missing. Runs are no audit and no change log; reading needs <see cref="AutomationModule.Read"/>, a retry
-/// <see cref="AutomationModule.Manage"/>.
+/// The protocol of the runs of the company: newest first, by rule and state, only runs of events the person may read (the module's right and
+/// the right of its kind of record); a failed run can be run again by hand ("Erneut ausführen"), which finishes the actions it started with.
+/// Runs are no audit and no change log; reading needs <see cref="AutomationModule.Read"/>, a retry <see cref="AutomationModule.Manage"/>.
 /// </summary>
 public sealed class RuleRunService
 {
@@ -24,17 +25,21 @@ public sealed class RuleRunService
     private readonly AutomationDbContext _db;
     private readonly RuleEngine _engine;
     private readonly ICompanyReader _companies;
+    private readonly IEventCatalog _catalog;
+    private readonly IWebhookQueue _webhooks;
 
     // the context is internal, so the constructor is too: the module registers a factory
-    internal RuleRunService(IBizHost host, AutomationDbContext db, RuleEngine engine, ICompanyReader companies)
+    internal RuleRunService(IBizHost host, AutomationDbContext db, RuleEngine engine, ICompanyReader companies, IEventCatalog catalog, IWebhookQueue webhooks)
     {
         _host = host;
         _db = db;
         _engine = engine;
         _companies = companies;
+        _catalog = catalog;
+        _webhooks = webhooks;
     }
 
-    /// <summary>A page of the runs (without their steps), newest first.</summary>
+    /// <summary>A page of the runs (without their steps) of events the person may read, newest first.</summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<PageResult<RuleRunDto>> ListAsync(RunQuery query, CancellationToken ct = default)
     {
@@ -46,7 +51,8 @@ public sealed class RuleRunService
             return new PageResult<RuleRunDto>([], 0, 0, 1, page.PageSize);
         }
 
-        var all = _db.RuleRun.AsNoTracking();
+        var readable = Readable();
+        var all = _db.RuleRun.AsNoTracking().Where(r => readable.Contains(r.EventType));
         var total = await all.CountAsync(ct);
         var rows = all;
         if (query.RuleId is { } ruleId)
@@ -63,10 +69,10 @@ public sealed class RuleRunService
         var matching = await rows.CountAsync(ct);
         var items = await rows.OrderByDescending(r => r.StartedDate).ThenByDescending(r => r.Id).Skip(page.Skip).Take(page.PageSize).ToListAsync(ct);
         var rules = await RulesOfAsync(items, ct);
-        return new PageResult<RuleRunDto>([.. items.Select(r => ToDto(r, rules, withSteps: false))], total, matching, page.Page, page.PageSize);
+        return new PageResult<RuleRunDto>([.. items.Select(r => ToDto(r, rules, withSteps: false, deliveries: null))], total, matching, page.Page, page.PageSize);
     }
 
-    /// <summary>One run with its steps; null when there is none in the company.</summary>
+    /// <summary>One run with its steps (and how the calls of its webhooks stand); null when there is none in the company or the person may not read its event.</summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<RuleRunDto?> FindAsync(Guid id, CancellationToken ct = default)
     {
@@ -77,14 +83,26 @@ public sealed class RuleRunService
         }
 
         var run = await _db.RuleRun.AsNoTracking().Include(r => r.Steps).FirstOrDefaultAsync(r => r.AppId == id, ct);
-        return run is null ? null : ToDto(run, await RulesOfAsync([run], ct), withSteps: true);
+        if (run is null || !_catalog.MayRead(run.EventType))
+        {
+            return null;
+        }
+
+        var deliveries = run.Steps
+            .Where(s => s.ActionId == WebhookAction.ActionId && Guid.TryParse(s.Result, out _))
+            .Select(s => Guid.Parse(s.Result!))
+            .ToList();
+        return ToDto(run, await RulesOfAsync([run], ct), withSteps: true, deliveries.Count == 0 ? null : await _webhooks.FindAsync(deliveries, ct));
     }
 
     /// <summary>
-    /// Runs a failed run again now, as the rule is now: the steps that are done stay done, the rest run in order. A step that fails again leaves
-    /// the run failed (the answer shows why).
+    /// Runs a failed run again now: the steps that are done stay done, the rest of the actions it started with run in order. A step that fails
+    /// again leaves the run failed (the answer shows why).
     /// </summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>not_failed</c>, <c>rule_deleted</c>.</exception>
+    /// <exception cref="BizException">
+    /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c> (also: the event is gone after <c>automation.keepRunsDays</c>), <c>not_failed</c>,
+    /// <c>rule_deleted</c>.
+    /// </exception>
     public async Task<RuleRunDto> RetryAsync(Guid id, CancellationToken ct = default)
     {
         _host.Actor.Demand(AutomationModule.Manage);
@@ -93,8 +111,12 @@ public sealed class RuleRunService
             throw new BizException("no_company", "kernel.Error.NoCompany");
         }
 
-        var run = await _db.RuleRun.AsNoTracking().FirstOrDefaultAsync(r => r.AppId == id, ct)
-                  ?? throw new BizException("not_found", "automation.Error.RunNotFound");
+        var run = await _db.RuleRun.AsNoTracking().FirstOrDefaultAsync(r => r.AppId == id, ct);
+        if (run is null || !_catalog.MayRead(run.EventType))
+        {
+            throw new BizException("not_found", "automation.Error.RunNotFound");
+        }
+
         if (run.Status != RuleRunStatus.Failed)
         {
             throw new BizException("not_failed", "automation.Error.NotFailed");
@@ -103,6 +125,20 @@ public sealed class RuleRunService
         if (!await _db.Rule.AnyAsync(r => r.Id == run.RuleId, ct))
         {
             throw new BizException("rule_deleted", "automation.Error.RuleDeleted");
+        }
+
+        if (run.Envelope is null)
+        {
+            throw new BizException("not_found", "automation.Error.EventGone");
+        }
+
+        // the run acts as the system: whoever starts it again must be allowed what its actions do
+        foreach (var definition in RuleData.Actions(run.Actions))
+        {
+            if (_engine.Action(definition.Id) is { } action && action.RequiredRights(definition.Parameters).FirstOrDefault(r => !_host.Actor.Has(r)) is not null)
+            {
+                throw new BizException(BizActor.ForbiddenCode, "automation.Error.ActionForbidden", Text.In(_host.Actor.Language, action.LabelKey));
+            }
         }
 
         var company = await _companies.CurrentAsync(ct);
@@ -118,6 +154,10 @@ public sealed class RuleRunService
         return await FindAsync(id, ct) ?? throw new BizException("not_found", "automation.Error.RunNotFound");
     }
 
+    /// <summary>The types of event the person may read (those of the modules that are on).</summary>
+    private List<string> Readable() =>
+        [.. _catalog.Events.Select(e => e.Type).Distinct(StringComparer.Ordinal).Where(_catalog.MayRead)];
+
     /// <summary>The rules of the company, the deleted ones too (a run keeps its rule).</summary>
     private IQueryable<Rule> Rules() => _db.Rule.AsNoTracking().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]);
 
@@ -127,11 +167,14 @@ public sealed class RuleRunService
         return await Rules().Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
     }
 
-    private RuleRunDto ToDto(RuleRun run, IReadOnlyDictionary<long, Rule> rules, bool withSteps)
+    private RuleRunDto ToDto(RuleRun run, IReadOnlyDictionary<long, Rule> rules, bool withSteps, IReadOnlyDictionary<Guid, WebhookDeliveryDto>? deliveries)
     {
         var rule = rules.GetValueOrDefault(run.RuleId);
         var deleted = rule is null || rule.UpdateState == UpdateState.Deleted;
         var language = _host.Actor.Language;
+        var label = _catalog.Events.Where(e => e.Type == run.EventType).MaxBy(e => e.Version) is { } definition
+            ? (TextCatalog.Find(definition.ModuleId + ".Module.Name", language) ?? definition.ModuleId) + ": " + Text.In(language, definition.DescriptionKey)
+            : run.EventType;
         return new RuleRunDto(
             run.AppId,
             rule?.AppId ?? Guid.Empty,
@@ -144,7 +187,7 @@ public sealed class RuleRunService
             RuleData.Utc(run.StartedDate),
             run.FinishedDate is { } finished ? RuleData.Utc(finished) : null,
             run.Error,
-            run.Status == RuleRunStatus.Failed && !deleted,
+            run.Status == RuleRunStatus.Failed && !deleted && run.Envelope is not null,
             withSteps
                 ? [.. run.Steps.OrderBy(s => s.Position).Select(s => new RuleRunStepDto(
                     s.Position,
@@ -153,7 +196,9 @@ public sealed class RuleRunService
                     s.Status,
                     s.Result,
                     s.Error,
-                    RuleData.Utc(s.UpdateDate)))]
-                : []);
+                    RuleData.Utc(s.UpdateDate),
+                    s.ActionId == WebhookAction.ActionId && Guid.TryParse(s.Result, out var delivery) ? deliveries?.GetValueOrDefault(delivery) : null))]
+                : [],
+            label);
     }
 }

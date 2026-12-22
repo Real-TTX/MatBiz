@@ -42,6 +42,12 @@ public interface IAutomationAction
     /// </summary>
     bool HasSecret => false;
 
+    /// <summary>
+    /// The rights the person needs who saves or switches on a rule with this action and <paramref name="parameters"/> (the rule runs as the
+    /// system later): a webhook sends data outside (<c>kernel.webhooks.manage</c>), closing a point needs the rights of its module.
+    /// </summary>
+    IReadOnlyList<string> RequiredRights(IReadOnlyDictionary<string, string> parameters) => [];
+
     /// <summary>Whether it can run in the actor's company now (a mail needs a way out); an unavailable action is left out of the form.</summary>
     Task<bool> IsAvailableAsync(CancellationToken ct);
 

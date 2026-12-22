@@ -116,7 +116,11 @@ public sealed record RuleSecretDto(int Position, string Key, string Secret);
 /// <summary>A rule after it was saved, with the secrets made by this save (once).</summary>
 /// <param name="Rule">The rule.</param>
 /// <param name="Secrets">The new secrets; empty when none was made.</param>
-public sealed record RuleSavedDto(RuleDto Rule, IReadOnlyList<RuleSecretDto> Secrets);
+public sealed record RuleSavedDto(RuleDto Rule, IReadOnlyList<RuleSecretDto> Secrets) : Client.IReplayRedacted
+{
+    /// <summary>The answer without the secrets (what the server keeps for a repeat of the call).</summary>
+    public object ForReplay() => this with { Secrets = [] };
+}
 
 /// <summary>What the list of rules asks for.</summary>
 /// <param name="Search">Part of the name or the type of event; null for all.</param>
@@ -132,7 +136,19 @@ public sealed record RuleQuery(string? Search = null, bool? Active = null, int P
 /// <param name="Description">What happened, in words.</param>
 /// <param name="Fields">The fields of its payload (and <c>type</c>).</param>
 /// <param name="Sample">A sample payload as JSON.</param>
-public sealed record TriggerDto(string Type, string Module, string ModuleName, string Description, IReadOnlyList<EventFieldDto> Fields, string? Sample);
+public sealed record TriggerDto(string Type, string Module, string ModuleName, string Description, IReadOnlyList<TriggerFieldDto> Fields, string? Sample)
+{
+    /// <summary>The event in words: module and description (<c>Kontakte: Ein Kontakt wurde angelegt.</c>).</summary>
+    public string Label => ModuleName + ": " + Description;
+}
+
+/// <summary>A field of the payload of a trigger, as a condition and a template use it.</summary>
+/// <param name="Name">Its name in the payload (<c>isCustomer</c>), written <c>{isCustomer}</c> in a template.</param>
+/// <param name="Label">The field in words (<c>Kunde</c>); its name when there are none.</param>
+/// <param name="Type">Its type in the event contract (<c>string</c>, <c>integer</c>, <c>number</c>, <c>boolean</c>, <c>date-time</c>, <c>array</c>, <c>object</c>).</param>
+/// <param name="Nullable">Whether it may be null.</param>
+/// <param name="Simple">Whether a condition and a template can use it (no list, no object).</param>
+public sealed record TriggerFieldDto(string Name, string Label, string Type, bool Nullable, bool Simple);
 
 /// <summary>How a parameter of an action is entered.</summary>
 public enum ActionParameterKind
@@ -229,7 +245,16 @@ public sealed record RunQuery(Guid? RuleId = null, RuleRunStatus? Status = null,
 /// <param name="Result">What it made (the key of a point, the id of a mail, the answer of a webhook); null for nothing.</param>
 /// <param name="Error">Why it failed; null when it did not.</param>
 /// <param name="FinishedUtc">When it was last tried.</param>
-public sealed record RuleRunStepDto(int Position, string ActionId, string ActionLabel, RuleRunStepStatus Status, string? Result, string? Error, DateTimeOffset FinishedUtc);
+/// <param name="Delivery">How the call of a webhook stands in the kernel's queue (sent later, tried again with growing pauses); null for another step.</param>
+public sealed record RuleRunStepDto(
+    int Position,
+    string ActionId,
+    string ActionLabel,
+    RuleRunStepStatus Status,
+    string? Result,
+    string? Error,
+    DateTimeOffset FinishedUtc,
+    WebhookDeliveryDto? Delivery = null);
 
 /// <summary>One run of a rule for one event.</summary>
 /// <param name="Id">The id of the run.</param>
@@ -245,6 +270,7 @@ public sealed record RuleRunStepDto(int Position, string ActionId, string Action
 /// <param name="Error">Why it failed (or was skipped by the brake); null otherwise.</param>
 /// <param name="CanRetry">Whether "Erneut ausführen" goes (a failed run of a rule that still exists).</param>
 /// <param name="Steps">Its steps (in the list of runs: empty).</param>
+/// <param name="EventLabel">The event in words (<c>Kontakte: Ein Kontakt wurde angelegt.</c>); its type when its module is off.</param>
 public sealed record RuleRunDto(
     Guid Id,
     Guid RuleId,
@@ -258,7 +284,8 @@ public sealed record RuleRunDto(
     DateTimeOffset? FinishedUtc,
     string? Error,
     bool CanRetry,
-    IReadOnlyList<RuleRunStepDto> Steps);
+    IReadOnlyList<RuleRunStepDto> Steps,
+    string EventLabel);
 
 /// <summary>A rule to start from ("Neuer Kunde: Begrüßungsanruf"): offered while its event is there.</summary>
 /// <param name="Key">Its key (<c>welcome</c>).</param>
@@ -278,7 +305,8 @@ public sealed record RecentEventDto(Guid EventId, DateTimeOffset OccurredUtc, st
 /// <param name="Value">The value of the condition.</param>
 /// <param name="Actual">What the event said; null when it has no such field.</param>
 /// <param name="Matches">Whether it held.</param>
-public sealed record DryRunConditionDto(string Field, ConditionOperator Operator, string? Value, string? Actual, bool Matches);
+/// <param name="FieldLabel">The field in words.</param>
+public sealed record DryRunConditionDto(string Field, ConditionOperator Operator, string? Value, string? Actual, bool Matches, string FieldLabel);
 
 /// <summary>A step of a dry run: what the action would do, in words.</summary>
 /// <param name="Position">Its place, from 1.</param>

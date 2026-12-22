@@ -191,6 +191,28 @@ public sealed partial class EditModel(IBizHost host, RuleService rules, IPeopleR
         return Redirect("/automation");
     }
 
+    /// <summary>
+    /// The name of the choice of the field of condition <paramref name="row"/> for <paramref name="trigger"/>: each trigger has its own list of
+    /// fields, shown while it is chosen (<c>C0.Field@contacts.contact.created</c>).
+    /// </summary>
+    public static string FieldName(int row, string? trigger) => $"C{row}.Field@{trigger}";
+
+    /// <summary>
+    /// The fields of <paramref name="trigger"/> a condition can check, in words with the technical name as a hint; a field the rule names that
+    /// the event does not have (any more) stays as its own choice.
+    /// </summary>
+    public IReadOnlyList<Choice> FieldChoices(TriggerDto trigger, string? current)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        var fields = trigger.Fields.Where(f => f.Simple).Select(f => new Choice(f.Name, f.Label, f.Name)).ToList();
+        if (trigger.Type == Input.EventType && current is { Length: > 0 } && !fields.Any(f => string.Equals(f.Value, current, StringComparison.OrdinalIgnoreCase)))
+        {
+            fields.Add(new Choice(current, current, Text.T("automation.Condition.Unknown")));
+        }
+
+        return [new Choice(string.Empty, Text.T("automation.Condition.Choose")), .. fields];
+    }
+
     /// <summary>The name of the field of a parameter: <c>A0.todo.title</c>.</summary>
     public static string ParamName(int slot, string action, string parameter) => $"A{slot}.{action}.{parameter}";
 
@@ -247,7 +269,7 @@ public sealed partial class EditModel(IBizHost host, RuleService rules, IPeopleR
         var conditions = new List<ConditionDto>();
         for (var i = 0; i < RuleService.MaxConditions; i++)
         {
-            var field = form[$"C{i}.Field"].ToString().Trim();
+            var field = form[FieldName(i, form["EventType"].ToString())].ToString().Trim();
             if (field.Length == 0)
             {
                 continue;
@@ -303,7 +325,8 @@ public sealed partial class EditModel(IBizHost host, RuleService rules, IPeopleR
         if (m.Groups[1].Value == "Conditions")
         {
             // the form leaves empty rows out: the n-th condition is the n-th row with a field
-            return $"C{RowOf(index)}.{rest ?? "Field"}";
+            var row = RowOf(index);
+            return rest is null or "Field" ? FieldName(row, Request.Form["EventType"].ToString()) : $"C{row}.{rest}";
         }
 
         var slot = SlotOf(index);
@@ -316,7 +339,7 @@ public sealed partial class EditModel(IBizHost host, RuleService rules, IPeopleR
         var seen = -1;
         for (var i = 0; i < RuleService.MaxConditions; i++)
         {
-            if (Request.Form[$"C{i}.Field"].ToString().Trim().Length > 0 && ++seen == index)
+            if (Request.Form[FieldName(i, Request.Form["EventType"].ToString())].ToString().Trim().Length > 0 && ++seen == index)
             {
                 return i;
             }

@@ -13,6 +13,7 @@ using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Security;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Todos;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Automation;
@@ -107,11 +108,26 @@ public sealed class AutomationModule : BizModule
             sp.GetRequiredService<IBizHost>(),
             sp.GetRequiredService<AutomationDbContext>(),
             sp.GetRequiredService<RuleEngine>(),
-            sp.GetRequiredService<ICompanyReader>()));
+            sp.GetRequiredService<ICompanyReader>(),
+            sp.GetRequiredService<IEventCatalog>(),
+            sp.GetRequiredService<IWebhookQueue>()));
         services.AddAutomationAction<TodoAction>();
         services.AddAutomationAction<MailAction>();
         services.AddAutomationAction<WebhookAction>();
         services.AddAutomationAction<TodoCloseAction>();
         services.AddDemoData<AutomationDemo>();
+    }
+
+    /// <summary>
+    /// Switched on in a company (again): its active rules handle the events from now on, nothing of the time the module was off is caught up,
+    /// and the brake starts a new count.
+    /// </summary>
+    public override async Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var now = context.Services.GetRequiredService<IBizHost>().Clock.GetUtcNow().UtcDateTime;
+        await context.Services.GetRequiredService<AutomationDbContext>().Rule
+            .Where(r => r.IsActive)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ActiveSince, now), ct);
     }
 }

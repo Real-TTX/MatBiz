@@ -48,13 +48,14 @@ public sealed record RuleCondition(string Field, ConditionOperator Operator, str
     /// <summary>Whether a comparison needs a value.</summary>
     public static bool NeedsValue(ConditionOperator op) => op is not (ConditionOperator.IsEmpty or ConditionOperator.IsNotEmpty);
 
-    /// <summary>Whether this condition holds for <paramref name="fields"/>.</summary>
+    /// <summary>Whether this condition holds for <paramref name="fields"/> (numbers read in the language of <paramref name="fields"/>).</summary>
     public bool Matches(RuleFields fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
         var field = fields.Field(Field ?? string.Empty);
         var text = field?.Text ?? string.Empty;
         var value = Value?.Trim() ?? string.Empty;
+        var language = fields.Language;
         switch (Operator)
         {
             case ConditionOperator.IsEmpty:
@@ -62,7 +63,7 @@ public sealed record RuleCondition(string Field, ConditionOperator Operator, str
             case ConditionOperator.IsNotEmpty:
                 return !string.IsNullOrWhiteSpace(text);
             case ConditionOperator.NotEquals:
-                return field is null || Compare(field, value) != 0;
+                return field is null || Compare(field, value, language) != 0;
         }
 
         if (field is null)
@@ -72,16 +73,20 @@ public sealed record RuleCondition(string Field, ConditionOperator Operator, str
 
         return Operator switch
         {
-            ConditionOperator.Equals => Compare(field, value) == 0,
+            ConditionOperator.Equals => Compare(field, value, language) == 0,
             ConditionOperator.Contains => text.Contains(value, StringComparison.OrdinalIgnoreCase),
-            ConditionOperator.GreaterThan => Ordered(field, value) is > 0,
-            ConditionOperator.LessThan => Ordered(field, value) is < 0,
+            ConditionOperator.GreaterThan => Ordered(field, value, language) is > 0,
+            ConditionOperator.LessThan => Ordered(field, value, language) is < 0,
             _ => false,
         };
     }
 
-    /// <summary>A number written with a point or a comma (<c>1500.5</c>, <c>1500,5</c>, <c>-3</c>); null for anything else.</summary>
-    public static decimal? ParseNumber(string? text)
+    /// <summary>
+    /// A number as it is written in <paramref name="language"/> (<c>de</c>, <c>en</c>): in German <c>1.500</c> and <c>1.500,25</c> carry points
+    /// between thousands and <c>1500,5</c> a decimal comma; in English <c>1,500</c> and <c>1,500.25</c> carry commas between thousands. Either
+    /// language also reads <c>1500.5</c> and <c>1500,5</c>; null for anything else.
+    /// </summary>
+    public static decimal? ParseNumber(string? text, string? language = "de")
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -89,9 +94,15 @@ public sealed record RuleCondition(string Field, ConditionOperator Operator, str
         }
 
         var t = text.Trim();
-        // one comma and no point: a decimal comma
-        if (t.Count(c => c == ',') == 1 && !t.Contains('.', StringComparison.Ordinal))
+        var english = string.Equals(language, "en", StringComparison.OrdinalIgnoreCase);
+        var (group, point) = english ? (',', '.') : ('.', ',');
+        if (Grouped(t, group, point))
         {
+            t = t.Replace(group.ToString(), string.Empty, StringComparison.Ordinal).Replace(point, '.');
+        }
+        else if (t.Count(c => c == ',') == 1 && !t.Contains('.', StringComparison.Ordinal))
+        {
+            // one comma and no point: a decimal comma
             t = t.Replace(',', '.');
         }
 
@@ -106,37 +117,71 @@ public sealed record RuleCondition(string Field, ConditionOperator Operator, str
         _ => null,
     };
 
+    /// <summary>
+    /// Whether <paramref name="text"/> carries separators between thousands: digits in groups of three behind one to three, with an optional
+    /// fraction (<c>1.500</c>, <c>-12.345.678,9</c> in German).
+    /// </summary>
+    private static bool Grouped(string text, char group, char point)
+    {
+        var body = text.StartsWith('-') ? text[1..] : text;
+        var cut = body.IndexOf(point, StringComparison.Ordinal);
+        var whole = cut < 0 ? body : body[..cut];
+        if (cut >= 0 && (cut == body.Length - 1 || !body[(cut + 1)..].All(char.IsAsciiDigit)))
+        {
+            return false;
+        }
+
+        var parts = whole.Split(group);
+        return parts.Length > 1
+               && parts[0].Length is >= 1 and <= 3 && parts[0].All(char.IsAsciiDigit)
+               && parts.Skip(1).All(p => p.Length == 3 && p.All(char.IsAsciiDigit));
+    }
+
     /// <summary>0 when the field is the value: yes/no and numbers by their value, text without regard to case.</summary>
-    private static int Compare(RuleField field, string value)
+    private static int Compare(RuleField field, string value, string language)
     {
         if (field.Flag is { } flag && ParseFlag(value) is { } wanted)
         {
             return flag == wanted ? 0 : 1;
         }
 
-        if (NumberOf(field) is { } number && ParseNumber(value) is { } other)
+        if (NumberOf(field, language) is { } number)
         {
-            return number.CompareTo(other);
+            // a number never equals a value that is no number
+            return ParseNumber(value, language) is { } other ? number.CompareTo(other) : field.Number is null ? Text(field, value) : 1;
         }
 
-        return string.Compare(field.Text, value, StringComparison.OrdinalIgnoreCase);
+        return Text(field, value);
     }
 
-    /// <summary>The order of field and value: numbers as numbers, else text without regard to case; null for yes/no.</summary>
-    private static int? Ordered(RuleField field, string value)
+    /// <summary>
+    /// The order of field and value: numbers as numbers, else text without regard to case; null for yes/no and for a numeric field against a
+    /// value that is no number.
+    /// </summary>
+    private static int? Ordered(RuleField field, string value, string language)
     {
         if (field.Flag is not null)
         {
             return null;
         }
 
-        if (NumberOf(field) is { } number && ParseNumber(value) is { } other)
+        if (NumberOf(field, language) is { } number)
         {
-            return number.CompareTo(other);
+            if (ParseNumber(value, language) is { } other)
+            {
+                return number.CompareTo(other);
+            }
+
+            if (field.Number is not null)
+            {
+                return null;
+            }
         }
 
-        return string.Compare(field.Text, value, StringComparison.OrdinalIgnoreCase);
+        return Text(field, value);
     }
 
-    private static decimal? NumberOf(RuleField field) => field.Number ?? ParseNumber(field.Text);
+    private static int Text(RuleField field, string value) => string.Compare(field.Text, value, StringComparison.OrdinalIgnoreCase);
+
+    private static decimal? NumberOf(RuleField field, string language) => field.Number ?? ParseNumber(field.Text, language);
 }

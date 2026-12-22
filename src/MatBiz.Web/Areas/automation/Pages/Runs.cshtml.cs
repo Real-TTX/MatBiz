@@ -119,6 +119,14 @@ public sealed class RunsModel(IBizHost host, RuleRunService runs, RuleService ru
     /// <summary>The page of the record a run is about; null when there is none (or its module is off).</summary>
     public string? HrefOf(RecordRef? record) => record is null ? null : links.HrefOf(record);
 
+    /// <summary>The tone of the pill of a webhook's delivery.</summary>
+    public static string Tone(MatBiz.Contracts.Events.DeliveryState state) => state switch
+    {
+        MatBiz.Contracts.Events.DeliveryState.Delivered => "ok",
+        MatBiz.Contracts.Events.DeliveryState.Failed => "error",
+        _ => "busy",
+    };
+
     /// <summary>The tone of a run's pill.</summary>
     public static string Tone(RuleRunStatus status) => status switch
     {

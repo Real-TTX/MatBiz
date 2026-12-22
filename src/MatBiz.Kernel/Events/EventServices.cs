@@ -32,7 +32,8 @@ public static class EventServices
         services.TryAddSingleton<EventParties>();
         services.AddDatabaseCache<EventParties>();
         services.TryAddScoped<IEventPublisher>(sp => new KernelEventPublisher(sp.GetRequiredService<KernelDbContext>()));
-        services.TryAddScoped<IEventCatalog>(sp => new ModuleEventCatalog(sp.GetRequiredService<IEventTopology>(), sp.GetRequiredService<IBizHost>()));
+        services.TryAddScoped<IEventCatalog>(sp => new ModuleEventCatalog(sp.GetRequiredService<IEventTopology>(), sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IModules>()));
+        services.TryAddScoped<IWebhookQueue>(sp => new WebhookQueue(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ISecretProtector>()));
         services.TryAddScoped(sp => new EventLogService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IEventTopology>(), sp));
         services.TryAddScoped(sp => new WebhookService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ISecretProtector>(),
@@ -43,6 +44,9 @@ public static class EventServices
         services.AddHttpClient(WebhookSender.ClientName, client =>
             {
                 client.Timeout = WebhookSender.Timeout;
+
+                // only the status of an answer counts: never keep more of its body (a receiver that sends without end)
+                client.MaxResponseContentBufferSize = WebhookSender.MaxAnswerBytes;
                 client.DefaultRequestHeaders.UserAgent.Clear();
                 client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", WebhookSender.UserAgent);
             })

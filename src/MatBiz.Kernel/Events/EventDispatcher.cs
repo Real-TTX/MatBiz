@@ -289,8 +289,8 @@ public sealed class EventDispatcher : BackgroundService
 
         var ids = hooks.Select(h => h.Id).ToList();
         var queued = await db.Set<WebhookDelivery>().AsNoTracking()
-            .Where(d => d.EventId == envelope.Id && ids.Contains(d.SubscriptionId))
-            .Select(d => d.SubscriptionId)
+            .Where(d => d.EventId == envelope.Id && d.SubscriptionId != null && ids.Contains(d.SubscriptionId.Value))
+            .Select(d => d.SubscriptionId!.Value)
             .ToListAsync(ct);
         var json = envelope.ToJson();
         var added = false;

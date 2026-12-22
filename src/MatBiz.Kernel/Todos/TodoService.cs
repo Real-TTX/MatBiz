@@ -218,6 +218,21 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
         }
     }
 
+    public async Task CloseAsync(string key, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        RequireCompany();
+        var todo = await db.Set<Todo>().FirstOrDefaultAsync(t => t.Key == key, ct);
+        if (todo is not { State: TodoState.Open })
+        {
+            return;
+        }
+
+        Close(todo, TodoClosedBy.Person);
+        await PublishAsync(TodoEvents.Done, todo, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task ResolveMissingAsync(string module, string kind, IReadOnlyCollection<string> liveKeys, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(module);

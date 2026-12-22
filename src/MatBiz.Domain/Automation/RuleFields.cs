@@ -24,7 +24,14 @@ public sealed class RuleFields : IReadOnlyDictionary<string, string>
 
     private readonly Dictionary<string, RuleField> _fields;
 
-    private RuleFields(Dictionary<string, RuleField> fields) => _fields = fields;
+    private RuleFields(Dictionary<string, RuleField> fields, string language)
+    {
+        _fields = fields;
+        Language = language;
+    }
+
+    /// <summary>The language the fields are written in and a condition reads its numbers in (<c>de</c>, <c>en</c>).</summary>
+    public string Language { get; }
 
     /// <summary>The fields of an event of <paramref name="type"/> with the payload <paramref name="data"/>, written in <paramref name="language"/> (<c>de</c>, <c>en</c>).</summary>
     public static RuleFields Of(string type, JsonElement data, string? language)
@@ -32,10 +39,11 @@ public sealed class RuleFields : IReadOnlyDictionary<string, string>
         ArgumentNullException.ThrowIfNull(type);
         var culture = CultureOf(language);
         var english = culture.TwoLetterISOLanguageName == "en";
+        var code = english ? "en" : "de";
         var fields = new Dictionary<string, RuleField>(StringComparer.OrdinalIgnoreCase) { [TypeField] = new RuleField(type) };
         if (data.ValueKind != JsonValueKind.Object)
         {
-            return new RuleFields(fields);
+            return new RuleFields(fields, code);
         }
 
         foreach (var p in data.EnumerateObject())
@@ -54,7 +62,7 @@ public sealed class RuleFields : IReadOnlyDictionary<string, string>
             }
         }
 
-        return new RuleFields(fields);
+        return new RuleFields(fields, code);
     }
 
     /// <summary>The fields of a payload given as JSON text (<c>{}</c> for none).</summary>

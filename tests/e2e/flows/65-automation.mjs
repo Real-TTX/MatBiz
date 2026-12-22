@@ -57,12 +57,12 @@ export default async function automation({ page, base, view, check, shot, noOver
     check(await page.inputValue('main input[name="Name"]') === 'Neuer Kunde: Begr\u00fc\u00dfungsanruf', 'the template fills the name');
     check(await page.inputValue('main input[name="A0.todo.title"]') === 'Begr\u00fc\u00dfungsanruf bei {name} ({number})', 'the template fills the point');
     // only the customers of this view: the other view's rule leaves them alone
-    await page.fill('main input[name="C1.Field"]', 'name');
+    await choose(page, 'C1.Field@contacts.contact.created', 'name');
     await choose(page, 'C1.Operator', 'Contains');
     await page.fill('main input[name="C1.Value"]', view.name);
   } else {
     await choose(page, 'EventType', 'sample.note.saved');
-    await page.fill('main input[name="C0.Field"]', 'title');
+    await choose(page, 'C0.Field@sample.note.saved', 'title');
     await choose(page, 'C0.Operator', 'Contains');
     await page.fill('main input[name="C0.Value"]', view.name);
     await choose(page, 'A0.Id', 'todo');

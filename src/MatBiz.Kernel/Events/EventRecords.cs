@@ -42,16 +42,38 @@ internal sealed class WebhookSubscription : CompanyEntity
     public bool Wants(string eventType) => EventTypes.Count == 0 || EventTypes.Contains(eventType, StringComparer.Ordinal);
 }
 
-/// <summary>One event for one webhook, table <c>kernel.WebhookDelivery</c>: tried until it is delivered or the attempts are used up.</summary>
+/// <summary>
+/// One event for one webhook, table <c>kernel.WebhookDelivery</c>: tried until it is delivered or the attempts are used up. Either for a
+/// <see cref="WebhookSubscription"/> of the company, or for a target of its own that a module queued through <see cref="IWebhookQueue"/>
+/// (address, secret and <c>Idempotency-Key</c> on the row; E-14's rules).
+/// </summary>
 internal sealed class WebhookDelivery : BizEntity, ICompanyOwned, INotAudited, INotInChangeLog
 {
     public const int TypeLength = 200;
 
     public const int ErrorLength = 2000;
 
+    public const int KeyLength = 200;
+
+    public const int OriginLength = 64;
+
     public long CompanyId { get; set; }
 
-    public long SubscriptionId { get; set; }
+    /// <summary>The webhook of the company; null for a target of a module's own (<see cref="Url"/>).</summary>
+    public long? SubscriptionId { get; set; }
+
+    /// <summary>The address of a module's own target; null for a webhook of the company.</summary>
+    public string? Url { get; set; }
+
+    /// <summary>The secret of a module's own target, protected with the key ring of the installation.</summary>
+    [NoAudit]
+    public string? SecretProtected { get; set; }
+
+    /// <summary>The key a receiver recognises a repeat by (the header <c>Idempotency-Key</c>); unique in the company.</summary>
+    public string? IdempotencyKey { get; set; }
+
+    /// <summary>The module that queued a target of its own (<c>automation</c>); null for a webhook of the company.</summary>
+    public string? Origin { get; set; }
 
     public Guid EventId { get; set; }
 
@@ -105,11 +127,16 @@ internal sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<We
     public void Configure(EntityTypeBuilder<WebhookDelivery> builder)
     {
         builder.HasIndex(x => new { x.SubscriptionId, x.EventId }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.IdempotencyKey }).IsUnique().HasFilter("\"IdempotencyKey\" IS NOT NULL");
         builder.HasIndex(x => new { x.State, x.NextAttemptDate });
         builder.Property(x => x.EventType).HasMaxLength(WebhookDelivery.TypeLength);
+        builder.Property(x => x.Url).HasMaxLength(WebhookSubscription.UrlLength);
+        builder.Property(x => x.SecretProtected).HasMaxLength(1000);
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(WebhookDelivery.KeyLength);
+        builder.Property(x => x.Origin).HasMaxLength(WebhookDelivery.OriginLength);
         builder.Property(x => x.Payload).HasColumnType("jsonb");
         builder.Property(x => x.LastError).HasMaxLength(WebhookDelivery.ErrorLength);
-        builder.HasOne<WebhookSubscription>().WithMany().HasForeignKey(x => x.SubscriptionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<WebhookSubscription>().WithMany().HasForeignKey(x => x.SubscriptionId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

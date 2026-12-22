@@ -50,6 +50,12 @@ internal sealed class MailDelivery : BizEntity, ICompanyOwned, INotAudited, INot
 
     public string? DedupKey { get; set; }
 
+    /// <summary>
+    /// The correlation of the call that queued it (E-14): the events of its sending (<c>kernel.mail.sent</c>, <c>.failed</c>) carry it, so the
+    /// work in the background stays tied to its cause (a rule does not start itself through its own mail).
+    /// </summary>
+    public string? CorrelationId { get; set; }
+
     /// <summary>The names of the attachments, one per line.</summary>
     public string AttachmentNames { get; set; } = string.Empty;
 
@@ -108,6 +114,7 @@ internal sealed class MailDeliveryConfiguration : IEntityTypeConfiguration<MailD
         builder.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.Error).HasMaxLength(MailErrors.Length);
         builder.Property(x => x.DedupKey).HasMaxLength(MailDelivery.KeyLength);
+        builder.Property(x => x.CorrelationId).HasMaxLength(100);
     }
 }
 

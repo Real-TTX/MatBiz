@@ -41,6 +41,8 @@ internal sealed class AutomationDbContext(DbContextOptions<AutomationDbContext> 
             e.Property(x => x.RecordType).HasMaxLength(Models.RuleRun.TypeLength);
             e.Property(x => x.Error).HasMaxLength(Models.Rule.ErrorLength);
             e.Property(x => x.Envelope).HasColumnType("jsonb");
+            e.Property(x => x.Actions).HasColumnType("jsonb");
+            e.Property(x => x.SecretsProtected).HasMaxLength(8000);
             e.HasOne<Rule>().WithMany().HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Steps).WithOne().HasForeignKey(x => x.RuleRunId).OnDelete(DeleteBehavior.Cascade);
         });

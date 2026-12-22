@@ -78,9 +78,9 @@
             {
                 <div data-show-if="EventType" data-show-value="@trigger.Type" data-trigger-fields="@trigger.Type" hidden="@(trigger.Type != input.EventType)">
                     <ul class="mat-chips">
-                        @foreach (var field in trigger.Fields)
+                        @foreach (var field in trigger.Fields.Where(f => f.Simple))
                         {
-                            <li class="mat-chip" data-field="@field.Name"><code>{@field.Name}</code></li>
+                            <li class="mat-chip" data-field="@field.Name">@field.Label <code>{@field.Name}</code></li>
                         }
                     </ul>
                     @if (trigger.Sample is { } sample)
@@ -102,7 +102,13 @@
             {
                 var condition = i < input.Conditions.Count ? input.Conditions[i] : null;
                 <div class="mat-form mat-form--inline" data-condition="@i">
-                    <mat-field name="@($"C{i}.Field")" label="@L["automation.Condition.Field"]" value="@condition?.Field" maxlength="100" placeholder="name" mono />
+                    @foreach (var trigger in Model.Triggers)
+                    {
+                        var fieldChoices = Model.FieldChoices(trigger, condition?.Field);
+                        <mat-field name="@EditModel.FieldName(i, trigger.Type)" kind="select" label="@L["automation.Condition.Field"]"
+                                   value="@(trigger.Type == input.EventType ? condition?.Field ?? string.Empty : string.Empty)" options="fieldChoices"
+                                   show-if="EventType" show-value="@trigger.Type" />
+                    }
                     <mat-field name="@($"C{i}.Operator")" kind="select" label="@L["automation.Condition.Operator"]" value="@(condition?.Operator.ToString() ?? "Equals")" options="operators" />
                     <mat-field name="@($"C{i}.Value")" label="@L["automation.Condition.Value"]" value="@condition?.Value" maxlength="500" />
                 </div>
@@ -198,7 +204,7 @@
                     {
                         <li data-condition-matches="@(c.Matches ? "true" : "false")">
                             <span class="mat-pill mat-pill--@(c.Matches ? "ok" : "error")">@L[c.Matches ? "automation.DryRun.Holds" : "automation.DryRun.Fails"]</span>
-                            <code>{@c.Field}</code> @L["automation.Operator." + c.Operator] <strong>@c.Value</strong>
+                            <span title="@c.Field">@c.FieldLabel</span> @L["automation.Operator." + c.Operator] <strong>@c.Value</strong>
                             <small class="mat-muted">@L["automation.DryRun.Actual", c.Actual ?? L["automation.DryRun.Missing"].Value]</small>
                         </li>
                     }

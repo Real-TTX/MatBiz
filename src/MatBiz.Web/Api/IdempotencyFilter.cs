@@ -137,6 +137,12 @@ public static class IdempotencyFilter
             return (status, null);
         }
 
+        // what is shown once (a new secret) never lands in the store
+        if (value is IReplayRedacted redacted)
+        {
+            value = redacted.ForReplay();
+        }
+
         var options = http.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
         return (status, JsonSerializer.Serialize(value, value.GetType(), options));
     }

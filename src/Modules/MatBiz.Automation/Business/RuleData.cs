@@ -18,14 +18,21 @@ internal static class RuleData
     public const string CorrelationPrefix = "automation:";
 
     /// <summary>The conditions of <paramref name="rule"/>.</summary>
-    public static List<ConditionDto> Conditions(Rule rule) => Read<List<ConditionDto>>(rule.Conditions) ?? [];
+    public static List<ConditionDto> Conditions(Rule rule) => [.. (Read<List<ConditionDto?>>(rule.Conditions) ?? []).OfType<ConditionDto>()];
 
     /// <summary>The actions of <paramref name="rule"/>, in order.</summary>
-    public static List<ActionDto> Actions(Rule rule) => Read<List<ActionDto>>(rule.Actions) ?? [];
+    public static List<ActionDto> Actions(Rule rule) => Actions(rule.Actions);
+
+    /// <summary>The actions of a list in JSON (a rule's, or the snapshot of a run), in order; null entries left out.</summary>
+    public static List<ActionDto> Actions(string? json) =>
+        [.. (Read<List<ActionDto?>>(json) ?? []).OfType<ActionDto>().Select(a => a with { Parameters = a.Parameters ?? new Dictionary<string, string>() })];
 
     /// <summary>The secrets of <paramref name="rule"/> by the key of their action; empty when it has none (or they cannot be read any more).</summary>
-    public static Dictionary<string, string> Secrets(Rule rule, ISecretProtector protector) =>
-        Read<Dictionary<string, string>>(protector.Unprotect(rule.SecretsProtected)) ?? [];
+    public static Dictionary<string, string> Secrets(Rule rule, ISecretProtector protector) => Secrets(rule.SecretsProtected, protector);
+
+    /// <summary>Secrets kept protected (a rule's, or the snapshot of a run) by the key of their action; empty for none.</summary>
+    public static Dictionary<string, string> Secrets(string? protectedJson, ISecretProtector protector) =>
+        Read<Dictionary<string, string>>(protector.Unprotect(protectedJson)) ?? [];
 
     /// <summary>Stores <paramref name="conditions"/>, <paramref name="actions"/> and <paramref name="secrets"/> in <paramref name="rule"/>.</summary>
     public static void Write(Rule rule, IReadOnlyList<ConditionDto> conditions, IReadOnlyList<ActionDto> actions, IReadOnlyDictionary<string, string> secrets, ISecretProtector protector)

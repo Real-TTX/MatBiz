@@ -69,6 +69,40 @@ public sealed class RuleConditionTests
     }
 
     [Theory]
+    // E-14-engine-5: points between thousands in German, never a comparison of a number as text
+    [InlineData("de", 900, ConditionOperator.GreaterThan, "1.500", false)]
+    [InlineData("de", 900, ConditionOperator.GreaterThan, "1.500,00", false)]
+    [InlineData("de", 900, ConditionOperator.LessThan, "1.500,00", true)]
+    [InlineData("de", 1500, ConditionOperator.Equals, "1.500,00", true)]
+    [InlineData("de", 1500, ConditionOperator.Equals, "1.500", true)]
+    [InlineData("de", 1500, ConditionOperator.Equals, "1,500", false)]
+    [InlineData("de", 1200, ConditionOperator.GreaterThan, "1.500,00", false)]
+    [InlineData("de", 1500, ConditionOperator.GreaterThan, "viel", false)]
+    [InlineData("de", 1500, ConditionOperator.LessThan, "viel", false)]
+    [InlineData("de", 1500, ConditionOperator.Equals, "viel", false)]
+    [InlineData("de", 1500, ConditionOperator.NotEquals, "viel", true)]
+    [InlineData("en", 1500, ConditionOperator.Equals, "1,500", true)]
+    [InlineData("en", 1500, ConditionOperator.Equals, "1,500.00", true)]
+    [InlineData("en", 900, ConditionOperator.GreaterThan, "1,500", false)]
+    public void Numbers_are_read_in_the_language_of_the_company(string language, int total, ConditionOperator op, string value, bool expected)
+    {
+        var fields = RuleFields.Of("x.invoice.issued", JsonSerializer.SerializeToElement(new { total }), language);
+        Assert.Equal(expected, new RuleCondition("total", op, value).Matches(fields));
+    }
+
+    [Theory]
+    [InlineData("1.500", "de", 1500.0)]
+    [InlineData("1.500,25", "de", 1500.25)]
+    [InlineData("-12.345.678,9", "de", -12345678.9)]
+    [InlineData("1.5", "de", 1.5)]
+    [InlineData("1,500", "en", 1500.0)]
+    [InlineData("1,500.25", "en", 1500.25)]
+    [InlineData("1500,5", "en", 1500.5)]
+    [InlineData("1.500.5", "de", null)]
+    public void Numbers_with_separators_between_thousands(string text, string language, double? expected) =>
+        Assert.Equal(expected is { } e ? (decimal)e : null, RuleCondition.ParseNumber(text, language));
+
+    [Theory]
     [InlineData("1500.5", 1500.5)]
     [InlineData("1500,5", 1500.5)]
     [InlineData(" -3 ", -3.0)]

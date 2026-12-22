@@ -1,15 +1,15 @@
 using System.Globalization;
-using System.Text;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Automation;
 using MatBiz.Contracts.Mail;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.People;
-using MatBiz.Domain.Events;
+using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Automation;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Kernel.Todos;
@@ -19,9 +19,10 @@ namespace MatBiz.Automation.Business;
 /// <summary>
 /// The action <c>todo</c>: a point of "Zu erledigen" with a title and a text from templates, a person and a due date in n days, about the record
 /// of the event; under the key of the step (<see cref="AutomationContext.Key"/>), so the same event never makes a second point and a point somebody
-/// ticked off does not come back.
+/// ticked off does not come back. The point carries the right that guards the data of its event (<see cref="IEventCatalog.RightOf"/>, else
+/// <c>automation.read</c>): only those with it and the person it is given to see it.
 /// </summary>
-public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLinks links, IBizHost host) : IAutomationAction
+public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLinks links, IEventCatalog catalog, IBizHost host) : IAutomationAction
 {
     public const string ActionId = "todo";
 
@@ -96,6 +97,7 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
                 Icon = "list-checks",
                 DueDate = due,
                 AssigneePersonId = assignee?.PersonId,
+                Permission = catalog.RightOf(context.Envelope.Type) ?? AutomationModule.Read,
             },
             ct);
         return context.Key;
@@ -130,11 +132,12 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
 }
 
 /// <summary>
-/// The action <c>todo.close</c> (a state): closes the point of "Zu erledigen" whose key the template makes from the event
-/// (<c>sample.note.empty:{id}</c>), as its module would (<see cref="ITodoSink.ResolveAsync"/>). The first action of the kind "Status"; the
+/// The action <c>todo.close</c> (a state): ticks off the point of "Zu erledigen" whose key the template makes from the event
+/// (<c>staff.absence.request:{id}</c>) as a person would (<see cref="ITodoSink.CloseAsync"/>), so the next report of its module does not open it
+/// again. Whoever saves such a rule needs the rights of the kinds of record of the key's module. The first action of the kind "Status"; the
 /// states of records come from their modules through <see cref="IAutomationAction"/>.
 /// </summary>
-public sealed class TodoCloseAction(ITodoSink todos, IBizHost host) : IAutomationAction
+public sealed class TodoCloseAction(ITodoSink todos, IModules modules, IBizHost host) : IAutomationAction
 {
     public const string ActionId = "todo.close";
 
@@ -155,6 +158,25 @@ public sealed class TodoCloseAction(ITodoSink todos, IBizHost host) : IAutomatio
 
     public Task<AutomationProblem?> ValidateAsync(IReadOnlyDictionary<string, string> parameters, CancellationToken ct) => Task.FromResult<AutomationProblem?>(null);
 
+    public IReadOnlyList<string> RequiredRights(IReadOnlyDictionary<string, string> parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        var key = parameters.GetValueOrDefault("key") ?? string.Empty;
+        var dot = key.IndexOf('.', StringComparison.Ordinal);
+        if (dot <= 0)
+        {
+            return [];
+        }
+
+        // the module is the first part of the key (staff.absence.request:{id} is the staff's): the rights of its kinds of record
+        var module = key[..dot];
+        return [.. modules.Contributions<RecordTypeDefinition>(host.Actor.CompanyId)
+            .Where(k => k.ModuleId == module)
+            .Select(k => k.Right)
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)];
+    }
+
     public Task<string> DescribeAsync(AutomationContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -170,7 +192,7 @@ public sealed class TodoCloseAction(ITodoSink todos, IBizHost host) : IAutomatio
             throw new BizException("invalid", "automation.Error.KeyOpen", key);
         }
 
-        await todos.ResolveAsync(key, ct);
+        await todos.CloseAsync(key, ct);
         return key;
     }
 }
@@ -235,12 +257,13 @@ public sealed class MailAction(IMail mail, IBizHost host) : IAutomationAction
 }
 
 /// <summary>
-/// The action <c>webhook</c>: posts the envelope of the event to an address (<c>http</c>, <c>https</c>), signed like the webhooks of the kernel
-/// (<c>X-MatBiz-Signature</c> from <see cref="WebhookSignature.Sign"/> with the action's own secret, shown once), with the key of the step as
-/// <c>Idempotency-Key</c> (a receiver recognises the rest of a repeat: a break between sending and storing), through the HTTP client
-/// <see cref="WebhookSender.ClientName"/> (10 seconds, no redirects). A failure is retried by the delivery of the event with a growing pause.
+/// The action <c>webhook</c>: queues the envelope of the event for an address (<c>http</c>, <c>https</c>) in the kernel's queue of webhooks
+/// (<see cref="IWebhookQueue"/>): the kernel's sender posts it outside the delivery of events, signed with the action's own secret (shown once),
+/// with the key of the step as <c>Idempotency-Key</c>, 10 seconds, no redirects, and tries again after 1, 5, 30 minutes, 2 and 12 hours. The
+/// step is done once the call is queued; the protocol shows how the delivery stands. Whoever saves such a rule needs
+/// <c>kernel.webhooks.manage</c>: it sends data outside.
 /// </summary>
-public sealed class WebhookAction(IHttpClientFactory clients, IBizHost host) : IAutomationAction
+public sealed class WebhookAction(IWebhookQueue queue, IBizHost host) : IAutomationAction
 {
     public const string ActionId = "webhook";
 
@@ -255,6 +278,8 @@ public sealed class WebhookAction(IHttpClientFactory clients, IBizHost host) : I
     public ActionGroup Group => ActionGroup.Act;
 
     public bool HasSecret => true;
+
+    public IReadOnlyList<string> RequiredRights(IReadOnlyDictionary<string, string> parameters) => [KernelRights.WebhooksManage];
 
     public IReadOnlyList<AutomationParameter> Parameters { get; } =
         [new("url", "automation.Param.Url", ActionParameterKind.Url, Required: true, HintKey: "automation.Param.Url.Hint", Max: 2000)];
@@ -278,21 +303,8 @@ public sealed class WebhookAction(IHttpClientFactory clients, IBizHost host) : I
     public async Task<string?> ExecuteAsync(AutomationContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var body = context.Envelope.ToJson();
-        var timestamp = host.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        using var request = new HttpRequestMessage(HttpMethod.Post, context.Parameter("url"))
-        {
-            Content = new StringContent(body, Encoding.UTF8, "application/json"),
-        };
-        request.Headers.TryAddWithoutValidation("X-MatBiz-Event", context.Envelope.Type);
-        request.Headers.TryAddWithoutValidation("X-MatBiz-Delivery", context.Envelope.Id.ToString());
-        request.Headers.TryAddWithoutValidation("X-MatBiz-Timestamp", timestamp);
-        request.Headers.TryAddWithoutValidation("X-MatBiz-Signature", WebhookSignature.Sign(context.Secret ?? string.Empty, timestamp, body));
-        request.Headers.TryAddWithoutValidation("Idempotency-Key", context.Key);
-        using var response = await clients.CreateClient(WebhookSender.ClientName).SendAsync(request, ct);
-        var status = (int)response.StatusCode;
-        return response.IsSuccessStatusCode
-            ? "HTTP " + status.ToString(CultureInfo.InvariantCulture)
-            : throw new HttpRequestException("HTTP " + status.ToString(CultureInfo.InvariantCulture));
+        var url = context.Parameter("url") ?? throw new BizException("invalid", "automation.Error.BadUrl");
+        var delivery = await queue.EnqueueAsync(new WebhookTarget(url, context.Secret ?? string.Empty), context.Envelope, context.Key, ModuleIds.Automation, ct);
+        return delivery.ToString("D");
     }
 }

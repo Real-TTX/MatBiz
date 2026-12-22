@@ -47,12 +47,20 @@ internal sealed class Rule : CompanyEntity
 
     /// <summary>Why MatBiz switched it off (too many runs in an hour); null while nothing stopped it.</summary>
     public string? PausedReason { get; set; }
+
+    /// <summary>
+    /// When it was last switched on (made active, its trigger changed, or the module switched on): it handles only events that happened since,
+    /// and the brake counts only the runs since. Null while it is off.
+    /// </summary>
+    [NoAudit]
+    public DateTime? ActiveSince { get; set; }
 }
 
 /// <summary>
 /// One run of a rule for one event (table <c>automation.RuleRun</c>): unique for rule and event, also for a deleted rule, so an event that comes
-/// twice runs once. It keeps the envelope (a retry by hand and the dry run against the last real event take it). Not audited, not in the change log;
-/// finished runs are removed after <c>automation.keepRunsDays</c>.
+/// twice runs once. It keeps the envelope (a retry by hand and the dry run against a real event take it) and the actions it started with, so a
+/// retry finishes what it began even when the rule changed meanwhile. Not audited, not in the change log; finished runs are removed after
+/// <c>automation.keepRunsDays</c>, and so is the envelope of a failed one (at once when its rule is deleted).
 /// </summary>
 internal sealed class RuleRun : BizEntity, ICompanyOwned, INotAudited, INotInChangeLog
 {
@@ -80,8 +88,14 @@ internal sealed class RuleRun : BizEntity, ICompanyOwned, INotAudited, INotInCha
 
     public string? Error { get; set; }
 
-    /// <summary>The event as it came (<c>EventEnvelope.ToJson</c>, <c>jsonb</c>).</summary>
-    public string Envelope { get; set; } = "{}";
+    /// <summary>The event as it came (<c>EventEnvelope.ToJson</c>, <c>jsonb</c>); null once it was removed.</summary>
+    public string? Envelope { get; set; }
+
+    /// <summary>The actions the run started with (<c>jsonb</c>, like <see cref="Rule.Actions"/>).</summary>
+    public string Actions { get; set; } = "[]";
+
+    /// <summary>The secrets of those actions, protected (like <see cref="Rule.SecretsProtected"/>); null once they were removed.</summary>
+    public string? SecretsProtected { get; set; }
 
     public List<RuleRunStep> Steps { get; set; } = [];
 }

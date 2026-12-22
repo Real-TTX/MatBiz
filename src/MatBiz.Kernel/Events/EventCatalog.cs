@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Text.Json;
 using MatBiz.Contracts.Events;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 
 namespace MatBiz.Kernel.Events;
 
@@ -102,10 +104,23 @@ public interface IEventCatalog
 
     /// <summary>A sample payload of <paramref name="type"/> (the newest version); null for a type that is not in <see cref="Events"/>.</summary>
     string? Sample(string type);
+
+    /// <summary>
+    /// Whether the one who acts may read the events of <paramref name="type"/>: its module is on and the person may read it (as for
+    /// notifications, K-17: an administrator, a module without rights, or one of its rights), and has the right that guards its data
+    /// (<see cref="RightOf"/>). False for a type that is not in <see cref="Events"/>.
+    /// </summary>
+    bool MayRead(string type);
+
+    /// <summary>
+    /// The right that guards the data of the events of <paramref name="type"/>: the right of the kind of record it is about (its type without
+    /// the last part, K-13), else a right of a kind of record of its module; null when there is none (every member of the company).
+    /// </summary>
+    string? RightOf(string type);
 }
 
-/// <summary><see cref="IEventCatalog"/> from <see cref="IEventTopology"/> and the actor's company.</summary>
-internal sealed class ModuleEventCatalog(IEventTopology topology, IBizHost host) : IEventCatalog
+/// <summary><see cref="IEventCatalog"/> from <see cref="IEventTopology"/>, the register and the actor's company.</summary>
+internal sealed class ModuleEventCatalog(IEventTopology topology, IBizHost host, IModules modules) : IEventCatalog
 {
     public IReadOnlyList<EventDefinition> Events =>
     [
@@ -121,4 +136,33 @@ internal sealed class ModuleEventCatalog(IEventTopology topology, IBizHost host)
         Describe().Where(c => string.Equals(c.Type, type, StringComparison.Ordinal)).MaxBy(c => c.Version) is { } contract
             ? EventCatalog.Sample(contract)
             : null;
+
+    public bool MayRead(string type)
+    {
+        var actor = host.Actor;
+        var definition = Events.FirstOrDefault(e => string.Equals(e.Type, type, StringComparison.Ordinal));
+        if (definition is null)
+        {
+            return false;
+        }
+
+        return Notifications.NotificationRules.MayRead(definition.ModuleId, actor.Rights, actor.IsAdmin, modules.RightsOf(actor.CompanyId))
+               && (RightOf(type) is not { } right || actor.Has(right));
+    }
+
+    public string? RightOf(string type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var module = topology.Events.FirstOrDefault(e => string.Equals(e.Type, type, StringComparison.Ordinal))?.ModuleId;
+        var kinds = modules.Contributions<RecordTypeDefinition>(host.Actor.CompanyId);
+        var dot = type.LastIndexOf('.');
+        var kind = dot > 0 ? kinds.FirstOrDefault(k => string.Equals(k.Type, type[..dot], StringComparison.Ordinal)) : null;
+        if (kind is not null)
+        {
+            return kind.Right;
+        }
+
+        // a kind the module does not declare (contacts.note): the right of one of its kinds
+        return module is null ? null : kinds.Where(k => k.ModuleId == module).Select(k => k.Right).FirstOrDefault(r => r is not null);
+    }
 }

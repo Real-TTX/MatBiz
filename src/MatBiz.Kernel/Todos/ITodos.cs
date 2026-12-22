@@ -98,6 +98,12 @@ public interface ITodoSink
     /// <summary>Resolves the point of <paramref name="key"/> (<see cref="TodoClosedBy.Module"/>); nothing when there is none.</summary>
     Task ResolveAsync(string key, CancellationToken ct = default);
 
+    /// <summary>
+    /// Ticks the point of <paramref name="key"/> off as a person would (<see cref="TodoClosedBy.Person"/>, E-14's action "Punkt schließen"):
+    /// it stays closed until its module resolves it and reports it anew; a point that is done stays as it is; nothing when there is none.
+    /// </summary>
+    Task CloseAsync(string key, CancellationToken ct = default);
+
     /// <summary>Resolves every point of <paramref name="module"/> and <paramref name="kind"/> whose key is not in <paramref name="liveKeys"/>.</summary>
     Task ResolveMissingAsync(string module, string kind, IReadOnlyCollection<string> liveKeys, CancellationToken ct = default);
 }

@@ -266,7 +266,10 @@ die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die 
 ### `automation` (Automatisierung, E-14)
 
 Unter `/api/apps/v1/automation` (Modul `automation`, eine Erweiterung; ist es aus, antwortet jeder Weg `404 module_off`). Lesen braucht
-`automation.read`, Ändern und „Erneut ausführen“ `automation.manage`.
+`automation.read`, Ändern und „Erneut ausführen“ `automation.manage`. Eine Regel läuft als System: Wer sie anlegt, ändert, einschaltet oder
+erneut ausführt, muss ihr Ereignis lesen dürfen (Recht des Moduls und der Datensatzart, sonst `403` am Feld `EventType`) und die Rechte ihrer
+Aktionen haben (`webhook`: `kernel.webhooks.manage`, sonst `403` an `Actions[i].Id`). Auslöser, Protokoll und Probelauf zeigen nur Ereignisse,
+die die Person lesen darf. Mit `Idempotency-Key` legt der Server die Antwort ohne neue Geheimnisse ab.
 
 | Weg | Was |
 |---|---|
@@ -277,15 +280,15 @@ Unter `/api/apps/v1/automation` (Modul `automation`, eine Erweiterung; ist es au
 | `POST rules/dry-run?eventId=` | Probelauf von `RuleInput` gegen das Beispiel (ohne `eventId`) oder ein echtes Ereignis, für das schon eine Regel lief → `DryRunDto`; speichert und tut nichts |
 | `GET triggers` | Ereignisse des Kerns und der eingeschalteten Module (nie `automation.*`) mit Feldern und Beispiel |
 | `GET actions` | Aktionen mit Parametern; `available: false`, wenn sie gerade nicht laufen kann (Mail ohne Mailweg) |
-| `GET runs?rule=&status=&page=&pageSize=`, `GET runs/{id}` | Protokoll, neueste zuerst; ein Lauf mit seinen Schritten |
-| `POST runs/{id}/retry` | einen fehlgeschlagenen Lauf erneut ausführen: nur die Schritte, die fehlen |
+| `GET runs?rule=&status=&page=&pageSize=`, `GET runs/{id}` | Protokoll, neueste zuerst; ein Lauf mit seinen Schritten (ein Webhook mit dem Stand seiner Zustellung, `delivery`) |
+| `POST runs/{id}/retry` | einen fehlgeschlagenen Lauf erneut ausführen: die Aktionen, mit denen er begann, nur die Schritte, die fehlen (`not_found` mit `automation.Error.EventGone`, wenn sein Ereignis nach `keepRunsDays` gelöscht ist) |
 
 Eine Bedingung ist `{ "field", "operator", "value" }` mit `Equals`, `NotEquals`, `Contains`, `GreaterThan`, `LessThan`, `IsEmpty`,
-`IsNotEmpty` (Zahlen als Zahlen, Text ohne Groß- und Kleinschreibung); eine Aktion `{ "id", "parameters", "key" }` (`todo`: `title`, `text`,
+`IsNotEmpty` (Zahlen als Zahlen in der Sprache der Firma, `1.500` im Deutschen; Text ohne Groß- und Kleinschreibung); eine Aktion `{ "id", "parameters", "key" }` (`todo`: `title`, `text`,
 `assignee`, `dueInDays`; `mail`: `to`, `subject`, `body`; `webhook`: `url`; `todo.close`: `key`). Platzhalter `{name}` in den Vorlagen
 nehmen die einfachen Felder des Ereignisses und `{type}`. Codes: `invalid_trigger`, `required`, `too_long`, `too_many`, `invalid` (Feld
-wie `Actions[0].url` oder `Conditions[1].Value`), `not_failed`, `rule_deleted`, `conflict`.
+wie `Actions[0].url` oder `Conditions[1].Value`), `forbidden`, `not_found`, `not_failed`, `rule_deleted`, `conflict`.
 
-Ein Webhook einer Regel bekommt den Umschlag des Ereignisses wie die Webhooks des Kerns (`X-MatBiz-Event`, `X-MatBiz-Delivery`,
-`X-MatBiz-Timestamp`, `X-MatBiz-Signature`) und dazu `Idempotency-Key` (Regel, Ereignis, Schritt): Ein Empfänger erkennt damit einen
-wiederholten Aufruf.
+Ein Webhook einer Regel geht über die Warteschlange des Kerns und bekommt den Umschlag des Ereignisses wie die Webhooks des Kerns
+(`X-MatBiz-Event`, `X-MatBiz-Delivery`, `X-MatBiz-Timestamp`, `X-MatBiz-Signature`, dieselben Pausen) und dazu `Idempotency-Key` (Regel,
+Ereignis, Schritt): Ein Empfänger erkennt damit einen wiederholten Aufruf. MatBiz liest von einer Antwort nur den Status.

@@ -1,5 +1,6 @@
 using MatBiz.Automation.Data;
 using MatBiz.Automation.Models;
+using MatBiz.Contracts;
 using MatBiz.Contracts.Automation;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Events;
@@ -20,10 +21,12 @@ namespace MatBiz.Automation.Business;
 
 /// <summary>
 /// How a rule runs for an event, shared by <see cref="RuleRunner"/> (every event), <see cref="RuleRunService.RetryAsync"/> ("Erneut ausführen")
-/// and the dry run: one <see cref="RuleRun"/> per rule and event, made and finished under an advisory lock of PostgreSQL (two deliveries of the same
-/// event at once wait for each other), the conditions, the brake, then the steps in order. A step that is done is never run again; a failed step
-/// ends the run as <see cref="RuleRunStatus.Failed"/> and the next attempt starts there. The steps run as the system of the company under the name
-/// of the rule, with the run's id as the correlation, so the events they set off start no rule.
+/// and the dry run: one <see cref="RuleRun"/> per rule and event. Two deliveries of the same event wait for each other on an advisory lock of
+/// PostgreSQL held by the session, while every part is stored on its own: the run, each step as it ends, the result; so a stop in the middle keeps
+/// what is done and no transaction stays open while the actions work. A rule handles only events that happened after it was switched on; the
+/// conditions, the brake (runs since it was switched on, at most an hour back), then the actions the run started with (a snapshot: a retry
+/// finishes them even when the rule changed). The actions run as the system of the company under the name of the rule, with the run's id as the
+/// correlation, so the events they set off, also later through the queues of mail, start no rule. No action calls another server here.
 /// </summary>
 internal sealed class RuleEngine(
     IBizHost host,
@@ -54,12 +57,15 @@ internal sealed class RuleEngine(
     }
 
     /// <summary>The action <paramref name="id"/> of a module that is on; null for none.</summary>
-    public IAutomationAction? Action(string id) => Actions().FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
+    public IAutomationAction? Action(string? id) => Actions().FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
 
     /// <summary>The record an event is about, when its kind is known and its module is on.</summary>
     public RecordRef? RecordOf(EventEnvelope envelope) => RuleData.RecordOf(envelope) is { } record && links.TypeOf(record.Type) is not null ? record : null;
 
-    /// <summary>Whether no rule may react to <paramref name="envelope"/>: an event without a company, of the automation itself, or set off by a run.</summary>
+    /// <summary>
+    /// Whether no rule may react to <paramref name="envelope"/>: an event without a company, of the automation itself, or set off by a run (its
+    /// correlation; the kernel keeps it through its queues, so the mail a rule sent starts no rule when it goes out or fails).
+    /// </summary>
     public static bool IsOwn(EventEnvelope envelope) =>
         envelope.CompanyId is null
         || string.Equals(envelope.Source, ModuleIds.Automation, StringComparison.Ordinal)
@@ -105,45 +111,91 @@ internal sealed class RuleEngine(
 
     /// <summary>
     /// Runs rule <paramref name="ruleId"/> for <paramref name="envelope"/> once: makes its run (or takes the one there is) and does what is
-    /// missing. An inactive rule makes no new run, and only <paramref name="byHand"/> goes on with a failed run of a rule that was switched off.
+    /// missing. An inactive rule makes no new run, neither does an event older than the moment the rule was switched on; only
+    /// <paramref name="byHand"/> goes on with a failed run of a rule that was switched off.
     /// </summary>
-    /// <returns>The run; null when the rule is gone or inactive and had none.</returns>
+    /// <returns>The run; null when the rule is gone, inactive or younger than the event and had none.</returns>
     /// <exception cref="AutomationRunException">A step failed (the run is stored as failed).</exception>
     public async Task<RuleRun?> RunAsync(long ruleId, EventEnvelope envelope, CompanyDto company, bool byHand, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock({0})", [RuleData.LockKey(ruleId, envelope.Id)], ct);
+        var key = RuleData.LockKey(ruleId, envelope.Id);
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock({0})", [key], ct);
+            try
+            {
+                return await RunLockedAsync(ruleId, envelope, company, byHand, ct);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", [key], CancellationToken.None);
+            }
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    /// <summary>What every action of <paramref name="actions"/> would do for <paramref name="envelope"/>, without doing it.</summary>
+    public async Task<IReadOnlyList<DryRunStepDto>> DescribeAsync(Guid ruleId, string ruleName, IReadOnlyList<ActionDto> actions, EventEnvelope envelope, RuleFields fields, CompanyDto company, CancellationToken ct)
+    {
+        var language = host.Actor.Language;
+        var steps = new List<DryRunStepDto>();
+        var record = RecordOf(envelope);
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var definition = actions[i];
+            var action = Action(definition.Id);
+            if (action is null)
+            {
+                steps.Add(new DryRunStepDto(i + 1, definition.Id ?? string.Empty, definition.Id ?? string.Empty, Text.In(language, "automation.Error.ActionUnknown", definition.Id ?? string.Empty)));
+                continue;
+            }
+
+            var parameters = definition.Parameters ?? new Dictionary<string, string>();
+            var context = new AutomationContext(ruleId, ruleName, envelope, fields, parameters, RuleData.StepKey(ruleId, envelope.Id, i + 1), record, company.Language, company.TimeZone);
+            steps.Add(new DryRunStepDto(i + 1, action.Id, Text.In(language, action.LabelKey), await action.DescribeAsync(context, ct)));
+        }
+
+        return steps;
+    }
+
+    /// <summary>The key of the point that reports a paused rule.</summary>
+    public static string PausedKey(Guid rule) => "automation.paused:" + rule.ToString("D");
+
+    private async Task<RuleRun?> RunLockedAsync(long ruleId, EventEnvelope envelope, CompanyDto company, bool byHand, CancellationToken ct)
+    {
         var rule = await db.Rule.FirstOrDefaultAsync(r => r.Id == ruleId, ct);
         if (rule is null)
         {
             return null;
         }
 
-        var now = host.Clock.GetUtcNow().UtcDateTime;
         var run = await db.RuleRun.Include(r => r.Steps).FirstOrDefaultAsync(r => r.RuleId == ruleId && r.EventId == envelope.Id, ct);
         if (run is not null)
         {
             if (run.Status is RuleRunStatus.Done or RuleRunStatus.Skipped || (!byHand && !rule.IsActive))
             {
-                await tx.CommitAsync(ct);
                 return run;
             }
 
             run.Attempts++;
+            await db.SaveChangesAsync(ct);
         }
         else
         {
-            if (!rule.IsActive)
+            // a rule handles only what happened after it was switched on: nothing of before is caught up (E-14-engine-8)
+            if (!rule.IsActive || rule.ActiveSince is not { } since || since > envelope.OccurredUtc)
             {
-                await tx.CommitAsync(ct);
                 return null;
             }
 
-            run = await StartAsync(rule, envelope, company, now, ct);
+            run = await StartAsync(rule, envelope, company, ct);
             if (run.Status == RuleRunStatus.Skipped)
             {
-                await tx.CommitAsync(ct);
                 if (rule.PausedReason is not null && !rule.IsActive)
                 {
                     await ReportPausedAsync(rule, ct);
@@ -155,7 +207,7 @@ internal sealed class RuleEngine(
 
         var wasFailed = run.Status == RuleRunStatus.Failed;
         var failure = await StepsAsync(rule, run, envelope, company, ct);
-        now = host.Clock.GetUtcNow().UtcDateTime;
+        var now = host.Clock.GetUtcNow().UtcDateTime;
         if (failure is null)
         {
             run.Status = RuleRunStatus.Done;
@@ -178,36 +230,13 @@ internal sealed class RuleEngine(
         // the state of the runs, not a change of the rule: no revision, no audit, no change log
         var error = run.Error;
         await db.Rule.Where(r => r.Id == rule.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.LastError, error), ct);
-        await tx.CommitAsync(ct);
         return failure is null ? run : throw new AutomationRunException($"{rule.Name}: {failure}");
     }
 
-    /// <summary>What every action of <paramref name="actions"/> would do for <paramref name="envelope"/>, without doing it.</summary>
-    public async Task<IReadOnlyList<DryRunStepDto>> DescribeAsync(Guid ruleId, string ruleName, IReadOnlyList<ActionDto> actions, EventEnvelope envelope, RuleFields fields, CompanyDto company, CancellationToken ct)
-    {
-        var language = host.Actor.Language;
-        var steps = new List<DryRunStepDto>();
-        var record = RecordOf(envelope);
-        for (var i = 0; i < actions.Count; i++)
-        {
-            var definition = actions[i];
-            var action = Action(definition.Id);
-            if (action is null)
-            {
-                steps.Add(new DryRunStepDto(i + 1, definition.Id, definition.Id, Text.In(language, "automation.Error.ActionUnknown", definition.Id)));
-                continue;
-            }
-
-            var context = new AutomationContext(ruleId, ruleName, envelope, fields, definition.Parameters, RuleData.StepKey(ruleId, envelope.Id, i + 1), record, company.Language, company.TimeZone);
-            steps.Add(new DryRunStepDto(i + 1, action.Id, Text.In(language, action.LabelKey), await action.DescribeAsync(context, ct)));
-        }
-
-        return steps;
-    }
-
     /// <summary>A new run: skipped when the conditions do not hold or the brake stops the rule; else counted and stored, ready for its steps.</summary>
-    private async Task<RuleRun> StartAsync(Rule rule, EventEnvelope envelope, CompanyDto company, DateTime now, CancellationToken ct)
+    private async Task<RuleRun> StartAsync(Rule rule, EventEnvelope envelope, CompanyDto company, CancellationToken ct)
     {
+        var now = host.Clock.GetUtcNow().UtcDateTime;
         var record = RecordOf(envelope);
         var run = new RuleRun
         {
@@ -221,6 +250,8 @@ internal sealed class RuleEngine(
             Attempts = 1,
             StartedDate = now,
             Envelope = envelope.ToJson(),
+            Actions = rule.Actions,
+            SecretsProtected = string.IsNullOrEmpty(rule.SecretsProtected) ? null : rule.SecretsProtected,
         };
         db.RuleRun.Add(run);
 
@@ -232,14 +263,16 @@ internal sealed class RuleEngine(
             return run;
         }
 
-        // the brake: a rule that acted more often in the last hour than allowed is switched off and reported
+        // the brake: a rule that acted more often than allowed since it was switched on, at most an hour back, is switched off and reported
         var limit = settings.GetInt(AutomationModule.MaxRunsPerHour, AutomationModule.DefaultMaxRunsPerHour);
-        var since = now - BrakeWindow;
+        var window = now - BrakeWindow;
+        var since = rule.ActiveSince is { } on && on > window ? on : window;
         var recent = await db.RuleRun.CountAsync(r => r.RuleId == rule.Id && r.StartedDate > since && r.Status != RuleRunStatus.Skipped, ct);
         if (recent >= limit)
         {
             var reason = RuleData.Cut(Text.In(company.Language, "automation.Paused.TooManyRuns", limit), Rule.ReasonLength)!;
             rule.IsActive = false;
+            rule.ActiveSince = null;
             rule.PausedReason = reason;
             Finish(run, RuleRunStatus.Skipped, now, reason);
             db.Publish(AutomationEvents.Paused, AutomationEvents.Version, new RulePausedEvent(rule.AppId, rule.Name, reason, limit));
@@ -254,11 +287,11 @@ internal sealed class RuleEngine(
         return run;
     }
 
-    /// <summary>Runs the steps of <paramref name="run"/> that are not done, in order; the error of the first that fails, or null.</summary>
+    /// <summary>Runs the steps of the run's snapshot that are not done, in order, each stored as it ends; the error of the first that fails, or null.</summary>
     private async Task<string?> StepsAsync(Rule rule, RuleRun run, EventEnvelope envelope, CompanyDto company, CancellationToken ct)
     {
-        var definitions = RuleData.Actions(rule);
-        var secrets = RuleData.Secrets(rule, protector);
+        var definitions = RuleData.Actions(run.Actions);
+        var secrets = RuleData.Secrets(run.SecretsProtected, protector);
         var fields = RuleFields.Of(envelope.Type, envelope.Data, company.Language);
         var record = RecordOf(envelope);
         var available = Actions();
@@ -287,7 +320,6 @@ internal sealed class RuleEngine(
                 run.Steps.Add(step);
             }
 
-            step.ActionId = definition.Id;
             string? error;
             try
             {
@@ -304,12 +336,12 @@ internal sealed class RuleEngine(
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                error = ex is Contracts.BizException biz ? Text.In(company.Language, biz.TextKey, [.. biz.Args]) : ex.Message;
+                error = ex is BizException biz ? Text.In(company.Language, biz.TextKey, [.. biz.Args]) : ex.Message;
                 step.Status = RuleRunStepStatus.Failed;
                 step.Error = RuleData.Cut(error, Rule.ErrorLength);
             }
 
-            // each step as it ends: an attempt that stops later keeps what is done
+            // each step as it ends, in a transaction of its own: an attempt that stops later keeps what is done
             await db.SaveChangesAsync(ct);
             if (error is not null)
             {
@@ -337,9 +369,6 @@ internal sealed class RuleEngine(
             },
             ct);
     }
-
-    /// <summary>The key of the point that reports a paused rule.</summary>
-    public static string PausedKey(Guid rule) => "automation.paused:" + rule.ToString("D");
 
     private static void Finish(RuleRun run, RuleRunStatus status, DateTime now, string? error)
     {

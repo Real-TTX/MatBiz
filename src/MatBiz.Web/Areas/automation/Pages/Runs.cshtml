@@ -15,7 +15,7 @@
 {
     var href = Model.HrefOf(run.Record);
     <div class="mat-card" id="run" data-run="@run.Id">
-        <div class="mat-card__head"><h2 class="mat-card__title">@run.RuleName · <span class="mat-mono">@run.EventType</span></h2></div>
+        <div class="mat-card__head"><h2 class="mat-card__title">@run.RuleName · <span title="@run.EventType">@run.EventLabel</span></h2></div>
         <div class="mat-card__body">
             <p>
                 <span class="mat-pill mat-pill--@RunsModel.Tone(run.Status)" data-run-status="@run.Status">@L["automation.Run." + run.Status]</span>
@@ -37,7 +37,15 @@
                         <li data-step="@step.Position" data-step-status="@step.Status">
                             <strong>@step.ActionLabel</strong>
                             <span class="mat-pill mat-pill--@(step.Status == RuleRunStepStatus.Done ? "ok" : "error")">@L["automation.Step." + step.Status]</span>
-                            @if (step.Result is { } result)
+                            @if (step.Delivery is { } delivery)
+                            {
+                                <span class="mat-pill mat-pill--@RunsModel.Tone(delivery.State)" data-delivery="@delivery.State">@L["automation.Delivery." + delivery.State]</span>
+                                @if (delivery.LastStatusCode is { } code)
+                                {
+                                    <small class="mat-muted">HTTP @code</small>
+                                }
+                            }
+                            else if (step.Result is { } result)
                             {
                                 <small class="mat-mono mat-muted">@result</small>
                             }
@@ -85,7 +93,7 @@
                         <td class="mat-table__primary" data-label="@L["automation.Runs.Column.Time"]"><a href="/automation/Runs?id=@item.Id">@UiDates.Stamp(item.StartedUtc.UtcDateTime)</a></td>
                         <td data-label="@L["automation.Runs.Column.Rule"]">@item.RuleName</td>
                         <td data-label="@L["automation.Runs.Column.Event"]">
-                            <span class="mat-mono">@item.EventType</span>
+                            <span title="@item.EventType">@item.EventLabel</span>
                             @if (record is not null)
                             {
                                 <a href="@record">@L["automation.Runs.Record"]</a>

@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-07, K-17]
-status: fertig
+status: in-arbeit
 ---
 
 # E-14 · Automatisierung
@@ -144,8 +144,9 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 - **Domain** (`src/MatBiz.Domain/Automation/`, Domain 0.10.0): `RuleTemplate.Render`/`Placeholders`, `RuleFields.Of(type, data, language)`
   (ein Wörterbuch der Texte; je Feld dazu Zahl oder ja/nein für die Bedingungen) und `RuleCondition` mit `ConditionOperator`.
   **Abweichung:** `RuleFields.Of` nimmt Typ und Nutzlast statt des Umschlags, weil die Domain die Verträge (`EventEnvelope`) nicht kennen
-  darf. Ein fehlendes Feld: nur `NotEquals` und `IsEmpty` gelten. Zahlen in Bedingungen mit Punkt oder Komma; eine Zahl in einem Textfeld
-  wird als Zahl verglichen.
+  darf. Ein fehlendes Feld: nur `NotEquals` und `IsEmpty` gelten. Zahlen in der Sprache der Firma (`1.500` und `1.500,25` im Deutschen,
+  `1,500` im Englischen; `1500.5` und `1500,5` in beiden); ein Zahlenfeld gegen einen Wert, der keine Zahl ist, gilt bei Vergleichen nie
+  (kein Vergleich als Text), und beim Speichern ist das `invalid` am Wert.
 - **Naht im Kern** `src/MatBiz.Kernel/Automation/IAutomationAction.cs`: `Id`, `Module`, `LabelKey`, `HintKey`, `Group` (`Act` oder `Status`),
   `Parameters` (`AutomationParameter` mit `ActionParameterKind`), `HasSecret`, `IsAvailableAsync`, `ValidateAsync`, `DescribeAsync` (Probelauf)
   und `ExecuteAsync(AutomationContext)`; `services.AddAutomationAction<T>()` (auch mit Fabrik). Aktionen eines ausgeschalteten Moduls
@@ -153,29 +154,40 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 - **Modul** `src/Modules/MatBiz.Automation` (Erweiterung, Bereich Betrieb, Order 800): Rechte `automation.read`, `automation.manage`
   (beide Stufe Verwaltung), Menü, „Neu“, Feature **`automation.rules`** (Abweichung: der Kern verlangt das Präfix mit Punkt), Einstellungen
   `automation.maxRunsPerHour` (500) und `automation.keepRunsDays` (90), Ereignisse `automation.rule.failed`/`.paused`, `On<RuleRunner>("*")`,
-  Job `RunCleanup` (alle 6 Stunden, löscht erledigte und übersprungene Läufe; fehlgeschlagene bleiben), Demo `AutomationDemo` (die Vorlagen,
+  Job `RunCleanup` (alle 6 Stunden: erledigte und übersprungene Läufe und fehlgeschlagene einer gelöschten Regel nach `keepRunsDays` weg,
+  fehlgeschlagene einer lebenden Regel verlieren dann Ereignis und Geheimnisse), Demo `AutomationDemo` (die Vorlagen,
   deren Ereignis da ist, als ausgeschaltete Regeln). **Symbol `activity`** statt `zap`: `zap` ist nicht im Sprite von MatUi.
 - **Daten** (Schema `automation`, Migration `Automation`): `Rule` (Bedingungen/Aktionen als `jsonb`; `SecretsProtected` ist ein
   verschlüsseltes JSON „Schlüssel der Aktion → Geheimnis“, `[NoAudit]`; `RunCount`, `LastRunDate`, `LastError` schreibt der Lauf per
-  `ExecuteUpdate`, also ohne Revision, Audit und Änderungsprotokoll), `RuleRun` (eindeutig `RuleId`+`EventId`, hält zusätzlich den
-  **Umschlag** als `jsonb` für „Erneut ausführen“ und den Probelauf gegen ein echtes Ereignis), `RuleRunStep` (eindeutig Lauf+Position).
+  `ExecuteUpdate`, also ohne Revision, Audit und Änderungsprotokoll; `ActiveSince` hält, seit wann sie an ist), `RuleRun` (eindeutig
+  `RuleId`+`EventId`, hält zusätzlich den **Umschlag** als `jsonb` für „Erneut ausführen“ und den Probelauf gegen ein echtes Ereignis und
+  einen **Schnappschuss der Aktionen** samt geschützten Geheimnissen), `RuleRunStep` (eindeutig Lauf+Position).
   Läufe und Schritte sind `INotAudited`, `INotInChangeLog`.
-- **Lauf** (`RuleEngine`): je Regel eine Transaktion mit `pg_advisory_xact_lock(Regel, Ereignis)` – zwei gleichzeitige Zustellungen warten
-  aufeinander, die zweite findet den fertigen Lauf. Bedingungen → `Skipped`; Bremse (mehr als `maxRunsPerHour` nicht übersprungene Läufe in
-  der letzten Stunde) → Regel aus, `PausedReason` in der Sprache der Firma, Ereignis `automation.rule.paused` und ein Punkt
+- **Lauf** (`RuleEngine`): je Regel und Ereignis ein Advisory-Lock der Sitzung (`pg_advisory_lock`, im `finally` frei) – zwei gleichzeitige
+  Zustellungen warten aufeinander, die zweite findet den fertigen Lauf; gespeichert wird in kleinen Teilen (Lauf, jeder Schritt, Ergebnis),
+  keine Transaktion bleibt offen, während Aktionen arbeiten. Eine Regel nimmt nur Ereignisse ab `ActiveSince` (Anlegen, Einschalten, anderer
+  Auslöser, Einschalten des Moduls über `OnEnabledAsync`). Bedingungen → `Skipped`; Bremse (mehr als `maxRunsPerHour` nicht übersprungene
+  Läufe seit `ActiveSince`, höchstens eine Stunde zurück) → Regel aus, `PausedReason` in der Sprache der Firma, Ereignis `automation.rule.paused` und ein Punkt
   `automation.paused:<Regel>` mit `Permission = automation.manage`; Einschalten schließt ihn. Die Schritte laufen als System der Firma mit dem
   Namen „Regel „…““ (Audit) und der Korrelation `automation:<Lauf>`; K-01 schreibt die Korrelation des Handelnden in jede Outbox-Zeile, und
   der Dispatcher handelt mit der Korrelation der Zeile – so tragen auch Folgeereignisse anderer Handler sie weiter. Ereignisse mit Quelle
-  `automation`, Typ `automation.*` oder dieser Korrelation starten keine Regel. Scheitert ein Schritt: Lauf `Failed`, beim ersten Mal
+  `automation`, Typ `automation.*` oder dieser Korrelation starten keine Regel. Arbeit im Hintergrund behält die Korrelation: `MailDelivery`
+  speichert sie (`CorrelationId`), und `MailService` veröffentlicht `kernel.mail.sent`/`.failed` darunter; die Webhook-Warteschlange
+  veröffentlicht nichts. Ein Neuversuch arbeitet den Schnappschuss der Aktionen ab, mit dem der Lauf begann. Scheitert ein Schritt: Lauf `Failed`, beim ersten Mal
   `automation.rule.failed`, der Handler wirft (alle Regeln des Ereignisses laufen vorher), der Dispatcher wiederholt mit seinem Abstand
   (15 s verdoppelt, 8 Versuche); danach bleibt „Erneut ausführen“.
 - **Schlüssel:** **Abweichung** `automation.rule:<Regel>:<Ereignis>:<Schritt>` statt `automation:<Regel>:<Ereignis>` – `ITodoSink` verlangt
   das Präfix `<Modul>.`, und der Schritt hält zwei Aktionen derselben Art in einer Regel auseinander. Derselbe Schlüssel ist `DedupKey` der
   Mail und `Idempotency-Key` des Webhooks.
 - **Aktionen:** `todo` (Titel/Text aus Vorlagen als Textschlüssel `automation.Todo.Rule[WithText]` mit Werten, Zuständig aus
-  `IPeopleReader`, fällig n Tage nach dem Ereignis in der Zeitzone der Firma, Knopf zum Datensatz über `IRecordLinks`), `mail`
-  (`IsAvailableAsync` = `IMail.StatusAsync().Available`), `webhook` (HTTP-Client `webhooks` des Kerns, Kopfzeilen wie K-07 und
-  `Idempotency-Key`, Geheimnis je Aktion), `todo.close` (Gruppe Status, `ITodoSink.ResolveAsync` mit einem Schlüssel aus einer Vorlage).
+  `IPeopleReader`, fällig n Tage nach dem Ereignis in der Zeitzone der Firma, Knopf zum Datensatz über `IRecordLinks`; `Permission` ist das
+  Recht der Datensatzart des Ereignisses, `IEventCatalog.RightOf`, sonst `automation.read` – nur Inhaber des Rechts und die zuständige
+  Person sehen den Punkt), `mail` (`IsAvailableAsync` = `IMail.StatusAsync().Available`; ein Platzhalter im Empfänger muss ein einfaches
+  Feld des Auslösers sein), `webhook` (**über die Warteschlange des Kerns** `IWebhookQueue`: der `WebhookSender` von K-07 sendet außerhalb
+  der Zustellung der Ereignisse, mit Signatur, `Idempotency-Key`, den Pausen von K-07; der Schritt ist erledigt, sobald der Aufruf in der
+  Warteschlange steht, das Protokoll zeigt den Stand der Zustellung; braucht `kernel.webhooks.manage`), `todo.close` (Gruppe Status,
+  **Abweichung:** `ITodoSink.CloseAsync` schließt wie eine Person, nicht `ResolveAsync` – sonst öffnet die nächste Meldung des Moduls den
+  Punkt wieder; braucht die Rechte der Datensatzarten des Moduls aus dem Schlüssel).
   Der Datensatz eines Ereignisses: Typ ohne letzten Teil, Id aus `id` oder `appId` der Nutzlast, nur wenn die Datensatzart bekannt ist.
 - **Dienste:** `RuleService` (`ListAsync`, `FindAsync`, `SaveAsync` → **`RuleSavedDto`** mit den neuen Geheimnissen, `SetActiveAsync`,
   `DeleteAsync`, `TriggersAsync`, `ActionsAsync`, `DryRunAsync`, zusätzlich `TemplatesAsync` und `RecentEventsAsync` für die Seite),
@@ -198,5 +210,21 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
   `?handler=DryRun` trägt. Texte nach der Regel des Inhabers (22.12.): ein kurzer Satz je Hinweis.
 - **Vertrag:** `tests/contracts/openapi-v1.json` nur um die Wege und Schemas von `automation` ergänzt (der Stand von `next` blieb Zeile für
   Zeile; die frisch erzeugte Datei hätte Eigenschaften anders geordnet), `events.json` um `automation.rule.*`.
+- **Rechte:** Eine Regel läuft als System; deshalb prüfen `SaveAsync`, `SetActiveAsync(true)` und `RetryAsync`, ob die Person das Ereignis
+  lesen darf (`IEventCatalog.MayRead`: Recht des Moduls wie bei K-17 und Recht der Datensatzart) und die Rechte der Aktionen
+  (`IAutomationAction.RequiredRights`) hat, sonst `forbidden`. Auslöser, Protokoll, letzte Ereignisse und der Probelauf gegen ein echtes
+  Ereignis zeigen nur Ereignisse, die die Person lesen darf.
+- **Kern (eine Migration `AutomationQueues`):** `MailDelivery.CorrelationId`; `WebhookDelivery` mit `SubscriptionId` optional und `Url`,
+  `SecretProtected`, `IdempotencyKey` (eindeutig je Firma), `Origin`; `IWebhookQueue`. Der `WebhookSender` sendet die Firmen eines
+  Durchgangs nebeneinander (höchstens 8, je Firma 10), überspringt ein Ziel nach einem Fehler im selben Durchgang und liest nie den Körper
+  einer Antwort (`ResponseHeadersRead`, `MaxResponseContentBufferSize` 64 KB) – für Webhooks von K-07 und von Regeln.
+  `IEventCatalog.MayRead`/`RightOf`, `ITodoSink.CloseAsync`. Neben V-08 (Kernmigration `EInvoice`) entsteht die Migration neu, wer später
+  zusammengeführt wird.
+- **Wiederholung mit Schlüssel:** Antworten mit einem neuen Geheimnis (`RuleSavedDto`) setzen `IReplayRedacted` um; `IdempotencyFilter` legt
+  nur die Antwort ohne Geheimnis ab.
+- **Seiten nach der Prüfung:** Das Feld einer Bedingung ist eine Auswahl der Felder des Ereignisses in Worten (`automation.FieldName.*`,
+  der technische Name als Hinweis; ein unbekanntes Feld bleibt als eigene Auswahl); Regelliste und Protokoll nennen das Ereignis mit Modul
+  und Beschreibung, der Typ steht nur als `title`.
+- **Vorschlag P-15:** Webhook-Ziele auf gehosteten Servern auf öffentliche Adressen beschränken (Adressen im eigenen Netz bleiben erlaubt).
 - **Für später:** Statusübergänge von Belegen (`IDocuments.TransitionAsync`) als `IAutomationAction` im Kern oder je Modul; Nutzlasten,
   die eine Regel braucht (etwa die E-Mail eines Kontakts), erweitert das besitzende Modul.

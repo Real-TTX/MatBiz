@@ -46,7 +46,7 @@
                                     <small class="mat-muted" data-rule-error>@error</small>
                                 }</span></div>
                         </td>
-                        <td data-label="@L["automation.Column.Trigger"]">@(rule.EventLabel ?? rule.EventType)<small class="mat-mono mat-muted"> @rule.EventType</small></td>
+                        <td data-label="@L["automation.Column.Trigger"]" title="@rule.EventType">@(rule.EventLabel ?? rule.EventType)</td>
                         <td data-label="@L["automation.Column.Runs"]" data-rule-runs>@rule.RunCount</td>
                         <td data-label="@L["automation.Column.Last"]">
                             @if (rule.LastRunUtc is { } last)

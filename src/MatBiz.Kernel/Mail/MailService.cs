@@ -288,6 +288,8 @@ public sealed class MailService : IMail
             }
         }
 
+        // the events of the sending carry the correlation of the call that queued the mail (work in the background keeps its cause)
+        using var cause = row.CorrelationId is { } correlation ? _host.RunAs(_host.Actor with { CorrelationId = correlation }) : null;
         var record = row.RecordType is { } type && row.RecordId is { } id ? new RecordRef(type, id) : null;
         var recipients = MailLimits.Split(row.To).Concat(MailLimits.Split(row.Cc)).ToList();
         if (error is null)
@@ -424,6 +426,7 @@ public sealed class MailService : IMail
             Way = Way,
             State = MailDeliveryState.Pending,
             DedupKey = dedup,
+            CorrelationId = _host.Actor.CorrelationId is { Length: > 0 and <= 100 } correlation ? correlation : null,
             AttachmentNames = string.Join('\n', attachments.Select(a => string.IsNullOrWhiteSpace(a.FileName) ? "attachment" : a.FileName.Trim())),
             Size = mime.LongLength,
         };

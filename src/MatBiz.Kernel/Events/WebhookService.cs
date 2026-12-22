@@ -222,7 +222,7 @@ public sealed class WebhookService
         hook.FailedInRow,
         hook.Revision);
 
-    private static WebhookDeliveryDto ToDto(WebhookDelivery delivery) => new(
+    internal static WebhookDeliveryDto ToDto(WebhookDelivery delivery) => new(
         delivery.EventId,
         delivery.EventType,
         delivery.State,
