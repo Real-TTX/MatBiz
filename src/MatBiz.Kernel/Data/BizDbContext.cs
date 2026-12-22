@@ -346,11 +346,11 @@ public abstract class BizDbContext : DbContext
             var transaction = Database.CurrentTransaction!.GetDbTransaction();
             var lines = pending
                 .Where(p => p.InChangeLog)
-                .Select(p => new ChangeLine(p.Entity.ChangeLogCompanyId, p.RecordType, p.Entity.AppId, p.Entity.Revision, p.Kind))
+                .Select(p => new ChangeLine(ChangeCompany(p.Entity), p.RecordType, p.Entity.AppId, p.Entity.Revision, p.Kind))
                 .ToList();
             await WriteChangeLogAsync(connection, transaction, lines, actor, now, cancellationToken);
 
-            var audits = pending.Where(p => p.Audit is not null).Select(p => p.Audit!).ToList();
+            var audits = pending.Where(p => p.Audit is not null).Select(p => p.Audit! with { CompanyId = ChangeCompany(p.Entity) }).ToList();
             if (audits.Count > 0)
             {
                 await _deps.Audit.WriteAsync(connection, transaction, Schema, audits, cancellationToken);
@@ -481,6 +481,31 @@ public abstract class BizDbContext : DbContext
         }
 
         return pending;
+    }
+
+    /// <summary>
+    /// The company a change is filed under (<see cref="BizEntity.ChangeLogCompanyId"/>), read after the insert. A record that files its changes
+    /// under its own key (the company itself, K-02) gets that key from the database, and until the save is accepted it stands in the entry
+    /// only, not yet in the entity: for the question the entity holds it for a moment.
+    /// </summary>
+    private long? ChangeCompany(BizEntity entity)
+    {
+        var key = (long)Entry(entity).Property(nameof(BizEntity.Id)).CurrentValue!;
+        if (entity.Id == key)
+        {
+            return entity.ChangeLogCompanyId;
+        }
+
+        var before = entity.Id;
+        entity.Id = key;
+        try
+        {
+            return entity.ChangeLogCompanyId;
+        }
+        finally
+        {
+            entity.Id = before;
+        }
     }
 
     /// <summary>A record of a log (<c>kernel.AuditLog</c>) is only ever added: changing or deleting it through a context is refused.</summary>

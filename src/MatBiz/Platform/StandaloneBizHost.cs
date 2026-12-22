@@ -1,4 +1,5 @@
 using System.Globalization;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using Microsoft.AspNetCore.Localization;
@@ -7,10 +8,10 @@ namespace MatBiz.Host.Platform;
 
 /// <summary>
 /// The standalone MatBiz as MatBiz's host (<see cref="IBizHost"/>): the only class that knows the request. Until K-03 brings accounts the
-/// actor of a request is always <see cref="BizActor.Nobody"/> in the language of the request, in the company <see cref="RequestCompanyMiddleware"/>
-/// resolved for it (none for nobody); an actor of <see cref="RunAs"/> wins.
+/// actor of a request is always <see cref="BizActor.Nobody"/> in the language of the request, in the company it resolved for the request
+/// (<see cref="ResolveCompanyAsync"/>; none for nobody); an actor of <see cref="RunAs"/> wins.
 /// </summary>
-public sealed class StandaloneBizHost(IHttpContextAccessor accessor, ActorScope scope, HostSettings settings, TimeProvider clock, RequestCompany company) : IBizHost
+public sealed class StandaloneBizHost(IHttpContextAccessor accessor, ActorScope scope, HostSettings settings, TimeProvider clock, RequestCompany company) : IBizHost, ICompanyResolvingHost
 {
     public BizActor Actor
     {
@@ -43,4 +44,25 @@ public sealed class StandaloneBizHost(IHttpContextAccessor accessor, ActorScope 
     public string Layout => "_Layout";
 
     public IDisposable RunAs(BizActor actor) => scope.Push(actor);
+
+    public Task ResolveCompanyAsync(CancellationToken ct) => ResolveCompanyForAsync(Actor, ct);
+
+    /// <summary>
+    /// Resolves the company of the request for <paramref name="actor"/> (the person of the request) and keeps it for <see cref="Actor"/>: the
+    /// wish of the cookie <see cref="CompanyResolver.CookieName"/> when the person may work there, else the last one used, else the only one.
+    /// An actor with a company keeps it; nobody (no person, no administrator) gets none and costs no query.
+    /// </summary>
+    public async Task ResolveCompanyForAsync(BizActor actor, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        if (actor.CompanyId is not null || (actor.PersonId is null && !actor.IsAdmin) || accessor.HttpContext is not { } http)
+        {
+            return;
+        }
+
+        // from the request's services: the resolver needs the kernel's database, which needs this host
+        var resolver = http.RequestServices.GetRequiredService<CompanyResolver>();
+        Guid? wanted = Guid.TryParse(http.Request.Cookies[CompanyResolver.CookieName], out var id) ? id : null;
+        company.CompanyId = (await resolver.ResolveAsync(actor.PersonId, actor.IsAdmin, wanted, ct))?.Id;
+    }
 }

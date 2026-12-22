@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MatBiz.Host.Platform;
 using MatBiz.Kernel.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -14,7 +15,7 @@ namespace MatBiz.Tests.Support;
 /// gets the company the host resolved for the request, as a signed-in person will with K-03. The product has no such door
 /// (<c>DoorTests.The_product_has_no_test_door</c>).
 /// </summary>
-internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor, ActorScope scope, ConcurrentDictionary<string, BizActor> actors) : IBizHost
+internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor, ActorScope scope, ConcurrentDictionary<string, BizActor> actors) : IBizHost, ICompanyResolvingHost
 {
     /// <summary>The header with the random value of a client of <see cref="BizFactory.ClientAs"/>.</summary>
     public const string Header = "X-MatBiz-Test-Actor";
@@ -47,6 +48,14 @@ internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor,
     public string Layout => inner.Layout;
 
     public IDisposable RunAs(BizActor actor) => inner.RunAs(actor);
+
+    /// <summary>The host resolves the company of the request for the actor of the door, as it will for a signed-in person.</summary>
+    public Task ResolveCompanyAsync(CancellationToken ct) => inner switch
+    {
+        StandaloneBizHost standalone => standalone.ResolveCompanyForAsync(Actor, ct),
+        ICompanyResolvingHost resolving => resolving.ResolveCompanyAsync(ct),
+        _ => Task.CompletedTask,
+    };
 
     /// <summary>Puts the door in front of the last <see cref="IBizHost"/> the host registered, whatever way it registered it.</summary>
     public static void Install(IServiceCollection services, ConcurrentDictionary<string, BizActor> actors)

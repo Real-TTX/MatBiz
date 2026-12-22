@@ -1,3 +1,5 @@
+using MatBiz.Contracts.Companies;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Sample.Business;
@@ -16,14 +18,37 @@ public sealed class DemoTests
         var seeder = app.Services.GetRequiredService<DemoSeeder>();
 
         var first = await seeder.RunAsync();
-        var afterFirst = await NotesAsync(app);
+        var afterFirst = await NotesAsync(app, first.CompanyId);
         var second = await seeder.RunAsync();
-        var afterSecond = await NotesAsync(app);
+        var afterSecond = await NotesAsync(app, second.CompanyId);
 
         Assert.Contains(afterFirst, n => n.Title == "Beispielfirma Klangwerk");
         Assert.Equal(afterFirst, afterSecond);
         Assert.Equal(first.GetAppId("sample.note"), second.GetAppId("sample.note"));
         Assert.Single(afterSecond, n => n.Title == "Beispielfirma Klangwerk");
+
+        // the sample company is made once (K-02), and every later seeder worked in it
+        Assert.Equal(first.CompanyId, second.CompanyId);
+        Assert.Equal(first.Get(CompanyDemo.CompanyKey), first.CompanyId);
+        var companies = await app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<CompanyService>().ListAsync(new CompanyQuery()));
+        Assert.Equal(["Klangwerk HiFi GmbH"], companies.Items.Select(c => c.Name));
+    }
+
+    [DatabaseFact]
+    public async Task The_sample_company_has_its_master_data_and_bank_account()
+    {
+        await using var app = new BizFactory();
+        var context = await app.Services.GetRequiredService<DemoSeeder>().RunAsync();
+
+        var company = await app.AsAsync(TestActors.System(context.CompanyId), sp => sp.GetRequiredService<ICompanyReader>().CurrentAsync());
+
+        var k = DemoContext.Klangwerk;
+        Assert.Equal(context.GetAppId(CompanyDemo.CompanyKey), company.Id);
+        Assert.Equal((k.Name, "klangwerk-hifi-gmbh", k.Street, k.PostalCode, k.City, k.Country), (company.Name, company.Slug, company.Street, company.PostalCode, company.City, company.Country));
+        Assert.Equal((k.VatId, "Amtsgericht Hamburg, HRB 148221", k.Email, k.Website), (company.VatId, company.Register, company.Email, company.Website));
+        var account = Assert.Single(company.BankAccounts);
+        Assert.Equal(("DE34200505501234567890", k.Bic, k.Bank, true), (account.Iban, account.Bic, account.BankName, account.IsDefault));
+        Assert.Equal("Klangwerk HiFi GmbH \u00b7 Speicherstra\u00dfe 12 \u00b7 20457 Hamburg", company.SenderLine);
     }
 
     [DatabaseFact]
@@ -40,7 +65,7 @@ public sealed class DemoTests
 
         var context = await app.Services.GetRequiredService<DemoSeeder>().RunAsync();
 
-        // the sample module's seeder (900) runs after these three; each ran as the system and found what the one before remembered
+        // the company seeder (10) and the sample module's seeder (900) run after these three; each ran as the system and found what the one before remembered
         Assert.Equal(["early System 0", "middle System 1", "late System 2"], log);
         Assert.Equal(2, context.Find("late.count"));
         Assert.NotNull(context.FindAppId("sample.note"));
@@ -61,7 +86,7 @@ public sealed class DemoTests
     {
         await using var app = new BizFactory();
 
-        var notes = await NotesAsync(app);
+        var notes = await NotesAsync(app, DemoContext.DefaultCompanyId);
 
         Assert.Empty(notes);
     }
@@ -82,8 +107,8 @@ public sealed class DemoTests
     }
 
     // as the system in the company of the demo: German, whatever the culture of the machine
-    private static Task<List<Contracts.Sample.SampleNoteDto>> NotesAsync(BizFactory app) =>
-        app.AsAsync(TestActors.System(DemoContext.DefaultCompanyId), async sp => (await sp.GetRequiredService<SampleService>().ListAsync()).ToList());
+    private static Task<List<Contracts.Sample.SampleNoteDto>> NotesAsync(BizFactory app, long companyId) =>
+        app.AsAsync(TestActors.System(companyId), async sp => (await sp.GetRequiredService<SampleService>().ListAsync()).ToList());
 
     private abstract class Recording(List<string> log, IBizHost host) : IDemoData
     {
