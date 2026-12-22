@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-05, K-04, K-05]
-status: offen
+status: in-arbeit
 ---
 
 # K-11 · Shell und Menü aus den Modulen
