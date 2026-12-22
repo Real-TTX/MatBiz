@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-07, K-17]
-status: in-arbeit
+status: fertig
 ---
 
 # E-14 · Automatisierung
