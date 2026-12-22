@@ -127,6 +127,10 @@ setzt je Version ein Tag. Damit hat der Desktop-Client (D-01) etwas, das er einb
 
 ## Stand (22.12.2026)
 
+- **Erster Lauf auf `next` (Run 50933527650 / 50933527796):** `domain` grün, `MatBiz.Domain` und `MatBiz.Contracts` 0.1.0 sind
+  veröffentlicht (Tags `MatBiz.Domain/v0.1.0`, `MatBiz.Contracts/v0.1.0`). `build`: Restore, Build, Test, Zählung und End to end grün;
+  nur „Build and push image" scheitert mit `denied: permission_denied: write_package`. Es fehlt allein noch der GHCR-Schreibzugriff.
+
 - **Blockiert:** Schreibzugriff auf GHCR fehlt: in den Einstellungen des Pakets `matbiz` unter „Manage Actions access" das Repo `MatBiz`
   mit der Rolle „Write" eintragen, oder die Geheimnisse `GHCR_USER` und `GHCR_TOKEN` (Token mit `write:packages`) setzen. Außerdem ist
   `next` noch nicht geschoben; die Punkte unter „Fertig, wenn" lassen sich erst mit dem ersten Lauf prüfen (Schritt 6).
