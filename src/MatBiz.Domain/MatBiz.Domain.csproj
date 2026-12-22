@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <EmbeddedResource Include="Resources\Texts\*.json" WithCulture="false" LogicalName="MatBiz.Domain.Resources.Texts.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
