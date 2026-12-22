@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [C-03, K-09]
-status: offen
+status: fertig
 ---
 
 # C-04 · Mit MatCloud verbinden, Seite „Verbindungen"
@@ -114,20 +114,20 @@ und „in MatCloud ausgeschaltet" (403). Was über die Verbindung läuft (Mail, 
 
 ## Fertig, wenn
 
-- [ ] Test `MatBiz_signs_in_as_matbiz_on_a_server` (nach `MatBill_signs_in_as_its_own_app_on_a_server`): der Fake sieht `app = "matbiz"`
+- [x] Test `MatBiz_signs_in_as_matbiz_on_a_server` (nach `MatBill_signs_in_as_its_own_app_on_a_server`): der Fake sieht `app = "matbiz"`
       und `platform = "server"`; nach `Approve()` ist der Zustand `Connected`, die Seite zeigt Konto und Adresse.
-- [ ] Test `A_device_removed_in_MatCloud_makes_the_connection_lost`: nach 401 ist der Zustand `Lost`, die Seite zeigt „Neu verbinden".
-- [ ] Test `An_app_switched_off_in_MatCloud_keeps_the_token_and_says_so`: 403 bei „Prüfen" ergibt `SwitchedOff`; nach dem Wiedereinschalten
+- [x] Test `A_device_removed_in_MatCloud_makes_the_connection_lost`: nach 401 ist der Zustand `Lost`, die Seite zeigt „Neu verbinden".
+- [x] Test `An_app_switched_off_in_MatCloud_keeps_the_token_and_says_so`: 403 bei „Prüfen" ergibt `SwitchedOff`; nach dem Wiedereinschalten
       genügt „Prüfen", kein neues Verbinden.
-- [ ] Test `Disconnect_signs_the_device_out_and_forgets_the_token` und `An_expired_code_says_so_and_offers_to_connect_again`.
-- [ ] Test `The_token_is_never_in_the_database_a_page_or_an_answer` (Seite, `GET /api/connections`, Einstellungen).
-- [ ] Test `The_connections_page_lists_cards_from_the_registered_services` mit einer Testkarte; der Zähler stimmt.
-- [ ] Test `Without_any_platform_variable_the_page_says_not_connected` (kein Aufruf nach außen beim Öffnen der Seite).
-- [ ] Die festen Wörter stehen genau so auf der Seite: „Verbindungen", „Mit MatCloud verbinden", „Prüfen", „Neu verbinden", „Trennen";
+- [x] Test `Disconnect_signs_the_device_out_and_forgets_the_token` und `An_expired_code_says_so_and_offers_to_connect_again`.
+- [x] Test `The_token_is_never_in_the_database_a_page_or_an_answer` (Seite, `GET /api/connections`, Einstellungen).
+- [x] Test `The_connections_page_lists_cards_from_the_registered_services` mit einer Testkarte; der Zähler stimmt.
+- [x] Test `Without_any_platform_variable_the_page_says_not_connected` (kein Aufruf nach außen beim Öffnen der Seite).
+- [x] Die festen Wörter stehen genau so auf der Seite: „Verbindungen", „Mit MatCloud verbinden", „Prüfen", „Neu verbinden", „Trennen";
       nirgends „ThixCloud", „Cloud" als Abschnittsname oder „Entfernen".
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): Seite öffnen, „Nicht verbunden" lesen, eine unerreichbare Adresse eingeben, die Meldung
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): Seite öffnen, „Nicht verbunden" lesen, eine unerreichbare Adresse eingeben, die Meldung
       steht am Feld; Bild bei 1440 px und 390 px ohne Querscrollen.
-- [ ] Texte deutsch und englisch, Architekturtests grün (kein MatPlatform-Typ in `MatBiz.Kernel`, `MatBiz.Web` oder einem Modul),
+- [x] Texte deutsch und englisch, Architekturtests grün (kein MatPlatform-Typ in `MatBiz.Kernel`, `MatBiz.Web` oder einem Modul),
       Build ohne Warnung.
 
 ## Hinweise
@@ -140,3 +140,37 @@ und „in MatCloud ausgeschaltet" (403). Was über die Verbindung läuft (Mail, 
 - Die MatPlatform-Kopie wird nie von Hand geändert. Fehlt dort etwas (etwa ein eigener Zustand für 403), ist das ein Vorschlag an
   MatDesign. Im Mockup stehen sieben Karten; dieses Paket liefert eine (MatCloud) und den Vertrag, die übrigen kommen aus C-10, C-06,
   C-07 und C-08 und werden hier nicht mitgebaut.
+
+## Umsetzung (22.12.2026)
+
+- **Contracts** 0.36.0, Ordner `Connections`: `CloudState`, `CloudStatusDto`, `ConnectionState`, `ConnectionCardDto` (höchstens vier Fakten),
+  `ConnectionFactDto`, `ConnectionsOverviewDto`, `ConnectionCheckDto`. `SettingDefinition.IsState` ist neu: ein Wert, den MatBiz sich selbst
+  merkt. Er steht auf keinem Formular und in keiner Antwort der Einstellungen, lässt sich nicht speichern und zählt nicht zur Revision der Ebene
+  (eine Prüfung ist kein Konflikt für den, der gerade das Formular offen hat).
+- **Kern**, Ordner `Connections`: `ICloudAccount`, `IConnectionCard`, `ConnectionsService` (`ListAsync`, `CheckAllAsync`), `ConnectionChecks` (die
+  letzte Prüfung je Anbindung). **So kommt eine Karte dazu:** `services.AddConnectionCard<T>()` und, wenn sie etwas zu prüfen hat,
+  `services.AddConnectionCheck("<id>")` (erklärt `connections.<id>.checkedAt`, `.checkState`, `.checkMessage`) und `ConnectionChecks.SaveAsync`.
+  `checkMessage` ist ein Textschlüssel, nie ein Satz der Gegenseite. Die Seite wird dafür nicht angefasst.
+- **Host**, Ordner `Connections`: `MatCloudAccount` (die Naht), `CloudSignIn` (fragt alle drei Sekunden, auch wenn niemand auf der Seite ist, und
+  schreibt „verbunden" genau einmal ins Protokoll), `CloudAddress`, `CloudAnswers`, `MatCloudCard`; eine Zeile in `Program.cs`.
+- **Regeln für die eingegebene Adresse:** nur `http://` und `https://`, kein Benutzer, keine Abfrage, kein Anker, höchstens 200 Zeichen. Keine
+  Weiterleitung wird verfolgt, 10 Sekunden je Frage (5 für den Aufbau), höchstens 1 MB Antwort.
+- **Seiten** `/Settings/Connections` und `/Settings/Connections/MatCloud`; beide öffnen ohne Aufruf nach außen und, solange nichts verbunden ist,
+  ohne Frage an die Datenbank. Seite, jeder Handler und jeder Dienst verlangen `Actor.IsAdmin`.
+- **Menü:** Der Eintrag „Verbindungen" nennt jetzt die Seite `/Settings/Connections/Index` (die Adresse bleibt). Eine Seite, die in einen Ordner
+  umzieht, verschwindet sonst still aus dem Menü (`IMenuPages`).
+- **Ende zu Ende:** `tests/e2e/flows/46-connections.mjs` bringt eine kleine MatCloud auf 127.0.0.1 mit und geht durch alle Zustände, bei 1360 px und
+  390 px (die beiden Breiten von `run.mjs`, nicht 1440 px).
+
+Abweichungen:
+
+- **Sätze von MatCloud erscheinen nicht wörtlich** (Umfang 6). Die Seite sagt es in eigenen Worten nach dem Status der Antwort, deutsch und
+  englisch; der Text einer Ablehnung erreicht weder Seite noch Protokoll noch Ausnahme (Konto und Gerätename schon, bereinigt und auf 100 Zeichen
+  gekürzt). Die Adresse tippt ein Mensch, sie kann überallhin führen, und MatPlatform hat die Sätze nur auf Deutsch.
+- **Eigene Abfrage statt `pollInBackground`:** die von MatPlatform hört beim ersten Fehler auf und meldet das Ergebnis niemandem.
+- `CancelConnectAsync()` statt `CancelConnect()`, weil auch sie den Zustand liefert. Zusätzlicher Code `cloud_address` (keine gültige Adresse).
+- Die Karte hat **einen** Knopf zu ihrer Seite; „Prüfen" und „Trennen" stehen nur dort, oben auf der Übersicht steht „Alle prüfen".
+- Unter „Weitere Anbindungen" zeigt `<mat-connections />` für `cloud.account` weiter „Nicht verbunden" und ein eigenes Formular, auch wenn MatBiz
+  verbunden ist. Solange `cloud.account` im Manifest steht (C-01), lässt sich das nur in MatPlatform abschalten.
+- Was MatPlatform dafür fehlt, steht im Vorschlag **P-19**.
+- Die Datei `matcloud.json` liegt im Datenordner und kommt damit in jede Sicherung (K-19), geschützt mit den Schlüsseln, die auch darin liegen.

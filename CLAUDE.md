@@ -106,6 +106,9 @@ applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews
 CSV import and export (K-21): an `IImportTarget` (rows through the module's service, `ImportRows.RunAsync`) and an `IExportSource` (rows through
 `ListRunner.AllAsync` with the list's request) in `Business/`, declared with `ImportTarget<T>()`/`ExportSource<T>()` in the manifest (template:
 `sample`'s `NoteTransfer.cs`); the list page passes `ListExport.HrefAsync(transfers, type, state.Request)` to `ListViews.Page` for "Exportieren".
+A connection to another app (C-04): an `IConnectionCard` registered with `services.AddConnectionCard<T>()`, its last check with `services.AddConnectionCheck("<id>")`
+and `ConnectionChecks` (a text key, never a sentence of the other side); nobody edits the page `/Settings/Connections`. What goes through MatCloud asks
+`ICloudAccount`, never MatPlatform.
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a
