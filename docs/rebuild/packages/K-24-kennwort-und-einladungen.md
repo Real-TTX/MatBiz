@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-03, K-20]
-status: in-arbeit
+status: fertig
 ---
 
 # K-24 · Kennwort vergessen und Einladungen
@@ -89,15 +89,15 @@ wenn Mail eingerichtet ist und MatBiz seine öffentliche Adresse kennt; sonst bl
 
 ## Fertig, wenn
 
-- [ ] `AccountMailTests.A_forgotten_password_is_set_again_with_a_link_that_works_once` (Port, mit einem Test-Transport aus K-20).
-- [ ] `AccountMailTests.An_unknown_address_gets_the_same_answer_and_no_mail` (Port) und `…A_fourth_link_within_an_hour_is_not_sent`.
-- [ ] `AccountMailTests.An_invited_person_chooses_the_password_and_is_signed_in` (Port) und `…An_expired_or_used_link_does_nothing`.
-- [ ] `AccountMailTests.A_new_password_ends_every_session_and_lifts_the_lock` und `…Only_the_hash_of_a_link_is_stored`.
-- [ ] `AccountMailTests.Without_mail_or_public_address_there_is_no_forgot_link_and_inviting_says_why`.
-- [ ] `AccountMailTests.An_account_linked_to_MatIdentity_without_password_gets_no_reset_link` (mit gesetztem Subjekt in der Fixture).
-- [ ] Ende zu Ende (Rahmen aus F-06, Mail über den Test-Empfänger): Verwalter lädt eine Person ein, sie öffnet den Link, wählt ihr
+- [x] `AccountMailTests.A_forgotten_password_is_set_again_with_a_link_that_works_once` (Port, mit einem Test-Transport aus K-20).
+- [x] `AccountMailTests.An_unknown_address_gets_the_same_answer_and_no_mail` (Port) und `…A_fourth_link_within_an_hour_is_not_sent`.
+- [x] `AccountMailTests.An_invited_person_chooses_the_password_and_is_signed_in` (Port) und `…An_expired_or_used_link_does_nothing`.
+- [x] `AccountMailTests.A_new_password_ends_every_session_and_lifts_the_lock` und `…Only_the_hash_of_a_link_is_stored`.
+- [x] `AccountMailTests.Without_mail_or_public_address_there_is_no_forgot_link_and_inviting_says_why`.
+- [x] `AccountMailTests.An_account_linked_to_MatIdentity_without_password_gets_no_reset_link` (mit gesetztem Subjekt in der Fixture).
+- [x] Ende zu Ende (Rahmen aus F-06, Mail über den Test-Empfänger): Verwalter lädt eine Person ein, sie öffnet den Link, wählt ihr
       Kennwort und landet angemeldet auf „Heute"; „Kennwort vergessen" mit `admin@example.com`. Alle Seiten bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -140,3 +140,9 @@ wenn Mail eingerichtet ist und MatBiz seine öffentliche Adresse kennt; sonst bl
   SMTP-Empfänger im Node-Prozess (127.0.0.1, freier Port): Mail-Server und `publicUrl` werden über die Seiten gesetzt, Einladung über
   „Personen", Link im eigenen Browser, „Kennwort vergessen" mit dem Testkonto (setzt dasselbe Kennwort wieder und meldet die folgenden
   Flows neu an). Die Mail kommt mit dem Takt von `MailSender` (bis 30 s); der Flow wartet höchstens 90 s.
+- **Letzter Lauf (auf `next` mit C-01):** Build ohne Warnung, `MatBiz.Tests` 561 grün (2 SMB-Tests übersprungen), Domain 260 grün;
+  `serve.mjs` 590 von 591 Prüfungen grün, alle 44 von `12-invite.mjs` (beide Ansichten). Die eine rote ist `00-smoke.mjs` in der
+  zweiten Ansicht: `/api/health` sagt `degraded`, weil `45-mail.mjs` in der ersten Ansicht absichtlich eine Testmail scheitern lässt und
+  C-01 eine am letzten Tag aufgegebene Mail als `degraded` meldet. Das hängt nicht an K-24 (die Mails dieses Flows gehen alle hinaus);
+  es braucht einen kleinen Vorschlag für `next` (Smoke-Prüfung in der zweiten Ansicht `ok` oder `degraded` zulassen, oder die
+  Testmail von `45-mail.mjs` nicht als aufgegeben zählen).
