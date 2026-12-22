@@ -243,6 +243,17 @@ das Zeilen hinzufügt.
   Formular; nennt er eine Position (ihre Nummer wie auf dem Papier), auch an ihrer Zeile. „Neu" der Liste und der Zahlungsbedingungen steht in
   `TopActions`; das Land des freien Kontakts ist eine Auswahl (`PlaceChoices`). Am Telefon lässt die Karte einer Position leere Zellen weg
   (`mat-table__primary`); Menge, Einzelpreis und Rabatt stehen auf der Positionsseite gleich ausgerichtet.
+- **Zweite Prüfung (22.12., 23 Befunde):** Ein vereinbarter Preis (Position mit `SourceLineId`) bleibt bei Menge, Datum und Kontakt, nur der
+  Preismodus rechnet ihn mit dem Satz seiner Klasse um; ein Preis, den der Artikel für den neuen Kontakt nicht hat, wird genannt (`PricesFollowed.Missing`).
+  Der Titel einer Position ist ein Knopf, der den Kopf erst speichert (`OpenLine`); jeder andere Weg aus der Seite fragt bei ungespeicherten
+  Änderungen der Browser (`beforeunload` in `documents.js`). Die Positionsseite überlagert nur, was sie zeichnet (`Line.Drawn`): Artikel bei
+  ausgeschalteten Artikeln, Daten ausgeschalteter Erweiterungen und die Beschreibung einer Textzeile bleiben; Formularfelder schreiben alle Stellen.
+  Ohne Kontakte folgen Name und Person der Anschrift (`NameShown`). Nur ein anderer Kontakt bringt Bedingungen, Fälligkeit, Rechnungs-E-Mail,
+  Anschrift und Leitweg-ID; eine Person oder Anschrift ändert nur sich (`…ChoiceShown`). Eine Kopie arbeitet bei jedem Post auf der Kopie
+  (Zeilen-Ids aus dem Schlüssel der Seite); ein neuer Beleg zweimal gepostet ist ein Entwurf. Festschreiben im Editor schreibt nur fest, was die
+  Seite zeigte (`ShownGross`), sonst kommt das Formular mit Hinweis zurück. Ein Tag ohne Steuersatz ist kein Preis und kein Fehler. Eine Änderung
+  nur an Positionen hebt die Revision (`DocumentService.UpdateAsync`). Gemessen: `Calculate` mit 300 Positionen und anderem Kontakt 100 ms mit dem
+  Test-Leser der Artikel; mit dem echten Artikelmodul nicht gemessen.
 - **Ohne Skript:** Kontakt und Artikel sind Auswahlfelder mit Quelle; ohne Skript nehmen „Kontakt übernehmen"/„Artikel übernehmen" auch eine Nummer
   oder einen Namen. Die Momentaufnahme des Kontakts reist in versteckten Feldern; ohne `IContactReader.Available` sind Name, Anschrift, USt-IdNr.
   freie Felder, alles andere reist versteckt mit.
