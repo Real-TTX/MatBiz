@@ -24,7 +24,7 @@ public sealed record PrintStationery
     /// <summary>The logo; null writes the name instead.</summary>
     public LogoImage? LogoImage { get; init; }
 
-    /// <summary>The colour of headings and the total (<c>#17b0a7</c>); anything else takes the default.</summary>
+    /// <summary>The colour of headings and the total (<c>#1d4ed8</c>); anything else takes the default.</summary>
     public string AccentColor { get; init; } = DocumentDesigns.DefaultAccent;
 
     /// <summary><see cref="DocumentDesigns"/>.</summary>
@@ -100,8 +100,8 @@ public static class DocumentDesigns
 
     public const string Accent = "accent";
 
-    /// <summary>The accent of MatBiz.</summary>
-    public const string DefaultAccent = "#17b0a7";
+    /// <summary>The accent when none is given (a blue, MatBill's default); MatBiz passes its own.</summary>
+    public const string DefaultAccent = "#1d4ed8";
 
     public static IReadOnlyList<string> All { get; } = [Classic, Lines, Accent];
 

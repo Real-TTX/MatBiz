@@ -20,8 +20,9 @@ internal static class DocumentOutputServices
     public static void AddDocumentOutput(IServiceCollection services)
     {
         RenderingSetup.Configure();
+        services.TryAddSingleton(new StationeryDefaults());
         services.TryAddScoped(sp => new StationeryService(
-            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<StationeryDefaults>()));
         services.TryAddScoped(sp => new PrintDocumentBuilder(
             sp.GetRequiredService<IBizHost>(),
             sp.GetRequiredService<ICompanyReader>(),

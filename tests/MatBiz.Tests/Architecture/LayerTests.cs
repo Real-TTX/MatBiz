@@ -65,7 +65,6 @@ public sealed class LayerTests
         Assert.Equal(MatBiz.Rendering.DocumentDesigns.All, MatBiz.Contracts.Documents.StationeryChoices.Designs);
         Assert.Equal(MatBiz.Rendering.DocumentLayouts.All, MatBiz.Contracts.Documents.StationeryChoices.Layouts);
         Assert.Equal(MatBiz.Rendering.DocumentLogoSizes.All, MatBiz.Contracts.Documents.StationeryChoices.LogoSizes);
-        Assert.Equal(MatBiz.Rendering.DocumentDesigns.DefaultAccent, MatBiz.Contracts.Documents.StationeryChoices.DefaultAccent);
         Assert.Equal(MatBiz.Rendering.DocumentFooter.MaxColumns, MatBiz.Contracts.Documents.StationeryChoices.MaxFooterColumns);
     }
 

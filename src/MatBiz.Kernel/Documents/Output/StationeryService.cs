@@ -39,8 +39,9 @@ public sealed class StationeryService
     private readonly ICompanyReader _companies;
 
     // the context is internal, so the constructor is too: DocumentOutputServices registers a factory
-    internal StationeryService(IBizHost host, KernelDbContext db, ICompanyReader companies)
+    internal StationeryService(IBizHost host, KernelDbContext db, ICompanyReader companies, StationeryDefaults defaults)
     {
+        Defaults = defaults;
         _host = host;
         _db = db;
         _companies = companies;
@@ -59,7 +60,7 @@ public sealed class StationeryService
             Design = values.DesignOrDefault,
             Layout = values.LayoutOrDefault,
             LogoSize = values.LogoSizeOrDefault,
-            AccentColor = values.AccentOrDefault,
+            AccentColor = values.AccentOr(Defaults.AccentColor),
             Signature = values.Signature,
             FooterColumns = values.FooterColumns ?? [],
             DefaultFooterColumns = DocumentFooter.Default(language),
@@ -120,10 +121,13 @@ public sealed class StationeryService
         var values = Check(input);
         var company = await _companies.CurrentAsync(ct);
         var logo = await _companies.LogoAsync(ct);
-        var stationery = PrintStationeryFactory.Build(PrintCompany.Of(company), values, logo, company.Language);
+        var stationery = PrintStationeryFactory.Build(PrintCompany.Of(company), values, Defaults, logo, company.Language);
         var document = SampleDocument.Build(company.Language, company.Currency);
         return DocumentPdf.RenderImages(document, stationery, Math.Clamp(dpi, 48, 200))[0];
     }
+
+    /// <summary>What holds before the company chooses.</summary>
+    internal StationeryDefaults Defaults { get; }
 
     /// <summary>The values the company chose, without a check of rights (the document core prints with them).</summary>
     internal async Task<StationeryValues> ValuesAsync(CancellationToken ct) => ValuesOf(await RowAsync(tracking: false, ct));

@@ -114,13 +114,20 @@ public sealed class PaperTests
     public void A_draft_carries_its_stamp_and_pdf_a_is_drawn_too()
     {
         var draft = Samples.Invoice() with { Stamp = PrintLabels.For("de").Draft };
-        // the stamp stands rotated: its letters come out one by one
-        Assert.Contains("ENTWURF", Samples.Text(DocumentPdf.Render(draft, Samples.Stationery())).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.DoesNotContain("ENTWURF", Samples.Text(DocumentPdf.Render(Samples.Invoice(), Samples.Stationery())).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        // the stamp stands rotated across the page: its large letters, in no reading order
+        Assert.Equal("EFNRTUW", StampLetters(DocumentPdf.Render(draft, Samples.Stationery())));
+        Assert.Equal(string.Empty, StampLetters(DocumentPdf.Render(Samples.Invoice(), Samples.Stationery())));
         Assert.NotEmpty(DocumentPdf.Render(Samples.Invoice(), Samples.Stationery(), pdfA: true));
         var small = DocumentPdf.RenderImages(Samples.Invoice(), Samples.Stationery(), 72).Single();
         var large = DocumentPdf.RenderImages(Samples.Invoice(), Samples.Stationery(), 150).Single();
         Assert.True(large.Length > small.Length);
+    }
+
+    /// <summary>The letters drawn larger than 40 pt, sorted.</summary>
+    private static string StampLetters(byte[] pdf)
+    {
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        return string.Concat(document.GetPage(1).Letters.Where(l => l.PointSize > 40 && !string.IsNullOrWhiteSpace(l.Value)).Select(l => l.Value).Order(StringComparer.Ordinal));
     }
 
     private static int Count(string text, string word)

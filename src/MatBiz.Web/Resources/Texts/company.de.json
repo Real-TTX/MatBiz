@@ -151,11 +151,11 @@
   "company.Field.LogoSize": "Größe des Logos",
   "company.Field.LogoSize.Hint": "12, 16 oder 22 mm hoch; die Anschrift bleibt im Fenster des Umschlags.",
   "company.Field.AccentColor": "Akzentfarbe",
-  "company.Field.AccentColor.Hint": "Als Hex-Wert, zum Beispiel #17b0a7.",
+  "company.Field.AccentColor.Hint": "Als Hex-Wert, zum Beispiel #8b5e3c.",
   "company.Field.Signature": "Gruß in Handschrift",
   "company.Field.Signature.Hint": "Steht neben dem Schlusstext, zum Beispiel „Danke!“. Leer: kein Gruß.",
   "company.Field.FooterColumn": "Spalte {0}",
   "company.Error.Choice": "Bitte einen der angebotenen Werte wählen.",
-  "company.Error.Color": "Das ist keine Farbe. Gib sie als # und sechs Hex-Ziffern an, zum Beispiel #17b0a7.",
+  "company.Error.Color": "Das ist keine Farbe. Gib sie als # und sechs Hex-Ziffern an, zum Beispiel #8b5e3c.",
   "company.Error.FooterColumns": "Die Fußzeile hat höchstens {0} Spalten."
 }

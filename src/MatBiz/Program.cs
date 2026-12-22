@@ -54,6 +54,9 @@ builder.Services.AddScoped<IBizHost, StandaloneBizHost>();
 
 // MatSMTP of the platform (MATSMTP_*): when it is set, every mail goes through it (K-20)
 builder.Services.AddSingleton(PlatformMail.From(builder.Configuration));
+
+// the documents of a company without stationery of its own take the accent of MatBiz (V-07)
+builder.Services.AddSingleton(new MatBiz.Kernel.Documents.Output.StationeryDefaults { AccentColor = AppPlatform.Accent });
 builder.Services.AddMatBizKernel(builder.Configuration);
 builder.Services.AddMatBizWeb();
 

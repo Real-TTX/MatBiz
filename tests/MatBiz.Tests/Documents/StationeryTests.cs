@@ -28,7 +28,7 @@ public sealed class StationeryTests(DocumentsFactory app)
         Assert.Equal(("lines", "#8b5e3c", "Danke!", true), (own.Design, own.AccentColor, own.Signature, own.IsSaved));
 
         var other = await StationeryAsync(second, s => s.GetAsync());
-        Assert.Equal(("classic", "classic", "medium", StationeryChoices.DefaultAccent, false, 0L), (other.Design, other.Layout, other.LogoSize, other.AccentColor, other.IsSaved, other.Revision));
+        Assert.Equal(("classic", "classic", "medium", MatBiz.Host.Platform.AppPlatform.Accent, false, 0L), (other.Design, other.Layout, other.LogoSize, other.AccentColor, other.IsSaved, other.Revision));
         Assert.Null(other.Signature);
         Assert.Equal(4, other.DefaultFooterColumns.Count);
     }

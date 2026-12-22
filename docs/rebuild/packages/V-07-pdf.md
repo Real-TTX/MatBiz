@@ -172,8 +172,13 @@ Steuernummern, dazu Seitenbilder für die Vorschau. Gezeichnet wird in einem eig
   antwortet `not_found` (`doc.Error.NoFile`).
 - **Web:** `DocumentApi.MapDocumentType` mappt `pdf`, `preview`, `files` (Vertrag `tests/contracts/documents.json`, 14 Wege),
   `Api/Kernel/StationeryApi.cs`, Seite `/Company/Stationery` (Reiter „Briefpapier“, Musterbild über `?handler=Sample&v=<revision>`),
-  `/doc/File` (`Pages/Doc/File`). Contracts 0.29.0 (`DocumentFile`, `DocumentPreview`, `DocumentArtifactDto`, `DocumentArtifactKind`,
+  `/doc/File` (`Pages/Doc/File`). Contracts 0.30.0 (`DocumentFile`, `DocumentPreview`, `DocumentArtifactDto`, `DocumentArtifactKind`,
   `StationeryDto`, `StationeryInput`, `StationeryChoices`).
+- **Akzent:** `#17b0a7` darf nur in `app.css` und `AppPlatform` stehen (Test `The_accent_is_one_line`): die Vorgabe der Firma kommt aus
+  `StationeryDefaults`, die der Host mit `AppPlatform.Accent` anmeldet (eine Zeile in `Program.cs`); das Paket selbst fällt auf MatBills Blau zurück.
+- **Schriften:** Wurden die allerersten Belege gleichzeitig gezeichnet, fehlten in den parallelen Tests gelegentlich die Buchstaben der
+  normalen Schrift (QuestPDF 2025.12.4). `RenderingSetup.Configure()` zeichnet deshalb einmal, allein, eine kleine Seite in jedem Schnitt
+  (danach 10 von 10 Läufen grün).
 - **Abweichung:** `IPrintCustomizer` nennt `PrintDocument` aus dem Paket; die Assembly eines Moduls darf das Paket deshalb über diese Naht
   referenzieren (Ausnahme in `ArchitectureRules.ModuleReferences`), sein Projekt nie (`RenderingReferences`). `MatBiz.Web` referenziert es
   weder als Assembly noch im Projekt; die Wahlwerte stehen dafür in `StationeryChoices` (ein Test hält sie gleich).

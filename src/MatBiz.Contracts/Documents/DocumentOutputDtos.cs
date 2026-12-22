@@ -49,9 +49,6 @@ public static class StationeryChoices
 
     /// <summary>The most columns of the footer.</summary>
     public const int MaxFooterColumns = 4;
-
-    /// <summary>The accent of a company that chose none.</summary>
-    public const string DefaultAccent = "#17b0a7";
 }
 
 /// <summary>
@@ -69,7 +66,7 @@ public sealed record StationeryDto
     /// <summary><see cref="StationeryChoices.LogoSizes"/>.</summary>
     public required string LogoSize { get; init; }
 
-    /// <summary>The accent (<c>#17b0a7</c>).</summary>
+    /// <summary>The accent (<c>#rrggbb</c>).</summary>
     public required string AccentColor { get; init; }
 
     /// <summary>A line in handwriting beside the closing text; null for none.</summary>

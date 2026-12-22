@@ -146,20 +146,21 @@ internal sealed record StationeryValues(string? Design, string? Layout, string? 
 
     public string LogoSizeOrDefault => DocumentLogoSizes.Of(LogoSize);
 
-    public string AccentOrDefault => Rendering.DocumentDesigns.IsColour(AccentColor) ? AccentColor! : StationeryChoices.DefaultAccent;
+    /// <summary>The accent, or <paramref name="fallback"/> while none is chosen.</summary>
+    public string AccentOr(string fallback) => Rendering.DocumentDesigns.IsColour(AccentColor) ? AccentColor! : fallback;
 }
 
 /// <summary>Builds the <see cref="PrintStationery"/> of a company.</summary>
 internal static class PrintStationeryFactory
 {
-    /// <summary>The letterhead of <paramref name="company"/> with <paramref name="values"/> and <paramref name="logo"/>, the default footer in <paramref name="language"/>.</summary>
-    public static PrintStationery Build(PrintCompany company, StationeryValues values, CompanyLogoDto? logo, string language) => new()
+    /// <summary>The letterhead of <paramref name="company"/> with <paramref name="values"/> (else <paramref name="defaults"/>) and <paramref name="logo"/>, the default footer in <paramref name="language"/>.</summary>
+    public static PrintStationery Build(PrintCompany company, StationeryValues values, StationeryDefaults defaults, CompanyLogoDto? logo, string language) => new()
     {
         CompanyLines = [.. new[] { company.Name, company.NameLine2 }.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!.Trim())],
         SenderLine = SenderLine.Build(company.Name, company.Street, company.PostalCode, company.City),
         FooterColumns = DocumentFooter.Fill(company.Placeholders(), values.FooterColumns, language),
         LogoImage = logo is null ? null : new Rendering.LogoImage(logo.Content, logo.ContentType == "image/svg+xml"),
-        AccentColor = values.AccentOrDefault,
+        AccentColor = values.AccentOr(defaults.AccentColor),
         Design = values.DesignOrDefault,
         Layout = values.LayoutOrDefault,
         LogoSize = values.LogoSizeOrDefault,

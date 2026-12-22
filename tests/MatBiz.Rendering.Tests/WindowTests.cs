@@ -38,10 +38,11 @@ public sealed class WindowTests
         double FromTop(double y) => (page.Height - y) / mm;
 
         // the sender line is the first line with the street (the footer has it too, far below)
-        var sender = words.Where(w => w.Text == "Weg").MinBy(w => FromTop(w.BoundingBox.Top))!;
-        var city = words.First(w => w.Text == "Mannheim");
+        var sender = words.Where(w => w.Text.Contains("Weg", StringComparison.Ordinal)).MinBy(w => FromTop(w.BoundingBox.Top))!;
+        var city = words.FirstOrDefault(w => w.Text.Contains("Mannheim", StringComparison.Ordinal));
+        Assert.True(city is not null, "No Mannheim in: " + string.Join(" ", words.Select(w => w.Text)));
         Assert.InRange(FromTop(sender.BoundingBox.Top), 45, 62.7);
-        Assert.InRange(FromTop(city.BoundingBox.Bottom), 50, 90);
-        Assert.True(words.First(w => w.Text == "Studio").BoundingBox.Left / mm >= 20 - 0.5);
+        Assert.InRange(FromTop(city!.BoundingBox.Bottom), 50, 90);
+        Assert.True(words.First(w => w.Text.Contains("Studio", StringComparison.Ordinal)).BoundingBox.Left / mm >= 20 - 0.5);
     }
 }

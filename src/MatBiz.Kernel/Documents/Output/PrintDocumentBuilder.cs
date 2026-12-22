@@ -127,7 +127,7 @@ internal sealed class PrintDocumentBuilder(
         var logo = await companies.LogoAsync(ct);
         var values = await stationery.ValuesAsync(ct);
         var who = document.Seller is { } seller ? PrintCompany.Of(seller, company) : PrintCompany.Of(company);
-        var letterhead = PrintStationeryFactory.Build(who, values, logo, language);
+        var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language);
 
         var draft = document.Phase == DocumentPhase.Draft;
         var print = new PrintDocument

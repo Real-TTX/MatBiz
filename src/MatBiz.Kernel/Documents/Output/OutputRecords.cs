@@ -7,7 +7,7 @@ namespace MatBiz.Kernel.Documents.Output;
 
 /// <summary>
 /// The stationery of a company, table <c>kernel.Stationery</c> (V-07): one row per company, created when it first saves. A column that is
-/// null has not been chosen: the default holds (<c>classic</c>, <c>classic</c>, <c>medium</c>, <c>#17b0a7</c>, the footer from the master
+/// null has not been chosen: the default holds (<c>classic</c>, <c>classic</c>, <c>medium</c>, the accent of <see cref="StationeryDefaults"/>, the footer from the master
 /// data), and an industry (<see cref="StationeryEditionStep"/>) may set it.
 /// </summary>
 internal sealed class Stationery : CompanyEntity
