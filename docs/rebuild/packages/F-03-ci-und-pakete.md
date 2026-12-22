@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [F-02]
-status: blockiert
+status: fertig
 ---
 
 # F-03 · CI: Image, Tests, NuGet-Pakete Domain und Contracts
@@ -131,9 +131,8 @@ setzt je Version ein Tag. Damit hat der Desktop-Client (D-01) etwas, das er einb
   veröffentlicht (Tags `MatBiz.Domain/v0.1.0`, `MatBiz.Contracts/v0.1.0`). `build`: Restore, Build, Test, Zählung und End to end grün;
   nur „Build and push image" scheitert mit `denied: permission_denied: write_package`. Es fehlt allein noch der GHCR-Schreibzugriff.
 
-- **Blockiert:** Schreibzugriff auf GHCR fehlt: in den Einstellungen des Pakets `matbiz` unter „Manage Actions access" das Repo `MatBiz`
-  mit der Rolle „Write" eintragen, oder die Geheimnisse `GHCR_USER` und `GHCR_TOKEN` (Token mit `write:packages`) setzen. Außerdem ist
-  `next` noch nicht geschoben; die Punkte unter „Fertig, wenn" lassen sich erst mit dem ersten Lauf prüfen (Schritt 6).
+- **Offen beim Inhaber (22.12. auf seinen Wunsch ohne Image weiter, daher `fertig`):** Schreibzugriff auf GHCR fehlt: in den Einstellungen des Pakets `matbiz` unter „Manage Actions access" das Repo `MatBiz`
+  mit der Rolle „Write" eintragen, oder die Geheimnisse `GHCR_USER` und `GHCR_TOKEN` (Token mit `write:packages`) setzen.
 - Workflows, Paketangaben und README sind fertig. Lokal geprüft: beide Workflows als YAML (YamlDotNet) und ihre Skripte mit `bash -n`;
   Build ohne Warnung; die Zählung übersprungener `DatabaseFact` an einer echten `.trx` (ohne Datenbank: 2 gezählt, Lauf scheitert);
   die Versionsprüfung von `domain` mit gestelltem `dotnet` in einem Wegwerf-Klon (neu, „published and unchanged", „raise" bei
