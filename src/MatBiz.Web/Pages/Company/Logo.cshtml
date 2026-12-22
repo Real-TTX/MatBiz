@@ -1,0 +1,31 @@
+@page
+@model MatBiz.Web.Pages.Company.LogoModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["company.Title"].Value;
+    ViewData["PageSub"] = Model.Company.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Title"].Value, "/Company"), (L["company.Tabs.Logo"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_CompanyTabs" model="@("Logo")" />
+<form class="mat-form" method="post" enctype="multipart/form-data" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            @if (Model.Company.HasLogo)
+            {
+                <figure class="mat-figure">
+                    <img class="mat-img mat-img--thumb" src="/Company/Logo?handler=Image" width="240" alt="@L["company.Logo.Alt", Model.Company.Name]" />
+                    <figcaption>@L["company.Logo.Current"]</figcaption>
+                </figure>
+            }
+            else
+            {
+                <p class="mat-hint">@L["company.Logo.None"]</p>
+            }
+            <mat-field name="Logo" kind="file" label="@L["company.Field.Logo"]" hint="@L["company.Field.Logo.Hint"]" accept="image/png,image/jpeg,image/svg+xml" max-size="1 MB" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["company.Logo.Upload"].Value" save-icon="upload" delete-handler="@(Model.Company.HasLogo ? "Remove" : null)" delete-label="@L["company.Logo.Remove"].Value"
+                 delete-confirm="@L["company.Logo.RemoveConfirm"]" />
+</form>

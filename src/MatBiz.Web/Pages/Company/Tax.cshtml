@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Pages.Company.TaxModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["company.Title"].Value;
+    ViewData["PageSub"] = Model.Company.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Title"].Value, "/Company"), (L["company.Tabs.Tax"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_CompanyTabs" model="@("Tax")" />
+@if (Model.NoTaxId)
+{
+    <div class="mat-alert mat-alert--warning" role="status">
+        <div class="mat-alert__body">@L["company.Tax.Missing"]</div>
+    </div>
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="TaxNumber" label="@L["company.Field.TaxNumber"]" value="@Model.TaxNumber" maxlength="40" mono />
+            <mat-field name="VatId" label="@L["company.Field.VatId"]" hint="@L["company.Field.VatId.Hint"]" value="@Model.VatId" maxlength="40" mono />
+            <mat-field name="Register" label="@L["company.Field.Register"]" hint="@L["company.Field.Register.Hint"]" value="@Model.Register" maxlength="200" full />
+            <mat-field name="SmallBusiness" kind="switch" label="@L["company.Field.SmallBusiness"]" value="@(Model.SmallBusiness ? "true" : "false")" hint="@L["company.Field.SmallBusiness.Hint"]" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["company.Save"].Value" />
+</form>

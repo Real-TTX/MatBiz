@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Pages.Settings.Companies.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["company.List.New"].Value : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["company.Edit.SubNew"].Value : L["company.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Settings"].Value, null), (L["company.List.Title"].Value, "/Settings/Companies"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+@if (!isNew && !Model.IsActive)
+{
+    <div class="mat-alert mat-alert--info" role="status">
+        <div class="mat-alert__body">@L["company.Edit.Inactive"]</div>
+    </div>
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["company.Field.Name"]" required value="@Model.Name" maxlength="200" msg-required="@L["company.Error.NameRequired"]" full />
+            <mat-field name="Slug" label="@L["company.Field.Slug"]" hint="@L["company.Field.Slug.Hint"]" value="@Model.Slug" maxlength="60" mono full />
+            <mat-field name="Street" label="@L["company.Field.Street"]" value="@Model.Street" maxlength="200" full />
+            <mat-field name="PostalCode" label="@L["company.Field.PostalCode"]" value="@Model.PostalCode" maxlength="40" />
+            <mat-field name="City" label="@L["company.Field.City"]" value="@Model.City" maxlength="200" />
+            <mat-field name="Country" label="@L["company.Field.Country"]" hint="@L["company.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["company.Create"].Value : L["company.Save"].Value)" back="/Settings/Companies">
+        @if (!isNew)
+        {
+            @if (Model.IsActive)
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Deactivate&amp;id=@Model.Id" data-confirm="@L["company.Edit.DeactivateConfirm"]">@L["company.Edit.Deactivate"]</button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Activate&amp;id=@Model.Id">@L["company.Edit.Activate"]</button>
+            }
+        }
+    </mat-buttons>
+</form>

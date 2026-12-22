@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Pages.Company.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["company.Title"].Value;
+    ViewData["PageSub"] = Model.Company.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var languages = new List<Choice> { new("de", L["company.Language.de"].Value), new("en", L["company.Language.en"].Value) };
+}
+<partial name="_CompanyTabs" model="@("General")" />
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["company.General.Name"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["company.Field.Name"]" required value="@Model.Name" maxlength="200" msg-required="@L["company.Error.NameRequired"]" full />
+            <mat-field name="NameLine2" label="@L["company.Field.NameLine2"]" hint="@L["company.Field.NameLine2.Hint"]" value="@Model.NameLine2" maxlength="200" full />
+            <mat-field name="Manager" label="@L["company.Field.Manager"]" hint="@L["company.Field.Manager.Hint"]" value="@Model.Manager" maxlength="200" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["company.General.Address"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Street" label="@L["company.Field.Street"]" value="@Model.Street" maxlength="200" autocomplete="street-address" full />
+            <mat-field name="PostalCode" label="@L["company.Field.PostalCode"]" value="@Model.PostalCode" maxlength="40" autocomplete="postal-code" />
+            <mat-field name="City" label="@L["company.Field.City"]" value="@Model.City" maxlength="200" autocomplete="address-level2" />
+            <mat-field name="Country" label="@L["company.Field.Country"]" hint="@L["company.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
+            <mat-field name="Email" kind="email" label="@L["company.Field.Email"]" value="@Model.Email" maxlength="200" />
+            <mat-field name="Phone" kind="tel" label="@L["company.Field.Phone"]" value="@Model.Phone" maxlength="40" />
+            <mat-field name="Website" kind="url" label="@L["company.Field.Website"]" value="@Model.Website" maxlength="200" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["company.General.Contact"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <p class="mat-hint">@L["company.General.Contact.Hint"]</p>
+            <mat-field name="ContactName" label="@L["company.Field.ContactName"]" value="@Model.ContactName" maxlength="200" full />
+            <mat-field name="ContactPhone" kind="tel" label="@L["company.Field.ContactPhone"]" value="@Model.ContactPhone" maxlength="40" />
+            <mat-field name="ContactEmail" kind="email" label="@L["company.Field.ContactEmail"]" value="@Model.ContactEmail" maxlength="200" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["company.General.Region"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Currency" label="@L["company.Field.Currency"]" hint="@L["company.Field.Currency.Hint"]" value="@Model.Currency" maxlength="3" mono />
+            <mat-field name="Language" kind="select" label="@L["company.Field.Language"]" value="@Model.Language" options="languages" />
+            <mat-field name="TimeZone" label="@L["company.Field.TimeZone"]" hint="@L["company.Field.TimeZone.Hint"]" value="@Model.TimeZone" maxlength="64" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["company.Save"].Value" />
+</form>

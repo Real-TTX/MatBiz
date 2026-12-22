@@ -43,6 +43,7 @@ builder.Services.AddSingleton(settings);
 // Who acts: the host's picture of the request, for every service (IBizHost); RunAs follows the asynchronous flow.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<ActorScope>();
+builder.Services.AddScoped<RequestCompany>();
 builder.Services.AddScoped<IBizHost, StandaloneBizHost>();
 
 builder.Services.AddMatBizKernel();
@@ -109,6 +110,9 @@ app.UseMiddleware<SecurityHeaders>();
 app.UseForwardedHeaders();
 app.UseStaticFiles();
 app.UseRequestLocalization();
+
+// The company of the request (K-02): the cookie matbiz.company, checked against the memberships on every request.
+app.UseMiddleware<RequestCompanyMiddleware>();
 app.UseRouting();
 app.UseRateLimiter();
 

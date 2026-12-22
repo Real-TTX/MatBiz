@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using MatBiz.Contracts.Companies;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -101,6 +103,29 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var client = NewClient(followRedirects);
         client.DefaultRequestHeaders.Add(TestBizHost.Header, token);
         return client;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- companies
+
+    /// <summary>
+    /// Creates a company named <paramref name="name"/> through <see cref="CompanyService"/> as the system (with every setup step) and
+    /// returns its key for <see cref="TestActors"/> and its id; <paramref name="members"/> become its members.
+    /// </summary>
+    public async Task<TestCompany> CreateCompanyAsync(string name, params long[] members)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return await AsAsync(TestActors.System(null), async sp =>
+        {
+            var companies = sp.GetRequiredService<CompanyService>();
+            var company = await companies.CreateAsync(new CompanyInput { Name = name });
+            if (members.Length > 0)
+            {
+                await sp.GetRequiredService<CompanyMemberService>().SetMembersAsync(company.Id, members);
+            }
+
+            var id = await companies.IdOfAsync(company.Id) ?? throw new InvalidOperationException("The company is gone.");
+            return new TestCompany(id, company.Id, company.Slug);
+        });
     }
 
     // ------------------------------------------------------------------------------------------------------------- clients
@@ -213,6 +238,12 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private static InvalidOperationException NoDatabase() =>
         new($"{TestDb.Variable} is not set: the app of BizFactory needs a PostgreSQL. Mark the test [DatabaseFact].");
 }
+
+/// <summary>A company of a test (<see cref="BizFactory.CreateCompanyAsync"/>).</summary>
+/// <param name="Id">Its key: what <see cref="BizActor.CompanyId"/> carries.</param>
+/// <param name="AppId">Its id outside the database.</param>
+/// <param name="Slug">Its short name.</param>
+public sealed record TestCompany(long Id, Guid AppId, string Slug);
 
 /// <summary>The test classes that share one <see cref="BizFactory"/>: <c>[Collection(AppCollection.Name)]</c>.</summary>
 [CollectionDefinition(Name)]

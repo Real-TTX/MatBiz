@@ -1,0 +1,56 @@
+@page
+@model MatBiz.Web.Pages.Settings.Companies.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["company.List.Title"].Value;
+    ViewData["PageSub"] = L["company.List.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Settings"].Value, null), (L["company.List.Title"].Value, null) };
+    var rows = Model.Companies.Items;
+    var empty = Model.Toolbar.AnyActive
+        ? new EmptyStateModel("search", L["company.List.NoMatch.Title"].Value, L["company.List.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["company.List.Reset"].Value)
+        : new EmptyStateModel("briefcase", L["company.List.Empty.Title"].Value, L["company.List.Empty.Text"].Value, true, "/Settings/Companies/Edit", L["company.List.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Settings/Companies/Edit">@L["company.List.New"]</a>
+}
+<div class="mat-list">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (rows.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["company.List.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["company.List.Column.Name"]</th>
+                    <th scope="col">@L["company.List.Column.Slug"]</th>
+                    <th scope="col">@L["company.List.Column.City"]</th>
+                    <th scope="col">@L["company.List.Column.Status"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var company in rows)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["company.List.Column.Name"]"><a href="/Settings/Companies/Edit?id=@company.Id">@company.Name</a></td>
+                        <td class="mat-mono" data-label="@L["company.List.Column.Slug"]">@company.Slug</td>
+                        <td data-label="@L["company.List.Column.City"]">@company.City</td>
+                        <td data-label="@L["company.List.Column.Status"]">
+                            @if (company.IsActive)
+                            {
+                                <span class="mat-pill mat-pill--ok">@L["company.List.Active"]</span>
+                            }
+                            else
+                            {
+                                <span class="mat-pill mat-pill--plain">@L["company.List.Inactive"]</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        <partial name="_MatPager" model="Model.Pager" />
+    }
+</div>

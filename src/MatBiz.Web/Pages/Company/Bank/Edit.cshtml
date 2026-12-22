@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Pages.Company.Bank.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["company.Bank.New"].Value : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.Company.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Title"].Value, "/Company"), (L["company.Tabs.Bank"].Value, "/Company/Bank"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Label" label="@L["company.Field.BankLabel"]" hint="@L["company.Field.BankLabel.Hint"]" value="@Model.Label" maxlength="200" full />
+            <mat-field name="Iban" label="@L["company.Field.Iban"]" required value="@Model.Iban" maxlength="42" msg-required="@L["company.Error.IbanRequired"]" mono full />
+            <mat-field name="Bic" label="@L["company.Field.Bic"]" value="@Model.Bic" maxlength="14" mono />
+            <mat-field name="BankName" label="@L["company.Field.BankName"]" value="@Model.BankName" maxlength="200" />
+            <mat-field name="AccountHolder" label="@L["company.Field.AccountHolder"]" hint="@L["company.Field.AccountHolder.Hint"]" value="@Model.AccountHolder" maxlength="200" full />
+            <mat-field name="IsDefault" kind="switch" label="@L["company.Field.IsDefault"]" value="@(Model.IsDefault ? "true" : "false")" hint="@L["company.Field.IsDefault.Hint"]" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["company.Create"].Value : L["company.Save"].Value)" back="/Company/Bank" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["company.Bank.DeleteConfirm"]" />
+</form>

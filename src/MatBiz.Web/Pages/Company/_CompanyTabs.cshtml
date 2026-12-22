@@ -1,0 +1,8 @@
+@model string
+@* The tabs of the company's master data: each one a page of its own (MatUi mat-tabs). The model is the active tab: General, Tax, Bank or Logo. *@
+<mat-tabs label="@L["company.Tabs.Label"]">
+    <mat-tab href="/Company" icon="briefcase" active="@(Model == "General")">@L["company.Tabs.General"]</mat-tab>
+    <mat-tab href="/Company/Tax" icon="percent" active="@(Model == "Tax")">@L["company.Tabs.Tax"]</mat-tab>
+    <mat-tab href="/Company/Bank" icon="currency" active="@(Model == "Bank")">@L["company.Tabs.Bank"]</mat-tab>
+    <mat-tab href="/Company/Logo" icon="image" active="@(Model == "Logo")">@L["company.Tabs.Logo"]</mat-tab>
+</mat-tabs>

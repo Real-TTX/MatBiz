@@ -3,8 +3,8 @@ using MatBiz.Kernel.Hosting;
 namespace MatBiz.Tests.Support;
 
 /// <summary>
-/// Ready actors for <see cref="BizFactory.AsAsync{T}"/> and <see cref="BizFactory.ClientAs"/>. There are no companies or accounts in the
-/// database yet: <c>companyId</c> is a number the test chooses (K-02 adds <c>CreateCompanyAsync</c>, K-03 real accounts).
+/// Ready actors for <see cref="BizFactory.AsAsync{T}"/> and <see cref="BizFactory.ClientAs"/>. <c>companyId</c> is a number the test chooses
+/// or the key of a company made with <see cref="BizFactory.CreateCompanyAsync"/>; there are no accounts yet (K-03).
 /// </summary>
 public static class TestActors
 {
@@ -22,13 +22,24 @@ public static class TestActors
     public static BizActor Person(long companyId, params string[] rights) =>
         Make(PersonId, "Test Person", companyId, rights, isAdmin: false);
 
+    /// <summary>
+    /// A person (<paramref name="personId"/>) without a fixed company: through <see cref="BizFactory.ClientAs"/> each request works in the company
+    /// the host resolves for it (membership, the cookie <c>matbiz.company</c>), as a signed-in person will with K-03.
+    /// </summary>
+    public static BizActor Member(long personId, params string[] rights) =>
+        Make(personId, "Test Member " + personId, null, rights, isAdmin: false);
+
+    /// <summary>An administrator of the installation (<paramref name="personId"/>) without a fixed company: resolved per request like <see cref="Member"/>.</summary>
+    public static BizActor Administrator(long personId = AdminId) =>
+        Make(personId, "Test Admin", null, [], isAdmin: true);
+
     /// <summary>MatBiz itself, working in <paramref name="companyId"/> (null: across the installation).</summary>
     public static BizActor System(long? companyId) => BizActor.System(companyId);
 
     /// <summary>Nobody: a browser before the sign-in.</summary>
     public static BizActor Nobody => BizActor.Nobody;
 
-    private static BizActor Make(long personId, string name, long companyId, IEnumerable<string> rights, bool isAdmin) => new(
+    private static BizActor Make(long personId, string name, long? companyId, IEnumerable<string> rights, bool isAdmin) => new(
         personId,
         name,
         companyId,

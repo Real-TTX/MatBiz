@@ -10,7 +10,8 @@ namespace MatBiz.Tests.Support;
 /// <summary>
 /// The test door, only in this project: stands in front of the host's <see cref="IBizHost"/> and, for a request that carries
 /// <see cref="Header"/> with a value <see cref="BizFactory.ClientAs"/> handed out, answers with that client's actor. An actor of
-/// <see cref="IBizHost.RunAs"/> still wins, everything else goes to the host. The product has no such door
+/// <see cref="IBizHost.RunAs"/> still wins, everything else goes to the host. An actor made without a company (<see cref="TestActors.Member"/>)
+/// gets the company the host resolved for the request, as a signed-in person will with K-03. The product has no such door
 /// (<c>DoorTests.The_product_has_no_test_door</c>).
 /// </summary>
 internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor, ActorScope scope, ConcurrentDictionary<string, BizActor> actors) : IBizHost
@@ -27,7 +28,8 @@ internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor,
                 && http.Request.Headers[Header].ToString() is { Length: > 0 } token
                 && actors.TryGetValue(token, out var actor))
             {
-                return actor with { CorrelationId = http.TraceIdentifier };
+                // an actor without a company works in the one the host resolved for the request (K-02: the cookie, the memberships)
+                return actor with { CorrelationId = http.TraceIdentifier, CompanyId = actor.CompanyId ?? inner.Actor.CompanyId };
             }
 
             return inner.Actor;

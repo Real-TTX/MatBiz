@@ -1,0 +1,43 @@
+@page
+@using MatBiz.Domain.Companies
+@model MatBiz.Web.Pages.Company.Bank.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["company.Title"].Value;
+    ViewData["PageSub"] = Model.Company.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Title"].Value, "/Company"), (L["company.Tabs.Bank"].Value, null) };
+    var accounts = Model.Company.BankAccounts;
+    var empty = new EmptyStateModel("currency", L["company.Bank.Empty.Title"].Value, L["company.Bank.Empty.Text"].Value, true, "/Company/Bank/Edit", L["company.Bank.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Company/Bank/Edit">@L["company.Bank.New"]</a>
+}
+<partial name="_CompanyTabs" model="@("Bank")" />
+@if (accounts.Count == 0)
+{
+    <partial name="_MatEmpty" model="empty" />
+}
+else
+{
+    <mat-table caption="@L["company.Bank.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["company.Bank.Column.Label"]</th>
+                <th scope="col">@L["company.Bank.Column.Iban"]</th>
+                <th scope="col">@L["company.Bank.Column.Bank"]</th>
+                <th scope="col">@L["company.Bank.Column.Default"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var account in accounts)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["company.Bank.Column.Label"]"><a href="/Company/Bank/Edit?id=@account.Id">@(string.IsNullOrEmpty(account.Label) ? L["company.Bank.NoLabel"].Value : account.Label)</a></td>
+                    <td class="mat-mono" data-label="@L["company.Bank.Column.Iban"]">@Iban.Format(account.Iban)</td>
+                    <td data-label="@L["company.Bank.Column.Bank"]">@account.BankName</td>
+                    <td data-label="@L["company.Bank.Column.Default"]">@if (account.IsDefault) { <span class="mat-pill mat-pill--accent">@L["company.Bank.Default"]</span> }</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}
