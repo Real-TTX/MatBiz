@@ -157,5 +157,5 @@ Recht des Handelnden. Den Vertrag der Kacheln (`ITile`) baut K-18.
 - **Für später:** V-01 und folgende melden je Art `RecordSource<T>()` an und zeichnen auf ihrer Detailseite `_RecordActions` und
   `_RecordTabs` (eigene Reiter zuerst); W-01 „Bestand" am Artikel ist ein `IRecordTabs` mit einer Seite, die `RecordView.HeadAsync` nutzt.
   K-18 (`ITile`) kann `RecordParts` nachbauen oder die Kacheln ebenso im Manifest erklären.
-- **Stand bei Abschluss** (auf `next` mit C-01 und K-24, Contracts 0.19.0): 582 Tests, 580 grün, 2 übersprungen wie auf `next`; Build
-  ohne Warnung; Ende zu Ende alle Abläufe grün, `13-search.mjs` in 1360 px und 390 px.
+- **Stand bei Abschluss** (auf `next` mit C-01, K-24, K-06 und K-23, Contracts 0.20.0): 621 Tests, 619 grün, 2 übersprungen wie auf `next`; Build
+  ohne Warnung; Ende zu Ende alle 735 Prüfungen grün, `13-search.mjs` in 1360 px und 390 px.
