@@ -132,3 +132,31 @@ Keine eigenen Tabellen. Bindungen und Verbindungsdaten hält MatPlatform unter `
 - Ein Widget mit `audience: person` zeigt Mattiverse noch nicht; deshalb sind beide Widgets für Administratoren und zählen über alle Firmen.
 - Kein Wert der Plattform darf Namen von Kunden, Beträge einzelner Belege oder Adressen tragen: Der Schlüssel der Plattform ist ein
   Schlüssel für den Betrieb, nicht für die Daten der Firmen. Die Liste `todos` nennt deshalb nur die Art und die Zahl je Art.
+
+## Umsetzung
+
+- **Beschreibung je Anfrage:** MatPlatform 2.7.0 ruft `Describe` synchron und ohne Dienste. `Program.cs` reicht deshalb nach dem Bauen
+  `PlatformDescription` (Host, Singleton) hinein; sie liest `PlatformFacts` (Rechte, Einträge „Neu", Kacheln, Listen, ob ein Sicherungsplan
+  existiert, `MAT_PUBLIC_URL`) über Zwischenspeicher. Vor dem Bauen (Prüfung beim Start) und in Tests ohne App beschreibt sich nur der Host
+  (`PlatformFacts.None`). `AppPlatform` ist `internal` (es nimmt die internen Dienste des Hosts: `SecurityPolicyService`, `AccountService`).
+- **Kern:** `IPlatformCatalog` (`MatBiz.Kernel.Platform`) hält die Ids der aktiven Firmen und die Kacheln 30 Sekunden; jede Änderung des
+  Modulzustands (`ModuleRegistry.Version`, Schalten, neue Firma, Wiederherstellen) liest neu. Die Rechte, Einträge und Modulwerte selbst
+  kommen aus dem Register im Speicher. Ohne Datenbank: nur die Rechte des Kerns, keine Kacheln. `companies` und `modulesOn` zählt der
+  Katalog selbst (eine Quelle darf den Katalog nicht fragen, er liest die Quellen, während er seinen Schnappschuss macht).
+- **Nähte über die Spezifikation hinaus:** neben `IPlatformStateSource` (mit optionalem `Level`/`TextKey`) gibt es `IPlatformHealthSource`
+  (Gründe für `degraded`), `IPlatformListSource` (Listen-Widgets, `todos` erscheint, sobald K-17 eine Quelle mit der Id `todos` anmeldet)
+  und `IMaintenanceStep` (Schritte von `IMaintenance`). Registriert mit `AddPlatformStateSource<T>()`, `AddPlatformHealthSource<T>()`,
+  `AddPlatformListSource<T>()`, `AddMaintenanceStep<T>()`.
+- **Noch nicht da, weil die Pakete fehlen:** `devices` und Gerätecodes/Idempotenz-Schlüssel beim Aufräumen (K-16), `failedMails` und der
+  Grund „Mails endgültig gescheitert" (K-20), `openTodos` und das Widget `todos` (K-17), die Seite `/Settings/Modules` (K-06; die Aktion
+  `openModules` zeigt schon dorthin). Jedes dieser Pakete meldet seine Quelle bzw. seinen Schritt mit den Methoden oben an.
+- **Rollen der Rechte:** `admin` hat jedes Recht, `user` die bis zur Stufe der Rolle eines neuen Mitglieds (`RoleRules.MemberRole`,
+  „Mitarbeit"); Rechte der Stufe „Leitung" nur `admin`.
+- **Kontingent `companies`:** gezählt werden die Firmen, die die Person angelegt hat (`CompanyService.CountCreatedByAsync`); MatBiz setzt
+  keine eigene Grenze und erzwingt die von MatIdentity noch nicht (nur Firmenanlage durch Administratoren).
+- **Gesundheit:** `down` ohne Datenbank oder mit fehlender Migration (`BizMigrator.PendingAsync`), `degraded` bei gescheiterter letzter
+  geplanter Sicherung oder Ereignissen, die über eine Stunde warten; die Prüfungen sind Abfragen ohne Zwischenspeicher.
+- **Bindung von Hand:** `mail.smtp` ist in MatPlatform 2.7.0 `ByHand: false`; der Test trägt sie daher über die Variablen `MATSMTP_*` ein
+  (wie in der Compose-Datei) und `cloud.account` über den Bereich „Verbindungen" (`MatBindingStore`); beide erscheinen in
+  `GET /api/connections` als verbunden, Geheimnisse nur als `{ "isSet": true }`.
+- Texte: `platform.de.json`/`platform.en.json` im Host; die alten Schlüssel `host.Platform.*` sind entfernt.

@@ -13,13 +13,26 @@ services:
       - matbiz-data:/data
     # Mat-Plattform (alle optional, siehe README „Einstellungen“):
     # environment:
-    #   MAT_API_KEY: ""                 # Schlüssel für /api/state, /api/configure, /api/connections (X-Api-Key)
-    #   MAT_PUBLIC_URL: ""              # öffentliche Adresse, z. B. https://erp.example.com
+    #   MAT_API_KEY: ""                 # Schlüssel für /api/state, /api/configure, /api/actions, /api/connections … (X-Api-Key)
+    #   MAT_PUBLIC_URL: ""              # öffentliche Adresse, z. B. https://erp.example.com (die Einstellung ist dann fest)
+    #   MAT_INTERNAL_URL: ""            # Adresse im selben Netz für andere Apps, z. B. http://web:2501
     #   MAT_FRAME_ANCESTORS: ""         # Herkünfte, die MatBiz in einem Rahmen zeigen dürfen (Mattiverse)
-    #   MATIDENTITY_AUTHORITY: ""       # Anmeldung über MatIdentity (wirksam ab C-02)
-    #   MATIDENTITY_CLIENT_ID: ""
+    #   MATIDENTITY_AUTHORITY: ""       # Anmeldung über MatIdentity (die eigene Anmeldung bleibt)
+    #   MATIDENTITY_CLIENT_ID: ""       # Vorgabe: matbiz
     #   MATIDENTITY_CLIENT_SECRET: ""
     #   MATIDENTITY_INTERNAL_URL: ""
+    #   MATSMTP_HOST: ""                # Bindung mail.smtp: alle Mails über MatSMTP
+    #   MATSMTP_PORT: ""
+    #   MATSMTP_USERNAME: ""
+    #   MATSMTP_PASSWORD: ""
+    #   MATSMTP_FROM: ""
+    #   MATSMTP_TLS: ""
+    #   MATAI_URL: ""                   # Bindung ai.openai: Vorschläge über MatAi
+    #   MATAI_KEY: ""
+    #   MATAI_MODEL: ""
+    #   MAT_CLOUD_ACCOUNT_URL: ""       # Bindung cloud.account durch einen Broker (sonst: Verbindungen → Mit MatCloud verbinden)
+    #   MAT_CLOUD_ACCOUNT_INTERNAL_URL: ""
+    #   MAT_CLOUD_ACCOUNT_KEY: ""
     depends_on:
       db:
         condition: service_healthy

@@ -7,6 +7,7 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Platform;
 using MatBiz.Kernel.Rights;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -52,6 +53,10 @@ internal static class AccountServices
         services.TryAddScoped<SetupService>();
         services.TryAddScoped<SecurityPolicyService>();
         services.AddDemoData<AccountDemo>();
+
+        // C-01: the active accounts as a tile of the platform, the old sessions in its clean-up
+        services.AddPlatformStateSource<AccountPlatformValues>();
+        services.AddMaintenanceStep<SessionMaintenance>();
 
         services.AddAuthentication(SessionCookie.Scheme).AddCookie(SessionCookie.Scheme, SessionCookie.Configure);
 

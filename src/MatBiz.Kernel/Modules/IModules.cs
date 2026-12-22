@@ -63,6 +63,7 @@ internal sealed class ModuleRegistry : IModules, Hosting.IDatabaseCache
     private readonly FrozenDictionary<Type, Type> _fallbacks;
     private readonly IServiceScopeFactory? _scopes;
     private readonly ConcurrentDictionary<long, IReadOnlyDictionary<string, bool>> _states = new();
+    private long _version;
 
     public ModuleRegistry(
         IEnumerable<ModuleManifest> modules,
@@ -185,11 +186,21 @@ internal sealed class ModuleRegistry : IModules, Hosting.IDatabaseCache
     internal IReadOnlyDictionary<string, bool> StateOf(long companyId) => _states.GetValueOrDefault(companyId) ?? NoRows;
 
     /// <summary>Replaces the state of <paramref name="companyId"/> after it was loaded or switched.</summary>
-    internal void Replace(long companyId, IReadOnlyDictionary<string, bool> state) =>
+    internal void Replace(long companyId, IReadOnlyDictionary<string, bool> state)
+    {
         _states[companyId] = state.ToFrozenDictionary(StringComparer.Ordinal);
+        Interlocked.Increment(ref _version);
+    }
 
     /// <summary>Forgets the state of every company (a restore replaced the database, K-19); <c>ModuleStartup.PrepareAsync</c> loads it again.</summary>
-    public void Clear() => _states.Clear();
+    public void Clear()
+    {
+        _states.Clear();
+        Interlocked.Increment(ref _version);
+    }
+
+    /// <summary>Goes up with every change of the state of a company (a switch, a new company, a restore): the platform's catalogue reads anew (C-01).</summary>
+    internal long Version => Interlocked.Read(ref _version);
 
     private bool IsOn(ModuleManifest module, IReadOnlyDictionary<string, bool> state, int depth)
     {

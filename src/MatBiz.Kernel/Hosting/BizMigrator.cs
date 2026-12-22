@@ -34,6 +34,26 @@ public sealed class BizMigrator
     /// <summary>The contexts in the order they are migrated.</summary>
     internal IReadOnlyList<Type> Contexts => _contexts;
 
+    /// <summary>The schemas that lack a migration this build knows (the health of the platform says <c>down</c> then, C-01); empty when all are up to date.</summary>
+    public async Task<IReadOnlyList<string>> PendingAsync(CancellationToken ct = default)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        var pending = new List<string>();
+        using (scope.ServiceProvider.GetRequiredService<IBizHost>().RunAs(BizActor.System(companyId: null)))
+        {
+            foreach (var type in _contexts)
+            {
+                var context = (BizDbContext)scope.ServiceProvider.GetRequiredService(type);
+                if ((await context.Database.GetPendingMigrationsAsync(ct)).Any())
+                {
+                    pending.Add(context.DatabaseSchema);
+                }
+            }
+        }
+
+        return pending;
+    }
+
     /// <summary>Migrates the kernel, then every module, as the system.</summary>
     public async Task MigrateAllAsync(CancellationToken ct = default)
     {

@@ -2,6 +2,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Host.Accounts.Web;
 using MatBiz.Host.Platform;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Platform;
 using MatBiz.Kernel.Settings;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -73,6 +74,10 @@ internal static class BackupServices
         services.TryAddScoped<IBackupTargets, BackupTargetService>();
         services.TryAddScoped<IBackupPlans, BackupPlanService>();
         services.AddHostedService<BackupScheduler>();
+
+        // C-01: the last backup as a tile of the platform, a failed scheduled run in its health
+        services.AddPlatformStateSource<BackupPlatformValues>();
+        services.AddPlatformHealthSource<BackupPlatformValues>();
 
         // the entry of the page "Settings" (K-09): a page of the installation, for administrators only
         services.AddSettingsEntry(new SettingsEntry("backup", "backup.Entry", "backup.Entry.Text", "archive", "/Settings/Backup", null, SettingsGroup.Technical, 50));

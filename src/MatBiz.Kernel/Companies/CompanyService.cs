@@ -93,6 +93,14 @@ public sealed partial class CompanyService
         return id;
     }
 
+    /// <summary>How many companies <paramref name="personId"/> created (only an administrator): the quota <c>companies</c> of the platform (C-01).</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<int> CountCreatedByAsync(long personId, CancellationToken ct = default)
+    {
+        RequireAdmin();
+        return await _db.Set<Company>().AsNoTracking().CountAsync(c => c.CreateUserId == personId, ct);
+    }
+
     /// <summary>
     /// Creates a company (only an administrator), publishes <see cref="CompanyEvents.Created"/> and runs every <see cref="ICompanySetupStep"/>
     /// in the new company. Without a slug it is made from the name, with a number when that one is taken.

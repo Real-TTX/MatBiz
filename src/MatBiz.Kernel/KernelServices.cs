@@ -54,6 +54,9 @@ public static class KernelServices
 
         // K-16: GET me, GET changes and the keys of Idempotency-Key of the client API
         Client.ClientServices.AddClient(services);
+
+        // C-01: what MatBiz tells the Mat platform (catalogue, clean-up, the values of the events)
+        Platform.PlatformServices.AddPlatform(services);
         services.TryAddSingleton(sp => new BizMigrator(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetServices<BizContextType>(),

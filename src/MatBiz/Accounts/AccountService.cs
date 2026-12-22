@@ -67,6 +67,12 @@ internal sealed class AccountService(
     public Task<string?> IdentitySubjectAsync(long personId, CancellationToken ct = default) =>
         db.Account.AsNoTracking().Where(a => a.Id == personId).Select(a => a.IdentitySubject).FirstOrDefaultAsync(ct);
 
+    /// <summary>The person whose account is linked to the subject <paramref name="subject"/> of MatIdentity (C-02); null for none (C-01, <c>/api/quotas/{subject}</c>).</summary>
+    public async Task<long?> PersonOfSubjectAsync(string subject, CancellationToken ct = default) =>
+        string.IsNullOrWhiteSpace(subject)
+            ? null
+            : await db.Account.AsNoTracking().Where(a => a.IdentitySubject == subject).Select(a => (long?)a.Id).FirstOrDefaultAsync(ct);
+
     // ------------------------------------------------------------------------------------------------------------- administration
 
     public async Task<PageResult<AccountListItemDto>> ListAsync(AccountQuery query, CancellationToken ct = default)

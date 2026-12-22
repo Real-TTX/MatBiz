@@ -101,8 +101,11 @@ builder.Services.AddSingleton<ShellRoot>();
 builder.Services.AddMatBizShell();
 
 // The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2) from the copy of MatPlatform: /api, /api/health, /api/state, /api/connections with
-// MAT_API_KEY (or later a token of MatIdentity), the Connections area for administrators, MAT_FRAME_ANCESTORS. AppPlatform describes MatBiz.
-var platform = builder.AddMatPlatform<AppPlatform>(AppPlatform.Describe, o =>
+// MAT_API_KEY (or later a token of MatIdentity), the Connections area for administrators, MAT_FRAME_ANCESTORS. AppPlatform describes MatBiz from the
+// modules that are on somewhere (C-01, PlatformDescription); before the app is built (the check at the start) it describes the host alone.
+IServiceProvider? built = null;
+builder.Services.AddSingleton<PlatformDescription>();
+var platform = builder.AddMatPlatform<AppPlatform>(o => AppPlatform.Describe(o, built?.GetService<PlatformDescription>()), o =>
 {
     o.DataDirectory = settings.DataDirectory;
     o.DefaultLanguage = BizLanguages.Default;
@@ -115,6 +118,7 @@ builder.Services.AddMatBizIdentity(platform);
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
+built = app.Services;
 
 // Wait for PostgreSQL, create the database when it is missing, then bring every schema up to date: the kernel, then every module.
 if (settings.Database.EnsureOnStart)

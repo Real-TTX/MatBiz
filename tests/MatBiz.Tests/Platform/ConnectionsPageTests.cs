@@ -31,6 +31,22 @@ public sealed class ConnectionsPageTests
         Assert.DoesNotContain("<mat-connections", html, StringComparison.Ordinal);
     }
 
+    [DatabaseFact]
+    public async Task Without_any_platform_variable_the_app_signs_in_and_describes_itself()
+    {
+        // BizFactory takes every MAT_*, MATIDENTITY_* and MATSMTP_* variable away
+        await using var app = new BizFactory();
+        var admin = await app.CreateAccountAsync(role: Contracts.Accounts.AccountRole.Admin);
+        var browser = await app.LoginAsync(admin.Email);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(new Uri("/Settings/Connections", UriKind.Relative))).StatusCode);
+
+        using var response = await app.ApiClient().GetAsync(new Uri("/api", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.Empty(MatPlatform.MatPlatformValidator.Validate(text, PlatformIcons.Of(app.Services)));
+        Assert.Contains("\"apiKey\":false", text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_app_starts_without_any_platform_variable()
     {
