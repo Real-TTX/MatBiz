@@ -133,13 +133,15 @@ jobs:
           npx playwright-core install --with-deps chromium-headless-shell
           node serve.mjs
 
+      # Always: pages are judged by their pictures too, not only by the checks (gh run download <id> -n e2e).
       - name: Keep what the end-to-end run saw
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e
           path: tests/e2e/artifacts
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Resolve version string
         id: appver
