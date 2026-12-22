@@ -71,7 +71,7 @@ braucht Docker Desktop auf dem Entwicklungsrechner.
    öffentlichen Dienste seines Moduls**, nie am `DbContext` vorbei. Aufruf: `dotnet MatBiz.dll --demo` (Datenbank anlegen, Migrationen,
    Seeder, Ende mit Code 0). Ohne diesen Schalter entstehen nie Demodaten. Erster Seeder: `SampleDemo` im Beispielmodul.
 8. **Stammdaten der Beispielfirma** als Konstanten (`DemoContext.Klangwerk`), alles erfunden: Klangwerk HiFi GmbH, Speicherstraße 12,
-   20457 Hamburg, Deutschland; `klangwerk.example`; HRB 148221; USt-IdNr. DE318204667; IBAN DE12 2005 0550 1234 5678 90; Lagerorte
+   20457 Hamburg, Deutschland; `klangwerk.example`; HRB 148221; USt-IdNr. DE318204667; IBAN DE34 2005 0550 1234 5678 90; Lagerorte
    Hauptlager, Außenlager, Werkstatt; Artikelnummern `A-00009`, Belegnummern `RE-2026-0412`; erster Kunde „Hotel Hafenblick KG". Beträge
    und Daten der Belege hängen an `Today`, damit „Heute" auch in einem Jahr nicht leer ist.
 9. **Bilder:** `tests/e2e/shots.mjs <adresse> <zielordner>` nimmt die Liste `shots` aus jeder Flow-Datei (`{ name, path, width }`),

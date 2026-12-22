@@ -9,7 +9,7 @@ namespace MatBiz.Kernel.Demo;
 /// </summary>
 public sealed class DemoContext
 {
-    /// <summary>The company of the demo until K-02 makes the sample company a record: the number the first company gets.</summary>
+    /// <summary>The company seeders before the company seeder (<c>CompanyDemo</c>, order 10) work in: the number the first company of a new database gets.</summary>
     public const long DefaultCompanyId = 1;
 
     private readonly ConcurrentDictionary<string, long> _ids = new(StringComparer.Ordinal);
@@ -29,7 +29,7 @@ public sealed class DemoContext
 
     /// <summary>
     /// The company the seeders work in: <see cref="DemoSeeder"/> runs each of them as the system in it. <see cref="DefaultCompanyId"/> until the
-    /// company seeder (K-02) sets the id of the sample company it made.
+    /// company seeder (<c>CompanyDemo</c>, K-02) sets the key of the sample company it made or found.
     /// </summary>
     public long CompanyId { get; set; } = DefaultCompanyId;
 
@@ -104,7 +104,7 @@ public sealed class KlangwerkData
     public string VatId => "DE318204667";
 
     /// <summary>The IBAN as it is printed (groups of four).</summary>
-    public string Iban => "DE12 2005 0550 1234 5678 90";
+    public string Iban => "DE34 2005 0550 1234 5678 90";
 
     public string Bank => "Hamburger Sparkasse";
 

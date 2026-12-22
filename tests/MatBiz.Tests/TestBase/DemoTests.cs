@@ -73,7 +73,7 @@ public sealed class DemoTests
 
         Assert.Equal("Klangwerk HiFi GmbH", k.Name);
         Assert.Equal(("Speicherstraße 12", "20457", "Hamburg", "DE"), (k.Street, k.PostalCode, k.City, k.Country));
-        Assert.Equal(("HRB 148221", "DE318204667", "DE12 2005 0550 1234 5678 90"), (k.RegisterNumber, k.VatId, k.Iban));
+        Assert.Equal(("HRB 148221", "DE318204667", "DE34 2005 0550 1234 5678 90"), (k.RegisterNumber, k.VatId, k.Iban));
         Assert.Equal(["Hauptlager", "Außenlager", "Werkstatt"], k.Locations);
         Assert.Equal("A-00009", k.ArticleNumber(9));
         Assert.Equal("RE-2026-0412", k.InvoiceNumber(2026, 412));

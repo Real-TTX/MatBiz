@@ -34,5 +34,21 @@ public static class VatId
             && normalized.Skip(2).All(c => IsLetter(c) || c is >= '0' and <= '9');
     }
 
+    /// <summary>
+    /// Whether the number looks valid enough to be stored as a company's own (K-02): a plausible form (<see cref="IsPlausible"/>) and, for
+    /// <c>DE</c>, exactly nine digits after the country. Whether it exists is not asked (that is S-01, at the Federal Central Tax Office).
+    /// </summary>
+    public static bool LooksValid(string? vatId)
+    {
+        if (!IsPlausible(vatId))
+        {
+            return false;
+        }
+
+        var normalized = Normalize(vatId);
+        return !normalized.StartsWith("DE", StringComparison.Ordinal)
+            || (normalized.Length == 11 && normalized.Skip(2).All(c => c is >= '0' and <= '9'));
+    }
+
     private static bool IsLetter(char c) => c is >= 'A' and <= 'Z';
 }

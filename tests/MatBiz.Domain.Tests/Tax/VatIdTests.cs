@@ -44,6 +44,24 @@ public sealed class VatIdTests
         Assert.Equal(expected, VatId.IsPlausible(input));
     }
 
+    [Theory]
+    [InlineData("DE318204667", true)]
+    [InlineData("de 318.204.667", true)]
+    [InlineData("DE31820466", false)]
+    [InlineData("DE3182046677", false)]
+    [InlineData("DE31820466A", false)]
+    [InlineData("ATU12345678", true)]
+    [InlineData("FR12345678901", true)]
+    [InlineData("NL12", true)]
+    [InlineData("FR1234567890123", false)]
+    [InlineData("D", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_company_number_looks_valid_with_nine_digits_for_germany(string? input, bool expected)
+    {
+        Assert.Equal(expected, VatId.LooksValid(input));
+    }
+
     [Fact]
     public void Greece_is_in_the_eu_with_both_codes()
     {

@@ -17,6 +17,7 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | `Rounding` | kaufmännisches Runden auf n Stellen (ab der Hälfte weg von null) |
 | `PriceMode` | Preise eines Belegs netto oder brutto |
 | `Tax.*` | Steuer-Engine: Länderprofil, Sätze mit Gültigkeit, Steuerfälle als Daten (Abschnitt „Tax") |
+| `Companies.*` | Stammdaten einer Firma: `Slug` (Kürzel aus dem Namen), `Iban` (Prüfsumme modulo 97), `Bic` (Form), `SenderLine` (Absenderzeile), `LogoImage` (Art eines Logos an seinen ersten Bytes, SVG ohne Skript) |
 
 ## Tax
 
@@ -34,7 +35,7 @@ PDF, E-Rechnung, Voranmeldung und DATEV lesen nur diese Daten.
   Fachliche Fehler sind Ergebnisse mit Code (`TaxProblems`), keine Ausnahmen.
 - **Texte:** `TaxTexts.Get(key, "de"|"en")`: Pflichthinweise (`tax.note.*`), Namen der Fälle (`tax.case.<schlüssel>`) und Satzklassen
   (`tax.class.<klasse>`), damit Server, PDF und Desktop-Client denselben Wortlaut haben.
-- **Hilfen:** `EuCountries` (die 27 Mitgliedstaaten, `EL` gilt als `GR`), `VatId` (`Normalize`, `Country`, `IsPlausible`, nur die Form).
+- **Hilfen:** `EuCountries` (die 27 Mitgliedstaaten, `EL` gilt als `GR`), `VatId` (`Normalize`, `Country`, `IsPlausible`, `LooksValid` mit genau neun Ziffern für `DE`; nur die Form).
 - Enums werden als Text gespeichert und übertragen (`JsonStringEnumConverter`).
 
 ### Rundungsregel
