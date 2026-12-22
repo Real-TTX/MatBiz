@@ -23,4 +23,10 @@ public static class KernelRights
 
     /// <summary>Create, change, test and delete the webhooks of the company (<c>/Settings/Webhooks</c>, <c>/api/apps/v1/webhooks</c>).</summary>
     public const string WebhooksManage = "kernel.webhooks.manage";
+
+    /// <summary>Define the custom fields of the company's kinds of record (<c>/Settings/Fields</c>, <c>POST/PUT /api/apps/v1/fields/…</c>).</summary>
+    public const string FieldsManage = "kernel.fields.manage";
+
+    /// <summary>Keep the value lists of the company: add, rename, reorder, switch off (<c>/Settings/Lookups</c>, <c>POST/PUT /api/apps/v1/lookups/…</c>).</summary>
+    public const string LookupsManage = "kernel.lookups.manage";
 }

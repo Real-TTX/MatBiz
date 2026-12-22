@@ -1,0 +1,74 @@
+@page
+@model MatBiz.Web.Pages.Settings.Lookups.ListModel
+@{
+    Layout = "_BizLayout";
+    var list = Model.List;
+    var title = list?.Label ?? L["fields.Values.NewList"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = list is null ? L["fields.Lookups.Title"].Value : (list.IsOwn ? L["fields.Lookups.Own"].Value : L[list.ModuleId + ".Module.Name"].Value);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (L["fields.Lookups.Title"].Value, "/Settings/Lookups"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (Model.List is { } shown)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Settings/Lookups/Edit?list=@Uri.EscapeDataString(shown.Key)">@L["fields.Values.NewValue"]</a>
+    }
+}
+@if (list is null || list.IsOwn)
+{
+    <form class="mat-form" method="post" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="list" value="@list?.Key" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mat-field name="Label" label="@(list is null ? L["fields.Values.Name"].Value : L["fields.Values.Rename"].Value)" hint="@(list is null ? L["fields.Values.Name.Hint"].Value : null)"
+                           required value="@Model.Label" maxlength="200" msg-required="@L["fields.Error.LabelRequired"]" full />
+            </div>
+        </div>
+        <mat-buttons save="@(list is null ? L["fields.Values.CreateList"].Value : L["fields.Values.SaveName"].Value)" back="/Settings/Lookups" />
+    </form>
+}
+@if (list is not null)
+{
+    if (list.Values.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@(new EmptyStateModel("list", L["fields.Values.Empty.Title"].Value, L["fields.Values.Empty.Text"].Value, true, "/Settings/Lookups/Edit?list=" + Uri.EscapeDataString(list.Key), L["fields.Values.NewValue"].Value))" />
+    }
+    else
+    {
+        <form class="mat-form" method="post" asp-page-handler="Reorder" novalidate>
+            @if (list.IsOwn is false)
+            {
+                <partial name="_MatFormSummary" model="ViewData.ModelState" />
+            }
+            <input type="hidden" name="list" value="@list.Key" />
+            <div class="mat-card mat-card--flush">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["fields.Values.Title"]</h2></div>
+                <ul class="mat-itemlist" data-itemlist data-reorder aria-label="@L["fields.Values.Title"]">
+                    @foreach (var value in list.Values)
+                    {
+                        <li class="mat-item" data-item-key="@value.Key">
+                            <a class="mat-item__main" href="/Settings/Lookups/Edit?list=@Uri.EscapeDataString(list.Key)&amp;key=@Uri.EscapeDataString(value.Key)">
+                                <span class="mat-item__body">
+                                    <span class="mat-item__title">@value.Label</span>
+                                    <span class="mat-item__text mat-mono">@value.Key</span>
+                                </span>
+                                @if (!value.Active)
+                                {
+                                    <span class="mat-item__end"><span class="mat-pill">@L["fields.List.Off"]</span></span>
+                                }
+                            </a>
+                            <span class="mat-item__aside">
+                                <button type="button" class="mat-item__handle">@UiHtml.Icon("menu")</button>
+                                <input type="hidden" name="Keys" value="@value.Key" />
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <p class="mat-hint">@L["fields.Values.Order.Hint"]</p>
+            <mat-buttons save="@L["fields.Values.Order"].Value" back="/Settings/Lookups" />
+        </form>
+    }
+}

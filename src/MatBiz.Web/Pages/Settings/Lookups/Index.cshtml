@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Pages.Settings.Lookups.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["fields.Lookups.Title"].Value;
+    ViewData["PageSub"] = L["fields.Lookups.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (L["fields.Lookups.Title"].Value, null) };
+    var empty = Model.Toolbar.AnyActive
+        ? new EmptyStateModel("search", L["fields.Lookups.NoMatch.Title"].Value, L["fields.Lookups.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["fields.Lookups.Reset"].Value)
+        : new EmptyStateModel("list", L["fields.Lookups.Empty.Title"].Value, L["fields.Lookups.Empty.Text"].Value, true, "/Settings/Lookups/List", L["fields.Lookups.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Settings/Lookups/List">@L["fields.Lookups.New"]</a>
+}
+<div class="mat-list">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (Model.Lists.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["fields.Lookups.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["fields.Lookups.Column.Name"]</th>
+                    <th scope="col">@L["fields.Lookups.Column.Source"]</th>
+                    <th scope="col">@L["fields.Lookups.Column.Values"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var list in Model.Lists)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["fields.Lookups.Column.Name"]"><a href="/Settings/Lookups/List?list=@Uri.EscapeDataString(list.Key)">@list.Label</a></td>
+                        <td data-label="@L["fields.Lookups.Column.Source"]">@(list.IsOwn ? L["fields.Lookups.Own"].Value : L[list.ModuleId + ".Module.Name"].Value)</td>
+                        <td data-label="@L["fields.Lookups.Column.Values"]">@L["fields.Lookups.ValueCount", UiHtml.Number(list.Values.Count(v => v.Active)), UiHtml.Number(list.Values.Count)]</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

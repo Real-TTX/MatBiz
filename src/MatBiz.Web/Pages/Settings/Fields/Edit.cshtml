@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Web.Pages.Settings.Fields.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Field is null;
+    var title = isNew ? L["fields.Edit.New"].Value : Model.Field!.Label;
+    var back = "/Settings/Fields?type=" + Uri.EscapeDataString(Model.Target.Type);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.Target.Label;
+    ViewData["Crumbs"] = new List<(string, string?)>
+    {
+        (L["fields.Settings"].Value, null), (L["fields.Targets.Title"].Value, "/Settings/Fields"), (Model.Target.Label, back), (title, null),
+    };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="type" value="@Model.Target.Type" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["fields.Edit.General"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Label" label="@L["fields.Edit.Label"]" required value="@Model.Label" maxlength="200" msg-required="@L["fields.Error.LabelRequired"]" full />
+            @if (isNew)
+            {
+                <mat-field name="Key" label="@L["fields.Edit.Key"]" hint="@L["fields.Edit.Key.Hint"]" value="@Model.Key" maxlength="60" autocomplete="off" mono />
+                <mat-field name="FieldType" kind="select" label="@L["fields.Edit.Type"]" required value="@Model.FieldType.ToString()" options="Model.Types" />
+            }
+            else
+            {
+                <mat-field name="ShownKey" label="@L["fields.Edit.Key"]" hint="@L["fields.Edit.KeyFixed"]" value="@Model.Field!.Key" disabled mono />
+                <mat-field name="ShownType" label="@L["fields.Edit.Type"]" hint="@L["fields.Edit.TypeFixed"]" value="@MatBiz.Web.Pages.Settings.Fields.IndexModel.TypeLabel(Model.Field!.Type)" disabled />
+                <input type="hidden" id="FieldType" name="FieldType" value="@Model.FieldType" />
+            }
+            <div class="mat-field--full" data-show-if="#FieldType" data-show-value="Select,MultiSelect">
+                <mat-field name="LookupKey" kind="select" label="@L["fields.Edit.Lookup"]" hint="@(Model.Lists.Count == 0 ? L["fields.Edit.NoLists"].Value : L["fields.Edit.Lookup.Hint"].Value)" value="@Model.LookupKey" options="Model.Lists" full />
+            </div>
+            <div class="mat-field--full" data-show-if="#FieldType" data-show-value="Reference">
+                <mat-field name="ReferenceType" kind="select" label="@L["fields.Edit.Reference"]" value="@Model.ReferenceType" options="Model.RecordTypes" full />
+            </div>
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["fields.Edit.Form"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Section" label="@L["fields.Edit.Section"]" hint="@L["fields.Edit.Section.Hint"]" value="@Model.Section" maxlength="100" />
+            <mat-field name="SortOrder" kind="number" label="@L["fields.Edit.SortOrder"]" value="@Model.SortOrder" step="1" />
+            <mat-field name="Hint" label="@L["fields.Edit.Hint"]" hint="@L["fields.Edit.Hint.Hint"]" value="@Model.Hint" maxlength="300" full />
+            <mat-field name="Required" kind="switch" label="@L["fields.Edit.Required"]" value="@(Model.Required ? "true" : "false")" full />
+            <mat-field name="Active" kind="switch" label="@L["fields.Edit.Active"]" hint="@L["fields.Edit.Active.Hint"]" value="@(Model.Active ? "true" : "false")" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["fields.Edit.Create"].Value : L["fields.Edit.Save"].Value)" back="@back" />
+</form>

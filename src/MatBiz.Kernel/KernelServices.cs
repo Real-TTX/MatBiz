@@ -38,6 +38,7 @@ public static class KernelServices
         Numbers.NumberServices.AddNumbers(services);
         Settings.SettingsServices.AddSettings(services);
         Events.EventServices.AddEvents(services);
+        Fields.FieldServices.AddFields(services);
 
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;

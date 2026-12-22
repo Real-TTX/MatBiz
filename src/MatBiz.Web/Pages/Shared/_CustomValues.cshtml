@@ -1,0 +1,20 @@
+@model IReadOnlyList<MatBiz.Contracts.Fields.CustomFieldDisplayDto>
+@*
+    The custom values of a record on its page (ICustomFields.DisplayAsync), one card per section; nothing without values. A reference links to
+    its record while the module of that record is on (K-13 brings IRecordLinks); otherwise its label stands alone.
+*@
+@foreach (var section in Model.GroupBy(v => v.Section ?? string.Empty))
+{
+    <div class="mat-card" data-custom-section="@section.Key">
+        <div class="mat-card__head"><h2 class="mat-card__title">@(section.Key.Length == 0 ? L["fields.More"].Value : section.Key)</h2></div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                @foreach (var value in section)
+                {
+                    <dt>@value.Label</dt>
+                    <dd>@if (value.Href is not null) { <a href="@value.Href">@value.Text</a> } else { @value.Text }</dd>
+                }
+            </dl>
+        </div>
+    </div>
+}

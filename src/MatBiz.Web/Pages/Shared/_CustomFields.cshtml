@@ -1,0 +1,57 @@
+@model MatBiz.Contracts.Fields.CustomFieldFormDto
+@using MatBiz.Contracts.Fields
+@using MatBiz.Kernel.Fields
+@using MatBiz.Web.Fields
+@*
+    The custom fields of a record in a form, one card per section (fields without one under "More details"). Their names are cf.<key>
+    (read them with CustomFieldForm.Read); an error of the check stands at its field. A reference is a picker that asks for suggestions
+    (K-13 answers them); it posts the id of the record.
+*@
+@foreach (var section in Model.Fields.GroupBy(f => f.Field.Section ?? string.Empty))
+{
+    <div class="mat-card" data-custom-section="@section.Key">
+        <div class="mat-card__head"><h2 class="mat-card__title">@(section.Key.Length == 0 ? L["fields.More"].Value : section.Key)</h2></div>
+        <div class="mat-card__body mat-form">
+            @foreach (var input in section)
+            {
+                var f = input.Field;
+                var name = CustomFieldForm.Prefix + f.Key;
+                if (input.Error is not null && !(ViewData.ModelState.TryGetValue(name, out var entry) && entry.Errors.Count > 0))
+                {
+                    ViewData.ModelState.AddModelError(name, input.Error);
+                }
+
+                var choices = input.Choices.Select(c => new Choice(c.Key, c.Label) { Colour = c.Color }).ToList();
+                switch (f.Type)
+                {
+                    case CustomFieldType.LongText:
+                        <mat-field name="@name" kind="textarea" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" maxlength="@CustomFieldRules.MaxLongText" rows="3" full />
+                        break;
+                    case CustomFieldType.Number:
+                        <mat-field name="@name" kind="number" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" step="any" />
+                        break;
+                    case CustomFieldType.Date:
+                        <mat-field name="@name" kind="date" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" />
+                        break;
+                    case CustomFieldType.Bool:
+                        <mat-field name="@name" kind="switch" label="@f.Label" hint="@f.Hint" value="@input.Value" />
+                        break;
+                    case CustomFieldType.Select:
+                        <mat-field name="@name" kind="select" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" options="choices" clearable="@(!f.Required)" />
+                        break;
+                    case CustomFieldType.MultiSelect:
+                        <mat-field name="@name" kind="picker" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" options="choices" multiple clearable="@(!f.Required)" />
+                        break;
+                    case CustomFieldType.Reference:
+                        var current = input.Value.Length == 0 ? new List<Choice>() : new List<Choice> { new(input.Value, string.IsNullOrEmpty(input.ReferenceLabel) ? input.Value : input.ReferenceLabel) };
+                        <mat-field name="@name" kind="picker" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" options="current" clearable="@(!f.Required)"
+                                   suggest-url="@("/api/apps/v1/records?type=" + Uri.EscapeDataString(f.ReferenceType ?? string.Empty))" full />
+                        break;
+                    default:
+                        <mat-field name="@name" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" maxlength="@CustomFieldRules.MaxText" autocomplete="off" />
+                        break;
+                }
+            }
+        </div>
+    </div>
+}

@@ -1,0 +1,93 @@
+@page
+@model MatBiz.Web.Pages.Settings.Fields.IndexModel
+@{
+    Layout = "_BizLayout";
+    var title = L["fields.Targets.Title"].Value;
+    if (Model.Target is { } target)
+    {
+        ViewData["Title"] = target.Label;
+        ViewData["PageSub"] = title;
+        ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (title, "/Settings/Fields"), (target.Label, null) };
+    }
+    else
+    {
+        ViewData["Title"] = title;
+        ViewData["PageSub"] = L["fields.Targets.Sub"].Value;
+        ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (title, null) };
+    }
+}
+@section TopActions {
+    @if (Model.Target is { } shown)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Settings/Fields/Edit?type=@Uri.EscapeDataString(shown.Type)">@L["fields.List.New"]</a>
+    }
+}
+@if (Model.Target is { } current)
+{
+    var newHref = "/Settings/Fields/Edit?type=" + Uri.EscapeDataString(current.Type);
+    var empty = Model.Toolbar.AnyActive
+        ? new EmptyStateModel("search", L["fields.List.NoMatch.Title"].Value, L["fields.List.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["fields.List.Reset"].Value)
+        : new EmptyStateModel("sliders", L["fields.List.Empty.Title"].Value, L["fields.List.Empty.Text"].Value, true, newHref, L["fields.List.New"].Value);
+    <div class="mat-list">
+        <partial name="_MatToolbar" model="Model.Toolbar" />
+        @if (Model.Fields.Count == 0)
+        {
+            <partial name="_MatEmpty" model="empty" />
+        }
+        else
+        {
+            <mat-table caption="@current.Label">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["fields.List.Column.Label"]</th>
+                        <th scope="col">@L["fields.List.Column.Key"]</th>
+                        <th scope="col">@L["fields.List.Column.Type"]</th>
+                        <th scope="col">@L["fields.List.Column.Section"]</th>
+                        <th scope="col">@L["fields.List.Column.State"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var field in Model.Fields)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["fields.List.Column.Label"]"><a href="/Settings/Fields/Edit?type=@Uri.EscapeDataString(current.Type)&amp;id=@field.Id">@field.Label</a></td>
+                            <td class="mat-mono" data-label="@L["fields.List.Column.Key"]">@field.Key</td>
+                            <td data-label="@L["fields.List.Column.Type"]">@MatBiz.Web.Pages.Settings.Fields.IndexModel.TypeLabel(field.Type)</td>
+                            <td data-label="@L["fields.List.Column.Section"]">@field.Section</td>
+                            <td data-label="@L["fields.List.Column.State"]">
+                                @if (field.Required) { <span class="mat-pill mat-pill--accent">@L["fields.List.Required"]</span> }
+                                @if (!field.Active) { <span class="mat-pill">@L["fields.List.Off"]</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+}
+else if (Model.Targets.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("sliders", L["fields.Targets.Empty.Title"].Value, L["fields.Targets.Empty.Text"].Value, false))" />
+}
+else
+{
+    <mat-table caption="@title">
+        <thead>
+            <tr>
+                <th scope="col">@L["fields.Targets.Column.Type"]</th>
+                <th scope="col">@L["fields.Targets.Column.Module"]</th>
+                <th scope="col">@L["fields.Targets.Column.Count"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var (target, count) in Model.Targets)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["fields.Targets.Column.Type"]"><a href="/Settings/Fields?type=@Uri.EscapeDataString(target.Type)">@target.Label</a></td>
+                    <td data-label="@L["fields.Targets.Column.Module"]">@L[target.ModuleId + ".Module.Name"]</td>
+                    <td data-label="@L["fields.Targets.Column.Count"]">@UiHtml.Number(count)</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}
