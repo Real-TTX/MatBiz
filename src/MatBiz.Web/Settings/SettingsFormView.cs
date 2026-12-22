@@ -1,5 +1,7 @@
 using MatBiz.Contracts.Settings;
+using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Texts;
 using MatUi.Razor;
 
 namespace MatBiz.Web.Settings;
@@ -102,6 +104,7 @@ public sealed class SettingsFormView
 
         return d.Type switch
         {
+            _ when IsTimeZone(d) => PlaceChoices.TimeZoneName(value),
             SettingType.Bool => Text.T(value == "true" ? "settings.Form.Yes" : "settings.Form.No"),
             SettingType.Select => d.Options.FirstOrDefault(o => o.Value == value) is { } option ? Text.T(option.LabelKey) : value,
             _ => value,
@@ -126,6 +129,10 @@ public sealed class SettingsFormView
         {
             choices.Add(new Choice("true", Text.T("settings.Form.Yes")));
             choices.Add(new Choice("false", Text.T("settings.Form.No")));
+        }
+        else if (IsTimeZone(d))
+        {
+            choices.AddRange(PlaceChoices.TimeZones(FieldValue(d)));
         }
         else
         {
@@ -176,7 +183,7 @@ public sealed class SettingsFormView
             parts.Add(Text.T(ValueOf(d).IsSet ? "settings.Form.SecretSet" : "settings.Form.SecretNotSet"));
         }
 
-        if (IsCompanyLevel && d.Type is not (SettingType.Bool or SettingType.Select))
+        if (IsCompanyLevel && d.Type is not (SettingType.Bool or SettingType.Select) && !IsTimeZone(d))
         {
             parts.Add(Text.T("settings.Form.Installation", InstallationText(d)));
         }
@@ -202,6 +209,7 @@ public sealed class SettingsFormView
         ArgumentNullException.ThrowIfNull(d);
         return d.Type switch
         {
+            _ when IsTimeZone(d) => "picker",
             SettingType.Bool => IsCompanyLevel ? "select" : "switch",
             SettingType.Select => "select",
             SettingType.Textarea => "textarea",
@@ -212,6 +220,9 @@ public sealed class SettingsFormView
             _ => "text",
         };
     }
+
+    /// <summary>The kernel's time zone is stored as text and picked by name (<see cref="PlaceChoices.TimeZones"/>).</summary>
+    private static bool IsTimeZone(SettingDefinition d) => d is { Key: KernelSettings.TimeZone, LabelKey: "settings.Kernel.TimeZone" };
 
     /// <summary>A bound of a number field as the browser reads it.</summary>
     public static string? Bound(SettingDefinition d, decimal? bound) =>

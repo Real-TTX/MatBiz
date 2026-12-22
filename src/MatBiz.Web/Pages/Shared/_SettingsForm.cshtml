@@ -45,7 +45,8 @@
                             <mat-field name="@name" kind="switch" label="@label" value="@(Model.FieldValue(d) == "true" ? "true" : "false")" hint="@Model.Hint(d)" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
                             break;
                         case "select":
-                            <mat-field name="@name" kind="select" label="@label" value="@(Model.FieldValue(d) ?? string.Empty)" options="Model.Choices(d)" hint="@Model.Hint(d)" required="@required" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
+                        case "picker":
+                            <mat-field name="@name" kind="@kind" label="@label" value="@(Model.FieldValue(d) ?? string.Empty)" options="Model.Choices(d)" hint="@Model.Hint(d)" required="@required" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
                             break;
                         case "password":
                             <mat-field name="@name" kind="password" label="@label" autocomplete="new-password" placeholder="@(Model.IsCompanyLevel ? L["settings.Form.AsAll", Model.InstallationText(d)].Value : null)" hint="@Model.Hint(d)" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />

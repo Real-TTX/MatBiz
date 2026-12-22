@@ -21,7 +21,7 @@
             </div>
             <mat-field name="Language" kind="select" label="@L["account.Field.Language"]" value="@Model.Language" options="languages" />
             <mat-field name="Theme" kind="select" label="@L["account.Field.Theme"]" value="@Model.Theme" options="themes" />
-            <mat-field name="TimeZone" label="@L["account.Field.TimeZone"]" hint="@L["account.Field.TimeZoneHint"]" value="@Model.TimeZone" maxlength="64" full />
+            <mat-field name="TimeZone" kind="picker" label="@L["account.Field.TimeZone"]" value="@Model.TimeZone" options="PlaceChoices.TimeZones(Model.TimeZone)" full />
         </div>
     </div>
     @if (Model.Identity is { } identity)
@@ -31,7 +31,7 @@
     <mat-buttons save="@L["account.Save"].Value" back="/" />
 </form>
 <form id="logout-form" class="mat-form" method="post" asp-page="/Account/Logout">
-    <div class="mat-btn-row">
+    <div class="mat-btn-row mat-btn-row--plain">
         <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("logout")<span>@L["account.Logout"]</span></button>
     </div>
 </form>

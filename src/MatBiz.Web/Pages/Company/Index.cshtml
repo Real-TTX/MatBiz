@@ -26,7 +26,7 @@
             <mat-field name="Street" label="@L["company.Field.Street"]" value="@Model.Street" maxlength="200" autocomplete="street-address" full />
             <mat-field name="PostalCode" label="@L["company.Field.PostalCode"]" value="@Model.PostalCode" maxlength="40" autocomplete="postal-code" />
             <mat-field name="City" label="@L["company.Field.City"]" value="@Model.City" maxlength="200" autocomplete="address-level2" />
-            <mat-field name="Country" label="@L["company.Field.Country"]" hint="@L["company.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
+            <mat-field name="Country" kind="picker" label="@L["company.Field.Country"]" value="@Model.Country" options="PlaceChoices.Countries(Model.Country)" />
             <mat-field name="Email" kind="email" label="@L["company.Field.Email"]" value="@Model.Email" maxlength="200" />
             <mat-field name="Phone" kind="tel" label="@L["company.Field.Phone"]" value="@Model.Phone" maxlength="40" />
             <mat-field name="Website" kind="url" label="@L["company.Field.Website"]" value="@Model.Website" maxlength="200" />
@@ -44,9 +44,9 @@
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["company.General.Region"]</h2></div>
         <div class="mat-card__body mat-form">
-            <mat-field name="Currency" label="@L["company.Field.Currency"]" hint="@L["company.Field.Currency.Hint"]" value="@Model.Currency" maxlength="3" mono />
+            <mat-field name="Currency" kind="picker" label="@L["company.Field.Currency"]" value="@Model.Currency" options="PlaceChoices.Currencies(Model.Currency)" />
             <mat-field name="Language" kind="select" label="@L["company.Field.Language"]" value="@Model.Language" options="languages" />
-            <mat-field name="TimeZone" label="@L["company.Field.TimeZone"]" hint="@L["company.Field.TimeZone.Hint"]" value="@Model.TimeZone" maxlength="64" full />
+            <mat-field name="TimeZone" kind="picker" label="@L["company.Field.TimeZone"]" value="@Model.TimeZone" options="PlaceChoices.TimeZones(Model.TimeZone)" full />
         </div>
     </div>
     <mat-buttons save="@L["company.Save"].Value" />

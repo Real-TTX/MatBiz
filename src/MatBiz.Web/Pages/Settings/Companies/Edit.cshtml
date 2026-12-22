@@ -6,7 +6,7 @@
     var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["company.List.New"].Value : Model.Shown ?? string.Empty;
     ViewData["Title"] = title;
     ViewData["PageSub"] = isNew ? L["company.Edit.SubNew"].Value : L["company.Edit.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Settings"].Value, null), (L["company.List.Title"].Value, "/Settings/Companies"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Settings"].Value, "/Settings"), (L["company.List.Title"].Value, "/Settings/Companies"), (title, null) };
     ViewData["Width"] = "narrow";
 }
 @section Scripts {
@@ -29,11 +29,14 @@
     <div class="mat-card">
         <div class="mat-card__body mat-form">
             <mat-field name="Name" label="@L["company.Field.Name"]" required value="@Model.Name" maxlength="200" msg-required="@L["company.Error.NameRequired"]" full />
-            <mat-field name="Slug" label="@L["company.Field.Slug"]" hint="@L["company.Field.Slug.Hint"]" value="@Model.Slug" maxlength="60" mono full />
+            @if (!isNew)
+            {
+                <mat-field name="Slug" label="@L["company.Field.Slug"]" hint="@L["company.Field.Slug.Hint"]" value="@Model.Slug" maxlength="60" mono full />
+            }
             <mat-field name="Street" label="@L["company.Field.Street"]" value="@Model.Street" maxlength="200" full />
             <mat-field name="PostalCode" label="@L["company.Field.PostalCode"]" value="@Model.PostalCode" maxlength="40" />
             <mat-field name="City" label="@L["company.Field.City"]" value="@Model.City" maxlength="200" />
-            <mat-field name="Country" label="@L["company.Field.Country"]" hint="@L["company.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
+            <mat-field name="Country" kind="picker" label="@L["company.Field.Country"]" value="@Model.Country" options="PlaceChoices.Countries(Model.Country)" full />
         </div>
     </div>
     @if (isNew)

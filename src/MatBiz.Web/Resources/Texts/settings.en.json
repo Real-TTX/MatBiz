@@ -49,7 +49,7 @@
   "settings.Kernel.Group.Address": "Address",
   "settings.Kernel.Group.Files": "Files",
   "settings.Kernel.TimeZone": "Time zone",
-  "settings.Kernel.TimeZone.Hint": "The IANA time zone in which \"today\" begins, for example Europe/Berlin.",
+  "settings.Kernel.TimeZone.Hint": "It decides which day today is.",
   "settings.Kernel.PublicUrl": "Public address",
   "settings.Kernel.PublicUrl.Hint": "The address MatBiz is reached under from outside, for links in mails for example. When the variable MAT_PUBLIC_URL is set, it holds.",
   "settings.Kernel.FilesMaxSizeMb": "Largest file (MB)",

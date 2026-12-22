@@ -21,7 +21,6 @@
   "account.Field.Language": "Language",
   "account.Field.Theme": "Theme",
   "account.Field.TimeZone": "Time zone",
-  "account.Field.TimeZoneHint": "For example Europe/Berlin.",
 
   "account.Login.Title": "Sign in",
   "account.Login.Submit": "Sign in",
@@ -136,7 +135,7 @@
   "account.Error.TooLong": "At most {0} characters.",
   "account.Error.RoleInvalid": "This role does not exist.",
   "account.Error.LanguageInvalid": "This language does not exist.",
-  "account.Error.TimeZoneInvalid": "This time zone is unknown (for example Europe/Berlin).",
+  "account.Error.TimeZoneInvalid": "Please choose a time zone.",
   "account.Error.LastAdmin": "At least one active administrator must remain.",
   "account.Error.PasswordRequired": "Please enter a password.",
   "account.Error.PasswordShort": "The password needs at least {0} characters.",
