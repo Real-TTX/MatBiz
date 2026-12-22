@@ -162,7 +162,11 @@ public sealed class StationeryTests(DocumentsFactory app)
         var client = app.ClientAs(TestActors.Person(company, KernelRights.CompanyManage));
         var page = await client.AssertPageAsync("/Company/Stationery");
         Assert.Contains("href=\"/Company/Stationery\"", page, StringComparison.Ordinal);
-        Assert.Contains("{Iban}", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+
+        // the hint is one short sentence, the placeholders are folded under it
+        var text = WebUtility.HtmlDecode(page);
+        Assert.Contains("Leer lassen f\u00fcr den Fu\u00df aus den Stammdaten.</p>", text, StringComparison.Ordinal);
+        Assert.Matches("(?s)<details[^>]*><summary>Platzhalter.*\\{Iban\\}.*</details>", System.Text.RegularExpressions.Regex.Replace(text, @">\s+<", "><"));
 
         using (var sample = await client.GetAsync(new Uri("/Company/Stationery?handler=Sample", UriKind.Relative)))
         {
