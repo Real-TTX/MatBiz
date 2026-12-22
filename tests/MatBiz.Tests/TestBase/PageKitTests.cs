@@ -32,7 +32,8 @@ public sealed class PageKitTests(BizFactory app)
     [DatabaseFact]
     public async Task A_page_without_a_form_has_no_token()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => app.ClientAs(TestActors.Member(7_779, SampleModule.NotesRead)).TokenAsync("/sample"));
+        // every page in the frame carries the forms of the account block (K-11): an answer without the frame has none
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.ClientAs(TestActors.Member(7_779, SampleModule.NotesRead)).TokenAsync("/api/health"));
     }
 
     [DatabaseFact]

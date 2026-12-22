@@ -39,7 +39,7 @@ export default async function events({ page, base, view, check, shot, noOverflow
   const secret = (await page.locator('#webhook-secret').textContent())?.trim() ?? '';
   check(secret.startsWith('whsec_'), `the secret shows once after creating (${secret.slice(0, 8)}...)`);
   check(await noOverflow(page), `the page with the secret fits ${view.width} px`);
-  const id = await page.locator('input[name="Id"]').inputValue();
+  const id = await page.locator('main input[name="Id"]').inputValue();
   check(/^[0-9a-f-]{36}$/.test(id), `the new webhook has an id (${id})`);
 
   await page.goto(`${base}/Settings/Webhooks/Edit?id=${id}`, { waitUntil: 'networkidle' });

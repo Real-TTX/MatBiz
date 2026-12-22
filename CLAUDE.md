@@ -82,7 +82,8 @@ an exception is a named entry in the list of that test, with a comment why:
 A new module: folder `src/Modules/MatBiz.<Name>` with a public `<Name>Module : BizModule` (id from `ModuleIds`, manifest in `Describe`,
 found at the start, switched per company; K-05), one line in `MatBiz.slnx`, pages under `src/MatBiz.Web/Areas/<id>/Pages`, API as an
 `IModuleApi` under `src/MatBiz.Web/Api/<id>`, texts `<id>.Module.Name`/`.Description`, a flow `tests/e2e/flows/<nn>-<id>.mjs`, a seeder
-`<Name>Demo : IDemoData`.
+`<Name>Demo : IDemoData`. Its menu comes from the manifest (`Menu(…)` in the module's `Area`, `Create(…)` for "New", counts as
+`services.AddMenuBadge<T>()`; K-11); the frame (`src/MatBiz/Pages/Shared/_Layout.cshtml` with `ShellFactory`) draws it, nobody edits a menu.
 
 ## Gotchas
 

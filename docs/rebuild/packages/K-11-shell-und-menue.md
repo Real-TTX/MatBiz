@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-05, K-04, K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-11 · Shell und Menü aus den Modulen
@@ -99,17 +99,17 @@ ausgeschaltetes Modul ist aus dem Menü verschwunden.
 
 ## Fertig, wenn
 
-- [ ] `MenuTests.The_menu_shows_only_modules_that_are_on_and_entries_the_person_may_see` (zwei Testmodule, eines aus; ein Recht fehlt).
-- [ ] `Groups_follow_the_order_of_the_areas_and_an_empty_group_is_left_out`; `A_parent_without_a_visible_child_is_left_out`.
-- [ ] `The_longest_matching_address_is_the_active_item` und `A_count_above_99_reads_99_plus` (reine Tests).
-- [ ] `A_core_entry_without_its_page_is_hidden` und `A_badge_that_fails_does_not_break_the_menu`.
-- [ ] `Every_icon_a_menu_names_is_in_the_sprite` (Port von `Every_icon_the_core_and_the_modules_name_is_in_the_sprite` aus
+- [x] `MenuTests.The_menu_shows_only_modules_that_are_on_and_entries_the_person_may_see` (zwei Testmodule, eines aus; ein Recht fehlt).
+- [x] `Groups_follow_the_order_of_the_areas_and_an_empty_group_is_left_out`; `A_parent_without_a_visible_child_is_left_out`.
+- [x] `The_longest_matching_address_is_the_active_item` und `A_count_above_99_reads_99_plus` (reine Tests).
+- [x] `A_core_entry_without_its_page_is_hidden` und `A_badge_that_fails_does_not_break_the_menu`.
+- [x] `Every_icon_a_menu_names_is_in_the_sprite` (Port von `Every_icon_the_core_and_the_modules_name_is_in_the_sprite` aus
       `tests/MatBiz.Tests/Contracts/ContractTests.cs`, Branch `gen2`).
-- [ ] Ein Modul ausschalten: Sein Eintrag, sein Zähler und seine „Neu"-Einträge fehlen beim nächsten Seitenaufruf und in `GET menu`.
-- [ ] Ende zu Ende (Rahmen aus F-06) bei 1280 px und bei 390 px: Menü über den Burger öffnen, Firma wechseln (zwei Firmen in den
+- [x] Ein Modul ausschalten: Sein Eintrag, sein Zähler und seine „Neu"-Einträge fehlen beim nächsten Seitenaufruf und in `GET menu`.
+- [x] Ende zu Ende (Rahmen aus F-06) bei 1280 px und bei 390 px: Menü über den Burger öffnen, Firma wechseln (zwei Firmen in den
       Testdaten), „Neu" öffnen, abmelden; kein waagerechtes Rollen, der Kontoblock bleibt erreichbar.
-- [ ] Im Rahmen steht kein Inline-Style und keine feste Farbe; die Seite besteht mit der CSP aus F-05.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Im Rahmen steht kein Inline-Style und keine feste Farbe; die Seite besteht mit der CSP aus F-05.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -125,3 +125,35 @@ ausgeschaltetes Modul ist aus dem Menü verschwunden.
 - Das Mockup `11-branche-handwerk.html` zeigt einen Bereich „Baustellen" zwischen Verkauf und Ware. Das ist kein fünfter Bereich,
   sondern „Betrieb" mit dem Begriff und der Reihenfolge der Branche Handwerk; beides setzt K-06 über `IMenuAreas`.
 - Welche Einträge ein Modul zeigt („Kunden" unter Verkauf für das Modul Kontakte), entscheidet sein Manifest im Modulpaket, nicht die Shell.
+
+### Stand nach dem Bau (fertig)
+
+- **Menü als Daten:** `MenuService`, `MenuPaths`, `MenuBadge`, `IMenuBadge`, `IMenuAreas`, `KernelMenuEntry` in `src/MatBiz.Kernel/Shell/`,
+  DTOs in `src/MatBiz.Contracts/Shell/` (Contracts 0.15.0). `MenuItemDto` hat über die Vorgabe hinaus `Also`: weitere Adressen, für die
+  ein Eintrag steht, wenn kein anderer passt. „Einstellungen" steht so auch für `/Company/…`; eigene Menüeinträge für `/Company`,
+  `/Settings/Companies` oder `/Settings/Numbers` gibt es nicht, dorthin führt die Seite „Einstellungen" (K-09).
+- **Kerneinträge:** `KernelMenuEntry` hat zusätzlich `Condition` (ein `IMenuCondition`) für das, was ein Recht nicht sagt:
+  „Verbindungen" nur für Verwalter (`AdministratorsOnly`), „Einstellungen" nur, wenn die Seite „Einstellungen" dem Handelnden einen
+  Eintrag zeigt (`AnySettings`). „Module" (`kernel.modules.manage`) erscheint, sobald K-06 `/Settings/Modules` bringt. Ob es eine Seite
+  gibt, fragt der Kern über `IMenuPages`; der Host setzt `RazorMenuPages` (Razor-Seiten außerhalb der Areas) ein.
+- **Texte:** Titel der Kerneinträge und Bereiche in `kernel.*.json` (`kernel.Menu.*`, `kernel.Area.*`), damit auch ein anderer Host sie
+  hat; der Rahmen in `host.*.json`. Das Menü spricht die Sprache des Handelnden (`BizActor.Language`). Die Startseite heißt „Heute".
+- **Zähler:** `services.AddMenuBadge<T>()` (scoped); `MenuBadgeCache` hält Antworten 30 s je Person, Firma und Adresse; der Ton steht im
+  JSON als Text (`"Warn"`).
+- **Firma:** Mehrere Firmen (oder noch keine gewählt): Umschalter `mat-nav__switch` unter dem Logo, Popup am Ende der Seite. Eine Firma:
+  ihr Name als Zeile unter „MatBiz". Die zweite Zeile (`ShellModel.CompanyLine`, die Branche) ist leer, bis K-06 sie setzt; bis dahin steht
+  dort „Firma wechseln". Firmen und Rollen liest der Rahmen nur für eine angemeldete Browser-Sitzung (der Wechsel lebt in ihrem Cookie);
+  scheitert die Datenbank dabei, zeichnet er sich ohne sie (Warnung im Log).
+- **Kontoblock:** Rolle unter dem Namen ist „Administrator", sonst die Rollen in der Firma (`PeopleService.OwnRolesAsync`, neu, ohne
+  Recht: die eigenen), sonst die Adresse. „Abmelden" ist das Formular `#shell-logout`. Jede Seite im Rahmen trägt damit ein
+  Antiforgery-Feld (PageKit-Test angepasst).
+- **Suche:** Das Feld kommt, sobald es `/Search` gibt (`data-autocomplete data-results-url="/Search"`); `data-search-url` ergänzt K-13.
+- **„Neu":** Das Beispielmodul meldet „Neue Notiz" an (Test und E2E). Seiten, die in `TopActions` schon einen Textknopf
+  `mat-btn--primary` haben, zeigen ihn vor „Neu"; die Kopfzeilen-Aktionen der Listen ordnet K-12.
+- **API:** `MenuApi.Map` (`GET /api/apps/v1/menu`) mountet K-16; die Tests mounten sie über einen Startfilter (`ShellApp`).
+- **Brotkrumen** ohne Angabe der Seite: Bereich, Elternteil, Eintrag, dann der Titel, wenn die Seite unter dem Eintrag liegt.
+- **E2E** `tests/e2e/flows/12-shell.mjs`: legt beim ersten Lauf als Verwalter die zweite Firma „Klangwerk Studio GmbH" an, wechselt hin
+  und zurück (Klangwerk bleibt die zuletzt genutzte Firma der späteren Flows) und meldet Lena über den Kontoblock ab. Weil die Seite
+  jetzt weitere `input[name="Id"]` (Firmenwechsel) trägt, sucht `30-events.mjs` das Feld nur in `main`.
+- Für spätere Pakete: K-17 meldet „Aufgaben" mit `AddKernelMenuEntry` an (`MenuPlace.Top`), K-06 ersetzt `IMenuAreas`
+  (`services.Replace`) und füllt `CompanyLine`, K-13 bringt `/Search`, K-18 die Seite „Heute".
