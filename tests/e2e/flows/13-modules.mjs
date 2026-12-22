@@ -49,8 +49,8 @@ export default async function modules({ page, base, view, check, shot, noOverflo
   await go(page, 'main a[data-edition="muster"]');
   check(new URL(page.url()).pathname === '/Settings/Modules/Edition', `a card leads to its preview (${page.url()})`);
   check(await main.locator('[data-change="sample.Menu.Notes"]').count() === 1, 'the preview lists the term of the notes');
-  check(await main.locator('[data-change="assistant"][data-kind="Unavailable"]').count() === 1, 'a module that is not there yet is "noch nicht verfügbar"');
-  check(await main.locator('[data-section="home"] [data-change="reports.revenue"][data-kind="Unavailable"]').count() === 1, 'a tile of "Heute" that is not there yet is "noch nicht verfügbar"');
+  const bare = await main.locator('[data-change]').evaluateAll(rows => rows.filter(r => r.querySelector('.mat-item__title')?.textContent.trim() === r.dataset.change).map(r => r.dataset.change));
+  check(bare.length === 0, `nothing in the preview is named by its internal id (${bare})`);
   check(await noOverflow(page), `the preview fits ${view.width} px`);
   await shot('modules-edition');
 
@@ -59,7 +59,9 @@ export default async function modules({ page, base, view, check, shot, noOverflo
   check(new URL(page.url()).pathname === '/Settings/Modules', `applying leads back to the page (${page.url()})`);
   check(await notesEntry(page) === 'Merkzettel', `the menu says "Merkzettel" (${await notesEntry(page)})`);
   check((await page.textContent('.mat-nav__scroll'))?.includes('Werkstatt') === true, 'the area Operations is called "Werkstatt"');
-  check((await page.content()).includes('Branche: Musterbranche'), 'the company says its industry');
+  if (await page.locator('.mat-switcher').count() > 0) { // only a person with several companies has the block that says it
+    check((await page.content()).includes('Branche: Musterbranche'), 'the company says its industry');
+  }
   check(await main.locator('a[data-edition="muster"][aria-current="true"]').count() === 1, 'the card of the industry is active');
   await shot('modules');
 

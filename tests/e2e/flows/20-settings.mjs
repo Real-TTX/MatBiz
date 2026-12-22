@@ -39,6 +39,12 @@ export default async function settings({ page, base, view, check, shot, noOverfl
   }
   await shot('settings');
 
+  // the time zone is a list of cities
+  await page.goto(base + '/Settings/General?level=global', { waitUntil: 'networkidle' });
+  const zone = page.locator('.mat-field', { has: page.locator('input[name="s_timeZone"]') });
+  check((await zone.locator('.mat-picker__value').textContent())?.trim() === 'Berlin', 'the time zone of the installation says "Berlin"');
+  await shot('settings-general');
+
   // the level of the company: the address appears only while forwarding is on
   await page.goto(base + form, { waitUntil: 'networkidle' });
   const to = page.locator('input[name="s_sample.forwardTo"]');

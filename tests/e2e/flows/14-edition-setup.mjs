@@ -55,6 +55,16 @@ export default async function editionSetup({ page, base, view, check, shot, noOv
   check(await noOverflow(page), `/Settings/Companies/Edit fits ${view.width} px`);
   await shot('company-new');
 
+  // the country is found by its name, never typed as a code
+  const country = main.locator('.mat-field', { has: page.locator('input[name="Country"]') });
+  check((await country.locator('.mat-picker__value').textContent())?.trim() === 'Deutschland', 'the country says "Deutschland"');
+  await country.locator('.mat-picker__trigger').click();
+  const panel = page.locator('.mat-picker__panel:not([hidden])');
+  await panel.locator('input').first().fill('sterr');
+  await shot('company-new-country');
+  await panel.locator('.mat-picker__option:not([hidden])', { hasText: '\u00d6sterreich' }).click();
+  check(await country.locator('input[name="Country"]').inputValue() === 'AT', 'choosing "\u00d6sterreich" stores its code');
+
   const name = `Muster ${view.name} ${crypto.randomBytes(3).toString('hex')}`;
   await main.locator('input[name="Name"]').fill(name);
   await go(page, main.locator('form.mat-form button[type="submit"]').first());

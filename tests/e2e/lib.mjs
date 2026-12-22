@@ -87,17 +87,88 @@ export function check(ok, text) {
   return !!ok;
 }
 
-/** Collects what goes wrong on a page: errors in the console and on the page, answers from 400 on. Call clear() between flows. */
+/** The first word of what guardHeader() reports through the console of the page. */
+const headerMark = 'matbiz-header:';
+
+/**
+ * Collects what goes wrong on a page: errors in the console and on the page, answers from 400 on, header bars that do not fit (guardHeader).
+ * Call clear() between flows.
+ */
 export function watch(page) {
   const watched = {
     errors: [],
     failed: [],
-    clear() { this.errors.length = 0; this.failed.length = 0; },
+    header: [],
+    clear() { this.errors.length = 0; this.failed.length = 0; this.header.length = 0; },
   };
   page.on('pageerror', e => watched.errors.push(`${page.url()}: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error') { watched.errors.push(`${page.url()}: ${m.text()}`); } });
+  page.on('console', m => {
+    if (m.type() === 'error') {
+      watched.errors.push(`${page.url()}: ${m.text()}`);
+    } else if (m.text().startsWith(headerMark)) {
+      watched.header.push(m.text().slice(headerMark.length));
+    }
+  });
   page.on('response', r => { if (r.status() >= 400) { watched.failed.push(`${r.status()} ${r.url()}`); } });
   return watched;
+}
+
+/**
+ * Measures the header bar of every page the browser loads from now on, so every flow is guarded without asking for it: the bar is not wider than
+ * the screen, the bell and "+" are on it, and the parts of the breadcrumb overlap neither each other nor what follows them. A page without the bar
+ * (the sign-in) has nothing to measure. watch() collects what does not fit in `header`, run.mjs fails the flow with it.
+ */
+export async function guardHeader(page) {
+  await page.addInitScript(mark => {
+    if (window !== window.top) {
+      return;
+    }
+
+    window.addEventListener('load', () => requestAnimationFrame(() => {
+      const bar = document.querySelector('.mat-topbar');
+      if (!bar) {
+        return;
+      }
+
+      const wrong = [];
+      const width = document.documentElement.clientWidth;
+      if (bar.scrollWidth > bar.clientWidth + 1 || bar.getBoundingClientRect().right > width + 1) {
+        wrong.push(`the header bar is wider than the screen (${Math.max(bar.scrollWidth, Math.round(bar.getBoundingClientRect().right))} of ${width} px)`);
+      }
+
+      for (const [id, name] of [['notification-bell', 'the bell'], ['new-button', '"+"']]) {
+        const box = document.getElementById(id)?.getBoundingClientRect();
+        if (box && (box.width === 0 || box.left < 0 || box.right > width + 1)) {
+          wrong.push(`${name} is not on the screen`);
+        }
+      }
+
+      // where the text of a part really ends: at its box when that cuts it, else at its last letter
+      const extent = li => {
+        const text = li.querySelector('a, span') ?? li;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const letters = range.getBoundingClientRect();
+        const cuts = [text, li].filter(e => getComputedStyle(e).overflowX !== 'visible').map(e => e.getBoundingClientRect().right);
+        return { left: letters.left, right: Math.min(letters.right, ...cuts), text: text.textContent.trim() };
+      };
+      const parts = [...bar.querySelectorAll('.mat-crumbs li')].filter(li => li.getClientRects().length > 0).map(extent);
+      const next = [...bar.children].find(e => e.previousElementSibling?.matches('.mat-crumbs') && e.getClientRects().length > 0);
+      if (parts.length > 0 && next) {
+        parts.push({ left: next.getBoundingClientRect().left, right: Infinity, text: 'the icons' });
+      }
+
+      for (let i = 1; i < parts.length; i++) {
+        if (parts[i].left < parts[i - 1].right - 1) {
+          wrong.push(`"${parts[i - 1].text}" runs into "${parts[i].text}" in the breadcrumb`);
+        }
+      }
+
+      if (wrong.length > 0) {
+        console.info(`${mark}${location.pathname}: ${wrong.join(', ')}`);
+      }
+    }));
+  }, headerMark);
 }
 
 /** A new context for a view: its size, colour scheme, German, Berlin; scale 1 for checks, 2 for pictures. */
@@ -119,6 +190,7 @@ export async function eachView(browser, fn) {
     const context = await newContext(browser, view);
     const page = await context.newPage();
     const watched = watch(page);
+    await guardHeader(page);
     try {
       await fn({ view, context, page, watched });
     } finally {

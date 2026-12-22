@@ -1,6 +1,6 @@
 // "Heute" (K-18): the greeting with the date and the due points, the switch of the period, the tiles of the modules that are on (here those of the
-// sample module) and the card "Zu erledigen". At 390 px the tiles stand one below the other, every cell of a table carries its data-label and
-// nothing runs out at the side. The period goes through the address and is remembered; the flow leaves it on "Monat". The rules of the tiles
+// sample module) and the card "Zu erledigen". At 390 px two key figures share a row and a wide tile takes the whole width, every cell of a table
+// carries its data-label and nothing runs out at the side. The period goes through the address and is remembered; the flow leaves it on "Monat". The rules of the tiles
 // (rights, modules that are off, a failing tile, the layout of a company, the API) are checked by the server tests (MatBiz.Tests.Home).
 
 /** The README pictures of this flow (shots.mjs). */
@@ -41,8 +41,13 @@ export default async function home({ page, base, view, check, shot, noOverflow, 
 
   const boxes = await tileBoxes(page);
   if (view.width <= 600) {
-    const stacked = boxes.length > 1 && boxes.every((b, i) => Math.abs(b.x - boxes[0].x) < 1 && Math.abs(b.width - boxes[0].width) < 1 && (i === 0 || b.y > boxes[i - 1].y));
-    check(stacked, `at ${view.width} px the tiles stand one below the other (${boxes.length} tiles)`);
+    const full = Math.max(...boxes.map(b => b.width));
+    const figures = boxes.filter(b => b.width < full - 1);
+    const rows = boxes.every((b, i) => i === 0 || b.y >= boxes[i - 1].y);
+    check(figures.length > 1 && figures.every(b => Math.abs(b.width - figures[0].width) < 1) && Math.abs(figures[0].y - figures[1].y) < 1 && rows,
+      `at ${view.width} px two key figures share a row (${figures.length} of ${boxes.length} tiles)`);
+    const wide = await page.locator('main #home-tiles [data-tile="kernel.todos"]').boundingBox();
+    check(!!wide && Math.abs(wide.width - full) < 1 && wide.width > view.width * 0.85, `a wide tile takes the whole width at ${view.width} px`);
   } else {
     const wide = await page.locator('main #home-tiles [data-tile="kernel.todos"]').boundingBox();
     const small = await page.locator('main #home-tiles [data-tile="sample.notes"]').boundingBox();

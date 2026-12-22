@@ -14,7 +14,7 @@ node tests/e2e/shots.mjs http://localhost:2501 docs/images
 
 | Datei | Zweck |
 | --- | --- |
-| `lib.mjs` | `launch()`, `check()`, `eachView()` (1360 px hell, 390 px dunkel, `de-DE`), `watch()` (Konsolenfehler, Antworten ab 400), `noOverflow()`, `look()`, `shot()` |
+| `lib.mjs` | `launch()`, `check()`, `eachView()` (1360 px hell, 390 px dunkel, `de-DE`), `watch()` (Konsolenfehler, Antworten ab 400), `guardHeader()` (misst die Kopfleiste jeder Seite, die ein Ablauf öffnet), `noOverflow()`, `look()`, `shot()` |
 | `run.mjs` | lädt `flows/*.mjs` nach Namen und ruft je Ansicht ihre Standardfunktion mit `{ page, base, view, check, shot, noOverflow, look, account }` |
 | `serve.mjs` | startet die App nativ auf einem freien Port mit eigener Datenbank, `--demo`, `run.mjs`, beendet den Prozessbaum, löscht Datenbank und Datenordner |
 | `shots.mjs` | nimmt `export const shots = [{ name, path, width }]` aus jedem Flow; 1360×900 oder 390×844, jeweils 2×; prüft `data-look="airy"` |
