@@ -59,7 +59,8 @@ export default async function lists({ page, base, view, check, shot, noOverflow,
   check(await page.isVisible(`${list} .mat-chips .mat-chip`), 'the filter in effect is a chip');
   check(await noOverflow(page), `the filtered list fits ${view.width} px`);
   if (view.width < 720) {
-    check(await page.evaluate(() => getComputedStyle(document.querySelector('main .mat-table tbody tr')).display) === 'block', 'at 390 px the rows are cards');
+    const display = await page.evaluate(() => getComputedStyle(document.querySelector('main .mat-table tbody tr')).display);
+    check(display !== 'table-row' && await page.locator('main .mat-table thead').evaluate(h => h.getBoundingClientRect().height <= 1), `at 390 px the rows are cards (${display})`);
     check(await page.isVisible(`${list} button[data-dialog-open="sample-notes-filter"]`) && await page.isVisible(`${list} input[name="q"]`), 'search and filter stay in reach');
   }
   await shot('lists-filtered');
