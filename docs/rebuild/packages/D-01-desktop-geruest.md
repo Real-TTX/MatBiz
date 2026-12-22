@@ -6,10 +6,19 @@ lane: desktop
 repo: MatBizDesktop
 size: L
 depends: [F-03]
-status: offen
+status: fertig
 ---
 
 # D-01 · Repo und Gerüst für Windows und macOS
+
+## Stand (22.12.2026)
+
+- Fertig: Repo `Real-TTX/MatBizDesktop` (privat), Stand auf `dev` (5a78059). Lauf 51172139040 von `desktop.yml` ist auf Windows und macOS
+  grün; der Kanal `nightly-channel` hat Setup, zwei zip, zwei dmg und `matbiz-update.json`.
+- Unabhängige Prüfung: 9 Befunde, alle behoben und gegengeprüft.
+- Nicht ausprobiert: ein Start auf einem echten Mac, ein echtes Update aus dem Kanal, Abmelden und Neustart mit offenem Fenster.
+- Wird das Repo je öffentlich, muss vorher die Freigabe für Forks gesetzt werden (`all_external_contributors`), denn der Runner ist der
+  Mac mini. Bei einem privaten Repo lässt GitHub die Einstellung nicht zu.
 
 ## Ziel
 

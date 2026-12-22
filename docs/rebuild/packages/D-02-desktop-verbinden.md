@@ -32,6 +32,13 @@ Seite „Verbindungen" benutzt vom ersten Tag an die festen Wörter der Familie.
   - Tests `tests/MatBill.Tests/FakeMatBill.cs`, `MatBillTests.cs`, `tests/MatBill.UiTests/LibrarySignInTests.cs`.
 - Mockups `docs/rebuild/mockups/08-desktop-windows.html` (Titelleiste, Fuß der Seitenleiste) und `07-verbindungen.html` (Karte „Geräte").
 
+## Aus der Prüfung von D-01 (22.12.2026), hier mit erledigen
+
+- macOS: Einen Eintrag im Schlüsselbund, den MatBiz selbst anlegt, liest nur dieselbe Signatur ohne Nachfrage. Das Paket ist ad hoc
+  signiert, also fragt macOS womöglich nach jedem Update. Auf dem Mac mini prüfen, bevor der erste Geräteschlüssel dort liegt.
+- `SettingsPage`: Während ein Update startet, wird „Nach Updates suchen“ wieder klickbar und meldet dann fälschlich einen gescheiterten Versuch.
+- `App.axaml.cs`: Darf MatBiz sich nicht selbst ersetzen, verspricht die Meldung trotzdem eine Installation; sie muss den Weg zu GitHub nennen.
+
 ## Umfang
 
 1. **Modell und Ablage** in `src/MatBiz.Core`: `Models/Connection.cs` (`Id`, `Kind` mit dem einen Wert `Server`, `ServerUrl`, `ServerName`,
