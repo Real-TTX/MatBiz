@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-09]
-status: in-arbeit
+status: fertig
 ---
 
 # K-20 · Mail-Dienst und Vorlagen
@@ -99,22 +99,22 @@ DTOs in `src/MatBiz.Contracts/Mail/`.
 
 ## Fertig, wenn
 
-- [ ] `MailTextTests` (Domain): Platzhalter werden ersetzt, Schreibweise egal, Unbekanntes bleibt stehen und wird gemeldet, geschweifte
+- [x] `MailTextTests` (Domain): Platzhalter werden ersetzt, Schreibweise egal, Unbekanntes bleibt stehen und wird gemeldet, geschweifte
       Klammern im Wert werden nicht noch einmal ersetzt.
-- [ ] `MailWayTests`: `Auto_prefers_matsmtp_then_the_own_server_then_matcloud`, `With_matsmtp_set_every_route_goes_through_matsmtp`,
+- [x] `MailWayTests`: `Auto_prefers_matsmtp_then_the_own_server_then_matcloud`, `With_matsmtp_set_every_route_goes_through_matsmtp`,
       `A_fixed_route_that_is_not_set_up_sends_nothing`.
-- [ ] `MailDeliveryTests` (gegen PostgreSQL, mit einem Test-Transport): `A_queued_mail_is_sent_and_its_content_is_removed`,
+- [x] `MailDeliveryTests` (gegen PostgreSQL, mit einem Test-Transport): `A_queued_mail_is_sent_and_its_content_is_removed`,
       `A_failed_mail_is_tried_three_times_with_growing_gaps_and_then_stays_failed`, `The_same_dedup_key_is_sent_once`,
       `Without_a_way_a_mail_is_refused_in_words`, `Reply_to_and_sender_name_come_from_the_company`, `Another_company_never_sees_the_log`.
-- [ ] `SmtpTransportTests` gegen einen SMTP-Empfänger im Testprozess (prüfen: Paket `SmtpServer`, nur im Testprojekt): Text, Umlaute im
+- [x] `SmtpTransportTests` gegen einen SMTP-Empfänger im Testprozess (prüfen: Paket `SmtpServer`, nur im Testprojekt): Text, Umlaute im
       Betreff, ein Anhang, Blindkopie; ein falsches Kennwort wird in Worten gemeldet.
-- [ ] `MailTemplateTests`: Standardtext aus dem Textkatalog in der gewünschten Sprache, Überschreiben je Firma, Zurücksetzen; die Vorlage
+- [x] `MailTemplateTests`: Standardtext aus dem Textkatalog in der gewünschten Sprache, Überschreiben je Firma, Zurücksetzen; die Vorlage
       eines ausgeschalteten Moduls fehlt in der Liste.
-- [ ] Grenzen gelten auf jedem Weg: höchstens 50 Empfänger, 20 Anhänge, 20 MB; darüber `mail_too_large` vor dem Einreihen.
-- [ ] Das Kennwort des Servers steht verschlüsselt in der Datenbank und erscheint weder auf der Seite noch im Audit oder im Protokoll (Test).
-- [ ] Seitentest und `tests/e2e`: Server eintragen, Testmail senden, Vorlage ändern und in der Vorschau sehen, Eintrag im Protokoll
+- [x] Grenzen gelten auf jedem Weg: höchstens 50 Empfänger, 20 Anhänge, 20 MB; darüber `mail_too_large` vor dem Einreihen.
+- [x] Das Kennwort des Servers steht verschlüsselt in der Datenbank und erscheint weder auf der Seite noch im Audit oder im Protokoll (Test).
+- [x] Seitentest und `tests/e2e`: Server eintragen, Testmail senden, Vorlage ändern und in der Vorschau sehen, Eintrag im Protokoll
       öffnen; mit `MATSMTP_HOST` sind die Serverfelder fest. Alle Seiten sind bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -134,7 +134,7 @@ DTOs in `src/MatBiz.Contracts/Mail/`.
 
 - **Domain** (0.5.0): `Mail/MailText` (`Render`, `Unknown`, `Names`; ein Durchgang, Werte werden nie noch einmal ersetzt) und
   `Mail/MailLimits` (50 Empfänger, 20 Anhänge, 20 MB, Betreff 300; `Split` für Adressfelder mit Komma oder Semikolon).
-- **Contracts** (0.14.0): `Mail/MailDtos.cs` mit den Enums `MailRoute`, `MailWay`, `MailSecurity`, `MailDeliveryState` (als Text in JSON),
+- **Contracts** (0.15.0): `Mail/MailDtos.cs` mit den Enums `MailRoute`, `MailWay`, `MailSecurity`, `MailDeliveryState` (als Text in JSON),
   `MailStatusDto`, `MailRequest`, `MailAttachment`, `MailDeliveryDto`, `MailLogQuery`, Vorlagen-DTOs, `MailSettingsDto` (Server/Firma),
   `MailEvents` und `MailEvent`; `KernelRights.MailManage`/`MailRead`. Abweichung: `MailRoute` und `MailWay` liegen in den Contracts statt
   in `MatBiz.Kernel/Mail`, weil die DTOs sie tragen; `MailWays.WayOf` liegt im Kern.
