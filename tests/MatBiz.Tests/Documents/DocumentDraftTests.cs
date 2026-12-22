@@ -260,6 +260,21 @@ public sealed class DocumentDraftTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_id_of_a_payment_term_of_another_company_is_refused()
+    {
+        var (one, other) = (await app.CompanyAsync(), await app.CompanyAsync());
+        var term = (await app.AsAsync(TestActors.Admin(one), sp => sp.GetRequiredService<IPaymentTerms>().ListAsync()))[2];
+
+        // the terms copied from one company to the other with their ids, as the default too
+        var refused = await Assert.ThrowsAsync<BizException>(() => app.AsAsync(TestActors.Admin(other), sp => sp.GetRequiredService<IPaymentTerms>().SaveAsync(new PaymentTermInput(term.Id, term.Name, term.NetDays, IsDefault: true), null)));
+        Assert.Equal(("invalid", nameof(PaymentTermInput.Id)), (refused.Code, refused.Field));
+        Assert.EndsWith(".Error.IdTaken", refused.TextKey, StringComparison.Ordinal);
+
+        var terms = await app.AsAsync(TestActors.Admin(other), sp => sp.GetRequiredService<IPaymentTerms>().ListAsync());
+        Assert.Equal((4, "14 Tage netto"), (terms.Count, Assert.Single(terms, t => t.IsDefault).Name));
+    }
+
+    [DatabaseFact]
     public async Task Two_first_reads_at_once_make_the_payment_terms_once()
     {
         var company = await app.CompanyAsync();

@@ -246,24 +246,32 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     `CounterLineInput` und `SuccessorLineInput` meinen 1 und −1 bei einem Abzug dasselbe Stück.
   - Der ganze Beleg zählt: was eine Position nimmt, fehlt der nächsten an derselben Position und an allen davor in der Kette.
   - Ist der Ursprungsbeleg inzwischen storniert, blockiert `source_cancelled` Entwurf und Festschreiben. Ein Gegenbeleg senkt die offene
-    Menge nur an dem Beleg, zu dem er gehört, nicht weiter hinten in der Kette: Was geliefert ist, wird berechnet, auch wenn der Rest des
-    Auftrags danach storniert wird.
+    Menge an seinem Beleg; für die Belege dahinter zählt das Größere aus dem, was nach ihm übrig ist, und dem, was festgeschriebene
+    Belege anderer Arten schon genommen haben, abzüglich des Berechneten. Was geliefert ist, wird also berechnet, auch wenn der Rest des
+    Auftrags danach storniert wird, aber kein Stück zweimal: von 10 Stück 4 weitergeführt und 6 zurückgenommen, dann sind es über beide
+    Wege zusammen 4.
   - Ein Gegenbeleg behält Käufer, Währung, Preismodus, Steuerfall, Rabatt und Preise des Originals, gleich was der Client schickt, und
     wird nicht gegen den heutigen Steuerstatus der Firma geprüft. Er nimmt Mengen zurück und ändert nie einen Preis; für einen anderen
     Preis storniert man und schreibt neu.
-  - Den Betragsrabatt nimmt der Gegenbeleg zurück, der die letzte offene Menge zurücknimmt (abzüglich dessen, was andere Gegenbelege
-    davon tragen); ein Teil davor trägt keinen. So ist er am Ende genau einmal zurückgenommen. Ein Cent Rundung der Steuer zwischen
-    mehreren Belegen bleibt.
+  - Vom Betragsrabatt nimmt jeder Gegenbeleg den Anteil nach dem Wert seiner Positionen zurück, der letzte den Rest (anders als Schritt 12,
+    nach dem eine Korrektur keinen trägt). So geht jeder Steuersatz so zurück, wie er berechnet wurde, gleich in welcher Reihenfolge:
+    1000,00 zu 19 % und 1000,00 zu 7 % abzüglich 500,00 ergeben −892,50 und −802,50, zusammen −1695,00. Es bleibt nur die Rundung, weil
+    jeder Beleg seine Positionen und seine Steuer für sich auf Cent rundet. Preise, Rabatt und Steuer einer Position kommen bei jedem
+    Speichern vom Original, auch wenn der Client sie zwischendurch als Text geschickt hat.
   - Den Betragsrabatt nimmt ein Nachfolger mit: nach dem Wert der genommenen Positionen am Wert aller; der letzte Teil bekommt den Rest,
-    ein vollständiger Nachfolger also alles.
+    ein vollständiger Nachfolger also alles. Was Gegenbelege der Quelle zurückgenommen haben, ist davon weg. Sind ein Beleg und einer, der
+    aus ihm entstand, zusammen Quellen, bringen die Stücke des späteren ihren Anteil von dort mit; die Reihenfolge der Quellen ändert den
+    Rabatt nicht. Über einen Beleg dazwischen zählt der Anteil nach dem Wert, dabei kann ein Cent Rundung bleiben.
   - Mehrere Quellen: verschiedene Prozentrabatte und Betragsrabatte, die zusammen eine andere Steuer ergäben, lehnt der Kern ab
     (`sources_differ`, Text nennt den Rabatt); ohne Kontakt-Id entscheiden Name und Rechnungsanschrift; Leistungszeit vom frühesten bis
-    zum spätesten Tag; liegt ein Wechsel des Steuersatzes dazwischen, ebenfalls `sources_differ`. Ein Beleg ohne Leistungsdatum gibt
-    keines weiter.
+    zum spätesten Tag; bekäme eine übernommene Position am ersten Leistungstag einen anderen Steuersatz als in ihrer Quelle, ebenfalls
+    `sources_differ`, auch wenn die Quellen verschiedene Satzklassen haben. Ein Beleg ohne Leistungsdatum gibt keines weiter; hat keine
+    Quelle eines, entscheidet das Datum des neuen Belegs.
   - Die Kette zeigt nur Belege, deren Art die Person lesen darf und deren Modul an ist; offene Mengen einer Zielart brauchen deren
     Leserecht. Für Regeln der Module (V-06 `has_successors`) gibt es `IDocuments.HasSuccessorsAsync`: ja oder nein, ohne Rechtefilter.
   - Eine entfernte Position, die der Client mit ihrer Kennung wieder schickt, kommt mit ihrer Herkunft zurück; die Kennung einer Position
-    eines anderen Belegs ergibt eine neue Kennung. Eine gelöschte Zahlungsbedingung kommt mit ihrer Kennung ebenso zurück.
+    eines anderen Belegs ergibt eine neue Kennung. Eine gelöschte Zahlungsbedingung kommt mit ihrer Kennung ebenso zurück;
+    die Kennung einer anderen Firma ist `invalid` (`doc.Error.IdTaken`).
   - Texte (Einleitung, Schluss, Beschreibung) haben höchstens 10.000 Zeichen; ein Betrag über den Stellen der Spalte ist `invalid`
     (`doc.Error.AmountTooLarge`) statt eines Datenbankfehlers.
   - Der Hash hat die zweite Fassung (`matbiz-document-2`): Zeitpunkt und Person des Festschreibens gehören dazu, denn der Zeitpunkt ist
@@ -273,7 +281,7 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     Kern, ebenso für Nummernkreise, Kontakte, Artikelpreise, Aufgaben und die Plattform (K-08, K-09, K-17).
 - **API:** `DocumentApi.MapDocumentType(group, typeId)` (alle Wege mit `Produces`), `GET/PUT/DELETE payment-terms`; Vertrag der Wege und
   Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
-  `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.bill` liegen in
+  `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.slip`, `test.bill` liegen in
   `tests/MatBiz.Tests/Documents/DocumentsFactory.cs`.
 - **Versionen und Prüfung:** `MatBiz.Domain` 0.7.0, `MatBiz.Contracts` 0.27.0 (auf V-13). Der Architekturtest `DocumentTests` prüft, dass
   `Document`, `DocumentLine`, `DocumentLink` intern sind und der Kern seine Interna nur Testprojekten öffnet (das Modul Dokumente hat eine

@@ -6,6 +6,7 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -134,7 +135,16 @@ internal sealed class PaymentTermService(IBizHost host, KernelDbContext db, ICom
             }
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_PaymentTerm_AppId" })
+        {
+            // the id is taken where this company cannot see it: by another one
+            throw new BizException("invalid", "doc.Error.IdTaken") { Field = nameof(PaymentTermInput.Id) };
+        }
+
         return new PaymentTermDto(term.AppId, term.Name, term.NetDays, term.CashDiscountPercent, term.CashDiscountDays, term.IsDefault, term.SortOrder, term.Revision);
     }
 

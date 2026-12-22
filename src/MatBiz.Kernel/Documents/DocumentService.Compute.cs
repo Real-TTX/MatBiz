@@ -52,7 +52,7 @@ internal sealed partial class DocumentService
         var company = await CompanyAsync(ct);
         if (document.Kind != DocumentKind.Regular)
         {
-            input = AsOriginal(document, input);
+            input = await AsOriginalAsync(document, input, ct);
         }
 
         Check(input.Lines is null || input.Lines.Count <= MaxLines, nameof(DocumentInput.Lines), "doc.Error.TooManyLines", MaxLines);
@@ -173,11 +173,25 @@ internal sealed partial class DocumentService
     /// <summary>
     /// What a person may change of a counter document: buyer, currency, price mode, tax case, discount and the prices of the lines stay those of
     /// the original, whatever the input says. A counter document takes quantities back, it never changes a price: cancelling and writing the
-    /// document anew does that.
+    /// document anew does that. Prices and tax come from the lines of the original each time, for a line sent as text in between lost its own.
     /// </summary>
-    private static DocumentInput AsOriginal(Document document, DocumentInput input)
+    private async Task<DocumentInput> AsOriginalAsync(Document document, DocumentInput input, CancellationToken ct)
     {
-        var lines = document.Lines.Where(l => l.SourceLineAppId is not null).ToDictionary(l => l.AppId);
+        var sources = document.Lines.Select(l => l.SourceLineAppId).OfType<Guid>().ToList();
+        var originals = await db.Set<DocumentLine>().AsNoTracking().Where(l => sources.Contains(l.AppId)).ToDictionaryAsync(l => l.AppId, ct);
+        var lines = new Dictionary<Guid, DocumentLine>();
+        foreach (var line in document.Lines)
+        {
+            if (line.SourceLineAppId is { } source && originals.TryGetValue(source, out var original))
+            {
+                lines[line.AppId] = original;
+                line.TaxCaseOwn = original.TaxCaseOwn;
+                line.TaxCase = original.TaxCase;
+                line.RateClass = original.RateClass;
+                SetDecision(line, original.Decision);
+            }
+        }
+
         return input with
         {
             ContactId = document.ContactAppId,
@@ -190,8 +204,8 @@ internal sealed partial class DocumentService
             DiscountAmount = document.DiscountAmount,
             Lines =
             [
-                .. (input.Lines ?? []).Select(l => l.Id is { } id && lines.TryGetValue(id, out var line)
-                    ? l with { UnitPrice = line.UnitPrice, DiscountPercent = line.DiscountPercent }
+                .. (input.Lines ?? []).Select(l => l.Id is { } id && lines.TryGetValue(id, out var original)
+                    ? l with { UnitPrice = original.UnitPrice, DiscountPercent = original.DiscountPercent }
                     : l),
             ],
         };
@@ -365,8 +379,9 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>
-    /// The amount discount of a counter document: the one that takes back the last quantity of the original takes back what no other counter
-    /// document has of its discount; a part before it has none, for nobody can tell which share of the discount it had.
+    /// The amount discount of a counter document: the share of the value it takes back in the value of the original, so every rate goes back
+    /// as it was charged. Worked out over all counter documents so far less what the others have of it: a cent of rounding goes to the next
+    /// one, and the one that takes back the last quantity takes what is left. Together they take back the discount exactly once.
     /// </summary>
     private async Task<decimal?> CounterDiscountAsync(Document counter, CancellationToken ct)
     {
@@ -381,22 +396,23 @@ internal sealed partial class DocumentService
 
         var items = await db.Set<DocumentLine>().AsNoTracking()
             .Where(l => l.DocumentId == original.Id && l.Kind == DocumentLineKind.Item)
-            .Select(l => l.AppId)
+            .Select(l => new { l.AppId, l.Quantity, l.UnitPrice, l.DiscountPercent, l.Amount })
             .ToListAsync(ct);
+        var all = true;
+        var value = 0m;
         foreach (var item in items)
         {
-            var taking = counter.Lines.Where(l => l.SourceLineAppId == item).Sum(l => l.Quantity);
-            if (await CounterOpenAsync(item, counter.AppId, ct) + taking != 0m)
-            {
-                return null;
-            }
+            // with the sign of the line: what the others and this one take back of it
+            var back = item.Quantity - await CounterOpenAsync(item.AppId, counter.AppId, ct) - counter.Lines.Where(l => l.SourceLineAppId == item.AppId).Sum(l => l.Quantity);
+            all &= back == item.Quantity;
+            value += DocumentMath.LineAmount(back, item.UnitPrice, item.DiscountPercent);
         }
 
         var others = await db.Set<Document>().AsNoTracking()
             .Where(d => d.CounterOfAppId == counter.CounterOfAppId && d.AppId != counter.AppId && d.Phase != DocumentPhase.Cancelled)
             .SumAsync(d => d.DiscountAmount ?? 0m, ct);
-        var rest = -discount - others;
-        return rest == 0m ? null : rest;
+        var share = -(all ? discount : Share(discount, value, items.Sum(i => i.Amount))) - others;
+        return share == 0m ? null : share;
     }
 
     /// <summary>

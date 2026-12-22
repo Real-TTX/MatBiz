@@ -168,31 +168,94 @@ public sealed class DocumentCounterTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
-    public async Task The_counter_document_that_takes_the_last_quantity_takes_back_the_discount()
+    public async Task Counter_documents_in_parts_take_back_the_discount_and_the_tax_of_the_original()
     {
         var company = await app.CompanyAsync();
-        var input = DocumentsFactory.Input() with
+
+        // two rates and a discount as an amount: whichever line is taken back first, both rates go back as they were charged
+        foreach (var (standard, reduced, discount, gross) in new[] { (100m, 50m, 10m, 161m), (1000m, 1000m, 500m, 1695m) })
         {
-            DiscountAmount = 10m,
-            Lines =
-            [
-                new DocumentLineInput { Name = "Tuner", Quantity = 1m, UnitPrice = 100m },
-                new DocumentLineInput { Name = "Buch", Quantity = 1m, UnitPrice = 50m, RateClass = TaxRateClasses.Reduced },
-            ],
-        };
-        var original = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input)));
-        Assert.Equal((140m, 161m), (original.Totals.Net, original.Totals.Gross));
+            foreach (var first in new[] { 0, 1 })
+            {
+                var original = await IssuedAsync(discount, (1m, standard, TaxRateClasses.Standard), (1m, reduced, TaxRateClasses.Reduced));
+                Assert.Equal(gross, original.Totals.Gross);
+                var part = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput([new CounterLineInput(original.Lines[first].Id, 1m)])));
+                var rest = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
+                await app.IssueAsync(company, part);
+                await app.IssueAsync(company, rest);
 
-        var first = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput([new CounterLineInput(original.Lines[0].Id, 1m)])));
-        Assert.Equal((null, -100m), (first.DiscountAmount, first.Totals.Net));
-        var rest = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
-        Assert.Equal((-10m, -40m), (rest.DiscountAmount!.Value, rest.Totals.Net));
+                Assert.Equal(-discount, part.DiscountAmount + rest.DiscountAmount);
+                foreach (var tax in original.Totals.TaxLines)
+                {
+                    var back = part.Totals.TaxLines.Concat(rest.Totals.TaxLines).Where(t => t.Percent == tax.Percent).ToList();
+                    Assert.Equal((-tax.Net, -tax.Tax, -tax.Gross), (back.Sum(t => t.Net), back.Sum(t => t.Tax), back.Sum(t => t.Gross)));
+                }
 
-        // the discount stands on one of them, whichever is issued first
-        await app.IssueAsync(company, first);
-        var issued = await app.IssueAsync(company, rest);
-        Assert.Equal((-10m, -40m), (issued.DiscountAmount!.Value, issued.Totals.Net));
-        Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
+                Assert.Equal((-original.Totals.Net, -original.Totals.Tax, -original.Totals.Gross), (part.Totals.Net + rest.Totals.Net, part.Totals.Tax + rest.Totals.Tax, part.Totals.Gross + rest.Totals.Gross));
+                Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
+            }
+        }
+
+        // a cent that rounding leaves goes to the next one, it does not pile up at the last
+        var many = await IssuedAsync(10m, (7m, 100m, TaxRateClasses.Standard));
+        var shares = new List<decimal>();
+        for (var i = 0; i < 7; i++)
+        {
+            var one = await app.DocsAsync(company, d => d.CreateCounterAsync(many.Id, new CounterInput([new CounterLineInput(many.Lines[0].Id, 1m)])));
+            shares.Add((await app.IssueAsync(company, one)).DiscountAmount!.Value);
+        }
+
+        Assert.Equal([-1.43m, -1.43m, -1.43m, -1.42m, -1.43m, -1.43m, -1.43m], shares);
+
+        // a deduction at another rate: each line goes back with its share, also when that is more than the whole discount
+        var mixed = await IssuedAsync(10m, (10m, 100m, TaxRateClasses.Standard), (-1m, 900m, TaxRateClasses.Reduced));
+        Assert.Equal(114.30m, mixed.Totals.Tax);
+        var goods = await app.DocsAsync(company, d => d.CreateCounterAsync(mixed.Id, new CounterInput([new CounterLineInput(mixed.Lines[0].Id, 10m)])));
+        var deduction = await app.DocsAsync(company, d => d.CreateCounterAsync(mixed.Id, new CounterInput()));
+        Assert.Equal((-100m, 90m, -114.30m), (goods.DiscountAmount!.Value, deduction.DiscountAmount!.Value, goods.Totals.Tax + deduction.Totals.Tax));
+
+        async Task<DocumentDto> IssuedAsync(decimal discount, params (decimal Quantity, decimal Price, string RateClass)[] lines)
+        {
+            var input = DocumentsFactory.Input() with
+            {
+                DiscountAmount = discount,
+                Lines = [.. lines.Select(l => new DocumentLineInput { Name = "Position", Quantity = l.Quantity, UnitPrice = l.Price, RateClass = l.RateClass })],
+            };
+            return await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input)));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_line_of_a_counter_document_sent_as_text_comes_back_with_the_price_of_the_original()
+    {
+        var company = await app.CompanyAsync();
+        await SmallBusinessAsync(company, true);
+        await BackAndForthAsync(-500m);
+        await SmallBusinessAsync(company, false);
+        await BackAndForthAsync(-595m);
+
+        async Task BackAndForthAsync(decimal gross)
+        {
+            var original = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input() with
+            {
+                Lines = [new DocumentLineInput { Name = "Verstaerker", Quantity = 1m, UnitPrice = 1000m, DiscountPercent = 50m }],
+            })));
+            var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
+            var line = new DocumentLineInput { Id = counter.Lines[0].Id, Name = "Verstaerker", Quantity = -1m, UnitPrice = 1000m };
+            var text = await SendAsync(counter, line with { Kind = DocumentLineKind.Text });
+            Assert.Equal((DocumentLineKind.Text, 0m), (text.Lines[0].Kind, text.Totals.Gross));
+
+            // removed in between, too
+            var gone = await SendAsync(text);
+            var item = await SendAsync(gone, line);
+            Assert.Empty(item.Problems);
+            Assert.Equal((1000m, 50m, original.Lines[0].TaxCase, original.Lines[0].TaxPercent), (item.Lines[0].UnitPrice, item.Lines[0].DiscountPercent, item.Lines[0].TaxCase, item.Lines[0].TaxPercent));
+            Assert.Equal(gross, (await app.IssueAsync(company, item)).Totals.Gross);
+            Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
+        }
+
+        Task<DocumentDto> SendAsync(DocumentDto counter, params DocumentLineInput[] lines) =>
+            app.DocsAsync(company, d => d.UpdateAsync(counter.Id, DocumentsFactory.Input() with { Lines = lines }, counter.Revision));
     }
 
     [DatabaseFact]

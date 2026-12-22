@@ -21,9 +21,9 @@ namespace MatBiz.Tests.Documents;
 
 /// <summary>
 /// The app of the tests of the document core (V-04): the test module <c>test</c> with the document type <c>test.note</c> (numbered at the
-/// issue, with a counter, a field of the head and of the lines), <c>test.order</c> (numbered when made, from notes) and <c>test.bill</c> (from
-/// notes and orders), a handler of notes, a step of every issue and an extension of lines (<c>test.check</c>), all steered by
-/// <see cref="DocumentProbe"/>; and the API of the three types under <c>/api/apps/v1/test/…</c>.
+/// issue, with a counter, a field of the head and of the lines), <c>test.order</c> (numbered when made, from notes), <c>test.slip</c> (from
+/// orders) and <c>test.bill</c> (from notes, orders and slips), a handler of notes, a step of every issue and an extension of lines (<c>test.check</c>), all steered by
+/// <see cref="DocumentProbe"/>; and the API of notes, orders and bills under <c>/api/apps/v1/test/…</c>.
 /// </summary>
 public sealed class DocumentsFactory : BizFactory
 {
@@ -108,7 +108,7 @@ public sealed class DocumentProbe
     public ConcurrentQueue<(Guid Document, string Action, string To)> Heard { get; } = new();
 }
 
-/// <summary>The test module <c>test</c>: three document types, a handler, a step of the issue, an extension of lines, an event.</summary>
+/// <summary>The test module <c>test</c>: four document types, a handler, a step of the issue, an extension of lines, an event.</summary>
 public sealed class TestDocumentsModule : BizModule
 {
     public const string ModuleKey = "test";
@@ -116,6 +116,8 @@ public sealed class TestDocumentsModule : BizModule
     public const string Note = "test.note";
 
     public const string OrderId = "test.order";
+
+    public const string Slip = "test.slip";
 
     public const string Bill = "test.bill";
 
@@ -189,6 +191,23 @@ public sealed class TestDocumentsModule : BizModule
         DeletePermission = Delete,
     };
 
+    public static DocumentTypeDefinition SlipType { get; } = new()
+    {
+        Id = Slip,
+        ApiSegment = "slips",
+        NameKey = "test.Slip",
+        TitleKey = "test.Slip",
+        NumberRange = Slip,
+        DefaultPattern = "TS-{NNNN}",
+        States = [new("draft", DocumentPhase.Draft, "test.State.Draft"), new("open", DocumentPhase.Issued, "test.State.Open")],
+        Transitions = [new("issue", "draft", "open", DocumentEffect.Issue)],
+        Predecessors = [OrderId],
+        ReadPermission = Read,
+        WritePermission = Write,
+        IssuePermission = Issue,
+        DeletePermission = Delete,
+    };
+
     public static DocumentTypeDefinition BillType { get; } = new()
     {
         Id = Bill,
@@ -200,7 +219,7 @@ public sealed class TestDocumentsModule : BizModule
         SupportsEInvoice = true,
         States = [new("draft", DocumentPhase.Draft, "test.State.Draft"), new("open", DocumentPhase.Issued, "test.State.Open")],
         Transitions = [new("issue", "draft", "open", DocumentEffect.Issue)],
-        Predecessors = [Note, OrderId],
+        Predecessors = [Note, OrderId, Slip],
         ReadPermission = ReadBills,
         WritePermission = Write,
         IssuePermission = Issue,
@@ -216,6 +235,7 @@ public sealed class TestDocumentsModule : BizModule
         .Event<NoteIssued>(IssuedEvent, 1, "test.Event.Issued")
         .DocumentType<TestNoteHandler>(NoteType)
         .DocumentType(OrderType)
+        .DocumentType(SlipType)
         .DocumentType(BillType)
         .DocumentIssueStep<TestIssueStep>()
         .LineExtension<CheckExtension>()
@@ -324,7 +344,7 @@ public sealed class SerialExtension : ILineExtension
             : null);
 }
 
-/// <summary>The API of the test module: the three document types, as a module mounts them.</summary>
+/// <summary>The API of the test module: notes, orders and bills, as a module mounts them.</summary>
 public sealed class TestDocumentsApi : IModuleApi
 {
     public string ModuleId => TestDocumentsModule.ModuleKey;
