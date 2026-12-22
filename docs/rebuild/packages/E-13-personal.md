@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-04]
-status: in-arbeit
+status: fertig
 ---
 
 # E-13 · Personal
@@ -150,7 +150,7 @@ Schema `staff`, Pflichtspalten aus ARCHITECTURE 5.1; das Konto ist die `PersonId
   listet keine Abwesenheiten); Kachel `staff.absent`; Demodaten `StaffDemo` (Order 700). Migration `Staff` (Schema `staff`).
 - **Abweichung Feature:** `staff.personnel` statt `staff` – der Kern verlangt das Präfix des Moduls mit Punkt (wie `documents.filing`).
 - **Regeln** in `MatBiz.Domain/Staff/StaffRules.cs` (Domain 0.9.0): `Hours`, `DefaultBreak`, `WorkingDays` (Muster + Feiertage),
-  `YearSummary` → `StaffYear`; `AbsenceKind`/`AbsenceStatus` liegen in der Domain (Contracts 0.30.0 nutzt sie). „Frei“ ist Anspruch minus
+  `YearSummary` → `StaffYear`; `AbsenceKind`/`AbsenceStatus` liegen in der Domain (Contracts 0.31.0 nutzt sie). „Frei“ ist Anspruch minus
   genommen minus beantragt; eine Abwesenheit über den Jahreswechsel zählt mit ihren Tagen im jeweiligen Jahr, auch bei der Prüfung des Anspruchs.
 - **Dienste:** `EmployeeService` (`CreateAsync(input)` statt `SaveAsync(input)` für neue, `SaveAsync(id, input, revision)` zum Ändern;
   dazu `TodayAsync`, `FreePersonsAsync`, `DepartmentsAsync`), `WorkTimeService` (+ `GetAsync`), `AbsenceService` (`RequestAsync(employeeId?,
@@ -177,3 +177,8 @@ Schema `staff`, Pflichtspalten aus ARCHITECTURE 5.1; das Konto ist die `PersonId
   prüfen das Recht im Dienst und stehen in `RightTests.OpenModuleEndpoints`.
 - **Nicht gemacht:** keine `IChangeRecords` (der Strom `GET changes` nennt Art und Id der Datensätze ohne Inhalt, Personaldaten bleiben so aus
   dem allgemeinen Strom); kein Import/Export.
+- **Tests der anderen:** `staff` ist die erste Erweiterung des Produkts: `ProductModules.Extensions` (neu) zählt sie; `EditionPageTests`
+  erwartet „0 von 3 + Erweiterungen an“. Die Demo schaltet `staff` bei Klangwerk ein (`StaffDemo`, Order 700): Jonas Petersen
+  (Geschäftsführung) gehört dem Testkonto `admin@example.com`, Mia Schröder (Mo–Do, genehmigter Urlaub), Tim Krause (offener Antrag),
+  Aylin Demir (Krankheit letzte Woche), Feiertage mit festem Datum des Jahres. Lena Brandt (RoleDemo) bleibt ohne Beschäftigten: der Ablauf
+  `tests/e2e/flows/70-staff.mjs` legt sie an.
