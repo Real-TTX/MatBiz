@@ -106,3 +106,37 @@ wenn Mail eingerichtet ist und MatBiz seine öffentliche Adresse kennt; sonst bl
 - Die Antwort von „Kennwort vergessen" verrät nie, ob es ein Konto gibt; dasselbe gilt für ihre Laufzeit.
 - Mails eines Kontos gehören keiner Firma. Die Wahl der Firma als Absender (Schritt 5) ist eine Annahme des Plans: **Entscheidung des
   Inhabers**, ob stattdessen ein Absender der Installation (`mail.fromAddress` mit dem Namen „MatBiz") gelten soll.
+
+### Stand nach dem Bau (22.12.2026)
+
+- **Host:** `Accounts/Models/AccountLink.cs` (Zweck als Text gespeichert, eindeutiger `TokenHash`, ein offener Link je Konto und Zweck über
+  einen gefilterten Index `"UsedAt" IS NULL`), `AccountLinkService` (Schlüssel 32 Bytes Base64-URL, SHA-256 hex klein; ein beendeter Link
+  wird nicht gelöscht, sondern bekommt `UsedAt`, damit `CountSinceAsync` ihn für die Grenze von drei je Stunde zählt),
+  `AccountMailService` (Port von MatIdentity). Eine Host-Migration `AccountLinks` auf `IdentitySignIn` (C-02).
+- **Absender:** wie im Plan angenommen: die Firma der letzten Arbeit (`CompanyResolver`), sonst die erste eigene (nach Name), sonst die erste
+  aktive der Installation; `QueueAsync` läuft als `BizActor.System(firma)`. Die Entscheidung des Inhabers (Absender der Installation)
+  steht weiter aus; sie wäre eine Änderung in `AccountMailService.SenderAsync`.
+- **Naht für `MatBiz.Web`:** neue Schnittstelle `MatBiz.Kernel.Accounts.IAccountInvitations` (`IsAvailableAsync`, `InviteAsync(accountAppId)`
+  → Grund in Worten oder null), weil Seiten und API in `MatBiz.Web` den Dienst des Hosts nicht sehen. Der Host registriert
+  `AccountMailService` dafür. `IAccounts.CreateAsync` mit `AccountInput.Invite = true` legt das Konto nur an, wenn Einladungen gehen
+  (sonst `invite_unavailable` am Feld `Invite`); die Einladung selbst geht mit `InviteAsync`, nachdem die Firmen gesetzt sind (die Seite
+  `/Settings/Users/Edit` und „Personen" tun beides; `POST accounts` mit `invite: true` auch und antwortet bei einem Fehler 409
+  `invite_failed` mit dem Grund, das Konto bleibt). `POST accounts/{id}/invite` antwortet 200 mit dem Konto oder 409 `invite_failed`.
+- **Contracts 0.16.0:** `AccountInput.Invite`, `AccountListItemDto.IsInvited` (letzter Parameter mit Standardwert), `AccountDto.IsInvited`,
+  `AccountEvents.Invited` (`host.account.invited`, über die Outbox des Hosts wie `host.account.created`).
+- **Kennwort setzen:** gilt nur, solange das Konto aktiv ist und die E-Mail des Kontos noch die des Links ist; eine Einladung nur, solange
+  das Konto kein Kennwort hat. Danach sind alle offenen Links beider Zwecke beendet, alle Sitzungen beendet (`SessionCache` über
+  `EndAllSessionsAsync`), Sperre aufgehoben. Mit eingerichtetem TOTP geht es über `/Account/TwoFactor` weiter (Ticket), sonst direkt
+  angemeldet auf `/`. Die Rechte hängen nicht am Kennwort, `RightsCache` bleibt unberührt.
+- **Konten mit MatIdentity:** ohne lokales Kennwort kein Link bei „Kennwort vergessen" und keine Einladung (`invalid`); mit lokalem
+  Kennwort bekommen sie einen Link wie jedes Konto.
+- **Audit:** `account.reset-requested` (nur wenn ein Link eingereiht wurde), `account.invited`, `account.password-set` (Zusammenfassung:
+  über Einladung oder „Kennwort vergessen"); die Aktionen haben keine Texte im Katalog (wie die übrigen `account.*`-Aktionen von K-03).
+- **Vorlagen:** `kernel.account.reset` (Name, Link, ValidUntil, Company) und `kernel.account.invitation` (dazu InvitedBy), Texte in
+  `mail.*.json`; `ValidUntil` in Zone und Sprache des Kontos. Achtung: Der gerenderte Text mit dem Link liegt wie jede Mail in
+  `kernel.MailContent`, bis K-20 ihn nach dem Versand entfernt; der Link gilt dann aber nur 30 Minuten bzw. 7 Tage und einmal.
+- **Tests:** `tests/MatBiz.Tests/Accounts/AccountMailTests.cs` (12 Tests, eigene Fixture `AccountMailFactory` mit dem Test-Weg
+  `TestMailTransport` aus K-20 und `publicUrl` = `https://biz.example.test`). Ende zu Ende `tests/e2e/flows/12-invite.mjs` mit einem
+  SMTP-Empfänger im Node-Prozess (127.0.0.1, freier Port): Mail-Server und `publicUrl` werden über die Seiten gesetzt, Einladung über
+  „Personen", Link im eigenen Browser, „Kennwort vergessen" mit dem Testkonto (setzt dasselbe Kennwort wieder und meldet die folgenden
+  Flows neu an). Die Mail kommt mit dem Takt von `MailSender` (bis 30 s); der Flow wartet höchstens 90 s.
