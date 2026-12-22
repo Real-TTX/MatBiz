@@ -36,7 +36,8 @@ an exception is a named entry in the list of that test, with a comment why:
 - The kernel and the modules know no web: no ASP.NET Core but `Microsoft.AspNetCore.DataProtection.Abstractions`, no `MatBiz.Web`, no
   host, no `HttpContext`, `IHttpContextAccessor`, `HttpRequest` or `HttpResponse` in their code.
 - `MatBiz.Web` and the host use no EF Core, no Npgsql and no type of a `*.Data` or `*.Models` namespace; the one exception is the
-  host's own data (K-03: `MatBiz.Host.Data`, `MatBiz.Host.Accounts.Models` and the account services in `MatBiz.Host.Accounts`).
+  host's own data (K-03: `MatBiz.Host.Data`, `MatBiz.Host.Accounts.Models` and the account services in `MatBiz.Host.Accounts`;
+  K-19: `MatBiz.Host.Backup.Models` and the backup services in `MatBiz.Host.Backup`, which read and write every schema with Npgsql).
 - `InternalsVisibleTo` in the kernel and the modules names test projects only.
 - No module references another module; the kernel references no module.
 - A module has `Models/`, `Data/` and `Business/` and no pages; every `Areas/<id>` and `Api/<id>` of `MatBiz.Web` belongs to a module
