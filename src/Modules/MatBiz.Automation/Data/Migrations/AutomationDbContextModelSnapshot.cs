@@ -35,6 +35,9 @@ namespace MatBiz.Automation.Data.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<DateTime?>("ActiveSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("AppId")
                         .HasColumnType("uuid");
 
@@ -117,6 +120,10 @@ namespace MatBiz.Automation.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Actions")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid>("AppId")
                         .HasColumnType("uuid");
 
@@ -134,7 +141,6 @@ namespace MatBiz.Automation.Data.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<string>("Envelope")
-                        .IsRequired()
                         .HasColumnType("jsonb");
 
                     b.Property<string>("Error")
@@ -165,6 +171,10 @@ namespace MatBiz.Automation.Data.Migrations
 
                     b.Property<long>("RuleId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("SecretsProtected")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
 
                     b.Property<DateTime>("StartedDate")
                         .HasColumnType("timestamp with time zone");

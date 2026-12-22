@@ -116,7 +116,7 @@
   "automation.Describe.Due": "due on {0}",
   "automation.Describe.For": "for {0}",
   "automation.Describe.Mail": "Mail to {0}: \"{1}\"",
-  "automation.Describe.Webhook": "POST to {0} with the event {1}",
+  "automation.Describe.Webhook": "Sends the event to {0}.",
   "automation.Describe.TodoClose": "Closes the to-do {0}",
   "automation.Secret.Title": "Secret of the webhook",
   "automation.Secret.Once": "Copy it now: the secret shows only once.",

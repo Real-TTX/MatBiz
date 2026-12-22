@@ -84,6 +84,8 @@ export default async function automation({ page, base, view, check, shot, noOver
   await go(page, 'main #rule-form button[type="submit"]:not([formaction])');
   check(new URL(page.url()).pathname === '/automation', `saving leads to the list (${page.url()})`);
   check((await page.textContent('main #rules'))?.includes(name) === true, 'the list shows the rule');
+  check(await noOverflow(page), `the list of rules fits ${view.width} px`);
+  await shot('automation-list');
 
   // the event: a new customer (or a note)
   if (withContacts) {
@@ -111,7 +113,12 @@ export default async function automation({ page, base, view, check, shot, noOver
   await page.goto(base + '/automation/Runs', { waitUntil: 'networkidle' });
   check(await page.locator('main #runs tr[data-run-status="Done"]', { hasText: name }).count() >= 1, 'the protocol shows the run as done');
   check(await noOverflow(page), `the protocol fits ${view.width} px`);
+  check((await page.textContent('main #runs'))?.includes('Kontakte: ') === withContacts, 'the protocol names the event in words');
   await shot('automation-runs');
+  await go(page, 'main #runs tr[data-run-status="Done"] a');
+  check(await page.locator('main #run #run-steps li').count() >= 1, 'a run shows its steps');
+  check(await noOverflow(page), `a run fits ${view.width} px`);
+  await shot('automation-run');
 
   await page.goto(base + '/automation', { waitUntil: 'networkidle' });
   const runs = await page.locator('main #rules tr', { hasText: name }).locator('[data-rule-runs]').textContent();

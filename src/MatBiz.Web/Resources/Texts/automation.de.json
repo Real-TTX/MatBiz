@@ -116,7 +116,7 @@
   "automation.Describe.Due": "fällig am {0}",
   "automation.Describe.For": "für {0}",
   "automation.Describe.Mail": "Mail an {0}: „{1}“",
-  "automation.Describe.Webhook": "POST an {0} mit dem Ereignis {1}",
+  "automation.Describe.Webhook": "Sendet das Ereignis an {0}.",
   "automation.Describe.TodoClose": "Schließt den Punkt {0}",
   "automation.Secret.Title": "Geheimnis des Webhooks",
   "automation.Secret.Once": "Jetzt kopieren: Das Geheimnis erscheint nur einmal.",

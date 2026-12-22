@@ -297,7 +297,7 @@ public sealed class WebhookAction(IWebhookQueue queue, IBizHost host) : IAutomat
     public Task<string> DescribeAsync(AutomationContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return Task.FromResult(Text.In(host.Actor.Language, "automation.Describe.Webhook", context.Parameter("url") ?? string.Empty, context.Envelope.Type));
+        return Task.FromResult(Text.In(host.Actor.Language, "automation.Describe.Webhook", context.Parameter("url") ?? string.Empty));
     }
 
     public async Task<string?> ExecuteAsync(AutomationContext context, CancellationToken ct)
