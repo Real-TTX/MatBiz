@@ -35,6 +35,7 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly Action<IServiceCollection>? _services;
     private readonly ConcurrentDictionary<string, BizActor> _actors = new(StringComparer.Ordinal);
     private readonly TestDb? _db;
+    private readonly bool _ownsDb = true;
     private bool _cleaned;
 
     /// <summary>The app as it is.</summary>
@@ -48,6 +49,16 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _services = services;
         _db = TestDb.Available ? TestDb.Reserve() : null;
+    }
+
+    /// <param name="services">Changes to the services after the app registered its own.</param>
+    /// <param name="database">A database the test owns: the app uses it and leaves it behind (a second start on the same data).</param>
+    protected BizFactory(Action<IServiceCollection>? services, TestDb database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        _services = services;
+        _db = database;
+        _ownsDb = false;
     }
 
     /// <summary>An app of its own with changes to the services after the app registered its own (extra seeders, fakes).</summary>
@@ -217,7 +228,7 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         _cleaned = true;
-        if (_db is not null)
+        if (_db is not null && _ownsDb)
         {
             await _db.DisposeAsync();
         }

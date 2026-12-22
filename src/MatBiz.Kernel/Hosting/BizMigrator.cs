@@ -1,4 +1,5 @@
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Modules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -6,9 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace MatBiz.Kernel.Hosting;
 
 /// <summary>
-/// Brings every schema up to date at the start: first <c>kernel</c>, then every registered module
-/// (<see cref="BizDataServices.AddBizDbContext{TContext}"/>), each with the history in its own schema. The host calls it after the database
-/// exists (<see cref="BizDatabase.EnsureDatabaseAsync"/>); a second start changes nothing.
+/// Brings every schema up to date at the start: first <c>kernel</c>, then every other registered database
+/// (<see cref="BizDataServices.AddBizDbContext{TContext}"/>) that belongs to no module, then the databases of the modules in the order of
+/// their requirements (<see cref="IModules.All"/>), also of a module that is off in every company; each with the history in its own schema.
+/// The host calls it after the database exists (<see cref="BizDatabase.EnsureDatabaseAsync"/>); a second start changes nothing.
 /// </summary>
 public sealed class BizMigrator
 {
@@ -17,12 +19,20 @@ public sealed class BizMigrator
     private readonly ILogger<BizMigrator> _logger;
 
     // the registrations are internal: the kernel builds the migrator itself (KernelServices)
-    internal BizMigrator(IServiceScopeFactory scopes, IEnumerable<BizContextType> contexts, ILogger<BizMigrator> logger)
+    internal BizMigrator(IServiceScopeFactory scopes, IEnumerable<BizContextType> contexts, IModules modules, ILogger<BizMigrator> logger)
     {
         _scopes = scopes;
         _logger = logger;
-        _contexts = [.. contexts.Select((c, i) => (c, i)).OrderBy(x => x.c.Order).ThenBy(x => x.i).Select(x => x.c.Type).Distinct()];
+        var ofModules = modules.All.SelectMany(m => m.Of<DatabaseDefinition>()).Select(d => d.ContextType).ToList();
+        var others = contexts.Select((c, i) => (c, i))
+            .Where(x => !ofModules.Contains(x.c.Type))
+            .OrderBy(x => x.c.Order).ThenBy(x => x.i)
+            .Select(x => x.c.Type);
+        _contexts = [.. others.Concat(ofModules).Distinct()];
     }
+
+    /// <summary>The contexts in the order they are migrated.</summary>
+    internal IReadOnlyList<Type> Contexts => _contexts;
 
     /// <summary>Migrates the kernel, then every module, as the system.</summary>
     public async Task MigrateAllAsync(CancellationToken ct = default)

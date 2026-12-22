@@ -1,5 +1,9 @@
 {
   "kernel.Error.NoCompany": "Wähle zuerst eine Firma, in der du arbeitest.",
   "kernel.Error.WrongCompany": "Dieser Datensatz gehört zu einer anderen Firma.",
-  "kernel.Error.Conflict": "Jemand hat das inzwischen geändert. Lade die Seite neu und versuche es noch einmal."
+  "kernel.Error.Conflict": "Jemand hat das inzwischen geändert. Lade die Seite neu und versuche es noch einmal.",
+  "kernel.Module.Name": "Kern",
+  "kernel.Module.Description": "Firmen, Konten, Rechte, Module und alles, was jedes Modul braucht.",
+  "kernel.Event.ModuleEnabled": "Ein Modul wurde in der Firma eingeschaltet.",
+  "kernel.Event.ModuleDisabled": "Ein Modul wurde in der Firma ausgeschaltet."
 }

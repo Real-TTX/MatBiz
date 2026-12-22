@@ -20,5 +20,9 @@
   "sample.Error.NotFound": "This note no longer exists.",
   "sample.Note.Demo.Title": "Sample company Klangwerk",
   "sample.Note.Demo.Text": "The demo data of Klangwerk HiFi GmbH is in place.",
-  "sample.fields.note.Title": "Title"
+  "sample.fields.note.Title": "Title",
+  "sample.Module.Name": "Sample module",
+  "sample.Module.Description": "Notes as the template of every module: page, service and API.",
+  "sample.Right.NotesWrite": "Write notes",
+  "sample.Menu.Notes": "Notes"
 }

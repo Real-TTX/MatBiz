@@ -1,3 +1,5 @@
+using MatBiz.Contracts.Modules;
+using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Architecture.Bad.Business;
 using MatBiz.Tests.Architecture.Bad.Data;
 
@@ -57,6 +59,18 @@ public sealed class ArchitectureRulesTests
     }
 
     [Fact]
+    public void A_module_outside_ModuleIds_or_with_a_missing_text_is_reported()
+    {
+        var violations = ArchitectureRules.ModuleIdsAndTexts([new BadModule()], new HashSet<string>(["nowhere.Module.Name", "nowhere.Module.Description"], StringComparer.Ordinal));
+        Assert.Equal(
+            [
+                $"{typeof(BadModule).FullName}: the id \"nowhere\" is not in ModuleIds",
+                $"{typeof(BadModule).FullName}: the text \"nowhere.Right.Read\" is not in the catalogue",
+            ],
+            violations);
+    }
+
+    [Fact]
     public void The_real_tests_skip_the_bad_types() =>
         Assert.DoesNotContain(ArchitectureRules.TypesOf([typeof(BadDbContext).Assembly]), t => t == typeof(BadDbContext) || t == typeof(QueryableService));
 
@@ -76,5 +90,17 @@ public sealed class ArchitectureRulesTests
         const string Source = "// Grüße\nvar a = \"ok\"; /* Straße */\nvar b = \"Größe\";\nvar c = @\"x \"\"ä\"\" y\";\nvar d = '\\'';\n";
         var literals = ArchitectureRules.Literals(Source).ToList();
         Assert.Equal([(2, "ok"), (3, "Größe"), (4, "x \"\"ä\"\" y"), (5, "\\'")], literals);
+    }
+
+    /// <summary>A module whose id is not in <see cref="ModuleIds"/> and whose right has no text.</summary>
+    private sealed class BadModule : BizModule
+    {
+        public override string Id => "nowhere";
+
+        public override ModuleTier Tier => ModuleTier.Extension;
+
+        public override ModuleArea Area => ModuleArea.Operations;
+
+        public override void Describe(ModuleBuilder module) => module.Right("nowhere.read", "nowhere.Right.Read", RightLevel.Viewer);
     }
 }

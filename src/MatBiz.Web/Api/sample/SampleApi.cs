@@ -1,17 +1,21 @@
+using MatBiz.Contracts.Modules;
 using MatBiz.Sample.Business;
+using MatBiz.Web.Hosting;
 
 namespace MatBiz.Web.Api.Sample;
 
 /// <summary>The API of the sample module under <c>/api/apps/v1/sample</c>: it calls the same service as the page.</summary>
-public static class SampleApi
+public sealed class SampleApi : IModuleApi
 {
-    /// <summary>Maps <c>GET /api/apps/v1/sample/notes</c> and <c>GET /api/apps/v1/sample/notes/{id}</c> (the notes of the actor's company).</summary>
-    public static IEndpointRouteBuilder MapSampleApi(this IEndpointRouteBuilder routes)
+    public string ModuleId => ModuleIds.Sample;
+
+    /// <summary>Maps <c>GET notes</c> and <c>GET notes/{id}</c> (the notes of the actor's company).</summary>
+    public void Map(RouteGroupBuilder module)
     {
-        routes.MapGet("/api/apps/v1/sample/notes", async (SampleService notes, CancellationToken ct) => Results.Ok(await notes.ListAsync(ct)));
-        routes.MapGet(
-            "/api/apps/v1/sample/notes/{id:guid}",
+        ArgumentNullException.ThrowIfNull(module);
+        module.MapGet("/notes", async (SampleService notes, CancellationToken ct) => Results.Ok(await notes.ListAsync(ct)));
+        module.MapGet(
+            "/notes/{id:guid}",
             async (Guid id, SampleService notes, CancellationToken ct) => await notes.GetAsync(id, ct) is { } note ? Results.Ok(note) : Results.NotFound());
-        return routes;
     }
 }

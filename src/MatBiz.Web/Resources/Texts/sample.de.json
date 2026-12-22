@@ -20,5 +20,9 @@
   "sample.Error.NotFound": "Diese Notiz gibt es nicht mehr.",
   "sample.Note.Demo.Title": "Beispielfirma Klangwerk",
   "sample.Note.Demo.Text": "Die Demodaten der Klangwerk HiFi GmbH sind angelegt.",
-  "sample.fields.note.Title": "Titel"
+  "sample.fields.note.Title": "Titel",
+  "sample.Module.Name": "Beispielmodul",
+  "sample.Module.Description": "Notizen als Vorlage für jedes Modul: Seite, Dienst und API.",
+  "sample.Right.NotesWrite": "Notizen schreiben",
+  "sample.Menu.Notes": "Notizen"
 }

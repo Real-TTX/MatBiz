@@ -7,6 +7,12 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Settings;
+using MatBiz.Kernel.Events;
+using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Numbers;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -198,8 +204,43 @@ public static partial class ArchitectureRules
         return violations;
     }
 
-    /// <summary>The id of a module from its assembly or project name: the end of the namespace, lower case (<c>MatBiz.Sample</c> → <c>sample</c>).</summary>
-    public static string ModuleId(string name) => name[(name.LastIndexOf('.') + 1)..].ToLowerInvariant();
+    /// <summary>The modules of <paramref name="assemblies"/> (development modules too): what <c>ModuleDiscovery</c> finds in them.</summary>
+    public static IReadOnlyList<IBizModule> ModulesOf(IEnumerable<Assembly> assemblies) =>
+        [.. assemblies.SelectMany(a => ModuleDiscovery.Instantiate(a, development: true))];
+
+    /// <summary>
+    /// Every module's id is one of <see cref="ModuleIds"/>, and every text key of its manifest (name, description, rights, menu, "New",
+    /// events, settings, number ranges, record types) is in <paramref name="keys"/>.
+    /// </summary>
+    public static IReadOnlyList<string> ModuleIdsAndTexts(IEnumerable<IBizModule> modules, IReadOnlySet<string> keys)
+    {
+        var violations = new List<string>();
+        foreach (var module in modules)
+        {
+            var type = module.GetType().FullName;
+            if (!ModuleIds.All.Contains(module.Id))
+            {
+                violations.Add($"{type}: the id \"{module.Id}\" is not in ModuleIds");
+            }
+
+            var manifest = ModuleManifest.Describe(module);
+            IEnumerable<string?> used =
+            [
+                module.NameKey,
+                module.DescriptionKey,
+                .. manifest.Of<RightDefinition>().SelectMany(r => new[] { r.LabelKey, r.HintKey }),
+                .. manifest.Of<MenuEntry>().SelectMany(e => e.Flatten()).Select(e => e.TitleKey),
+                .. manifest.Of<CreateEntry>().Select(e => e.TitleKey),
+                .. manifest.Of<EventDefinition>().Select(e => e.DescriptionKey),
+                .. manifest.Of<SettingDefinition>().SelectMany(s => s.Options.Select(o => o.LabelKey).Concat([s.LabelKey, s.HintKey, s.Group])),
+                .. manifest.Of<NumberRangeDefinition>().Select(n => n.LabelKey),
+                .. manifest.Of<RecordTypeDefinition>().Select(r => r.LabelKey),
+            ];
+            violations.AddRange(used.OfType<string>().Distinct().Where(k => !keys.Contains(k)).Select(k => $"{type}: the text \"{k}\" is not in the catalogue"));
+        }
+
+        return violations;
+    }
 
     // ---------------------------------------------------------------- data
 

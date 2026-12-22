@@ -2,6 +2,8 @@ using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Changes;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -13,11 +15,14 @@ public static class KernelServices
 {
     /// <summary>
     /// Registers the core services of MatBiz: the kernel's database and the migrator, the change log, the audit log (the sink of
-    /// every save, <see cref="IAuditLog"/> and <see cref="AuditTrail"/>), the companies (K-02), files and attachments (K-15) and the default layout of the database (<see cref="BizDataOptions"/>; a host that wants a prefix registers its own).
+    /// every save, <see cref="IAuditLog"/> and <see cref="AuditTrail"/>), the companies (K-02), files and attachments (K-15), the default layout of the database
+    /// (<see cref="BizDataOptions"/>; a host that wants a prefix registers its own) and the register of the modules (K-05) with every module
+    /// found next to the application (<see cref="ModuleDiscovery"/>; the development modules only with <c>Modules:Sample</c>).
     /// </summary>
-    public static IServiceCollection AddMatBizKernel(this IServiceCollection services)
+    public static IServiceCollection AddMatBizKernel(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Demo.DemoSeeder>();
 
@@ -30,9 +35,18 @@ public static class KernelServices
         services.TryAddScoped(sp => new AuditTrail(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>()));
         Companies.CompanyServices.AddCompanies(services);
         Files.FileServices.AddFiles(services);
+
+        ModuleServices.AddModuleRegister(services);
+        var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
+        foreach (var module in ModuleDiscovery.Find(AppContext.BaseDirectory, development))
+        {
+            services.AddBizModule(module, configuration);
+        }
+
         services.TryAddSingleton(sp => new BizMigrator(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetServices<BizContextType>(),
+            sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<ILogger<BizMigrator>>()));
         return services;
     }

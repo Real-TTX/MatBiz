@@ -26,7 +26,7 @@ public sealed class SampleService
     private readonly SampleDbContext _db;
 
     // The context is internal, so the constructor is too: the container cannot call an internal constructor by itself, the module registers
-    // a factory (SampleServices.AddSampleModule). Nobody outside the module builds the service.
+    // a factory (SampleModule.ConfigureServices). Nobody outside the module builds the service.
     internal SampleService(IBizHost host, SampleDbContext db)
     {
         _host = host;

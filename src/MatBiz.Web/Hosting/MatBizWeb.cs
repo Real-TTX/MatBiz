@@ -1,75 +1,56 @@
 using MatBiz.Kernel.Texts;
-using MatBiz.Sample;
-using MatBiz.Web.Api.Sample;
 using MatBiz.Web.Texts;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
 
 namespace MatBiz.Web.Hosting;
 
 /// <summary>
-/// What a host does to carry MatBiz.Web: register its services next to its own <c>IBizHost</c> (<see cref="AddMatBizWeb"/>) and map its
-/// endpoints (<see cref="MapMatBizWeb"/>). The pages come with the assembly (Razor class library); the host maps its Razor Pages.
+/// What a host does to carry MatBiz.Web: register its services next to its own <c>IBizHost</c> (<see cref="AddMatBizWeb"/>), put the lock
+/// of the modules into its pipeline after the sign-in (<see cref="UseModuleGuard"/>) and map its endpoints (<see cref="MapMatBizWeb"/>). The
+/// pages come with the assembly (Razor class library); the host maps its Razor Pages. Which modules there are and which are on is the
+/// kernel's register (<c>IModules</c>, K-05).
 /// </summary>
 public static class MatBizWeb
 {
-    /// <summary>The configuration key that turns the sample module on (until K-05 switches modules).</summary>
-    public const string SampleSwitch = "Modules:Sample";
+    /// <summary>The group of the client API (K-16 replaces it with its own, with the check of the key).</summary>
+    public const string ApiGroup = "/api/apps/v1";
 
-    /// <summary>The services of the web layer and of the modules that are on. The host registers its <c>IBizHost</c> (scoped) itself.</summary>
-    public static IServiceCollection AddMatBizWeb(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>The services of the web layer: texts, the tags of the modules' pages and the APIs of the modules. The host registers its <c>IBizHost</c> (scoped) itself.</summary>
+    public static IServiceCollection AddMatBizWeb(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
 
         TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
         services.AddSingleton<IStringLocalizerFactory, CatalogLocalizerFactory>();
         services.AddSingleton(typeof(IStringLocalizer<>), typeof(CatalogLocalizer<>));
 
-        var modules = new WebModules(Sample: configuration.GetValue<bool>(SampleSwitch));
-        services.AddSingleton(modules);
-        if (modules.Sample)
+        // every page of an area belongs to its module; PostConfigure: AddRazorPages (called by the host after this) sets a new convention
+        // collection in its own setup
+        services.PostConfigure<RazorPagesOptions>(o => o.Conventions.Add(new ModulePageConvention()));
+
+        foreach (var type in typeof(MatBizWeb).Assembly.GetTypes()
+                     .Where(t => typeof(IModuleApi).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false } && t.GetConstructor(Type.EmptyTypes) is not null))
         {
-            services.AddSampleModule();
-        }
-        else
-        {
-            // a module that is off has no pages: its area answers 404
-            // PostConfigure: AddRazorPages (called by the host after this) sets a new convention collection in its own setup
-            services.PostConfigure<RazorPagesOptions>(o => o.Conventions.Add(new HiddenArea("sample")));
+            services.TryAddEnumerable(ServiceDescriptor.Singleton(typeof(IModuleApi), type));
         }
 
         return services;
     }
 
-    /// <summary>The endpoints of the modules that are on.</summary>
+    /// <summary>The lock of the modules (<see cref="ModuleGuard"/>): after the routing and the sign-in, before the endpoints.</summary>
+    public static IApplicationBuilder UseModuleGuard(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<ModuleGuard>();
+    }
+
+    /// <summary>The APIs of the installed modules in <see cref="ApiGroup"/>.</summary>
     public static IEndpointRouteBuilder MapMatBizWeb(this IEndpointRouteBuilder routes)
     {
         ArgumentNullException.ThrowIfNull(routes);
-        var modules = routes.ServiceProvider.GetRequiredService<WebModules>();
-        if (modules.Sample)
-        {
-            routes.MapSampleApi();
-        }
-
+        routes.MapGroup(ApiGroup).MapModuleApis();
         return routes;
     }
 }
-
-/// <summary>Takes every page of an area off the routes: the pages of a module that is off answer 404.</summary>
-/// <param name="area">The area (the id of the module).</param>
-internal sealed class HiddenArea(string area) : IPageRouteModelConvention
-{
-    public void Apply(PageRouteModel model)
-    {
-        if (string.Equals(model.AreaName, area, StringComparison.OrdinalIgnoreCase))
-        {
-            model.Selectors.Clear();
-        }
-    }
-}
-
-/// <summary>Which modules are on (until K-05 brings the module register).</summary>
-/// <param name="Sample">The sample module.</param>
-public sealed record WebModules(bool Sample);

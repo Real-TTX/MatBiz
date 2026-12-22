@@ -8,4 +8,7 @@ public static class KernelRights
 
     /// <summary>Change the master data of the company: general data, tax, bank accounts, logo (<c>/Company</c>, <c>PUT /api/apps/v1/company</c>).</summary>
     public const string CompanyManage = "kernel.company.manage";
+
+    /// <summary>Switch the modules of the company on and off (<c>POST /api/apps/v1/modules/{id}/enable</c>, the page "Modules" of K-06).</summary>
+    public const string ModulesManage = "kernel.modules.manage";
 }

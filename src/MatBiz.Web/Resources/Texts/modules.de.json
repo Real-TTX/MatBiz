@@ -1,0 +1,8 @@
+{
+  "modules.Error.Unknown": "Das Modul „{0}“ gibt es nicht.",
+  "modules.Error.Requires": "{0} braucht {1}. Schalte es mit ein.",
+  "modules.Error.RequiredBy": "{0} wird von {1} gebraucht. Schalte zuerst {1} aus.",
+  "modules.Error.EnableFailed": "{0} ließ sich nicht einschalten und bleibt aus: {1}",
+  "modules.Error.Forbidden": "Module schalten darf nur, wer die Module der Firma verwalten darf.",
+  "modules.Error.Off": "Dieses Modul ist in deiner Firma ausgeschaltet."
+}

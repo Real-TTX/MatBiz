@@ -1,0 +1,8 @@
+{
+  "modules.Error.Unknown": "There is no module \"{0}\".",
+  "modules.Error.Requires": "{0} needs {1}. Switch it on along with it.",
+  "modules.Error.RequiredBy": "{0} is needed by {1}. Switch {1} off first.",
+  "modules.Error.EnableFailed": "{0} could not be switched on and stays off: {1}",
+  "modules.Error.Forbidden": "Only someone who may manage the modules of the company can switch them.",
+  "modules.Error.Off": "This module is switched off in your company."
+}

@@ -7,6 +7,7 @@ using MatBiz.Host.Shell;
 using MatBiz.Kernel;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Hosting;
 using MatPlatform;
@@ -46,8 +47,8 @@ builder.Services.AddSingleton<ActorScope>();
 builder.Services.AddScoped<RequestCompany>();
 builder.Services.AddScoped<IBizHost, StandaloneBizHost>();
 
-builder.Services.AddMatBizKernel();
-builder.Services.AddMatBizWeb(builder.Configuration);
+builder.Services.AddMatBizKernel(builder.Configuration);
+builder.Services.AddMatBizWeb();
 TextCatalog.AddSource(typeof(Program).Assembly);
 
 // The keys that protect cookies and secrets are in the volume: they survive a restart of the container.
@@ -98,6 +99,9 @@ if (settings.Database.EnsureOnStart)
 {
     await BizDatabase.EnsureDatabaseAsync(settings.Database, app.Logger);
     await app.Services.GetRequiredService<BizMigrator>().MigrateAllAsync();
+
+    // the modules of every company: a core module that came with an update is prepared in every active company (K-05)
+    await app.Services.GetRequiredService<ModuleStartup>().PrepareAsync();
 }
 
 if (demo)
@@ -115,6 +119,9 @@ app.UseRequestLocalization();
 app.UseMiddleware<RequestCompanyMiddleware>();
 app.UseRouting();
 app.UseRateLimiter();
+
+// a page or endpoint of a module that is off in the company of the request answers 404 (K-05); K-03 puts the sign-in before it
+app.UseModuleGuard();
 
 app.MapMatPlatform();
 app.MapMatBizWeb();
