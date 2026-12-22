@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-02, F-06]
-status: offen
+status: in-arbeit
 ---
 
 # K-05 · Modulregister: Manifest, Schalten, Sperre
