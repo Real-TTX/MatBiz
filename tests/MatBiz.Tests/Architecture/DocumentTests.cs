@@ -1,10 +1,9 @@
-using System.Text.RegularExpressions;
 using MatBiz.Kernel.Data;
 
 namespace MatBiz.Tests.Architecture;
 
 /// <summary>The documents of every module live in the kernel (V-04): only <c>MatBiz.Kernel</c> knows their tables.</summary>
-public sealed partial class DocumentTests
+public sealed class DocumentTests
 {
     [Fact]
     public void Only_the_kernel_knows_the_entities_of_documents()
@@ -17,14 +16,13 @@ public sealed partial class DocumentTests
         Assert.Contains(entities, t => t.Name == "DocumentLink");
         Assert.All(entities, t => Assert.False(t.IsVisible, $"{t.FullName} is visible outside the kernel."));
 
-        // no other project names them (they are internal; this catches a copy of the table in a module or the web)
-        var outside = Repo.SourceFiles(Repo.Src, ".cs", ".cshtml")
-            .Where(f => !f.StartsWith(Repo.Kernel + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            .SelectMany(f => File.ReadLines(f).Select((text, i) => (File: f, Line: i + 1, Text: text)))
-            .Where(l => EntityRegex().IsMatch(l.Text))
-            .Select(l => $"{Repo.Relative(l.File)}:{l.Line}")
+        // internal, so only the kernel (and its tests) can name them: the kernel opens its internals to test projects only
+        var friends = Layers.Kernel.GetCustomAttributes(typeof(System.Runtime.CompilerServices.InternalsVisibleToAttribute), false)
+            .Cast<System.Runtime.CompilerServices.InternalsVisibleToAttribute>()
+            .Select(a => a.AssemblyName)
             .ToList();
-        Expect.None(outside);
+        Assert.NotEmpty(friends);
+        Assert.All(friends, f => Assert.EndsWith(".Tests", f, StringComparison.Ordinal));
     }
 
     /// <summary>The texts of the problems are made at run time (<c>doc.Problem.&lt;code&gt;</c>): every code of the core and of the tax engine has one.</summary>
@@ -39,7 +37,4 @@ public sealed partial class DocumentTests
         Assert.True(codes.Count > 20);
         Expect.None(codes.Where(c => !keys.Contains("doc.Problem." + c)).Select(c => "doc.Problem." + c + " is missing"));
     }
-
-    [GeneratedRegex(@"(Set<|DbSet<|new |\(|<)\s*(Document|DocumentLine|DocumentLink|PaymentTerm)\b(?!\w)")]
-    private static partial Regex EntityRegex();
 }

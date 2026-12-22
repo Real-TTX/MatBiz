@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-03, K-08, K-14]
-status: in-arbeit
+status: fertig
 ---
 
 # V-04 · Belegkern
@@ -246,5 +246,8 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
   `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.bill` liegen in
   `tests/MatBiz.Tests/Documents/DocumentsFactory.cs`.
+- **Versionen und Prüfung:** `MatBiz.Domain` 0.7.0, `MatBiz.Contracts` 0.27.0 (auf V-13). Der Architekturtest `DocumentTests` prüft, dass
+  `Document`, `DocumentLine`, `DocumentLink` intern sind und der Kern seine Interna nur Testprojekten öffnet (das Modul Dokumente hat eine
+  eigene Entität `Document` in seinem Schema; ein Textvergleich über die Quellen taugt deshalb nicht).
 - **Offen für spätere Pakete:** V-05 baut Seiten und Editor auf `IDocuments`/`CalculateAsync`; V-06/V-09 melden ihre Belegarten an;
   V-07/V-08 hängen sich als `IDocumentIssueStep` an. Die Spalte `mat-lines` (U-02) braucht dieses Paket nicht.
