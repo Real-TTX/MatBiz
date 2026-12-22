@@ -6,10 +6,19 @@ lane: matcloud
 repo: MatCloud
 size: S
 depends: []
-status: offen
+status: fertig
 ---
 
 # C-03 · MatCloud: App-IDs `matbiz` und `biz`
+
+## Stand (22.12.2026)
+
+- Fertig: MatCloud-Vertrag 1.42.0 mit `biz` und `matbiz`, Pull Request Real-TTX/MatCloud#19, CI grün, am 22.12.2026 mit dem Ja des
+  Inhabers nach `dev` zusammengeführt (4b9667f).
+- **Noch nicht live:** `main` von MatCloud braucht ein eigenes Ja des Inhabers. Bis dahin nehmen matcloud.info und die zweiten Adressen
+  die beiden Ids nicht an; C-04, C-05, D-02 und D-11 prüfen gegen einen MatCloud-Stand von `dev`.
+- Beim Zusammenführen von `dev` und `main` bleibt es bei 1.42.0; `main` trägt schon 1.41.0 (`talk`), die Texte beider Nummern bleiben.
+- „Apps und Daten" zeigt eine App erst mit Daten im Abgleich: ein Server, der nur Sicherungen ablegt, fehlt dort.
 
 ## Ziel
 
