@@ -26,5 +26,18 @@
   "FooterAddress": "{Name}\n{NameLine2}\n{Street}\n{PostalCode} {City}\n{Manager}",
   "FooterContact": "Tel. {Phone}\n{Email}\n{Website}",
   "FooterBank": "{BankName}\nIBAN {Iban}\nBIC {Bic}\nKontoinhaber: {AccountHolder}\n{Bank2Name}\nIBAN {Bank2Iban}\nBIC {Bank2Bic}",
-  "FooterTax": "Steuernummer {TaxNumber}\nUSt-IdNr. {VatId}\n{Register}"
+  "FooterTax": "Steuernummer {TaxNumber}\nUSt-IdNr. {VatId}\n{Register}",
+  "Rounding": "Rundung",
+  "Payable": "Zahlbetrag",
+  "QrSeparate": "Vor der Einzahlung abzutrennen",
+  "QrReceipt": "Empfangsschein",
+  "QrPaymentPart": "Zahlteil",
+  "QrAccount": "Konto / Zahlbar an",
+  "QrReference": "Referenz",
+  "QrInformation": "Zusätzliche Informationen",
+  "QrPayableBy": "Zahlbar durch",
+  "QrPayableByBlank": "Zahlbar durch (Name/Adresse)",
+  "QrCurrency": "Währung",
+  "QrAmount": "Betrag",
+  "QrAcceptance": "Annahmestelle"
 }

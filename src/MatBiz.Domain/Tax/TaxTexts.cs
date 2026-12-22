@@ -17,6 +17,19 @@ public static class TaxTexts
     public const string NoteOutsideScope = "tax.note.outside-scope";
     public const string NoteMargin = "tax.note.margin";
 
+    // Austria and Switzerland (X-04): only where the wording differs from the German note
+    public const string NoteAtSmallBusiness = "tax.note.at.small-business";
+    public const string NoteAtIntraEuSupply = "tax.note.at.intra-eu-supply";
+    public const string NoteAtExport = "tax.note.at.export";
+    public const string NoteAtOutsideScope = "tax.note.at.outside-scope";
+    public const string NoteAtMargin = "tax.note.at.margin";
+    public const string NoteChExport = "tax.note.ch.export";
+    public const string NoteChOutsideScope = "tax.note.ch.outside-scope";
+    public const string NoteChMargin = "tax.note.ch.margin";
+
+    /// <summary>The word for the tax on Swiss documents ("MWST").</summary>
+    public const string NameCh = "tax.name.ch";
+
     /// <summary>All texts by key: German and English, from the embedded files <c>Resources/Texts/tax.de.json</c> and <c>tax.en.json</c>.</summary>
     public static IReadOnlyDictionary<string, (string De, string En)> Texts => All.Value;
 

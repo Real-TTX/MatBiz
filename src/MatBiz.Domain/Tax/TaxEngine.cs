@@ -77,7 +77,8 @@ public static class TaxEngine
     /// Output: small business → <c>small-business</c>; partner in the country of the profile → <c>taxable</c>; partner in another EU
     /// country: business with VAT ID and company with VAT ID → <c>intra-eu-supply</c> (goods) or <c>eu-service</c> (service), consumer
     /// buying goods from a company that uses OSS → <c>oss</c>, otherwise <c>taxable</c>; partner outside the EU: goods → <c>export</c>,
-    /// service to a business → <c>outside-scope</c>, service to a consumer → <c>taxable</c>.
+    /// service to a business → <c>outside-scope</c>, service to a consumer → <see cref="TaxProfile.ServiceToConsumerAbroad"/> (<c>taxable</c>;
+    /// Switzerland: <c>outside-scope</c>). A profile outside the EU (Switzerland) treats every other country as outside the EU.
     /// Input: small business → <c>input-none</c>; supplier in the country of the profile → <c>input</c>; supplier in another EU country
     /// with VAT ID → <c>input-intra-eu</c> (goods) or <c>input-reverse-charge</c> (service); any other foreign supplier → <c>input-none</c>
     /// (the safe side: no input tax is suggested that a human has not chosen).
@@ -88,7 +89,7 @@ public static class TaxEngine
         ArgumentNullException.ThrowIfNull(situation);
         var country = PartnerCountry(profile, situation);
         var home = country == profile.Country;
-        var inEu = !home && EuCountries.Contains(country);
+        var inEu = profile.InEu && !home && EuCountries.Contains(country);
 
         if (situation.Direction == TaxDirection.Input)
         {
@@ -140,7 +141,7 @@ public static class TaxEngine
             return TaxCaseKeys.Export;
         }
 
-        return situation.PartnerIsBusiness ? TaxCaseKeys.OutsideScope : TaxCaseKeys.Taxable;
+        return situation.PartnerIsBusiness ? TaxCaseKeys.OutsideScope : profile.ServiceToConsumerAbroad;
     }
 
     /// <summary>

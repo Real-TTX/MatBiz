@@ -50,43 +50,21 @@ public static class DocumentPdf
         var fmt = DocFmt.For(doc.Language);
         var accent = LetterFrame.Accent(stationery);
         var design = DocumentDesigns.Of(stationery.Design);
-        return Document.Create(container => container.Page(page =>
+        return Document.Create(container =>
         {
-            LetterFrame.Page(page, stationery, labels, doc.Stamp);
-            page.Content().Column(col =>
+            container.Page(page => Letter(page, doc, stationery, labels, fmt, design, accent));
+
+            // the Swiss payment part (X-04): a page of its own, the part at its bottom
+            if (doc.SwissQrBill is { } bill)
             {
-                LetterFrame.Head(col, stationery, doc.RecipientLines, side => TitleAndFacts(side, doc));
-
-                if (!string.IsNullOrWhiteSpace(doc.Subject))
+                container.Page(page =>
                 {
-                    col.Item().PaddingTop(10, Unit.Millimetre).Text(doc.Subject.Trim()).SemiBold().FontSize(11);
-                }
-
-                if (!string.IsNullOrWhiteSpace(doc.IntroText))
-                {
-                    col.Item().PaddingTop(string.IsNullOrWhiteSpace(doc.Subject) ? 10 : 3, Unit.Millimetre).Text(doc.IntroText.Trim());
-                }
-
-                if (doc.Lines.Count > 0)
-                {
-                    col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Positions(c, doc, labels, fmt, design, accent));
-                }
-
-                if (doc.ShowPrices)
-                {
-                    col.Item().PaddingTop(4, Unit.Millimetre).AlignRight().Width(85, Unit.Millimetre).Element(c => Totals(c, doc, labels, fmt, design, accent));
-                }
-
-                foreach (var note in doc.TaxNotes.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).Distinct(StringComparer.Ordinal))
-                {
-                    col.Item().PaddingTop(3, Unit.Millimetre).Text(note).FontSize(8.5f).FontColor(LetterFrame.Muted);
-                }
-
-                Terms(col, doc, labels, fmt, design, accent);
-                Closing(col, doc, stationery, accent);
-                SignatureFields(col, doc);
-            });
-        }))
+                    page.Size(PageSizes.A4);
+                    page.Margin(0);
+                    page.Content().AlignBottom().Element(c => SwissQrBills.Draw(c, bill, labels, fmt));
+                });
+            }
+        })
         .WithMetadata(new DocumentMetadata
         {
             Title = $"{doc.Title} {doc.Number}".Trim(),
@@ -103,6 +81,44 @@ public static class DocumentPdf
 
     /// <summary>The most a signature takes of the line beside the closing text (170 mm); a longer one wraps.</summary>
     private const float SignatureWidth = 80;
+
+    private static void Letter(PageDescriptor page, PrintDocument doc, PrintStationery stationery, PrintLabels labels, DocFmt fmt, string design, string accent)
+    {
+        LetterFrame.Page(page, stationery, labels, doc.Stamp);
+        page.Content().Column(col =>
+        {
+            LetterFrame.Head(col, stationery, doc.RecipientLines, side => TitleAndFacts(side, doc));
+
+            if (!string.IsNullOrWhiteSpace(doc.Subject))
+            {
+                col.Item().PaddingTop(10, Unit.Millimetre).Text(doc.Subject.Trim()).SemiBold().FontSize(11);
+            }
+
+            if (!string.IsNullOrWhiteSpace(doc.IntroText))
+            {
+                col.Item().PaddingTop(string.IsNullOrWhiteSpace(doc.Subject) ? 10 : 3, Unit.Millimetre).Text(doc.IntroText.Trim());
+            }
+
+            if (doc.Lines.Count > 0)
+            {
+                col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Positions(c, doc, labels, fmt, design, accent));
+            }
+
+            if (doc.ShowPrices)
+            {
+                col.Item().PaddingTop(4, Unit.Millimetre).AlignRight().Width(85, Unit.Millimetre).Element(c => Totals(c, doc, labels, fmt, design, accent));
+            }
+
+            foreach (var note in doc.TaxNotes.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).Distinct(StringComparer.Ordinal))
+            {
+                col.Item().PaddingTop(3, Unit.Millimetre).Text(note).FontSize(8.5f).FontColor(LetterFrame.Muted);
+            }
+
+            Terms(col, doc, labels, fmt, design, accent);
+            Closing(col, doc, stationery, accent);
+            SignatureFields(col, doc);
+        });
+    }
 
     private static void TitleAndFacts(ColumnDescriptor col, PrintDocument doc)
     {
@@ -282,6 +298,17 @@ public static class DocumentPdf
                 r.RelativeItem().AlignBottom().Text(labels.GrandTotal).Bold().FontSize(11).FontColor(onAccent ? Colors.White : LetterFrame.Ink);
                 r.AutoItem().Text(money(totals.Gross)).Bold().FontSize(15).FontColor(onAccent ? Colors.White : accent);
             });
+
+            // the rounding of the amount to pay (CHF to 0.05, X-04)
+            if (totals.Rounding != 0m)
+            {
+                Row(col, labels.Rounding, money(totals.Rounding));
+                col.Item().PaddingVertical(1.2f).Row(r =>
+                {
+                    r.RelativeItem().Text(labels.Payable).SemiBold();
+                    r.AutoItem().Text(money(totals.Gross + totals.Rounding)).SemiBold();
+                });
+            }
 
             if (doc.PricesGross)
             {

@@ -80,6 +80,9 @@ public sealed record PrintTotals
 
     /// <summary>The cash discount; null without one.</summary>
     public PrintCashDiscount? CashDiscount { get; init; }
+
+    /// <summary>What rounding the amount to pay adds to <see cref="Gross"/> (CHF to 0.05, X-04); 0 prints no line.</summary>
+    public decimal Rounding { get; init; }
 }
 
 /// <summary>
@@ -143,4 +146,7 @@ public sealed record PrintDocument
 
     /// <summary>Whether prices and totals are printed (a delivery note shows none).</summary>
     public bool ShowPrices { get; init; } = true;
+
+    /// <summary>The Swiss payment part with the receipt (X-04), printed on a page of its own at the end; null for none.</summary>
+    public PrintSwissQrBill? SwissQrBill { get; init; }
 }

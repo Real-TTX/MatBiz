@@ -14,6 +14,9 @@ public sealed record TaxRate(string Country, string RateClass, decimal Percent, 
     /// <summary>Names of the fields of this rate that still have to be confirmed (S-04); empty when confirmed.</summary>
     public IReadOnlyList<string> ToCheck { get; init; } = [];
 
+    /// <summary>Where the value comes from and when it was read there (X-04: every rate of Austria and Switzerland names its official source); null when not recorded.</summary>
+    public string? Source { get; init; }
+
     /// <summary>Whether the rate applies to a supply on <paramref name="date"/>.</summary>
     public bool Applies(DateOnly date) => date >= ValidFrom && (ValidTo is null || date <= ValidTo.Value);
 
@@ -22,13 +25,32 @@ public sealed record TaxRate(string Country, string RateClass, decimal Percent, 
         => (ValidTo is null || other.ValidFrom <= ValidTo.Value) && (other.ValidTo is null || ValidFrom <= other.ValidTo.Value);
 }
 
-/// <summary>The keys of the rate classes the German profile knows. They are contract: never renamed.</summary>
+/// <summary>
+/// The keys of the rate classes of the profiles MatBiz ships. They are contract: never renamed. A class says what kind of supply it is, the
+/// profile of the country gives its rate; a class a profile does not know gives <c>tax_class_unknown</c> there.
+/// </summary>
 public static class TaxRateClasses
 {
+    /// <summary>The standard rate (DE 19 %, AT 20 %, CH 8.1 %).</summary>
     public const string Standard = "standard";
+
+    /// <summary>The (first) reduced rate (DE 7 %, AT 10 %, CH 2.6 %).</summary>
     public const string Reduced = "reduced";
+
+    /// <summary>Supplies taxed at zero.</summary>
     public const string Zero = "zero";
+
+    /// <summary>Food served in restaurants (DE 7 % from 2026, AT 10 %).</summary>
     public const string RestaurantFood = "restaurant-food";
+
+    /// <summary>The second reduced rate of Austria (13 %, § 10 Abs. 3 UStG 1994).</summary>
+    public const string ReducedSecond = "reduced-second";
+
+    /// <summary>Selected basic foods in Austria (4.9 % from 2026-07-01, § 10 Abs. 1a UStG 1994).</summary>
+    public const string BasicFood = "basic-food";
+
+    /// <summary>Accommodation (CH: special rate 3.8 %, Art. 25 Abs. 4 MWSTG; AT: 10 %).</summary>
+    public const string Accommodation = "accommodation";
 }
 
 /// <summary>
@@ -76,6 +98,9 @@ public sealed record TaxCase(
     /// a tax adviser (package S-04), e.g. <c>Reporting</c>, <c>DatevKeys</c>, <c>NoteKey</c> (the wording of the note); empty when confirmed.
     /// </summary>
     public IReadOnlyList<string> ToCheck { get; init; } = [];
+
+    /// <summary>The official sources of the case's values and when they were read (X-04); null when not recorded.</summary>
+    public string? Source { get; init; }
 
     /// <summary>The fields of the VAT return at <paramref name="percent"/>: the rule with that rate, else the rule without a rate, else null.</summary>
     public TaxReportRule? ReportFields(decimal percent)
@@ -172,7 +197,28 @@ public sealed record TaxResult<T>(T? Value, TaxProblem? Problem)
 }
 
 /// <summary>
-/// The limits of the small business scheme (§ 19 UStG) from <paramref name="ValidFrom"/>: net turnover of the previous year and turnover of
-/// the current year. Only S-01 uses them.
+/// The limits of the small business scheme (§ 19 UStG; AT § 6 Abs. 1 Z 27 UStG 1994; CH Art. 10 Abs. 2 MWSTG) from <paramref name="ValidFrom"/>:
+/// turnover of the previous year and turnover of the current year (with a tolerance, if the country has one). Only S-01 uses them.
 /// </summary>
-public sealed record SmallBusinessLimit(DateOnly ValidFrom, decimal PreviousYear, decimal CurrentYear);
+public sealed record SmallBusinessLimit(DateOnly ValidFrom, decimal PreviousYear, decimal CurrentYear)
+{
+    /// <summary>Whether the limits are gross amounts (Austria from 2025); false: net.</summary>
+    public bool Gross { get; init; }
+
+    /// <summary>Names of the fields still to be confirmed (S-04); empty when confirmed.</summary>
+    public IReadOnlyList<string> ToCheck { get; init; } = [];
+
+    /// <summary>The official source and when it was read (X-04); null when not recorded.</summary>
+    public string? Source { get; init; }
+}
+
+/// <summary>The payment part a country prints with an invoice. Stored and sent as text.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PaymentSlip>))]
+public enum PaymentSlip
+{
+    /// <summary>None: the bank details stand in the footer.</summary>
+    None,
+
+    /// <summary>The Swiss QR-bill (payment part with receipt, Swiss Implementation Guidelines QR-bill).</summary>
+    SwissQrBill,
+}

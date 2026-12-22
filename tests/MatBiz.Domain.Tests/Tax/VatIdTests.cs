@@ -62,6 +62,24 @@ public sealed class VatIdTests
         Assert.Equal(expected, VatId.LooksValid(input));
     }
 
+    // X-04: the UID-Nummer of Austria is "U" and eight digits; the Swiss UID is "CHE" and nine digits, MWST/TVA/IVA after it when registered.
+    [Theory]
+    [InlineData("ATU12345678", "ATU12345678", true)]
+    [InlineData("atu 1234 5678", "ATU12345678", true)]
+    [InlineData("AT12345678", "AT12345678", false)]
+    [InlineData("ATU1234567", "ATU1234567", false)]
+    [InlineData("CHE-123.456.789 MWST", "CHE123456789MWST", true)]
+    [InlineData("che-123.456.789 tva", "CHE123456789TVA", true)]
+    [InlineData("CHE123456789", "CHE123456789", true)]
+    [InlineData("CHE-123.456.78 MWST", "CHE12345678MWST", false)]
+    [InlineData("CH123456789", "CH123456789", false)]
+    public void Austrian_and_swiss_numbers_have_their_form(string input, string normalized, bool looksValid)
+    {
+        Assert.Equal(normalized, VatId.Normalize(input));
+        Assert.Equal(looksValid, VatId.LooksValid(input));
+        Assert.Equal(input.Trim()[..2].ToUpperInvariant(), VatId.Country(input));
+    }
+
     [Fact]
     public void Greece_is_in_the_eu_with_both_codes()
     {

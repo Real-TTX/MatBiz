@@ -386,7 +386,12 @@ internal sealed partial class DocumentService
                 [.. taxLines.Select(t => new DocumentTaxLineDto(t.CaseKey, t.Percent, t.Category, t.Net, t.Tax, t.Gross, t.SelfAssessedTax, TaxTexts.Get(TaxTexts.CaseName(t.CaseKey), language)))],
                 document.CashDiscountPercent > 0m
                     ? CashDto(document)
-                    : null),
+                    : null)
+            {
+                // the amount to pay follows the currency of the document (CHF to 0.05, X-04), so it never changes after the issue
+                Rounding = DocumentMath.PayableRounding(document.GrossTotal, TaxProfiles.CashRoundingOf(document.Currency)),
+                Payable = document.GrossTotal + DocumentMath.PayableRounding(document.GrossTotal, TaxProfiles.CashRoundingOf(document.Currency)),
+            },
             Notes = [.. lines.Select(l => l.Decision?.NoteKey).OfType<string>().Distinct(StringComparer.Ordinal).Select(k => new DocumentNoteDto(k, TaxTexts.Get(k, language)))],
             Problems = problems,
             Actions = [.. type.Flow.Allowed(document.State).Where(t => Actor.Has(type.PermissionOf(t))).Select(t => new DocumentActionDto(t.Action, t.LabelKey is null ? t.Action : T(t.LabelKey), t.Effect, t.RequiresReason))],

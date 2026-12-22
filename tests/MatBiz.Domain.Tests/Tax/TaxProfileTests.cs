@@ -92,8 +92,9 @@ public sealed class TaxProfileTests
     {
         Assert.Same(De, TaxProfiles.Find("DE"));
         Assert.Same(De, TaxProfiles.Find(" de "));
-        Assert.Null(TaxProfiles.Find("AT"));
-        Assert.Null(TaxProfiles.Find("CH"));
+        Assert.Same(TaxProfiles.Austria, TaxProfiles.Find("AT"));
+        Assert.Same(TaxProfiles.Switzerland, TaxProfiles.Find("CH"));
+        Assert.Null(TaxProfiles.Find("FR"));
         Assert.Null(TaxProfiles.Find(null));
     }
 

@@ -78,6 +78,35 @@ public sealed record PrintLabels
 
     public string FooterTax { get; init; } = string.Empty;
 
+    /// <summary>The line of the rounding of the amount to pay (CHF to 0.05, X-04).</summary>
+    public string Rounding { get; init; } = string.Empty;
+
+    /// <summary>The amount to pay after the rounding.</summary>
+    public string Payable { get; init; } = string.Empty;
+
+    // The Swiss QR-bill (X-04): the headings of the Swiss Implementation Guidelines QR-bill.
+    public string QrSeparate { get; init; } = string.Empty;
+
+    public string QrReceipt { get; init; } = string.Empty;
+
+    public string QrPaymentPart { get; init; } = string.Empty;
+
+    public string QrAccount { get; init; } = string.Empty;
+
+    public string QrReference { get; init; } = string.Empty;
+
+    public string QrInformation { get; init; } = string.Empty;
+
+    public string QrPayableBy { get; init; } = string.Empty;
+
+    public string QrPayableByBlank { get; init; } = string.Empty;
+
+    public string QrCurrency { get; init; } = string.Empty;
+
+    public string QrAmount { get; init; } = string.Empty;
+
+    public string QrAcceptance { get; init; } = string.Empty;
+
     /// <summary>The languages there are labels for.</summary>
     public static IReadOnlyList<string> Languages { get; } = ["de", "en"];
 

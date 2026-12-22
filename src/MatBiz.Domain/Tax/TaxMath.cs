@@ -9,6 +9,13 @@ public static class TaxMath
     /// <summary><paramref name="value"/> to two places, a half away from zero.</summary>
     public static decimal Round(decimal value) => Rounding.Commercial(value, 2);
 
+    /// <summary>
+    /// <paramref name="amount"/> rounded to a multiple of <paramref name="step"/> (the smallest cash amount of a currency, 0.05 for CHF), a
+    /// half away from zero; a step of 0.01 or less is <see cref="Round"/>. 12.32 → 12.30, 12.33 → 12.35, 12.375 → 12.40, −12.33 → −12.35.
+    /// </summary>
+    public static decimal CashRound(decimal amount, decimal step)
+        => step <= 0.01m ? Round(amount) : Round(Math.Round(amount / step, MidpointRounding.AwayFromZero) * step);
+
     /// <summary>The tax on a net amount: <c>Round(net × percent / 100)</c>.</summary>
     public static decimal Tax(decimal net, decimal percent) => Round(net * percent / 100m);
 

@@ -1,22 +1,38 @@
 namespace MatBiz.Domain.Tax;
 
 /// <summary>
-/// The country profiles MatBiz ships. Only Germany so far (Austria and Switzerland: package X-04). Companies lay their own data over a
-/// profile with <see cref="TaxProfile.With"/> (S-01).
+/// The country profiles MatBiz ships: Germany (V-03), Austria and Switzerland (X-04, <c>TaxProfiles.Countries.cs</c>). Companies lay their
+/// own data over a profile with <see cref="TaxProfile.With"/> (S-01).
 /// </summary>
 /// <remarks>
 /// Sources (docs/rebuild/research/09-erp-markt-und-recht.md, section 2): [V] means verified there, [K] unverified knowledge. Every value the
 /// work package V-03 marks "prüfen" carries its field name in <c>ToCheck</c>; a tax adviser confirms or corrects them in package S-04
 /// before milestone M3. Until then none of these values is legal advice.
 /// </remarks>
-public static class TaxProfiles
+public static partial class TaxProfiles
 {
     /// <summary>The profile of Germany.</summary>
     public static TaxProfile Germany { get; } = BuildGermany();
 
-    /// <summary>The profile of <paramref name="country"/> (ISO code), or null when MatBiz has none (everything but <c>DE</c> for now).</summary>
+    /// <summary>The profile of Austria (X-04).</summary>
+    public static TaxProfile Austria { get; } = BuildAustria();
+
+    /// <summary>The profile of Switzerland (X-04).</summary>
+    public static TaxProfile Switzerland { get; } = BuildSwitzerland();
+
+    /// <summary>Every profile MatBiz ships, Germany first.</summary>
+    public static IReadOnlyList<TaxProfile> All { get; } = [Germany, Austria, Switzerland];
+
+    /// <summary>The profile of <paramref name="country"/> (ISO code), or null when MatBiz has none (everything but <c>DE</c>, <c>AT</c>, <c>CH</c>).</summary>
     public static TaxProfile? Find(string? country)
-        => string.Equals(country?.Trim(), "DE", StringComparison.OrdinalIgnoreCase) ? Germany : null;
+        => All.FirstOrDefault(p => string.Equals(p.Country, country?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The smallest cash amount of <paramref name="currency"/> (ISO 4217) as the profiles know it: 0.05 for CHF, 0.01 for EUR and every
+    /// currency no profile ships. A document keeps its currency, so this gives its amount to pay for good (X-04).
+    /// </summary>
+    public static decimal CashRoundingOf(string? currency)
+        => All.FirstOrDefault(p => string.Equals(p.Currency, currency?.Trim(), StringComparison.OrdinalIgnoreCase))?.CashRounding ?? 0.01m;
 
     private static TaxProfile BuildGermany()
     {

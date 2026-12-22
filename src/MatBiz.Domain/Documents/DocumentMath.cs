@@ -43,6 +43,15 @@ public sealed record DocumentTotals(decimal LinesTotal, decimal Discount, decima
 {
     /// <summary>The totals of a document without lines.</summary>
     public static DocumentTotals Empty { get; } = new(0m, 0m, 0m, 0m, 0m, []);
+
+    /// <summary>
+    /// What the rounding of the amount to pay adds to <see cref="Gross"/> (X-04: CHF to 0.05, <see cref="TaxProfile.CashRounding"/>); 0 where
+    /// the smallest amount is 0.01. EN 16931 calls it the rounding amount (BT-114).
+    /// </summary>
+    public decimal Rounding { get; init; }
+
+    /// <summary>The amount to pay: <see cref="Gross"/> plus <see cref="Rounding"/> (BT-115 before prepaid amounts).</summary>
+    public decimal Payable => Gross + Rounding;
 }
 
 /// <summary>
@@ -98,14 +107,24 @@ public static class DocumentMath
         var parts = DiscountParts(groups, discount);
         var reduced = groups.Select((g, i) => (g.Decision, g.Sum - parts[i])).ToList();
         var taxLines = TaxMath.Breakdown(reduced, priceMode, profile);
+        var gross = taxLines.Sum(t => t.Gross);
         return new DocumentTotals(
             linesTotal,
             parts.Sum(),
             taxLines.Sum(t => t.Net),
             taxLines.Sum(t => t.Tax),
-            taxLines.Sum(t => t.Gross),
-            taxLines);
+            gross,
+            taxLines)
+        {
+            Rounding = PayableRounding(gross, profile?.CashRounding ?? 0.01m),
+        };
     }
+
+    /// <summary>
+    /// What rounding <paramref name="gross"/> to the smallest cash amount <paramref name="cashRounding"/> adds (X-04): the tax stays as it is,
+    /// only the amount to pay is rounded (CHF: 1'234.32 → 1'234.30, rounding −0.02).
+    /// </summary>
+    public static decimal PayableRounding(decimal gross, decimal cashRounding) => TaxMath.CashRound(gross, cashRounding) - gross;
 
     /// <summary>What the discount takes off each group, in the order of <paramref name="groups"/>.</summary>
     private static decimal[] DiscountParts(List<Group> groups, DocumentDiscount discount)

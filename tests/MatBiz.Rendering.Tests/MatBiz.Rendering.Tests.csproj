@@ -12,6 +12,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
     <PackageReference Include="GitHubActionsTestLogger" Version="2.4.1" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
+    <!-- X-04: read the QR code of the printed Swiss payment part back from the page image (PNG decoder, QR reader) -->
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 
   <ItemGroup>

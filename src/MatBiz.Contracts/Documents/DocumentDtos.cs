@@ -362,7 +362,14 @@ public sealed record DocumentTotalsDto(
     decimal Tax,
     decimal Gross,
     IReadOnlyList<DocumentTaxLineDto> TaxLines,
-    DocumentCashDiscountDto? CashDiscount);
+    DocumentCashDiscountDto? CashDiscount)
+{
+    /// <summary>What rounding the amount to pay to the smallest cash amount of the currency adds to <see cref="Gross"/> (CHF: 0.05; X-04); 0 for EUR.</summary>
+    public decimal Rounding { get; init; }
+
+    /// <summary>The amount to pay: <see cref="Gross"/> plus <see cref="Rounding"/>.</summary>
+    public decimal Payable { get; init; }
+}
 
 /// <summary>A mandatory note on the document (from the tax cases of its lines).</summary>
 /// <param name="Key">The key of the note (<c>tax.note.reverse-charge</c>).</param>

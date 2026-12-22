@@ -76,6 +76,44 @@ public sealed class TaxProfile
     /// <summary>The limits of the small business scheme, oldest first.</summary>
     public IReadOnlyList<SmallBusinessLimit> SmallBusinessLimits { get; }
 
+    /// <summary>Whether the country of the profile is a member state of the EU (the EU cases and their suggestions apply only then).</summary>
+    public bool InEu => EuCountries.Contains(Country);
+
+    /// <summary>
+    /// The key in <see cref="TaxTexts"/> of the word for the tax on documents ("MWST" in Switzerland); null takes the word of the paper
+    /// ("Umsatzsteuer", "VAT").
+    /// </summary>
+    public string? TaxNameKey { get; init; }
+
+    /// <summary>The payment part printed with an invoice that falls due (<see cref="Tax.PaymentSlip.SwissQrBill"/> in Switzerland).</summary>
+    public PaymentSlip PaymentSlip { get; init; }
+
+    /// <summary>
+    /// The case <see cref="TaxEngine.Suggest"/> proposes for a service to a consumer abroad outside the EU (DE and AT: <c>taxable</c>; CH:
+    /// <c>outside-scope</c>, as the place of a service is where its recipient lives, Art. 8 Abs. 1 MWSTG).
+    /// </summary>
+    public string ServiceToConsumerAbroad { get; init; } = TaxCaseKeys.Taxable;
+
+    /// <summary>The official sources of the profile and when they were read; empty for the German profile, whose sources are report 09 (V-03).</summary>
+    public IReadOnlyList<string> Sources { get; init; } = [];
+
+    /// <summary>
+    /// The variant of the texts of the country (<c>at</c>, <c>ch</c>; null for Germany): a name of a case or class with the key
+    /// <c>tax.case.&lt;variant&gt;.&lt;key&gt;</c> (<c>tax.class.&lt;variant&gt;.&lt;class&gt;</c>) replaces the German one (<see cref="CaseNameKey"/>).
+    /// </summary>
+    public string? TextVariant { get; init; }
+
+    /// <summary>The key in <see cref="TaxTexts"/> of the name of the case <paramref name="caseKey"/> in this country.</summary>
+    public string CaseNameKey(string caseKey) => Variant(TaxTexts.CaseName(caseKey), "tax.case.");
+
+    /// <summary>The key in <see cref="TaxTexts"/> of the name of the rate class <paramref name="rateClass"/> in this country.</summary>
+    public string ClassNameKey(string rateClass) => Variant(TaxTexts.ClassName(rateClass), "tax.class.");
+
+    private string Variant(string key, string prefix)
+        => TextVariant is { Length: > 0 } variant && TaxTexts.Has(prefix + variant + "." + key[prefix.Length..])
+            ? prefix + variant + "." + key[prefix.Length..]
+            : key;
+
     /// <summary>The tax case with <paramref name="key"/>, or null.</summary>
     public TaxCase? Case(string? key) => key is null ? null : Cases.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.Ordinal));
 
@@ -108,6 +146,16 @@ public sealed class TaxProfile
             && string.Equals(n.RateClass, r.RateClass, StringComparison.Ordinal) && n.ValidFrom == r.ValidFrom));
         var keptCases = Cases.Where(c => !newCases.Any(n => string.Equals(n.Key, c.Key, StringComparison.Ordinal)));
         return new TaxProfile(Country, Currency, CashRounding, [.. keptRates, .. newRates], [.. keptCases, .. newCases],
-            SmallBusinessLimits);
+            SmallBusinessLimits)
+        {
+            TaxNameKey = TaxNameKey,
+            PaymentSlip = PaymentSlip,
+            ServiceToConsumerAbroad = ServiceToConsumerAbroad,
+            Sources = Sources,
+            TextVariant = TextVariant,
+        };
     }
+
+    /// <summary><paramref name="amount"/> rounded to the <see cref="CashRounding"/> of the profile (<see cref="TaxMath.CashRound"/>).</summary>
+    public decimal Payable(decimal amount) => TaxMath.CashRound(amount, CashRounding);
 }

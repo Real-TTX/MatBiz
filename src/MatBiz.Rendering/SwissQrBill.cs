@@ -1,0 +1,224 @@
+using Codecrete.SwissQRBill.Generator;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace MatBiz.Rendering;
+
+/// <summary>
+/// An address of the Swiss QR-bill: always structured (address type S, the only one allowed since 2025-11-21): name, street (with or
+/// without the house number), postal code, town, country.
+/// </summary>
+/// <param name="Name">The name (at most 70 characters).</param>
+/// <param name="Street">The street, may hold the house number (at most 70).</param>
+/// <param name="HouseNumber">The house number when it is kept apart (at most 16); null otherwise.</param>
+/// <param name="PostalCode">The postal code without the country prefix (at most 16).</param>
+/// <param name="Town">The town (at most 35).</param>
+/// <param name="Country">The ISO code of the country.</param>
+public sealed record QrBillAddress(string Name, string? Street, string? HouseNumber, string PostalCode, string Town, string Country);
+
+/// <summary>
+/// The payment part of a Swiss invoice (X-04): the values of the Swiss QR code and of the receipt, all ready. <see cref="DocumentPdf"/> prints it
+/// on a page of its own after the document, the payment part at the bottom (A6 landscape, 210 × 105 mm).
+/// </summary>
+public sealed record PrintSwissQrBill
+{
+    /// <summary>The IBAN or QR-IBAN of the creditor (CH or LI).</summary>
+    public required string Account { get; init; }
+
+    public required QrBillAddress Creditor { get; init; }
+
+    /// <summary>The amount to pay (already rounded to 0.05 for CHF); null leaves the box to fill in by hand.</summary>
+    public decimal? Amount { get; init; }
+
+    /// <summary>CHF or EUR.</summary>
+    public string Currency { get; init; } = "CHF";
+
+    /// <summary>Who pays; null leaves the box to fill in by hand.</summary>
+    public QrBillAddress? Debtor { get; init; }
+
+    /// <summary>The reference: a QR reference (27 digits) with a QR-IBAN, a creditor reference (RF…) or none with an IBAN.</summary>
+    public string? Reference { get; init; }
+
+    /// <summary>A message to the creditor (the number of the invoice).</summary>
+    public string? Message { get; init; }
+
+    /// <summary>The bill as the generator takes it; validated by <see cref="SwissQrBills.Check"/>.</summary>
+    internal Bill ToBill(string language) => new()
+    {
+        Account = Account,
+        Creditor = Address(Creditor),
+        Amount = Amount,
+        Currency = Currency,
+        Debtor = Debtor is null ? null : Address(Debtor),
+        Reference = Reference,
+        UnstructuredMessage = Message,
+        Format = new BillFormat
+        {
+            Language = PrintLabels.LanguageOf(language) == "en" ? Language.EN : Language.DE,
+            OutputSize = OutputSize.QrCodeOnly,
+            GraphicsFormat = GraphicsFormat.SVG,
+        },
+    };
+
+    private static Address Address(QrBillAddress a) => new()
+    {
+        Name = a.Name,
+        Street = a.Street,
+        HouseNo = a.HouseNumber,
+        PostalCode = a.PostalCode,
+        Town = a.Town,
+        CountryCode = a.Country,
+    };
+}
+
+/// <summary>
+/// The Swiss QR-bill (X-04) after the Swiss Implementation Guidelines QR-bill: the text of the QR code, the references and the check come from
+/// the library SwissQRBill (Codecrete, MIT), the payment part with the receipt is drawn here with QuestPDF in the measures of the guidelines.
+/// </summary>
+public static class SwissQrBills
+{
+    /// <summary>A QR reference (27 digits with the check digit) of <paramref name="digits"/> (up to 26 digits, other characters are left out).</summary>
+    public static string QrReference(string digits)
+    {
+        var only = new string((digits ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+        return Payments.CreateQRReference(only.Length == 0 ? "0" : only[^Math.Min(26, only.Length)..]);
+    }
+
+    /// <summary>A creditor reference after ISO 11649 (RF and two check digits) of <paramref name="text"/> (letters and digits, up to 21).</summary>
+    public static string CreditorReference(string text)
+    {
+        var only = new string((text ?? string.Empty).Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        return Payments.CreateISO11649Reference(only.Length == 0 ? "0" : only[^Math.Min(21, only.Length)..]);
+    }
+
+    /// <summary>Whether <paramref name="iban"/> is a QR-IBAN (its institution identification between 30000 and 31999): it takes a QR reference only.</summary>
+    public static bool IsQrIban(string? iban) => !string.IsNullOrWhiteSpace(iban) && Payments.IsQRIBAN(iban.Replace(" ", string.Empty, StringComparison.Ordinal));
+
+    /// <summary>The messages of the check of the guidelines (field and message key of the generator); empty when the bill is valid.</summary>
+    public static IReadOnlyList<string> Check(PrintSwissQrBill bill, string language = "de")
+    {
+        ArgumentNullException.ThrowIfNull(bill);
+        var result = QRBill.Validate(bill.ToBill(language));
+        return result.IsValid ? [] : [.. result.ValidationMessages.Where(m => m.Type == MessageType.Error).Select(m => $"{m.Field}: {m.MessageKey}")];
+    }
+
+    /// <summary>The text of the Swiss QR code (SPC, version 0200, coding 1).</summary>
+    public static string QrText(PrintSwissQrBill bill) => QRBill.EncodeQrCodeText(bill.ToBill("de"));
+
+    private const float Mm = 2.8346457f;
+
+    /// <summary>The bottom of a page: the receipt (62 mm) and the payment part (148 mm), 105 mm high, under a line to cut along.</summary>
+    /// <exception cref="InvalidOperationException">The bill does not pass the check of the guidelines.</exception>
+    internal static void Draw(IContainer container, PrintSwissQrBill bill, PrintLabels labels, DocFmt fmt)
+    {
+        var data = bill.ToBill(fmt.Culture.Name);
+        var validation = QRBill.Validate(data);
+        if (!validation.IsValid)
+        {
+            throw new InvalidOperationException("The QR-bill is not valid: " + string.Join(", ", Check(bill)));
+        }
+
+        var clean = validation.CleanedBill;
+        var svg = System.Text.Encoding.UTF8.GetString(QRBill.Generate(clean));
+        var amount = clean.Amount is { } a ? a.ToString("#,##0.00", fmt.Culture).Replace(fmt.Culture.NumberFormat.NumberGroupSeparator, " ", StringComparison.Ordinal) : null;
+        var reference = string.IsNullOrEmpty(clean.Reference) ? null : Payments.FormatReference(clean.Reference);
+        var account = Payments.FormatIBAN(clean.Account);
+
+        container.DefaultTextStyle(x => x.FontColor(Colors.Black).LineHeight(1.1f)).Column(col =>
+        {
+            col.Item().AlignCenter().Text(labels.QrSeparate).FontSize(6.5f);
+            col.Item().Height(105 * Mm).BorderTop(0.6f).BorderColor(Colors.Black).Row(row =>
+            {
+                // the receipt
+                row.ConstantItem(62 * Mm).BorderRight(0.6f).BorderColor(Colors.Black).Padding(5 * Mm).Column(r =>
+                {
+                    r.Item().Text(labels.QrReceipt).Bold().FontSize(11);
+                    r.Item().PaddingTop(3 * Mm).Height(56 * Mm - 11 - 3 * Mm).Column(info =>
+                    {
+                        Block(info, labels.QrAccount, [account, .. Lines(clean.Creditor)], 6, 8);
+                        if (reference is not null)
+                        {
+                            Block(info, labels.QrReference, [reference], 6, 8);
+                        }
+
+                        Block(info, clean.Debtor is null ? labels.QrPayableByBlank : labels.QrPayableBy, Lines(clean.Debtor), 6, 8);
+                    });
+                    r.Item().Height(14 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 6, 8));
+                    r.Item().AlignRight().Text(labels.QrAcceptance).Bold().FontSize(6);
+                });
+
+                // the payment part
+                row.ConstantItem(148 * Mm).Padding(5 * Mm).Row(p =>
+                {
+                    p.ConstantItem(51 * Mm).Column(left =>
+                    {
+                        left.Item().Text(labels.QrPaymentPart).Bold().FontSize(11);
+                        left.Item().PaddingTop(5 * Mm).Width(46 * Mm).Height(46 * Mm).Svg(svg);
+                        left.Item().PaddingTop(3 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 8, 10));
+                    });
+                    p.RelativeItem().Column(right =>
+                    {
+                        Block(right, labels.QrAccount, [account, .. Lines(clean.Creditor)], 8, 10);
+                        if (reference is not null)
+                        {
+                            Block(right, labels.QrReference, [reference], 8, 10);
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(clean.UnstructuredMessage))
+                        {
+                            Block(right, labels.QrInformation, [clean.UnstructuredMessage], 8, 10);
+                        }
+
+                        Block(right, clean.Debtor is null ? labels.QrPayableByBlank : labels.QrPayableBy, Lines(clean.Debtor), 8, 10);
+                    });
+                });
+            });
+        });
+    }
+
+    private static string[] Lines(Address? address)
+    {
+        if (address is null)
+        {
+            return [];
+        }
+
+        var street = string.Join(' ', new[] { address.Street, address.HouseNo }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var town = $"{(address.CountryCode is "CH" or "LI" ? string.Empty : address.CountryCode + "-")}{address.PostalCode} {address.Town}".Trim();
+        return [.. new[] { address.Name, street, town }.Where(s => !string.IsNullOrWhiteSpace(s))];
+    }
+
+    private static void Block(ColumnDescriptor col, string heading, IReadOnlyList<string> lines, float headingSize, float valueSize)
+    {
+        col.Item().Text(heading).Bold().FontSize(headingSize);
+        foreach (var line in lines)
+        {
+            col.Item().Text(line).FontSize(valueSize);
+        }
+
+        col.Item().Height(valueSize * 0.9f);
+    }
+
+    private static void Amount(IContainer container, PrintLabels labels, string currency, string? amount, float headingSize, float valueSize)
+        => container.Row(row =>
+        {
+            row.ConstantItem(15 * Mm).Column(c =>
+            {
+                c.Item().Text(labels.QrCurrency).Bold().FontSize(headingSize);
+                c.Item().Text(currency).FontSize(valueSize);
+            });
+            row.RelativeItem().Column(c =>
+            {
+                c.Item().Text(labels.QrAmount).Bold().FontSize(headingSize);
+                if (amount is not null)
+                {
+                    c.Item().Text(amount).FontSize(valueSize);
+                }
+                else
+                {
+                    c.Item().Width(30 * Mm).Height(10 * Mm).Border(0.6f).BorderColor(Colors.Black);
+                }
+            });
+        });
+}
