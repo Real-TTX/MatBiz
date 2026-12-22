@@ -38,12 +38,16 @@ internal static class NotificationKit
     public static Task<SampleNoteDto> SaveNoteAsync(this BizFactory app, BizActor actor, string title, string body = "Text") =>
         app.AsAsync(actor, sp => sp.GetRequiredService<SampleService>().SaveAsync(new SampleNoteInput(null, title, body), revision: null));
 
-    /// <summary>Delivers every event that is due (twice, so that events of handlers go out too).</summary>
+    /// <summary>
+    /// Delivers every event that is due, pass after pass until none is left (events of handlers go out too; a pass takes 50 per outbox, and the
+    /// shared database of the fixture holds the events of every company the other tests made, one per module that was switched on).
+    /// </summary>
     public static async Task DispatchAsync(this BizFactory app)
     {
         var dispatcher = app.Services.GetRequiredService<EventDispatcher>();
-        await dispatcher.DispatchOnceAsync();
-        await dispatcher.DispatchOnceAsync();
+        for (var pass = 0; pass < 100 && await dispatcher.DispatchOnceAsync() > 0; pass++)
+        {
+        }
     }
 
     /// <summary>The notifications service as <paramref name="actor"/>.</summary>

@@ -172,6 +172,165 @@
     ]
   },
   {
+    "type": "items.item.created",
+    "version": 1,
+    "moduleId": "items",
+    "descriptionKey": "items.Event.Created",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rateClass",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "tracksStock",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "parentAppId",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "items.item.deleted",
+    "version": 1,
+    "moduleId": "items",
+    "descriptionKey": "items.Event.Deleted",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rateClass",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "tracksStock",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "parentAppId",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "items.item.updated",
+    "version": 1,
+    "moduleId": "items",
+    "descriptionKey": "items.Event.Updated",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rateClass",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "tracksStock",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "parentAppId",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "kernel.apikey.created",
     "version": 1,
     "moduleId": "kernel",

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "MatBiz API",
-    "description": "Client-API von MatBiz (docs/API.md). Anmeldung: Authorization: Bearer mbz_\u2026 (Ger\u00E4t) oder mbk_\u2026 (API-Schl\u00FCssel); Firma: X-MatBiz-Company.",
+    "description": "Client-API von MatBiz (docs/API.md). Anmeldung: Authorization: Bearer mbz_… (Gerät) oder mbk_… (API-Schlüssel); Firma: X-MatBiz-Company.",
     "version": "v1"
   },
   "servers": [
@@ -2824,6 +2824,597 @@
         }
       }
     },
+    "/api/apps/v1/items/categories": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsCategories",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.postItemsCategories",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/categories/{id}": {
+      "put": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.putItemsCategoriesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.deleteItemsCategoriesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItems",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.postItems",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.putItemsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.deleteItemsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ItemRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/prices": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsByIdPrices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.postItemsByIdPrices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemPriceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/prices/{priceId}": {
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.deleteItemsByIdPricesByPriceId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "priceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/images": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsByIdImages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.postItemsByIdImages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/images/order": {
+      "put": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.putItemsByIdImagesOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemImageOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/images/{imageId}/content": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsByIdImagesByImageIdContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/images/{imageId}": {
+      "delete": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.deleteItemsByIdImagesByImageId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/variants": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsByIdVariants",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.postItemsByIdVariants",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/variant-options": {
+      "put": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.putItemsByIdVariantOptions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantOptionsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/items/{id}/line": {
+      "get": {
+        "tags": [
+          "items"
+        ],
+        "operationId": "items.getItemsByIdLine",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "priceGroup",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "priceMode",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PriceMode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/documents": {
       "get": {
         "tags": [
@@ -3085,18 +3676,18 @@
               "null",
               "string"
             ],
-            "description": "The language; null keeps the one it has (\u0060de\u0060 for a new one)."
+            "description": "The language; null keeps the one it has (`de` for a new one)."
           },
           "timeZone": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The time zone; null keeps the one it has (\u0060Europe/Berlin\u0060 for a new one)."
+            "description": "The time zone; null keeps the one it has (`Europe/Berlin` for a new one)."
           },
           "invite": {
             "type": "boolean",
-            "description": "A new account for an invitation (K-24): it is made only when invitations can go out (mail and the public address), else\r\n\u0060invite_unavailable\u0060 at \u0060Invite\u0060. The invitation itself goes out with \u0060IAccountInvitations.InviteAsync\u0060 once the companies\r\nare set (\u0060POST accounts\u0060 of the API does both)."
+            "description": "A new account for an invitation (K-24): it is made only when invitations can go out (mail and the public address), else\r\n`invite_unavailable` at `Invite`. The invitation itself goes out with `IAccountInvitations.InviteAsync` once the companies\r\nare set (`POST accounts` of the API does both)."
           }
         },
         "description": "What an administrator sets of an account. A password never comes this way (the API never takes one)."
@@ -3180,6 +3771,66 @@
         },
         "description": "What a page or a client sends to save a bank account."
       },
+      "CategoryInput": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The category to change; null for a new one.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name (required, at most 100 characters, unique among its siblings)."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A description."
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The category above; null for a root. Never the category itself or one below it.",
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place among its siblings.",
+            "format": "int32",
+            "default": 0
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (`PUT`); null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "What a page or a client sends to save a category."
+      },
       "ChangeEntryDto": {
         "required": [
           "module",
@@ -3194,15 +3845,15 @@
         "properties": {
           "module": {
             "type": "string",
-            "description": "The module of the record (\u0060kernel\u0060 for the kernel\u0027s)."
+            "description": "The module of the record (`kernel` for the kernel's)."
           },
           "type": {
             "type": "string",
-            "description": "The kind of record (\u0060contacts.contact\u0060)."
+            "description": "The kind of record (`contacts.contact`)."
           },
           "id": {
             "type": "string",
-            "description": "The record\u0027s id.",
+            "description": "The record's id.",
             "format": "uuid"
           },
           "revision": {
@@ -3229,7 +3880,7 @@
                 "type": "null"
               },
               {
-                "description": "The record as its module\u0027s \u0060GET\u0060 answers it; missing when it is deleted, and when the kind has no reader (the client then asks the module).",
+                "description": "The record as its module's `GET` answers it; missing when it is deleted, and when the kind has no reader (the client then asks the module).",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -3266,7 +3917,7 @@
             "description": "The changes, oldest first."
           }
         },
-        "description": "The answer of \u0060GET changes\u0060: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
+        "description": "The answer of `GET changes`: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
       },
       "CompanyInput": {
         "type": "object",
@@ -3369,7 +4020,7 @@
               "null",
               "string"
             ],
-            "description": "The VAT id in any form (\u0060de 318 204 667\u0060); stored normalized."
+            "description": "The VAT id in any form (`de 318 204 667`); stored normalized."
           },
           "register": {
             "type": [
@@ -3392,7 +4043,7 @@
               "null",
               "string"
             ],
-            "description": "\u0060de\u0060 or \u0060en\u0060."
+            "description": "`de` or `en`."
           },
           "timeZone": {
             "type": [
@@ -3402,7 +4053,7 @@
             "description": "An IANA time zone."
           }
         },
-        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \u0022from the\r\nname\u0022 for a new company and \u0022as it is\u0022 for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (\u0060DE\u0060, \u0060EUR\u0060, \u0060de\u0060, \u0060Europe/Berlin\u0060)."
+        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \"from the\r\nname\" for a new company and \"as it is\" for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (`DE`, `EUR`, `de`, `Europe/Berlin`)."
       },
       "CustomFieldInput": {
         "type": "object",
@@ -3431,7 +4082,7 @@
             "description": "The label."
           },
           "type": {
-            "description": "The kind; a change to another kind is refused (\u0060type_fixed\u0060).",
+            "description": "The kind; a change to another kind is refused (`type_fixed`).",
             "$ref": "#/components/schemas/CustomFieldType"
           },
           "section": {
@@ -3488,7 +4139,7 @@
           "MultiSelect",
           "Reference"
         ],
-        "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (\u0060Select\u0060)."
+        "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (`Select`)."
       },
       "DevicePollInput": {
         "required": [
@@ -3504,7 +4155,7 @@
             "description": "The secret of string DeviceStartDto.DeviceCode."
           }
         },
-        "description": "The body of \u0060POST device/poll\u0060."
+        "description": "The body of `POST device/poll`."
       },
       "DeviceStartDto": {
         "required": [
@@ -3522,7 +4173,7 @@
           },
           "userCode": {
             "type": "string",
-            "description": "The code the person compares in the browser (\u0060WXYZ-1234\u0060)."
+            "description": "The code the person compares in the browser (`WXYZ-1234`)."
           },
           "verificationUrl": {
             "type": "string",
@@ -3568,17 +4219,17 @@
               "null",
               "string"
             ],
-            "description": "The name of the computer or phone (\u0060ANNA-PC\u0060), at most 120 characters."
+            "description": "The name of the computer or phone (`ANNA-PC`), at most 120 characters."
           },
           "platform": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The system (\u0060windows\u0060, \u0060macos\u0060, \u0060ios\u0060), at most 20 characters; optional."
+            "description": "The system (`windows`, `macos`, `ios`), at most 20 characters; optional."
           }
         },
-        "description": "The body of \u0060POST device/start\u0060."
+        "description": "The body of `POST device/start`."
       },
       "DeviceTokenDto": {
         "required": [
@@ -3589,14 +4240,14 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "The key of the device (\u0060mbz_\u2026\u0060) for \u0060Authorization: Bearer\u0060."
+            "description": "The key of the device (`mbz_…`) for `Authorization: Bearer`."
           },
           "accountName": {
             "type": "string",
             "description": "The name of the person the device works for."
           }
         },
-        "description": "The answer of \u0060POST device/poll\u0060 once the person allowed the device: the key, given out exactly once."
+        "description": "The answer of `POST device/poll` once the person allowed the device: the key, given out exactly once."
       },
       "FiledDocumentDto": {
         "required": [
@@ -3616,7 +4267,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The id of the document (its \u0060AppId\u0060).",
+            "description": "The id of the document (its `AppId`).",
             "format": "uuid"
           },
           "title": {
@@ -3625,11 +4276,11 @@
           },
           "kind": {
             "type": "string",
-            "description": "The key of its kind in the value list \u0060documents.kind\u0060 (\u0060contract\u0060, \u0060certificate\u0060 \u2026)."
+            "description": "The key of its kind in the value list `documents.kind` (`contract`, `certificate` …)."
           },
           "kindLabel": {
             "type": "string",
-            "description": "The name of the kind in the company\u0027s list."
+            "description": "The name of the kind in the company's list."
           },
           "description": {
             "type": [
@@ -3651,7 +4302,7 @@
               "integer",
               "string"
             ],
-            "description": "The number of the current version (1, 2, \u2026).",
+            "description": "The number of the current version (1, 2, …).",
             "format": "int32"
           },
           "fileName": {
@@ -3696,7 +4347,7 @@
                 "type": "null"
               },
               {
-                "description": "The custom fields of the kind \u0060documents.document\u0060 (\u0060{\u0022key\u0022: value}\u0060); null without values.",
+                "description": "The custom fields of the kind `documents.document` (`{\"key\": value}`); null without values.",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -3734,7 +4385,7 @@
               "null",
               "string"
             ],
-            "description": "The key of the kind (value list \u0060documents.kind\u0060); empty means \u0060other\u0060."
+            "description": "The key of the kind (value list `documents.kind`); empty means `other`."
           },
           "description": {
             "type": [
@@ -3759,7 +4410,7 @@
                 "type": "null"
               },
               {
-                "description": "The custom fields (\u0060{\u0022key\u0022: value}\u0060); a field that is left out keeps its value.",
+                "description": "The custom fields (`{\"key\": value}`); a field that is left out keeps its value.",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -3771,7 +4422,7 @@
               "integer",
               "string"
             ],
-            "description": "The revision the client saw (\u0060PUT\u0060 and \u0060DELETE\u0060).",
+            "description": "The revision the client saw (`PUT` and `DELETE`).",
             "format": "int64"
           }
         },
@@ -3796,7 +4447,7 @@
               "integer",
               "string"
             ],
-            "description": "The number of the version (1, 2, \u2026).",
+            "description": "The number of the version (1, 2, …).",
             "format": "int32"
           },
           "fileName": {
@@ -3842,6 +4493,323 @@
         },
         "description": "One version of a filed document: one uploaded file. The file itself lies in the file store of the kernel (K-15)."
       },
+      "ItemImageOrderInput": {
+        "required": [
+          "order"
+        ],
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the pictures; the first becomes the main picture."
+          }
+        },
+        "description": "The body of `PUT items/{id}/images/order`: the pictures in their new order."
+      },
+      "ItemInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new item (`POST`); ignored when changing.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A number of its own; empty: the next of the range of its kind (`items.goods`, `items.service`)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shortDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A key (or label) of the value list `items.unit`; empty: the first fitting one."
+          },
+          "salesPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "priceMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Net or gross; null: the setting `items.priceMode` (new) or as it is (change).",
+                "$ref": "#/components/schemas/PriceMode"
+              }
+            ]
+          },
+          "purchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rateClass": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The rate class; null: the setting `items.defaultRateClass` (new) or as it is (change)."
+          },
+          "tracksStock": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the stock keeps count; null: yes for goods."
+          },
+          "gtin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weightKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lengthCm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "widthCm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "heightCm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "packagingUnit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manufacturerNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customsTariff": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "countryOfOrigin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "remarks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields (`{\"material\": \"stahl\"}`); left out, they stay as they are.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (`PUT`); another one stored now is a conflict. Null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "What a page or a client sends to create or change an item. Purchase price taken only from whoever has `items.purchase_prices`; for\r\neverybody else the stored one stays. For a service, GTIN, weight, measures, customs data and bool? ItemInput.TracksStock are dropped."
+      },
+      "ItemKind": {
+        "enum": [
+          "Goods",
+          "Service"
+        ],
+        "description": "What an item is: goods (stored and shipped) or a service (work, no stock, no weight)."
+      },
+      "ItemPriceInput": {
+        "required": [
+          "minQuantity",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "minQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "From this quantity on; null for 1.",
+            "format": "double"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price per unit, in the price mode of the item.",
+            "format": "double"
+          },
+          "priceGroup": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A key of `contacts.group` (only while the module contacts is on); null for everybody."
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day.",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day (not before the first).",
+            "format": "date"
+          }
+        },
+        "description": "What a page or a client sends to add a further price."
+      },
+      "ItemRevisionInput": {
+        "required": [
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision; null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "The body of a `DELETE`: the revision the client saw."
+      },
+      "ItemStatus": {
+        "enum": [
+          "Active",
+          "Inactive",
+          "Discontinued"
+        ],
+        "description": "Whether an item is sold."
+      },
       "JsonElement": {},
       "LookupValueInput": {
         "required": [
@@ -3871,7 +4839,7 @@
               "null",
               "string"
             ],
-            "description": "A colour (\u0060#rgb\u0060 or \u0060#rrggbb\u0060); null for none."
+            "description": "A colour (`#rgb` or `#rrggbb`); null for none."
           },
           "sortOrder": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -3903,7 +4871,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The company\u0027s id (the value of \u0060X-MatBiz-Company\u0060).",
+            "description": "The company's id (the value of `X-MatBiz-Company`).",
             "format": "uuid"
           },
           "name": {
@@ -3924,7 +4892,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The company\u0027s id.",
+            "description": "The company's id.",
             "format": "uuid"
           },
           "name": {
@@ -3933,11 +4901,11 @@
           },
           "country": {
             "type": "string",
-            "description": "The country (ISO 3166, \u0060DE\u0060)."
+            "description": "The country (ISO 3166, `DE`)."
           },
           "currency": {
             "type": "string",
-            "description": "The currency (ISO 4217, \u0060EUR\u0060)."
+            "description": "The currency (ISO 4217, `EUR`)."
           }
         },
         "description": "The company of the request."
@@ -3952,7 +4920,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The device\u0027s id.",
+            "description": "The device's id.",
             "format": "uuid"
           },
           "client": {
@@ -4028,7 +4996,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The rights in that company (\u0060module.right\u0060)."
+            "description": "The rights in that company (`module.right`)."
           },
           "modules": {
             "type": "array",
@@ -4045,7 +5013,7 @@
             "description": "The features of those modules."
           }
         },
-        "description": "The answer of \u0060GET me\u0060: who the key belongs to, the company of the request and what the client may show there. IReadOnlyList\u0026lt;string\u0026gt; MeDto.Rights,\r\nIReadOnlyList\u0026lt;MeModuleDto\u0026gt; MeDto.Modules and IReadOnlyList\u0026lt;string\u0026gt; MeDto.Features hold for the company of the request; a module that is off, or one the person has no right\r\nin, is not there."
+        "description": "The answer of `GET me`: who the key belongs to, the company of the request and what the client may show there. IReadOnlyList&lt;string&gt; MeDto.Rights,\r\nIReadOnlyList&lt;MeModuleDto&gt; MeDto.Modules and IReadOnlyList&lt;string&gt; MeDto.Features hold for the company of the request; a module that is off, or one the person has no right\r\nin, is not there."
       },
       "MeModuleDto": {
         "required": [
@@ -4063,11 +5031,11 @@
           },
           "name": {
             "type": "string",
-            "description": "The name in the person\u0027s language."
+            "description": "The name in the person's language."
           },
           "area": {
             "type": "string",
-            "description": "The area of the menu (\u0060sales\u0060, \u0060goods\u0060, \u0060finance\u0060, \u0060operations\u0060)."
+            "description": "The area of the menu (`sales`, `goods`, `finance`, `operations`)."
           },
           "icon": {
             "type": "string",
@@ -4097,7 +5065,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The account\u0027s id.",
+            "description": "The account's id.",
             "format": "uuid"
           },
           "name": {
@@ -4110,7 +5078,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language of the account (\u0060de\u0060, \u0060en\u0060)."
+            "description": "The language of the account (`de`, `en`)."
           },
           "timeZone": {
             "type": "string",
@@ -4129,7 +5097,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "The product (\u0060MatBiz\u0060)."
+            "description": "The product (`MatBiz`)."
           },
           "version": {
             "type": "string",
@@ -4137,7 +5105,7 @@
           },
           "time": {
             "type": "string",
-            "description": "The server\u0027s clock (UTC).",
+            "description": "The server's clock (UTC).",
             "format": "date-time"
           }
         },
@@ -4154,7 +5122,7 @@
             "description": "Switch on what the module requires and is off, too."
           }
         },
-        "description": "The body of \u0060POST modules/{id}/enable\u0060."
+        "description": "The body of `POST modules/{id}/enable`."
       },
       "NumberRangeInput": {
         "required": [
@@ -4167,7 +5135,7 @@
               "null",
               "string"
             ],
-            "description": "The pattern (\u0060RE-{YYYY}-{NNNN}\u0060); null keeps the one the company counts with."
+            "description": "The pattern (`RE-{YYYY}-{NNNN}`); null keeps the one the company counts with."
           },
           "next": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -4180,7 +5148,7 @@
             "format": "int64"
           }
         },
-        "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
+        "description": "A change of a number range (`PUT /api/apps/v1/numbers/{key}`)."
       },
       "PaymentTermDto": {
         "required": [
@@ -4353,6 +5321,13 @@
         },
         "description": "The roles a person shall have in the company from now on."
       },
+      "PriceMode": {
+        "enum": [
+          "Net",
+          "Gross",
+          null
+        ]
+      },
       "ProfileInput": {
         "type": "object",
         "properties": {
@@ -4367,14 +5342,14 @@
               "null",
               "string"
             ],
-            "description": "\u0060de\u0060 or \u0060en\u0060."
+            "description": "`de` or `en`."
           },
           "timeZone": {
             "type": [
               "null",
               "string"
             ],
-            "description": "An IANA zone (\u0060Europe/Berlin\u0060)."
+            "description": "An IANA zone (`Europe/Berlin`)."
           },
           "theme": {
             "type": [
@@ -4384,7 +5359,7 @@
             "description": "AccountThemes; null keeps the one it has."
           }
         },
-        "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
+        "description": "What a person sets of its own account (`/Account/Profile`, `PUT account`)."
       },
       "RoleInput": {
         "type": "object",
@@ -4479,7 +5454,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The columns in their order; null or empty for the list\u0027s default columns."
+            "description": "The columns in their order; null or empty for the list's default columns."
           },
           "isDefault": {
             "type": "boolean",
@@ -4523,7 +5498,7 @@
             "format": "int64"
           }
         },
-        "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary\u0026lt;string, string?\u0026gt;? SettingsInput.Values stays as it is; an empty value means \u0022the value of the\r\ninstallation\u0022 on the level of a company and \u0022the default\u0022 on the level of the installation; an empty secret keeps what it had."
+        "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary&lt;string, string?&gt;? SettingsInput.Values stays as it is; an empty value means \"the value of the\r\ninstallation\" on the level of a company and \"the default\" on the level of the installation; an empty secret keeps what it had."
       },
       "SubscriptionsInput": {
         "required": [
@@ -4603,6 +5578,43 @@
         },
         "description": "What an own point is to be."
       },
+      "VariantOption": {
+        "required": [
+          "name",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The attribute."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its values in their order."
+          }
+        },
+        "description": "An attribute of the variants of an item (`Größe`) and its values (`S`, `M`, `L`)."
+      },
+      "VariantOptionsInput": {
+        "required": [
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantOption"
+            },
+            "description": "The attributes; an empty list removes them."
+          }
+        },
+        "description": "The attributes of a main item (at most 3, each with 1 to 20 values)."
+      },
       "WebhookInput": {
         "required": [
           "id",
@@ -4632,7 +5644,7 @@
               "null",
               "string"
             ],
-            "description": "An absolute \u0060http\u0060 or \u0060https\u0060 address."
+            "description": "An absolute `http` or `https` address."
           },
           "eventTypes": {
             "type": [
@@ -4667,6 +5679,9 @@
   "tags": [
     {
       "name": "kernel"
+    },
+    {
+      "name": "items"
     },
     {
       "name": "documents"

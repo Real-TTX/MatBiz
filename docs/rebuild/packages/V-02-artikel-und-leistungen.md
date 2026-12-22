@@ -173,7 +173,7 @@ Schema `items`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1; Preise `num
 
 - **Domain** (`MatBiz.Domain` 0.7.0): `Items/Gtin.cs`, `Items/PriceRules.cs` (`PriceTier`, `Resolve`, dazu `Choose` mit der Staffel, die den
   Preis gab, und `Problem` für die Regeln einer Staffel), `Items/ItemMath.cs` (`Margin`, `Convert` über `TaxMath`, auf den Cent).
-- **Contracts** (0.26.0): `Items/ItemDtos.cs` (DTOs, `ItemKind`, `ItemStatus`, `ItemEvent`, dazu `ItemRevisionInput` für `DELETE` und
+- **Contracts** (0.27.0): `Items/ItemDtos.cs` (DTOs, `ItemKind`, `ItemStatus`, `ItemEvent`, dazu `ItemRevisionInput` für `DELETE` und
   `ItemImageOrderInput`), `Items/IItemReader.cs` (`ItemRef`, `ItemLineRequest`, `ItemLine`; `ItemRef` und `ItemLine` tragen zusätzlich
   `UnitLabel`, `ItemRef` `ParentAppId`). `ItemInput` und `CategoryInput` tragen `Revision` für `PUT`.
 - **Abweichung Recht:** `items.purchase_prices` statt `items.purchasePrices`, weil K-05 Rechte nur klein schreibt (`RightPattern`).
