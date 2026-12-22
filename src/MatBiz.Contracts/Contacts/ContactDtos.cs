@@ -79,6 +79,7 @@ public sealed record ContactDto
     /// <summary>The key of a tax case (<c>taxable</c>, <c>reverse-charge</c> …), a default for new documents.</summary>
     public string? TaxCase { get; init; }
 
+    /// <summary>A key of the value list <c>contacts.group</c>: the prices of items for that group.</summary>
     public string? PriceGroup { get; init; }
 
     /// <summary>A key of the value list <c>contacts.industry</c>.</summary>
@@ -219,6 +220,7 @@ public sealed record ContactInput
 
     public string? TaxCase { get; init; }
 
+    /// <summary>A key of the value list <c>contacts.group</c>; any other text is refused (<c>not_in_list</c>).</summary>
     public string? PriceGroup { get; init; }
 
     public string? Industry { get; init; }

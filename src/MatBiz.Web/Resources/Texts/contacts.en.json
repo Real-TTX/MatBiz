@@ -179,7 +179,7 @@
   "contacts.Error.NumberTaken": "A contact already has this number.",
   "contacts.Error.Locked": "This contact is locked and can no longer be changed.",
   "contacts.Error.StatusLocked": "A contact is only locked when it is deleted while documents name it.",
-  "contacts.Error.KindLinked": "The kind cannot change while contact persons are linked.",
+  "contacts.Error.KindLinked": "The kind cannot change while contact persons or subsidiaries are linked.",
   "contacts.Error.CityRequired": "Please enter a city.",
   "contacts.Error.AddressKind": "This kind of address does not exist.",
   "contacts.Error.NotPerson": "Please choose a person.",

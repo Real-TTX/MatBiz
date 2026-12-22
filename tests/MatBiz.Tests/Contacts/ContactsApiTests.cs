@@ -56,6 +56,37 @@ public sealed class ContactsApiTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_missing_tag_is_left_out()
+    {
+        var company = await app.CreateCompanyAsync("Marken " + ContactKit.Tag());
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        using var created = await client.PostJsonAsync(ContactKit.Api, new { kind = "Company", name = "Null-Tag GmbH", tags = new[] { null, " vip " } });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(["vip"], (await created.Content.ReadFromJsonAsync<ContactDto>(PageKit.Json))!.Tags);
+    }
+
+    [DatabaseFact]
+    public async Task The_id_of_a_deleted_contact_is_taken()
+    {
+        var company = await app.CreateCompanyAsync("Kontakt Id " + ContactKit.Tag());
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        var id = Guid.NewGuid();
+        await client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { id, name = "Einmal" });
+        using (var deleted = await client.DeleteAsync(new Uri($"{ContactKit.Api}/{id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        // also with a number of one's own: the id is taken, not the number
+        foreach (var number in new[] { null, "X-77" })
+        {
+            using var again = await client.PostJsonAsync(ContactKit.Api, new { id, name = "Noch einmal", number });
+            var problem = await again.ProblemAsync(HttpStatusCode.Conflict, "id_taken");
+            Assert.Equal("Id", problem.GetProperty("field").GetString());
+        }
+    }
+
+    [DatabaseFact]
     public async Task Without_the_right_403_and_with_the_module_off_404_module_off()
     {
         var company = await app.CreateCompanyAsync("Rechte " + ContactKit.Tag());

@@ -58,8 +58,10 @@ public sealed class ContactLinkService
             throw new BizException("not_person", "contacts.Error.NotPerson") { Field = nameof(LinkInput.PersonId) };
         }
 
+        // one at a time per company: of two main contacts at once one stays
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var company = await _db.Contact.FirstOrDefaultAsync(c => c.AppId == input.CompanyId, ct);
-        if (company is not { Kind: ContactKind.Company })
+        if (company is not { Kind: ContactKind.Company } || !await _db.LockAsync(company, ct))
         {
             throw new BizException("not_company", "contacts.Error.NotCompany") { Field = nameof(LinkInput.CompanyId) };
         }
@@ -94,6 +96,7 @@ public sealed class ContactLinkService
 
         _db.Publish(ContactsModule.UpdatedEvent, 1, ContactService.Event(company));
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new ContactLinkDto(link.AppId, person.AppId, person.Name, company.AppId, company.Name, link.Position, link.Department, link.Email, link.Phone, link.IsPrimary, link.Revision);
     }
 

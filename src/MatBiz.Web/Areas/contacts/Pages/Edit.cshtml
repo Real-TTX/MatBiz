@@ -71,7 +71,7 @@
             <mat-field name="Bic" label="@L["contacts.Field.Bic"]" value="@Model.Bic" maxlength="14" mono />
             <mat-field name="PaymentTermDays" kind="number" label="@L["contacts.Field.PaymentTermDays"]" value="@Model.PaymentTermDays" min="0" max="365" />
             <mat-field name="TaxCase" kind="select" label="@L["contacts.Field.TaxCase"]" hint="@L["contacts.Field.TaxCase.Hint"]" value="@Model.TaxCase" options="Model.TaxCases" />
-            <mat-field name="PriceGroup" label="@L["contacts.Field.PriceGroup"]" value="@Model.PriceGroup" maxlength="60" />
+            <mat-field name="PriceGroup" kind="select" label="@L["contacts.Field.PriceGroup"]" value="@Model.PriceGroup" options="Model.PriceGroups" />
             <mat-field name="Group" kind="select" label="@L["contacts.Field.Group"]" value="@Model.Group" options="Model.Groups" />
             <mat-field name="Industry" kind="select" label="@L["contacts.Field.Industry"]" value="@Model.Industry" options="Model.Industries" />
             <mat-field name="Source" kind="select" label="@L["contacts.Field.Source"]" value="@Model.Source" options="Model.Sources" />

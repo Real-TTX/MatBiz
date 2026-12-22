@@ -151,6 +151,9 @@ public sealed class EditModel(ContactService contacts, ILookups lookups, ICustom
 
     public IReadOnlyList<Choice> Groups { get; private set; } = [];
 
+    /// <summary>The same list as <see cref="Groups"/>: the prices of items name its keys.</summary>
+    public IReadOnlyList<Choice> PriceGroups { get; private set; } = [];
+
     public IReadOnlyList<Choice> Sources { get; private set; } = [];
 
     public IReadOnlyList<Choice> TaxCases { get; private set; } = [];
@@ -297,6 +300,7 @@ public sealed class EditModel(ContactService contacts, ILookups lookups, ICustom
         Salutations = await ChoicesAsync(ContactsModule.SalutationList, Salutation, ct);
         Industries = await ChoicesAsync(ContactsModule.IndustryList, Industry, ct);
         Groups = await ChoicesAsync(ContactsModule.GroupList, Group, ct);
+        PriceGroups = await ChoicesAsync(ContactsModule.GroupList, PriceGroup, ct);
         Sources = await ChoicesAsync(ContactsModule.SourceList, Source, ct);
         var language = host.Actor.Language;
         TaxCases = [new Choice(string.Empty, Text.T("contacts.None")), .. TaxProfiles.Germany.Cases

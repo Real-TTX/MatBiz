@@ -27,7 +27,7 @@ public sealed class ContactPagesTests(BizFactory app)
         using (var created = await client.PostFormAsync("/contacts/Edit", new Dictionary<string, string>
                {
                    ["Kind"] = "Company", ["Status"] = "Active", ["IsCustomer"] = "true", ["Name"] = "Caf\u00e9 Elbblick", ["Street"] = "Elbchaussee 211", ["PostalCode"] = "22605",
-                   ["City"] = "Hamburg", ["Group"] = "gastronomie", ["Tags"] = "Gastro, Hamburg",
+                   ["City"] = "Hamburg", ["Group"] = "gastronomie", ["PriceGroup"] = "haendler", ["Tags"] = "Gastro, Hamburg",
                }))
         {
             Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
@@ -36,6 +36,11 @@ public sealed class ContactPagesTests(BizFactory app)
         var cafe = Assert.Single((await client.GetJsonAsync<PageResult<ContactListItem>>(ContactKit.Api + "?q=Elbblick")).Items);
         var full = await client.GetJsonAsync<ContactDto>($"{ContactKit.Api}/{cafe.Id}");
         Assert.Equal(("K-00001", "gastronomie", true), (cafe.Number, full.Group, full.IsCustomer));
+
+        // the price group is chosen from the list the prices of items name
+        Assert.Equal("haendler", full.PriceGroup);
+        var edit = await client.AssertPageAsync($"/contacts/Edit?id={cafe.Id}");
+        Assert.Matches("data-picker=\"select\"[^>]*><input[^>]*name=\"PriceGroup\" value=\"haendler\"[^>]*/><div[^>]*>(<button[^>]*>(<span[^>]*>)+[^<]*(</span>)+</button>)*<button[^>]*data-value=\"haendler\"", edit);
         Assert.Equal(["Gastro", "Hamburg"], full.Tags);
         Assert.Contains("Caf\u00e9 Elbblick", await client.AssertPageAsync("/contacts?role=customer", "Kunden"), StringComparison.Ordinal);
 

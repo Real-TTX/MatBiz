@@ -199,3 +199,6 @@ Schema `contacts`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1.
   Umsetzungen sind erlaubt). V-05 nimmt `IContactReader.SearchAsync`/`SnapshotAsync`; `ContactSnapshot.Billing`/`Shipping` sind die Vorgabe
   der Art, sonst die Hauptanschrift. S-03 ersetzt die feste Frist durch `IRetention`. P-04 baut Import und Export (das Recht
   `contacts.export` ist angelegt, `ExportSource` noch nicht). `tests/contracts/lists.json` prüft weiter nur die Liste des Beispielmoduls.
+- **Nachbesserung (R-03):** Die Preisgruppe ist wie die Gruppe ein Schlüssel aus `contacts.group` (Auswahlfeld, sonst `not_in_list`), denn die
+  Staffelpreise der Artikel nennen ihn. Wechselt die Vorgabe einer Anschriftenart die Art, wird die älteste übrige zur Vorgabe. Auch eine Firma mit
+  Tochterfirmen bleibt eine Firma (`kind_linked`).

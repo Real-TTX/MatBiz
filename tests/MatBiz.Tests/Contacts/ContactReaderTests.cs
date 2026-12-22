@@ -62,6 +62,67 @@ public sealed class ContactReaderTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_kind_keeps_a_default_when_its_default_changes_the_kind()
+    {
+        var company = await app.CreateCompanyAsync("Anschriften " + ContactKit.Tag());
+        var admin = TestActors.Admin(company.Id);
+        var cafe = await app.CreateContactAsync(admin, ContactKit.Company("Caf\u00e9 Elbblick") with { Street = "Elbchaussee 211", City = "Hamburg" });
+        Task<AddressDto> SaveAsync(AddressInput input) => app.AsAsync(admin, sp => sp.GetRequiredService<AddressService>().SaveAsync(cafe.Id, input));
+        var a = await SaveAsync(new AddressInput { Kind = AddressKind.Billing, Name = "A", City = "Hamburg" });
+        var b = await SaveAsync(new AddressInput { Kind = AddressKind.Billing, Name = "B", City = "Wedel" });
+        var c = await SaveAsync(new AddressInput { Kind = AddressKind.Billing, Name = "C", City = "Pinneberg" });
+        Assert.Equal((true, false, false), (a.IsDefault, b.IsDefault, c.IsDefault));
+
+        var moved = await SaveAsync(new AddressInput { Id = a.Id, Kind = AddressKind.Shipping, Name = "A", City = "Hamburg", IsDefault = true });
+
+        Assert.Equal((AddressKind.Shipping, true), (moved.Kind, moved.IsDefault));
+        var snapshot = await app.AsAsync(admin, sp => sp.GetRequiredService<IContactReader>().SnapshotAsync(cafe.Id));
+        Assert.Equal((b.Id, a.Id), (snapshot!.Billing.AppId, snapshot.Shipping.AppId));
+        var addresses = await app.AsAsync(admin, sp => sp.GetRequiredService<AddressService>().ListAsync(cafe.Id));
+        Assert.Equal([a.Id, b.Id], addresses.Where(x => x.IsDefault).Select(x => x.Id).Order());
+    }
+
+    [DatabaseFact]
+    public async Task Two_first_addresses_at_once_leave_one_default()
+    {
+        var company = await app.CreateCompanyAsync("Zugleich " + ContactKit.Tag());
+        var admin = TestActors.Admin(company.Id);
+        for (var round = 0; round < 10; round++)
+        {
+            var contact = await app.CreateContactAsync(admin, ContactKit.Company("Werft " + round));
+            Task<AddressDto> SaveAsync(string name) => app.AsAsync(admin, sp => sp.GetRequiredService<AddressService>().SaveAsync(
+                contact.Id, new AddressInput { Kind = AddressKind.Shipping, Name = name, City = "Hamburg" }));
+
+            await Task.WhenAll(SaveAsync("Tor 1"), SaveAsync("Tor 2"));
+
+            var addresses = await app.AsAsync(admin, sp => sp.GetRequiredService<AddressService>().ListAsync(contact.Id));
+            Assert.Equal(2, addresses.Count);
+            Assert.Single(addresses, a => a.IsDefault);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Two_main_contacts_at_once_leave_one()
+    {
+        var company = await app.CreateCompanyAsync("Hauptkontakt " + ContactKit.Tag());
+        var admin = TestActors.Admin(company.Id);
+        var jule = await app.CreateContactAsync(admin, ContactKit.Person("Jule", "Martens"));
+        var tom = await app.CreateContactAsync(admin, ContactKit.Person("Tom", "Hansen"));
+        for (var round = 0; round < 10; round++)
+        {
+            var contact = await app.CreateContactAsync(admin, ContactKit.Company("Reederei " + round));
+            Task<ContactLinkDto> LinkAsync(ContactDto person) => app.AsAsync(admin, sp => sp.GetRequiredService<ContactLinkService>().LinkAsync(
+                new LinkInput { PersonId = person.Id, CompanyId = contact.Id, IsPrimary = true }));
+
+            await Task.WhenAll(LinkAsync(jule), LinkAsync(tom));
+
+            var persons = await app.AsAsync(admin, sp => sp.GetRequiredService<IContactReader>().PersonsAsync(contact.Id));
+            Assert.Equal(2, persons.Count);
+            Assert.Single(persons, p => p.IsPrimary);
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_match_comes_first_by_vat_id_then_iban_then_name()
     {
         var company = await app.CreateCompanyAsync("Treffer " + ContactKit.Tag());

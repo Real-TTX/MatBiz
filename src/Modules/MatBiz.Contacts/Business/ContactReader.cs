@@ -45,7 +45,7 @@ internal sealed class ContactReader(IBizHost host, ContactsDbContext db) : ICont
             return null;
         }
 
-        var addresses = await db.ContactAddress.AsNoTracking().Where(a => a.ContactId == contact.Id && a.IsDefault).ToListAsync(ct);
+        var addresses = await db.ContactAddress.AsNoTracking().Where(a => a.ContactId == contact.Id && a.IsDefault).OrderBy(a => a.Id).ToListAsync(ct);
         var main = Main(contact);
         var billing = addresses.FirstOrDefault(a => a.Kind == AddressKind.Billing) is { } b ? Address(b) : main;
         var shipping = addresses.FirstOrDefault(a => a.Kind == AddressKind.Shipping) is { } s ? Address(s) : main;
@@ -89,7 +89,7 @@ internal sealed class ContactReader(IBizHost host, ContactsDbContext db) : ICont
     public async Task<IReadOnlyList<ContactPersonRef>> PersonsAsync(Guid appId, CancellationToken ct = default) =>
         host.Actor.CompanyId is null ? [] : await db.ContactLink.AsNoTracking()
             .Where(l => l.Organization.AppId == appId)
-            .OrderByDescending(l => l.IsPrimary).ThenBy(l => l.Person.LastName).ThenBy(l => l.Person.Name)
+            .OrderByDescending(l => l.IsPrimary).ThenBy(l => l.Person.LastName).ThenBy(l => l.Person.Name).ThenBy(l => l.Id)
             .Select(l => new ContactPersonRef(l.Person.AppId, l.Person.Name, l.Position, l.Department, l.Email ?? l.Person.Email, l.Phone ?? l.Person.Phone, l.IsPrimary))
             .ToListAsync(ct);
 

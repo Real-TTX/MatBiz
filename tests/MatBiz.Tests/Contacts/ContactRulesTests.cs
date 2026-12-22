@@ -35,6 +35,10 @@ public sealed class ContactRulesTests(BizFactory app)
         var listed = await Create2(ContactKit.Company("Liste") with { Industry = "logistik", Group = "a", Salutation = null });
         Assert.Equal(("logistik", "a"), (listed.Industry, listed.Group));
 
+        // the price group is a key too, not its label: the prices of an item name it
+        Assert.Equal(("not_in_list", "PriceGroup"), await ContactKit.RefusedAsync(() => Create(ContactKit.Company("Liste") with { PriceGroup = "H\u00e4ndler" })));
+        Assert.Equal("haendler", (await Create2(ContactKit.Company("Liste") with { PriceGroup = "haendler" })).PriceGroup);
+
         // the parent: never the contact itself, never one of its descendants
         var holding = await Create2(ContactKit.Company("Nordhafen Holding"));
         var logistics = await Create2(ContactKit.Company("Nordhafen Logistik") with { ParentId = holding.Id });
@@ -49,6 +53,51 @@ public sealed class ContactRulesTests(BizFactory app)
 
         Task<ContactDto> Create2(ContactInput input) => app.CreateContactAsync(admin, input);
         Task Update(ContactDto contact, ContactInput input) => app.ContactsAsync(admin, c => c.UpdateAsync(contact.Id, input, contact.Revision));
+    }
+
+    [DatabaseFact]
+    public async Task A_company_with_subsidiaries_stays_a_company()
+    {
+        var company = await app.CreateCompanyAsync("Tochterfirmen " + ContactKit.Tag());
+        var admin = TestActors.Admin(company.Id);
+        var holding = await app.CreateContactAsync(admin, ContactKit.Company("Holding"));
+        var daughter = await app.CreateContactAsync(admin, ContactKit.Company("Tochter GmbH") with { ParentId = holding.Id });
+
+        Assert.Equal(("kind_linked", "Kind"), await ContactKit.RefusedAsync(() => app.ContactsAsync(admin, c => c.UpdateAsync(holding.Id, ContactKit.Person("Jule", "X"), null))));
+
+        // the subsidiary can still be saved; without it the company may become a person
+        await app.ContactsAsync(admin, c => c.UpdateAsync(daughter.Id, ContactKit.Company("Tochter GmbH") with { ParentId = holding.Id }, null));
+        await app.ContactsAsync(admin, c => c.UpdateAsync(daughter.Id, ContactKit.Company("Tochter GmbH"), null));
+        Assert.Equal(ContactKind.Person, (await app.ContactsAsync(admin, c => c.UpdateAsync(holding.Id, ContactKit.Person("Jule", "X"), null))).Kind);
+    }
+
+    [DatabaseFact]
+    public async Task Two_moves_at_once_make_no_circle_of_companies()
+    {
+        var company = await app.CreateCompanyAsync("Konzern " + ContactKit.Tag());
+        var admin = TestActors.Admin(company.Id);
+        for (var round = 0; round < 5; round++)
+        {
+            var a = await app.CreateContactAsync(admin, ContactKit.Company("A" + round));
+            var b = await app.CreateContactAsync(admin, ContactKit.Company("B" + round));
+
+            var results = await Task.WhenAll(MoveAsync(a, b), MoveAsync(b, a));
+
+            Assert.Equal(["parent_descendant", null], results.OrderByDescending(r => r, StringComparer.Ordinal));
+        }
+
+        async Task<string?> MoveAsync(ContactDto contact, ContactDto parent)
+        {
+            try
+            {
+                await app.ContactsAsync(admin, c => c.UpdateAsync(contact.Id, ContactKit.Company(contact.Name) with { ParentId = parent.Id }, null));
+                return null;
+            }
+            catch (MatBiz.Contracts.BizException ex)
+            {
+                return ex.Code;
+            }
+        }
     }
 
     [DatabaseFact]

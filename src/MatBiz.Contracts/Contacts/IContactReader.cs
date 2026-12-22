@@ -110,7 +110,7 @@ public sealed record ContactPersonRef(Guid AppId, string Name, string? Position,
 /// <param name="InvoiceEmail">The address of invoices and e-invoices.</param>
 /// <param name="PaymentTermDays">The days to pay.</param>
 /// <param name="TaxCase">The key of the tax case.</param>
-/// <param name="PriceGroup">The price group.</param>
+/// <param name="PriceGroup">The price group, a key of the value list <c>contacts.group</c>.</param>
 /// <param name="Billing">The billing address: the default of the kind, else the main address.</param>
 /// <param name="Shipping">The shipping address: the default of the kind, else the main address.</param>
 public sealed record ContactSnapshot(

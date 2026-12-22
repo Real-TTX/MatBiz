@@ -179,7 +179,7 @@
   "contacts.Error.NumberTaken": "Diese Nummer hat schon ein Kontakt.",
   "contacts.Error.Locked": "Dieser Kontakt ist gesperrt und lässt sich nicht mehr ändern.",
   "contacts.Error.StatusLocked": "Gesperrt wird ein Kontakt nur beim Löschen, wenn Belege ihn nennen.",
-  "contacts.Error.KindLinked": "Die Art lässt sich nicht ändern, solange Ansprechpartner zugeordnet sind.",
+  "contacts.Error.KindLinked": "Die Art lässt sich nicht ändern, solange Ansprechpartner oder Tochterfirmen zugeordnet sind.",
   "contacts.Error.CityRequired": "Bitte einen Ort eingeben.",
   "contacts.Error.AddressKind": "Diese Art der Anschrift gibt es nicht.",
   "contacts.Error.NotPerson": "Bitte eine Person wählen.",

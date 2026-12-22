@@ -55,6 +55,7 @@ public sealed class AddressService
     {
         ArgumentNullException.ThrowIfNull(input);
         _host.Actor.Demand(ContactsModule.Write);
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var contact = await ContactAsync(contactAppId, ct);
         var city = ContactRules.Text(input.City, 100, nameof(AddressInput.City))
             ?? throw new BizException(ContactRules.Required, "contacts.Error.CityRequired") { Field = nameof(AddressInput.City) };
@@ -69,7 +70,7 @@ public sealed class AddressService
         if (input.Id is { } id)
         {
             address = await _db.ContactAddress.FirstOrDefaultAsync(a => a.AppId == id && a.ContactId == contact.Id, ct)
-                ?? throw new BizException("not_found", "contacts.Error.AddressNotFound");
+                ?? throw AddressNotFound();
             _db.ExpectRevision(address, revision);
         }
         else
@@ -78,6 +79,7 @@ public sealed class AddressService
             _db.ContactAddress.Add(address);
         }
 
+        var (oldKind, wasDefault) = (address.Kind, address.IsDefault);
         address.Kind = input.Kind;
         address.Name = ContactRules.Text(input.Name, Contact.TextLength, nameof(AddressInput.Name));
         address.Addition = ContactRules.Text(input.Addition, Contact.TextLength, nameof(AddressInput.Addition));
@@ -94,8 +96,15 @@ public sealed class AddressService
             others.ForEach(o => o.IsDefault = false);
         }
 
+        // the default that becomes another kind leaves its old one a new default, as deleting it does
+        if (wasDefault && oldKind != input.Kind && await OldestAsync(contact.Id, oldKind, address.Id, ct) is { } next)
+        {
+            next.IsDefault = true;
+        }
+
         _db.Publish(ContactsModule.UpdatedEvent, 1, ContactService.Event(contact));
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new AddressDto(address.AppId, contact.AppId, address.Kind, address.Name, address.Addition, address.Street, address.PostalCode, address.City, address.Country, address.IsDefault, address.Revision);
     }
 
@@ -109,25 +118,31 @@ public sealed class AddressService
             throw new BizException("no_company", "kernel.Error.NoCompany");
         }
 
-        var address = await _db.ContactAddress.Include(a => a.Contact).FirstOrDefaultAsync(a => a.AppId == addressAppId, ct)
-            ?? throw new BizException("not_found", "contacts.Error.AddressNotFound");
-        if (address.Contact.Status == ContactStatus.Locked)
-        {
-            throw new BizException("locked", "contacts.Error.Locked");
-        }
-
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var owner = await _db.ContactAddress.Where(a => a.AppId == addressAppId).Select(a => (Guid?)a.Contact.AppId).FirstOrDefaultAsync(ct) ?? throw AddressNotFound();
+        var contact = await ContactAsync(owner, ct);
+        var address = await _db.ContactAddress.FirstOrDefaultAsync(a => a.AppId == addressAppId, ct) ?? throw AddressNotFound();
         _db.ContactAddress.Remove(address);
-        if (address.IsDefault
-            && await _db.ContactAddress.Where(a => a.ContactId == address.ContactId && a.Kind == address.Kind && a.Id != address.Id).OrderBy(a => a.Id).FirstOrDefaultAsync(ct) is { } next)
+        if (address.IsDefault && await OldestAsync(contact.Id, address.Kind, address.Id, ct) is { } next)
         {
             next.IsDefault = true;
         }
 
-        _db.Publish(ContactsModule.UpdatedEvent, 1, ContactService.Event(address.Contact));
+        _db.Publish(ContactsModule.UpdatedEvent, 1, ContactService.Event(contact));
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
-    /// <summary>The contact, tracked, that may still change.</summary>
+    /// <summary>The oldest address of a kind but <paramref name="except"/>: the next default.</summary>
+    private Task<ContactAddress?> OldestAsync(long contactId, AddressKind kind, long except, CancellationToken ct) =>
+        _db.ContactAddress.Where(a => a.ContactId == contactId && a.Kind == kind && a.Id != except).OrderBy(a => a.Id).FirstOrDefaultAsync(ct);
+
+    private static BizException AddressNotFound() => new("not_found", "contacts.Error.AddressNotFound");
+
+    /// <summary>
+    /// The contact, tracked, that may still change, held until the transaction ends: which address is the default is decided by reading the others,
+    /// one call at a time.
+    /// </summary>
     private async Task<Contact> ContactAsync(Guid appId, CancellationToken ct)
     {
         if (_host.Actor.CompanyId is null)
@@ -136,6 +151,11 @@ public sealed class AddressService
         }
 
         var contact = await _db.Contact.FirstOrDefaultAsync(c => c.AppId == appId, ct) ?? throw ContactService.NotFound();
+        if (!await _db.LockAsync(contact, ct))
+        {
+            throw ContactService.NotFound();
+        }
+
         return contact.Status == ContactStatus.Locked ? throw new BizException("locked", "contacts.Error.Locked") : contact;
     }
 }

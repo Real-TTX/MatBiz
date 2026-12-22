@@ -224,6 +224,7 @@ public sealed class ContactService
     {
         ArgumentNullException.ThrowIfNull(input);
         _host.Actor.Demand(ContactsModule.Write);
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var contact = await FindAsync(appId, ct);
         _db.ExpectRevision(contact, revision);
         if (contact.Status == ContactStatus.Locked)
@@ -231,7 +232,9 @@ public sealed class ContactService
             throw new BizException("locked", "contacts.Error.Locked");
         }
 
-        if (input.Kind != contact.Kind && await _db.ContactLink.AnyAsync(l => l.PersonId == contact.Id || l.OrganizationId == contact.Id, ct))
+        // the persons of a company and its subsidiaries need it to stay one
+        if (input.Kind != contact.Kind
+            && (await _db.ContactLink.AnyAsync(l => l.PersonId == contact.Id || l.OrganizationId == contact.Id, ct) || await _db.Contact.AnyAsync(c => c.ParentId == contact.Id, ct)))
         {
             throw new BizException("kind_linked", "contacts.Error.KindLinked") { Field = nameof(ContactInput.Kind) };
         }
@@ -240,6 +243,7 @@ public sealed class ContactService
         var warnings = await WarningsAsync(contact, ct);
         _db.Publish(ContactsModule.UpdatedEvent, 1, Event(contact));
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return await ToDtoAsync(contact, warnings, ct);
     }
 
@@ -393,6 +397,9 @@ public sealed class ContactService
         var industry = await InListAsync(ContactsModule.IndustryList, input.Industry, nameof(ContactInput.Industry), ct);
         var group = await InListAsync(ContactsModule.GroupList, input.Group, nameof(ContactInput.Group), ct);
         var source = await InListAsync(ContactsModule.SourceList, input.Source, nameof(ContactInput.Source), ct);
+
+        // a key of the same list as the group: the prices of an item name it (items, IItemReader)
+        var priceGroup = await InListAsync(ContactsModule.GroupList, input.PriceGroup, nameof(ContactInput.PriceGroup), ct);
         var parent = await ParentAsync(isNew ? null : contact.Id, input.ParentId, ct);
 
         var custom = await _fields.ValidateAsync(ContactsModule.ContactType, input.CustomPost ?? CustomFieldJson.Read(input.CustomFields), contact.CustomValues, ct);
@@ -429,12 +436,12 @@ public sealed class ContactService
         contact.Bic = bic.Length == 0 ? null : bic;
         contact.PaymentTermDays = input.PaymentTermDays;
         contact.TaxCase = taxCase;
-        contact.PriceGroup = ContactRules.Text(input.PriceGroup, Contact.ShortLength, nameof(ContactInput.PriceGroup));
+        contact.PriceGroup = priceGroup;
         contact.Industry = industry;
         contact.Group = group;
         contact.Source = source;
         contact.ParentId = parent;
-        contact.Tags = [.. (input.Tags ?? []).Select(t => t.Trim()).Where(t => t.Length is > 0 and <= 40).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
+        contact.Tags = [.. (input.Tags ?? []).Select(t => t?.Trim() ?? string.Empty).Where(t => t.Length is > 0 and <= 40).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
         contact.Remarks = ContactRules.Text(input.Remarks, Contact.RemarksLength, nameof(ContactInput.Remarks));
         contact.CustomValues = custom.Json;
     }
@@ -459,7 +466,8 @@ public sealed class ContactService
 
     /// <summary>
     /// The inner id of the parent company: never the contact itself, never one of its descendants (walking up from the parent must not meet the
-    /// contact), always a company of the company.
+    /// contact), always a company of the company. A contact that exists needs a transaction: two moves at once could put two companies below each
+    /// other, so one waits for the other.
     /// </summary>
     /// <exception cref="BizException"><c>parent_self</c>, <c>parent_descendant</c>, <c>parent_unknown</c> at the field <c>ParentId</c>.</exception>
     private async Task<long?> ParentAsync(long? id, Guid? parentAppId, CancellationToken ct)
@@ -467,6 +475,11 @@ public sealed class ContactService
         if (parentAppId is not { } wanted || wanted == Guid.Empty)
         {
             return null;
+        }
+
+        if (id is not null)
+        {
+            await _db.LockAllAsync<Contact>(ct);
         }
 
         var parent = await _db.Contact.AsNoTracking().Where(c => c.AppId == wanted).Select(c => new { c.Id, c.Kind }).FirstOrDefaultAsync(ct)
