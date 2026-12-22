@@ -399,14 +399,14 @@ internal sealed record DeviceSnapshot(
 }
 
 /// <summary>The device or the key of another program of the current request (scoped), as the scheme <c>MatBizDevice</c> found it.</summary>
-internal sealed class RequestDevice
+public sealed class RequestDevice
 {
     /// <summary>The device of a key <c>mbz_…</c>; null otherwise.</summary>
-    public DeviceSnapshot? Device { get; set; }
+    internal DeviceSnapshot? Device { get; set; }
 
     /// <summary>The key of another program (<c>mbk_…</c>, K-04); null otherwise.</summary>
-    public Kernel.Rights.ApiKeyIdentity? Key { get; set; }
+    internal Kernel.Rights.ApiKeyIdentity? Key { get; set; }
 
     /// <summary>The request named a company (<c>X-MatBiz-Company</c>) the key may not work in.</summary>
-    public bool CompanyRefused { get; set; }
+    internal bool CompanyRefused { get; set; }
 }

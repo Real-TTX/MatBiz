@@ -33,7 +33,7 @@
                 {
                     <tr>
                         <td class="mat-table__primary" data-label="@L["host.Devices.Column.Device"]">@device.DeviceName</td>
-                        <td data-label="@L["host.Devices.Column.Client"]">@IndexModel.ClientName(device.Client)@(device.Platform.Length > 0 ? " · " + device.Platform : string.Empty)</td>
+                        <td data-label="@L["host.Devices.Column.Client"]">@MatBiz.Host.Pages.Account.Devices.IndexModel.ClientName(device.Client)@(device.Platform.Length > 0 ? " · " + device.Platform : string.Empty)</td>
                         <td data-label="@L["host.Devices.Column.Created"]">@UiDates.Stamp(device.CreatedAt.UtcDateTime)</td>
                         <td data-label="@L["host.Devices.Column.LastUsed"]">@(device.LastUsedAt is { } used ? UiDates.Stamp(used.UtcDateTime) : L["host.Devices.Never"].Value)</td>
                         <td data-label="">
