@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-03, K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-04 · Rollen und Rechte
@@ -115,22 +115,22 @@ Schema `kernel`, Entitäten `internal`, alle `CompanyEntity`.
 
 ## Fertig, wenn
 
-- [ ] `RoleTests.A_new_company_has_the_three_standard_roles`, `…A_standard_role_has_every_right_up_to_its_level`,
+- [x] `RoleTests.A_new_company_has_the_three_standard_roles`, `…A_standard_role_has_every_right_up_to_its_level`,
       `…A_change_that_equals_the_default_leaves_no_row`, `…A_role_with_members_and_a_standard_role_cannot_be_deleted`.
-- [ ] `ResolverTests.A_person_has_the_union_of_their_roles_in_this_company_only`, `…An_administrator_has_every_right_in_every_company`,
+- [x] `ResolverTests.A_person_has_the_union_of_their_roles_in_this_company_only`, `…An_administrator_has_every_right_in_every_company`,
       `…The_rights_of_a_module_that_is_off_are_gone_and_come_back`, `…A_change_of_a_role_reaches_the_next_request`.
-- [ ] `ExternalAccessTests.Without_MatIdentity_the_own_roles_decide`, `…When_MatIdentity_decides_its_answer_wins` (Test-Umsetzung
+- [x] `ExternalAccessTests.Without_MatIdentity_the_own_roles_decide`, `…When_MatIdentity_decides_its_answer_wins` (Test-Umsetzung
       von `IExternalAccess`), `…A_right_maps_to_its_platform_key_and_back` (`contacts.read` und `contacts-read`),
       `RightKeyTests.A_key_with_a_hyphen_capitals_or_more_than_64_characters_is_refused`.
-- [ ] `GuardTests.Without_the_right_a_page_and_an_endpoint_answer_403_and_a_module_that_is_off_404`, `…A_write_handler_demands_its_right`.
-- [ ] `ApiKeyTests.A_key_has_exactly_its_rights_and_a_revoked_key_nothing` (Port), `…A_key_never_gets_more_than_its_creator`,
+- [x] `GuardTests.Without_the_right_a_page_and_an_endpoint_answer_403_and_a_module_that_is_off_404`, `…A_write_handler_demands_its_right`.
+- [x] `ApiKeyTests.A_key_has_exactly_its_rights_and_a_revoked_key_nothing` (Port), `…A_key_never_gets_more_than_its_creator`,
       `…Only_the_hash_is_stored_and_the_key_is_shown_once`, `…An_expired_key_and_a_key_of_a_deactivated_company_are_refused`.
-- [ ] `PeopleTests.A_person_is_added_by_their_exact_address_and_nobody_lists_all_accounts`, `…Leaving_the_company_takes_the_roles`.
-- [ ] Architekturtests, neu: `Every_kernel_right_is_registered_and_has_texts`, `Every_page_and_endpoint_of_a_module_names_a_right`
+- [x] `PeopleTests.A_person_is_added_by_their_exact_address_and_nobody_lists_all_accounts`, `…Leaving_the_company_takes_the_roles`.
+- [x] Architekturtests, neu: `Every_kernel_right_is_registered_and_has_texts`, `Every_page_and_endpoint_of_a_module_names_a_right`
       (Ausnahmen als benannte Liste, die leer beginnt).
-- [ ] Ende zu Ende `tests/e2e/flows/15-rights.mjs`: als Verwalter der Rolle „Mitarbeit" ein Recht des Beispielmoduls nehmen; Lena
+- [x] Ende zu Ende `tests/e2e/flows/15-rights.mjs`: als Verwalter der Rolle „Mitarbeit" ein Recht des Beispielmoduls nehmen; Lena
       Brandt sieht die Seite nicht mehr (403) und nach dem Zurücksetzen wieder. Die Matrix ist bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Build ohne Warnung.
 
 ## Hinweise
 
@@ -145,3 +145,17 @@ Schema `kernel`, Entitäten `internal`, alle `CompanyEntity`.
   Installation unter `/Settings` antworten Nicht-Verwaltern mit 403 (K-03).
 - Der Akteur eines Schlüssels hat keine Person (`PersonId` leer, Name „API-Schlüssel <Name>", `Channel = Key` aus F-02).
 - Die Tests brauchen `BizFactory` aus F-06; F-06 ist als Teil von M0 fertig.
+
+### Stand nach dem Bau (fertig)
+
+- Die Matrix (`/Company/Rights`) zeigt bei 390 px jedes Recht als Karte mit einer beschrifteten Checkbox je Rolle (MatUi-Tabelle), nicht
+  einen Abschnitt je Rolle: Es gibt kein „nur schmal zeigen" in MatUi, `app.css` darf nur die Akzentzeile tragen. Eine Rolle je Seite
+  bietet `/Company/Roles/Edit`. Nachzug als Vorschlag `P-13`.
+- Ein neues Mitglied bekommt die Rolle „Mitarbeit" (`RoleRules.MemberRole`). Wer geht, verliert seine Rollen über
+  `ICompanyMemberStep.LeftAsync` (neu, mit leerer Vorgabe), auch beim Setzen der Mitglieder über K-02.
+- `ApiKey` steht nicht im Änderungsprotokoll (Clients gleichen Schlüssel nie ab); die letzte Nutzung schreibt rohes SQL ohne Revision
+  und ohne Audit (keine Änderung des Schlüssels). Die Firma eines Schlüssels findet eine rohe Abfrage über den eindeutigen Hash; alles
+  Weitere läuft im Filter der Firma.
+- C-02 muss beim Anmelden über MatIdentity `RightsCache.Forget(personId)` rufen (MatAccess ändert sich dann), K-16 ruft
+  `ApiKeyService.AuthenticateAsync` und baut den Akteur mit `ApiKeyIdentity.ToActor`; jedes neue Recht des Kerns braucht
+  `services.AddKernelRight(…)` mit Texten (`RightTests.Every_kernel_right_is_registered_and_has_texts`).

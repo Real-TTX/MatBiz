@@ -42,6 +42,8 @@ public static class RightServices
         services.AddKernelRight(KernelRights.SettingsManage, "rights.Kernel.SettingsManage", RightLevel.Manager, "rights.Kernel.SettingsManage.Hint");
         services.AddKernelRight(KernelRights.EventsRead, "rights.Kernel.EventsRead", RightLevel.Manager, "rights.Kernel.EventsRead.Hint");
         services.AddKernelRight(KernelRights.WebhooksManage, "rights.Kernel.WebhooksManage", RightLevel.Manager, "rights.Kernel.WebhooksManage.Hint");
+        services.AddKernelRight(KernelRights.FieldsManage, "rights.Kernel.FieldsManage", RightLevel.Manager, "rights.Kernel.FieldsManage.Hint");
+        services.AddKernelRight(KernelRights.LookupsManage, "rights.Kernel.LookupsManage", RightLevel.Manager, "rights.Kernel.LookupsManage.Hint");
         services.AddKernelRight(KernelRights.RolesManage, "rights.Kernel.RolesManage", RightLevel.Manager, "rights.Kernel.RolesManage.Hint");
         services.AddKernelRight(KernelRights.ApiKeysManage, "rights.Kernel.ApiKeysManage", RightLevel.Manager, "rights.Kernel.ApiKeysManage.Hint");
         services.DescribeKernel(b => b
