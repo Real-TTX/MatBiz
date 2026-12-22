@@ -3,6 +3,7 @@
     <Project Path="src/MatBiz.Domain/MatBiz.Domain.csproj" />
     <Project Path="src/MatBiz.Contracts/MatBiz.Contracts.csproj" />
     <Project Path="src/MatBiz.Kernel/MatBiz.Kernel.csproj" />
+    <Project Path="src/MatBiz.Rendering/MatBiz.Rendering.csproj" />
     <Project Path="src/MatBiz.Web/MatBiz.Web.csproj" />
     <Project Path="src/MatBiz/MatBiz.csproj" />
   </Folder>
@@ -14,6 +15,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MatBiz.Domain.Tests/MatBiz.Domain.Tests.csproj" />
+    <Project Path="tests/MatBiz.Rendering.Tests/MatBiz.Rendering.Tests.csproj" />
     <Project Path="tests/MatBiz.Tests/MatBiz.Tests.csproj" />
   </Folder>
 </Solution>

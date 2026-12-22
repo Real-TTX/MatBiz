@@ -1,0 +1,370 @@
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace MatBiz.Rendering;
+
+/// <summary>
+/// Draws a document as an A4 PDF (taken over from MatBill's <c>InvoicePdf</c>): the frame of <see cref="LetterFrame"/> (logo, address in the
+/// window, footer), title and facts beside the address, subject and introduction, the positions, the totals, the notes of the tax cases, the
+/// terms, the closing text with the signature and the fields to sign. Nothing is computed here: every sum comes in <see cref="PrintTotals"/>.
+/// </summary>
+public static class DocumentPdf
+{
+    /// <summary>The height of the head (mm); see <see cref="LetterFrame.HeadHeight"/>.</summary>
+    public const float HeadHeight = LetterFrame.HeadHeight;
+
+    /// <summary>Between the head and the sender line (mm); see <see cref="LetterFrame.AddressGap"/>.</summary>
+    public const float AddressGap = LetterFrame.AddressGap;
+
+    /// <summary>The PDF; with <paramref name="pdfA"/> it is PDF/A-3b, the archive format a ZUGFeRD e-invoice is made of (V-08 adds the XML).</summary>
+    public static byte[] Render(PrintDocument document, PrintStationery stationery, bool pdfA = false)
+    {
+        RenderingSetup.Configure();
+        return Build(document, stationery, pdfA).GeneratePdf();
+    }
+
+    /// <summary>The pages as PNG images (<paramref name="dpi"/> 96: an A4 page is 794 pixels wide).</summary>
+    public static IReadOnlyList<byte[]> RenderImages(PrintDocument document, PrintStationery stationery, int dpi = 96)
+    {
+        RenderingSetup.Configure();
+        return [.. Build(document, stationery, false).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi })];
+    }
+
+    /// <summary>The SVG of a logo as the PDF draws it (<see cref="LetterFrame.SvgForPdf"/>).</summary>
+    public static string SvgForPdf(string svg) => LetterFrame.SvgForPdf(svg);
+
+    private static IDocument Build(PrintDocument doc, PrintStationery stationery, bool pdfA)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        ArgumentNullException.ThrowIfNull(stationery);
+        var labels = PrintLabels.For(doc.Language);
+        var fmt = DocFmt.For(doc.Language);
+        var accent = LetterFrame.Accent(stationery);
+        var design = DocumentDesigns.Of(stationery.Design);
+        return Document.Create(container => container.Page(page =>
+        {
+            LetterFrame.Page(page, stationery, labels, doc.Stamp);
+            page.Content().Column(col =>
+            {
+                LetterFrame.Head(col, stationery, doc.RecipientLines, side => TitleAndFacts(side, doc));
+
+                if (!string.IsNullOrWhiteSpace(doc.Subject))
+                {
+                    col.Item().PaddingTop(10, Unit.Millimetre).Text(doc.Subject.Trim()).SemiBold().FontSize(11);
+                }
+
+                if (!string.IsNullOrWhiteSpace(doc.IntroText))
+                {
+                    col.Item().PaddingTop(string.IsNullOrWhiteSpace(doc.Subject) ? 10 : 3, Unit.Millimetre).Text(doc.IntroText.Trim());
+                }
+
+                if (doc.Lines.Count > 0)
+                {
+                    col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Positions(c, doc, labels, fmt, design, accent));
+                }
+
+                if (doc.ShowPrices)
+                {
+                    col.Item().PaddingTop(4, Unit.Millimetre).AlignRight().Width(85, Unit.Millimetre).Element(c => Totals(c, doc, labels, fmt, design, accent));
+                }
+
+                foreach (var note in doc.TaxNotes.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).Distinct(StringComparer.Ordinal))
+                {
+                    col.Item().PaddingTop(3, Unit.Millimetre).Text(note).FontSize(8.5f).FontColor(LetterFrame.Muted);
+                }
+
+                Terms(col, doc, labels, fmt, design, accent);
+                Closing(col, doc, stationery, accent);
+                SignatureFields(col, doc);
+            });
+        }))
+        .WithMetadata(new DocumentMetadata
+        {
+            Title = $"{doc.Title} {doc.Number}".Trim(),
+            Author = stationery.CompanyName,
+            Subject = doc.Title,
+            Creator = "MatBiz",
+            Language = fmt.Culture.Name,
+        })
+        .WithSettings(pdfA ? new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_3B } : new DocumentSettings());
+    }
+
+    private static void TitleAndFacts(ColumnDescriptor col, PrintDocument doc)
+    {
+        col.Item().Text(doc.Title.Length == 0 ? " " : doc.Title).FontSize(20).Bold();
+        col.Item().PaddingTop(3, Unit.Millimetre);
+        foreach (var fact in doc.Facts)
+        {
+            col.Item().PaddingVertical(1.5f).Row(r =>
+            {
+                r.RelativeItem().Text(fact.Label).FontColor(LetterFrame.Muted);
+                r.AutoItem().AlignRight().Text(fact.Value).SemiBold();
+            });
+        }
+    }
+
+    /// <summary>A column of the positions: its share of the width, heading, whether it is right-aligned and its value of a position.</summary>
+    private sealed record Column(float Weight, string Heading, bool Right, Func<PrintLine, string> Value);
+
+    private static List<Column> Columns(PrintDocument doc, PrintLabels labels, DocFmt fmt)
+    {
+        var items = doc.Lines.Where(l => !l.IsText).ToList();
+        var columns = new List<Column>
+        {
+            new(0.8f, labels.Position, false, l => fmt.Integer(l.Position)),
+            new(5, labels.Description, false, _ => string.Empty),
+            new(1.6f, labels.Quantity, true, l => string.Join(" ", new[] { fmt.Quantity(l.Quantity), l.Unit }.Where(p => !string.IsNullOrWhiteSpace(p)))),
+        };
+        if (!doc.ShowPrices)
+        {
+            return columns;
+        }
+
+        columns.Add(new(1.9f, doc.PricesGross ? labels.UnitPriceGross : labels.UnitPriceNet, true, l => fmt.Money(l.UnitPrice, doc.Currency)));
+        if (items.Any(l => l.DiscountPercent != 0m))
+        {
+            columns.Add(new(1.1f, labels.Discount, true, l => l.DiscountPercent == 0m ? string.Empty : fmt.Percent(l.DiscountPercent) + " %"));
+        }
+
+        if (items.Select(l => l.TaxPercent).Distinct().Count() > 1)
+        {
+            columns.Add(new(1f, labels.TaxRate, true, l => fmt.Percent(l.TaxPercent) + " %"));
+        }
+
+        columns.Add(new(1.9f, doc.PricesGross ? labels.AmountGross : labels.AmountNet, true, l => fmt.Money(l.Amount, doc.Currency)));
+        return columns;
+    }
+
+    private static void Positions(IContainer container, PrintDocument doc, PrintLabels labels, DocFmt fmt, string design, string accent)
+    {
+        var columns = Columns(doc, labels, fmt);
+        (design == DocumentDesigns.Accent ? container.Border(0.5f).BorderColor(LetterFrame.Line) : container).Table(table =>
+        {
+            table.ColumnsDefinition(c =>
+            {
+                foreach (var column in columns)
+                {
+                    c.RelativeColumn(column.Weight);
+                }
+            });
+
+            // the heading is one cell over all columns with a row of the same widths: one area (or one line) without seams between the columns
+            table.Header(h => h.Cell().ColumnSpan((uint)columns.Count).Element(c => HeadCell(c, design, accent)).Row(r =>
+            {
+                foreach (var column in columns)
+                {
+                    var cell = r.RelativeItem(column.Weight).PaddingHorizontal(1.5f, Unit.Millimetre);
+                    (column.Right ? cell.AlignRight() : cell).Text(column.Heading);
+                }
+            }));
+
+            foreach (var line in doc.Lines)
+            {
+                if (line.IsText)
+                {
+                    table.Cell().ColumnSpan((uint)columns.Count).Element(BodyCell).Element(c => LineText(c, line, bold: false));
+                    continue;
+                }
+
+                for (var i = 0; i < columns.Count; i++)
+                {
+                    var column = columns[i];
+                    var cell = table.Cell().Element(BodyCell);
+                    if (i == 1)
+                    {
+                        cell.Element(c => LineText(c, line, bold: true));
+                    }
+                    else
+                    {
+                        (column.Right ? cell.AlignRight() : cell).Text(column.Value(line));
+                    }
+                }
+            }
+        });
+    }
+
+    /// <summary>The text of a position: its name, the description and the notes of the extensions under it.</summary>
+    private static void LineText(IContainer container, PrintLine line, bool bold) =>
+        container.Column(c =>
+        {
+            var name = c.Item().Text(line.Name);
+            if (bold)
+            {
+                name.SemiBold();
+            }
+
+            if (!string.IsNullOrWhiteSpace(line.Description))
+            {
+                c.Item().Text(line.Description.Trim()).FontSize(8.5f).FontColor(LetterFrame.Muted);
+            }
+
+            foreach (var note in line.Notes.Where(n => !string.IsNullOrWhiteSpace(n)))
+            {
+                c.Item().Text(note.Trim()).FontSize(8f).FontColor(LetterFrame.Muted);
+            }
+        });
+
+    /// <summary>The heading of the positions: grey (classic), a line under it (lines), the accent with white letters (accent).</summary>
+    private static IContainer HeadCell(IContainer c, string design, string accent)
+        => (design switch
+        {
+            DocumentDesigns.Lines => c.BorderBottom(1).BorderColor(LetterFrame.Ink),
+            DocumentDesigns.Accent => c.Background(accent),
+            _ => c.Background(LetterFrame.Soft),
+        })
+        .PaddingVertical(2.5f, Unit.Millimetre)
+        .DefaultTextStyle(x => x.SemiBold().FontSize(8.5f).FontColor(design == DocumentDesigns.Accent ? Colors.White : LetterFrame.Ink));
+
+    private static IContainer BodyCell(IContainer c)
+        => c.BorderBottom(0.5f).BorderColor(LetterFrame.Line).PaddingVertical(2.5f, Unit.Millimetre).PaddingHorizontal(1.5f, Unit.Millimetre);
+
+    /// <summary>
+    /// The totals. Net prices: the net amount (after a discount of the document: subtotal, discount, net amount), one line per tax case and rate,
+    /// the total. Gross prices: subtotal and discount when there is one, the total, then the tax included in it, one line per case and rate.
+    /// </summary>
+    private static void Totals(IContainer container, PrintDocument doc, PrintLabels labels, DocFmt fmt, string design, string accent)
+    {
+        var totals = doc.Totals;
+        var money = (decimal amount) => fmt.Money(amount, doc.Currency);
+        var several = totals.TaxLines.Count > 1;
+        string TaxLabel(PrintTaxLine t, string word) =>
+            $"{t.Label ?? word} {fmt.Percent(t.Percent)} %" + (several || doc.PricesGross ? $" {labels.TaxOn} {money(t.Net)}" : string.Empty);
+
+        container.Column(col =>
+        {
+            if (totals.Discount != 0m)
+            {
+                Row(col, labels.Subtotal, money(totals.LinesTotal));
+                var discount = totals.DiscountLabel is { Length: > 0 } own ? own : labels.Discount;
+                if (totals.DiscountPercent is { } percent && percent != 0m)
+                {
+                    discount += $" ({fmt.Percent(percent)} %)";
+                }
+
+                Row(col, discount, money(-totals.Discount));
+            }
+
+            if (!doc.PricesGross)
+            {
+                Row(col, labels.NetTotal, money(totals.Net));
+                foreach (var tax in totals.TaxLines)
+                {
+                    Row(col, TaxLabel(tax, labels.Vat), money(tax.Tax));
+                }
+            }
+
+            // the total: under a grey line (classic), between two lines of ink (lines), white on the accent (accent)
+            var grand = col.Item().PaddingTop(2, Unit.Millimetre);
+            grand = design switch
+            {
+                DocumentDesigns.Lines => grand.BorderTop(1).BorderBottom(1).BorderColor(LetterFrame.Ink).PaddingVertical(2, Unit.Millimetre),
+                DocumentDesigns.Accent => grand.Background(accent).PaddingVertical(2, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre),
+                _ => grand.BorderTop(1).BorderColor("#cbd5e1").PaddingTop(2, Unit.Millimetre),
+            };
+            var onAccent = design == DocumentDesigns.Accent;
+            grand.Row(r =>
+            {
+                r.RelativeItem().AlignBottom().Text(labels.GrandTotal).Bold().FontSize(11).FontColor(onAccent ? Colors.White : LetterFrame.Ink);
+                r.AutoItem().Text(money(totals.Gross)).Bold().FontSize(15).FontColor(onAccent ? Colors.White : accent);
+            });
+
+            if (doc.PricesGross)
+            {
+                col.Item().PaddingTop(1.5f, Unit.Millimetre);
+                Row(col, labels.NetTotal, money(totals.Net), small: true);
+                foreach (var tax in totals.TaxLines)
+                {
+                    Row(col, TaxLabel(tax, labels.VatIncluded), money(tax.Tax), small: true);
+                }
+            }
+        });
+    }
+
+    private static void Row(ColumnDescriptor col, string label, string value, bool small = false)
+        => col.Item().PaddingVertical(1.2f).Row(r =>
+        {
+            var left = r.RelativeItem().Text(label).FontColor(small ? LetterFrame.Muted : "#374151");
+            var right = r.AutoItem().Text(value);
+            if (small)
+            {
+                left.FontSize(8.5f);
+                right.FontSize(8.5f).FontColor(LetterFrame.Muted);
+            }
+        });
+
+    /// <summary>The box of the terms (with the line of the cash discount): grey (classic), between lines (lines), with a bar in the accent (accent).</summary>
+    private static void Terms(ColumnDescriptor col, PrintDocument doc, PrintLabels labels, DocFmt fmt, string design, string accent)
+    {
+        var cash = doc.ShowPrices && doc.Totals.CashDiscount is { } c ? PrintTexts.CashDiscount(c, doc.Currency, labels, fmt) : null;
+        if (string.IsNullOrWhiteSpace(doc.Terms) && cash is null)
+        {
+            return;
+        }
+
+        var box = col.Item().PaddingTop(8, Unit.Millimetre);
+        box = design switch
+        {
+            DocumentDesigns.Lines => box.BorderTop(0.5f).BorderBottom(0.5f).BorderColor(LetterFrame.Line).PaddingVertical(3, Unit.Millimetre),
+            DocumentDesigns.Accent => box.BorderLeft(1.2f, Unit.Millimetre).BorderColor(accent).Background(LetterFrame.Soft).Padding(4, Unit.Millimetre),
+            _ => box.Background(LetterFrame.Soft).Padding(4, Unit.Millimetre),
+        };
+        box.Column(inner =>
+        {
+            inner.Item().Text(doc.TermsTitle ?? labels.TermsTitle).SemiBold();
+            if (!string.IsNullOrWhiteSpace(doc.Terms))
+            {
+                inner.Item().PaddingTop(2).Text(doc.Terms.Trim()).FontColor("#374151");
+            }
+
+            if (cash is not null)
+            {
+                inner.Item().PaddingTop(2).Text(cash).FontColor("#374151");
+            }
+        });
+    }
+
+    private static void Closing(ColumnDescriptor col, PrintDocument doc, PrintStationery stationery, string accent)
+    {
+        if (string.IsNullOrWhiteSpace(doc.ClosingText) && string.IsNullOrWhiteSpace(stationery.Signature))
+        {
+            return;
+        }
+
+        col.Item().PaddingTop(8, Unit.Millimetre).Row(row =>
+        {
+            row.RelativeItem().Text((doc.ClosingText ?? string.Empty).Trim());
+            if (!string.IsNullOrWhiteSpace(stationery.Signature))
+            {
+                row.AutoItem().AlignBottom().Text(stationery.Signature).Italic().FontSize(16).FontColor(accent);
+            }
+        });
+    }
+
+    /// <summary>The fields to sign: a line each with its label under it, side by side ("Datum", "Unterschrift").</summary>
+    private static void SignatureFields(ColumnDescriptor col, PrintDocument doc)
+    {
+        var fields = doc.SignatureFields.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+        if (fields.Count == 0)
+        {
+            return;
+        }
+
+        col.Item().PaddingTop(10, Unit.Millimetre).ShowEntire().Column(block =>
+        {
+            if (!string.IsNullOrWhiteSpace(doc.SignatureTitle))
+            {
+                block.Item().Text(doc.SignatureTitle.Trim()).SemiBold();
+            }
+
+            block.Item().PaddingTop(12, Unit.Millimetre).Row(row =>
+            {
+                row.Spacing(10, Unit.Millimetre);
+                foreach (var field in fields)
+                {
+                    row.RelativeItem().BorderTop(0.6f).BorderColor(LetterFrame.Ink).PaddingTop(1.5f).Text(field.Trim()).FontSize(8.5f).FontColor(LetterFrame.Muted);
+                }
+            });
+        });
+    }
+}

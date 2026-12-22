@@ -1,0 +1,340 @@
+using System.Globalization;
+using System.Text.Json;
+using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Extensions;
+using MatBiz.Domain;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Extensions;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
+using MatBiz.Kernel.Texts;
+using MatBiz.Rendering;
+
+namespace MatBiz.Kernel.Documents.Output;
+
+/// <summary>The facts a document type may name in <see cref="DocumentTypeDefinition.Facts"/> (and <c>field.&lt;key&gt;</c> for a field of its head).</summary>
+public static class PrintFacts
+{
+    /// <summary>The number (a draft: "wird beim Ausstellen vergeben").</summary>
+    public const string Number = "number";
+
+    /// <summary>The date of the document.</summary>
+    public const string Date = "date";
+
+    /// <summary>The number of the contact.</summary>
+    public const string CustomerNumber = "customerNumber";
+
+    /// <summary>The date or the period of supply.</summary>
+    public const string SupplyDate = "supplyDate";
+
+    /// <summary>The due date.</summary>
+    public const string DueDate = "dueDate";
+
+    /// <summary>Until when a quote holds.</summary>
+    public const string ValidUntil = "validUntil";
+
+    /// <summary>The days of the payment term ("14 Tage", "sofort").</summary>
+    public const string PaymentTerm = "paymentTerm";
+
+    /// <summary>The reference of the customer.</summary>
+    public const string Reference = "reference";
+
+    /// <summary>The buyer reference of the e-invoice (Leitweg-ID).</summary>
+    public const string BuyerReference = "buyerReference";
+
+    /// <summary>The prefix of a field of the head of the type (<c>field.project</c>).</summary>
+    public const string FieldPrefix = "field.";
+
+    /// <summary>What a type without facts of its own shows: number, date, customer number, supply, due date, valid until, reference (each when it has a value).</summary>
+    public static IReadOnlyList<string> Default { get; } = [Number, Date, CustomerNumber, SupplyDate, DueDate, ValidUntil, Reference, BuyerReference];
+}
+
+/// <summary>
+/// Changes the print model of the documents of one type (<see cref="PrintManifest.PrintCustomizer{T}"/>): another title for a correction, a
+/// box of conditions for a quote, fields to sign for a delivery note (W-02, W-03). Runs while its module is on, after the core built the model,
+/// for a draft and once at the issue (the result is stored with the document).
+/// </summary>
+public interface IPrintCustomizer
+{
+    /// <summary>The document type it changes (<c>invoicing.invoice</c>).</summary>
+    string TypeId { get; }
+
+    /// <summary>The print model of <paramref name="document"/> as it shall be.</summary>
+    PrintDocument Customize(DocumentDto document, PrintDocument print);
+}
+
+/// <summary>A customizer of print models in a manifest.</summary>
+/// <param name="Implementation">The <see cref="IPrintCustomizer"/>.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record PrintCustomizerDefinition(Type Implementation, string ModuleId);
+
+/// <summary>The declaration of a customizer of print models in a module's manifest.</summary>
+public static class PrintManifest
+{
+    /// <summary>A customizer of the print models of the module's document types (<see cref="IPrintCustomizer"/>).</summary>
+    public static ModuleBuilder PrintCustomizer<TCustomizer>(this ModuleBuilder module)
+        where TCustomizer : class, IPrintCustomizer
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return module.Add(new PrintCustomizerDefinition(typeof(TCustomizer), module.ModuleId));
+    }
+}
+
+/// <summary>A print model with its letterhead.</summary>
+/// <param name="Document">The document as it is printed.</param>
+/// <param name="Stationery">The letterhead.</param>
+/// <param name="Logo">The logo in it, with its hash (stored once at the issue); null for none.</param>
+internal sealed record PrintModel(PrintDocument Document, PrintStationery Stationery, CompanyLogoDto? Logo);
+
+/// <summary>
+/// Builds the print model of a document (V-07): title from <c>TitleKey</c>, facts from <c>Facts</c>, the address from the snapshot, positions
+/// with the lines of the extensions under them (<see cref="ILineExtension.PrintTextAsync"/>), totals, notes of the tax cases, terms; the
+/// letterhead from the company (a draft: the master data; an issued document: its snapshot <c>Seller</c>), the stationery and the logo. Every
+/// word in the language of the document. Then every <see cref="IPrintCustomizer"/> of the type.
+/// </summary>
+internal sealed class PrintDocumentBuilder(
+    IBizHost host,
+    ICompanyReader companies,
+    StationeryService stationery,
+    ILineExtensions extensions,
+    IModules modules,
+    IServiceProvider services)
+{
+    /// <summary>The culture of a language of MatBiz: <c>en</c> is <c>en-GB</c>, everything else <c>de-DE</c>; a culture name stays.</summary>
+    public static string CultureOf(string? language) => language switch
+    {
+        null or "" => "de-DE",
+        _ when language.Contains('-', StringComparison.Ordinal) => language,
+        _ when language.StartsWith("en", StringComparison.OrdinalIgnoreCase) => "en-GB",
+        _ => "de-DE",
+    };
+
+    /// <summary>The model of <paramref name="document"/> of <paramref name="type"/>; a draft carries the stamp "ENTWURF".</summary>
+    public async Task<PrintModel> BuildAsync(DocumentDto document, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(type);
+        var language = BizLanguages.Normalize(document.Language);
+        var culture = CultureOf(language);
+        var labels = PrintLabels.For(culture);
+        var fmt = DocFmt.For(culture);
+        string T(string key, params object[] args) => Text.In(language, key, args);
+
+        var company = await companies.CurrentAsync(ct);
+        var logo = await companies.LogoAsync(ct);
+        var values = await stationery.ValuesAsync(ct);
+        var who = document.Seller is { } seller ? PrintCompany.Of(seller, company) : PrintCompany.Of(company);
+        var letterhead = PrintStationeryFactory.Build(who, values, logo, language);
+
+        var draft = document.Phase == DocumentPhase.Draft;
+        var print = new PrintDocument
+        {
+            Title = T(type.TitleKey),
+            Number = document.Number,
+            Language = culture,
+            Currency = document.Currency,
+            Facts = Facts(document, type, labels, fmt, T),
+            RecipientLines = Recipient(document, company.Country),
+            Subject = Clean(document.Subject),
+            IntroText = Clean(document.IntroText),
+            Lines = await LinesAsync(document, type, ct),
+            PricesGross = document.PriceMode == PriceMode.Gross,
+            Totals = Totals(document),
+            TaxNotes = [.. document.Notes.Select(n => n.Text).Append(Clean(document.ExemptionReason)).OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.Ordinal)],
+            Terms = Terms(document, type, labels, fmt),
+            ClosingText = Clean(document.ClosingText),
+            Stamp = draft ? labels.Draft : null,
+            ShowPrices = type.ShowPrices,
+        };
+
+        foreach (var definition in RecordParts.Of<PrintCustomizerDefinition>(modules, host.Actor.CompanyId, d => d.ModuleId))
+        {
+            var customizer = RecordParts.Make<IPrintCustomizer>(services, definition.Implementation);
+            if (string.Equals(customizer.TypeId, document.TypeId, StringComparison.Ordinal))
+            {
+                print = customizer.Customize(document, print) ?? print;
+            }
+        }
+
+        return new PrintModel(print, letterhead, logo);
+    }
+
+    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
+    {
+        string T(string key, params object[] args) => t(key, args);
+        var facts = new List<PrintFact>();
+        void Add(string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                facts.Add(new PrintFact(label, value.Trim()));
+            }
+        }
+
+        foreach (var key in type.Facts.Count > 0 ? type.Facts : PrintFacts.Default)
+        {
+            switch (key)
+            {
+                case PrintFacts.Number:
+                    Add(T("doc.Fact.Number"), document.Number ?? labels.NumberPending);
+                    break;
+                case PrintFacts.Date:
+                    Add(T("doc.Fact.Date"), fmt.Date(document.DocumentDate));
+                    break;
+                case PrintFacts.CustomerNumber:
+                    Add(T("doc.Fact.CustomerNumber"), document.Contact?.Number);
+                    break;
+                case PrintFacts.SupplyDate when document.SupplyDateTo is { } to && document.SupplyDate is { } from && to != from:
+                    Add(T("doc.Fact.SupplyPeriod"), T("doc.Fact.Period", fmt.Date(from), fmt.Date(to)));
+                    break;
+                case PrintFacts.SupplyDate:
+                    Add(T("doc.Fact.SupplyDate"), fmt.Date(document.SupplyDate ?? document.SupplyDateTo));
+                    break;
+                case PrintFacts.DueDate when type.ShowPrices && document.ValidUntil is null:
+                    Add(T("doc.Fact.DueDate"), fmt.Date(document.DueDate));
+                    break;
+                case PrintFacts.ValidUntil:
+                    Add(T("doc.Fact.ValidUntil"), fmt.Date(document.ValidUntil));
+                    break;
+                case PrintFacts.PaymentTerm:
+                    Add(T("doc.Fact.PaymentTerm"), document.PaymentTermDays == 0 ? T("doc.Fact.Immediately") : T("doc.Fact.Days", document.PaymentTermDays));
+                    break;
+                case PrintFacts.Reference:
+                    Add(T("doc.Fact.Reference"), document.Reference);
+                    break;
+                case PrintFacts.BuyerReference:
+                    Add(T("doc.Fact.BuyerReference"), document.Contact?.BuyerReference);
+                    break;
+                default:
+                    if (key.StartsWith(PrintFacts.FieldPrefix, StringComparison.Ordinal)
+                        && type.Fields.FirstOrDefault(f => f.Key == key[PrintFacts.FieldPrefix.Length..]) is { } field
+                        && document.Fields.TryGetValue(field.Key, out var value))
+                    {
+                        Add(T(field.LabelKey), FieldValue(field, value, fmt, T));
+                    }
+
+                    break;
+            }
+        }
+
+        return facts;
+    }
+
+    private static string? FieldValue(DocumentFieldDefinition field, JsonElement value, DocFmt fmt, Func<string, object[], string> t) => (field.Type, value.ValueKind) switch
+    {
+        (DocumentFieldType.Number, JsonValueKind.Number) => value.GetDecimal().ToString("#,0.####", fmt.Culture),
+        (DocumentFieldType.Date, JsonValueKind.String) when DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) => fmt.Date(date),
+        (DocumentFieldType.Bool, JsonValueKind.True) => t("doc.Fact.Yes", []),
+        (DocumentFieldType.Bool, JsonValueKind.False) => t("doc.Fact.No", []),
+        (_, JsonValueKind.String) => value.GetString(),
+        (_, JsonValueKind.Number) => value.GetRawText(),
+        _ => null,
+    };
+
+    /// <summary>The address in the window: the billing address of the snapshot, the country in capitals when it is not the company's.</summary>
+    private static List<string> Recipient(DocumentDto document, string companyCountry)
+    {
+        var address = document.BillingAddress;
+        if (address is null)
+        {
+            return [.. new[] { document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson }.OfType<string>().Where(l => l.Trim().Length > 0).Select(l => l.Trim())];
+        }
+
+        var country = address.Country?.Trim().ToUpperInvariant();
+        string? countryLine = null;
+        if (!string.IsNullOrEmpty(country) && !string.Equals(country, companyCountry, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                countryLine = new RegionInfo(country).EnglishName.ToUpperInvariant();
+            }
+            catch (ArgumentException)
+            {
+                countryLine = country;
+            }
+        }
+
+        var place = string.Join(' ', new[] { address.PostalCode, address.City }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
+        return [.. new[] { address.Name, address.NameLine2, address.ContactPerson, address.Street, address.Street2, place, countryLine }
+            .OfType<string>().Select(l => l.Trim()).Where(l => l.Length > 0)];
+    }
+
+    private async Task<List<PrintLine>> LinesAsync(DocumentDto document, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        var printing = extensions.For(new LineScope(type.Id, type.MovesGoods));
+        var lines = new List<PrintLine>();
+        var position = 0;
+        foreach (var line in document.Lines.OrderBy(l => l.Position))
+        {
+            if (line.Kind == DocumentLineKind.Text)
+            {
+                lines.Add(new PrintLine { IsText = true, Name = line.Name, Description = Clean(line.Description) });
+                continue;
+            }
+
+            var notes = new List<string>();
+            foreach (var extension in printing)
+            {
+                JsonElement? data = line.Extensions.TryGetValue(extension.Id, out var value) ? value : null;
+                if (await extension.PrintTextAsync(new LineContext(type.Id, document.Id, line.Id, line.ItemId, line.Quantity), data, ct) is { Length: > 0 } text)
+                {
+                    notes.Add(text);
+                }
+            }
+
+            lines.Add(new PrintLine
+            {
+                Position = ++position,
+                Name = line.Name,
+                Description = Clean(line.Description),
+                Notes = notes,
+                Quantity = line.Quantity,
+                Unit = Clean(line.Unit),
+                UnitPrice = line.UnitPrice,
+                DiscountPercent = line.DiscountPercent,
+                TaxPercent = line.TaxPercent,
+                Amount = line.Amount,
+            });
+        }
+
+        return lines;
+    }
+
+    private static PrintTotals Totals(DocumentDto document)
+    {
+        var totals = document.Totals;
+        return new PrintTotals
+        {
+            LinesTotal = totals.LinesTotal,
+            Discount = totals.Discount,
+            DiscountPercent = document.DiscountPercent,
+            DiscountLabel = Clean(document.DiscountLabel),
+            Net = totals.Net,
+            Tax = totals.Tax,
+            Gross = totals.Gross,
+
+            // the standard rate is "Umsatzsteuer" on paper; every other case says its name
+            TaxLines = [.. totals.TaxLines.Select(t => new PrintTaxLine(t.Category == TaxCategory.S ? null : t.Label, t.Percent, t.Net, t.Tax))],
+            CashDiscount = totals.CashDiscount is { } cash ? new PrintCashDiscount(cash.Percent, cash.Until, cash.Amount, cash.Payable) : null,
+        };
+    }
+
+    /// <summary>The payment terms of a document with prices that is due (not a quote, not a counter document).</summary>
+    private static string? Terms(DocumentDto document, DocumentTypeDefinition type, PrintLabels labels, DocFmt fmt)
+    {
+        var due = type.Facts.Count > 0 ? type.Facts.Contains(PrintFacts.DueDate) || type.Facts.Contains(PrintFacts.PaymentTerm) : document.ValidUntil is null;
+        if (!type.ShowPrices || !due || document.DueDate is null || document.Kind != DocumentKind.Regular || type.Direction != TaxDirection.Output)
+        {
+            return null;
+        }
+
+        return document.PaymentTermDays == 0
+            ? labels.TermsImmediately
+            : PrintTexts.Expand(labels.TermsDue, document.PaymentTermDays, document.DueDate, fmt);
+    }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}

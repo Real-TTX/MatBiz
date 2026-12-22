@@ -6,6 +6,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -96,6 +97,9 @@ public sealed class DocumentProbe
 {
     /// <summary>The steps of the issue throw for these companies.</summary>
     public ConcurrentDictionary<long, bool> FailingIssue { get; } = new();
+
+    /// <summary>The print model of notes cannot be made for these companies (V-07: drawing fails).</summary>
+    public ConcurrentDictionary<long, bool> FailingPrint { get; } = new();
 
     /// <summary>The steps of the issue wait this long (to issue two documents at the same moment).</summary>
     public TimeSpan IssueDelay { get; set; }
@@ -209,7 +213,25 @@ public sealed class TestDocumentsModule : BizModule
         .DocumentType(OrderType)
         .DocumentType(BillType)
         .DocumentIssueStep<TestIssueStep>()
-        .LineExtension<CheckExtension>();
+        .LineExtension<CheckExtension>()
+        .PrintCustomizer<TestPrintCustomizer>();
+}
+
+/// <summary>The customizer of the print model of notes (V-07): a box of terms of its own; throws for the companies in <see cref="DocumentProbe.FailingPrint"/>.</summary>
+public sealed class TestPrintCustomizer(DocumentProbe probe, IBizHost host) : IPrintCustomizer
+{
+    public string TypeId => TestDocumentsModule.Note;
+
+    public MatBiz.Rendering.PrintDocument Customize(DocumentDto document, MatBiz.Rendering.PrintDocument print)
+    {
+        ArgumentNullException.ThrowIfNull(print);
+        if (host.Actor.CompanyId is { } company && probe.FailingPrint.ContainsKey(company))
+        {
+            throw new InvalidOperationException("The paper could not be drawn.");
+        }
+
+        return print with { TermsTitle = "Notiz" };
+    }
 }
 
 /// <summary>The payload of <c>test.note.issued</c>.</summary>

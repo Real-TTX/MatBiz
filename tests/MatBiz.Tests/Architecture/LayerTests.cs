@@ -51,6 +51,25 @@ public sealed class LayerTests
             .Concat(ArchitectureRules.DataUse(Layers.Host.GetTypes(), HostDataExceptions)));
 
     [Fact]
+    public void Rendering_references_no_matbiz_project_and_neither_the_web_nor_the_modules_reference_it()
+    {
+        Expect.None(ArchitectureRules.RenderingReferences(
+            Layers.Rendering,
+            Project("MatBiz.Rendering"),
+            Layers.Web,
+            [Project("MatBiz.Web"), .. Repo.ModuleProjects()]));
+        Assert.Contains(Layers.Kernel.GetReferencedAssemblies(), a => a.Name == ArchitectureRules.RenderingName);
+        Assert.DoesNotContain(Layers.Modules, m => Layers.Name(m) == ArchitectureRules.RenderingName);
+
+        // the words of the stationery in the contracts are those of the paper
+        Assert.Equal(MatBiz.Rendering.DocumentDesigns.All, MatBiz.Contracts.Documents.StationeryChoices.Designs);
+        Assert.Equal(MatBiz.Rendering.DocumentLayouts.All, MatBiz.Contracts.Documents.StationeryChoices.Layouts);
+        Assert.Equal(MatBiz.Rendering.DocumentLogoSizes.All, MatBiz.Contracts.Documents.StationeryChoices.LogoSizes);
+        Assert.Equal(MatBiz.Rendering.DocumentDesigns.DefaultAccent, MatBiz.Contracts.Documents.StationeryChoices.DefaultAccent);
+        Assert.Equal(MatBiz.Rendering.DocumentFooter.MaxColumns, MatBiz.Contracts.Documents.StationeryChoices.MaxFooterColumns);
+    }
+
+    [Fact]
     public void Nobody_opens_internals_for_the_web() =>
         Expect.None(ArchitectureRules.InternalsOpenedToOthers(Layers.KernelAndModules));
 

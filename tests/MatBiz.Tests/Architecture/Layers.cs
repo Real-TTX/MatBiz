@@ -27,6 +27,9 @@ public static class Layers
     /// <summary><c>MatBiz</c>: the standalone host.</summary>
     public static Assembly Host { get; } = typeof(Program).Assembly;
 
+    /// <summary><c>MatBiz.Rendering</c> (V-07): the paper of documents, a layer of its own below the kernel, not a module and none of the five.</summary>
+    public static Assembly Rendering { get; } = typeof(MatBiz.Rendering.DocumentPdf).Assembly;
+
     /// <summary>The five fixed layers.</summary>
     public static IReadOnlyList<Assembly> Fixed { get; } = [Domain, Contracts, Kernel, Web, Host];
 
@@ -45,7 +48,7 @@ public static class Layers
     // A module that was removed from src/Modules can leave its dll behind in the output folder; only modules with a project count.
     private static List<Assembly> LoadModules()
     {
-        var fixedNames = Fixed.Select(Name).ToHashSet(StringComparer.Ordinal);
+        var fixedNames = Fixed.Select(Name).Append(Name(Rendering)).ToHashSet(StringComparer.Ordinal);
         var projects = Repo.ModuleProjects().Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.Ordinal);
         return [.. Directory.EnumerateFiles(AppContext.BaseDirectory, "MatBiz.*.dll")
             .Select(f => AssemblyName.GetAssemblyName(f))

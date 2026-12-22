@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Pages.Company.StationeryModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["company.Title"].Value;
+    ViewData["PageSub"] = Model.Company.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Title"].Value, "/Company"), (L["company.Tabs.Stationery"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_CompanyTabs" model="@("Stationery")" />
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["company.Stationery.Look"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Design" kind="select" label="@L["company.Field.Design"]" value="@Model.Design" options="Model.Designs" />
+            <mat-field name="Layout" kind="select" label="@L["company.Field.Layout"]" value="@Model.Layout" options="Model.Layouts" />
+            <mat-field name="LogoSize" kind="select" label="@L["company.Field.LogoSize"]" value="@Model.LogoSize" options="Model.LogoSizes" hint="@L["company.Field.LogoSize.Hint"]" />
+            <mat-field name="AccentColor" label="@L["company.Field.AccentColor"]" hint="@L["company.Field.AccentColor.Hint"]" value="@Model.AccentColor" maxlength="7" mono />
+            <mat-field name="Signature" label="@L["company.Field.Signature"]" hint="@L["company.Field.Signature.Hint"]" value="@Model.Signature" maxlength="60" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["company.Stationery.Footer"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <p class="mat-hint">@L["company.Stationery.FooterHint", Model.Placeholders]</p>
+            @for (var i = 0; i < Model.Footer.Count; i++)
+            {
+                <mat-field name="@($"Footer[{i}]")" kind="textarea" rows="5" label="@L["company.Field.FooterColumn", i + 1]" value="@Model.Footer[i]" maxlength="1000" mono />
+            }
+        </div>
+    </div>
+    <mat-buttons save="@L["company.Save"].Value" />
+</form>
+<div class="mat-card">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["company.Stationery.Sample"]</h2></div>
+    <div class="mat-card__body">
+        <figure class="mat-figure">
+            <img class="mat-img mat-img--thumb" id="stationery-sample" src="/Company/Stationery?handler=Sample&amp;v=@Model.SavedRevision" width="794" height="1123" alt="@L["company.Stationery.SampleAlt"]" />
+            <figcaption>@L["company.Stationery.SampleText"]</figcaption>
+        </figure>
+    </div>
+</div>

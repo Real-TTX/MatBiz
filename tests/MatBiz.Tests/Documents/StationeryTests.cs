@@ -1,0 +1,170 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Client;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Editions;
+using MatBiz.Contracts.Rights;
+using MatBiz.Kernel.Documents.Output;
+using MatBiz.Tests.Client;
+using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tests.Documents;
+
+/// <summary>The stationery of a company (V-07): its own, saved with a revision, checked at its fields, set by an industry where nothing was chosen.</summary>
+[Collection(DocumentsCollection.Name)]
+public sealed class StationeryTests(DocumentsFactory app)
+{
+    [DatabaseFact]
+    public async Task A_company_does_not_see_the_stationery_of_another()
+    {
+        var first = await app.CompanyAsync("Briefpapier A");
+        var second = await app.CompanyAsync("Briefpapier B");
+        await StationeryAsync(first, s => s.SaveAsync(new StationeryInput { Design = "lines", AccentColor = "#8B5E3C", Signature = "Danke!" }, 0));
+
+        var own = await StationeryAsync(first, s => s.GetAsync());
+        Assert.Equal(("lines", "#8b5e3c", "Danke!", true), (own.Design, own.AccentColor, own.Signature, own.IsSaved));
+
+        var other = await StationeryAsync(second, s => s.GetAsync());
+        Assert.Equal(("classic", "classic", "medium", StationeryChoices.DefaultAccent, false, 0L), (other.Design, other.Layout, other.LogoSize, other.AccentColor, other.IsSaved, other.Revision));
+        Assert.Null(other.Signature);
+        Assert.Equal(4, other.DefaultFooterColumns.Count);
+    }
+
+    [DatabaseFact]
+    public async Task Saving_with_an_old_revision_is_a_conflict()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        var saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { Design = "accent" }, 0));
+        Assert.Equal(1, saved.Revision);
+        var again = await StationeryAsync(company, s => s.SaveAsync(saved.ToInput() with { Layout = "right" }, saved.Revision));
+        Assert.Equal(("accent", "right"), (again.Design, again.Layout));
+
+        await Assert.ThrowsAsync<BizConflictException>(() => StationeryAsync(company, s => s.SaveAsync(new StationeryInput { Design = "lines" }, saved.Revision)));
+        Assert.Equal("accent", (await StationeryAsync(company, s => s.GetAsync())).Design);
+
+        // a standard footer sent back unchanged is kept as none
+        var standard = await StationeryAsync(company, s => s.SaveAsync(again.ToInput() with { FooterColumns = [.. again.DefaultFooterColumns.Select(c => c.Replace("\n", "\r\n", StringComparison.Ordinal))] }, again.Revision));
+        Assert.Empty(standard.FooterColumns);
+        var own = await StationeryAsync(company, s => s.SaveAsync(standard.ToInput() with { FooterColumns = ["{Name}", "", "IBAN {Iban}"] }, standard.Revision));
+        Assert.Equal(["{Name}", "", "IBAN {Iban}"], own.FooterColumns);
+    }
+
+    [DatabaseFact]
+    public async Task A_colour_that_is_none_is_refused_at_its_field()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        var colour = await Assert.ThrowsAsync<BizException>(() => StationeryAsync(company, s => s.SaveAsync(new StationeryInput { AccentColor = "teal" }, 0)));
+        Assert.Equal(("invalid_color", StationeryService.AccentColorField), (colour.Code, colour.Field));
+
+        var design = await Assert.ThrowsAsync<BizException>(() => StationeryAsync(company, s => s.SaveAsync(new StationeryInput { Design = "baroque" }, 0)));
+        Assert.Equal(("invalid", StationeryService.DesignField), (design.Code, design.Field));
+
+        var footer = await Assert.ThrowsAsync<BizException>(() => StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["a", "b", "c", "d", "e"] }, 0)));
+        Assert.Equal(("too_many", StationeryService.FooterField), (footer.Code, footer.Field));
+        Assert.False((await StationeryAsync(company, s => s.GetAsync())).IsSaved);
+
+        // only whoever may change the master data
+        var refused = await Assert.ThrowsAsync<BizException>(() => app.AsAsync(TestActors.Person(company), sp => sp.GetRequiredService<StationeryService>().GetAsync()));
+        Assert.Equal("forbidden", refused.Code);
+    }
+
+    [DatabaseFact]
+    public async Task The_sample_changes_with_the_stationery_and_an_industry_sets_only_what_was_not_chosen()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        var classic = await StationeryAsync(company, s => s.SampleAsync(new StationeryInput()));
+        var accent = await StationeryAsync(company, s => s.SampleAsync(new StationeryInput { Design = "accent", AccentColor = "#e11d48" }));
+        Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], classic.Take(4));
+        Assert.NotEqual(classic, accent);
+
+        await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { Design = "lines" }, 0));
+        var section = JsonDocument.Parse("""{"design": "accent", "accentColor": "#8b5e3c", "logoSize": "huge", "colour": "red"}""").RootElement;
+        var changes = await app.AsAsync(TestActors.Admin(company), async sp =>
+        {
+            var step = sp.GetServices<Kernel.Editions.IEditionStep>().Single(s => s.Section == "templates");
+            var preview = await step.PreviewAsync(section, default);
+            await step.ApplyAsync(section, default);
+            return preview;
+        });
+        Assert.Equal(
+            [(EditionChangeKind.Skip, "design"), (EditionChangeKind.Set, "accentColor"), (EditionChangeKind.Unavailable, "logoSize"), (EditionChangeKind.Unavailable, "colour")],
+            changes.Select(c => (c.Kind, c.Key)));
+        var now = await StationeryAsync(company, s => s.GetAsync());
+        Assert.Equal(("lines", "#8b5e3c", "medium"), (now.Design, now.AccentColor, now.LogoSize));
+    }
+
+    [DatabaseFact]
+    public async Task The_page_and_the_api_save_the_stationery_and_draw_the_sample()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        var client = app.ClientAs(TestActors.Person(company, KernelRights.CompanyManage));
+        var page = await client.AssertPageAsync("/Company/Stationery");
+        Assert.Contains("href=\"/Company/Stationery\"", page, StringComparison.Ordinal);
+        Assert.Contains("{Iban}", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+
+        using (var sample = await client.GetAsync(new Uri("/Company/Stationery?handler=Sample", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.OK, sample.StatusCode);
+            Assert.Equal("image/png", sample.Content.Headers.ContentType?.MediaType);
+        }
+
+        using (var wrong = await client.PostFormAsync("/Company/Stationery", new Dictionary<string, string> { ["Design"] = "classic", ["AccentColor"] = "blau", ["Revision"] = "0" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, wrong.StatusCode);
+            Assert.Contains("Das ist keine Farbe", WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        }
+
+        using (var saved = await client.PostFormAsync("/Company/Stationery", new Dictionary<string, string>
+               {
+                   ["Design"] = "lines", ["Layout"] = "centered", ["LogoSize"] = "large", ["AccentColor"] = "#123456", ["Signature"] = "Danke!", ["Revision"] = "0",
+                   ["Footer[0]"] = "{Name}", ["Footer[1]"] = "", ["Footer[2]"] = "", ["Footer[3]"] = "",
+               }))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        }
+
+        var api = await client.GetJsonAsync<StationeryDto>(ClientKit.Api + "company/stationery");
+        Assert.Equal(("lines", "centered", "large", "#123456", 1L), (api.Design, api.Layout, api.LogoSize, api.AccentColor, api.Revision));
+        Assert.Equal(["{Name}"], api.FooterColumns);
+
+        using (var put = await client.PutAsJsonAsync(ClientKit.Api + "company/stationery", api.ToInput() with { Design = "accent", Revision = 1 }, PageKit.Json))
+        {
+            Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        }
+
+        using (var stale = await client.PutAsJsonAsync(ClientKit.Api + "company/stationery", api.ToInput() with { Revision = 1 }, PageKit.Json))
+        {
+            await ClientKit.ProblemAsync(stale, HttpStatusCode.Conflict, ApiCodes.Conflict);
+        }
+
+        using (var bad = await client.PutAsJsonAsync(ClientKit.Api + "company/stationery", api.ToInput() with { AccentColor = "#12", Revision = 2 }, PageKit.Json))
+        {
+            var problem = await ClientKit.ProblemAsync(bad, (HttpStatusCode)422, "invalid_color");
+            Assert.Equal("AccentColor", problem.GetProperty("field").GetString());
+        }
+
+        using (var png = await client.PostAsJsonAsync(ClientKit.Api + "company/stationery/sample", new StationeryInput { Design = "accent" }, PageKit.Json))
+        {
+            Assert.Equal(HttpStatusCode.OK, png.StatusCode);
+            Assert.Equal("image/png", png.Content.Headers.ContentType?.MediaType);
+        }
+
+        // without the right to change the master data: neither page nor API
+        var person = app.ClientAs(TestActors.Person(company));
+        using (var forbidden = await person.GetAsync(new Uri("/Company/Stationery", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+
+        using (var api403 = await person.GetAsync(new Uri(ClientKit.Api + "company/stationery", UriKind.Relative)))
+        {
+            await ClientKit.ProblemAsync(api403, HttpStatusCode.Forbidden, ApiCodes.Forbidden);
+        }
+    }
+
+    private Task<T> StationeryAsync<T>(long company, Func<StationeryService, Task<T>> action) =>
+        app.AsAsync(TestActors.Admin(company), sp => action(sp.GetRequiredService<StationeryService>()));
+}

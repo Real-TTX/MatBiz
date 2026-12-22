@@ -15,6 +15,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MatBiz.Contracts\MatBiz.Contracts.csproj" />
+    <!-- V-07: the paper of documents (PDF, page images); a layer of its own, only the kernel takes it -->
+    <ProjectReference Include="..\MatBiz.Rendering\MatBiz.Rendering.csproj" />
   </ItemGroup>
 
   <ItemGroup>

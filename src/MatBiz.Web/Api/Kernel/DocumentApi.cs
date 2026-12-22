@@ -3,6 +3,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Lists;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Output;
 using MatBiz.Web.Hosting;
 using Microsoft.AspNetCore.Mvc;
 
@@ -152,7 +153,42 @@ public static class DocumentApi
             .RequireRight(type.ReadPermission)
             .Produces<List<DocumentOpenQuantity>>();
 
+        MapOutput(group, typeId, type.ReadPermission);
         return group;
+    }
+
+    /// <summary>
+    /// V-07: <c>GET {id}/pdf</c> (a draft drawn fresh with its stamp, an issued document the PDF stored at its issue), <c>GET {id}/preview?page=&amp;dpi=</c>
+    /// (a page as PNG, header <c>X-Page-Count</c>) and <c>GET {id}/files</c> (what is stored with it), all over <see cref="IDocumentOutput"/>.
+    /// </summary>
+    private static void MapOutput(RouteGroupBuilder group, string typeId, string readPermission)
+    {
+        group.MapGet("/{id:guid}/pdf", (Guid id, IDocuments documents, IDocumentOutput output, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            var file = await output.PdfAsync(id, ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }))
+            .RequireRight(readPermission)
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf");
+
+        group.MapGet("/{id:guid}/preview", (Guid id, int? page, int? dpi, HttpResponse response, IDocuments documents, IDocumentOutput output, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            var preview = await output.PreviewAsync(id, page ?? 1, dpi ?? 110, ct);
+            response.Headers["X-Page-Count"] = preview.PageCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Results.File(preview.Content, "image/png");
+        }))
+            .RequireRight(readPermission)
+            .Produces(StatusCodes.Status200OK, contentType: "image/png");
+
+        group.MapGet("/{id:guid}/files", (Guid id, IDocuments documents, IDocumentOutput output, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            return Results.Ok(await output.ArtifactsAsync(id, ct));
+        }))
+            .RequireRight(readPermission)
+            .Produces<List<DocumentArtifactDto>>();
     }
 
     /// <summary>The document <paramref name="id"/> when it is of <paramref name="typeId"/>; null otherwise.</summary>

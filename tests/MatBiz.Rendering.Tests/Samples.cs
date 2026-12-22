@@ -1,0 +1,82 @@
+namespace MatBiz.Rendering.Tests;
+
+/// <summary>The sample letter of the tests (as MatBill's <c>SampleDocument</c>): an invoice to Studio Nord in Mannheim, two positions at 19 %.</summary>
+internal static class Samples
+{
+    static Samples() => RenderingSetup.Configure();
+
+    public const double Mm = 72 / 25.4;
+
+    public static PrintStationery Stationery(string layout = DocumentLayouts.Classic, string size = DocumentLogoSizes.Medium, string design = DocumentDesigns.Classic, LogoImage? logo = null) => new()
+    {
+        CompanyLines = ["Nordlicht Design", "Erika Mustermann"],
+        SenderLine = "Nordlicht Design · Weg 1 · 12345 Stadt",
+        FooterColumns = DocumentFooter.Fill(new Dictionary<string, string?>
+        {
+            ["Name"] = "Nordlicht Design",
+            ["NameLine2"] = "Erika Mustermann",
+            ["Street"] = "Weg 1",
+            ["PostalCode"] = "12345",
+            ["City"] = "Stadt",
+            ["BankName"] = "Bank A",
+            ["Iban"] = "DE11",
+        }),
+        Layout = layout,
+        LogoSize = size,
+        Design = design,
+        LogoImage = logo,
+        Signature = "Danke!",
+    };
+
+    public static PrintLine Item(int position, string name, decimal quantity, decimal price, decimal tax = 19m, decimal discount = 0m) => new()
+    {
+        Position = position,
+        Name = name,
+        Quantity = quantity,
+        Unit = "Stunde",
+        UnitPrice = price,
+        TaxPercent = tax,
+        DiscountPercent = discount,
+        Amount = Math.Round(quantity * price * (1 - discount / 100m), 2),
+    };
+
+    public static PrintDocument Invoice(IReadOnlyList<PrintLine>? lines = null, PrintTotals? totals = null) => new()
+    {
+        Title = "Rechnung",
+        Number = "RE-2026-0042",
+        Facts = [new("Rechnungsnummer", "RE-2026-0042"), new("Rechnungsdatum", "20.10.2026"), new("Kundennummer", "K-0001")],
+        RecipientLines = ["Studio Nord GmbH", "z. Hd. Frau Keller", "Hafenstraße 12", "68159 Mannheim"],
+        IntroText = "Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:",
+        Lines = lines ?? [Item(1, "Webdesign", 1, 1200m), Item(2, "Beratung", 2, 150m)],
+        Totals = totals ?? new PrintTotals
+        {
+            LinesTotal = 1500m,
+            Net = 1500m,
+            Tax = 285m,
+            Gross = 1785m,
+            TaxLines = [new(null, 19m, 1500m, 285m)],
+        },
+        Terms = PrintTexts.Expand(PrintLabels.For("de").TermsDue, 14, new DateOnly(2026, 11, 3)),
+        ClosingText = "Mit freundlichen Grüßen",
+    };
+
+    public static byte[] Png() => File.ReadAllBytes(Path.Combine(RepoRoot(), "src", "MatBiz", "wwwroot", "img", "icon-512.png"));
+
+    public static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MatBiz.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("MatBiz.slnx not found above " + AppContext.BaseDirectory);
+    }
+
+    /// <summary>All text of a PDF.</summary>
+    public static string Text(byte[] pdf)
+    {
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        return string.Join(" ", document.GetPages().Select(p => string.Join(" ", p.GetWords().Select(w => w.Text))));
+    }
+}

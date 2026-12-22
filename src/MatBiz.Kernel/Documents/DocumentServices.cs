@@ -41,6 +41,9 @@ internal static class DocumentServices
         services.TryAddScoped<IPaymentTerms>(sp => new PaymentTermService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContactUsage, DocumentContactUsage>(sp => new DocumentContactUsage(sp.GetRequiredService<Data.KernelDbContext>())));
+
+        // V-07: the paper (PDF, page images, stationery, the PDF stored at the issue)
+        Output.DocumentOutputServices.AddDocumentOutput(services);
     }
 }
 

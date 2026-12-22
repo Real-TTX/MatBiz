@@ -134,8 +134,10 @@ public static partial class ArchitectureRules
     /// </summary>
     public static IReadOnlyList<string> ModuleReferences(IEnumerable<Assembly> modules, IEnumerable<string> moduleProjects, Assembly kernel, string kernelProject)
     {
+        // V-07: a module's assembly may name types of MatBiz.Rendering only through the kernel's seam IPrintCustomizer (its print model); its
+        // project never references the package (RenderingReferences)
         var violations = modules
-            .SelectMany(m => References(m).Where(r => IsMatBiz(r) && !AllowedForModules.Contains(r)).Select(r => $"{Layers.Name(m)} references {r}"))
+            .SelectMany(m => References(m).Where(r => IsMatBiz(r) && !AllowedForModules.Contains(r) && r != RenderingName).Select(r => $"{Layers.Name(m)} references {r}"))
             .ToList();
         violations.AddRange(moduleProjects
             .SelectMany(ProjectItems)
@@ -143,10 +145,32 @@ public static partial class ArchitectureRules
                         || (i.Kind == "PackageReference" && IsMatBiz(i.Include) && !AllowedForModules.Contains(i.Include)))
             .Select(i => $"{i.Where}: {i.Kind} {i.Include}"));
 
-        string[] kernelMay = ["MatBiz.Contracts", "MatBiz.Domain"];
+        // V-07: the paper package is a layer of its own below the kernel (it knows no MatBiz project)
+        string[] kernelMay = ["MatBiz.Contracts", "MatBiz.Domain", RenderingName];
         violations.AddRange(References(kernel).Where(r => IsMatBiz(r) && !kernelMay.Contains(r)).Select(r => $"{Layers.Name(kernel)} references {r}"));
         violations.AddRange(ProjectItems(kernelProject)
             .Where(i => i.Kind == "ProjectReference" && !kernelMay.Contains(ProjectName(i.Include)))
+            .Select(i => $"{i.Where}: {i.Kind} {i.Include}"));
+        return violations;
+    }
+
+    /// <summary>The paper package (V-07).</summary>
+    public const string RenderingName = "MatBiz.Rendering";
+
+    /// <summary>
+    /// The paper package <c>MatBiz.Rendering</c> (V-07) is a layer of its own: it references no MatBiz assembly or project (only the framework and
+    /// its drawer), and only the kernel takes it: <c>MatBiz.Web</c> neither references it nor names it in its project, no module project names it.
+    /// </summary>
+    public static IReadOnlyList<string> RenderingReferences(Assembly rendering, string renderingProject, Assembly web, IEnumerable<string> otherProjects)
+    {
+        var violations = References(rendering).Where(IsMatBiz).Select(r => $"{RenderingName} references {r}").ToList();
+        violations.AddRange(ProjectItems(renderingProject)
+            .Where(i => i.Kind is "ProjectReference" or "FrameworkReference" || IsMatBiz(i.Include))
+            .Select(i => $"{i.Where}: {i.Kind} {i.Include}"));
+        violations.AddRange(References(web).Where(r => r == RenderingName).Select(r => $"{Layers.Name(web)} references {r}"));
+        violations.AddRange(otherProjects
+            .SelectMany(ProjectItems)
+            .Where(i => (i.Kind == "ProjectReference" && ProjectName(i.Include) == RenderingName) || (i.Kind == "PackageReference" && i.Include == RenderingName))
             .Select(i => $"{i.Where}: {i.Kind} {i.Include}"));
         return violations;
     }
