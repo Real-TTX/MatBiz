@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Web.Pages.SearchModel
+@*
+    The search over every module (K-13): the field (one GET form, the same q as the field of the header bar), then a card per kind of record with its
+    hits (icon, title, the line under it, a link to the record's page). Too short a text and no hits each have their empty state.
+*@
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["search.Title"].Value;
+    ViewData["PageSub"] = L["search.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["search.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var tooShort = Model.Result.Text.Length == 0;
+    var start = new EmptyStateModel("search", L["search.Start.Title"].Value, L["search.Start.Text"].Value, false);
+    var none = new EmptyStateModel("search", L["search.None.Title"].Value, L["search.None.Text", Model.Result.Text].Value, false);
+}
+<partial name="_MatToolbar" model="Model.Toolbar" />
+@if (tooShort)
+{
+    <partial name="_MatEmpty" model="start" />
+}
+else if (Model.Result.Groups.Count == 0)
+{
+    <partial name="_MatEmpty" model="none" />
+}
+else
+{
+    foreach (var group in Model.Result.Groups)
+    {
+        var id = "search-" + group.Type.Replace('.', '-');
+        <section class="mat-section" aria-labelledby="@id" data-search-group="@group.Type">
+            <div class="mat-section__head">
+                <h2 id="@id">@group.Title</h2>
+            </div>
+            <ul class="mat-itemlist mat-itemlist--inset">
+                @foreach (var hit in group.Items)
+                {
+                    <li class="mat-item">
+                        <a class="mat-item__main" href="@hit.Href">
+                            <span class="mat-item__lead">@UiHtml.Icon(hit.Icon ?? "file-text")</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@hit.Title</span>
+                                @if (!string.IsNullOrEmpty(hit.Subtitle))
+                                {
+                                    <span class="mat-item__text">@hit.Subtitle</span>
+                                }
+                            </span>
+                            <span class="mat-item__end">@UiHtml.Icon("chevron-right")</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}

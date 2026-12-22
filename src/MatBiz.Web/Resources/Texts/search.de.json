@@ -1,0 +1,11 @@
+{
+  "search.Title": "Suche",
+  "search.Sub": "Über alle eingeschalteten Module, mit deinen Rechten.",
+  "search.Placeholder": "Kontakte, Belege, Artikel …",
+  "search.Noun": "Treffer",
+  "search.NounOne": "Treffer",
+  "search.Start.Title": "Wonach suchst du?",
+  "search.Start.Text": "Mindestens zwei Zeichen. Gesucht wird in allen Modulen, die in dieser Firma eingeschaltet sind.",
+  "search.None.Title": "Nichts gefunden",
+  "search.None.Text": "Zu „{0}“ gibt es keine Treffer."
+}

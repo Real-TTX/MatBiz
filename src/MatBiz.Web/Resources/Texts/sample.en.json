@@ -37,6 +37,8 @@
   "sample.Setting.ApiKey.Hint": "The key of another service, stored encrypted.",
   "sample.Setting.MaxNotes": "At most this many notes per company",
   "sample.Fields.Note": "Note",
+  "sample.Record.Note": "Note",
+  "sample.Tab.Note": "Note",
   "sample.Lookup.Mood": "Mood",
   "sample.Mood.Good": "Good",
   "sample.Mood.Calm": "Calm",

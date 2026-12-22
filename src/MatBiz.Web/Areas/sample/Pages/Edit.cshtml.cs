@@ -4,10 +4,12 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sample;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Sample;
 using MatBiz.Sample.Business;
 using MatBiz.Web.Hosting;
+using MatBiz.Web.Records;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,8 +17,17 @@ namespace MatBiz.Web.Areas.Sample.Pages;
 
 /// <summary>A note of the sample module: new (without id), change, delete. The page asks the service and shows what the rules say.</summary>
 [RequireRight(SampleModule.NotesRead)]
-public sealed class EditModel(SampleService notes, AuditTrail audit) : UiPageModel
+public sealed class EditModel(SampleService notes, AuditTrail audit, IRecordContributions contributions) : UiPageModel
 {
+    /// <summary>The key of the note's own tab.</summary>
+    public const string NoteTab = "sample.note";
+
+    /// <summary>The actions other modules offer on the note (K-13); none for a new one.</summary>
+    public IReadOnlyList<RecordActionDto> Actions { get; private set; } = [];
+
+    /// <summary>The tab bar of the note: its own page and the tabs of other modules (K-13); null for a new one.</summary>
+    public RecordTabsModel? Tabs { get; private set; }
+
     /// <summary>The history of the note (the tab "Verlauf" of K-14); null for a new one.</summary>
     public PageResult<AuditEntryDto>? History { get; private set; }
 
@@ -51,7 +62,10 @@ public sealed class EditModel(SampleService notes, AuditTrail audit) : UiPageMod
         }
 
         (Title, Body, Revision, Shown) = (note.Title, note.Body, note.Revision, note.Title);
-        History = await audit.HistoryAsync(new RecordRef(SampleService.RecordType, id), ct: ct);
+        var record = new RecordRef(SampleService.RecordType, id);
+        History = await audit.HistoryAsync(record, ct: ct);
+        Actions = await contributions.ActionsAsync(record, ct);
+        Tabs = await RecordView.TabsAsync(contributions, record, [new RecordTabDto(NoteTab, Text.T("sample.Tab.Note"), "file-text", "/sample/Edit?id=" + id)], NoteTab, ct);
         return Page();
     }
 

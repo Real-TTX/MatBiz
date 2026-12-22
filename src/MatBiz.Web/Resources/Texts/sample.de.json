@@ -37,6 +37,8 @@
   "sample.Setting.ApiKey.Hint": "Der Schlüssel eines anderen Dienstes, verschlüsselt gespeichert.",
   "sample.Setting.MaxNotes": "Höchstens so viele Notizen je Firma",
   "sample.Fields.Note": "Notiz",
+  "sample.Record.Note": "Notiz",
+  "sample.Tab.Note": "Notiz",
   "sample.Lookup.Mood": "Stimmung",
   "sample.Mood.Good": "Gut",
   "sample.Mood.Calm": "Ruhig",

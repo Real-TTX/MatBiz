@@ -1,0 +1,10 @@
+@page
+@model MatBiz.Tests.Areas.FindOne.Pages.TabModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+}
+<partial name="_RecordHead" model="Model.Head" />
+<p id="findone-tab">Die Dinge zu dieser Notiz.</p>

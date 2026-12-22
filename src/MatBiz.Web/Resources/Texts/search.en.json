@@ -1,0 +1,11 @@
+{
+  "search.Title": "Search",
+  "search.Sub": "Across every module that is on, with your rights.",
+  "search.Placeholder": "Contacts, documents, items …",
+  "search.Noun": "hits",
+  "search.NounOne": "hit",
+  "search.Start.Title": "What are you looking for?",
+  "search.Start.Text": "At least two characters. Every module that is on in this company is searched.",
+  "search.None.Title": "Nothing found",
+  "search.None.Text": "There are no hits for “{0}”."
+}

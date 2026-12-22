@@ -9,6 +9,12 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["sample.Title"].Value, "/sample"), (title, null) };
     ViewData["Width"] = "narrow";
 }
+@if (Model.Tabs is { } tabs)
+{
+    @* what other modules add to a note (K-13): their actions in the head, their tabs beside the note's own page *@
+    <partial name="_RecordActions" model="Model.Actions" />
+    <partial name="_RecordTabs" model="tabs" />
+}
 <form class="mat-form" method="post" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />

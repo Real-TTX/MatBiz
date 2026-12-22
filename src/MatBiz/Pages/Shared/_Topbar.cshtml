@@ -2,7 +2,7 @@
 @*
     The header bar (K-11): the burger (phones), the breadcrumb (the page's, else area and item of the menu), the search of the whole app (SHELL-20: a
     mat-search in a form role="search" to /Search, an icon button below 640 px; only while the page /Search exists, K-13; a search, no command palette,
-    so no Ctrl or Cmd key), then the icons (mat-topbar__actions): the page's own (its section TopActions) and last the main action "New" (SHELL-17), an
+    so no Ctrl or Cmd key; its suggestions come from /Search?handler=Suggest), then the icons (mat-topbar__actions): the page's own (its section TopActions) and last the main action "New" (SHELL-17), an
     icon button in the accent that opens a mat-menu with the entries the person may use; without one there is no button. The layout draws this twice:
     the bar, and the popup of "New" (Popup) at the end of the page.
 *@
@@ -35,7 +35,7 @@
             <div class="mat-topbar__search">
                 <form role="search" action="/Search" method="get">
                     <label class="mat-sr-only" for="shell-search">@L["host.Search.Label"]</label>
-                    <div class="mat-search" data-autocomplete data-results-url="/Search">
+                    <div class="mat-search" data-autocomplete data-search-url="/Search?handler=Suggest" data-results-url="/Search">
                         <input class="mat-search__input" type="search" id="shell-search" name="q" placeholder="@L["host.Search.Placeholder"]" autocomplete="off" />
                     </div>
                 </form>

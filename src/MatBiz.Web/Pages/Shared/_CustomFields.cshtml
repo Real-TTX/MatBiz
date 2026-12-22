@@ -5,7 +5,7 @@
 @*
     The custom fields of a record in a form, one card per section (fields without one under "More details"). Their names are cf.<key>
     (read them with CustomFieldForm.Read); an error of the check stands at its field. A reference is a picker that asks for suggestions
-    (K-13 answers them); it posts the id of the record.
+    (the records of its kind from /Search?handler=Records, K-13, MatUi FORM-25); it posts the id of the record, the kernel adds its title.
 *@
 @foreach (var part in Model.Fields.GroupBy(f => f.Field.Section ?? string.Empty))
 {
@@ -45,7 +45,7 @@
                     case CustomFieldType.Reference:
                         var current = input.Value.Length == 0 ? new List<Choice>() : new List<Choice> { new(input.Value, string.IsNullOrEmpty(input.ReferenceLabel) ? input.Value : input.ReferenceLabel) };
                         <mat-field name="@name" kind="picker" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" options="current" clearable="@(!f.Required)"
-                                   suggest-url="@("/api/apps/v1/records?type=" + Uri.EscapeDataString(f.ReferenceType ?? string.Empty))" full />
+                                   picker="@("source-url=/Search?handler=Records&type=" + Uri.EscapeDataString(f.ReferenceType ?? string.Empty))" full />
                         break;
                     default:
                         <mat-field name="@name" label="@f.Label" hint="@f.Hint" required="@f.Required" value="@input.Value" maxlength="@CustomFieldRules.MaxText" autocomplete="off" />

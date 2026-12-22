@@ -1,9 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
-  <!-- The tests of the server: the app in memory (WebApplicationFactory) against a PostgreSQL of its own (MATBIZ_TEST_DB). -->
+  <!-- The tests of the server: the app in memory (WebApplicationFactory) against a PostgreSQL of its own (MATBIZ_TEST_DB). The Razor SDK compiles
+       the pages of the test modules (Areas/<id>/Pages, K-13: the tab another module adds to a record); a factory adds this assembly as a part. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
   </PropertyGroup>
 
   <ItemGroup>

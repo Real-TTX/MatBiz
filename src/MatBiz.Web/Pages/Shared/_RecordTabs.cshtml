@@ -1,0 +1,20 @@
+@model MatBiz.Web.Records.RecordTabsModel
+@*
+    The tab bar of a record (K-13): the module's own tabs and those other modules add (IRecordContributions.TabsAsync), each one a page of its own
+    (MatUi mat-tabs), the one of this page marked. A record with one tab has no bar.
+*@
+@if (Model.Tabs.Count > 1)
+{
+    <mat-tabs label="@Model.Label">
+        @foreach (var tab in Model.Tabs)
+        {
+            <mat-tab href="@tab.Href" icon="@tab.Icon" active="@(tab.Key == Model.Active)">
+                @tab.Title
+                @if (tab.Count is { } count)
+                {
+                    <span class="mat-badge mat-badge--soft">@count</span>
+                }
+            </mat-tab>
+        }
+    </mat-tabs>
+}

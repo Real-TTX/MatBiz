@@ -42,6 +42,9 @@ public static class KernelServices
         Mail.MailServices.AddMail(services);
         Shell.ShellServices.AddShell(services);
 
+        // K-13: links to records of every module, the search, actions and tabs on records of other modules, extensions of lines
+        Records.RecordServices.AddRecords(services);
+
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 

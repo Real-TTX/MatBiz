@@ -1,0 +1,13 @@
+@model MatBiz.Web.Records.RecordHeadModel
+@*
+    The head of a page another module adds to a record as a tab (K-13): the record's title and the line under it (from its module's source,
+    IRecordLinks.FindAsync), then its tab bar with this tab marked. The page says ViewData["OwnHead"] = true and answers 404 when RecordView.HeadAsync
+    finds nothing.
+*@
+<div class="mat-page__head" data-record="@Model.Record.Record">
+    <div class="mat-page__title">
+        <h1>@Model.Record.Title</h1>
+        <p class="mat-page__sub">@(string.IsNullOrEmpty(Model.Record.Subtitle) ? Model.TypeLabel : Model.TypeLabel + " · " + Model.Record.Subtitle)</p>
+    </div>
+</div>
+<partial name="_RecordTabs" model="Model.Tabs" />

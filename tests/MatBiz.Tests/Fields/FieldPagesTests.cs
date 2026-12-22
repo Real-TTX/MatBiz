@@ -192,7 +192,7 @@ public sealed class FieldPagesTests(FieldsFactory app) : IClassFixture<FieldsFac
         }
 
         Assert.Contains("\u201eMitarbeiter\u201c ist keine Zahl.", html, StringComparison.Ordinal);
-        Assert.Contains("data-suggest-url=\"/api/apps/v1/records?type=fieldstest.thing\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-source-url=\"/Search?handler=Records&type=fieldstest.thing\"", html, StringComparison.Ordinal);
         Assert.Contains("Hafenkontor", html, StringComparison.Ordinal);
 
         Assert.Contains("<dt>Antwort</dt>", values, StringComparison.Ordinal);

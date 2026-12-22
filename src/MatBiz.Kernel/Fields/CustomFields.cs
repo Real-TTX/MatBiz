@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using MatBiz.Contracts.Fields;
+using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
-using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 
@@ -40,7 +40,7 @@ public interface ICustomFields
 }
 
 /// <summary><see cref="ICustomFields"/> over the kernel's definitions and value lists.</summary>
-internal sealed class CustomFields(IBizHost host, KernelDbContext db, ILookups lookups, IModules modules) : ICustomFields
+internal sealed class CustomFields(IBizHost host, KernelDbContext db, ILookups lookups, IRecordLinks links) : ICustomFields
 {
     public async Task<IReadOnlyList<CustomFieldDto>> FieldsAsync(string recordType, bool includeInactive = false, CancellationToken ct = default) =>
         host.Actor.CompanyId is null || string.IsNullOrEmpty(recordType) ? [] : await CustomFieldService.FieldsAsync(db, recordType, includeInactive, ct);
@@ -56,7 +56,7 @@ internal sealed class CustomFields(IBizHost host, KernelDbContext db, ILookups l
             lists[key] = await lookups.ValuesAsync(key, true, ct);
         }
 
-        return CustomFieldRules.Validate(fields, input, previousJson, lists);
+        return await LabelReferencesAsync(fields, CustomFieldRules.Validate(fields, input, previousJson, lists), ct);
     }
 
     public async Task<CustomFieldFormDto> FormAsync(
@@ -197,14 +197,48 @@ internal sealed class CustomFields(IBizHost host, KernelDbContext db, ILookups l
         return filters;
     }
 
+    /// <summary>The page of a referenced record (<see cref="IRecordLinks"/>); null when the module of its kind is off (the label stays).</summary>
+    private string? Href(string? recordType, Guid id) => recordType is null ? null : links.HrefOf(new RecordRef(recordType, id));
+
     /// <summary>
-    /// The page of a referenced record, from the manifest of the module that declared its kind; null when that module is off (the label stays).
-    /// K-13 replaces this with <c>IRecordLinks</c>.
+    /// A reference that came without a label (a picker posts only the id) gets the title of its record from the source of its kind (K-13); one
+    /// that cannot be found keeps its empty label, and a source that fails does not stop the save.
     /// </summary>
-    private string? Href(string? recordType, Guid id) =>
-        recordType is null
-            ? null
-            : modules.Contributions<RecordTypeDefinition>(host.Actor.CompanyId).FirstOrDefault(r => r.Type == recordType) is { } definition
-                ? definition.HrefTemplate.Replace("{id}", id.ToString("D"), StringComparison.Ordinal)
-                : null;
+    private async Task<CustomFieldResult> LabelReferencesAsync(IReadOnlyList<CustomFieldDto> fields, CustomFieldResult result, CancellationToken ct)
+    {
+        if (!result.Succeeded || result.Json is null)
+        {
+            return result;
+        }
+
+        var values = CustomFieldRules.Parse(result.Json);
+        var changed = false;
+        foreach (var f in fields.Where(f => f.Type == CustomFieldType.Reference && f.ReferenceType is not null))
+        {
+            if (values[f.Key] is not JsonObject reference
+                || !string.IsNullOrEmpty(reference["label"]?.ToString())
+                || CustomFieldRules.ReferenceId(reference) is not { } id)
+            {
+                continue;
+            }
+
+            RecordSummaryDto? found;
+            try
+            {
+                found = await links.FindAsync(new RecordRef(f.ReferenceType!, id), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                found = null;
+            }
+
+            if (found is { Title.Length: > 0 } record)
+            {
+                reference["label"] = record.Title.Length > CustomFieldRules.MaxReferenceLabel ? record.Title[..CustomFieldRules.MaxReferenceLabel] : record.Title;
+                changed = true;
+            }
+        }
+
+        return changed ? result with { Json = values.ToJsonString() } : result;
+    }
 }

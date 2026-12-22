@@ -17,6 +17,6 @@ internal static class FieldServices
         services.TryAddScoped(sp => new CustomFieldService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IModules>(), sp.GetRequiredService<LookupService>()));
         services.TryAddScoped<ICustomFields>(sp => new CustomFields(
-            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ILookups>(), sp.GetRequiredService<IModules>()));
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ILookups>(), sp.GetRequiredService<Records.IRecordLinks>()));
     }
 }

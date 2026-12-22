@@ -19,7 +19,7 @@ namespace MatBiz.Tests.Shell;
 public sealed partial class ShellPageTests
 {
     [Fact]
-    public async Task The_frame_draws_the_menu_the_account_block_and_no_search_without_its_page()
+    public async Task The_frame_draws_the_menu_the_account_block_and_the_search()
     {
         await using var app = new TestApp(db: null, sample: true);
         await using var admin = app.As(Acting.Admin);
@@ -46,8 +46,8 @@ public sealed partial class ShellPageTests
         Assert.Contains("name=\"__RequestVerificationToken\"", userMenu, StringComparison.Ordinal);
         Assert.Contains("<div class=\"mat-nav__version\">MatBiz ", html, StringComparison.Ordinal);
 
-        // the search comes with its page (K-13); no command palette either way
-        Assert.DoesNotContain("mat-topbar__search", html, StringComparison.Ordinal);
+        // the search comes with its page (K-13, it is there now); no command palette
+        Assert.Contains("<div class=\"mat-topbar__search\">", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data-key", html, StringComparison.Ordinal);
 
         // the breadcrumb of a page that sets none: its item
@@ -75,12 +75,11 @@ public sealed partial class ShellPageTests
     {
         await using var app = new TestApp(db: null, sample: true);
         await using var admin = app.As(Acting.Admin);
-        await using var withSearch = admin.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IMenuPages>(new SearchPage(s))));
-        var html = await withSearch.CreateClient().GetStringAsync(new Uri("/", UriKind.Relative));
+        var html = await admin.CreateClient().GetStringAsync(new Uri("/", UriKind.Relative));
 
         var search = Between(html, "<div class=\"mat-topbar__search\">", "</form>");
         Assert.Contains("<form role=\"search\" action=\"/Search\" method=\"get\">", search, StringComparison.Ordinal);
-        Assert.Contains("class=\"mat-search\" data-autocomplete", search, StringComparison.Ordinal);
+        Assert.Contains("class=\"mat-search\" data-autocomplete data-search-url=\"/Search?handler=Suggest\" data-results-url=\"/Search\"", search, StringComparison.Ordinal);
         Assert.Contains("name=\"q\"", search, StringComparison.Ordinal);
 
         // after the breadcrumb, before the icons
@@ -126,15 +125,6 @@ public sealed partial class ShellPageTests
 
     [GeneratedRegex("href=\"#mat-i-([a-z0-9-]+)\"")]
     private static partial Regex IconUse();
-
-    /// <summary>The pages of the app and a page <c>/Search</c> (K-13 brings it).</summary>
-    private sealed class SearchPage(IServiceCollection services) : IMenuPages
-    {
-        private readonly IMenuPages _app = new Host.Shell.RazorMenuPages(
-            services.BuildServiceProvider().GetRequiredService<Microsoft.AspNetCore.Mvc.Infrastructure.IActionDescriptorCollectionProvider>());
-
-        public bool Exists(string page) => page == "/Search/Index" || _app.Exists(page);
-    }
 }
 
 /// <summary>The frame with a database: companies to switch, the roles, "New" and a badge that follow the modules, <c>GET menu</c>.</summary>
