@@ -57,6 +57,13 @@ public sealed class DataTests
         // part for a module's Data/ and Business/, which apply them to their own queries and models (ARCHITECTURE 5.1).
         "MatBiz.Kernel.Fields.CustomFieldQuery",
         "MatBiz.Kernel.Fields.CustomValuesModel",
+
+        // K-12: the list toolkit (ARCHITECTURE 3, "kein IQueryable aus einem Dienst"): no services, but the module SDK's part a module's
+        // Business/ runs its own queries with (search, filters, sorts, the page); what leaves the module is a PageResult of DTOs.
+        "MatBiz.Kernel.Lists.ListSpec`1",
+        "MatBiz.Kernel.Lists.FilterSpec`1",
+        "MatBiz.Kernel.Lists.SortSpec`1",
+        "MatBiz.Kernel.Lists.ListRunner",
     ];
 
     /// <summary>Services (full names) whose constructors may take something from outside MatBiz and the framework. Each entry gets a comment why. Empty.</summary>

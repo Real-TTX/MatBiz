@@ -1,4 +1,5 @@
 using System.Net;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Sample;
 using MatBiz.Tests.Support;
 
@@ -19,7 +20,7 @@ public sealed class SampleTests
             Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         }
 
-        var note = Assert.Single(await client.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes"));
+        var note = Assert.Single((await client.GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items);
         Assert.Equal(("Einkauf", "Milch", 1L), (note.Title, note.Body, note.Revision));
         var list = await client.AssertPageAsync("/sample", "Beispielnotizen");
         Assert.Contains($"<a href=\"/sample/Edit?id={note.Id}\">Einkauf</a>", list, StringComparison.Ordinal);
@@ -55,7 +56,7 @@ public sealed class SampleTests
             Assert.Equal(HttpStatusCode.Redirect, deleted.StatusCode);
         }
 
-        Assert.Empty(await client.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes"));
+        Assert.Empty((await client.GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items);
         using var gone = await client.GetAsync(new Uri($"/api/apps/v1/sample/notes/{note.Id}", UriKind.Relative));
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
         Assert.Contains("Noch keine Notizen", await client.AssertPageAsync("/sample"), StringComparison.Ordinal);
@@ -87,7 +88,7 @@ public sealed class SampleTests
 
         var notes = await app.As(Acting.Admin).CreateClient().GetStringAsync(new Uri("/api/apps/v1/sample/notes", UriKind.Relative));
 
-        Assert.Equal("[]", notes);
+        Assert.Equal("""{"items":[],"total":0,"matching":0,"page":1,"pageSize":20,"pages":1}""", notes);
     }
 
     [Fact]

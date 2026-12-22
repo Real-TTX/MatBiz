@@ -2,6 +2,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Sample;
 using MatBiz.Sample.Business;
 using MatBiz.Web.Hosting;
+using MatBiz.Web.Lists;
 
 namespace MatBiz.Web.Api.Sample;
 
@@ -10,11 +11,19 @@ public sealed class SampleApi : IModuleApi
 {
     public string ModuleId => ModuleIds.Sample;
 
-    /// <summary>Maps <c>GET notes</c> and <c>GET notes/{id}</c> (the notes of the actor's company).</summary>
+    /// <summary>
+    /// Maps <c>GET notes</c> (a list as every list of the API: <c>?q=&amp;sort=&amp;dir=&amp;page=&amp;pageSize=&amp;text=</c>, answered with a
+    /// <c>PageResult</c> of <c>items</c>, <c>total</c>, <c>matching</c>, <c>page</c>, <c>pageSize</c>) and <c>GET notes/{id}</c> (the notes of the
+    /// actor's company).
+    /// </summary>
     public void Map(RouteGroupBuilder module)
     {
         ArgumentNullException.ThrowIfNull(module);
-        module.MapGet("/notes", async (SampleService notes, CancellationToken ct) => Results.Ok(await notes.ListAsync(ct))).RequireRight(SampleModule.NotesRead);
+        module.MapGet("/notes", async (HttpRequest request, SampleService notes, CancellationToken ct) =>
+        {
+            var definition = await notes.ListDefinitionAsync(ct);
+            return Results.Ok(await notes.ListAsync(ListRequests.Read(request, definition, pageSize: true), ct));
+        }).RequireRight(SampleModule.NotesRead);
         module.MapGet(
             "/notes/{id:guid}",
             async (Guid id, SampleService notes, CancellationToken ct) => await notes.GetAsync(id, ct) is { } note ? Results.Ok(note) : Results.NotFound()).RequireRight(SampleModule.NotesRead);

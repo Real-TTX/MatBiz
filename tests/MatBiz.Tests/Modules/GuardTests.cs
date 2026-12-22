@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Sample;
@@ -23,7 +24,7 @@ public sealed class GuardTests
         var admin = app.ClientAs(TestActors.Admin(company.Id));
 
         await admin.AssertPageAsync("/sample");
-        Assert.Empty(await admin.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes"));
+        Assert.Empty((await admin.GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items);
 
         using (var off = await admin.PostJsonAsync("/api/apps/v1/modules/sample/disable", new { }))
         {
@@ -53,7 +54,7 @@ public sealed class GuardTests
         }
 
         await admin.AssertPageAsync("/sample");
-        Assert.Empty(await admin.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes"));
+        Assert.Empty((await admin.GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items);
     }
 
     [DatabaseFact]

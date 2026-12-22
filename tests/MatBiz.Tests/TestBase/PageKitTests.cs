@@ -1,4 +1,5 @@
 using System.Net;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Sample;
 using MatBiz.Sample;
 using MatBiz.Sample.Business;
@@ -42,7 +43,7 @@ public sealed class PageKitTests(BizFactory app)
         var admin = TestActors.Admin(Random.Shared.NextInt64(1_000_000, long.MaxValue / 2));
         await app.AsAsync(admin, sp => sp.GetRequiredService<SampleService>().SaveAsync(new SampleNoteInput(null, "First note", null), null));
 
-        var notes = await app.ClientAs(admin).GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes");
+        var notes = (await app.ClientAs(admin).GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items;
         using var post = await app.ApiClient().PostJsonAsync("/api/apps/v1/sample/notes", new { title = "x" });
 
         Assert.Equal("First note", Assert.Single(notes).Title);

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Sample;
 using MatBiz.Kernel.Hosting;
@@ -44,7 +45,7 @@ public sealed class GuardTests(BizFactory app)
 
         // with it: both answer
         await with.AssertPageAsync("/sample");
-        Assert.Empty(await with.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes"));
+        Assert.Empty((await with.GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items);
 
         // nobody goes to the sign-in, the API answers 401
         var nobody = app.NewClient();

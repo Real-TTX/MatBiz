@@ -3,6 +3,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Sample.Business;
@@ -80,5 +81,6 @@ public sealed class SampleModule : BizModule
     {
         services.AddScoped(sp => new SampleService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<SampleDbContext>()));
         services.AddDemoData<SampleDemo>();
+        services.AddList(SampleService.ListId, "/sample", (sp, ct) => sp.GetRequiredService<SampleService>().ListDefinitionAsync(ct));
     }
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Sample;
@@ -149,7 +150,7 @@ public sealed class SwitchTests(ModuleFactory app)
             await sp.GetRequiredService<SampleDbContext>().Note.CountAsync()));
 
         await app.SwitchAsync(admin, s => s.EnableAsync("sample", withRequirements: false));
-        var notes = await client.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes");
+        var notes = (await client.GetJsonAsync<PageResult<SampleNoteDto>>("/api/apps/v1/sample/notes")).Items;
         Assert.Equal([note.Id], notes.Select(n => n.Id));
     }
 

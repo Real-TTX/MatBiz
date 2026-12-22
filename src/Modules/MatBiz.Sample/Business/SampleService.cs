@@ -1,6 +1,8 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Sample;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Lists;
 using MatBiz.Sample.Data;
 using MatBiz.Sample.Models;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,59 @@ public sealed class SampleService
     {
         _host = host;
         _db = db;
+    }
+
+    /// <summary>The id of the list of notes (saved views are kept under it).</summary>
+    public const string ListId = "sample.notes";
+
+    /// <summary>The list of notes (K-12): search in title and text, a filter "with text / without text", three sorts, three columns.</summary>
+    private static readonly ListSpec<Note> NoteList = new()
+    {
+        Id = ListId,
+        Title = "sample.List.Title",
+        Search = (notes, text) => notes.Where(n => EF.Functions.ILike(n.Title, SqlLike.Contains(text)) || EF.Functions.ILike(n.Body, SqlLike.Contains(text))),
+        Filters =
+        [
+            new FilterSpec<Note>(
+                "text",
+                "sample.List.Filter.Text",
+                [new FilterOptionDto("with", "sample.List.Filter.Text.With"), new FilterOptionDto("without", "sample.List.Filter.Text.Without")],
+                (notes, value) => value == "with" ? notes.Where(n => n.Body != string.Empty) : notes.Where(n => n.Body == string.Empty)),
+        ],
+        Sorts =
+        [
+            SortSpec<Note>.By("title", "sample.List.Sort.Title", n => n.Title),
+            SortSpec<Note>.By("updated", "sample.List.Sort.Updated", n => n.UpdateDate),
+            SortSpec<Note>.By("created", "sample.List.Sort.Created", n => n.CreateDate),
+        ],
+        DefaultSort = "title",
+        Columns =
+        [
+            new ColumnSpec("title", "sample.Column.Title", Fixed: true),
+            new ColumnSpec("body", "sample.Column.Body"),
+            new ColumnSpec("updated", "sample.Column.Updated"),
+            new ColumnSpec("created", "sample.Column.Created", Visible: false),
+        ],
+    };
+
+    /// <summary>What the list of notes offers, in the language of the one who acts.</summary>
+    public Task<ListDefinitionDto> ListDefinitionAsync(CancellationToken ct = default) => Task.FromResult(NoteList.Describe(_host.Actor.Language));
+
+    /// <summary>One page of the notes of the company (search, filter, sort, page of <paramref name="request"/>); an empty page without a company.</summary>
+    public async Task<PageResult<SampleNoteDto>> ListAsync(ListRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_host.Actor.CompanyId is null)
+        {
+            return new PageResult<SampleNoteDto>([], 0, 0, 1, NoteList.PageSize);
+        }
+
+        return await ListRunner.RunAsync(
+            _db.Note.AsNoTracking(),
+            request,
+            NoteList,
+            n => new SampleNoteDto(n.AppId, n.Title, n.Body, n.Revision) { Created = n.CreateDate, Updated = n.UpdateDate },
+            ct);
     }
 
     /// <summary>The notes of the company, by title; none without a company.</summary>
@@ -123,7 +178,7 @@ public sealed class SampleService
                ?? throw new BizException("not_found", "sample.Error.NotFound");
     }
 
-    private static SampleNoteDto ToDto(Note note) => new(note.AppId, note.Title, note.Body, note.Revision);
+    private static SampleNoteDto ToDto(Note note) => new(note.AppId, note.Title, note.Body, note.Revision) { Created = note.CreateDate, Updated = note.UpdateDate };
 
     /// <summary>The payload of the events of a note.</summary>
     /// <param name="Id">The note.</param>

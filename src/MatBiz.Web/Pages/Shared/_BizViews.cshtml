@@ -1,0 +1,19 @@
+@model MatBiz.Web.Lists.ViewsModel
+@*
+    The row of saved views above a list (K-12): "Alle", the person's views (each a link ?view=<id>, the one shown now is-active with aria-current, the default one
+    with a star), then "Ansicht speichern" and "Ansichten". The first child of div.mat-list, before the toolbar. Until MatUi has mat-views (U-04) a row of link tabs.
+*@
+<nav class="mat-tabs" id="@Model.Id-views" aria-label="@L["lists.Views.Label"]" data-views>
+    @foreach (var tab in Model.Tabs)
+    {
+        <a class="mat-tab @(tab.Active ? "is-active" : null)" href="@tab.Href" aria-current="@(tab.Active ? "page" : null)" data-view-tab>
+            @if (tab.IsDefault)
+            {
+                @UiHtml.Icon("star")<span class="mat-sr-only">@L["lists.Views.Default"]</span>
+            }
+            <span>@tab.Label</span>
+        </a>
+    }
+    <a class="mat-tab" href="@Model.SaveHref" data-view-save>@UiHtml.Icon("plus")<span>@L["lists.Views.Save"]</span></a>
+    <a class="mat-tab" href="@Model.ManageHref" data-view-manage>@UiHtml.Icon("settings")<span>@L["lists.Views.Manage"]</span></a>
+</nav>

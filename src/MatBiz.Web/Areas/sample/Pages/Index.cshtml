@@ -1,35 +1,35 @@
 @page
 @model MatBiz.Web.Areas.Sample.Pages.IndexModel
+@using MatBiz.Contracts.Sample
+@using MatBiz.Web.Lists
 @{
     Layout = "_BizLayout";
     ViewData["Title"] = L["sample.Title"].Value;
     ViewData["PageSub"] = L["sample.Sub"].Value;
-    var empty = new EmptyStateModel("file-text", L["sample.Empty.Title"].Value, L["sample.Empty.Text"].Value, true, "/sample/Edit", L["sample.New"].Value);
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<SampleNoteDto>("title", @<a href="/sample/Edit?id=@item.Id">@item.Title</a>),
+            BizTable.Column<SampleNoteDto>("body", @<text>@item.Body</text>),
+            BizTable.Column<SampleNoteDto>("updated", @<text>@UiDates.Stamp(item.Updated)</text>, hideOnPhone: true),
+            BizTable.Column<SampleNoteDto>("created", @<text>@UiDates.Stamp(item.Created)</text>, hideOnPhone: true),
+        ],
+        note => [new RowAction("edit", L["sample.Edit.Action"].Value, "/sample/Edit?id=" + note.Id)]);
 }
-@section TopActions {
-    <a class="mat-btn mat-btn--primary" href="/sample/Edit">@L["sample.New"]</a>
-}
-@if (Model.Notes.Count == 0)
-{
-    <partial name="_MatEmpty" model="empty" />
-}
-else
-{
-    <mat-table caption="@L["sample.Title"]">
-        <thead>
-            <tr>
-                <th scope="col">@L["sample.Column.Title"]</th>
-                <th scope="col">@L["sample.Column.Body"]</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var note in Model.Notes)
-            {
-                <tr>
-                    <td class="mat-table__primary" data-label="@L["sample.Column.Title"]"><a href="/sample/Edit?id=@note.Id">@note.Title</a></td>
-                    <td data-label="@L["sample.Column.Body"]">@note.Body</td>
-                </tr>
-            }
-        </tbody>
-    </mat-table>
-}
+<div class="mat-list">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("file-text", L["sample.Empty.Title"].Value, L["sample.Empty.Text"].Value, "/sample/Edit", L["sample.New"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/sample/Edit">@UiHtml.Icon("plus")<span>@L["sample.New"]</span></a>
+    </div>
+</div>

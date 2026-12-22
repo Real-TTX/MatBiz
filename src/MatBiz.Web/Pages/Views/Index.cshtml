@@ -1,0 +1,39 @@
+@page
+@model MatBiz.Web.Pages.Views.IndexModel
+@using MatBiz.Web.Pages.Views
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["lists.Views.Title"].Value;
+    ViewData["PageSub"] = Model.Only is { } only ? only.Definition.Title : L["lists.Views.Sub"].Value;
+    ViewData["Crumbs"] = Model.Only is { } one
+        ? new List<(string, string?)> { (one.Definition.Title, one.Href), (L["lists.Views.Title"].Value, null) }
+        : new List<(string, string?)> { (L["lists.Views.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Groups.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("list", L["lists.Views.Empty.Title"].Value, L["lists.Views.Empty.Text"].Value, true))" />
+}
+@foreach (var (list, views) in Model.Groups)
+{
+    <div class="mat-card mat-card--flush" data-list="@list.Definition.Id">
+        <div class="mat-card__head"><h2 class="mat-card__title"><a href="@list.Href">@list.Definition.Title</a></h2></div>
+        <ul class="mat-itemlist" aria-label="@list.Definition.Title">
+            @foreach (var view in views)
+            {
+                <li class="mat-item" data-item-key="@view.Id">
+                    <a class="mat-item__main" href="@IndexModel.Open(list, view)">
+                        <span class="mat-item__body"><span class="mat-item__title">@view.Name</span></span>
+                        @if (view.IsDefault)
+                        {
+                            <span class="mat-item__end"><span class="mat-pill">@L["lists.Views.Default"]</span></span>
+                        }
+                    </a>
+                    <span class="mat-item__aside">
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/Views/Edit?id=@view.Id" aria-label="@L["lists.Views.EditOne", view.Name]" data-tip="@L["lists.Views.Edit"]">@UiHtml.Icon("edit")</a>
+                    </span>
+                </li>
+            }
+        </ul>
+    </div>
+}

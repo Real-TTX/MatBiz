@@ -41,6 +41,7 @@ public static class KernelServices
         Fields.FieldServices.AddFields(services);
         Mail.MailServices.AddMail(services);
         Shell.ShellServices.AddShell(services);
+        Lists.ListServices.AddLists(services);
 
         // K-13: links to records of every module, the search, actions and tabs on records of other modules, extensions of lines
         Records.RecordServices.AddRecords(services);

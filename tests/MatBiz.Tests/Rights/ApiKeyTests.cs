@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
@@ -37,7 +38,7 @@ public sealed class ApiKeyTests(BizFactory app)
 
         // the key works through the API of the module, as K-16 will let it (the actor of the test door is the key's)
         var program = app.ClientAs(actor);
-        Assert.Empty(await program.GetJsonAsync<List<Contracts.Sample.SampleNoteDto>>("/api/apps/v1/sample/notes"));
+        Assert.Empty((await program.GetJsonAsync<PageResult<Contracts.Sample.SampleNoteDto>>("/api/apps/v1/sample/notes")).Items);
 
         // a key that is unknown, of another form or revoked is nobody
         Assert.Null(await Authenticate("mbk_" + new string('x', 32)));

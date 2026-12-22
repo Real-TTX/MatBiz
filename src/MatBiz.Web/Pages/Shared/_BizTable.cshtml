@@ -1,0 +1,45 @@
+@model MatBiz.Web.Lists.BizTableModel
+@*
+    The table of a list (K-12, port of generation 2's _Table): only the columns the list shows, in their order. Every cell carries its data-label: on a phone
+    the rows become cards (TABLE-02). Numbers are mat-num, the tools of a row icon buttons at its end. The empty state is the page's (ListPage.Empty), not this.
+*@
+<div class="mat-table-wrap">
+    <table class="mat-table" id="@Model.Id">
+        <caption class="mat-sr-only">@Model.Caption</caption>
+        <thead>
+            <tr>
+                @foreach (var c in Model.Columns)
+                {
+                    <th scope="col" class="@(c.Numeric ? "mat-num" : null) @(c.HideOnPhone ? "mat-hide-sm" : null)" data-column="@c.Key">@c.Header</th>
+                }
+                @if (Model.HasActions)
+                {
+                    <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    @for (var i = 0; i < Model.Columns.Count; i++)
+                    {
+                        var c = Model.Columns[i];
+                        <td data-label="@c.Header" data-column="@c.Key" class="@(c.Primary ? "mat-table__primary" : null) @(c.Numeric ? "mat-num" : null) @(c.Mono ? "mat-mono" : null) @(c.HideOnPhone ? "mat-hide-sm" : null)">@row.Cells[i]</td>
+                    }
+                    @if (Model.HasActions)
+                    {
+                        <td class="mat-table__cell-actions">
+                            <div class="mat-table__actions">
+                                @foreach (var a in row.Actions)
+                                {
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@a.Href" aria-label="@a.Label" data-tip="@a.Label">@UiHtml.Icon(a.Icon)</a>
+                                }
+                            </div>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

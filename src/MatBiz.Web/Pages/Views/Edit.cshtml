@@ -1,0 +1,86 @@
+@page
+@model MatBiz.Web.Pages.Views.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var list = Model.List;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["lists.Views.New"].Value : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = list.Definition.Title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (list.Definition.Title, list.Href), (L["lists.Views.Title"].Value, "/Views?list=" + Uri.EscapeDataString(list.Definition.Id)), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="list" value="@list.Definition.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    @foreach (var (key, value) in Model.Query)
+    {
+        <input type="hidden" name="Query[@key]" value="@value" />
+    }
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["lists.Views.Name"]" required value="@Model.Name" maxlength="80" msg-required="@L["lists.Error.NameRequired"]" full />
+            <mat-field name="IsDefault" kind="switch" label="@L["lists.Views.IsDefault"]" value="@(Model.IsDefault ? "true" : "false")" hint="@L["lists.Views.IsDefault.Hint"]" full />
+        </div>
+    </div>
+    <div class="mat-card mat-card--flush">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["lists.Views.Columns"]</h2></div>
+        <ul class="mat-itemlist" data-itemlist data-reorder aria-label="@L["lists.Views.Columns"]" id="view-columns">
+            @foreach (var (column, chosen) in Model.ColumnChoices)
+            {
+                <li class="mat-item" data-item-key="@column.Key">
+                    <label class="mat-item__main" for="col-@column.Key">
+                        <span class="mat-item__lead">
+                            @if (column.Fixed)
+                            {
+                                <input class="mat-item__check" type="checkbox" id="col-@column.Key" checked disabled />
+                            }
+                            else
+                            {
+                                <input class="mat-item__check" type="checkbox" id="col-@column.Key" name="Columns" value="@column.Key" checked="@chosen" />
+                            }
+                        </span>
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@column.Title</span>
+                            @if (column.Fixed)
+                            {
+                                <span class="mat-item__text">@L["lists.Views.Columns.Fixed"]</span>
+                            }
+                        </span>
+                    </label>
+                    <span class="mat-item__aside">
+                        @if (column.Fixed)
+                        {
+                            <input type="hidden" name="Columns" value="@column.Key" />
+                        }
+                        <button type="button" class="mat-item__handle" aria-label="@L["lists.Views.Columns.Move", column.Title]">@UiHtml.Icon("menu")</button>
+                    </span>
+                </li>
+            }
+        </ul>
+    </div>
+    <p class="mat-hint">@L["lists.Views.Columns.Hint"]</p>
+    @if (Model.Keeps.Count > 0)
+    {
+        <div class="mat-card">
+            <div class="mat-card__body">
+                <h2 class="mat-card__title">@L["lists.Views.Keeps"]</h2>
+                <ul class="mat-itemlist mat-itemlist--compact" aria-label="@L["lists.Views.Keeps"]">
+                    @foreach (var (label, value) in Model.Keeps)
+                    {
+                        <li class="mat-item mat-item--inline">
+                            <div class="mat-item__main">
+                                <span class="mat-item__label">@label</span>
+                                <span class="mat-item__body"><span class="mat-item__title">@value</span></span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+    <mat-buttons save="@(isNew ? L["lists.Views.Create"].Value : L["lists.Views.Save.Button"].Value)" back="@list.Href" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["lists.Views.DeleteConfirm"]" />
+</form>
