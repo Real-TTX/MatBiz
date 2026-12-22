@@ -38,6 +38,7 @@
   "platform.Health.MigrationMissing": "Der Datenbank fehlt eine Migration: {0}.",
   "platform.Health.EventsLate": "{0} Ereignisse warten seit über einer Stunde.",
   "platform.Health.BackupFailed": "Die letzte geplante Sicherung ist gescheitert: {0}.",
+  "platform.Health.MailsFailed": "{0} Mails sind am letzten Tag endgültig gescheitert.",
   "platform.Error.Fixed": "Festgelegt durch MAT_PUBLIC_URL.",
   "platform.Error.Wrong": "Dieser Wert passt nicht.",
   "platform.Error.Url": "Eine vollständige Adresse mit http:// oder https://.",
@@ -47,5 +48,6 @@
   "platform.Value.FailedWebhooks": "Gescheiterte Webhooks",
   "platform.Value.ActiveUsers": "Aktive Benutzer",
   "platform.Value.LastBackup": "Letzte Sicherung",
+  "platform.Value.FailedMails": "Gescheiterte Mails",
   "platform.Maintenance.Sessions": "{0} Sitzungen"
 }

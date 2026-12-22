@@ -147,8 +147,9 @@ Keine eigenen Tabellen. Bindungen und Verbindungsdaten hält MatPlatform unter `
   (Gründe für `degraded`), `IPlatformListSource` (Listen-Widgets, `todos` erscheint, sobald K-17 eine Quelle mit der Id `todos` anmeldet)
   und `IMaintenanceStep` (Schritte von `IMaintenance`). Registriert mit `AddPlatformStateSource<T>()`, `AddPlatformHealthSource<T>()`,
   `AddPlatformListSource<T>()`, `AddMaintenanceStep<T>()`.
-- **Noch nicht da, weil die Pakete fehlen:** `devices` und Gerätecodes/Idempotenz-Schlüssel beim Aufräumen (K-16), `failedMails` und der
-  Grund „Mails endgültig gescheitert" (K-20), `openTodos` und das Widget `todos` (K-17), die Seite `/Settings/Modules` (K-06; die Aktion
+- **Mail (K-20):** `failedMails` zählt alle aufgegebenen Mails; `degraded` nur, solange eine Mail am letzten Tag aufgegeben wurde (sonst hielte
+  ein alter Fehler, den niemand erneut sendet, die Installation für immer `degraded`).
+- **Noch nicht da, weil die Pakete fehlen:** `devices` und Gerätecodes/Idempotenz-Schlüssel beim Aufräumen (K-16), `openTodos` und das Widget `todos` (K-17), die Seite `/Settings/Modules` (K-06; die Aktion
   `openModules` zeigt schon dorthin). Jedes dieser Pakete meldet seine Quelle bzw. seinen Schritt mit den Methoden oben an.
 - **Rollen der Rechte:** `admin` hat jedes Recht, `user` die bis zur Stufe der Rolle eines neuen Mitglieds (`RoleRules.MemberRole`,
   „Mitarbeit"); Rechte der Stufe „Leitung" nur `admin`.

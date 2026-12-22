@@ -60,5 +60,10 @@ public static class PlatformServices
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IEventTopology>(), sp, sp.GetRequiredService<Data.KernelDbContext>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPlatformStateSource, EventPlatformValues>(sp => sp.GetRequiredService<EventPlatformValues>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPlatformHealthSource, EventPlatformValues>(sp => sp.GetRequiredService<EventPlatformValues>()));
+
+        // the mail (K-20): mails given up
+        services.TryAddScoped(sp => new Mail.MailPlatformValues(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>()));
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPlatformStateSource, Mail.MailPlatformValues>(sp => sp.GetRequiredService<Mail.MailPlatformValues>()));
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPlatformHealthSource, Mail.MailPlatformValues>(sp => sp.GetRequiredService<Mail.MailPlatformValues>()));
     }
 }

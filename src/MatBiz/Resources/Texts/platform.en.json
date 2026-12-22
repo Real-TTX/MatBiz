@@ -38,6 +38,7 @@
   "platform.Health.MigrationMissing": "The database lacks a migration: {0}.",
   "platform.Health.EventsLate": "{0} events have been waiting for more than an hour.",
   "platform.Health.BackupFailed": "The last scheduled backup failed: {0}.",
+  "platform.Health.MailsFailed": "{0} mails were given up during the last day.",
   "platform.Error.Fixed": "Set by MAT_PUBLIC_URL.",
   "platform.Error.Wrong": "This value does not fit.",
   "platform.Error.Url": "A complete address with http:// or https://.",
@@ -47,5 +48,6 @@
   "platform.Value.FailedWebhooks": "Failed webhooks",
   "platform.Value.ActiveUsers": "Active users",
   "platform.Value.LastBackup": "Last backup",
+  "platform.Value.FailedMails": "Failed mails",
   "platform.Maintenance.Sessions": "{0} sessions"
 }

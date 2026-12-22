@@ -70,7 +70,7 @@ public sealed class PlatformApiTests(PlatformFactory app)
 
         // the tiles of the kernel and the host are there, with the rights of the kernel
         var tiles = root.GetProperty("state").EnumerateArray().Select(s => s.GetProperty("key").GetString()).ToList();
-        Assert.Subset(tiles.ToHashSet(), new HashSet<string?> { "version", "companies", "modulesOn", "pendingEvents", "failedWebhooks", "activeUsers", "lastBackup" });
+        Assert.Subset(tiles.ToHashSet(), new HashSet<string?> { "version", "companies", "modulesOn", "pendingEvents", "failedWebhooks", "activeUsers", "lastBackup", "failedMails" });
         Assert.Contains(root.GetProperty("permissions").EnumerateArray(), p => p.GetProperty("key").GetString() == "kernel-audit-read");
 
         // never the key, the password of the mail server, the database or a path of the host
