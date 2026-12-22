@@ -1,0 +1,121 @@
+@page
+@model MatBiz.Web.Pages.Settings.Modules.EditionModel
+@using MatBiz.Contracts.Editions
+@using MatBiz.Web.Pages.Settings.Modules
+@{
+    Layout = "_BizLayout";
+    var preview = Model.Preview!;
+    ViewData["Title"] = L["modules.Edition.Title", preview.Name].Value;
+    ViewData["PageSub"] = L["modules.Edition.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["settings.Title"].Value, "/Settings"), (L["modules.Title"].Value, "/Settings/Modules"), (preview.Name, null) };
+    ViewData["ActiveHref"] = "/Settings/Modules";
+    ViewData["Width"] = "narrow";
+}
+
+<div class="mat-stack mat-stack--lg" id="edition-preview" data-edition="@preview.Id">
+    <div class="mat-card">
+        <div class="mat-card__body mat-row mat-row--nowrap">
+            <span class="mat-item__tile mat-item__tile--accent">@UiHtml.Icon(preview.Icon)</span>
+            <div class="mat-stack mat-stack--sm">
+                <strong>@preview.Name</strong>
+                <span class="mat-muted">@preview.Text</span>
+            </div>
+            @if (preview.IsCurrent)
+            {
+                <span class="mat-pill mat-pill--accent">@L["modules.Active"]</span>
+            }
+        </div>
+    </div>
+
+    @if (Model.Problems.Count > 0)
+    {
+        <div class="mat-alert mat-alert--danger" role="alert" id="edition-problems">
+            @UiHtml.Icon("x-circle")
+            <div class="mat-alert__body">
+                <strong class="mat-alert__title">@L["modules.Edition.Problems"]</strong>
+                <ul class="mat-alert__list">
+                    @foreach (var problem in Model.Problems)
+                    {
+                        <li>@problem.Message</li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
+    @foreach (var part in preview.Sections)
+    {
+        var changes = part.Changes.Where(c => c.Kind != EditionChangeKind.Unused).ToList();
+        var unused = part.Changes.Where(c => c.Kind == EditionChangeKind.Unused).ToList();
+        <div class="mat-card" data-section="@part.Section">
+            <div class="mat-card__head">
+                <h2 class="mat-card__title">@part.Title</h2>
+                @if (!part.IsApplied)
+                {
+                    <span class="mat-pill mat-pill--plain">@L["editions.NotAppliedYet"]</span>
+                }
+            </div>
+            @if (!part.IsApplied)
+            {
+                <div class="mat-card__body"><p class="mat-muted">@L["editions.NotAppliedYet.Text"]</p></div>
+            }
+            else if (changes.Count == 0 && unused.Count == 0)
+            {
+                <div class="mat-card__body"><p class="mat-muted">@L["editions.NoChanges"]</p></div>
+            }
+            else
+            {
+                @if (changes.Count > 0)
+                {
+                    <ul class="mat-itemlist mat-itemlist--lines-none">
+                        @foreach (var change in changes)
+                        {
+                            <li class="mat-item" data-change="@change.Key" data-kind="@change.Kind">
+                                <span class="mat-item__main">
+                                    <span class="mat-item__body">
+                                        <span class="mat-item__title">@(change.Label ?? change.Key)</span>
+                                        @if (change.Value is { Length: > 0 } value)
+                                        {
+                                            <span class="mat-item__text">@value</span>
+                                        }
+                                    </span>
+                                    <span class="mat-item__end"><span class="mat-pill @EditionModel.KindTone(change.Kind)">@EditionModel.KindText(change.Kind)</span></span>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (unused.Count > 0)
+                {
+                    <div class="mat-card__body mat-stack mat-stack--sm" id="edition-unused">
+                        <h3 class="mat-muted">@L["editions.Unused.Title"]</h3>
+                        <p class="mat-muted">@L["editions.Unused.Text"]</p>
+                        <ul class="mat-itemlist mat-itemlist--inset mat-itemlist--compact">
+                            @foreach (var change in unused)
+                            {
+                                <li class="mat-item" data-change="@change.Key" data-kind="@change.Kind">
+                                    <a class="mat-item__main" href="/Settings/Modules#module-@change.Key">
+                                        <span class="mat-item__body"><span class="mat-item__title">@(change.Label ?? change.Key)</span></span>
+                                        <span class="mat-item__end">
+                                            <span class="mat-pill mat-pill--plain">@(change.Value == "on" ? L["modules.State.On"] : L["modules.State.Off"])</span>
+                                            @UiHtml.Icon("chevron-right")
+                                        </span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            }
+        </div>
+    }
+
+    <form method="post" class="mat-actions" id="edition-apply">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        @if (Model.CanManage)
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" id="edition-apply-button">@L["modules.Edition.Apply"]</button>
+        }
+        <a class="mat-btn mat-btn--ghost" href="/Settings/Modules">@L["modules.Back"]</a>
+    </form>
+</div>

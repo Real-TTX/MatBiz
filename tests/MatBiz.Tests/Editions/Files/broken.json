@@ -1,0 +1,9 @@
+{
+  "id": "broken",
+  "version": 1,
+  "icon": "x",
+  "colors": { "accent": "#ff0000" },
+  "terms": {
+    "de": { "nothing.Here": "Nichts" }
+  }
+}

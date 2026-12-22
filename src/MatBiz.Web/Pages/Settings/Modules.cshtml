@@ -1,0 +1,209 @@
+@page
+@model MatBiz.Web.Pages.Settings.ModulesModel
+@using MatBiz.Web.Pages.Settings
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["modules.Title"].Value;
+    ViewData["PageSub"] = L["modules.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["settings.Title"].Value, "/Settings"), (L["modules.Title"].Value, null) };
+    var coreOn = Model.Core.Count(m => m.IsOn);
+    var extensionsOn = Model.Extensions.Count(m => m.IsOn);
+    var ownCurrent = Model.Current is { IsOwnChoice: true };
+}
+@section TopActions {
+    <button type="button" class="mat-btn mat-btn--secondary" id="menu-preview-open" data-dialog-open="menu-preview">@UiHtml.Icon("eye")<span>@L["modules.MenuPreview"]</span></button>
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/modules.js" asp-append-version="true"></script>
+}
+
+@if (Model.Asking is { } asking)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" id="module-ask">
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <strong class="mat-alert__title">@ModulesModel.AskText(asking)</strong>
+            <p>@L["modules.Ask.Text"]</p>
+            <form method="post" asp-page-handler="Switch" class="mat-row">
+                <input type="hidden" name="id" value="@asking.Id" />
+                <input type="hidden" name="on" value="true" />
+                <input type="hidden" name="withRequirements" value="true" />
+                <input type="hidden" name="filter" value="@Model.Filter" />
+                <button type="submit" class="mat-btn mat-btn--primary" id="module-ask-yes">@(asking.Missing.Count == 1 ? L["modules.Ask.YesBoth"] : L["modules.Ask.YesAll"])</button>
+                <a class="mat-btn mat-btn--ghost" href="/Settings/Modules@(string.IsNullOrEmpty(Model.Filter) ? "" : "?filter=" + Uri.EscapeDataString(Model.Filter))">@L["modules.Cancel"]</a>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="mat-stack mat-stack--lg">
+    @* the industries: a proposal, each card leads to its preview *@
+    <section class="mat-section" aria-labelledby="editions-title" id="editions">
+        <div class="mat-section__head">
+            <h2 id="editions-title">@L["modules.Editions.Title"]</h2>
+            <p class="mat-section__lead">@L["modules.Editions.Lead"]</p>
+        </div>
+        <div class="mat-gallery">
+            @foreach (var edition in Model.Editions)
+            {
+                <a class="mat-tile@(edition.IsCurrent ? " is-selected" : "")" href="/Settings/Modules/Edition?id=@Uri.EscapeDataString(edition.Id)" data-edition="@edition.Id" aria-current="@(edition.IsCurrent ? "true" : null)">
+                    <span class="mat-tile__body">
+                        <span class="mat-row mat-row--nowrap">
+                            <span class="mat-item__tile mat-item__tile--accent">@UiHtml.Icon(edition.Icon)</span>
+                            <span class="mat-tile__title">@edition.Name</span>
+                            @if (edition.IsCurrent)
+                            {
+                                <span class="mat-pill mat-pill--accent">@L["modules.Active"]</span>
+                            }
+                        </span>
+                        <span class="mat-tile__meta">@edition.Text</span>
+                    </span>
+                </a>
+            }
+            <a class="mat-tile@(ownCurrent ? " is-selected" : "")" href="/Settings/Modules/Edition" data-edition="" aria-current="@(ownCurrent ? "true" : null)">
+                <span class="mat-tile__body">
+                    <span class="mat-row mat-row--nowrap">
+                        <span class="mat-item__tile">@UiHtml.Icon("layers")</span>
+                        <span class="mat-tile__title">@L["editions.Own.Name"]</span>
+                        @if (ownCurrent)
+                        {
+                            <span class="mat-pill mat-pill--accent">@L["modules.Active"]</span>
+                        }
+                    </span>
+                    <span class="mat-tile__meta">@L["editions.Own.Text"]</span>
+                </span>
+            </a>
+        </div>
+    </section>
+
+    @* the core modules: rows with a switch *@
+    <div class="mat-card" id="core-modules">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title">@L["modules.Core.Title"]</h2>
+            <span class="mat-pill mat-pill--plain" id="core-count">@L["modules.Count", coreOn, Model.Core.Count]</span>
+            <span class="mat-card__sub">@L["modules.Core.Sub"]</span>
+        </div>
+        @if (Model.Core.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["modules.Core.None"]</p></div>
+        }
+        else
+        {
+            <ul class="mat-itemlist mat-itemlist--lines-inset">
+                @foreach (var module in Model.Core)
+                {
+                    <li class="mat-item" id="module-@module.Id" data-module-row="@module.Id">
+                        <div class="mat-item__main">
+                            <span class="mat-item__lead"><span class="mat-item__tile@(module.IsOn ? " mat-item__tile--accent" : "")">@UiHtml.Icon(module.Icon)</span></span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@module.Name</span>
+                                <span class="mat-item__text mat-item__text--clamp">@module.Description</span>
+                                @if (module.IsOn && module.LockedBy.Count > 0)
+                                {
+                                    <span class="mat-item__text" data-locked>@ModulesModel.LockText(module)</span>
+                                }
+                            </span>
+                        </div>
+                        <div class="mat-item__aside">
+                            @if (module.HasSettings && module.IsOn)
+                            {
+                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Settings/Module?id=@module.Id" aria-label="@L["modules.Settings", module.Name]" title="@L["modules.Settings", module.Name]">@UiHtml.Icon("settings")</a>
+                            }
+                            <partial name="_ModuleSwitch" model="Model.SwitchOf(module)" />
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    @* the extensions: tiles with what they need; recommended ones first *@
+    <div class="mat-card" id="extensions">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title">@L["modules.Extensions.Title"]</h2>
+            <span class="mat-pill mat-pill--plain" id="extensions-count">@L["modules.Count", extensionsOn, Model.Extensions.Count]</span>
+        </div>
+        <div class="mat-card__body mat-stack">
+            <nav class="mat-seg" aria-label="@L["modules.Filter.Label"]">
+                @foreach (var filter in ModulesModel.Filters)
+                {
+                    var href = filter == "all" ? "/Settings/Modules" : "/Settings/Modules?filter=" + filter;
+                    var text = filter == "recommended" && Model.EditionName is { } edition ? L["modules.Filter.RecommendedFor", edition].Value : L["modules.Filter." + filter].Value;
+                    <a class="mat-seg__btn@(Model.ActiveFilter == filter ? " is-active" : "")" href="@href" aria-current="@(Model.ActiveFilter == filter ? "page" : null)" data-filter="@filter">@text</a>
+                }
+            </nav>
+            @if (Model.Recommended.Count == 0 && Model.Others.Count == 0)
+            {
+                <p class="mat-muted" id="extensions-none">@L["modules.Extensions.None"]</p>
+            }
+            @foreach (var (id, title, list) in Model.ExtensionGroups)
+            {
+                <h3 class="mat-muted" id="extensions-@id">@title</h3>
+                <div class="mat-gallery">
+                    @foreach (var module in list)
+                    {
+                        <div class="mat-tile@(module.IsOn ? " is-selected" : "")" id="module-@module.Id" data-module-row="@module.Id">
+                            <div class="mat-tile__body mat-stack mat-stack--sm">
+                                <div class="mat-row mat-row--between mat-row--nowrap">
+                                    <span class="mat-row mat-row--nowrap">
+                                        <span class="mat-item__tile@(module.IsOn ? " mat-item__tile--accent" : "")">@UiHtml.Icon(module.Icon)</span>
+                                        <span class="mat-tile__title">@module.Name</span>
+                                    </span>
+                                    <partial name="_ModuleSwitch" model="Model.SwitchOf(module)" />
+                                </div>
+                                <span class="mat-tile__meta">@module.Description</span>
+                                @if (module.Requires.Count > 0)
+                                {
+                                    <span class="mat-tile__meta" data-requires>@L["modules.Requires", string.Join(", ", module.Requires)]</span>
+                                }
+                                @if (module.IsOn && module.LockedBy.Count > 0)
+                                {
+                                    <span class="mat-tile__meta" data-locked>@ModulesModel.LockText(module)</span>
+                                }
+                                @if (module.HasSettings && module.IsOn)
+                                {
+                                    <a class="mat-tile__meta" href="/Settings/Module?id=@module.Id">@L["modules.Settings", module.Name]</a>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* the menu as it is now: only shown, from MenuService *@
+<dialog class="mat-dialog" id="menu-preview" aria-labelledby="menu-preview-title">
+    <div class="mat-dialog__head">
+        @UiHtml.Icon("eye")
+        <h2 class="mat-dialog__title" id="menu-preview-title">@L["modules.MenuPreview"]</h2>
+        <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-dialog__close" data-dialog-close aria-label="@L["modules.Close"]">@UiHtml.Icon("x")</button>
+    </div>
+    <div class="mat-dialog__body mat-stack">
+        <p class="mat-muted">@L["modules.MenuPreview.Lead"]</p>
+        @foreach (var group in Model.PreviewGroups)
+        {
+            <div class="mat-stack mat-stack--sm" data-menu-preview-group="@(group.Title ?? "")">
+                @if (group.Title is { } groupTitle)
+                {
+                    <h3 class="mat-muted">@groupTitle</h3>
+                }
+                <ul class="mat-itemlist mat-itemlist--inset mat-itemlist--compact">
+                    @foreach (var item in group.Items)
+                    {
+                        <li class="mat-item">
+                            <span class="mat-item__main">
+                                <span class="mat-item__lead">@UiHtml.Icon(item.Icon ?? "layers")</span>
+                                <span class="mat-item__body"><span class="mat-item__title">@item.Title</span></span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+    <div class="mat-dialog__foot">
+        <button type="button" class="mat-btn mat-btn--primary" data-dialog-close>@L["modules.Close"]</button>
+    </div>
+</dialog>

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Api;
 using MatBiz.Web.Texts;
@@ -53,6 +54,24 @@ public static class MatBizWeb
     {
         ArgumentNullException.ThrowIfNull(app);
         return app.UseMiddleware<ModuleGuard>();
+    }
+
+    /// <summary>
+    /// The terms of the company's industry over the texts of the request (K-06, <see cref="IEditionTerms"/>): after the company of the request
+    /// is resolved, before the pages and the API.
+    /// </summary>
+    public static IApplicationBuilder UseEditionTerms(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.Use(async (context, next) =>
+        {
+            var terms = context.RequestServices.GetRequiredService<IEditionTerms>();
+            await terms.PrepareAsync(context.RequestAborted);
+            using (terms.Use())
+            {
+                await next(context);
+            }
+        });
     }
 
     /// <summary>The check of rights (<see cref="RightGuard"/>, K-04): after the lock of the modules, before the endpoints.</summary>

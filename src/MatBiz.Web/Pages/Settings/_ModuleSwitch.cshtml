@@ -1,0 +1,25 @@
+@model MatBiz.Web.Pages.Settings.ModuleSwitchView
+@*
+    The switch of a module (K-06): a form that sends the state the module should get. modules.js sends it when the switch changes; without
+    script the button under noscript does. A module that an enabled one needs is locked and says why in its title.
+*@
+@{
+    var module = Model.Module;
+    var locked = module.IsOn && module.LockedBy.Count > 0;
+    var disabled = locked || !Model.CanManage;
+    var title = locked ? MatBiz.Web.Pages.Settings.ModulesModel.LockText(module) : module.IsOn ? L["modules.SwitchOff", module.Name].Value : L["modules.SwitchOn", module.Name].Value;
+}
+<form method="post" action="/Settings/Modules?handler=Switch" class="mat-row mat-row--nowrap" data-module="@module.Id">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@module.Id" />
+    <input type="hidden" name="on" value="@(module.IsOn ? "false" : "true")" />
+    <input type="hidden" name="filter" value="@Model.Filter" />
+    <label class="mat-switch mat-switch--bare" title="@title">
+        <input type="checkbox" checked="@module.IsOn" disabled="@disabled" aria-label="@title" data-switch-submit />
+        <span class="mat-switch__track"></span>
+    </label>
+    @if (!disabled)
+    {
+        <noscript><button type="submit" class="mat-btn mat-btn--sm mat-btn--secondary">@(module.IsOn ? L["modules.Off"] : L["modules.On"])</button></noscript>
+    }
+</form>

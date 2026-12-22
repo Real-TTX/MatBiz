@@ -1,0 +1,11 @@
+{
+  "id": "second",
+  "version": 1,
+  "icon": "briefcase",
+  "order": 2,
+  "modules": { "on": ["pay"] },
+  "terms": {
+    "de": { "numbers.Title": "Belege" },
+    "en": { "numbers.Title": "Slips" }
+  }
+}

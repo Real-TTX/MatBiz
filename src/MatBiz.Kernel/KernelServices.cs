@@ -44,6 +44,9 @@ public static class KernelServices
 
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
+
+        // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"
+        Editions.EditionServices.AddEditions(services, development);
         foreach (var module in ModuleDiscovery.Find(AppContext.BaseDirectory, development))
         {
             services.AddBizModule(module, configuration);

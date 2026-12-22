@@ -153,8 +153,13 @@ app.UseRequestLocalization();
 // The company of the request (K-02): the cookie matbiz.company, checked against the memberships on every request.
 app.UseMiddleware<RequestCompanyMiddleware>();
 
+<<<<<<< HEAD
 // a call of the client API that names a company its key may not work in answers 403 company_forbidden (K-16)
 app.UseMiddleware<ClientApiGate>();
+=======
+// the terms of the company's industry lie over the texts of the request (K-06)
+app.UseEditionTerms();
+>>>>>>> 8653efb (K-06: industries and the page Module (wip))
 app.UseRouting();
 
 // the edge of the client API: every answer of /api/apps/v1 is JSON, nothing cached, bodies up to 4 MB (K-16)

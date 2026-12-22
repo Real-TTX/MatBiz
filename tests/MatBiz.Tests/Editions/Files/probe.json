@@ -1,0 +1,37 @@
+{
+  "id": "probe",
+  "version": 3,
+  "icon": "store",
+  "order": 1,
+  "sample": "probeco",
+  "modules": {
+    "on": ["till", "shop", "nothere"],
+    "recommended": ["bonus"]
+  },
+  "terms": {
+    "de": { "numbers.Title": "Kassenbons", "kernel.Area.Sales": "Laden" },
+    "en": { "numbers.Title": "Receipts", "kernel.Area.Sales": "Shop" }
+  },
+  "menu": { "areaOrder": ["finance", "sales", "goods", "operations"] },
+  "lookups": {
+    "shop.group": {
+      "values": [
+        { "key": "retail", "label": { "de": "Laden", "en": "Retail" } },
+        { "key": "online", "label": { "de": "Online", "en": "Online" } }
+      ]
+    },
+    "custom.versand": {
+      "label": { "de": "Versandart", "en": "Shipping" },
+      "values": [ { "key": "paket", "label": { "de": "Paket", "en": "Parcel" } } ]
+    },
+    "nothere.list": { "values": [ { "key": "x", "label": "X" } ] }
+  },
+  "fields": [
+    { "record": "shop.order", "key": "versandart", "type": "Select", "lookup": "custom.versand", "label": { "de": "Versandart", "en": "Shipping" }, "section": { "de": "Versand", "en": "Shipping" } },
+    { "record": "shop.order", "key": "notiz", "type": "Text", "label": { "de": "Notiz", "en": "Note" } },
+    { "record": "nothere.thing", "key": "x", "type": "Text", "label": "X" }
+  ],
+  "settings": { "shop.mode": "gross", "shop.days": 30, "nothere.key": "x" },
+  "numbers": { "shop.receipt": "BON-{NNNN}" },
+  "home": ["shop.tile"]
+}

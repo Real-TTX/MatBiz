@@ -37,6 +37,7 @@ public static class BizLanguages
 public static class TextCatalog
 {
     private const string Folder = ".Resources.Texts.";
+    private static readonly AsyncLocal<ITextOverlay?> CurrentOverlay = new();
     private static readonly List<Assembly> Sources = [];
     private static readonly Lock Gate = new();
     private static FrozenDictionary<string, FrozenDictionary<string, string>>? _all;
@@ -70,8 +71,41 @@ public static class TextCatalog
         }
     }
 
-    /// <summary>The text of <paramref name="key"/> in <paramref name="language"/>, else in <see cref="BizLanguages.Default"/>; null when the key is unknown.</summary>
+    /// <summary>
+    /// Lays <paramref name="overlay"/> over the catalogue for the asynchronous flow of the caller until the result is disposed (K-06: the terms of
+    /// the company's industry); <see cref="Find"/>, <see cref="Text.T"/>, <see cref="Text.In"/> and the localizer ask it first. Null takes the
+    /// overlay away for that flow. Scopes nest.
+    /// </summary>
+    public static IDisposable UseOverlay(ITextOverlay? overlay)
+    {
+        var before = CurrentOverlay.Value;
+        CurrentOverlay.Value = overlay;
+        return new OverlayScope(before);
+    }
+
+    /// <summary>The overlay of the current flow; null for none.</summary>
+    public static ITextOverlay? Overlay => CurrentOverlay.Value;
+
+    /// <summary>
+    /// The text of <paramref name="key"/> in <paramref name="language"/>: the overlay's (<see cref="UseOverlay"/>) when it has one, else the
+    /// catalogue's, else the catalogue's in <see cref="BizLanguages.Default"/>; null when the key is unknown.
+    /// </summary>
     public static string? Find(string key, string language)
+    {
+        if (CurrentOverlay.Value?.Find(key, BizLanguages.Normalize(language)) is { } over)
+        {
+            return over;
+        }
+
+        return FindInCatalog(key, language);
+    }
+
+    /// <summary>Whether the catalogue itself (no overlay, no other language) has <paramref name="key"/> in <paramref name="language"/>.</summary>
+    public static bool Has(string key, string language) =>
+        All.TryGetValue(key, out var texts) && texts.ContainsKey(language);
+
+    /// <summary>The text of <paramref name="key"/> in the catalogue itself, without an overlay; null when the key is unknown.</summary>
+    public static string? FindInCatalog(string key, string language)
     {
         if (!All.TryGetValue(key, out var texts))
         {
@@ -153,6 +187,32 @@ public static class TextCatalog
     }
 
     private static readonly JsonSerializerOptions Json = new() { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    private sealed class OverlayScope(ITextOverlay? before) : IDisposable
+    {
+        private bool _done;
+
+        public void Dispose()
+        {
+            if (_done)
+            {
+                return;
+            }
+
+            _done = true;
+            CurrentOverlay.Value = before;
+        }
+    }
+}
+
+/// <summary>
+/// Texts that lie over the catalogue for a while (<see cref="TextCatalog.UseOverlay"/>): the terms of a company's industry (K-06,
+/// <c>"contacts.Title": "Gäste"</c>). They replace only texts of the interface, never keys of the API, rights or events.
+/// </summary>
+public interface ITextOverlay
+{
+    /// <summary>The text of <paramref name="key"/> in <paramref name="language"/> (<c>de</c>, <c>en</c>); null to leave it to the catalogue.</summary>
+    string? Find(string key, string language);
 }
 
 /// <summary>The texts for code: <c>Text.T("sample.Title")</c> in the language of the current flow, <c>Text.In("en", …)</c> in a named one.</summary>

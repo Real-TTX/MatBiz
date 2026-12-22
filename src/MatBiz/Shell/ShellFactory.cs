@@ -2,6 +2,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Shell;
 using MatBiz.Host.Accounts.Web;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Rights;
 using MatBiz.Kernel.Shell;
@@ -153,7 +154,7 @@ public sealed record ShellPart(ShellModel Shell, bool Popup = false)
 
 /// <summary>
 /// Builds the <see cref="ShellModel"/> of a request (scoped): the menu and "New" from <see cref="MenuService"/>, the companies from
-/// <see cref="CompanyMemberService.ChoicesAsync"/>, the roles from <see cref="PeopleService.OwnRolesAsync"/>, the person and the theme from
+/// <see cref="CompanyMemberService.ChoicesAsync"/>, the roles from <see cref="PeopleService.OwnRolesAsync"/>, the industry from <see cref="EditionService.CurrentAsync"/>, the person and the theme from
 /// the session. The companies and the roles are read for a signed-in browser only (switching keeps the choice in its cookie); when the
 /// database fails there, the frame is drawn without them (the log says what failed), so the frame never takes a page down.
 /// </summary>
@@ -162,6 +163,7 @@ public sealed class ShellFactory(
     MenuService menus,
     CompanyMemberService members,
     PeopleService people,
+    EditionService editions,
     IMenuPages pages,
     IHttpContextAccessor accessor,
     ILogger<ShellFactory> logger)
@@ -180,6 +182,7 @@ public sealed class ShellFactory(
 
         IReadOnlyList<CompanyChoiceDto> companies = [];
         IReadOnlyList<string> roles = [];
+        string? companyLine = null;
         // the companies and the roles of a signed-in browser: switching keeps the choice in its cookie
         if (actor.PersonId is { } personId && session is not null)
         {
@@ -187,6 +190,12 @@ public sealed class ShellFactory(
             {
                 companies = await members.ChoicesAsync(personId, actor.IsAdmin, ct);
                 roles = actor.IsAdmin ? [] : [.. (await people.OwnRolesAsync(ct)).Select(r => r.Name)];
+
+                // the second line under the company's name: its industry (K-06); none for own choice
+                if (actor.CompanyId is not null && await editions.CurrentAsync(ct) is { IsOwnChoice: false, IsKnown: true } edition)
+                {
+                    companyLine = Kernel.Texts.Text.In(actor.Language, "editions.Line", edition.Name);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -204,6 +213,7 @@ public sealed class ShellFactory(
             ActiveHref = activeHref ?? MenuPaths.ActiveHref(menu, path),
             Creates = creates,
             Companies = companies,
+            CompanyLine = companyLine,
             UserName = string.IsNullOrEmpty(actor.DisplayName) ? session?.Name ?? string.Empty : actor.DisplayName,
             UserRole = role,
             UserEmail = session?.Email,

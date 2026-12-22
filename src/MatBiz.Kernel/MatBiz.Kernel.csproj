@@ -36,6 +36,11 @@
     <PackageReference Include="MailKit" Version="4.18.2" />
   </ItemGroup>
 
+  <!-- the industries (K-06): every Editions/*.json (and Editions/Development/*.json) is embedded and read by EditionCatalog -->
+  <ItemGroup>
+    <EmbeddedResource Include="Editions\**\*.json" WithCulture="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="MatBiz.Tests" />
   </ItemGroup>

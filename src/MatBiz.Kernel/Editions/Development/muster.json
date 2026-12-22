@@ -1,0 +1,40 @@
+{
+  "id": "muster",
+  "version": 1,
+  "icon": "wrench",
+  "order": 900,
+  "modules": {
+    "on": ["sample", "contacts"],
+    "recommended": ["channels"]
+  },
+  "terms": {
+    "de": {
+      "sample.Menu.Notes": "Merkzettel",
+      "kernel.Area.Operations": "Werkstatt"
+    },
+    "en": {
+      "sample.Menu.Notes": "Memos",
+      "kernel.Area.Operations": "Workshop"
+    }
+  },
+  "menu": {
+    "areaOrder": ["operations", "sales", "goods", "finance"]
+  },
+  "lookups": {
+    "sample.mood": {
+      "values": [
+        { "key": "focused", "label": { "de": "Konzentriert", "en": "Focused" } }
+      ]
+    }
+  },
+  "fields": [
+    { "record": "sample.note", "key": "prioritaet", "type": "Number", "label": { "de": "Priorität", "en": "Priority" } }
+  ],
+  "settings": {
+    "sample.layout": "table"
+  },
+  "numbers": {
+    "invoicing.invoice": "RE-{YYYY}-{NNNN}"
+  },
+  "home": ["reports.revenue"]
+}
