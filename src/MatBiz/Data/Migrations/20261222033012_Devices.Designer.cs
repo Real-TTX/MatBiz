@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Host.Data.Migrations
 {
     [DbContext(typeof(HostDbContext))]
-    [Migration("20261222032701_Devices")]
+    [Migration("20261222033012_Devices")]
     partial class Devices
     {
         /// <inheritdoc />
