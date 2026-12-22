@@ -32,6 +32,11 @@ public sealed class ContractTests(BizFactory app)
             current["paths"]!.AsObject().Remove(sample);
         }
 
+        if (current["tags"] is JsonArray tags && tags.FirstOrDefault(t => t?["name"]?.GetValue<string>() == "sample") is { } sampleTag)
+        {
+            tags.Remove(sampleTag);
+        }
+
         var path = Path.Combine(SourceTree.Root, "tests", "contracts", "openapi-v1.json");
         if (Update || !File.Exists(path))
         {

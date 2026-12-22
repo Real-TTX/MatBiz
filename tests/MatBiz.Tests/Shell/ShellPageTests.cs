@@ -252,11 +252,11 @@ public sealed class ShellDataTests(ShellApp app)
     }
 }
 
-/// <summary>The app of the shell's tests: a badge for the sample's notes and <c>GET menu</c> under <c>/api/apps/v1</c> (K-16 mounts it in the product).</summary>
+/// <summary>The app of the shell's tests: a badge for the sample's notes (<c>GET menu</c> is in the product's client API since K-16).</summary>
 public sealed class ShellApp : BizFactory
 {
     public ShellApp()
-        : base(services => services.AddMenuBadge<NotesBadge>().AddSingleton<IStartupFilter, MenuApiEndpoints>())
+        : base(services => services.AddMenuBadge<NotesBadge>())
     {
     }
 
@@ -266,21 +266,6 @@ public sealed class ShellApp : BizFactory
         public string Href => "/sample";
 
         public Task<MenuBadge?> GetAsync(CancellationToken ct) => Task.FromResult<MenuBadge?>(MenuBadge.Count(7, MenuBadgeTone.Warn, "neue Notizen"));
-    }
-
-    private sealed class MenuApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/menu", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => MenuApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }
 

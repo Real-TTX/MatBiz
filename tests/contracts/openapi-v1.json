@@ -1392,6 +1392,19 @@
         }
       }
     },
+    "/api/apps/v1/menu": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getMenu",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/modules": {
       "get": {
         "tags": [
@@ -2982,9 +2995,6 @@
   "tags": [
     {
       "name": "kernel"
-    },
-    {
-      "name": "sample"
     }
   ]
 }
