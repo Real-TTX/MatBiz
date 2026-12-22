@@ -129,3 +129,51 @@ DTOs in `src/MatBiz.Contracts/Mail/`.
 - Der Hintergrunddienst handelt ohne Person über `IBizHost.RunAs(BizActor.System(companyId))` (F-02, `Channel = System`) und geht
   Firma für Firma vor. Einen gemeinsamen Planer für Hintergrundläufe je Firma baut später P-01; bis dahin bleibt `MailSender` ein eigener
   Hintergrunddienst.
+
+### Stand nach dem Bau (22.12.2026)
+
+- **Domain** (0.5.0): `Mail/MailText` (`Render`, `Unknown`, `Names`; ein Durchgang, Werte werden nie noch einmal ersetzt) und
+  `Mail/MailLimits` (50 Empfänger, 20 Anhänge, 20 MB, Betreff 300; `Split` für Adressfelder mit Komma oder Semikolon).
+- **Contracts** (0.14.0): `Mail/MailDtos.cs` mit den Enums `MailRoute`, `MailWay`, `MailSecurity`, `MailDeliveryState` (als Text in JSON),
+  `MailStatusDto`, `MailRequest`, `MailAttachment`, `MailDeliveryDto`, `MailLogQuery`, Vorlagen-DTOs, `MailSettingsDto` (Server/Firma),
+  `MailEvents` und `MailEvent`; `KernelRights.MailManage`/`MailRead`. Abweichung: `MailRoute` und `MailWay` liegen in den Contracts statt
+  in `MatBiz.Kernel/Mail`, weil die DTOs sie tragen; `MailWays.WayOf` liegt im Kern.
+- **Kern** (`src/MatBiz.Kernel/Mail/`): `MailWays`, `IMailTransport` (zusätzlich `FromAddress`: MatSMTP nennt seine Absenderadresse,
+  MatCloud keine), `MatSmtpTransport`, `SmtpTransport`, `SmtpDelivery` (MailKit 4.18.2, 30 s), `MailErrors.Describe` (Port, Texte
+  `mail.Error.*`; ein anderer Weg wirft `MailTransportException` mit seinem Satz), `MailService : IMail`, `MailSender`,
+  `MailTemplateDefinition`/`MailTemplateBuilder.MailTemplate(…)`/`IMailTemplateSource`/`IMailTemplates`, `MailSettings`,
+  `MailSettingsService` (Seite „E-Mail"), `MailServices.AddMail` (eine Zeile in `KernelServices`). Migration `Mail` (nach K-04/K-10/K-19
+  neu erzeugt).
+- **MatSMTP:** Der Kern sieht den Host nicht; `MatSmtpTransport` liest deshalb `PlatformSmtp` (Kern), das der Host aus MatPlatforms
+  `MatSmtpSettings` füllt (`src/MatBiz/Platform/PlatformMail.cs`, eine Zeile in `Program.cs`). Ohne `MATSMTP_HOST` ist es `PlatformSmtp.None`.
+- **Einstellungen:** Die Schlüssel `mail.*` sind Einstellungen des Kerns (K-09, `IKernelSettings`, Passwort als `Secret` über
+  `ISecretProtector`), erscheinen aber nicht auf „Allgemein" (`SettingsFormPageModel.Shows`, `GeneralModel` lässt `mail.` aus). Die Seite
+  „E-Mail" speichert über `MailSettingsService` mit den Regeln von K-09 (`SettingRules`, `SettingsStore`, Cache, Audit `settings.changed`
+  nur mit Schlüsselnamen), aber mit eigenen Rechten: Server nur Verwalter (und gesperrt mit MatSMTP, `fixed`), Absender der Firma mit
+  `kernel.mail.manage`. Über `GET/PUT /api/apps/v1/settings/kernel` (K-09) sind die Schlüssel weiter erreichbar (Firmenebene dort mit
+  `kernel.settings.manage`). Der Weg MatCloud ist nur wählbar, solange ein `IMailTransport` mit `MailWay.MatCloud` angemeldet ist (C-05).
+- **Daten:** `MailDelivery` hat zusätzlich `LastAttemptAt` (für „30 Tage nach dem letzten Versuch") und einen Index auf
+  `(CompanyId, RecordType, RecordId)`; `MailDelivery` und `MailContent` sind `INotAudited, INotInChangeLog`; `MailTemplate` ist eine
+  `CompanyEntity` mit eindeutigem Index nur über nicht gelöschte Zeilen („Zurücksetzen" löscht weich, danach geht ein neuer Text).
+- **Versuche:** erster Versuch beim nächsten Lauf, nach Fehlern 10 Minuten und eine Stunde, der dritte Fehlschlag bleibt `Failed`
+  (`MailService.Backoff`; die sechs Stunden aus MatBill kommen bei drei Versuchen auch dort nie dran). „Erneut senden" sendet sofort, ist
+  ein Versuch mehr und braucht `kernel.mail.manage`. Der Inhalt einer fehlgeschlagenen Mail wird 30 Tage nach dem letzten Versuch im
+  Lauf des Senders gelöscht; danach ist „Erneut senden" nicht mehr möglich.
+- **Testmail:** ist die Vorlage `kernel.test` des Kerns (Platzhalter `{Company}`, in der Firma änderbar), geht sofort hinaus, steht im
+  Protokoll und wird bei einem Fehler nicht automatisch wiederholt. Fehler stehen im Protokoll in der Sprache der Firma.
+- **Ereignisse:** `kernel.mail.sent` bei Erfolg, `kernel.mail.failed`, wenn eine Mail endgültig scheitert (nach dem dritten Versuch oder
+  einem Versuch von Hand); Nutzlast `MailEvent` (Empfänger = An und Kopie). Vertrag `tests/contracts/events.json` ergänzt.
+- **Seiten:** `/Settings/Mail` (Satz zum Weg, Server, Absender, Testmail), `/Settings/Mail/Templates`, `/Settings/Mail/Templates/Edit`
+  (Reiter je Sprache, Platzhalter, „Vorschau zeigen" rendert das Formular mit Beispielwerten ohne Speichern), `/Settings/Mail/Log`
+  (Liste mit Zustand und Suche, `?id=` öffnet einen Eintrag mit „Erneut senden"); `[RequireRight]` wie K-04 verlangt, Einträge in
+  `/Settings` („E-Mail" in Firma, „Mail-Protokoll" in Daten). Rechte über `AddKernelRight` mit Texten `mail.Right.*`.
+- **API** `MailApi.Map` ist nicht eingehängt (K-16); die Tests hängen sie über einen `IStartupFilter` ein (`MailFactory`). `GET mail`
+  liefert zusätzlich `fixedByPlatform`; `GET mail/deliveries` nimmt außerdem `state`, `q`, `page`, `pageSize`.
+- **Tests:** `tests/MatBiz.Tests/Mail/` (`MailFactory` mit Test-Weg im Speicher, Testmodul `mailtest` mit der Beispielvorlage
+  `mailtest.notice`, MatSMTP per `MailFactory.WithPlatform()`), `SmtpTransportTests` gegen `SmtpServer` 11.1.0 im Testprozess,
+  `tests/MatBiz.Domain.Tests/Mail/MailTextTests.cs`. Ende zu Ende: `tests/e2e/flows/45-mail.mjs` (Server `smtp.invalid`: die Testmail
+  scheitert in Worten, es verlässt keine Mail den Rechner).
+- **Für spätere Pakete:** C-05 meldet einen `IMailTransport` mit `MailWay.MatCloud` an (scoped, `IsAvailable` = verbunden, `FromAddress`
+  null, Fehler wie 429 als `MailTransportException` mit Satz). V-10/V-11 erklären Vorlagen mit `module.MailTemplate(…)`, rendern mit
+  `IMailTemplates.RenderAsync` und reihen mit `IMail.QueueAsync` (mit `Record` und, aus Ereignissen, `DedupKey`) ein; den Stand am Beleg
+  liefert `IMail.ForRecordAsync`. P-01 übernimmt `MailSender`, P-02 kann auf `kernel.mail.failed` hören.
