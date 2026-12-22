@@ -9,7 +9,6 @@ using System.Xml;
 using System.Xml.Linq;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
-using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Records;
@@ -231,7 +230,7 @@ public static partial class ArchitectureRules
                 .. manifest.Of<RightDefinition>().SelectMany(r => new[] { r.LabelKey, r.HintKey }),
                 .. manifest.Of<MenuEntry>().SelectMany(e => e.Flatten()).Select(e => e.TitleKey),
                 .. manifest.Of<CreateEntry>().Select(e => e.TitleKey),
-                .. manifest.Of<EventDefinition>().Select(e => e.DescriptionKey),
+                .. manifest.Of<MatBiz.Kernel.Events.EventDefinition>().Select(e => e.DescriptionKey),
                 .. manifest.Of<SettingDefinition>().SelectMany(s => s.Options.Select(o => o.LabelKey).Concat([s.LabelKey, s.HintKey, s.Group])),
                 .. manifest.Of<NumberRangeDefinition>().Select(n => n.LabelKey),
                 .. manifest.Of<RecordTypeDefinition>().Select(r => r.LabelKey),

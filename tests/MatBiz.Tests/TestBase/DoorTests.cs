@@ -19,7 +19,7 @@ public sealed partial class DoorTests
         Assert.Empty(knowing);
 
         // ... no product assembly has a host besides the standalone one (and the one of dotnet ef, K-01, which is always nobody) ...
-        var hosts = new[] { typeof(Program), typeof(IBizHost), typeof(Web.Hosting.MatBizWeb), typeof(Sample.SampleServices) }
+        var hosts = new[] { typeof(Program), typeof(IBizHost), typeof(Web.Hosting.MatBizWeb), typeof(Sample.SampleModule) }
             .Select(t => t.Assembly)
             .SelectMany(a => a.GetTypes())
             .Where(t => typeof(IBizHost).IsAssignableFrom(t) && !t.IsInterface)

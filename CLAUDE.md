@@ -77,8 +77,10 @@ an exception is a named entry in the list of that test, with a comment why:
 - Container (owner's machine): `./scripts/redeploy.ps1` builds the image and starts the stack `local` (app 2501, pgAdmin 2502,
   PostgreSQL 12501).
 
-A new module: folder `src/Modules/MatBiz.<Name>`, one line in `MatBiz.slnx`, pages under `src/MatBiz.Web/Areas/<id>/Pages`, API under
-`src/MatBiz.Web/Api/<id>`, a flow `tests/e2e/flows/<nn>-<id>.mjs`, a seeder `<Name>Demo : IDemoData`.
+A new module: folder `src/Modules/MatBiz.<Name>` with a public `<Name>Module : BizModule` (id from `ModuleIds`, manifest in `Describe`,
+found at the start, switched per company; K-05), one line in `MatBiz.slnx`, pages under `src/MatBiz.Web/Areas/<id>/Pages`, API as an
+`IModuleApi` under `src/MatBiz.Web/Api/<id>`, texts `<id>.Module.Name`/`.Description`, a flow `tests/e2e/flows/<nn>-<id>.mjs`, a seeder
+`<Name>Demo : IDemoData`.
 
 ## Gotchas
 

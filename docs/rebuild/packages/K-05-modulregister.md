@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-02, F-06]
-status: in-arbeit
+status: fertig
 ---
 
 # K-05 · Modulregister: Manifest, Schalten, Sperre
@@ -141,25 +141,25 @@ Schema `kernel`, Entität `internal`.
 
 ## Fertig, wenn
 
-- [ ] `ManifestTests` (Port aus `RegistryTests`): `A_module_with_a_wrong_or_reserved_id_stops_the_start`,
+- [x] `ManifestTests` (Port aus `RegistryTests`): `A_module_with_a_wrong_or_reserved_id_stops_the_start`,
       `A_right_or_feature_must_carry_the_prefix_of_its_module`, `A_menu_entry_must_point_into_the_area_of_its_module`,
       `Modules_come_after_the_modules_they_require_and_a_missing_or_circular_requirement_is_refused`,
       `A_duplicate_id_schema_or_right_is_refused`.
-- [ ] `StateTests.A_core_module_is_on_and_an_extension_is_off_until_somebody_switches`,
+- [x] `StateTests.A_core_module_is_on_and_an_extension_is_off_until_somebody_switches`,
       `…A_module_whose_requirement_is_off_is_off_too` (Port), `…The_state_of_one_company_does_not_touch_another`.
-- [ ] `SwitchTests.Switching_off_is_refused_while_a_module_that_is_on_requires_it`, `…Switching_on_names_what_is_missing_and_takes_it_along`,
+- [x] `SwitchTests.Switching_off_is_refused_while_a_module_that_is_on_requires_it`, `…Switching_on_names_what_is_missing_and_takes_it_along`,
       `…OnEnabledAsync_runs_at_every_switch_on_and_a_failure_leaves_the_module_off`, `…Switching_needs_the_right_and_publishes_its_event`,
       `…Switching_off_keeps_the_data_and_switching_on_brings_it_back`.
-- [ ] `GuardTests.A_module_switched_off_answers_404_and_comes_back` (Port): Seite 404, API 404 mit `module_off`, nach dem Einschalten 200.
-- [ ] `VisibilityTests.Menu_rights_and_features_of_a_module_that_is_off_are_gone`,
+- [x] `GuardTests.A_module_switched_off_answers_404_and_comes_back` (Port): Seite 404, API 404 mit `module_off`, nach dem Einschalten 200.
+- [x] `VisibilityTests.Menu_rights_and_features_of_a_module_that_is_off_are_gone`,
       `…A_read_contract_falls_back_to_the_empty_implementation`, `…A_job_runs_only_where_its_module_is_on`.
-- [ ] `DefaultsTests.A_new_company_gets_its_core_modules_and_their_OnEnabledAsync`, `…A_module_that_arrives_with_an_update_is_prepared_at_start`
+- [x] `DefaultsTests.A_new_company_gets_its_core_modules_and_their_OnEnabledAsync`, `…A_module_that_arrives_with_an_update_is_prepared_at_start`
       (K-22 benennt den ersten später um).
-- [ ] `MigrationTests.Every_schema_is_migrated_in_the_order_of_requirements_also_for_a_module_that_is_off`.
-- [ ] Architekturtests: `Every_module_id_is_in_ModuleIds_and_its_text_keys_exist` ist neu und grün; kein Modul verweist auf ein anderes.
-- [ ] Die Testmodule (`alpha` Kern, `beta` Erweiterung mit `Requires = [alpha]`, `gamma` mit `Uses = [alpha]`) liegen im Testprojekt
+- [x] `MigrationTests.Every_schema_is_migrated_in_the_order_of_requirements_also_for_a_module_that_is_off`.
+- [x] Architekturtests: `Every_module_id_is_in_ModuleIds_and_its_text_keys_exist` ist neu und grün; kein Modul verweist auf ein anderes.
+- [x] Die Testmodule (`alpha` Kern, `beta` Erweiterung mit `Requires = [alpha]`, `gamma` mit `Uses = [alpha]`) liegen im Testprojekt
       und kommen über `BizFactory` ins Register, nicht ins Produkt.
-- [ ] Texte deutsch und englisch, Build ohne Warnung. Einen Ablauf im Browser hat dieses Paket nicht, weil es keine Seite baut; der
+- [x] Texte deutsch und englisch, Build ohne Warnung. Einen Ablauf im Browser hat dieses Paket nicht, weil es keine Seite baut; der
       Ablauf „Modul aus- und einschalten" gehört zu K-06.
 
 ## Hinweise
@@ -178,3 +178,14 @@ Schema `kernel`, Entität `internal`.
 - Die Tests brauchen `BizFactory` und `ClientAs` aus F-06; F-06 steht im Kopf.
 - `ModuleDefaults` schaltet hier für eine neue Firma die Kernmodule ein; K-22 ändert das (eine neue Firma bekommt ihre Module aus der
   beim Anlegen gewählten Branche) und benennt den Test `DefaultsTests.A_new_company_gets_its_core_modules_and_their_OnEnabledAsync` um.
+
+## Stand nach K-05
+
+- Ohne Firma (Besucher vor der Anmeldung) lässt `ModuleGuard` die Seiten eines installierten Moduls durch; gesperrt wird, was nicht
+  installiert oder in der Firma des Akteurs aus ist. `IModules.IsOn(id, null)` ist `false`. K-04 verlangt die Anmeldung davor.
+- `Requires`/`Uses` dürfen außer `ModuleIds` auch installierte Module nennen (die Testmodule `alpha`, `beta`, `gamma`, `delta`).
+  Modul-Ids haben keinen Bindestrich (`^[a-z][a-z0-9]{0,39}$`), weil die Id das Präfix der Rechte ist.
+- Teile des Kern-Manifests aus anderen Paketen: `services.DescribeKernel(b => …)` statt `KernelManifest.cs` zu ändern (K-07, K-17).
+  Das Manifest des Kerns erklärt bisher nur `kernel.module.enabled`/`disabled`; die Rechte des Kerns meldet K-04 an.
+- `ModulesApi` und die Gruppe `/api/apps/v1` hängt K-16 ein; bis dahin bildet `MapMatBizWeb` die Gruppe nur für `MapModuleApis`.
+- `ModuleStartup.PrepareAsync` läuft im Host nach den Migrationen (lädt den Zustand aller Firmen); `ModuleJobs.RunDueAsync` ist für Tests offen.
