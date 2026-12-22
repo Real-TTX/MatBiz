@@ -125,6 +125,19 @@ public sealed class TaxProfile
     /// <summary>The key in <see cref="TaxTexts"/> of the word for the VAT number on the paper ("UID-Nr.", "MWST-Nr."); null takes the word of the paper.</summary>
     public string? VatIdLabelKey { get; init; }
 
+    /// <summary>
+    /// How many digits a postal code of the country has (DE 5, AT and CH 4); null for no check. Only a plausibility check for a notice at the
+    /// document (X-04: a contact whose country does not fit its postal code), no tax value.
+    /// </summary>
+    public int? PostalCodeDigits { get; init; }
+
+    /// <summary>Whether <paramref name="postalCode"/> has the form of the country; true when there is nothing to check.</summary>
+    public bool PostalCodeFits(string? postalCode)
+    {
+        var code = postalCode?.Trim() ?? string.Empty;
+        return PostalCodeDigits is not { } digits || code.Length == 0 || (code.Length == digits && code.All(c => c is >= '0' and <= '9'));
+    }
+
     /// <summary>Names of the values of the profile itself that a tax adviser still has to confirm (S-04).</summary>
     public IReadOnlyList<string> ToCheck { get; init; } = [];
 
@@ -189,6 +202,7 @@ public sealed class TaxProfile
             TaxNumberReplacesVatId = TaxNumberReplacesVatId,
             VatIdLabelKey = VatIdLabelKey,
             ToCheck = ToCheck,
+            PostalCodeDigits = PostalCodeDigits,
         };
     }
 

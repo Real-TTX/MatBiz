@@ -138,6 +138,7 @@ public static partial class TaxProfiles
         return new TaxProfile(at, "EUR", 0.01m, rates, list, limits)
         {
             TextVariant = "at",
+            PostalCodeDigits = 4,
             BuyerVatIdAbove = 10_000m,
             TaxNumberReplacesVatId = false,
             VatIdLabelKey = TaxTexts.VatIdAt,
@@ -215,6 +216,7 @@ public static partial class TaxProfiles
         return new TaxProfile(ch, "CHF", 0.05m, rates, list, limits)
         {
             TextVariant = "ch",
+            PostalCodeDigits = 4,
             AlsoInland = ["LI"],
             TaxNumberReplacesVatId = false,
             VatIdLabelKey = TaxTexts.VatIdCh,

@@ -93,6 +93,16 @@ public sealed class VatIdTests
         Assert.Equal(expected, VatId.Format(input));
     }
 
+    [Theory]
+    [InlineData("CHE-123.456.789", true, "CHE-123.456.789 MWST")]
+    [InlineData("CHE-123.456.789", false, "CHE-123.456.789")]
+    [InlineData("CHE-123.456.789 TVA", true, "CHE-123.456.789 TVA")]
+    [InlineData("DE318204667", true, "DE318204667")]
+    public void A_company_that_charges_mwst_prints_its_number_with_the_suffix(string input, bool registered, string expected)
+    {
+        Assert.Equal(expected, VatId.Format(input, registered));
+    }
+
     [Fact]
     public void Greece_is_in_the_eu_with_both_codes()
     {

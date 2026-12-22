@@ -77,9 +77,10 @@ public static class VatId
 
     /// <summary>
     /// The number as it is printed: a Swiss UID in its official form (<c>CHE123456789MWST</c> becomes <c>CHE-123.456.789 MWST</c>), every other
-    /// number exactly as it is stored. The stored and the e-invoice form stay normalized.
+    /// number exactly as it is stored. With <paramref name="registered"/> (a company that charges MWST) a Swiss number stored without its suffix
+    /// gets <c>MWST</c>: on an invoice the number in the register is the UID with the suffix. The stored and the e-invoice form stay normalized.
     /// </summary>
-    public static string Format(string? vatId)
+    public static string Format(string? vatId, bool registered = false)
     {
         var normalized = Normalize(vatId);
         var bare = WithoutSwissSuffix(normalized);
@@ -90,6 +91,11 @@ public static class VatId
         }
 
         var suffix = normalized[bare.Length..];
+        if (suffix.Length == 0 && registered)
+        {
+            suffix = "MWST";
+        }
+
         return $"{SwissPrefix}-{bare[3..6]}.{bare[6..9]}.{bare[9..12]}" + (suffix.Length > 0 ? " " + suffix : string.Empty);
     }
 
