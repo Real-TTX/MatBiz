@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Items;
 using MatBiz.Items.Models;
+using MatBiz.Kernel.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Items.Business;
@@ -140,8 +141,9 @@ public sealed class CategoryService
             await new ItemService(_context).PublishChangedAsync(item, ct);
         }
 
-        // first the category, then its children: one of them may have its name
-        db.ItemCategory.Remove(category);
+        // first the category, then its children: one of them may have its name. The state itself, not Remove: EF would cut the children off from
+        // a category it takes for gone and save them as roots first, where their names may be taken
+        category.UpdateState = UpdateState.Deleted;
         await db.SaveChangesAsync(ct);
         foreach (var child in children)
         {

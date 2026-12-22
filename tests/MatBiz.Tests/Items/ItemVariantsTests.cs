@@ -1,11 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Items;
 using MatBiz.Items;
+using MatBiz.Items.Business;
+using MatBiz.Items.Data;
 using MatBiz.Kernel.Fields;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Items;
@@ -107,6 +111,67 @@ public sealed class ItemVariantsTests(ItemsFactory app)
     }
 
     [DatabaseFact]
+    public async Task An_attribute_renamed_while_variants_are_made_is_renamed_in_them_too()
+    {
+        var (_, admin) = await app.CompanyAsync("Umbenannt dabei");
+        var client = app.ClientAs(admin);
+        var shirt = await ItemsFactory.PostAsync(client, new { name = "Hemd", salesPrice = 29.90m });
+        await SetAsync(client, shirt.Id, new { name = "Grösse", values = new[] { "S", "M", "L" } });
+
+        // a run has made its first variant and is not through yet when the name is put right
+        await app.AsAsync(admin, async sp =>
+        {
+            var db = sp.GetRequiredService<ItemsDbContext>();
+            var items = sp.GetRequiredService<ItemService>();
+            var main = await items.FindAsync(shirt.Id, default);
+            await using var run = await db.Database.BeginTransactionAsync();
+            await db.LockAsync(main);
+            await items.CreateAsync(new ItemInput { Name = "Hemd \u2013 S" }, main, """{"Grösse":"S"}""", default);
+            var rename = SetAsync(client, shirt.Id, new { name = "Größe", values = new[] { "S", "M", "L" } });
+            await SomebodyWaitsAsync(db, rename);
+            await run.CommitAsync();
+            await rename;
+        });
+
+        Assert.Equal(["L", "M"], (await GenerateAsync(client, shirt.Id)).Select(v => v.VariantValues["Größe"]).Order());
+        var listed = await client.GetJsonAsync<List<ItemListItem>>($"{Api}/{shirt.Id}/variants");
+        Assert.Equal(["L", "M", "S"], listed.Select(v => v.Variant).Order());
+    }
+
+    [DatabaseFact]
+    public async Task Variants_asked_for_while_an_attribute_is_renamed_are_not_made_again()
+    {
+        var (_, admin) = await app.CompanyAsync("Erzeugt dabei");
+        var client = app.ClientAs(admin);
+        var shirt = await ItemsFactory.PostAsync(client, new { name = "Hemd", salesPrice = 29.90m });
+        await SetAsync(client, shirt.Id, new { name = "Grösse", values = new[] { "S", "M" } });
+        Assert.Equal(2, (await GenerateAsync(client, shirt.Id)).Count);
+
+        // the new name is written, but not saved for good, when somebody asks for the variants
+        var made = await app.AsAsync(admin, async sp =>
+        {
+            var db = sp.GetRequiredService<ItemsDbContext>();
+            var main = await sp.GetRequiredService<ItemService>().FindAsync(shirt.Id, default);
+            await using var rename = await db.Database.BeginTransactionAsync();
+            await db.LockAsync(main);
+            main.VariantOptions = JsonSerializer.Serialize<VariantOption[]>([new("Größe", ["S", "M"])], VariantJson.Json);
+            foreach (var variant in await db.Item.Where(i => i.ParentId == main.Id).ToListAsync())
+            {
+                variant.VariantValues = variant.VariantValues!.Replace("Grösse", "Größe", StringComparison.Ordinal);
+            }
+
+            await db.SaveChangesAsync();
+            var run = GenerateAsync(client, shirt.Id);
+            await SomebodyWaitsAsync(db, run);
+            await rename.CommitAsync();
+            return await run;
+        });
+
+        Assert.Empty(made);
+        Assert.Equal(2, (await client.GetJsonAsync<ItemDto>($"{Api}/{shirt.Id}")).VariantCount);
+    }
+
+    [DatabaseFact]
     public async Task Variants_take_the_custom_values_of_their_main_item()
     {
         var (_, admin) = await app.CompanyAsync("Pflichtfeld");
@@ -125,6 +190,18 @@ public sealed class ItemVariantsTests(ItemsFactory app)
         {
             var stored = await client.GetJsonAsync<System.Text.Json.JsonElement>($"{Api}/{variant.Id}");
             Assert.Equal("Regal 4", stored.GetProperty("customFields").GetProperty("lagerort").GetString());
+        }
+    }
+
+    /// <summary>Until another connection waits for what the transaction of <paramref name="db"/> holds; <paramref name="call"/> is the one that should.</summary>
+    private static async Task SomebodyWaitsAsync(ItemsDbContext db, Task call)
+    {
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))").SingleAsync() == 0)
+        {
+            Assert.False(call.IsCompleted, "The call went through without waiting.");
+            Assert.True(DateTime.UtcNow < until, "Nobody waits for the main item.");
+            await Task.Delay(50);
         }
     }
 

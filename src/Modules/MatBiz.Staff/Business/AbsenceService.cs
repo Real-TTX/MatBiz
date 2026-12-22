@@ -485,8 +485,8 @@ public sealed class AbsenceService
 
     /// <summary>
     /// What the one who acts may know of <paramref name="rows"/>: the kind and the notes for the person and <see cref="StaffModule.Read"/> (an
-    /// approver the kind of an open request); the name of the one who decided and when, for the same (sick leave is the one kind nobody decides);
-    /// the actions allowed now.
+    /// approver the kind of an open request); the name of the one who decided and when, and the revision, for the same (sick leave is the one kind
+    /// nobody decides, so it alone is approved in its first revision); the actions allowed now.
     /// </summary>
     private async Task<IReadOnlyList<AbsenceDto>> ShapeAsync(IReadOnlyList<AbsenceDto> rows, CancellationToken ct)
     {
@@ -524,6 +524,7 @@ public sealed class AbsenceService
             result.Add(row with
             {
                 Kind = kindVisible ? row.Kind : null,
+                Revision = kindVisible ? row.Revision : 0,
                 Note = details ? row.Note : null,
                 DecisionNote = details ? row.DecisionNote : null,
                 DecidedBy = details && row.DecidedBy is { } by ? names.GetValueOrDefault(by) : null,

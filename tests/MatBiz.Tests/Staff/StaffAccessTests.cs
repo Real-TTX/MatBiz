@@ -79,17 +79,21 @@ public sealed class StaffAccessTests(BizFactory app)
             Assert.Equal(approved.GetProperty(field).ValueKind, vacationSeen.GetProperty(field).ValueKind);
         }
 
+        // nor does the revision: sick leave is the only one approved in its first
+        Assert.Equal(vacationSeen.GetProperty("revision").GetInt64(), approved.GetProperty("revision").GetInt64());
+
         var mine = await anna1.GetJsonAsync<JsonElement>($"{Api}/absences/{vacation.Id}");
         Assert.Equal((JsonValueKind.String, JsonValueKind.String), (mine.GetProperty("decidedBy").ValueKind, mine.GetProperty("decidedDate").ValueKind));
         await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<AbsenceService>().WithdrawAsync(vacation.Id));
         var listed = (await app.ClientAs(approver).GetJsonAsync<JsonElement>($"{Api}/absences")).GetProperty("items");
-        Assert.All(listed.EnumerateArray(), a => Assert.Equal(JsonValueKind.Null, a.GetProperty("kind").ValueKind));
+        Assert.Equal(2, listed.GetArrayLength());
+        Assert.All(listed.EnumerateArray(), a => Assert.Equal((JsonValueKind.Null, 0L), (a.GetProperty("kind").ValueKind, a.GetProperty("revision").GetInt64())));
         Assert.DoesNotContain("Grippe", listed.GetRawText(), StringComparison.Ordinal);
 
         // the readers see the kind and the note
         var reader = TestActors.Person(company.Id, StaffModule.Read) with { PersonId = 999_002 };
         var read = await app.ClientAs(reader).GetJsonAsync<JsonElement>($"{Api}/absences/{benSick.Id}");
-        Assert.Equal(("Sick", "Grippe"), (read.GetProperty("kind").GetString(), read.GetProperty("note").GetString()));
+        Assert.Equal(("Sick", "Grippe", 1L), (read.GetProperty("kind").GetString(), read.GetProperty("note").GetString(), read.GetProperty("revision").GetInt64()));
         var calendar = await app.ClientAs(reader).GetJsonAsync<JsonElement>($"{Api}/calendar/2026/11");
         Assert.Contains(calendar.GetProperty("rows").EnumerateArray(), r => r.GetProperty("cells").GetArrayLength() == 1);
 

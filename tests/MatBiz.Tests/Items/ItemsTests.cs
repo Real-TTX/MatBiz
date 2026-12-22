@@ -228,6 +228,51 @@ public sealed class ItemsTests(ItemsFactory app)
         Assert.Equal(2, tree.Count);
     }
 
+    [DatabaseFact]
+    public async Task A_child_of_a_deleted_category_moves_up_one_level_though_a_root_has_its_name()
+    {
+        var (_, admin) = await app.CompanyAsync("Kategorien Ebenen");
+        var client = app.ClientAs(admin);
+        var root = await CategoryAsync(client, "Kabel");
+        var extras = await CategoryAsync(client, "Zubehör");
+        var electric = await CategoryAsync(client, "Elektro", extras.Id);
+        var below = await CategoryAsync(client, "Kabel", electric.Id);
+
+        await DeleteCategoryAsync(client, electric.Id);
+
+        var tree = await client.GetJsonAsync<List<CategoryDto>>($"{Api}/categories");
+        Assert.Equal(3, tree.Count);
+        Assert.Equal(extras.Id, tree.Single(c => c.Id == below.Id).ParentId);
+        Assert.Null(tree.Single(c => c.Id == root.Id).ParentId);
+    }
+
+    [DatabaseFact]
+    public async Task A_child_older_than_its_deleted_category_takes_the_name_over()
+    {
+        var (_, admin) = await app.CompanyAsync("Kategorien Reihenfolge");
+        var client = app.ClientAs(admin);
+        var child = await CategoryAsync(client, "Dosen");
+        var extras = await CategoryAsync(client, "Zubehör");
+        using (var moved = await client.PutAsJsonAsync(new Uri($"{Api}/categories/{child.Id}", UriKind.Relative), new { name = "Zubehör", parentId = extras.Id }))
+        {
+            Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        }
+
+        await DeleteCategoryAsync(client, extras.Id);
+
+        var left = Assert.Single(await client.GetJsonAsync<List<CategoryDto>>($"{Api}/categories"));
+        Assert.Equal((child.Id, "Zubehör", null), (left.Id, left.Name, left.ParentId));
+    }
+
+    private static Task<CategoryDto> CategoryAsync(HttpClient client, string name, Guid? parentId = null) =>
+        client.PostJsonAsync<object, CategoryDto>($"{Api}/categories", new { name, parentId });
+
+    private static async Task DeleteCategoryAsync(HttpClient client, Guid id)
+    {
+        using var gone = await client.DeleteAsync(new Uri($"{Api}/categories/{id}", UriKind.Relative));
+        Assert.True(gone.StatusCode == HttpStatusCode.NoContent, $"DELETE category answered {(int)gone.StatusCode}: {await gone.Content.ReadAsStringAsync()}");
+    }
+
     [Fact]
     public void A_circle_of_categories_still_shows_every_one()
     {

@@ -5255,14 +5255,14 @@
               "null",
               "string"
             ],
-            "description": "Who decided (the name); null for nobody yet or sick leave."
+            "description": "Who decided (the name); null for nobody yet, for sick leave or when the one who asks may not know the kind."
           },
           "decidedDate": {
             "type": [
               "null",
               "string"
             ],
-            "description": "When it was decided (UTC).",
+            "description": "When it was decided (UTC); null for nobody yet or when the one who asks may not know the kind.",
             "format": "date-time"
           },
           "decisionNote": {
@@ -5285,7 +5285,7 @@
             "format": "date-time"
           }
         },
-        "description": "An absence over whole days. AbsenceKind? AbsenceDto.Kind and string? AbsenceDto.Note are there only for the person and for those who may read the staff\r\n(an approver sees the kind of an open request): else they are null."
+        "description": "An absence over whole days. AbsenceKind? AbsenceDto.Kind and string? AbsenceDto.Note are there only for the person and for those who may read the staff\r\n(an approver sees the kind of an open request): else they are null, and the revision is 0 (it would give sick leave away)."
       },
       "AbsenceInput": {
         "type": "object",
@@ -6105,7 +6105,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "A key of the value list \u0060contacts.group\u0060; any other text is refused (\u0060not_in_list\u0060)."
           },
           "industry": {
             "type": [

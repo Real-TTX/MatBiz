@@ -236,7 +236,7 @@ Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `invalid`, `not_i
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit
 `staff.approve`); fremde Daten ohne Recht antworten `403`. Art und Notiz einer Abwesenheit (`kind`, `note`, `decisionNote`) stehen nur für
 die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die Art offener Anträge), sonst `null`; ebenso `decidedBy` und
-`decidedDate`.
+`decidedDate`. `revision` ist dann `0`: kein Aufruf braucht sie, und sie würde eine Krankheit verraten.
 
 - `GET staff/me` (Beschäftigte(r) des Kontos, Stempelstand, Zahlen des Jahres), `GET staff/clock`, `POST staff/clock/in`,
   `POST staff/clock/out` (`{ "breakMinutes": n }`, leer: Vorschlag bei `staff.autoBreak`). Stempeln braucht eine Person: ein Schlüssel

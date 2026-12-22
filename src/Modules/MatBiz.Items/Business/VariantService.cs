@@ -3,6 +3,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MatBiz.Items.Business;
 
@@ -105,6 +106,8 @@ public sealed class VariantService
             throw ItemService.Error("invalid", "items.Error.VariantCombinations", nameof(VariantOptionsInput.Options), MaxCombinations);
         }
 
+        // not while variants are being made: they would get the old names, and the next run would make them all again
+        await using var tx = await LockAsync(item, ct);
         var renames = Renames(VariantJson.Options(item.VariantOptions), clean);
         if (renames.Count > 0)
         {
@@ -128,6 +131,7 @@ public sealed class VariantService
         item.VariantOptions = clean.Count == 0 ? null : JsonSerializer.Serialize(clean, VariantJson.Json);
         await _items.PublishChangedAsync(item, ct);
         await _context.Db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return (await _items.GetAsync(itemId, ct))!;
     }
 
@@ -170,15 +174,14 @@ public sealed class VariantService
             throw new BizException("is_variant", "items.Error.VariantOfVariant");
         }
 
+        // one at a time per main item: a second click finds the combinations the first one made, and the attributes are those the variants have
+        await using var tx = await LockAsync(parent, ct);
         var options = VariantJson.Options(parent.VariantOptions);
         if (options.Count == 0)
         {
             throw new BizException("no_options", "items.Error.NoOptions");
         }
 
-        // one at a time per main item: a second click finds the combinations the first one made
-        await using var tx = await _context.Db.Database.BeginTransactionAsync(ct);
-        await _context.Db.LockAsync(parent, ct);
         var existing = (await _context.Db.Item.AsNoTracking().Where(i => i.ParentId == parent.Id).Select(i => i.VariantValues).ToListAsync(ct))
             .Select(v => Key(VariantJson.Values(v), options)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var made = new List<ItemDto>();
@@ -221,6 +224,22 @@ public sealed class VariantService
 
         await tx.CommitAsync(ct);
         return made;
+    }
+
+    /// <summary>Holds a main item, read anew, until the transaction ends: its attributes and its variants change one after the other.</summary>
+    /// <exception cref="BizException"><c>not_found</c>: deleted in the meantime.</exception>
+    private async Task<IDbContextTransaction> LockAsync(Models.Item item, CancellationToken ct)
+    {
+        var tx = await _context.Db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            return await _context.Db.LockAsync(item, ct) ? tx : throw new BizException("not_found", "items.Error.NotFound");
+        }
+        catch
+        {
+            await tx.DisposeAsync();
+            throw;
+        }
     }
 
     private static string Key(IReadOnlyDictionary<string, string> values, IReadOnlyList<VariantOption> options) =>

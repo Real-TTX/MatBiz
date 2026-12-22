@@ -176,7 +176,7 @@ public sealed record ClockStateDto(
 
 /// <summary>
 /// An absence over whole days. <see cref="Kind"/> and <see cref="Note"/> are there only for the person and for those who may read the staff
-/// (an approver sees the kind of an open request): else they are null.
+/// (an approver sees the kind of an open request): else they are null, and the revision is 0 (it would give sick leave away).
 /// </summary>
 /// <param name="Id">The id.</param>
 /// <param name="EmployeeId">The employee.</param>

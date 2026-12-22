@@ -188,4 +188,5 @@ Schema `staff`, Pflichtspalten aus ARCHITECTURE 5.1; das Konto ist die `PersonId
 - **Nachbesserung (R-03), Zahlen:** Das Soll zählt die Tage einer Abwesenheit mit den Feiertagen und dem Wochenmuster von heute, wie jeden anderen
   Tag. `WorkSession.ClockShiftMinutes` (Migration `ClockShift`) hält die Zeitumstellung: Es zählen die Stunden, die wirklich vergangen sind.
 - **Nachbesserung (R-03), Sichtbarkeit:** Im Protokoll fehlen Art der Abwesenheit und Notiz der Arbeitszeit ganz, Status und Zeitpunkt der
-  Entscheidung stehen dort nur mit `staff.read`; wer nur genehmigt, sieht auch `decidedBy` und `decidedDate` nicht (sie verrieten die Krankheit).
+  Entscheidung stehen dort nur mit `staff.read`; wer nur genehmigt, sieht auch `decidedBy` und `decidedDate` nicht und
+  `revision` als `0` (sie verrieten die Krankheit).
