@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-07, K-17]
-status: in-arbeit
+status: fertig
 ---
 
 # E-14 · Automatisierung
@@ -108,23 +108,23 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 
 ## Fertig, wenn
 
-- [ ] `RuleTemplateTests.Templates_take_the_simple_fields_of_the_event` ist aus `WorkflowTests` übernommen und grün: „Anruf bei
+- [x] `RuleTemplateTests.Templates_take_the_simple_fields_of_the_event` ist aus `WorkflowTests` übernommen und grün: „Anruf bei
       Nordwind GmbH (K-00042)“, „1500,5 ja …“ mit dem neuen Ereignistyp; ein unbekanntes Feld und eine Liste bleiben Platzhalter.
-- [ ] `RuleConditionTests` (Domain, als Tabelle): jeder Vergleich mit Text und Zahl, fehlendes Feld, mehrere Bedingungen.
-- [ ] `AutomationTests.A_rule_turns_an_event_of_another_module_into_one_todo` ist aus `TasksTests` übernommen: Titel aus der Vorlage,
+- [x] `RuleConditionTests` (Domain, als Tabelle): jeder Vergleich mit Text und Zahl, fehlendes Feld, mehrere Bedingungen.
+- [x] `AutomationTests.A_rule_turns_an_event_of_another_module_into_one_todo` ist aus `TasksTests` übernommen: Titel aus der Vorlage,
       Verweis auf den Datensatz, ein zweimal zugestelltes Ereignis ergibt einen Punkt, ein geschlossener kommt nicht wieder, `RunCount` 1.
-- [ ] `AutomationTests.A_condition_that_does_not_match_is_a_skipped_run` und `…A_failed_step_is_retried_and_finished_steps_are_not`
+- [x] `AutomationTests.A_condition_that_does_not_match_is_a_skipped_run` und `…A_failed_step_is_retried_and_finished_steps_are_not`
       (erste Aktion gelingt, zweite scheitert einmal: am Ende ein Punkt und eine Mail).
-- [ ] `AutomationTests.A_webhook_action_is_signed_and_sent_once` (gegen einen Test-Handler des HTTP-Clients; Signatur mit
+- [x] `AutomationTests.A_webhook_action_is_signed_and_sent_once` (gegen einen Test-Handler des HTTP-Clients; Signatur mit
       `WebhookSignature.Verify` geprüft; das Geheimnis steht weder im Audit noch in einer API-Antwort nach dem Anlegen).
-- [ ] `AutomationTests.Rules_never_trigger_themselves`, `…A_rule_that_runs_wild_is_paused_and_reported` und
+- [x] `AutomationTests.Rules_never_trigger_themselves`, `…A_rule_that_runs_wild_is_paused_and_reported` und
       `…Two_deliveries_at_once_make_one_run` (zwei gleichzeitige Aufrufe des Handlers gegen PostgreSQL).
-- [ ] `AutomationApiTests`: `409` bei alter `revision`, `403` ohne `automation.manage`, `404 module_off`; ein Ereignistyp eines
+- [x] `AutomationApiTests`: `409` bei alter `revision`, `403` ohne `automation.manage`, `404 module_off`; ein Ereignistyp eines
       ausgeschalteten Moduls lässt sich nicht wählen.
-- [ ] Ende zu Ende im Rahmen aus F-06: Regel „Neuer Kunde: Begrüßungsanruf“ anlegen, Probelauf ansehen, Kontakt anlegen, der Punkt
+- [x] Ende zu Ende im Rahmen aus F-06: Regel „Neuer Kunde: Begrüßungsanruf“ anlegen, Probelauf ansehen, Kontakt anlegen, der Punkt
       steht unter „Zu erledigen“, der Lauf im Protokoll; Bearbeitungsseite bei 390 px bedienbar.
-- [ ] Modul aus: kein Lauf, Seiten und API weg, Regeln und Protokoll bleiben; Einschalten holt nichts nach.
-- [ ] Texte deutsch und englisch, Vertragstest und Ereigniskatalog aktualisiert, Architekturtests grün, Build ohne Warnung.
+- [x] Modul aus: kein Lauf, Seiten und API weg, Regeln und Protokoll bleiben; Einschalten holt nichts nach.
+- [x] Texte deutsch und englisch, Vertragstest und Ereigniskatalog aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -187,6 +187,16 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 - **API** wie im Plan; `POST rules/dry-run?eventId=`. Beschrieben in `docs/API.md`.
 - **Tests:** `tests/MatBiz.Domain.Tests/Automation/` (`RuleTemplateTests`, `RuleConditionTests`), `tests/MatBiz.Tests/Rules/`
   (`AutomationFactory`, `AutomationTests`, `AutomationApiTests`, `AutomationPageTests`; der Ordner heißt `Rules`, weil
-  `MatBiz.Tests.Automation` den Namensraum des Moduls verdecken würde). Ende zu Ende `tests/e2e/flows/65-automation.mjs`.
+  `MatBiz.Tests.Automation` den Namensraum des Moduls verdecken würde; `AutomationDemoTests` für die Demo). Ende zu Ende
+  `tests/e2e/flows/65-automation.mjs`: Modul einschalten, Vorlage „Neuer Kunde: Begrüßungsanruf“ (mit einer zweiten Bedingung auf den
+  Namen der Ansicht, damit Desktop und Telefon sich nicht gegenseitig auslösen), Probelauf, Kunde anlegen, Punkt unter „Aufgaben“, Lauf im
+  Protokoll; ohne Kontakte nimmt er eine Notiz des Beispielmoduls. Lokal grün (56 Prüfungen, 1360 px hell und 390 px dunkel).
+- **Personal (E-13):** `staff.absence.requested`/`.decided` und `staff.employee.*` sind Auslöser, sobald das Modul an ist; `status`
+  (`Requested`, `Approved` …) vergleicht ohne Groß- und Kleinschreibung, der Verweis geht auf `staff.absence`
+  (`AutomationTests.The_events_of_the_staff_are_triggers_with_their_status`).
+- **Seite:** Das Formular postet immer an `/automation/Edit[?id=]` (eigene `action`), weil die Antwort eines Probelaufs die Adresse
+  `?handler=DryRun` trägt. Texte nach der Regel des Inhabers (22.12.): ein kurzer Satz je Hinweis.
+- **Vertrag:** `tests/contracts/openapi-v1.json` nur um die Wege und Schemas von `automation` ergänzt (der Stand von `next` blieb Zeile für
+  Zeile; die frisch erzeugte Datei hätte Eigenschaften anders geordnet), `events.json` um `automation.rule.*`.
 - **Für später:** Statusübergänge von Belegen (`IDocuments.TransitionAsync`) als `IAutomationAction` im Kern oder je Modul; Nutzlasten,
   die eine Regel braucht (etwa die E-Mail eines Kontakts), erweitert das besitzende Modul.
