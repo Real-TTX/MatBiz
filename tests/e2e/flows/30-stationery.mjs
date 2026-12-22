@@ -54,6 +54,15 @@ export default async function stationery({ page, base, view, check, shot, noOver
   check(await noOverflow(page), `${path} still fits ${view.width} px`);
   await shot('stationery');
 
+  // the placeholders of the footer are folded under its hint
+  const placeholders = page.locator('details', { hasText: '{Iban}' });
+  check(!(await placeholders.getByText('{Iban}').isVisible()), 'the placeholders of the footer are folded');
+  await placeholders.locator('summary').click();
+  check(await placeholders.getByText('{Iban}').isVisible(), 'a click shows the placeholders of the footer');
+  check(await noOverflow(page), `${path} fits ${view.width} px with the placeholders shown`);
+  await placeholders.scrollIntoViewIfNeeded();
+  await shot('stationery-footer');
+
   // a colour that is none is refused at its field
   await page.fill('input[name="AccentColor"]', 'blau');
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('form.mat-form button[type="submit"]').first().click()]);
