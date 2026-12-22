@@ -90,7 +90,8 @@ found at the start, switched per company; K-05), one line in `MatBiz.slnx`, page
 `services.AddMenuBadge<T>()`; K-11); the frame (`src/MatBiz/Pages/Shared/_Layout.cshtml` with `ShellFactory`) draws it, nobody edits a menu. Its records
 are found through `RecordType(…)` and `RecordSource<T>()` (search, `/Open/{type}/{id}`, reference fields, `IRecordLinks`; K-13); it adds tabs and
 actions to records of other modules with `RecordTabs<T>()`/`RecordActions<T>()` (pages draw `_RecordTabs`, `_RecordActions`, `_RecordHead`)
-and fields to lines of documents with `LineExtension<T>()`.
+and fields to lines of documents with `LineExtension<T>()`. Its tiles on "Heute" are `ITile`s declared with `Tile<T>()` (K-18: one query each, figures
+for `TileContext.From`–`To`, values formatted and raw; template `MatBiz.Sample/Business/SampleTiles.cs`).
 A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`

@@ -37,7 +37,11 @@ internal sealed class HomeService(
         var actor = host.Actor;
         var chosen = await PeriodAsync(period, ct);
         var company = actor.CompanyId is { } id
-            ? await db.Set<Company>().AsNoTracking().Where(c => c.Id == id).Select(c => new { c.TimeZone, c.Language, c.Currency }).FirstOrDefaultAsync(ct)
+            ? await SafeAsync(
+                "the company",
+                async () => await db.Set<Company>().AsNoTracking().Where(c => c.Id == id).Select(c => new CompanyLine(c.TimeZone, c.Language, c.Currency)).FirstOrDefaultAsync(ct),
+                null,
+                ct)
             : null;
         var timeZone = company?.TimeZone ?? CompanyDefaults.TimeZone;
         var local = HomeClock.Local(host.Clock.GetUtcNow(), timeZone);
@@ -77,7 +81,7 @@ internal sealed class HomeService(
             return period ?? HomePeriods.Default;
         }
 
-        var stored = HomePeriods.Parse(await preferences.GetAsync(PeriodPreference, ct));
+        var stored = HomePeriods.Parse(await SafeAsync("the period of the person", () => preferences.GetAsync(PeriodPreference, ct), null, ct));
         if (period is not { } wanted)
         {
             return stored ?? HomePeriods.Default;
@@ -112,15 +116,39 @@ internal sealed class HomeService(
             logger.LogDebug(ex, "No points of \"Zu erledigen\" for this actor ({Code})", ex.Code);
             return ([], 0);
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "The points of \"Zu erledigen\" could not be read for \"Heute\"");
+            return ([], 0);
+        }
+    }
+
+    /// <summary>
+    /// A read of the frame of "Heute" (the company, the period, the layout): when it fails (the database is away) the page is drawn without it,
+    /// as the shell is, and the failure is logged.
+    /// </summary>
+    private async Task<T> SafeAsync<T>(string what, Func<Task<T>> read, T fallback, CancellationToken ct)
+    {
+        try
+        {
+            return await read();
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "\"Heute\" could not read {What} and goes on without it", what);
+            return fallback;
+        }
     }
 
     /// <summary>The tiles the actor may see, in the layout of the company, loaded one after the other.</summary>
     private async Task<IReadOnlyList<TileDto>> TilesAsync(long companyId, TileContext context, CancellationToken ct)
     {
         var actor = host.Actor;
-        var layout = await db.Set<HomeTile>().AsNoTracking()
-            .Select(t => new { t.TileId, t.SortOrder, t.Hidden })
-            .ToListAsync(ct);
+        var layout = await SafeAsync(
+            "the layout of the company",
+            async () => await db.Set<HomeTile>().AsNoTracking().Select(t => new LayoutLine(t.TileId, t.SortOrder, t.Hidden)).ToListAsync(ct),
+            [],
+            ct);
         var rows = layout.GroupBy(r => r.TileId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
         var candidates = tiles.On(companyId)
@@ -172,3 +200,9 @@ internal sealed class HomeService(
         }
     }
 }
+
+/// <summary>What "Heute" reads of the company.</summary>
+internal sealed record CompanyLine(string TimeZone, string Language, string Currency);
+
+/// <summary>A line of the layout as "Heute" reads it.</summary>
+internal sealed record LayoutLine(string TileId, int SortOrder, bool Hidden);

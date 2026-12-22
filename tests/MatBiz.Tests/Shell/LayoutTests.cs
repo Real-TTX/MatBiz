@@ -76,13 +76,13 @@ public sealed partial class LayoutTests
         var client = admin.CreateClient();
 
         var german = await client.GetStringAsync(new Uri("/", UriKind.Relative));
-        Assert.Contains("MatBiz läuft.", german, StringComparison.Ordinal);
+        Assert.Contains("data-period=\"month\">Monat</a>", german, StringComparison.Ordinal);
         Assert.Contains("Menü öffnen", german, StringComparison.Ordinal);
 
         client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
         var english = await client.GetStringAsync(new Uri("/", UriKind.Relative));
         Assert.Contains("lang=\"en\"", english, StringComparison.Ordinal);
-        Assert.Contains("MatBiz is running.", english, StringComparison.Ordinal);
+        Assert.Contains("data-period=\"month\">Month</a>", english, StringComparison.Ordinal);
         Assert.Contains("data-dlg-cancel=\"Cancel\"", english, StringComparison.Ordinal);
         Assert.Contains("Skip to content", english, StringComparison.Ordinal);
     }
