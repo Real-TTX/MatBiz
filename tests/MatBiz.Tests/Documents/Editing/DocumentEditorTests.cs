@@ -14,6 +14,7 @@ namespace MatBiz.Tests.Documents.Editing;
 public sealed class DocumentEditorTests(EditorFactory app)
 {
     private const string Type = SampleModule.DocumentNote;
+    private const string Order = EditorTestModule.OrderId;
 
     [DatabaseFact]
     public async Task Applying_a_contact_copies_addresses_person_and_terms_and_suggests_the_tax_case()
@@ -384,20 +385,103 @@ public sealed class DocumentEditorTests(EditorFactory app)
         var company = await app.CompanyAsync();
         var admin = TestActors.Admin(company);
         var (walkIn, dealer, foil) = Prices();
-        var line = new DocumentLineInput { Id = Guid.NewGuid(), ItemId = foil, SourceLineId = Guid.NewGuid(), Name = "Stretchfolie", Quantity = 10m, UnitPrice = 13m, RateClass = "standard" };
-        var input = new DocumentInput { ContactId = walkIn, DocumentDate = new DateOnly(2026, 12, 30), Lines = [line] };
+        var order = await app.OrderAsync(admin, foil, 13m, 10m);
+        var stored = DocumentInputs.From(order);
+        var input = stored with { ContactId = walkIn, DocumentDate = new DateOnly(2026, 12, 30) };
+        var line = input.Lines.Single();
+        Assert.Equal(foil, line.ItemId);
 
-        var opened = await app.EditorAsync(admin, e => e.RepriceAsync(Type, input, recognise: true));
-        Assert.Null(opened.Lines[0].PriceSource);
-        var partial = await app.EditorAsync(admin, e => e.RepriceAsync(Type, input with { Lines = [line with { Quantity = 4m, PriceSource = string.Empty }] }));
+        var opened = await app.EditorAsync(admin, e => e.RepriceAsync(Order, input, recognise: true));
+        Assert.Equal(("aus dem Vorg\u00e4nger", 13m), (opened.Lines[0].PriceSource, opened.Lines[0].UnitPrice));
+        var partial = await app.EditorAsync(admin, e => e.RepriceAsync(Order, input with { Lines = [line with { Quantity = 4m, PriceSource = string.Empty }] }));
         Assert.Equal(13m, partial.Lines[0].UnitPrice);
 
-        var other = await app.EditorAsync(admin, e => e.FollowPricesAsync(Type, input, input with { ContactId = dealer, DocumentDate = new DateOnly(2027, 1, 4) }));
+        var other = await app.EditorAsync(admin, e => e.FollowPricesAsync(Order, input, input with { ContactId = dealer, DocumentDate = new DateOnly(2027, 1, 4) }));
         Assert.Equal((13m, 0), (other.Input.Lines[0].UnitPrice, other.Changed.Count));
 
-        // only the price mode converts it, with the rate of its class
-        var gross = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Type, input, PriceMode.Gross));
+        // only the price mode converts it, with the percent the core decides for the line
+        var gross = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Order, input, PriceMode.Gross));
         Assert.Equal(15.47m, gross.Input.Lines[0].UnitPrice);
+    }
+
+    [DatabaseFact]
+    public async Task An_agreed_price_is_converted_with_the_tax_decision_of_the_core()
+    {
+        // V-05c-1: the agreed price was converted with the domestic 19 % although the core decides 0 % (intra-EU, small business) or 20 % (OSS)
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (_, _, foil) = Prices();
+        var input = DocumentInputs.From(await app.OrderAsync(admin, foil, 1000m));
+        var business = new DocumentPartyDto { Name = "Client", Country = "FR", IsBusiness = true, VatId = "FR40303265045" };
+        foreach (var taxCase in new[] { "intra-eu-supply", "small-business" })
+        {
+            var zero = input with { TaxCase = taxCase, Contact = business };
+            var gross = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Order, zero, PriceMode.Gross));
+            Assert.Equal((1000m, 0), (gross.Input.Lines.Single().UnitPrice, gross.Kept.Count));
+            Assert.Equal(1000m, (await app.DocsAsync(admin, d => d.CalculateAsync(Order, gross.Input))).Totals.Gross);
+
+            // the prices that follow the head take the same decision
+            var followed = await app.EditorAsync(admin, e => e.FollowPricesAsync(Order, zero, zero with { PriceMode = PriceMode.Gross }));
+            Assert.Equal(1000m, followed.Input.Lines.Single().UnitPrice);
+        }
+
+        // the one-stop shop: the rate of the partner's country (20 % in France)
+        var oss = input with { TaxCase = "oss", Contact = business with { IsBusiness = false, VatId = null } };
+        var toFrance = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Order, oss, PriceMode.Gross));
+        Assert.Equal(1200m, toFrance.Input.Lines.Single().UnitPrice);
+        Assert.Equal(1200m, (await app.DocsAsync(admin, d => d.CalculateAsync(Order, toFrance.Input))).Totals.Gross);
+
+        // a day the core has no rate for: the line keeps its price and is named
+        var early = input with { DocumentDate = new DateOnly(2019, 6, 1), SupplyDate = new DateOnly(2019, 6, 1) };
+        var kept = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Order, early, PriceMode.Gross));
+        Assert.Equal((1000m, 1), (kept.Input.Lines.Single().UnitPrice, kept.Kept.Count));
+    }
+
+    [DatabaseFact]
+    public async Task A_line_with_another_item_than_its_source_line_has_the_price_of_that_item()
+    {
+        // V-05c-3: item B in a line of an order of item A kept B's tier price 13.00 as "agreed" at 4 pieces (15.00)
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, dealer, foil) = Prices();
+        var a = Guid.NewGuid();
+        app.Probe.Items[a] = new FakeItem("A-00100", "Alt", "Stk", "standard", 20m, null);
+        var input = DocumentInputs.From(await app.OrderAsync(admin, a, 18m, 10m)) with { ContactId = walkIn };
+        var line = input.Lines.Single() with { ItemId = foil, Quantity = 4m, UnitPrice = 13m, PriceSource = string.Empty };
+
+        var repriced = await app.EditorAsync(admin, e => e.RepriceAsync(Order, input with { Lines = [line] }));
+        Assert.Equal(15m, repriced.Lines[0].UnitPrice);
+        Assert.NotEqual("aus dem Vorg\u00e4nger", repriced.Lines[0].PriceSource);
+
+        // stored with item B, it follows contact and date like any price of an item
+        var stored = input with { Lines = [line with { Quantity = 1m, UnitPrice = 15m, PriceSource = null }] };
+        var followed = await app.EditorAsync(admin, e => e.FollowPricesAsync(Order, stored, stored with { ContactId = dealer }));
+        Assert.Equal(12m, followed.Input.Lines[0].UnitPrice);
+
+        // with the item of its source line it is agreed again
+        var back = await app.EditorAsync(admin, e => e.RepriceAsync(Order, input, recognise: true));
+        Assert.Equal(("aus dem Vorg\u00e4nger", 18m), (back.Lines[0].PriceSource, back.Lines[0].UnitPrice));
+    }
+
+    [DatabaseFact]
+    public async Task The_first_contact_fills_only_what_is_untouched()
+    {
+        // V-05c-4: the first contact of a document set the company's 14 days and dropped a typed due date and Leitweg-ID
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, dealer, _) = Prices();
+        var typed = new DocumentInput { PaymentTermDays = 30, DueDate = new DateOnly(2027, 1, 31), BuyerReference = "04011000-1" };
+        var first = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, typed, walkIn));
+        Assert.Equal((30, (DateOnly?)new DateOnly(2027, 1, 31), "04011000-1"), (first.PaymentTermDays, first.DueDate, first.BuyerReference));
+
+        // untouched (the company's default) it takes the contact's
+        app.Probe.Contacts[dealer] = app.Probe.Contacts[dealer] with { PaymentTermDays = 30 };
+        var fresh = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, new DocumentInput { PaymentTermDays = 14 }, dealer));
+        Assert.Equal(30, fresh.PaymentTermDays);
+
+        // another contact always brings its own (A to B; A, cleared, B: Another_contact_always_brings_its_terms_and_drops_the_due_date)
+        var other = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, first, dealer));
+        Assert.Equal((30, (DateOnly?)null, (string?)null), (other.PaymentTermDays, other.DueDate, other.BuyerReference));
     }
 
     [DatabaseFact]
@@ -441,12 +525,14 @@ public sealed class DocumentEditorTests(EditorFactory app)
     [DatabaseFact]
     public async Task Another_contact_always_brings_its_terms_and_drops_the_due_date()
     {
-        // V-05-logic-8: after a cleared picker the 60 days stayed; with terms of its own the due date of the contact before stayed
+        // V-05-logic-8: the 60 days of the contact before stayed; with terms of its own the due date of the contact before stayed. A cleared picker
+        // sets the company's terms on the page (DocumentReviewTests.Only_another_contact_brings_new_terms_and_e_mail_for_invoices); the first contact of
+        // a document keeps what was typed (The_first_contact_fills_only_what_is_untouched)
         var company = await app.CompanyAsync();
         var admin = TestActors.Admin(company);
         var (walkIn, dealer, _) = Prices();
-        var cleared = new DocumentInput { PaymentTermDays = 60, CashDiscountPercent = 3m, CashDiscountDays = 10, DueDate = new DateOnly(2027, 1, 31) };
-        var plain = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, cleared, walkIn));
+        var ofA = new DocumentInput { ContactId = Guid.NewGuid(), PaymentTermDays = 60, CashDiscountPercent = 3m, CashDiscountDays = 10, DueDate = new DateOnly(2027, 1, 31) };
+        var plain = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, ofA, walkIn));
         Assert.Equal((14, 0m, 0, (DateOnly?)null), (plain.PaymentTermDays, plain.CashDiscountPercent, plain.CashDiscountDays, plain.DueDate));
         app.Probe.Contacts[dealer] = app.Probe.Contacts[dealer] with { PaymentTermDays = 30 };
         var own = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, plain with { DueDate = new DateOnly(2027, 1, 31) }, dealer));

@@ -6,6 +6,7 @@ using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Domain;
+using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Documents;
@@ -62,6 +63,22 @@ public sealed class EditorFactory : BizFactory
     /// <summary>Runs <paramref name="action"/> with the documents as <paramref name="actor"/>.</summary>
     public Task<T> DocsAsync<T>(BizActor actor, Func<IDocuments, Task<T>> action) =>
         AsAsync(actor, sp => action(sp.GetRequiredService<IDocuments>()));
+
+    /// <summary>
+    /// An order (<see cref="EditorTestModule.OrderId"/>) made from an issued sample note with one line of <paramref name="item"/> at
+    /// <paramref name="price"/> (net): its line has the price agreed in the note, as the chain of the documents stores it.
+    /// </summary>
+    public async Task<DocumentDto> OrderAsync(BizActor actor, Guid item, decimal price, decimal quantity = 1m)
+    {
+        var note = await DocsAsync(actor, d => d.CreateAsync(SampleModule.DocumentNote, new DocumentInput
+        {
+            Contact = new DocumentPartyDto { Name = "Kunde", Country = "DE", IsBusiness = true },
+            BillingAddress = new DocumentAddressDto { Name = "Kunde", Street = "Elbchaussee 211", PostalCode = "22605", City = "Hamburg", Country = "DE" },
+            Lines = [new DocumentLineInput { ItemId = item, Name = "Artikel", Quantity = quantity, UnitPrice = price, Unit = "Stk", RateClass = "standard" }],
+        }));
+        var issued = await DocsAsync(actor, d => d.TransitionAsync(note.Id, "issue", note.Revision));
+        return await DocsAsync(actor, d => d.CreateSuccessorAsync(new SuccessorInput(EditorTestModule.OrderId, [issued.Id])));
+    }
 
     /// <summary>Sets the setting <c>doc.priceRule</c> of <paramref name="company"/>.</summary>
     public Task SetPriceRuleAsync(long company, string rule) =>
@@ -236,9 +253,39 @@ public sealed class EditorTestModule : BizModule
 
     public override int Order => 16;
 
+    /// <summary>A type made from issued sample notes (an order from a quote): its lines carry the price agreed in the note (V-05c-3).</summary>
+    public const string OrderId = "vtest.order";
+
+    public static DocumentTypeDefinition OrderType { get; } = new()
+    {
+        Id = OrderId,
+        ApiSegment = "vtest-orders",
+        NameKey = "sample.Doc.Note",
+        TitleKey = "sample.Doc.NoteTitle",
+        ContactRole = "customer",
+        NumberRange = OrderId,
+        DefaultPattern = "VO-{NNNN}",
+        States = [new("draft", DocumentPhase.Draft, "sample.Doc.State.Draft"), new("open", DocumentPhase.Issued, "sample.Doc.State.Open")],
+        Transitions = [new("issue", "draft", "open", DocumentEffect.Issue)],
+        Predecessors = [SampleModule.DocumentNote],
+        ReadPermission = SampleModule.NotesRead,
+        WritePermission = SampleModule.NotesWrite,
+        IssuePermission = SampleModule.NotesWrite,
+        DeletePermission = SampleModule.NotesWrite,
+    };
+
     public override void Describe(ModuleBuilder module) => module
         .PriceSource<TestPriceSource>()
-        .LineExtension<SerialExtension>();
+        .LineExtension<SerialExtension>()
+        .DocumentType(OrderType)
+        .TaxProfileSource<TestTaxRates>();
+}
+
+/// <summary>The French standard rate of 20 % for the one-stop shop (V-05c-1), laid over the German profile.</summary>
+public sealed class TestTaxRates : ITaxProfileSource
+{
+    public Task<TaxProfileData> DataAsync(Domain.Tax.TaxProfile profile, CancellationToken ct) =>
+        Task.FromResult(new TaxProfileData([new Domain.Tax.TaxRate("FR", Domain.Tax.TaxRateClasses.Standard, 20m, new DateOnly(2021, 1, 1), null)], []));
 }
 
 /// <summary>The prices of contracts of <see cref="EditorProbe.ContactPrices"/>: for the contact (net, gross at 19 %).</summary>

@@ -45,6 +45,9 @@ internal sealed class DocumentEditor(
     /// <summary>The key of the item's own price among the offers.</summary>
     internal const string ItemSource = "items";
 
+    /// <summary>The hint of an agreed price (a line made from a document before).</summary>
+    internal const string AgreedKey = "doc.Line.Agreed";
+
     /// <summary>The code of the item's refusal when a price cannot be converted on a day without a tax rate.</summary>
     internal const string TaxRateMissing = "tax_rate_missing";
 
@@ -124,19 +127,24 @@ internal sealed class DocumentEditor(
             Language = snapshot.Language,
         };
 
-        // another contact brings its own terms (else the company's default), never the due date or the Leitweg-ID of the contact before; the same
-        // whether a contact was chosen directly or after the picker was cleared
+        // another contact brings its own terms (else the company's default), never the due date or the Leitweg-ID of the contact before (a cleared
+        // picker has set the default already). The first contact of a document only fills what is untouched: terms still the company's default, and
+        // no due date or Leitweg-ID typed before.
         var list = await terms.ListAsync(ct);
+        var standard = list.FirstOrDefault(t => t.IsDefault);
+        var first = input.ContactId is null;
+        var untouched = !first || (input.PaymentTermDays == (standard?.NetDays ?? 0) && input.CashDiscountPercent == (standard?.CashDiscountPercent ?? 0m)
+            && input.CashDiscountDays == (standard?.CashDiscountDays ?? 0));
         var term = snapshot.PaymentTermDays is { } days
             ? list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault()
-            : list.FirstOrDefault(t => t.IsDefault);
+            : standard;
         return result with
         {
-            PaymentTermDays = snapshot.PaymentTermDays ?? term?.NetDays ?? 0,
-            CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
-            CashDiscountDays = term?.CashDiscountDays ?? 0,
-            DueDate = null,
-            BuyerReference = null,
+            PaymentTermDays = untouched ? snapshot.PaymentTermDays ?? term?.NetDays ?? 0 : input.PaymentTermDays,
+            CashDiscountPercent = untouched ? term?.CashDiscountPercent ?? 0m : input.CashDiscountPercent,
+            CashDiscountDays = untouched ? term?.CashDiscountDays ?? 0 : input.CashDiscountDays,
+            DueDate = first ? input.DueDate : null,
+            BuyerReference = first ? input.BuyerReference : null,
         };
     }
 
@@ -172,13 +180,14 @@ internal sealed class DocumentEditor(
         ArgumentNullException.ThrowIfNull(input);
         Write(typeId);
         var group = await PriceGroupAsync(input, ct);
+        var agreed = await AgreedAsync(input, ct);
         var lines = new List<DocumentLineInput>();
         foreach (var line in input.Lines ?? [])
         {
-            if (line.SourceLineId is not null)
+            if (agreed(line))
             {
-                // the price agreed in the document before (an order, a quote) stays; it is no price of the item
-                lines.Add(line with { PriceSource = null });
+                // the price agreed in the document before (an order, a quote) stays; it is no price of the item, and the hint says where it comes from
+                lines.Add(line with { PriceSource = Text.In(Actor.Language, AgreedKey) });
                 continue;
             }
 
@@ -219,23 +228,32 @@ internal sealed class DocumentEditor(
         var lines = new List<DocumentLineInput>();
         var changed = new List<Guid>();
         var missing = new List<Guid>();
+        var agreed = await AgreedAsync(after with { Id = after.Id ?? before.Id }, ct);
+        var percents = before.PriceMode != after.PriceMode && (after.Lines ?? []).Any(agreed) ? await PercentsAsync(typeId, after, ct) : null;
         foreach (var line in after.Lines ?? [])
         {
-            if (line.SourceLineId is not null && line.Id is { } sourced && old.TryGetValue(sourced, out var agreed) && agreed.UnitPrice == line.UnitPrice)
+            if (agreed(line))
             {
-                // an agreed price stays through quantity, date and contact; only the price mode converts it
-                var converted = await ConvertAsync(line, before.PriceMode, after.PriceMode, after, ct);
-                lines.Add(converted);
-                if (converted.UnitPrice != line.UnitPrice)
+                // an agreed price stays through quantity, date and contact; only the price mode converts it, with the core's decision of the line
+                if (line.Id is { } sourced && old.TryGetValue(sourced, out var stored) && stored.UnitPrice == line.UnitPrice && percents is not null)
                 {
-                    changed.Add(sourced);
+                    var (converted, _) = Convert(line, after.PriceMode, percents);
+                    lines.Add(converted);
+                    if (converted.UnitPrice != line.UnitPrice)
+                    {
+                        changed.Add(sourced);
+                    }
+                }
+                else
+                {
+                    lines.Add(line);
                 }
 
                 continue;
             }
 
             if (line.Kind != DocumentLineKind.Item || line.ItemId is not { } item || line.Id is not { } id || !old.TryGetValue(id, out var was)
-                || was.ItemId != item || was.UnitPrice != line.UnitPrice || line.SourceLineId is not null)
+                || was.ItemId != item || was.UnitPrice != line.UnitPrice)
             {
                 lines.Add(line);
                 continue;
@@ -316,14 +334,16 @@ internal sealed class DocumentEditor(
         var group = await PriceGroupAsync(input, ct);
         var lines = new List<DocumentLineInput>();
         var kept = new List<Guid>();
-        foreach (var original in input.Lines ?? [])
+        var numbered = input with { Lines = [.. (input.Lines ?? []).Select(l => l.Id is { } id && id != Guid.Empty ? l : l with { Id = Guid.CreateVersion7() })] };
+        var agreed = await AgreedAsync(numbered, ct);
+        var percents = input.PriceMode != priceMode && numbered.Lines.Any(agreed) ? await PercentsAsync(typeId, numbered, ct) : null;
+        foreach (var line in numbered.Lines)
         {
-            var line = original.Id is { } id && id != Guid.Empty ? original : original with { Id = Guid.CreateVersion7() };
-            if (line.SourceLineId is not null && line.Kind == DocumentLineKind.Item && input.PriceMode != priceMode)
+            if (agreed(line) && percents is not null)
             {
-                // an agreed price is converted with the rate of its class; without a rate it stays and is named
-                var converted = await ConvertAsync(line, input.PriceMode, priceMode, input, ct);
-                if (converted.UnitPrice == line.UnitPrice && line.UnitPrice != 0m)
+                // an agreed price is converted with the core's decision of the line (0 % stays as it is); without a decision it stays and is named
+                var (converted, undecided) = Convert(line, priceMode, percents);
+                if (undecided)
                 {
                     kept.Add(line.Id!.Value);
                 }
@@ -417,26 +437,86 @@ internal sealed class DocumentEditor(
     }
 
     /// <summary>
-    /// <paramref name="line"/> with its price converted from <paramref name="from"/> to <paramref name="to"/> with the rate of its class on the day of
-    /// <paramref name="input"/>; unchanged without a rate or when the modes are the same.
+    /// The percent of tax of each item line of <paramref name="input"/> as the core decides it (<c>IDocuments.CalculateAsync</c>: tax case of the line or
+    /// the document, class, day of supply, country of the partner; 0 for a self-assessed case); null for a line the core cannot decide. Empty when the
+    /// core refuses the input.
     /// </summary>
-    private async Task<DocumentLineInput> ConvertAsync(DocumentLineInput line, PriceMode from, PriceMode to, DocumentInput input, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<Guid, decimal?>> PercentsAsync(string typeId, DocumentInput input, CancellationToken ct)
     {
-        if (from == to || line.Kind != DocumentLineKind.Item)
+        try
         {
-            return line;
+            var calculated = await documents.CalculateAsync(typeId, input, ct);
+            var profile = await taxes.ForCompanyAsync(ct);
+            var undecided = calculated.Problems.Where(p => p.LineId is not null && p.Code.StartsWith("tax_", StringComparison.Ordinal)).Select(p => p.LineId!.Value).ToHashSet();
+
+            // a self-assessed case (reverse charge) shows no tax on the document: its price is the same in both modes
+            return calculated.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(
+                l => l.Id,
+                l => undecided.Contains(l.Id) ? null : profile.Case(l.TaxCase)?.SelfAssessed == true ? 0m : (decimal?)l.TaxPercent);
+        }
+        catch (BizException)
+        {
+            return new Dictionary<Guid, decimal?>();
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="line"/> with its price converted into <paramref name="to"/> with the percent the core decides for it (<see cref="PercentsAsync"/>);
+    /// at 0 % (exempt, intra-EU, reverse charge) it stays as it is. Undecided: it stays, and the caller names it.
+    /// </summary>
+    private static (DocumentLineInput Line, bool Undecided) Convert(DocumentLineInput line, PriceMode to, IReadOnlyDictionary<Guid, decimal?> percents)
+    {
+        if (line.Id is not { } id || !percents.TryGetValue(id, out var decided) || decided is not { } percent)
+        {
+            return (line, true);
         }
 
-        var profile = await taxes.ForCompanyAsync(ct);
-        var day = input.SupplyDate ?? input.DocumentDate ?? Today();
-        if (profile.Rate(line.RateClass ?? TaxRateClasses.Standard, day) is not { } rate)
+        if (percent == 0m)
         {
-            return line;
+            return (line, false);
         }
 
-        var factor = 1m + (rate.Percent / 100m);
+        var factor = 1m + (percent / 100m);
         var price = to == PriceMode.Gross ? line.UnitPrice * factor : line.UnitPrice / factor;
-        return line with { UnitPrice = Rounding.Commercial(price, 4), PriceSource = null };
+        return (line with { UnitPrice = Rounding.Commercial(price, 4) }, false);
+    }
+
+    /// <summary>
+    /// Which lines of <paramref name="input"/> carry an agreed price: a line made from a line of a document before it (an order, a quote, the original
+    /// of a counter document) while it still has the item of that line, as both are stored in the chain of the document. Another item, or a source
+    /// that is not in the chain, makes the price the item's again; a document before it that the person may not read keeps its lines agreed.
+    /// </summary>
+    private async Task<Func<DocumentLineInput, bool>> AgreedAsync(DocumentInput input, CancellationToken ct)
+    {
+        var sourced = (input.Lines ?? []).Where(l => l.SourceLineId is not null).ToList();
+        if (sourced.Count == 0)
+        {
+            return _ => false;
+        }
+
+        var items = new Dictionary<Guid, Guid?>();
+        var blind = false;
+        if (input.Id is { } id && await documents.GetAsync(id, ct) is not null)
+        {
+            var chain = await documents.ChainAsync(id, ct);
+            foreach (var item in chain.Predecessors.Where(i => i.Id != id))
+            {
+                try
+                {
+                    foreach (var line in (await documents.GetAsync(item.Id, ct))?.Lines ?? [])
+                    {
+                        items[line.Id] = line.ItemId;
+                    }
+                }
+                catch (BizException)
+                {
+                    blind = true;
+                }
+            }
+        }
+
+        return line => line.SourceLineId is { } source && line.Kind == DocumentLineKind.Item
+            && (items.TryGetValue(source, out var item) ? item == line.ItemId : blind);
     }
 
     public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)

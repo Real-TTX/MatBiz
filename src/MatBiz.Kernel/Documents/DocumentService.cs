@@ -267,8 +267,18 @@ internal sealed partial class DocumentService(
             document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
         }
 
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            // a refused save (the id of another post of the same moment) leaves nothing behind: the caller may read and save again in this scope
+            db.ChangeTracker.Clear();
+            throw;
+        }
+
         return ToDto(document, type, problems);
     }
 
