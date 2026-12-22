@@ -20,6 +20,9 @@ internal sealed partial class DocumentService
 
     private const decimal MaxAmount = 9_999_999_999_999_999m;
 
+    /// <summary>The most characters of a text of the head (before and after the lines) and of the description of a line: about three pages.</summary>
+    private const int MaxText = 10_000;
+
     /// <summary>The codes of the problems of the core.</summary>
     internal static class Codes
     {
@@ -35,6 +38,7 @@ internal sealed partial class DocumentService
         public const string TaxLineOnly = "tax_line_only";
         public const string QuantityExceedsOpen = "quantity_exceeds_open";
         public const string CounterLineUnknown = "counter_line_unknown";
+        public const string SourceCancelled = "source_cancelled";
     }
 
     /// <summary>
@@ -46,10 +50,17 @@ internal sealed partial class DocumentService
     {
         var problems = new List<DocumentProblemDto>();
         var company = await CompanyAsync(ct);
+        if (document.Kind != DocumentKind.Regular)
+        {
+            input = AsOriginal(document, input);
+        }
+
         Check(input.Lines is null || input.Lines.Count <= MaxLines, nameof(DocumentInput.Lines), "doc.Error.TooManyLines", MaxLines);
         Check((input.DiscountPercent ?? 0m) == 0m || (input.DiscountAmount ?? 0m) == 0m, nameof(DocumentInput.DiscountAmount), "doc.Error.DiscountBoth");
         Check(input.DiscountPercent is null || (input.DiscountPercent >= 0m && input.DiscountPercent <= 100m), nameof(DocumentInput.DiscountPercent), "doc.Error.Percent");
         Check(input.DiscountAmount is null || Math.Abs(input.DiscountAmount.Value) <= MaxAmount, nameof(DocumentInput.DiscountAmount), "doc.Error.TooLarge");
+        Check(input.IntroText is not { Length: > MaxText }, nameof(DocumentInput.IntroText), "doc.Error.TooLong", MaxText);
+        Check(input.ClosingText is not { Length: > MaxText }, nameof(DocumentInput.ClosingText), "doc.Error.TooLong", MaxText);
         Check(input.CashDiscountPercent is >= 0m and <= 100m, nameof(DocumentInput.CashDiscountPercent), "doc.Error.Percent");
         Check(input.PaymentTermDays is >= 0 and <= 3650, nameof(DocumentInput.PaymentTermDays), "doc.Error.Days");
         Check(input.CashDiscountDays is >= 0 and <= 3650, nameof(DocumentInput.CashDiscountDays), "doc.Error.Days");
@@ -108,6 +119,7 @@ internal sealed partial class DocumentService
             Check(Math.Abs(lineInput.Quantity) <= MaxQuantity, "Lines.Quantity", "doc.Error.TooLarge");
             Check(Math.Abs(lineInput.UnitPrice) <= MaxPrice, "Lines.UnitPrice", "doc.Error.TooLarge");
             Check(lineInput.DiscountPercent is >= 0m and <= 100m, "Lines.DiscountPercent", "doc.Error.Percent");
+            Check(lineInput.Description is not { Length: > MaxText }, "Lines.Description", "doc.Error.TooLong", MaxText);
             var line = lineInput.Id is { } id && existing.Remove(id, out var found) ? found : null;
             if (line is null)
             {
@@ -159,6 +171,33 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>
+    /// What a person may change of a counter document: buyer, currency, price mode, tax case, discount and the prices of the lines stay those of
+    /// the original, whatever the input says. A counter document takes quantities back, it never changes a price: cancelling and writing the
+    /// document anew does that.
+    /// </summary>
+    private static DocumentInput AsOriginal(Document document, DocumentInput input)
+    {
+        var lines = document.Lines.Where(l => l.SourceLineAppId is not null).ToDictionary(l => l.AppId);
+        return input with
+        {
+            ContactId = document.ContactAppId,
+            Contact = Read<DocumentPartyDto>(document.Contact),
+            Currency = document.Currency,
+            PriceMode = document.PriceMode,
+            TaxCase = document.TaxCase,
+            ExemptionReason = document.ExemptionReason,
+            DiscountPercent = document.DiscountPercent,
+            DiscountAmount = document.DiscountAmount,
+            Lines =
+            [
+                .. (input.Lines ?? []).Select(l => l.Id is { } id && lines.TryGetValue(id, out var line)
+                    ? l with { UnitPrice = line.UnitPrice, DiscountPercent = line.DiscountPercent }
+                    : l),
+            ],
+        };
+    }
+
+    /// <summary>
     /// Works out a draft (or a document being issued) as of now: the tax case of each line (its own, else the document's, which the engine
     /// suggests when it is missing), the decision at the date of supply, the amounts and totals, the notes, the problems of the core, of the
     /// tax engine, of the extensions of lines (<paramref name="stage"/>) and of the validators of the modules that are on.
@@ -177,16 +216,14 @@ internal sealed partial class DocumentService
         // a counter document keeps the case of its original: what was issued is not judged again by rules that only judge the case (X-04: a
         // cancellation always goes through, even when a rule came after the original)
         var supplyDate = document.SupplyDate ?? document.DocumentDate;
-        var regular = document.Kind == DocumentKind.Regular;
-        if (regular && profile.Case(document.TaxCase) is { } headCase && headCase.Requires.HasFlag(TaxRequirement.LineOnly))
-        {
-            Add(problems, Codes.TaxLineOnly, nameof(DocumentInput.TaxCase), null);
-        }
-
         var cases = new List<(string? Case, Guid? Line)>();
-        if (regular)
+        if (document.Kind == DocumentKind.Regular)
         {
             cases.Add((document.TaxCase, null));
+            if (profile.Case(document.TaxCase) is { } headCase && headCase.Requires.HasFlag(TaxRequirement.LineOnly))
+            {
+                Add(problems, Codes.TaxLineOnly, nameof(DocumentInput.TaxCase), null);
+            }
         }
 
         foreach (var line in document.Lines.OrderBy(l => l.Position))
@@ -224,6 +261,7 @@ internal sealed partial class DocumentService
             }
 
             line.Amount = DocumentMath.LineAmount(line.Quantity, line.UnitPrice, line.DiscountPercent);
+            Check(Math.Abs(line.Amount) <= MaxAmount, "Lines", "doc.Error.AmountTooLarge");
         }
 
         foreach (var (caseKey, lineId) in cases.Where(c => c.Case is not null).DistinctBy(c => c.Case))
@@ -234,10 +272,16 @@ internal sealed partial class DocumentService
             }
         }
 
-        var totals = DocumentMath.Totals(
+        if (document.Kind != DocumentKind.Regular)
+        {
+            document.DiscountAmount = await CounterDiscountAsync(document, ct);
+        }
+
+        var totals = TotalsOf(
             document.Lines.Where(l => l.Decision is not null).Select(l => new DocumentAmount(l.Decision!, l.Amount)),
             document.PriceMode,
-            new DocumentDiscount(document.DiscountPercent, document.DiscountAmount),
+            document.DiscountPercent,
+            document.DiscountAmount,
             profile);
         document.LinesTotal = totals.LinesTotal;
         document.DiscountTotal = totals.Discount;
@@ -300,44 +344,115 @@ internal sealed partial class DocumentService
         return problems;
     }
 
+    /// <summary>The totals of a document; amounts no column can hold are refused (<c>invalid</c>) instead of failing in the database.</summary>
+    private static DocumentTotals TotalsOf(IEnumerable<DocumentAmount> amounts, PriceMode mode, decimal? discountPercent, decimal? discountAmount, TaxProfile? profile)
+    {
+        DocumentTotals? totals = null;
+        try
+        {
+            totals = DocumentMath.Totals(amounts, mode, new DocumentDiscount(discountPercent, discountAmount), profile);
+        }
+        catch (OverflowException)
+        {
+            // a discount spread over amounts at the limit
+        }
+
+        Check(
+            totals is not null && new[] { totals.LinesTotal, totals.Discount, totals.Net, totals.Tax, totals.Gross }.All(t => Math.Abs(t) <= MaxAmount),
+            nameof(DocumentInput.Lines),
+            "doc.Error.AmountTooLarge");
+        return totals!;
+    }
+
     /// <summary>
-    /// The quantities against what is open: a line of a counter document never takes back more than its original line still has; a line of
-    /// a successor never takes more than its source line has open for the type.
+    /// The amount discount of a counter document: the one that takes back the last quantity of the original takes back what no other counter
+    /// document has of its discount; a part before it has none, for nobody can tell which share of the discount it had.
+    /// </summary>
+    private async Task<decimal?> CounterDiscountAsync(Document counter, CancellationToken ct)
+    {
+        var original = await db.Set<Document>().AsNoTracking()
+            .Where(d => d.AppId == counter.CounterOfAppId)
+            .Select(d => new { d.Id, d.DiscountAmount })
+            .FirstOrDefaultAsync(ct);
+        if (original?.DiscountAmount is not { } discount)
+        {
+            return null;
+        }
+
+        var items = await db.Set<DocumentLine>().AsNoTracking()
+            .Where(l => l.DocumentId == original.Id && l.Kind == DocumentLineKind.Item)
+            .Select(l => l.AppId)
+            .ToListAsync(ct);
+        foreach (var item in items)
+        {
+            var taking = counter.Lines.Where(l => l.SourceLineAppId == item).Sum(l => l.Quantity);
+            if (await CounterOpenAsync(item, counter.AppId, ct) + taking != 0m)
+            {
+                return null;
+            }
+        }
+
+        var others = await db.Set<Document>().AsNoTracking()
+            .Where(d => d.CounterOfAppId == counter.CounterOfAppId && d.AppId != counter.AppId && d.Phase != DocumentPhase.Cancelled)
+            .SumAsync(d => d.DiscountAmount ?? 0m, ct);
+        var rest = -discount - others;
+        return rest == 0m ? null : rest;
+    }
+
+    /// <summary>
+    /// The quantities against what is open, over the whole document: a line of a counter document never takes back more than its original line
+    /// still has, a line of a successor never takes more than its source line has open for the type after the lines before it. A document whose
+    /// source was cancelled in the meantime is not issued.
     /// </summary>
     private async Task QuantityProblemsAsync(Document document, List<DocumentProblemDto> problems, CancellationToken ct)
     {
-        var sourced = document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is not null).ToList();
-        if (sourced.Count == 0)
+        var sourced = document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is not null).OrderBy(l => l.Position).ToList();
+        if (document.Kind == DocumentKind.Regular)
         {
+            var ledger = new Ledger(this, document.TypeId, document.AppId);
+            foreach (var line in sourced)
+            {
+                var source = line.SourceLineAppId!.Value;
+                if (await ledger.EntryAsync(source, ct) is not { } entry)
+                {
+                    continue;
+                }
+
+                if (entry.Cancelled)
+                {
+                    Add(problems, Codes.SourceCancelled, "Lines", line.AppId);
+                    continue;
+                }
+
+                var open = await ledger.OpenAsync(source, ct);
+                if (Exceeds(line.Quantity, open))
+                {
+                    Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
+                }
+
+                await ledger.TakeAsync(source, line.Quantity, ct);
+            }
+
+            return;
+        }
+
+        foreach (var line in document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is null))
+        {
+            Add(problems, Codes.CounterLineUnknown, "Lines", line.AppId);
+        }
+
+        if (!await db.Set<Document>().AsNoTracking().AnyAsync(d => d.AppId == document.CounterOfAppId && d.Phase == DocumentPhase.Issued, ct))
+        {
+            Add(problems, Codes.SourceCancelled, null, null);
             return;
         }
 
         foreach (var line in sourced)
         {
-            var source = line.SourceLineAppId!.Value;
-            if (document.Kind != DocumentKind.Regular)
+            var open = await CounterOpenAsync(line.SourceLineAppId!.Value, document.AppId, ct);
+            if (Exceeds(-line.Quantity, open))
             {
-                var open = await CounterOpenAsync(source, document.AppId, ct);
-                if (line.Quantity > 0m || -line.Quantity > open)
-                {
-                    Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
-                }
-            }
-            else if (line.Quantity > 0m)
-            {
-                var open = await OpenForAsync(source, document.TypeId, document.AppId, ct);
-                if (open is { } rest && line.Quantity > rest)
-                {
-                    Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(rest));
-                }
-            }
-        }
-
-        if (document.Kind != DocumentKind.Regular)
-        {
-            foreach (var line in document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is null))
-            {
-                Add(problems, Codes.CounterLineUnknown, "Lines", line.AppId);
+                Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
             }
         }
     }

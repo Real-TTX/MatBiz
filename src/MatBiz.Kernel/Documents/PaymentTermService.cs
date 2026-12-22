@@ -37,9 +37,34 @@ internal sealed class PaymentTermService(IBizHost host, KernelDbContext db, ICom
     public async Task<IReadOnlyList<PaymentTermDto>> ListAsync(CancellationToken ct = default)
     {
         RequireCompany();
-        if (!await db.Set<PaymentTerm>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(ct))
+        if (!await AnyAsync(ct))
         {
-            var language = (await companies.CurrentAsync(ct)).Language;
+            await StartAsync(ct);
+        }
+
+        return await db.Set<PaymentTerm>().AsNoTracking()
+            .OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
+            .Select(t => new PaymentTermDto(t.AppId, t.Name, t.NetDays, t.CashDiscountPercent, t.CashDiscountDays, t.IsDefault, t.SortOrder, t.Revision))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// The terms of the start, once per company: whoever reads first holds the company's lock until its rows are there, a second first read
+    /// waits for it and finds them.
+    /// </summary>
+    private async Task StartAsync(CancellationToken ct)
+    {
+        var language = (await companies.CurrentAsync(ct)).Language;
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        await using (own)
+        {
+            var key = $"{db.DatabaseSchema}.PaymentTerm:{host.Actor.CompanyId}";
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+            if (await AnyAsync(ct))
+            {
+                return;
+            }
+
             var order = 0;
             foreach (var (nameKey, netDays, percent, days, isDefault) in Start)
             {
@@ -55,13 +80,15 @@ internal sealed class PaymentTermService(IBizHost host, KernelDbContext db, ICom
             }
 
             await db.SaveChangesAsync(ct);
+            if (own is not null)
+            {
+                await own.CommitAsync(ct);
+            }
         }
-
-        return await db.Set<PaymentTerm>().AsNoTracking()
-            .OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
-            .Select(t => new PaymentTermDto(t.AppId, t.Name, t.NetDays, t.CashDiscountPercent, t.CashDiscountDays, t.IsDefault, t.SortOrder, t.Revision))
-            .ToListAsync(ct);
     }
+
+    /// <summary>Whether the company ever had a term, also a deleted one.</summary>
+    private Task<bool> AnyAsync(CancellationToken ct) => db.Set<PaymentTerm>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(ct);
 
     public async Task<PaymentTermDto> SaveAsync(PaymentTermInput input, long? revision, CancellationToken ct = default)
     {
@@ -75,8 +102,14 @@ internal sealed class PaymentTermService(IBizHost host, KernelDbContext db, ICom
         Check(input.CashDiscountPercent is >= 0m and <= 100m, nameof(PaymentTermInput.CashDiscountPercent), "invalid", "doc.Error.Percent");
         Check(input.CashDiscountDays >= 0 && input.CashDiscountDays <= input.NetDays, nameof(PaymentTermInput.CashDiscountDays), "invalid", "doc.Error.CashDays");
 
-        var term = input.Id is { } id ? await db.Set<PaymentTerm>().FirstOrDefaultAsync(t => t.AppId == id, ct) : null;
-        if (term is null)
+        // a deleted term saved again with its id comes back
+        var term = input.Id is { } id ? await db.Set<PaymentTerm>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).FirstOrDefaultAsync(t => t.AppId == id, ct) : null;
+        if (term is { UpdateState: UpdateState.Deleted })
+        {
+            term.UpdateState = UpdateState.Updated;
+            term.SortOrder = input.SortOrder ?? term.SortOrder;
+        }
+        else if (term is null)
         {
             var last = await db.Set<PaymentTerm>().MaxAsync(t => (int?)t.SortOrder, ct) ?? 0;
             term = new PaymentTerm { AppId = input.Id ?? Guid.Empty, SortOrder = input.SortOrder ?? last + 10 };

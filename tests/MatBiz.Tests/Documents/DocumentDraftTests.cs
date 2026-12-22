@@ -1,8 +1,10 @@
 using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Tests.Support;
@@ -207,5 +209,123 @@ public sealed class DocumentDraftTests(DocumentsFactory app)
         var after = await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<IPaymentTerms>().ListAsync());
         Assert.Equal(saved.Id, Assert.Single(after, t => t.IsDefault).Id);
         Assert.Equal(5, after.Count);
+    }
+
+    [DatabaseFact]
+    public async Task A_line_that_was_removed_comes_back_with_its_id()
+    {
+        var company = await app.CompanyAsync();
+        var note = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (2m, 10m)));
+        var draft = await app.DocsAsync(company, d => d.CreateSuccessorAsync(new SuccessorInput(TestDocumentsModule.Bill, [note.Id])));
+        var line = new DocumentLineInput { Id = draft.Lines[0].Id, Name = "Position 1", Quantity = 2m, UnitPrice = 10m };
+
+        var without = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.Input(), draft.Revision));
+        Assert.Empty(without.Lines);
+        var back = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.Input() with { Lines = [line] }, without.Revision));
+
+        // it is the line it was: from the same line of the note
+        Assert.Equal((line.Id!.Value, note.Lines[0].Id, 20m), (back.Lines[0].Id, back.Lines[0].SourceLineId!.Value, back.Totals.Net));
+        var stored = await app.DocsAsync(company, d => d.GetAsync(draft.Id));
+        Assert.Equal(line.Id, Assert.Single(stored!.Lines).Id);
+
+        // the id of a line of another document stays there: the new line gets one of its own
+        var copy = await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input() with { Lines = [line, line with { Id = note.Lines[0].Id }] }));
+        Assert.Equal(2, copy.Lines.Count);
+        Assert.DoesNotContain(copy.Lines, l => l.Id == line.Id || l.Id == note.Lines[0].Id);
+        Assert.All(copy.Lines, l => Assert.Null(l.SourceLineId));
+
+        // an id of another company is taken too, without saying whose it is
+        var foreign = await Assert.ThrowsAsync<BizException>(async () =>
+        {
+            var other = await app.CompanyAsync();
+            await app.DocsAsync(other, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input() with { Lines = [line] }));
+        });
+        Assert.EndsWith(".Error.IdTaken", foreign.TextKey, StringComparison.Ordinal);
+
+        // what is only worked out keeps the ids the client sent, so it finds its lines again
+        Assert.Equal(line.Id, (await app.DocsAsync(company, d => d.CalculateAsync(TestDocumentsModule.Note, DocumentsFactory.Input() with { Lines = [line] }))).Lines[0].Id);
+    }
+
+    [DatabaseFact]
+    public async Task A_deleted_payment_term_comes_back_with_its_id()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var term = (await app.AsAsync(admin, sp => sp.GetRequiredService<IPaymentTerms>().ListAsync()))[2];
+        await app.AsAsync(admin, sp => sp.GetRequiredService<IPaymentTerms>().DeleteAsync(term.Id));
+
+        var saved = await app.AsAsync(admin, sp => sp.GetRequiredService<IPaymentTerms>().SaveAsync(new PaymentTermInput(term.Id, "30 Tage", 30), null));
+        Assert.Equal((term.Id, "30 Tage"), (saved.Id, saved.Name));
+        Assert.Contains(await app.AsAsync(admin, sp => sp.GetRequiredService<IPaymentTerms>().ListAsync()), t => t.Id == term.Id);
+    }
+
+    [DatabaseFact]
+    public async Task Two_first_reads_at_once_make_the_payment_terms_once()
+    {
+        var company = await app.CompanyAsync();
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => app.AsAsync(TestActors.Person(company), sp => sp.GetRequiredService<IPaymentTerms>().ListAsync())));
+
+        var terms = await app.AsAsync(TestActors.Person(company), sp => sp.GetRequiredService<IPaymentTerms>().ListAsync());
+        Assert.Equal(4, terms.Count);
+        Assert.Single(terms, t => t.IsDefault);
+    }
+
+    [DatabaseFact]
+    public async Task A_text_above_the_limit_is_refused_at_its_field()
+    {
+        var company = await app.CompanyAsync();
+        var longText = new string('x', 20_000);
+        var input = DocumentsFactory.Input((1m, 1m));
+
+        await Refused("IntroText", input with { IntroText = longText });
+        await Refused("ClosingText", input with { ClosingText = longText });
+        await Refused("Lines.Description", input with { Lines = [input.Lines[0] with { Description = longText }] });
+        var allowed = await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input with { IntroText = longText[..10_000] }));
+        Assert.Equal(10_000, allowed.IntroText!.Length);
+
+        async Task Refused(string field, DocumentInput bad)
+        {
+            var refused = await Assert.ThrowsAsync<BizException>(() => app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, bad)));
+            Assert.Equal(("invalid", field), (refused.Code, refused.Field));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task An_amount_too_large_to_store_is_refused()
+    {
+        var company = await app.CompanyAsync();
+        await Refused(DocumentsFactory.Input((99_999_999_999m, 99_999_999_999_999m)));
+
+        // each line fits, the sum does not; the net fits, the gross does not; the discount is spread over amounts that fit
+        await Refused(DocumentsFactory.Input((90m, 99_999_999_999_999m), (90m, 99_999_999_999_999m)));
+        await Refused(DocumentsFactory.Input((90m, 99_999_999_999_999m)));
+        var spread = DocumentsFactory.Input((80m, 99_999_999_999_999m)) with { DiscountAmount = 9_999_999_999_999_999m };
+        await Refused(spread with { Lines = [spread.Lines[0], spread.Lines[0] with { RateClass = TaxRateClasses.Reduced, Quantity = -79m }] });
+
+        var fits = await app.DraftAsync(company, TestDocumentsModule.Note, (80m, 99_999_999_999_999m));
+        Assert.Equal(fits.Totals.Gross, (await app.DocsAsync(company, d => d.GetAsync(fits.Id)))!.Totals.Gross);
+
+        async Task Refused(DocumentInput input)
+        {
+            var refused = await Assert.ThrowsAsync<BizException>(() => app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input)));
+            Assert.Equal(("invalid", "doc.Error.AmountTooLarge", "Lines"), (refused.Code, refused.TextKey, refused.Field));
+            Assert.Equal("invalid", (await Assert.ThrowsAsync<BizException>(() => app.DocsAsync(company, d => d.CalculateAsync(TestDocumentsModule.Note, input)))).Code);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_day_of_a_document_is_the_day_of_the_company()
+    {
+        var company = await app.CompanyAsync();
+        await app.AsAsync(TestActors.Admin(company), async sp =>
+        {
+            var current = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
+            await sp.GetRequiredService<CompanyService>().SaveAsync(current.Id, current.ToInput() with { TimeZone = "Pacific/Auckland" }, current.Revision);
+        });
+
+        // the clock of the tests stands at 2026-06-15 08:00 UTC: 20:00 in Auckland, still the 14th in Pago Pago (UTC-11)
+        var traveller = TestActors.Admin(company) with { TimeZone = "Pacific/Pago_Pago" };
+        var draft = await app.AsAsync(traveller, sp => sp.GetRequiredService<IDocuments>().CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input((1m, 1m)) with { PaymentTermDays = 14 }));
+        Assert.Equal((new DateOnly(2026, 6, 15), new DateOnly(2026, 6, 29)), (draft.DocumentDate, draft.DueDate!.Value));
     }
 }

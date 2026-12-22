@@ -130,6 +130,42 @@ public sealed class DocumentApiTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_counter_document_sent_again_answers_the_one_that_is_there()
+    {
+        var company = await app.CompanyAsync();
+        var client = app.ClientAs(TestActors.Admin(company));
+        var issued = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (10m, 20m)));
+        var other = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (10m, 20m)));
+
+        // a part: the second call would find 6 of 10 open and must not make another one
+        var part = new CounterInput([new CounterLineInput(issued.Lines[0].Id, 4m)], Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Created, await SendAsync(issued.Id, part, part.Id!.Value));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(issued.Id, part, part.Id!.Value));
+
+        // everything that is left: the second call would find nothing open
+        var rest = new CounterInput(Id: Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.Created, await SendAsync(issued.Id, rest, rest.Id!.Value));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(issued.Id, rest, rest.Id!.Value));
+
+        // the id belongs to a counter document of another note, or to no counter document at all: taken
+        foreach (var id in new[] { part.Id!.Value, issued.Id })
+        {
+            using var taken = await client.PostAsJsonAsync(Notes + "/" + other.Id + "/counter", new CounterInput(Id: id), PageKit.Json);
+            Assert.Equal("Id", (await taken.ProblemAsync((HttpStatusCode)422, "invalid")).GetProperty("field").GetString());
+        }
+
+        using var successor = await client.PostAsJsonAsync(ClientKit.Api + "test/bills/from", new SuccessorInput("ignored", [other.Id], Id: other.Id), PageKit.Json);
+        await successor.ProblemAsync((HttpStatusCode)422, "invalid");
+
+        async Task<HttpStatusCode> SendAsync(Guid original, CounterInput input, Guid expected)
+        {
+            using var response = await client.PostAsJsonAsync(Notes + "/" + original + "/counter", input, PageKit.Json);
+            Assert.Equal(expected, (await response.Content.ReadFromJsonAsync<DocumentDto>(PageKit.Json))!.Id);
+            return response.StatusCode;
+        }
+    }
+
+    [DatabaseFact]
     public async Task Payment_terms_go_through_the_api()
     {
         var company = await app.CompanyAsync();

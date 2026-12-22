@@ -60,7 +60,8 @@ public static class DocumentApi
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
-        var type = ((IEndpointRouteBuilder)module).ServiceProvider.GetRequiredService<IDocumentTypes>().Find(typeId)?.Definition
+        var types = ((IEndpointRouteBuilder)module).ServiceProvider.GetRequiredService<IDocumentTypes>();
+        var type = types.Find(typeId)?.Definition
             ?? throw new InvalidOperationException($"No installed module declares the document type '{typeId}'.");
         var group = module.MapGroup("/" + type.ApiSegment);
 
@@ -118,11 +119,16 @@ public static class DocumentApi
             .RequireRight(type.ReadPermission)
             .Produces<DocumentDto>();
 
+        // the counter document may be of a type of its own (a credit note to an invoice): it is found and lives there
+        var counterType = types.Find(type.CounterTypeId)?.Definition ?? type;
         group.MapPost("/{id:guid}/counter", (Guid id, CounterInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
         {
             _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
-            var counter = await documents.CreateCounterAsync(id, input, ct);
-            return Results.Created($"{type.ModuleId}/{type.ApiSegment}/{counter.Id}", counter);
+            return await ApiRevision.CreateAsync(
+                input.Id,
+                async counterId => await OfTypeAsync(documents, counterId, counterType.Id, ct) is { } counter && counter.CounterOfId == id ? counter : null,
+                () => documents.CreateCounterAsync(id, input, ct),
+                d => $"{counterType.ModuleId}/{counterType.ApiSegment}/{d.Id}");
         }))
             .RequireRight(type.IssuePermission)
             .Produces<DocumentDto>(StatusCodes.Status201Created);

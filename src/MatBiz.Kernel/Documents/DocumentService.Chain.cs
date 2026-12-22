@@ -22,6 +22,7 @@ internal sealed partial class DocumentService
         }
 
         var type = Write(originalType.CounterTypeId ?? originalType.Id);
+        await RequireFreeIdAsync(input.Id, ct);
         var items = original.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(l => l.AppId);
         var open = new Dictionary<Guid, decimal>();
         foreach (var line in items.Values)
@@ -36,13 +37,12 @@ internal sealed partial class DocumentService
             quantities = [];
             foreach (var wanted in input.Lines!)
             {
-                if (!items.ContainsKey(wanted.LineId) || wanted.Quantity <= 0m || quantities.ContainsKey(wanted.LineId))
+                if (!items.TryGetValue(wanted.LineId, out var line) || quantities.ContainsKey(wanted.LineId) || Signed(wanted.Quantity, line.Quantity) is not { } quantity)
                 {
                     throw new BizException("invalid", "doc.Error.CounterLine") { Field = "Lines" };
                 }
 
-                var quantity = Domain.Rounding.Commercial(wanted.Quantity, 3);
-                if (quantity > open[wanted.LineId])
+                if (Exceeds(quantity, open[wanted.LineId]))
                 {
                     throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(open[wanted.LineId])) { Field = "Lines" };
                 }
@@ -52,26 +52,23 @@ internal sealed partial class DocumentService
         }
         else
         {
-            quantities = open.Where(o => o.Value > 0m).ToDictionary(o => o.Key, o => o.Value);
+            quantities = open.Where(o => o.Value != 0m).ToDictionary(o => o.Key, o => o.Value);
             if (quantities.Count == 0)
             {
                 throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(0m)) { Field = "Lines" };
             }
         }
 
-        var untouched = open.All(o => o.Value == items[o.Key].Quantity);
-        var counter = New(type, input.Id);
+        var counter = await NewAsync(type, input.Id, ct);
         CopyHead(original, counter, type);
         counter.Kind = partial ? DocumentKind.Correction : DocumentKind.Cancellation;
         counter.CounterOfAppId = original.AppId;
         counter.SupplyDate = original.SupplyDate ?? original.DocumentDate;
         counter.SupplyDateTo = original.SupplyDateTo;
         counter.DiscountPercent = original.DiscountPercent;
-
-        // the amount of a discount belongs to the whole document: a full cancellation takes it back, a correction does not
-        counter.DiscountAmount = !partial && untouched && original.DiscountAmount is { } amount ? -amount : null;
         counter.DiscountLabel = original.DiscountLabel;
         counter.Reference = original.Number;
+        counter.Fields = KeepFields(original.Fields, type.Fields);
         counter.DueDate = DocumentMath.DueDate(counter.DocumentDate, counter.PaymentTermDays);
 
         var position = 0;
@@ -81,7 +78,7 @@ internal sealed partial class DocumentService
             {
                 if (!partial)
                 {
-                    counter.Lines.Add(CopyLine(line, counter, ++position, 0m));
+                    counter.Lines.Add(CopyLine(line, counter, ++position, 0m, type));
                 }
 
                 continue;
@@ -89,7 +86,7 @@ internal sealed partial class DocumentService
 
             if (quantities.TryGetValue(line.AppId, out var quantity))
             {
-                counter.Lines.Add(CopyLine(line, counter, ++position, -quantity));
+                counter.Lines.Add(CopyLine(line, counter, ++position, -quantity, type));
             }
         }
 
@@ -103,6 +100,7 @@ internal sealed partial class DocumentService
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = Write(input.TypeId);
+        await RequireFreeIdAsync(input.Id, ct);
         if (input.Sources is not { Count: > 0 })
         {
             throw new BizException("required", "doc.Error.SourcesMissing") { Field = nameof(SuccessorInput.Sources) };
@@ -127,40 +125,51 @@ internal sealed partial class DocumentService
         }
 
         var first = sources[0];
-        if (sources.Any(s => s.ContactAppId != first.ContactAppId || s.PriceMode != first.PriceMode || s.TaxCase != first.TaxCase || s.Currency != first.Currency))
+        if (sources.Any(s => !SameBuyer(s, first) || s.PriceMode != first.PriceMode || s.TaxCase != first.TaxCase || s.Currency != first.Currency) || RatesDiffer(sources))
         {
             throw new BizException("sources_differ", "doc.Error.SourcesDiffer") { Field = nameof(SuccessorInput.Sources) };
         }
 
-        var lines = sources.SelectMany(s => s.Lines.OrderBy(l => l.Position)).ToList();
-        var open = new Dictionary<Guid, decimal>();
-        foreach (var line in lines.Where(l => l.Kind == DocumentLineKind.Item))
+        if (sources.Any(s => s.DiscountPercent != first.DiscountPercent))
         {
-            open[line.AppId] = await OpenForAsync(line.AppId, type.Id, null, ct) ?? 0m;
+            throw new BizException("sources_differ", "doc.Error.SourcesDifferDiscount") { Field = nameof(SuccessorInput.Sources) };
         }
 
+        // what one line takes is gone for the next one, also when both go back to the same line of an earlier document
+        var lines = sources.SelectMany(s => s.Lines.OrderBy(l => l.Position)).ToList();
+        var items = lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(l => l.AppId);
+        var ledger = new Ledger(this, type.Id, null);
         var wanted = new Dictionary<Guid, decimal>();
         if (input.Lines is { Count: > 0 })
         {
             foreach (var line in input.Lines)
             {
-                if (!open.TryGetValue(line.LineId, out var rest) || line.Quantity <= 0m || wanted.ContainsKey(line.LineId))
+                if (!items.TryGetValue(line.LineId, out var item) || wanted.ContainsKey(line.LineId) || Signed(line.Quantity, item.Quantity) is not { } quantity)
                 {
                     throw new BizException("invalid", "doc.Error.SuccessorLine") { Field = nameof(SuccessorInput.Lines) };
                 }
 
-                var quantity = Domain.Rounding.Commercial(line.Quantity, 3);
-                if (quantity > rest)
+                var open = await ledger.OpenAsync(line.LineId, ct);
+                if (Exceeds(quantity, open))
                 {
-                    throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(rest)) { Field = nameof(SuccessorInput.Lines) };
+                    throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(open)) { Field = nameof(SuccessorInput.Lines) };
                 }
 
                 wanted[line.LineId] = quantity;
+                await ledger.TakeAsync(line.LineId, quantity, ct);
             }
         }
         else
         {
-            wanted = open.Where(o => o.Value > 0m).ToDictionary(o => o.Key, o => o.Value);
+            foreach (var id in lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => l.AppId))
+            {
+                var open = await ledger.OpenAsync(id, ct);
+                if (open != 0m)
+                {
+                    wanted[id] = open;
+                    await ledger.TakeAsync(id, open, ct);
+                }
+            }
         }
 
         if (wanted.Count == 0)
@@ -168,7 +177,7 @@ internal sealed partial class DocumentService
             throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(0m)) { Field = nameof(SuccessorInput.Lines) };
         }
 
-        var successor = New(type, input.Id);
+        var successor = await NewAsync(type, input.Id, ct);
         CopyHead(first, successor, type);
 
         // sources with different Leitweg-IDs give none (a source without one counts as its contact's): the rule of the e-invoice asks for it (V-08)
@@ -178,7 +187,13 @@ internal sealed partial class DocumentService
         }
 
         successor.DiscountPercent = first.DiscountPercent;
-        successor.DiscountLabel = first.DiscountPercent is null ? null : first.DiscountLabel;
+        successor.DiscountAmount = await DiscountOfAsync(sources, wanted, ledger, ct);
+        successor.DiscountLabel = successor.DiscountPercent is null && successor.DiscountAmount is null ? null : sources.Select(s => s.DiscountLabel).FirstOrDefault(l => l is not null);
+
+        // the rate follows the date of supply; the date of an order or a quote is none, so only a date the sources have
+        var lastSupply = sources.Max(s => s.SupplyDateTo ?? s.SupplyDate);
+        successor.SupplyDate = sources.Min(s => s.SupplyDate);
+        successor.SupplyDateTo = lastSupply == successor.SupplyDate ? null : lastSupply;
         successor.Reference = first.Reference;
         successor.DueDate = DocumentMath.DueDate(successor.DocumentDate, successor.PaymentTermDays);
         successor.Fields = KeepFields(first.Fields, type.Fields);
@@ -188,16 +203,102 @@ internal sealed partial class DocumentService
         {
             if (line.Kind == DocumentLineKind.Text)
             {
-                successor.Lines.Add(CopyLine(line, successor, ++position, 0m, KeepFields(line.Fields, type.LineFields)));
+                successor.Lines.Add(CopyLine(line, successor, ++position, 0m, type));
             }
             else if (wanted.TryGetValue(line.AppId, out var quantity))
             {
-                successor.Lines.Add(CopyLine(line, successor, ++position, quantity, KeepFields(line.Fields, type.LineFields)));
+                successor.Lines.Add(CopyLine(line, successor, ++position, quantity, type));
             }
         }
 
         db.Add(successor);
         return await SaveWithLinksAsync(successor, type, [.. sources.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
+    }
+
+    /// <summary>Whether two documents go to the same buyer: the same contact, or without one the same name and billing address.</summary>
+    private static bool SameBuyer(Document a, Document b) =>
+        a.ContactAppId == b.ContactAppId
+        && (a.ContactAppId is not null || (a.ContactName == b.ContactName && Read<DocumentAddressDto>(a.BillingAddress) == Read<DocumentAddressDto>(b.BillingAddress)));
+
+    /// <summary>Whether a rate changed between the dates of supply of the sources: one document has one date, so it cannot hold both rates.</summary>
+    private static bool RatesDiffer(IReadOnlyList<Document> sources) =>
+        sources.Any(s => s.SupplyDate is not null)
+        && sources.SelectMany(s => s.Lines).Where(l => l.Kind == DocumentLineKind.Item).GroupBy(l => (l.TaxCase, l.RateClass)).Any(g => g.Select(l => l.TaxPercent).Distinct().Count() > 1);
+
+    /// <summary>
+    /// The amount discount a successor takes along: the shares of its sources (<see cref="DiscountShareAsync"/>). A discount is spread over the
+    /// rates of the whole document, so sources whose discounts would then change the tax are refused (<c>sources_differ</c>).
+    /// </summary>
+    private async Task<decimal?> DiscountOfAsync(IReadOnlyList<Document> sources, Dictionary<Guid, decimal> wanted, Ledger ledger, CancellationToken ct)
+    {
+        if (sources.All(s => s.DiscountAmount is null))
+        {
+            return null;
+        }
+
+        var parts = new List<(List<DocumentAmount> Amounts, decimal Discount)>();
+        foreach (var source in sources)
+        {
+            var amounts = source.Lines.Where(l => wanted.ContainsKey(l.AppId) && l.Decision is not null)
+                .Select(l => new DocumentAmount(l.Decision!, DocumentMath.LineAmount(wanted[l.AppId], l.UnitPrice, l.DiscountPercent))).ToList();
+            parts.Add((amounts, await DiscountShareAsync(source, wanted, ledger, ct)));
+        }
+
+        var discount = parts.Sum(p => p.Discount);
+        if (parts.Count > 1)
+        {
+            var mode = sources[0].PriceMode;
+            var alone = parts.SelectMany(p => TotalsOf(p.Amounts, mode, null, p.Discount, null).TaxLines).ToLookup(t => (t.CaseKey, t.Percent), t => t.Net);
+            var together = TotalsOf(parts.SelectMany(p => p.Amounts), mode, null, discount, null).TaxLines;
+            if (together.Any(t => Math.Abs(t.Net - alone[(t.CaseKey, t.Percent)].Sum()) > 0.01m * parts.Count))
+            {
+                throw new BizException("sources_differ", "doc.Error.SourcesDifferDiscount") { Field = nameof(SuccessorInput.Sources) };
+            }
+        }
+
+        return discount == 0m ? null : discount;
+    }
+
+    /// <summary>
+    /// The share of the amount discount of <paramref name="source"/> for the quantities a successor takes: by their value in the value of all
+    /// lines, and what is left of the discount for the successor that takes the last open quantity. So the parts add up to the discount.
+    /// </summary>
+    private async Task<decimal> DiscountShareAsync(Document source, Dictionary<Guid, decimal> wanted, Ledger ledger, CancellationToken ct)
+    {
+        var items = source.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(l => l.AppId);
+        if (source.DiscountAmount is not { } discount || !items.Keys.Any(wanted.ContainsKey))
+        {
+            return 0m;
+        }
+
+        var total = items.Values.Sum(l => l.Amount);
+        var last = true;
+        var taken = new Dictionary<Guid, decimal>();
+        foreach (var line in items.Values)
+        {
+            last &= await ledger.RestAsync(line.AppId, ct) == 0m;
+            foreach (var (document, quantity) in await ledger.TargetsAsync(line.AppId, ct))
+            {
+                taken[document] = taken.GetValueOrDefault(document) + DocumentMath.LineAmount(quantity, line.UnitPrice, line.DiscountPercent);
+            }
+        }
+
+        // the documents made before: the discount that stands on them, or their share by value when they have other sources too
+        var ids = taken.Keys.ToList();
+        var before = await db.Set<Document>().AsNoTracking().Where(d => ids.Contains(d.AppId))
+            .Select(d => new
+            {
+                d.AppId,
+                d.DiscountAmount,
+                Countered = db.Set<Document>().Where(c => c.CounterOfAppId == d.AppId && c.Phase == DocumentPhase.Issued).Sum(c => c.DiscountAmount),
+                Alone = db.Set<DocumentLink>().Where(l => l.ToDocumentId == d.Id && l.Kind == DocumentLinkKind.Successor).All(l => l.FromDocumentId == source.Id),
+            })
+            .ToListAsync(ct);
+        var rest = discount - before.Sum(d => d.Alone ? (d.DiscountAmount ?? 0m) + (d.Countered ?? 0m) : Share(taken[d.AppId]));
+        var share = last ? rest : Share(items.Values.Where(l => wanted.ContainsKey(l.AppId)).Sum(l => DocumentMath.LineAmount(wanted[l.AppId], l.UnitPrice, l.DiscountPercent)));
+        return discount > 0m ? Math.Clamp(share, 0m, Math.Max(0m, rest)) : Math.Clamp(share, Math.Min(0m, rest), 0m);
+
+        decimal Share(decimal value) => total == 0m ? 0m : Domain.Rounding.Commercial(discount * (value / total), 2);
     }
 
     // ------------------------------------------------------------------------------------------------------------- chain and open quantities
@@ -211,8 +312,11 @@ internal sealed partial class DocumentService
         var predecessors = await WalkAsync(document.Id, back: true, ct);
         var successors = await WalkAsync(document.Id, back: false, ct);
         var ids = predecessors.Concat(successors).Concat(counters).Distinct().ToList();
+
+        // number and total of a document only for someone who may open it
+        var readable = types.On(Actor.CompanyId).Where(t => Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id).ToList();
         var items = await db.Set<Document>().AsNoTracking()
-            .Where(d => ids.Contains(d.Id))
+            .Where(d => ids.Contains(d.Id) && readable.Contains(d.TypeId))
             .Select(d => new { d.Id, Item = new DocumentChainItem(d.AppId, d.TypeId, d.Kind, d.Number, d.State, d.Phase, d.DocumentDate, d.GrossTotal) })
             .ToDictionaryAsync(x => x.Id, x => x.Item, ct);
         return new DocumentChainDto(Pick(predecessors), Pick(successors), Pick(counters));
@@ -220,61 +324,150 @@ internal sealed partial class DocumentService
         List<DocumentChainItem> Pick(List<long> list) => [.. list.Where(items.ContainsKey).Select(id => items[id])];
     }
 
+    public async Task<bool> HasSuccessorsAsync(Guid appId, CancellationToken ct = default)
+    {
+        var document = await db.Set<Document>().AsNoTracking().FirstOrDefaultAsync(d => d.AppId == appId, ct) ?? throw NotFound();
+        Read(document.TypeId);
+        var successors = await WalkAsync(document.Id, back: false, ct);
+        return await db.Set<Document>().AsNoTracking().AnyAsync(d => successors.Contains(d.Id) && d.Phase == DocumentPhase.Issued, ct);
+    }
+
     public async Task<IReadOnlyList<DocumentOpenQuantity>> OpenQuantitiesAsync(Guid appId, string targetTypeId, CancellationToken ct = default)
     {
         var document = await LoadAsync(appId, tracking: false, ct) ?? throw NotFound();
         Read(document.TypeId);
-        var target = types.Find(targetTypeId)?.Definition ?? throw new BizException("not_found", "doc.Error.TypeUnknown", targetTypeId ?? string.Empty) { Field = "target" };
+        var target = types.Find(targetTypeId) is null
+            ? throw new BizException("not_found", "doc.Error.TypeUnknown", targetTypeId ?? string.Empty) { Field = "target" }
+            : Read(targetTypeId);
+        var ledger = new Ledger(this, target.Id, null);
         var result = new List<DocumentOpenQuantity>();
         foreach (var line in document.Lines.Where(l => l.Kind == DocumentLineKind.Item).OrderBy(l => l.Position))
         {
-            var (taken, drafted) = await TakenAsync(line.AppId, target.Id, null, ct);
-            var open = await OpenForAsync(line.AppId, target.Id, null, ct) ?? 0m;
-            result.Add(new DocumentOpenQuantity(line.AppId, line.Name, line.Quantity, taken, drafted, Math.Max(0m, open)));
+            var entry = await ledger.EntryAsync(line.AppId, ct);
+            result.Add(new DocumentOpenQuantity(line.AppId, line.Name, line.Quantity, entry?.Taken ?? 0m, entry?.Drafted ?? 0m, await ledger.OpenAsync(line.AppId, ct)));
         }
 
         return result;
     }
 
     /// <summary>
-    /// What is open of the line <paramref name="lineId"/> for documents of <paramref name="targetTypeId"/>: its quantity less what is taken and
-    /// drafted, and never more than is open at its predecessor lines (the smallest rest along the chain). Null when the line does not exist.
+    /// What is left of lines for documents of one type, while one document takes from them: what it takes is gone from the line and from every
+    /// line before it, so two lines of one document never take the same quantity (10 pieces reach a bill once, through one order or two).
     /// </summary>
-    private async Task<decimal?> OpenForAsync(Guid lineId, string targetTypeId, Guid? exclude, CancellationToken ct)
+    private sealed class Ledger(DocumentService documents, string targetTypeId, Guid? exclude)
     {
-        decimal? open = null;
-        Guid? current = lineId;
-        for (var depth = 0; current is { } id && depth < 32; depth++)
+        private readonly Dictionary<Guid, LedgerEntry?> _entries = [];
+
+        /// <summary>The line in the ledger; null when it does not exist.</summary>
+        public async Task<LedgerEntry?> EntryAsync(Guid lineId, CancellationToken ct)
         {
-            var line = await db.Set<DocumentLine>().AsNoTracking()
-                .Where(l => l.AppId == id)
-                .Select(l => new { l.Quantity, l.SourceLineAppId })
-                .FirstOrDefaultAsync(ct);
-            if (line is null)
+            if (!_entries.TryGetValue(lineId, out var entry))
             {
-                break;
+                _entries[lineId] = entry = await documents.EntryAsync(lineId, targetTypeId, exclude, ct);
             }
 
-            var (taken, drafted) = await TakenAsync(id, targetTypeId, exclude, ct);
-            var rest = line.Quantity - taken - drafted;
-            open = open is { } before ? Math.Min(before, rest) : rest;
-            current = line.SourceLineAppId;
+            return entry;
         }
 
-        return open;
+        /// <summary>
+        /// What may still be taken of a line, with the sign of its quantity (a deduction of -1 has -1 open): its rest, and never more than the
+        /// lines before it have left. A cancelled document has nothing open. A correction or a cancellation counts at the document it belongs
+        /// to only: what was delivered is billed, also when the order behind the delivery is cancelled later.
+        /// </summary>
+        public async Task<decimal> OpenAsync(Guid lineId, CancellationToken ct)
+        {
+            var path = await PathAsync(lineId, ct);
+            if (path.Count == 0 || path[0].Cancelled)
+            {
+                return 0m;
+            }
+
+            var sign = Math.Sign(path[0].Quantity);
+            return sign * path.Skip(1).Select(e => Math.Max(0m, sign * e.Rest)).Append(Math.Abs(await RestAsync(lineId, ct))).Min();
+        }
+
+        /// <summary>What is left of the line itself, less its counter documents, whatever the lines before it have.</summary>
+        public async Task<decimal> RestAsync(Guid lineId, CancellationToken ct) =>
+            await EntryAsync(lineId, ct) is { } entry ? Left(entry.Quantity, entry.Rest + entry.Countered) : 0m;
+
+        /// <summary>The documents that took from the line (drafts and issued, less their counter documents) and how much.</summary>
+        public async Task<IReadOnlyList<(Guid Document, decimal Quantity)>> TargetsAsync(Guid lineId, CancellationToken ct) =>
+            (await EntryAsync(lineId, ct))?.Targets ?? [];
+
+        /// <summary>Takes <paramref name="quantity"/> off the line and every line before it.</summary>
+        public async Task TakeAsync(Guid lineId, decimal quantity, CancellationToken ct)
+        {
+            foreach (var entry in await PathAsync(lineId, ct))
+            {
+                entry.Rest -= quantity;
+            }
+        }
+
+        /// <summary>The line and the lines before it, back to the first document.</summary>
+        private async Task<List<LedgerEntry>> PathAsync(Guid lineId, CancellationToken ct)
+        {
+            var path = new List<LedgerEntry>();
+            Guid? current = lineId;
+            for (var depth = 0; current is { } id && depth < 32 && await EntryAsync(id, ct) is { } entry; depth++)
+            {
+                path.Add(entry);
+                current = entry.Before;
+            }
+
+            return path;
+        }
+    }
+
+    /// <summary>A line in the ledger: what documents of the type took from it (issued, less their counter documents, and drafted) and what is left.</summary>
+    private sealed class LedgerEntry
+    {
+        public required decimal Quantity { get; init; }
+
+        /// <summary>The line it was made from.</summary>
+        public Guid? Before { get; init; }
+
+        /// <summary>Whether its document is cancelled.</summary>
+        public bool Cancelled { get; init; }
+
+        public decimal Taken { get; init; }
+
+        public decimal Drafted { get; init; }
+
+        /// <summary>What counter documents of its own document take back (drafts too): with the other sign.</summary>
+        public decimal Countered { get; init; }
+
+        public required IReadOnlyList<(Guid Document, decimal Quantity)> Targets { get; init; }
+
+        /// <summary>The quantity less what is taken, drafted, and taken by the document at hand.</summary>
+        public decimal Rest { get; set; }
     }
 
     /// <summary>
-    /// The quantities of <paramref name="lineId"/> on documents of <paramref name="targetTypeId"/> whose lines go back to it, directly or
-    /// through documents of other types: issued and not cancelled (less their issued counter documents), and drafts.
+    /// Reads a line for the ledger: the quantities on documents of <paramref name="targetTypeId"/> whose lines go back to it, directly or
+    /// through documents of other types; <paramref name="exclude"/> is the document at hand.
     /// </summary>
-    private async Task<(decimal Taken, decimal Drafted)> TakenAsync(Guid lineId, string targetTypeId, Guid? exclude, CancellationToken ct)
+    private async Task<LedgerEntry?> EntryAsync(Guid lineId, string targetTypeId, Guid? exclude, CancellationToken ct)
     {
-        decimal taken = 0m, drafted = 0m;
+        var line = await db.Set<DocumentLine>().AsNoTracking()
+            .Where(l => l.AppId == lineId)
+            .Select(l => new { l.Quantity, l.SourceLineAppId, l.Document!.Phase })
+            .FirstOrDefaultAsync(ct);
+        if (line is null)
+        {
+            return null;
+        }
+
+        decimal taken = 0m, drafted = 0m, countered = 0m;
+        var targets = new List<(Guid Document, decimal Quantity)>();
         var frontier = new List<Guid?> { lineId };
         for (var depth = 0; frontier.Count > 0 && depth < 32; depth++)
         {
             var children = await Children(frontier, ct);
+            if (depth == 0)
+            {
+                countered = children.Where(IsCounter).Sum(c => c.Quantity);
+            }
+
             var next = new List<Guid?>();
             foreach (var child in children.Where(c => c.Kind == DocumentKind.Regular && c.DocumentAppId != exclude))
             {
@@ -287,26 +480,58 @@ internal sealed partial class DocumentService
                 if (child.Phase == DocumentPhase.Issued)
                 {
                     var counters = await Children([child.AppId], ct);
-                    taken += child.Quantity + counters.Where(c => c.Kind != DocumentKind.Regular && c.Phase == DocumentPhase.Issued).Sum(c => c.Quantity);
+                    var quantity = child.Quantity + counters.Where(c => c.Kind != DocumentKind.Regular && c.Phase == DocumentPhase.Issued).Sum(c => c.Quantity);
+                    taken += quantity;
+                    targets.Add((child.DocumentAppId, quantity));
                 }
                 else if (child.Phase == DocumentPhase.Draft)
                 {
                     drafted += child.Quantity;
+                    targets.Add((child.DocumentAppId, child.Quantity));
                 }
             }
 
             frontier = next;
         }
 
-        return (taken, drafted);
+        return new LedgerEntry
+        {
+            Quantity = line.Quantity,
+            Before = line.SourceLineAppId,
+            Cancelled = line.Phase == DocumentPhase.Cancelled,
+            Taken = taken,
+            Drafted = drafted,
+            Countered = countered,
+            Targets = targets,
+            Rest = line.Quantity - taken - drafted,
+        };
     }
 
-    /// <summary>What may still be taken back of a line of an original: its quantity less the counter lines of other documents (drafts and issued).</summary>
+    /// <summary>What may still be taken back of a line of an original, with its sign: its quantity less the lines of its other counter documents (drafts and issued).</summary>
     private async Task<decimal> CounterOpenAsync(Guid lineId, Guid? exclude, CancellationToken ct)
     {
         var quantity = await db.Set<DocumentLine>().AsNoTracking().Where(l => l.AppId == lineId).Select(l => l.Quantity).FirstOrDefaultAsync(ct);
-        var countered = (await Children([lineId], ct)).Where(c => c.Kind != DocumentKind.Regular && c.DocumentAppId != exclude).Sum(c => c.Quantity);
-        return quantity + countered;
+        var countered = (await Children([lineId], ct)).Where(c => IsCounter(c) && c.DocumentAppId != exclude).Sum(c => c.Quantity);
+        return Left(quantity, quantity + countered);
+    }
+
+    /// <summary>A line of a counter document that counts: a cancelled one took nothing back.</summary>
+    private static bool IsCounter(Node node) => node.Kind != DocumentKind.Regular && node.Phase != DocumentPhase.Cancelled;
+
+    /// <summary>The rest of a line with the sign of its quantity; nothing when more than all of it is taken.</summary>
+    private static decimal Left(decimal quantity, decimal rest) => Math.Sign(quantity) * Math.Max(0m, Math.Sign(quantity) * rest);
+
+    /// <summary>Whether <paramref name="quantity"/> is more than <paramref name="open"/> or goes the other way.</summary>
+    private static bool Exceeds(decimal quantity, decimal open) => quantity != 0m && (Math.Sign(quantity) != Math.Sign(open) || Math.Abs(quantity) > Math.Abs(open));
+
+    /// <summary>
+    /// The quantity a person asks for of a line, with the sign of the line: 1 and -1 both mean one piece of a deduction. Null for nothing and
+    /// for a negative quantity of a normal line.
+    /// </summary>
+    private static decimal? Signed(decimal quantity, decimal line)
+    {
+        var rounded = Domain.Rounding.Commercial(quantity, 3);
+        return rounded == 0m || (rounded < 0m && line >= 0m) ? null : line < 0m ? -Math.Abs(rounded) : rounded;
     }
 
     private sealed record Node(Guid AppId, decimal Quantity, Guid DocumentAppId, string TypeId, DocumentKind Kind, DocumentPhase Phase);
@@ -348,7 +573,7 @@ internal sealed partial class DocumentService
             document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
         }
 
-        await db.SaveChangesAsync(ct);
+        await SaveAsync(ct);
         foreach (var source in from)
         {
             db.Add(new DocumentLink { FromDocumentId = source, ToDocumentId = document.Id, Kind = kind });
@@ -384,7 +609,8 @@ internal sealed partial class DocumentService
         to.Fields = from.Fields;
     }
 
-    private static DocumentLine CopyLine(DocumentLine from, Document document, int position, decimal quantity, string? fields = null) => new()
+    /// <summary>A line of <paramref name="document"/> made from <paramref name="from"/>, with the fields its type <paramref name="type"/> knows.</summary>
+    private static DocumentLine CopyLine(DocumentLine from, Document document, int position, decimal quantity, DocumentTypeDefinition type) => new()
     {
         AppId = Guid.CreateVersion7(),
         Document = document,
@@ -407,7 +633,7 @@ internal sealed partial class DocumentService
         TaxNoteKey = from.TaxNoteKey,
         TaxSelfAssessed = from.TaxSelfAssessed,
         SourceLineAppId = from.Kind == DocumentLineKind.Item ? from.AppId : null,
-        Fields = fields ?? from.Fields,
+        Fields = KeepFields(from.Fields, type.LineFields),
         Extensions = from.Extensions,
     };
 

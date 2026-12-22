@@ -45,8 +45,17 @@ public interface IDocuments
     /// <summary>Makes a draft of a successor from issued sources with their open quantities (<c>sources_differ</c>, <c>quantity_exceeds_open</c>).</summary>
     Task<DocumentDto> CreateSuccessorAsync(SuccessorInput input, CancellationToken ct = default);
 
-    /// <summary>The predecessors, successors and counter documents of a document.</summary>
+    /// <summary>
+    /// The predecessors, successors and counter documents of a document, as far as the one who acts may read their types and their modules are
+    /// on. A rule that needs to know whether anything was made from the document asks <see cref="HasSuccessorsAsync"/>.
+    /// </summary>
     Task<DocumentChainDto> ChainAsync(Guid appId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether a document made from this one, directly or through others, is issued and not cancelled: of any type, also one the one who acts
+    /// may not read (a handler refuses to cancel an order that is already invoiced). It tells nothing about that document.
+    /// </summary>
+    Task<bool> HasSuccessorsAsync(Guid appId, CancellationToken ct = default);
 
     /// <summary>How much of each item line of a document is taken, drafted and still open for documents of <paramref name="targetTypeId"/>.</summary>
     Task<IReadOnlyList<DocumentOpenQuantity>> OpenQuantitiesAsync(Guid appId, string targetTypeId, CancellationToken ct = default);

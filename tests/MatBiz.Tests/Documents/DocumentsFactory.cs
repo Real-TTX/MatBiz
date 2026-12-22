@@ -127,6 +127,9 @@ public sealed class TestDocumentsModule : BizModule
 
     public const string Delete = "test.notes.delete";
 
+    /// <summary>Bills are read with a right of their own: who reads notes and orders does not read them.</summary>
+    public const string ReadBills = "test.bills.read";
+
     public const string IssuedEvent = "test.note.issued";
 
     public override string Id => ModuleKey;
@@ -198,7 +201,7 @@ public sealed class TestDocumentsModule : BizModule
         States = [new("draft", DocumentPhase.Draft, "test.State.Draft"), new("open", DocumentPhase.Issued, "test.State.Open")],
         Transitions = [new("issue", "draft", "open", DocumentEffect.Issue)],
         Predecessors = [Note, OrderId],
-        ReadPermission = Read,
+        ReadPermission = ReadBills,
         WritePermission = Write,
         IssuePermission = Issue,
         DeletePermission = Delete,
@@ -206,6 +209,7 @@ public sealed class TestDocumentsModule : BizModule
 
     public override void Describe(ModuleBuilder module) => module
         .Right(Read, "test.Right.Read", RightLevel.Viewer)
+        .Right(ReadBills, "test.Right.ReadBills", RightLevel.Manager)
         .Right(Write, "test.Right.Write", RightLevel.Staff)
         .Right(Issue, "test.Right.Issue", RightLevel.Manager)
         .Right(Delete, "test.Right.Delete", RightLevel.Staff)

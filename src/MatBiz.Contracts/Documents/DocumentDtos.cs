@@ -616,7 +616,8 @@ public sealed record DocumentChainDto(IReadOnlyList<DocumentChainItem> Predecess
 
 /// <summary>
 /// How much of a line is still open for a document type: <see cref="Taken"/> on issued documents of the type (less counter documents),
-/// <see cref="Drafted"/> on drafts, and <see cref="Open"/>: the smallest rest along the line and its predecessors.
+/// <see cref="Drafted"/> on drafts, and <see cref="Open"/>: the smallest rest along the line and its predecessors, less what counter documents
+/// of its own document took back; nothing when that is cancelled. The quantities of a deduction (a line of -1) are negative, all four of them.
 /// </summary>
 /// <param name="LineId">The line.</param>
 /// <param name="Name">Its text.</param>
@@ -628,7 +629,7 @@ public sealed record DocumentOpenQuantity(Guid LineId, string Name, decimal Quan
 
 /// <summary>A line of a partial counter document: which line of the original and how much of it.</summary>
 /// <param name="LineId">The line of the original.</param>
-/// <param name="Quantity">The quantity to take back (positive; the core negates it).</param>
+/// <param name="Quantity">The quantity to take back (positive; the core negates it). For a deduction 1 and -1 both mean one piece of it.</param>
 public sealed record CounterLineInput(Guid LineId, decimal Quantity);
 
 /// <summary>What makes a counter document: without lines all of the original (cancellation), with lines those quantities (correction).</summary>
@@ -638,12 +639,12 @@ public sealed record CounterInput(IReadOnlyList<CounterLineInput>? Lines = null,
 
 /// <summary>A line of a successor: which line of a source and how much of it.</summary>
 /// <param name="LineId">The line of a source.</param>
-/// <param name="Quantity">The quantity; at most what is open.</param>
+/// <param name="Quantity">The quantity; at most what is open. For a deduction 1 and -1 both mean one piece of it.</param>
 public sealed record SuccessorLineInput(Guid LineId, decimal Quantity);
 
 /// <summary>What makes a successor (an order from a quote, an invoice from orders): the target type and its sources.</summary>
 /// <param name="TypeId">The document type to make.</param>
-/// <param name="Sources">The documents to take from (issued, not cancelled, same company, contact, price mode and tax case).</param>
+/// <param name="Sources">The documents to take from (issued, not cancelled, same buyer, currency, price mode, taxes and discount).</param>
 /// <param name="Lines">The lines and quantities to take; null or empty takes every open quantity.</param>
 /// <param name="Id">The id the client chose for the new document.</param>
 public sealed record SuccessorInput(string TypeId, IReadOnlyList<Guid> Sources, IReadOnlyList<SuccessorLineInput>? Lines = null, Guid? Id = null);

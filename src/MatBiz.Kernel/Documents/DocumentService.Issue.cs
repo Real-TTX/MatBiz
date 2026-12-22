@@ -199,7 +199,7 @@ internal sealed partial class DocumentService
             .Concat(counter.Lines.Where(l => l.SourceLineAppId is not null).Select(l => new { l.SourceLineAppId, l.Quantity }))
             .GroupBy(x => x.SourceLineAppId!.Value)
             .ToDictionary(g => g.Key, g => -g.Sum(x => x.Quantity));
-        if (!items.All(l => takenBack.GetValueOrDefault(l.AppId) >= l.Quantity))
+        if (!items.All(l => takenBack.GetValueOrDefault(l.AppId) == l.Quantity))
         {
             return;
         }

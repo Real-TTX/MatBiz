@@ -5,6 +5,7 @@ using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Lists;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Hosting;
@@ -12,6 +13,7 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -162,12 +164,9 @@ internal sealed partial class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = Write(typeId);
-        if (input.Id is { } wanted && wanted != Guid.Empty && await db.Set<Document>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(d => d.AppId == wanted, ct))
-        {
-            throw new BizException("invalid", "doc.Error.IdTaken") { Field = nameof(DocumentInput.Id) };
-        }
-
-        var document = New(type, input.Id);
+        await RequireFreeIdAsync(input.Id, ct);
+        var document = await NewAsync(type, input.Id, ct);
+        input = await WithOwnLineIdsAsync(document, input, ct);
         var inputProblems = await ApplyAsync(document, input, type, ct);
         return await SaveNewAsync(document, type, inputProblems, ct);
     }
@@ -179,6 +178,7 @@ internal sealed partial class DocumentService(
         var type = Write(document.TypeId);
         db.ExpectRevision(document, revision);
         RequireDraft(document);
+        input = await WithOwnLineIdsAsync(document, input, ct);
         var inputProblems = await ApplyAsync(document, input, type, ct);
         var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
 
@@ -189,7 +189,7 @@ internal sealed partial class DocumentService(
             db.Entry(document).Property(nameof(BizEntity.UpdateDate)).IsModified = true;
         }
 
-        await db.SaveChangesAsync(ct);
+        await SaveAsync(ct);
         return ToDto(document, type, problems);
     }
 
@@ -219,7 +219,7 @@ internal sealed partial class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = Write(typeId);
-        var document = New(type, input.Id);
+        var document = await NewAsync(type, input.Id, ct);
         var inputProblems = await ApplyAsync(document, input, type, ct);
         var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
         if (type.NumberAt == NumberAt.Created)
@@ -269,7 +269,7 @@ internal sealed partial class DocumentService(
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            await SaveAsync(ct);
             await transaction.CommitAsync(ct);
         }
         catch
@@ -284,7 +284,7 @@ internal sealed partial class DocumentService(
 
     // ------------------------------------------------------------------------------------------------------------- helpers
 
-    private Document New(DocumentTypeDefinition type, Guid? id) => new()
+    private async Task<Document> NewAsync(DocumentTypeDefinition type, Guid? id, CancellationToken ct) => new()
     {
         AppId = id is { } given && given != Guid.Empty ? given : Guid.CreateVersion7(),
         TypeId = type.Id,
@@ -292,8 +292,64 @@ internal sealed partial class DocumentService(
         Phase = DocumentPhase.Draft,
         State = type.Flow.Initial.Key,
         NumberRange = type.NumberRange,
-        DocumentDate = Today(),
+        DocumentDate = CompanyDay.Of(host.Clock.GetUtcNow(), (await CompanyAsync(ct)).TimeZone),
     };
+
+    /// <summary>Refuses an id the client chose for a new document when a document has it already, also a deleted one.</summary>
+    private async Task RequireFreeIdAsync(Guid? id, CancellationToken ct)
+    {
+        if (id is { } wanted && wanted != Guid.Empty && await db.Set<Document>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(d => d.AppId == wanted, ct))
+        {
+            throw IdTaken();
+        }
+    }
+
+    /// <summary>
+    /// The ids of the lines a client sends, before the input goes onto the document: a line that was removed from this document comes back as
+    /// the line it was (with the line it was made from), and an id another document's line has makes a new line with an id of its own.
+    /// </summary>
+    private async Task<DocumentInput> WithOwnLineIdsAsync(Document document, DocumentInput input, CancellationToken ct)
+    {
+        var here = document.Lines.Select(l => l.AppId).ToHashSet();
+        var unknown = (input.Lines ?? []).Select(l => l.Id).OfType<Guid>().Where(id => id != Guid.Empty && !here.Contains(id)).Distinct().ToList();
+        if (unknown.Count == 0)
+        {
+            return input;
+        }
+
+        var taken = await db.Set<DocumentLine>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AsNoTracking()
+            .Where(l => unknown.Contains(l.AppId))
+            .Select(l => new { l.AppId, l.DocumentId })
+            .ToDictionaryAsync(l => l.AppId, l => l.DocumentId, ct);
+        var back = taken.Where(l => document.Id != 0 && l.Value == document.Id).Select(l => l.Key).ToList();
+        if (back.Count > 0)
+        {
+            foreach (var line in await db.Set<DocumentLine>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).Where(l => back.Contains(l.AppId)).ToListAsync(ct))
+            {
+                line.UpdateState = UpdateState.Updated;
+                line.Document = document;
+                if (!document.Lines.Contains(line))
+                {
+                    document.Lines.Add(line);
+                }
+            }
+        }
+
+        return input with { Lines = [.. input.Lines!.Select(l => l.Id is { } id && taken.ContainsKey(id) && !back.Contains(id) ? l with { Id = null } : l)] };
+    }
+
+    /// <summary>Saves; an id that is taken where this company cannot see it (by another one) is refused like one it can see.</summary>
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Document_AppId" or "IX_DocumentLine_AppId" })
+        {
+            throw IdTaken();
+        }
+    }
 
     /// <summary>A document of the company with its lines in their order.</summary>
     private async Task<Document?> LoadAsync(Guid appId, bool tracking, CancellationToken ct)
@@ -341,18 +397,11 @@ internal sealed partial class DocumentService(
 
     private async Task<CompanyDto> CompanyAsync(CancellationToken ct) => _company ??= await companies.CurrentAsync(ct);
 
-    /// <summary>Today in the time zone of the one who acts.</summary>
-    private DateOnly Today()
-    {
-        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var found)
-            ? found
-            : TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(host.Clock.GetUtcNow(), zone).DateTime);
-    }
-
     private string T(string key, params object[] args) => Text.In(Actor.Language, key, args);
 
     internal static BizException NotFound() => new("not_found", "doc.Error.NotFound");
+
+    private static BizException IdTaken() => new("invalid", "doc.Error.IdTaken") { Field = nameof(DocumentInput.Id) };
 
     internal static BizException Issued() => new(DocumentGuard.IssuedCode, "doc.Error.Issued");
 }

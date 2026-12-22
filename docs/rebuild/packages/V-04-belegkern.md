@@ -232,16 +232,40 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   kommen als Werte; die Art der Leistung (Ware/Dienstleistung) für `TaxEngine.Suggest` ist vorerst immer `Goods` (es gibt kein Feld dafür).
 - **Probleme:** `DocumentProblemDto` trägt zusätzlich `Text` (in der Sprache der Person). Codes des Kerns: `lines_missing`,
   `line_name_missing`, `contact_missing`, `address_missing` (Ort der Rechnungsanschrift), `field_required`, `field_invalid`,
-  `tax_line_only`, `quantity_exceeds_open`, `counter_line_unknown`, dazu alle `tax_*` der Engine und `ext.<Id>.<Key>` der Erweiterungen;
+  `tax_line_only`, `quantity_exceeds_open`, `counter_line_unknown`, `source_cancelled`, dazu alle `tax_*` der Engine und `ext.<Id>.<Key>` der Erweiterungen;
   Texte `doc.Problem.<code>` (Test `Every_problem_of_a_document_has_its_text`). Festschreiben mit blockierenden Problemen wirft
   `DocumentProblemsException` (`document_problems`, mit der Liste).
-- **Gegenbeleg:** ohne Positionen eine Stornierung der noch offenen Mengen (den Betragsrabatt negiert nur, wenn vorher nichts gegengebucht
-  war), mit Positionen eine Korrektur; offen = Menge − Gegenmengen aller Gegenbelege (auch Entwürfe). Die Positionen eines Gegenbelegs
-  behalten die Steuerentscheidung des Originals; Leistungsdatum wie das Original. Ist alles zurückgenommen, wird das Original
-  `Cancelled` und sein Handler hört die Aktion `counter`.
+- **Gegenbeleg:** ohne Positionen eine Stornierung der noch offenen Mengen, mit Positionen eine Korrektur; offen = Menge − Gegenmengen
+  aller nicht stornierten Gegenbelege (auch Entwürfe). Leistungsdatum wie das Original. Ist jede Menge genau zurückgenommen, wird das
+  Original `Cancelled` und sein Handler hört die Aktion `counter`.
 - **Nachfolger/offene Mengen:** Wie im Paket; Entwürfe anderer Nachfolger zählen mit (`Drafted`), damit nichts doppelt übernommen wird.
-  Kopiert werden Kopf (Kontakt, Anschriften, Währung, Preismodus, Steuerfall, Bedingungen, Texte), Rabatt in Prozent und die Felder, die
-  die Zielart kennt.
+  Kopiert werden Kopf (Kontakt, Anschriften, Währung, Preismodus, Steuerfall, Bedingungen, Texte), Rabatt, Leistungsdatum und die Felder,
+  die die Zielart kennt.
+- **Entscheidungen aus der Prüfung (R-01, 22.12.2026):**
+  - Negative Mengen (Abzug, Rückware) bleiben erlaubt; Gegenbeleg, Nachfolger und `open` rechnen mit dem Vorzeichen der Position. In
+    `CounterLineInput` und `SuccessorLineInput` meinen 1 und −1 bei einem Abzug dasselbe Stück.
+  - Der ganze Beleg zählt: was eine Position nimmt, fehlt der nächsten an derselben Position und an allen davor in der Kette.
+  - Ist der Ursprungsbeleg inzwischen storniert, blockiert `source_cancelled` Entwurf und Festschreiben. Ein Gegenbeleg senkt die offene
+    Menge nur an dem Beleg, zu dem er gehört, nicht weiter hinten in der Kette: Was geliefert ist, wird berechnet, auch wenn der Rest des
+    Auftrags danach storniert wird.
+  - Ein Gegenbeleg behält Käufer, Währung, Preismodus, Steuerfall, Rabatt und Preise des Originals, gleich was der Client schickt, und
+    wird nicht gegen den heutigen Steuerstatus der Firma geprüft. Er nimmt Mengen zurück und ändert nie einen Preis; für einen anderen
+    Preis storniert man und schreibt neu.
+  - Den Betragsrabatt nimmt der Gegenbeleg zurück, der die letzte offene Menge zurücknimmt (abzüglich dessen, was andere Gegenbelege
+    davon tragen); ein Teil davor trägt keinen. So ist er am Ende genau einmal zurückgenommen. Ein Cent Rundung der Steuer zwischen
+    mehreren Belegen bleibt.
+  - Den Betragsrabatt nimmt ein Nachfolger mit: nach dem Wert der genommenen Positionen am Wert aller; der letzte Teil bekommt den Rest,
+    ein vollständiger Nachfolger also alles.
+  - Mehrere Quellen: verschiedene Prozentrabatte und Betragsrabatte, die zusammen eine andere Steuer ergäben, lehnt der Kern ab
+    (`sources_differ`, Text nennt den Rabatt); ohne Kontakt-Id entscheiden Name und Rechnungsanschrift; Leistungszeit vom frühesten bis
+    zum spätesten Tag; liegt ein Wechsel des Steuersatzes dazwischen, ebenfalls `sources_differ`. Ein Beleg ohne Leistungsdatum gibt
+    keines weiter.
+  - Die Kette zeigt nur Belege, deren Art die Person lesen darf und deren Modul an ist; offene Mengen einer Zielart brauchen deren
+    Leserecht. Für Regeln der Module (V-06 `has_successors`) gibt es `IDocuments.HasSuccessorsAsync`: ja oder nein, ohne Rechtefilter.
+  - Eine entfernte Position, die der Client mit ihrer Kennung wieder schickt, kommt mit ihrer Herkunft zurück; die Kennung einer Position
+    eines anderen Belegs ergibt eine neue Kennung. Eine gelöschte Zahlungsbedingung kommt mit ihrer Kennung ebenso zurück.
+  - Texte (Einleitung, Schluss, Beschreibung) haben höchstens 10.000 Zeichen; ein Betrag über den Stellen der Spalte ist `invalid`
+    (`doc.Error.AmountTooLarge`) statt eines Datenbankfehlers.
 - **API:** `DocumentApi.MapDocumentType(group, typeId)` (alle Wege mit `Produces`), `GET/PUT/DELETE payment-terms`; Vertrag der Wege und
   Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
   `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.bill` liegen in
