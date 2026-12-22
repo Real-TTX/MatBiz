@@ -45,10 +45,4 @@
         <partial name="_BizTable" model="table" />
     }
     <partial name="_MatPager" model="list.Pager" />
-    @if (Model.Type.CanWrite)
-    {
-        <div class="mat-actions">
-            <a class="mat-btn mat-btn--primary" href="@(href)/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", Model.Type.Name]</span></a>
-        </div>
-    }
 </div>

@@ -57,7 +57,7 @@
                         var focus = Model.FocusLine == line.Id;
                         <tr id="line-@line.Id" data-doc-line-id="@line.Id">
                             <td class="mat-num" data-label="@L["doc.Line.Position"]">@(isText ? string.Empty : Model.Number(position))</td>
-                            <td data-label="@(isText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Name"].Value)" colspan="@(isText ? 7 : 1)">
+                            <td class="mat-table__primary" data-label="@(isText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Name"].Value)" colspan="@(isText ? 7 : 1)">
                                 @* one block, so that the card of the phone keeps text, number and problems together *@
                                 <div class="mat-text-start">
                                     @if (stored)
@@ -87,15 +87,20 @@
                                 <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
                                 <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]" data-doc-amount>@Model.AmountOf(i)</td>
                             }
-                            <td class="mat-table__cell-actions" data-label="">
-                                @if (stored && lines.Count > 1)
-                                {
+                            @* an empty cell is left out of the card on the phone (MatUi: td:empty in a row with a primary cell) *@
+                            @if (!stored || lines.Count < 2)
+                            {
+                                <td class="mat-table__cell-actions" data-label=""></td>
+                            }
+                            else
+                            {
+                                <td class="mat-table__cell-actions" data-label="">
                                     <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" formaction="@(href)?handler=MoveLine&amp;line=@line.Id&amp;to=@(i - 1)"
                                             disabled="@(i == 0)" aria-label="@L["doc.Line.Up"]" data-doc-move="up">@UiHtml.Icon("arrow-up")</button>
                                     <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" formaction="@(href)?handler=MoveLine&amp;line=@line.Id&amp;to=@(i + 1)"
                                             disabled="@(i == lines.Count - 1)" aria-label="@L["doc.Line.Down"]" data-doc-move="down">@UiHtml.Icon("arrow-down")</button>
-                                }
-                            </td>
+                                </td>
+                            }
                         </tr>
                     }
                 </tbody>

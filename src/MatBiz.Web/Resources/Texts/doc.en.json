@@ -288,5 +288,8 @@
   "doc.Editor.PricesFollowed.One": "1 price follows the contact and the date.",
   "doc.Error.LineNotFound": "The line no longer exists.",
   "doc.Error.LineMissing": "Give the line.",
-  "doc.Head.InvoiceEmail": "E-mail for invoices"
+  "doc.Head.InvoiceEmail": "E-mail for invoices",
+  "doc.Head.EInvoice": "E-invoice",
+  "doc.Head.EInvoice.None": "none",
+  "doc.Head.BuyerReference": "Leitweg-ID"
 }

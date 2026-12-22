@@ -110,6 +110,16 @@ public static class DocumentFormBinder
             Lines = basis.Lines ?? [],
         };
 
+        // the e-invoice of a type that supports it; the Leitweg-ID counts only for an XRechnung (hidden, its field posts nothing and it stays)
+        if (type.SupportsEInvoice && Enum.TryParse<EInvoiceFormat>(form.EInvoiceFormat, true, out var format) && Enum.IsDefined(format))
+        {
+            input = input with
+            {
+                EInvoiceFormat = format,
+                BuyerReference = format == EInvoiceFormat.XRechnung ? Clean(form.BuyerReference) : basis.BuyerReference,
+            };
+        }
+
         // free fields (without the module contacts): the name is also the name of the address, the country of the address the partner's
         if (input.BillingAddress is { Name: null } billing && input.Contact?.Name is { } partnerName)
         {
@@ -249,6 +259,8 @@ public static class DocumentFormBinder
             ClosingText = input.ClosingText,
             Language = input.Language,
             Fields = Texts(input.Fields, language),
+            EInvoiceFormat = (input.EInvoiceFormat ?? EInvoiceFormat.None).ToString(),
+            BuyerReference = input.BuyerReference,
         };
     }
 

@@ -30,6 +30,8 @@ public static class DocumentInputs
             PriceMode = document.PriceMode,
             TaxCase = document.TaxCase,
             ExemptionReason = document.ExemptionReason,
+            EInvoiceFormat = document.EInvoiceFormat,
+            BuyerReference = document.BuyerReference,
             DiscountPercent = document.DiscountPercent,
             DiscountAmount = document.DiscountAmount,
             DiscountLabel = document.DiscountLabel,

@@ -86,6 +86,12 @@ public sealed class DocumentForm
     /// <summary>The fields of the document type, by key.</summary>
     public Dictionary<string, string?> Fields { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>The e-invoice (V-08): <c>None</c>, <c>Zugferd</c> or <c>XRechnung</c>; only for types that support it.</summary>
+    public string? EInvoiceFormat { get; set; }
+
+    /// <summary>The Leitweg-ID (BT-10): only read for an XRechnung (the field is hidden otherwise and posts nothing).</summary>
+    public string? BuyerReference { get; set; }
+
     /// <summary>A new document as a copy of this one: its lines come with it when it is saved first.</summary>
     public string? CopyOf { get; set; }
 }

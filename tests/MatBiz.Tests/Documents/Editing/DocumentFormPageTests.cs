@@ -211,6 +211,8 @@ public sealed class DocumentFormPageTests(EditorFactory app)
             Language = "en",
             Reference = "PO-7",
             IntroText = "Hallo,\nwie besprochen.",
+            EInvoiceFormat = EInvoiceFormat.XRechnung,
+            BuyerReference = "04011000-12345-67",
         };
 
         foreach (var off in new[] { false, true })
@@ -229,6 +231,7 @@ public sealed class DocumentFormPageTests(EditorFactory app)
                 Assert.Equal(System.Text.Json.JsonSerializer.Serialize(x.Fields), System.Text.Json.JsonSerializer.Serialize(y.Fields));
                 Assert.Equal(x.Lines.Select(l => l with { Fields = null, Extensions = null }), y.Lines.Select(l => l with { Fields = null, Extensions = null }));
                 Assert.Equal(new DateOnly(2027, 1, 31), after!.DueDate);
+                Assert.Equal((EInvoiceFormat.XRechnung, "04011000-12345-67"), (after.EInvoiceFormat, after.BuyerReference));
             }
             finally
             {
@@ -513,6 +516,41 @@ public sealed class DocumentFormPageTests(EditorFactory app)
         Assert.Equal(("buchhaltung@haendler.example", "Bleibt"), (drawn["Input.Contact.InvoiceEmail"], drawn["Input.Subject"]));
         using var saved = await client.PostFormAsync(Edit + "?id=" + id, drawn, Edit + "?handler=Save");
         Assert.Equal("buchhaltung@haendler.example", (await app.DocsAsync(admin, d => d.GetAsync(id)))!.Contact!.InvoiceEmail);
+    }
+
+    [DatabaseFact]
+    public async Task An_incomplete_xrechnung_stays_in_the_form_with_every_finding()
+    {
+        // V-08: issuing an XRechnung without Leitweg-ID is refused; the text stands at the field of the head, the rest in the list, nothing is issued
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var draft = await app.DocsAsync(admin, d => d.CreateAsync(SampleModule.DocumentNote, EditorFactory.Mockup() with { EInvoiceFormat = EInvoiceFormat.XRechnung }));
+        using var client = app.ClientAs(admin);
+        var page = await PageAsync(client, Edit + "?id=" + draft.Id);
+        Assert.Equal("XRechnung", EditorForms.FormOf(page)["Input.EInvoiceFormat"]);
+        using var response = await client.PostFormAsync(Edit + "?id=" + draft.Id, EditorForms.FormOf(page), EditorForms.ActionOf(page, "action=issue"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var raw = await response.Content.ReadAsStringAsync();
+        var html = WebUtility.HtmlDecode(raw);
+        Assert.Matches("id=\"Input_BuyerReference-error\"[^>]*>Trag im Beleg die Leitweg-ID des Kunden ein\\.", html);
+        Assert.Equal(DocumentPhase.Draft, (await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!.Phase);
+
+        // a format without Leitweg-ID hides its field; the stored one stays (the form drawn after the refusal has the saved revision)
+        var fields = EditorForms.FormOf(raw);
+        (fields["Input.BuyerReference"], fields["Input.EInvoiceFormat"]) = ("04011000-12345-67", "XRechnung");
+        using (await client.PostFormAsync(Edit + "?id=" + draft.Id, fields, Edit + "?handler=Save"))
+        {
+        }
+
+        fields = EditorForms.FormOf(await PageAsync(client, Edit + "?id=" + draft.Id));
+        fields["Input.EInvoiceFormat"] = "Zugferd";
+        fields.Remove("Input.BuyerReference"); // hidden by the script: it posts nothing
+        using (await client.PostFormAsync(Edit + "?id=" + draft.Id, fields, Edit + "?handler=Save"))
+        {
+        }
+
+        var stored = await app.DocsAsync(admin, d => d.GetAsync(draft.Id));
+        Assert.Equal((EInvoiceFormat.Zugferd, "04011000-12345-67"), (stored!.EInvoiceFormat, stored.BuyerReference));
     }
 
     /// <summary>A dealer with 30 days: main address, default billing "Kontorweg 1", default shipping in Bremen, Jana (main) and Tom.</summary>

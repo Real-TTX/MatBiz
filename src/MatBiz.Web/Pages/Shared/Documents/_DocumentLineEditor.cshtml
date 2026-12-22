@@ -68,7 +68,7 @@
                 <mat-field name="Line.Unit" label="@L["doc.Line.Unit"]" value="@form.Unit" maxlength="40" />
                 <div class="mat-field@(priceError is null ? string.Empty : " is-invalid")">
                     <label class="mat-label" for="Line_UnitPrice">@L["doc.Line.UnitPrice"]</label>
-                    <input class="mat-input mat-num" id="Line_UnitPrice" name="Line.UnitPrice" value="@form.UnitPrice" inputmode="decimal" maxlength="24"
+                    <input class="mat-input" id="Line_UnitPrice" name="Line.UnitPrice" value="@form.UnitPrice" inputmode="decimal" maxlength="24"
                            aria-invalid="@(priceError is null ? null : "true")" aria-describedby="Line_UnitPrice-hint Line_UnitPrice-error" />
                     <span class="mat-hint" id="Line_UnitPrice-hint" data-doc-price-hint hidden="@(Model.PriceHint is null)">@Model.PriceHint</span>
                     <span class="mat-error" id="Line_UnitPrice-error" aria-live="polite">@priceError</span>

@@ -5,4 +5,10 @@
     ViewData["Title"] = L["sample.Doc.List"].Value;
     ViewData["PageSub"] = L["sample.Doc.List.Sub"].Value;
 }
+@section TopActions {
+    @if (Model.Type.CanWrite)
+    {
+        <a class="mat-btn mat-btn--primary" href="@(Model.Href)/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", Model.Type.Name]</span></a>
+    }
+}
 <partial name="/Pages/Shared/Documents/_DocumentList.cshtml" model="Model" />

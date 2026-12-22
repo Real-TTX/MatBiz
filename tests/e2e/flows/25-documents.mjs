@@ -52,7 +52,17 @@ export default async function documents({ page, base, view, check, shot, noOverf
     const found = await (await page.request.get(`${lineUrl}?handler=Items&q=${items[i]}`)).json();
     check(found.items?.length > 0, `the picker finds ${items[i]}`);
     check(await page.evaluate(() => !!document.activeElement?.closest('.mat-field')?.querySelector('[name="Line.ItemId"]')), `line ${i + 1}: the focus is in the item`);
-    await choose(page, found.items[0].value);
+    if (i === 0) {
+      // the first through the picker itself (the picture shows the chosen item), the others as the picker sets them
+      const field = page.locator('#line-form .mat-field', { has: page.locator('input[name="Line.ItemId"]') });
+      await field.locator('.mat-picker__trigger').click();
+      const panel = page.locator('.mat-picker__panel:not([hidden])');
+      await panel.locator('input').first().fill(items[i]);
+      await panel.locator('.mat-picker__option:not([hidden])', { hasText: items[i] }).first().click();
+    } else {
+      await choose(page, found.items[0].value);
+    }
+
     await page.waitForFunction(() => document.querySelector('#line-form [name="Line.Name"]')?.value);
     if (i === 0) {
       await page.fill('#line-form [name="Line.Quantity"]', '12');

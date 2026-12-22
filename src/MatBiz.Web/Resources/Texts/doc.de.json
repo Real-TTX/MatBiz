@@ -288,5 +288,8 @@
   "doc.Editor.PricesFollowed.One": "1 Preis folgt Kontakt und Datum.",
   "doc.Error.LineNotFound": "Die Position gibt es nicht mehr.",
   "doc.Error.LineMissing": "Gib die Position an.",
-  "doc.Head.InvoiceEmail": "E-Mail für Rechnungen"
+  "doc.Head.InvoiceEmail": "E-Mail für Rechnungen",
+  "doc.Head.EInvoice": "E-Rechnung",
+  "doc.Head.EInvoice.None": "keine",
+  "doc.Head.BuyerReference": "Leitweg-ID"
 }

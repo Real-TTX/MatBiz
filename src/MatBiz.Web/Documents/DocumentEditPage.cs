@@ -183,6 +183,10 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             // saved, but not issued: the form shows the saved state and the problems at their fields
             return await RedrawSavedAsync(type, saved, ex.Problems, ct);
         }
+        catch (Kernel.Documents.Output.EInvoiceIncompleteException ex)
+        {
+            return await RedrawFindingsAsync(type, saved, ex.Findings, ct);
+        }
         catch (BizException ex) when (Refusal(ex) is null)
         {
             ModelState.Clear();
@@ -554,6 +558,49 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         DocumentFormBinder.AddProblems(ModelState, problems);
         await ShowAsync(type, input, saved, showProblems: false, ct, problems);
         return Page();
+    }
+
+    /// <summary>
+    /// Saved, but the e-invoice is not complete (V-08): every finding stands at its field when the head has one, else in the list of problems above
+    /// the form; a finding that names a position (its number as on the paper) also stands at that line of the table.
+    /// </summary>
+    private async Task<IActionResult> RedrawFindingsAsync(DocumentTypeDto type, DocumentDto saved, IReadOnlyList<DocumentProblemDto> findings, CancellationToken ct)
+    {
+        var items = saved.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
+        var atLines = new List<DocumentProblemDto>();
+        foreach (var finding in findings.Where(f => f.Field?.StartsWith("Lines", StringComparison.Ordinal) == true))
+        {
+            if (System.Text.RegularExpressions.Regex.Match(finding.Text, "\\d+") is { Success: true } match && int.TryParse(match.Value, out var number) && number >= 1 && number <= items.Count)
+            {
+                atLines.Add(finding with { LineId = items[number - 1].Id });
+            }
+        }
+
+        ModelState.Clear();
+        await RedrawSavedAsync(type, saved, atLines, ct);
+        foreach (var finding in findings)
+        {
+            ModelState.AddModelError(EInvoiceField(finding.Field) ?? string.Empty, finding.Text);
+        }
+
+        return Page();
+    }
+
+    /// <summary>The field of the head an e-invoice finding is about, when the page shows it; null for the list.</summary>
+    private string? EInvoiceField(string? field)
+    {
+        var contacts = View.ContactsAvailable;
+        return field switch
+        {
+            "BuyerReference" => "Input.BuyerReference",
+            "Buyer.ElectronicAddress" when View.Type.ShowPrices => "Input.Contact.InvoiceEmail",
+            "Buyer.Name" => contacts ? "Input.ContactId" : "Input.Contact.Name",
+            "Buyer.Address" => contacts ? "Input.ContactId" : "Input.Billing.City",
+            "Buyer.VatId" => contacts ? "Input.TaxCase" : "Input.Contact.VatId",
+            "Taxes.ExemptionReason" => "Input.ExemptionReason",
+            _ when field?.StartsWith("DeliverTo", StringComparison.Ordinal) == true && contacts && View.Addresses.Count > 1 => "Input.ShippingChoice",
+            _ => null,
+        };
     }
 
     /// <summary>The stored draft as an input (what the form does not carry stays as it is there); null for a new document.</summary>

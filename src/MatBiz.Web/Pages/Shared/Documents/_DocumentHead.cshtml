@@ -1,4 +1,5 @@
 @model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Web.Texts
 @using MatBiz.Contracts.Documents
 @using MatBiz.Web.Documents
 @*
@@ -93,7 +94,7 @@
             <mat-field name="Input.Billing.Street" label="@L["doc.Head.Street"]" value="@form.Billing.Street" maxlength="200" full />
             <mat-field name="Input.Billing.PostalCode" label="@L["doc.Head.PostalCode"]" value="@form.Billing.PostalCode" maxlength="20" />
             <mat-field name="Input.Billing.City" label="@L["doc.Head.City"]" value="@form.Billing.City" maxlength="100" />
-            <mat-field name="Input.Billing.Country" label="@L["doc.Head.Country"]" value="@form.Billing.Country" maxlength="2" mono />
+            <mat-field name="Input.Billing.Country" kind="picker" label="@L["doc.Head.Country"]" value="@form.Billing.Country" options="PlaceChoices.Countries(form.Billing.Country)" />
             <mat-field name="Input.Contact.IsBusiness" kind="switch" label="@L["doc.Head.IsBusiness"]" value="@form.Contact.IsBusiness" full />
             @* what the free fields do not show still travels, so saving erases nothing *@
             <input type="hidden" name="Input.ContactId" value="@form.ContactId" />
@@ -112,6 +113,14 @@
         <mat-field name="Input.TaxCase" kind="select" label="@L["doc.Head.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" />
         <mat-field name="Input.PaymentTerm" kind="select" label="@L["doc.Head.PaymentTerm"]" value="@form.PaymentTerm" options="Model.Terms" />
         <mat-field name="Input.Reference" label="@L["doc.Head.Reference"]" value="@form.Reference" maxlength="200" />
+        @if (Model.Type.SupportsEInvoice)
+        {
+            @* the e-invoice (V-08); the Leitweg-ID only for an XRechnung: hidden, it posts nothing and the stored one stays *@
+            <mat-field name="Input.EInvoiceFormat" kind="select" label="@L["doc.Head.EInvoice"]" value="@form.EInvoiceFormat"
+                       options="@(new List<Choice> { new(nameof(EInvoiceFormat.None), L["doc.Head.EInvoice.None"].Value), new(nameof(EInvoiceFormat.Zugferd), "ZUGFeRD"), new(nameof(EInvoiceFormat.XRechnung), "XRechnung") })" />
+            <mat-field name="Input.BuyerReference" label="@L["doc.Head.BuyerReference"]" value="@form.BuyerReference" maxlength="@EInvoiceFormats.BuyerReferenceLength" mono
+                       show-if="#Input_EInvoiceFormat" show-value="@nameof(EInvoiceFormat.XRechnung)" />
+        }
         <div class="mat-field--full" data-doc-exemption hidden="@(!Model.NeedsExemptionReason && string.IsNullOrEmpty(form.ExemptionReason))">
             <mat-field name="Input.ExemptionReason" label="@L["doc.Head.ExemptionReason"]" value="@form.ExemptionReason" maxlength="1000" />
         </div>

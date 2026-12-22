@@ -237,7 +237,12 @@ das Zeilen hinzufügt.
   auch mit dem Modul Kontakte. Den Kontakt noch einmal wählen (mit Skript die Auswahl, ohne Skript „Kontakt übernehmen", `?handler=Contact&again=true`)
   holt Ansprechpartner, E-Mail und E-Mail für Rechnungen neu; eine Person „wie im Beleg" bleibt. Neue Felder von V-08 (`EInvoiceFormat`,
   `BuyerReference`) gehen beim Speichern nicht verloren, weil der Kopf vom gespeicherten Beleg ausgeht.
-- **Offen nach dem Rebase auf R-04:** die Knöpfe der Seite in den Abschnitt `TopActions` neben dem Titel.
+- **Auf V-08 und R-04 (22.12.):** Belegarten mit `SupportsEInvoice` zeigen im Kopf „E-Rechnung" (`EInvoiceFormat`: keine, ZUGFeRD, XRechnung) und
+  „Leitweg-ID" (`BuyerReference`, nur bei XRechnung sichtbar; versteckt postet das Feld nichts, der gespeicherte Wert bleibt). Die Beispielbelegart
+  kann E-Rechnung. Scheitert das Festschreiben an `EInvoiceIncompleteException`, steht jeder Befund am Feld des Kopfs, sonst in der Liste über dem
+  Formular; nennt er eine Position (ihre Nummer wie auf dem Papier), auch an ihrer Zeile. „Neu" der Liste und der Zahlungsbedingungen steht in
+  `TopActions`; das Land des freien Kontakts ist eine Auswahl (`PlaceChoices`). Am Telefon lässt die Karte einer Position leere Zellen weg
+  (`mat-table__primary`); Menge, Einzelpreis und Rabatt stehen auf der Positionsseite gleich ausgerichtet.
 - **Ohne Skript:** Kontakt und Artikel sind Auswahlfelder mit Quelle; ohne Skript nehmen „Kontakt übernehmen"/„Artikel übernehmen" auch eine Nummer
   oder einen Namen. Die Momentaufnahme des Kontakts reist in versteckten Feldern; ohne `IContactReader.Available` sind Name, Anschrift, USt-IdNr.
   freie Felder, alles andere reist versteckt mit.

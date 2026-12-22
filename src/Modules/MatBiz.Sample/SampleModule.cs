@@ -106,6 +106,7 @@ public sealed class SampleModule : BizModule
     {
         Id = DocumentNote,
         ApiSegment = "doc-notes",
+        SupportsEInvoice = true,
         NameKey = "sample.Doc.Note",
         TitleKey = "sample.Doc.NoteTitle",
         ContactRole = "customer",
