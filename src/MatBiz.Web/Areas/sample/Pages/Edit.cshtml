@@ -23,3 +23,12 @@
     <mat-buttons save="@(isNew ? L["sample.Create"].Value : L["sample.Save"].Value)" back="/sample" delete-handler="@(isNew ? null : "Delete")"
                  delete-confirm="@L["sample.DeleteConfirm"]" />
 </form>
+@if (Model.History is { } history)
+{
+    <div class="mat-card" id="history">
+        <div class="mat-card__body">
+            <h2 class="mat-card__title">@L["audit.History.Title"]</h2>
+            <partial name="_History" model="history" />
+        </div>
+    </div>
+}

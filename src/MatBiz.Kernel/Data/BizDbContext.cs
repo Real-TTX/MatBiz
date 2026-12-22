@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -136,6 +137,9 @@ public abstract class BizDbContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.HasDefaultSchema(DatabaseSchema);
+
+        // IAuditChild.AuditRoot is no column and RecordRef no table
+        modelBuilder.Ignore<RecordRef>();
         modelBuilder.Entity<OutboxMessage>(e =>
         {
             e.HasIndex(x => x.EventId).IsUnique();
@@ -312,6 +316,7 @@ public abstract class BizDbContext : DbContext
             return 0;
         }
 
+        GuardAppendOnly();
         var actor = Host.Actor;
         var now = Host.Clock.GetUtcNow().UtcDateTime;
         var pending = Stamp(actor, now);
@@ -387,7 +392,7 @@ public abstract class BizDbContext : DbContext
     /// </summary>
     private List<Pending> Stamp(BizActor actor, DateTime now)
     {
-        var pending = new List<Pending>();
+        var stamped = new List<(EntityEntry<BizEntity> Entry, ChangeKind Kind)>();
         foreach (var entry in ChangeTracker.Entries<BizEntity>().ToList())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
@@ -456,12 +461,38 @@ public abstract class BizDbContext : DbContext
                 }
             }
 
+            stamped.Add((entry, kind));
+        }
+
+        // the audit after every entry is stamped: a child added with its main record names the main record's new app id
+        var pending = new List<Pending>(stamped.Count);
+        foreach (var (entry, kind) in stamped)
+        {
+            var entity = entry.Entity;
             var recordType = RecordType(entry.Metadata.ClrType);
-            var audit = entity is INotAudited ? null : new AuditRecord(Action(kind), recordType, entity.AppId, Changes(entry, kind));
+            AuditRecord? audit = null;
+            if (entity is not INotAudited)
+            {
+                var root = entity is IAuditChild child ? child.AuditRoot : new RecordRef(recordType, entity.AppId);
+                audit = new AuditRecord(Action(kind), recordType, entity.AppId, root, Changes(entry, kind)) { CompanyId = entity.ChangeLogCompanyId };
+            }
+
             pending.Add(new Pending(entity, kind, recordType, entity is not INotInChangeLog, audit));
         }
 
         return pending;
+    }
+
+    /// <summary>A record of a log (<c>kernel.AuditLog</c>) is only ever added: changing or deleting it through a context is refused.</summary>
+    private void GuardAppendOnly()
+    {
+        foreach (var entry in ChangeTracker.Entries<IAppendOnly>())
+        {
+            if (entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new InvalidOperationException($"{entry.Metadata.ClrType.Name} is a log: its rows are never changed or deleted.");
+            }
+        }
     }
 
     private static void Keep(EntityEntry entry, string property)
@@ -509,9 +540,13 @@ public abstract class BizDbContext : DbContext
         _ => "deleted",
     };
 
-    private static Dictionary<string, string?> Changes(EntityEntry entry, ChangeKind kind)
+    /// <summary>
+    /// The changed fields with their old and new values: every set field when created, the changed ones when updated (the original value as
+    /// loaded is the old one), none when deleted; never the columns every table has nor a property with <see cref="NoAuditAttribute"/>.
+    /// </summary>
+    private static List<AuditChange> Changes(EntityEntry entry, ChangeKind kind)
     {
-        var changes = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var changes = new List<AuditChange>();
         if (kind == ChangeKind.Deleted)
         {
             return changes;
@@ -520,27 +555,52 @@ public abstract class BizDbContext : DbContext
         foreach (var property in entry.Properties)
         {
             var name = property.Metadata.Name;
-            if (CommonColumns.Contains(name) || property.Metadata.PropertyInfo?.IsDefined(typeof(NoAuditAttribute), inherit: true) == true)
+            // a foreign key is an inner id (it never leaves the server; IAuditChild names the main record instead)
+            if (CommonColumns.Contains(name)
+                || property.Metadata.IsForeignKey()
+                || property.Metadata.PropertyInfo?.IsDefined(typeof(NoAuditAttribute), inherit: true) == true)
             {
                 continue;
             }
 
-            if (kind == ChangeKind.Updated ? !property.IsModified : property.CurrentValue is null)
+            var current = AuditValue(property.CurrentValue);
+            if (kind == ChangeKind.Created)
+            {
+                if (current is not null)
+                {
+                    changes.Add(new AuditChange(name, null, current));
+                }
+
+                continue;
+            }
+
+            if (!property.IsModified)
             {
                 continue;
             }
 
-            var value = property.CurrentValue switch
+            var original = AuditValue(property.OriginalValue);
+            if (!string.Equals(original, current, StringComparison.Ordinal))
             {
-                null => null,
-                DateTime d => d.ToString("O", CultureInfo.InvariantCulture),
-                IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
-                var v => v.ToString(),
-            };
-            changes[name] = value is { Length: > AuditLength } ? value[..AuditLength] : value;
+                changes.Add(new AuditChange(name, original, current));
+            }
         }
 
         return changes;
+    }
+
+    /// <summary>A value as the audit log keeps it: invariant (a date as ISO 8601), cut to 500 characters.</summary>
+    private static string? AuditValue(object? value)
+    {
+        var text = value switch
+        {
+            null => null,
+            DateTime d => d.ToString("O", CultureInfo.InvariantCulture),
+            DateTimeOffset d => d.ToString("O", CultureInfo.InvariantCulture),
+            IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+            var v => v.ToString(),
+        };
+        return text is { Length: > AuditLength } ? text[..AuditLength] : text;
     }
 
     /// <summary>Writes lines of the change log with raw SQL on the connection and in the transaction of the change: no module needs the kernel's context for it.</summary>

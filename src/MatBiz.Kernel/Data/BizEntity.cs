@@ -83,6 +83,9 @@ public interface INotAudited;
 /// <summary>A record whose changes go to no change log: clients never sync it (notifications, sessions, deliveries).</summary>
 public interface INotInChangeLog;
 
+/// <summary>A row of a log of the kernel (<c>kernel.AuditLog</c>): a context adds it, but refuses to change or delete it.</summary>
+internal interface IAppendOnly;
+
 /// <summary>A property whose value never reaches the audit log (a secret, a hash, a large text).</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class NoAuditAttribute : Attribute;

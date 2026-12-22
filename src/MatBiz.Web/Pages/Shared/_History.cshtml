@@ -1,0 +1,38 @@
+@model MatBiz.Contracts.Lists.PageResult<MatBiz.Contracts.Audit.AuditEntryDto>
+@using MatBiz.Web.Audit
+@*
+    The tab "Verlauf" of a record (K-14): a module's detail page asks AuditTrail.HistoryAsync(record) (with the right to read the record, which
+    the page has checked) and draws <partial name="_History" model="Model.History" />. Newest first: time, person, action and the fields
+    "alt → neu", children of the record included.
+*@
+<section class="audit-history" aria-label="@L["audit.History.Title"]">
+    @if (Model.Items.Count == 0)
+    {
+        <p class="mat-muted">@L["audit.History.Empty"]</p>
+    }
+    else
+    {
+        <ol class="mat-timeline">
+            @foreach (var entry in Model.Items)
+            {
+                var child = entry.Record is { } record && entry.Root is { } root && record != root;
+                <li class="@(entry.Action == "deleted" ? "mat-timeline__error" : entry.Action == "created" ? "mat-timeline__ok" : null)">
+                    <span class="mat-timeline__time">@UiDates.Stamp(entry.OccurredUtc.UtcDateTime)</span>
+                    <strong>@AuditView.Who(entry)</strong> @AuditView.ActionText(entry.Action)@if (child)
+                    {
+                        <small class="mat-muted mat-mono"> · @entry.Record!.Type</small>
+                    }
+                    @if (!string.IsNullOrEmpty(entry.Summary))
+                    {
+                        <div class="mat-muted">@entry.Summary</div>
+                    }
+                    <partial name="_AuditChanges" model="entry.Changes" />
+                </li>
+            }
+        </ol>
+        @if (Model.Matching > Model.Items.Count)
+        {
+            <p class="mat-muted">@L["audit.History.More", Model.Items.Count, Model.Matching]</p>
+        }
+    }
+</section>

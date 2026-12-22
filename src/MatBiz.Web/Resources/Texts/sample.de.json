@@ -19,5 +19,6 @@
   "sample.Error.TitleTooLong": "Der Titel hat höchstens {0} Zeichen.",
   "sample.Error.NotFound": "Diese Notiz gibt es nicht mehr.",
   "sample.Note.Demo.Title": "Beispielfirma Klangwerk",
-  "sample.Note.Demo.Text": "Die Demodaten der Klangwerk HiFi GmbH sind angelegt."
+  "sample.Note.Demo.Text": "Die Demodaten der Klangwerk HiFi GmbH sind angelegt.",
+  "sample.fields.note.Title": "Titel"
 }

@@ -19,6 +19,9 @@ public sealed class SampleService
     /// <summary>The type of the event of a deleted note.</summary>
     public const string DeletedEvent = "sample.note.deleted";
 
+    /// <summary>The kind of record of a note (change log, audit log, history).</summary>
+    public const string RecordType = "sample.note";
+
     private readonly IBizHost _host;
     private readonly SampleDbContext _db;
 

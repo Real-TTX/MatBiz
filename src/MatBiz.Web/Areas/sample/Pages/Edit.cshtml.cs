@@ -1,5 +1,9 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Audit;
+using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sample;
+using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Texts;
 using MatBiz.Sample.Business;
 using MatUi.Razor;
@@ -8,8 +12,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace MatBiz.Web.Areas.Sample.Pages;
 
 /// <summary>A note of the sample module: new (without id), change, delete. The page asks the service and shows what the rules say.</summary>
-public sealed class EditModel(SampleService notes) : UiPageModel
+public sealed class EditModel(SampleService notes, AuditTrail audit) : UiPageModel
 {
+    /// <summary>The history of the note (the tab "Verlauf" of K-14); null for a new one.</summary>
+    public PageResult<AuditEntryDto>? History { get; private set; }
+
     /// <summary>The note; null for a new one.</summary>
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -41,6 +48,7 @@ public sealed class EditModel(SampleService notes) : UiPageModel
         }
 
         (Title, Body, Revision, Shown) = (note.Title, note.Body, note.Revision, note.Title);
+        History = await audit.HistoryAsync(new RecordRef(SampleService.RecordType, id), ct: ct);
         return Page();
     }
 

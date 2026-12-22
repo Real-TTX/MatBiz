@@ -1,0 +1,21 @@
+@model IReadOnlyList<MatBiz.Contracts.Audit.AuditChangeDto>
+@using MatBiz.Web.Audit
+@*
+    The changed fields of an entry of the audit log, folded under it: "Titel: alt → neu" (the name of the field from the text catalogue).
+    Used by the page "Audit-Log" and by the partial _History.
+*@
+@if (Model.Count > 0)
+{
+    <details class="mat-collapse audit-changes">
+        <summary>@AuditView.ChangedFields(Model.Count)<span class="mat-accordion__chev">@UiHtml.Icon("chevron-down")</span></summary>
+        <div class="mat-accordion__body">
+            <dl class="mat-kv">
+                @foreach (var change in Model)
+                {
+                    <dt>@change.Label</dt>
+                    <dd><span class="mat-muted">@AuditView.Value(change.Old)</span> → <span>@AuditView.Value(change.New)</span></dd>
+                }
+            </dl>
+        </div>
+    </details>
+}

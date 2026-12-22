@@ -1,0 +1,59 @@
+@page
+@model MatBiz.Web.Pages.Settings.AuditModel
+@using MatBiz.Web.Audit
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["audit.Title"].Value;
+    ViewData["PageSub"] = L["audit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["audit.Settings"].Value, null), (L["audit.Title"].Value, null) };
+    ViewData["Width"] = "wide";
+    var empty = new EmptyStateModel("history", L["audit.Empty.Title"].Value, L["audit.Empty.Text"].Value, false, ResetUrl: Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
+}
+<div class="mat-list" id="audit">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (Model.Entries.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["audit.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["audit.Column.Time"]</th>
+                    <th scope="col">@L["audit.Column.Who"]</th>
+                    <th scope="col">@L["audit.Column.What"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in Model.Entries)
+                {
+                    <tr>
+                        <td data-label="@L["audit.Column.Time"]">
+                            <div class="mat-table__name"><span>@UiDates.Stamp(entry.OccurredUtc.UtcDateTime)<small class="mat-mono">@entry.CorrelationId</small></span></div>
+                        </td>
+                        <td data-label="@L["audit.Column.Who"]">@AuditView.Who(entry)</td>
+                        <td data-label="@L["audit.Column.What"]">
+                            <div class="mat-table__name">
+                                <span>
+                                    <span class="mat-pill mat-pill--plain">@entry.Source</span>
+                                    @AuditView.ActionText(entry.Action)
+                                    @if (entry.Record is { } record)
+                                    {
+                                        <small class="mat-mono">@record.Type · @record.Id</small>
+                                    }
+                                    @if (!string.IsNullOrEmpty(entry.Summary))
+                                    {
+                                        <small>@entry.Summary</small>
+                                    }
+                                </span>
+                            </div>
+                            <partial name="_AuditChanges" model="entry.Changes" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+</div>

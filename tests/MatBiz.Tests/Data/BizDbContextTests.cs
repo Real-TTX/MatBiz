@@ -101,7 +101,7 @@ public sealed class BizDbContextTests(DataFactory app) : IClassFixture<DataFacto
         var audit = app.Audit.Of(note.Id);
         Assert.Equal(["created", "deleted"], audit.Select(r => r.Action));
         Assert.All(audit, r => Assert.Equal("sample.note", r.EntityType));
-        Assert.Equal("Wird gelöscht", audit[0].Changes["Title"]);
+        Assert.Equal("Wird gelöscht", audit[0].NewValue("Title"));
         Assert.Empty(audit[1].Changes);
         Assert.Contains(app.Audit.Records, r => r.Source == "sample" && r.Record.RecordId == note.Id);
     }
@@ -219,11 +219,11 @@ public sealed class BizDbContextTests(DataFactory app) : IClassFixture<DataFacto
         var audit = app.Audit.Of(note.Id);
 
         Assert.Equal(["created", "updated", "updated"], audit.Select(r => r.Action));
-        Assert.Equal(["Title"], audit[0].Changes.Keys);
+        Assert.Equal(["Title"], audit[0].Changes.Select(c => c.Field));
         Assert.Empty(audit[1].Changes);
         var title = Assert.Single(audit[2].Changes);
-        Assert.Equal(("Title", "Neuer Titel"), (title.Key, title.Value));
-        Assert.DoesNotContain(audit.SelectMany(r => r.Changes.Values), v => v is not null && v.Contains("geheim", StringComparison.Ordinal));
+        Assert.Equal(("Title", "Mit Geheimnis", "Neuer Titel"), (title.Field, title.Old, title.New));
+        Assert.DoesNotContain(audit.SelectMany(r => r.Changes).SelectMany(c => new[] { c.Old, c.New }), v => v is not null && v.Contains("geheim", StringComparison.Ordinal));
     }
 
     [DatabaseFact]
