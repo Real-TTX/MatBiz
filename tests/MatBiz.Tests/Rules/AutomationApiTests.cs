@@ -137,7 +137,7 @@ public sealed class AutomationApiTests(AutomationFactory app)
         }
 
         var actions = await client.GetJsonAsync<JsonElement>(Api + "/actions");
-        Assert.Equal(["todo", "mail", "webhook", "todo.close"], actions.EnumerateArray().Select(a => a.GetProperty("id").GetString()));
+        Assert.Equal(["todo", "mail", "webhook", "todo.close"], actions.EnumerateArray().Select(a => a.GetProperty("id").GetString()!));
 
         await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Automation));
         using var gone = await client.GetAsync(new Uri(Api + "/rules", UriKind.Relative));

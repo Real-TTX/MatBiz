@@ -263,7 +263,7 @@ die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die 
 - `GET staff/calendar/{year}/{month}` (`staff.read`), `GET staff/holidays?year=`, `POST staff/holidays`, `DELETE staff/holidays/{id}`,
   `POST staff/holidays/copy` (`{ "from": 2026, "to": 2027 }`).
 
-## Automatisierung (E-14)
+### `automation` (Automatisierung, E-14)
 
 Unter `/api/apps/v1/automation` (Modul `automation`, eine Erweiterung; ist es aus, antwortet jeder Weg `404 module_off`). Lesen braucht
 `automation.read`, Ändern und „Erneut ausführen“ `automation.manage`.

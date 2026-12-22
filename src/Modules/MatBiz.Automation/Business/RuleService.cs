@@ -225,18 +225,17 @@ public sealed class RuleService
     {
         _host.Actor.Demand(AutomationModule.Read);
         var language = _host.Actor.Language;
-        var definitions = _catalog.Events.Where(e => e.ModuleId != ModuleIds.Automation).ToList();
         IReadOnlyList<TriggerDto> triggers =
         [
             .. _catalog.Describe()
-                .Where(c => c.Module != ModuleIds.Automation)
+                .Where(c => c.ModuleId != ModuleIds.Automation)
                 .GroupBy(c => c.Type, StringComparer.Ordinal)
                 .Select(g => g.MaxBy(c => c.Version)!)
                 .Select(c => new TriggerDto(
                     c.Type,
-                    c.Module,
-                    ModuleName(c.Module, language),
-                    definitions.FirstOrDefault(d => d.Type == c.Type) is { } d ? Text.In(language, d.DescriptionKey) : c.Type,
+                    c.ModuleId,
+                    ModuleName(c.ModuleId, language),
+                    Text.In(language, c.DescriptionKey),
                     [new EventFieldDto(RuleFields.TypeField, "string", false), .. c.Fields.Where(f => !string.Equals(f.Name, RuleFields.TypeField, StringComparison.OrdinalIgnoreCase))],
                     _catalog.Sample(c.Type)))
                 .OrderBy(t => t.ModuleName, StringComparer.CurrentCulture)

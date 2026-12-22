@@ -137,7 +137,7 @@
                                 switch (p.Kind)
                                 {
                                     case ActionParameterKind.LongTemplate:
-                                        <mat-field name="@name" kind="textarea" label="@p.Label" hint="@(p.Hint ?? L["automation.Param.Placeholders"].Value)" value="@value" maxlength="@max" required="@p.Required" full />
+                                        <mat-field name="@name" kind="textarea" label="@p.Label" hint="@(p.Hint ?? L["automation.Param.Placeholders"].Value)" value="@value" maxlength="@p.Max" required="@p.Required" full />
                                         break;
                                     case ActionParameterKind.Number:
                                         <mat-field name="@name" kind="number" label="@p.Label" hint="@p.Hint" value="@value" min="0" max="@max" required="@p.Required" />
@@ -146,10 +146,10 @@
                                         <mat-field name="@name" kind="select" label="@p.Label" hint="@p.Hint" value="@(value ?? string.Empty)" options="people" />
                                         break;
                                     case ActionParameterKind.Url:
-                                        <mat-field name="@name" kind="url" label="@p.Label" hint="@p.Hint" value="@value" maxlength="@max" placeholder="https://example.com/hook" required="@p.Required" mono full />
+                                        <mat-field name="@name" kind="url" label="@p.Label" hint="@p.Hint" value="@value" maxlength="@p.Max" placeholder="https://example.com/hook" required="@p.Required" mono full />
                                         break;
                                     default:
-                                        <mat-field name="@name" label="@p.Label" hint="@(p.Hint ?? L["automation.Param.Placeholders"].Value)" value="@value" maxlength="@max" required="@p.Required" full />
+                                        <mat-field name="@name" label="@p.Label" hint="@(p.Hint ?? L["automation.Param.Placeholders"].Value)" value="@value" maxlength="@p.Max" required="@p.Required" full />
                                         break;
                                 }
                             }

@@ -48,8 +48,8 @@ internal sealed class AutomationDbContext(DbContextOptions<AutomationDbContext> 
         modelBuilder.Entity<RuleRunStep>(e =>
         {
             e.HasIndex(x => new { x.RuleRunId, x.Position }).IsUnique();
-            e.Property(x => x.ActionId).HasMaxLength(RuleRunStep.ActionLength);
-            e.Property(x => x.Result).HasMaxLength(RuleRunStep.ResultLength);
+            e.Property(x => x.ActionId).HasMaxLength(Models.RuleRunStep.ActionLength);
+            e.Property(x => x.Result).HasMaxLength(Models.RuleRunStep.ResultLength);
             e.Property(x => x.Error).HasMaxLength(Models.Rule.ErrorLength);
         });
     }
