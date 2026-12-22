@@ -1,7 +1,5 @@
-using MatBiz.Contracts;
 using MatBiz.Contracts.Lists;
 using MatBiz.Kernel.Lists;
-using MatBiz.Kernel.Texts;
 
 namespace MatBiz.Web.Api.Kernel;
 
@@ -14,8 +12,8 @@ public static class ViewsApi
 {
     /// <summary>
     /// Maps <c>GET views?list=</c> (the person's views of one list, without <c>list</c> all of them), <c>POST views</c>, <c>PUT views/{id}</c>
-    /// and <c>DELETE views/{id}</c>. Problems: 404 <c>not_found</c>/<c>no_company</c>, 409 <c>name_taken</c>, else 400 with <c>code</c> and
-    /// <c>field</c>.
+    /// and <c>DELETE views/{id}</c>. Problems: 404 <c>not_found</c>/<c>no_company</c>, 409 <c>name_taken</c>, else 422 with <c>code</c> and
+    /// <c>field</c> (<c>ApiProblems</c>).
     /// </summary>
     public static RouteGroupBuilder Map(RouteGroupBuilder api)
     {
@@ -42,20 +40,5 @@ public static class ViewsApi
         return api;
     }
 
-    // a taken name is a conflict with what is stored; every other rule answers as in the rest of the kernel's API
-    private static Task<IResult> Run(Func<Task<IResult>> action) => CompanyApi.Run(async () =>
-    {
-        try
-        {
-            return await action();
-        }
-        catch (BizException ex) when (ex.Code == "name_taken")
-        {
-            return Results.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: ex.Code,
-                detail: Text.T(ex.TextKey, [.. ex.Args]),
-                extensions: new Dictionary<string, object?> { ["code"] = ex.Code, ["field"] = ex.Field });
-        }
-    });
+    private static Task<IResult> Run(Func<Task<IResult>> action) => CompanyApi.Run(action);
 }

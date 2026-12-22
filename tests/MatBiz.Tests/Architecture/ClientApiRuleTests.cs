@@ -19,6 +19,9 @@ public sealed class ClientApiRuleTests
 
         // the headers of a download, shared by the page and the API of files (K-15)
         "Files/FileDownload.cs",
+
+        // the address of a list, read by the list pages and the list endpoints alike (K-12, ListRequests.Read)
+        "Lists/ListRequests.cs",
     ];
 
     /// <summary>The files of the host that meet the request: the start, its pages, the shell, the platform, the cookie and the key of a device.</summary>

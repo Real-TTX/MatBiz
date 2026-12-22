@@ -114,7 +114,9 @@ zeigt, was hier steht.
 Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Schlagwort im OpenAPI = Modul); alles andere gehört dem Kern
 (`src/MatBiz.Web/Api/Kernel`). Ein Architekturtest prüft das.
 
-- **Lesen:** `GET <modul>/<art>` (Liste mit `page`, `pageSize`), `GET <modul>/<art>/{id}`.
+- **Lesen:** `GET <modul>/<art>?q=&sort=&dir=&page=&pageSize=&<filter>=` (eine Liste, K-12: Antwort `PageResult` mit `items`, `total`,
+  `matching`, `page`, `pageSize`; `pageSize` höchstens 200, eine Seite hinter dem Ende wird die letzte, ein Wert, den die Liste nicht anbietet,
+  wird verworfen; was eine Liste anbietet, beschreibt ihr `ListDefinitionDto`; Vertrag `tests/contracts/lists.json`), `GET <modul>/<art>/{id}`.
 - **Anlegen:** `POST <modul>/<art>`. Der Körper darf die `id` tragen, die der Client gewählt hat (eine uuid). Kommt dieselbe `id` noch
   einmal, antwortet die API `200` mit dem schon angelegten Datensatz statt eines Fehlers (`ApiRevision.CreateAsync`); so ist Anlegen auch
   nach den 24 Stunden des `Idempotency-Key` wiederholbar. Nummern vergibt immer der Server.
@@ -133,6 +135,7 @@ Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Sch
 
 Neben `me` und `changes`: `companies`, `company` (Stammdaten, Bankkonten, Logo), `account`/`accounts`, `rights`, `roles`, `people`,
 `modules` (schalten), `numbers`, `settings`, `fields`, `lookups`, `events`, `webhooks`, `audit`, `attachments`, `files`, `mail`, `search` und
-`records` (K-13: die Suche über alle Module, die Arten von Datensätzen, ein Datensatz in Kürze, Aktionen und Reiter anderer Module). Ihre Formen
+`records` (K-13: die Suche über alle Module, die Arten von Datensätzen, ein Datensatz in Kürze, Aktionen und Reiter anderer Module), `views`
+(gespeicherte Ansichten der Person, K-12). Ihre Formen
 stehen in `/openapi/v1.json`. Ein Verwalter legt mit `POST accounts` und `"invite": true` ein Konto ohne Kennwort an und lädt es ein;
 `POST accounts/{id}/invite` sendet die Einladung erneut (K-24). Kennwörter gehen nie über die API.

@@ -1,4 +1,3 @@
-using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Kernel.Data;
@@ -7,11 +6,6 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Support;
-using MatBiz.Web.Api.Kernel;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -21,8 +15,8 @@ namespace MatBiz.Tests.Lists;
 
 /// <summary>
 /// The app of the tests of lists (K-12): a test module with a table of things (<see cref="ListsTestDbContext"/>, made without a migration),
-/// a service that runs its list as a module would (<see cref="ThingList"/>), and <see cref="ViewsApi"/> under <c>/api/apps/v1</c> (K-16 mounts it
-/// in the product).
+/// a service that runs its list as a module would (<see cref="ThingList"/>); <c>ViewsApi</c> comes
+/// with the product's client API.
 /// </summary>
 public sealed class ListsFactory : BizFactory
 {
@@ -38,7 +32,6 @@ public sealed class ListsFactory : BizFactory
             services.AddBizModule(new ListsTestModule());
             services.AddDbContext<ListsTestDbContext>();
             services.AddScoped<ThingList>();
-            services.AddSingleton<IStartupFilter, ViewsApiEndpoints>();
         })
     {
     }
@@ -47,7 +40,7 @@ public sealed class ListsFactory : BizFactory
     public static long NewCompany() => Random.Shared.NextInt64(1_000_000, long.MaxValue / 2);
 
     /// <summary>Runs <paramref name="action"/> as <paramref name="actor"/> with the table of things made.</summary>
-    public async Task<T> ThingsAsync<T>(BizActor actor, Func<ThingList, Task<T>> action)
+    internal async Task<T> ThingsAsync<T>(BizActor actor, Func<ThingList, Task<T>> action)
     {
         await EnsureTablesAsync();
         return await AsAsync(actor, sp => action(sp.GetRequiredService<ThingList>()));
@@ -73,22 +66,6 @@ public sealed class ListsFactory : BizFactory
         {
             _gate.Release();
         }
-    }
-
-    /// <summary>Mounts <see cref="ViewsApi"/> under <c>/api/apps/v1</c> in front of the app's own pipeline.</summary>
-    private sealed class ViewsApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/views", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => ViewsApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }
 
@@ -144,7 +121,7 @@ internal sealed class ThingList(ListsTestDbContext db, ICustomFields fields, IBi
     {
         Id = "liststest.things",
         Title = "lists.Views.Title",
-        Search = (things, text) => things.Where(t => EF.Functions.ILike(t.Name, SqlLike.Contains(text))),
+        Search = (things, text) => things.Where(t => EF.Functions.ILike(t.Name, SqlLike.Contains(text), SqlLike.Escape)),
         Filters =
         [
             new FilterSpec<ListThing>("kind", "lists.Views.Title", [new FilterOptionDto("a", "lists.Views.All"), new FilterOptionDto("b", "lists.Views.All")], (things, kind) => things.Where(t => t.Kind == kind)),

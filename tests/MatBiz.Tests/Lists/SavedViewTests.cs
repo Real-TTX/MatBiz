@@ -175,7 +175,8 @@ public sealed partial class SavedViewTests(ListsFactory app) : IClassFixture<Lis
         }
 
         var view = Assert.Single(await ViewsAsync(admin));
-        Assert.Equal((true, "with", (IReadOnlyList<string>)["title"]), (view.IsDefault, view.Query["text"], view.Columns));
+        Assert.Equal((true, "with"), (view.IsDefault, view.Query["text"]));
+        Assert.Equal(["title"], view.Columns);
 
         // the overview, the page of the view, a name that is required, the delete
         Assert.Contains("Mit Text", await client.AssertPageAsync("/Views", "Ansichten"), StringComparison.Ordinal);

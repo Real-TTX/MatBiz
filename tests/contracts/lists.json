@@ -1,0 +1,40 @@
+{
+  "rule": {
+    "query": [
+      "q",
+      "sort",
+      "dir",
+      "page",
+      "pageSize"
+    ],
+    "response": [
+      "items",
+      "total",
+      "matching",
+      "page",
+      "pageSize",
+      "pages"
+    ]
+  },
+  "lists": [
+    {
+      "path": "/api/apps/v1/sample/notes",
+      "filters": [
+        "text"
+      ],
+      "sorts": [
+        "title",
+        "updated",
+        "created"
+      ],
+      "item": [
+        "id",
+        "title",
+        "body",
+        "revision",
+        "created",
+        "updated"
+      ]
+    }
+  ]
+}

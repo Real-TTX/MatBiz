@@ -43,7 +43,7 @@ public sealed class SampleService
     {
         Id = ListId,
         Title = "sample.List.Title",
-        Search = (notes, text) => notes.Where(n => EF.Functions.ILike(n.Title, SqlLike.Contains(text)) || EF.Functions.ILike(n.Body, SqlLike.Contains(text))),
+        Search = (notes, text) => notes.Where(n => EF.Functions.ILike(n.Title, SqlLike.Contains(text), SqlLike.Escape) || EF.Functions.ILike(n.Body, SqlLike.Contains(text), SqlLike.Escape)),
         Filters =
         [
             new FilterSpec<Note>(

@@ -2207,6 +2207,105 @@
           }
         }
       }
+    },
+    "/api/apps/v1/views": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getViews",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postViews",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedViewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/views/{id}": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putViewsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedViewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteViewsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3190,6 +3289,58 @@
           }
         },
         "description": "The rights a role shall have from now on (of the catalogue of the company; rights of modules that are off stay as they are)."
+      },
+      "SavedViewInput": {
+        "required": [
+          "id",
+          "listId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The view to change; null for a new one.",
+            "format": "uuid"
+          },
+          "listId": {
+            "type": "string",
+            "description": "The list (at most 80 characters)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name (required, at most 80 characters, once per person and list)."
+          },
+          "query": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Search, filters and sort as names of the address; null for none."
+          },
+          "columns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The columns in their order; null or empty for the list's default columns."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Make it the default view of the list (the one before stops being it).",
+            "default": false
+          }
+        },
+        "description": "What a page or a client sends to save a view."
       },
       "SettingsInput": {
         "type": "object",

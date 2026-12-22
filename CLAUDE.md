@@ -91,6 +91,10 @@ found at the start, switched per company; K-05), one line in `MatBiz.slnx`, page
 are found through `RecordType(…)` and `RecordSource<T>()` (search, `/Open/{type}/{id}`, reference fields, `IRecordLinks`; K-13); it adds tabs and
 actions to records of other modules with `RecordTabs<T>()`/`RecordActions<T>()` (pages draw `_RecordTabs`, `_RecordActions`, `_RecordHead`)
 and fields to lines of documents with `LineExtension<T>()`.
+A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
+`PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
+applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`
+(template: `Areas/sample/Pages/Index`); the API endpoint reads `ListRequests.Read(request, definition, pageSize: true)`.
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a
