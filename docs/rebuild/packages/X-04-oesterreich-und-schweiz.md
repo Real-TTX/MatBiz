@@ -117,10 +117,19 @@ Fertig, wenn:
 
 Eine Firma in Deutschland bleibt wie auf `next`, mit EINER Ausnahme: ein Beleg in CHF wird für jede Firma auf 0,05 gerundet (die Rundung
 folgt der Währung des Belegs, `TaxProfiles.CashRoundingOf`). Die deutschen Tests laufen unverändert; `CountryDocumentTests.The_german_company_beside_them_stays_as_it_was`
-prüft es zusätzlich. Eine Firma, die heute „DE“ als Land neuer Kontakte gespeichert hat, behält es; ohne gespeicherten Wert gilt jetzt das
-Land der Firma (für eine deutsche Firma wieder „DE“). Eine Folge von tax-2 trifft auch Deutschland, aber
-nur falsche Daten: eine innergemeinschaftliche Lieferung an eine USt-IdNr. des eigenen Landes wird abgelehnt (`tax_buyer_vat_id_domestic`);
-vorher ging sie durch, wenn beim Kontakt ein anderes EU-Land stand.
+prüft es zusätzlich. Das Land neuer Kontakte ist der Wert, den die Firma selbst gespeichert hat, sonst ihr Land (für eine deutsche Firma
+wieder „DE“); ein Wert der ganzen Installation zählt dafür nicht mehr.
+
+Was Deutschland sonst noch spürt, betrifft nur falsche Daten oder sagt nur etwas:
+
+- Eine innergemeinschaftliche Lieferung an eine USt-IdNr. des eigenen Landes wird abgelehnt (`tax_buyer_vat_id_domestic`).
+- Ein Storno oder eine Korrektur prüft den Steuerfall des Originals nicht noch einmal (Entscheidung des Auftraggebers): ein Original, das vor
+  einer neuen Regel ausgestellt wurde, lässt sich immer zurücknehmen.
+- Passt die Postleitzahl nicht zur Form des Landes des Kontakts (DE fünf Ziffern, AT und CH vier, `TaxProfile.PostalCodeDigits`), gibt es
+  einen Hinweis ohne Sperre.
+- Ein gespeicherter Entwurf behält seine Währung, wenn die Eingabe keine nennt (vorher nahm er die der Firma; gleich, solange die Firma ihre
+  Währung nicht ändert).
+- Eine deutsche Firma mit einem Schweizer QR-IBAN druckt ihn weiter im Fuß; nur Firmen mit Schweizer Zahlteil lassen QR-IBANs dort weg.
 
 ## Quellen
 
@@ -219,7 +228,27 @@ Das unabhängige Review fand 27 Punkte (zwei doppelt). Je Punkt der Test, der ih
 | qrbill-8 5 mm | 5 mm unter dem Code | `A_bill_without_debtor_has_the_blank_fields_and_the_code_has_its_white_border` |
 | Hinweis statt stillem Weglassen | `qr_bill_account`, `qr_bill_qr_iban_chf`, `qr_bill_address`, `qr_bill_invalid` ohne Sperre | `The_swiss_payment_part_follows…` |
 
-Läufe am 22.12.2026 (unter der Sperre, lokal): Build ohne Warnung; Domain.Tests 438/438, Rendering.Tests 146/146; MatBiz.Tests mit Filter
+## Zweite Prüfung (22.12.2026)
+
+Eine unabhängige Prüfung bestätigte 24 der 27 Reparaturen und ließ 8 Punkte offen. Je Punkt der Test (alle in `CountryDocumentTests`, wo nicht anders
+genannt):
+
+| Punkt | Behoben | Test |
+|---|---|---|
+| recheck-2 Storno | Ein Gegenbeleg prüft den Steuerfall des Kopfes nicht (er kommt aus dem Original); neue Positionen mit eigenem Fall weiter | `A_cancellation_goes_through_although_a_later_rule_judges_its_case` (DE: USt-IdNr. des eigenen Landes; CH: Ausfuhr nach LI) |
+| tax-2 Land neuer Kontakte | `ContactRules.DefaultCountryAsync` für Kontakte und Anschriften: eigener Wert der Firma (`ISettingValues.GetOwn`), sonst ihr Land; keine Migration | `A_country_the_installation_kept_does_not_make_contacts_german` |
+| recheck-1 Kontakte mit altem Land | Hinweis `address_postal_code_country`, wenn die Postleitzahl nicht zur Form des Landes passt (Daten im Profil) | `A_postal_code_that_does_not_fit_the_country_of_the_contact_gives_a_notice`, `CountryProfileTests` |
+| recheck-3 Land ohne Profil | Partner im eigenen Land (oder mit dessen USt-IdNr.) sind Inland; Hinweis `tax_no_profile` am Beleg und Satz auf „Steuer“ | `A_company_in_a_country_without_rules_treats_its_own_country_as_domestic` (LI, FR) |
+| recheck-4 Konto ohne Zahlteil | `SwissPayment.Account` wählt das Konto für Fuß, Satz und XML; ohne Konto ein Satz ohne Konto und der Hinweis `payment_account_missing` | `Without_its_payment_part_a_swiss_document_names_the_same_account_on_paper_and_in_the_xml` |
+| recheck-5 deutsche Firma mit QR-IBAN | QR-IBANs fallen nur bei Firmen mit Schweizer Zahlteil weg | `A_german_company_with_a_swiss_qr_iban_keeps_it_on_paper` |
+| tax-5 Seite „Steuer“, Zusatz MWST | die UID-/MWST-Nummer zuerst, „eine der beiden“ nur, wo die Steuernummer sie ersetzt; `VatId.Format(…, registered)` hängt MWST an; Muster auf „Briefpapier“ mit den Wörtern des Landes | `The_tax_page_and_the_paper_ask_for_the_vat_number_of_the_country`, `VatIdTests` |
+| recheck-6 Währung | nach dem Speichern ein Satz mit der neuen Währung (Firma, Firmen bearbeiten); ein gespeicherter Entwurf behält seine Währung | `A_new_currency_is_said_after_saving_and_a_draft_keeps_its_own` |
+
+Läufe der zweiten Prüfung am 22.12.2026 (unter der Sperre, lokal, nach dem Rebase auf `next` 6a01207): Build ohne Warnung; Domain.Tests
+442/442, Rendering.Tests 146/146; MatBiz.Tests mit CountryDocumentTests (18), Contract, Catalog, TestBase.DoorTests 45/45. Nicht lokal (die CI
+läuft alles): die übrigen Server-Tests und alle Flows, KoSIT und veraPDF.
+
+Läufe am 22.12.2026, erste Runde (unter der Sperre, lokal): Build ohne Warnung; Domain.Tests 438/438, Rendering.Tests 146/146; MatBiz.Tests mit Filter
 (Architecture, Contract, Documents, DemoTests, Contacts, Companies, Catalog, Migration, EInvoice, TestBase.DoorTests, Items, Wording) 262/262;
 Flows 20-settings, 30-stationery, 40-items, 50-contacts, 60-documents grün (301 Prüfungen), nach der letzten Änderung am Fuß noch einmal
 30-stationery und 60-documents (98 Prüfungen). KoSIT und veraPDF laufen nur in der CI.
