@@ -9,7 +9,7 @@
         ? (Model.Kind == ContactKind.Person ? L["contacts.New.Person"].Value : L["contacts.New.Company"].Value)
         : Model.Shown ?? string.Empty;
     ViewData["Title"] = title;
-    ViewData["PageSub"] = isNew ? L["contacts.Edit.SubNew"].Value : L["contacts.Edit.Sub", Model.Number ?? string.Empty].Value;
+    ViewData["PageSub"] = isNew ? null : L["contacts.Edit.Sub", Model.Number ?? string.Empty].Value;
     var back = isNew ? "/contacts" : "/contacts/Details?id=" + Model.Id;
     var list = ContactView.List(Model.IsCustomer, Model.IsSupplier);
     ViewData["Crumbs"] = new List<(string, string?)> { list, (title, null) };

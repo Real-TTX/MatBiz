@@ -95,6 +95,8 @@
   "items.Field.SalesPrice": "Verkaufspreis",
   "items.Field.PriceMode": "Preis gilt",
   "items.Field.PurchasePrice": "Einkaufspreis (netto)",
+  "items.Figure.Sales": "Verkauf {0}",
+  "items.Figure.Purchase": "Einkauf netto",
   "items.Field.PurchasePrice.Hint": "Nur mit dem Recht „Einkaufspreise sehen“ sichtbar.",
   "items.Field.Margin": "Marge",
   "items.Field.TracksStock": "Bestand führen",

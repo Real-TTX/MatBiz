@@ -34,6 +34,13 @@
         ],
         contact => [new RowAction("edit", L["contacts.Edit.Action"].Value, "/contacts/Edit?id=" + contact.Id)]);
 }
+@section TopActions {
+    @if (list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/contacts/Edit@(role == ContactQuery.Supplier ? "?role=supplier" : string.Empty)">@UiHtml.Icon("plus")<span>@L["contacts.New.Company"]</span></a>
+    }
+    <a class="mat-btn mat-btn--secondary" href="/contacts/Edit?kind=person@(role == ContactQuery.Supplier ? "&role=supplier" : string.Empty)">@UiHtml.Icon("user")<span>@L["contacts.New.Person"]</span></a>
+}
 <div class="mat-list">
     <partial name="_BizViews" model="list.Views" />
     <partial name="_MatToolbar" model="list.Toolbar" />
@@ -46,8 +53,4 @@
         <partial name="_BizTable" model="table" />
     }
     <partial name="_MatPager" model="list.Pager" />
-    <div class="mat-actions">
-        <a class="mat-btn mat-btn--primary" href="/contacts/Edit@(role == ContactQuery.Supplier ? "?role=supplier" : string.Empty)">@UiHtml.Icon("plus")<span>@L["contacts.New.Company"]</span></a>
-        <a class="mat-btn mat-btn--secondary" href="/contacts/Edit?kind=person@(role == ContactQuery.Supplier ? "&role=supplier" : string.Empty)">@UiHtml.Icon("user")<span>@L["contacts.New.Person"]</span></a>
-    </div>
 </div>

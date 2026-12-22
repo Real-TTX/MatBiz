@@ -161,6 +161,8 @@ public sealed class EditModel(ContactService contacts, ILookups lookups, ICustom
 
     public async Task<IActionResult> OnGetAsync(string? role, CancellationToken ct)
     {
+        // the address says "person", the list of the form "Person": without this the field shows the word of the address
+        ModelState.Remove(nameof(Kind));
         if (Id is { } id)
         {
             if (await contacts.GetAsync(id, ct) is not { } c)

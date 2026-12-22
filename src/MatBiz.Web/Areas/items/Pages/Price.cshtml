@@ -14,7 +14,7 @@
     <input type="hidden" name="Id" value="@Model.Id" />
     <div class="mat-card">
         <div class="mat-card__body mat-form__grid">
-            <p class="mat-muted mat-field--full">@L["items.Price.Text", ItemView.PriceMode(Model.Item.PriceMode)]</p>
+            <p class="mat-muted mat-field--full">@L["items.Price.Text", ItemView.PriceModeInText(Model.Item.PriceMode, MatBiz.Kernel.Texts.BizLanguages.Current)]</p>
             <mat-field name="MinQuantity" kind="number" label="@L["items.Field.MinQuantity"]" hint="@Model.Item.UnitLabel" value="@Model.MinQuantity" min="0" step="any" required />
             <mat-field name="Price" kind="number" label="@L["items.Field.Price"]" value="@Model.Price" min="0" step="0.01" required msg-required="@L["items.Error.PriceRequired"]" />
             @if (Model.Groups.Count > 0)

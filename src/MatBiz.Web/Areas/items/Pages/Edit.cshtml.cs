@@ -263,7 +263,7 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
         (Revision, Shown, Kind, Number, Name, Status) = (item.Revision, item.Name, item.Kind.ToString(), item.Number, item.Name, item.Status.ToString());
         (ShortDescription, Description, CategoryId, Unit) = (item.ShortDescription, item.Description, item.CategoryId?.ToString("D"), item.Unit);
         (SalesPrice, PriceMode, PurchasePrice, RateClass, TracksStock) =
-            (ItemView.Field(item.SalesPrice), item.PriceMode.ToString(), ItemView.Field(item.PurchasePrice), item.RateClass, item.TracksStock || item.Kind == ItemKind.Service);
+            (ItemView.PriceField(item.SalesPrice), item.PriceMode.ToString(), ItemView.PriceField(item.PurchasePrice), item.RateClass, item.TracksStock || item.Kind == ItemKind.Service);
         (Gtin, WeightKg, LengthCm, WidthCm, HeightCm, PackagingUnit) =
             (item.Gtin, ItemView.Field(item.WeightKg), ItemView.Field(item.LengthCm), ItemView.Field(item.WidthCm), ItemView.Field(item.HeightCm), ItemView.Field(item.PackagingUnit));
         (Manufacturer, ManufacturerNumber, CustomsTariff, CountryOfOrigin, Tags, Remarks) =

@@ -42,7 +42,13 @@ public sealed class ContactPagesTests(BizFactory app)
         var edit = await client.AssertPageAsync($"/contacts/Edit?id={cafe.Id}");
         Assert.Matches("data-picker=\"select\"[^>]*><input[^>]*name=\"PriceGroup\" value=\"haendler\"[^>]*/><div[^>]*>(<button[^>]*>(<span[^>]*>)+[^<]*(</span>)+</button>)*<button[^>]*data-value=\"haendler\"", edit);
         Assert.Equal(["Gastro", "Hamburg"], full.Tags);
-        Assert.Contains("Caf\u00e9 Elbblick", await client.AssertPageAsync("/contacts?role=customer", "Kunden"), StringComparison.Ordinal);
+        var customers = await client.AssertPageAsync("/contacts?role=customer", "Kunden");
+        Assert.Contains("Caf\u00e9 Elbblick", customers, StringComparison.Ordinal);
+
+        // the breadcrumb names the list once: the menu entry with its filter is the page itself
+        var crumbs = customers[customers.IndexOf("<nav class=\"mat-crumbs\"", StringComparison.Ordinal)..];
+        crumbs = crumbs[..crumbs.IndexOf("</nav>", StringComparison.Ordinal)];
+        Assert.Equal(2, crumbs.Split("Kunden").Length);
 
         // a new person as the contact person, a second shipping address as the default, a note
         var details = $"/contacts/Details?id={cafe.Id}";
@@ -89,7 +95,8 @@ public sealed class ContactPagesTests(BizFactory app)
         await client.AssertPageAsync($"/contacts/Note?contact={cafe.Id}", "Notiz schreiben");
         Assert.Contains("Caf\u00e9 Elbblick", await client.AssertPageAsync($"/contacts/Details?id={jule.PersonId}&tab=persons", "Jule Martens"), StringComparison.Ordinal);
         await client.AssertPageAsync($"/contacts/Edit?id={cafe.Id}", "Caf\u00e9 Elbblick");
-        await client.AssertPageAsync("/contacts/Edit?kind=person", "Neue Person");
+        var person = await client.AssertPageAsync("/contacts/Edit?kind=person", "Neue Person");
+        Assert.Matches("<input[^>]*name=\"Kind\" value=\"Person\"", person);
 
         // the picker of the forms offers persons only
         var pick = await client.TextAsync("/contacts?handler=Pick&kind=person&q=Jule");

@@ -95,6 +95,8 @@
   "items.Field.SalesPrice": "Sales price",
   "items.Field.PriceMode": "Price is",
   "items.Field.PurchasePrice": "Purchase price (net)",
+  "items.Figure.Sales": "Sales {0}",
+  "items.Figure.Purchase": "Purchase net",
   "items.Field.PurchasePrice.Hint": "Visible only with the right \"See purchase prices\".",
   "items.Field.Margin": "Margin",
   "items.Field.TracksStock": "Keep stock",

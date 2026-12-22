@@ -1,6 +1,6 @@
 {
   "sample.Title": "Beispielnotizen",
-  "sample.Sub": "Die Notizen des Beispielmoduls, vom selben Dienst wie die API.",
+  "sample.Sub": "Die Notizen des Beispielmoduls.",
   "sample.Column.Title": "Titel",
   "sample.Column.Body": "Text",
   "sample.Column.Updated": "Geändert",
@@ -32,7 +32,7 @@
   "sample.Note.Demo.Text": "Die Demodaten der Klangwerk HiFi GmbH sind angelegt.",
   "sample.fields.note.Title": "Titel",
   "sample.Module.Name": "Beispielmodul",
-  "sample.Module.Description": "Notizen als Vorlage für jedes Modul: Seite, Dienst und API.",
+  "sample.Module.Description": "Notizen als Vorlage für neue Module.",
   "sample.Right.NotesRead": "Notizen lesen",
   "sample.Right.NotesWrite": "Notizen schreiben",
   "sample.Right.NotesExport": "Notizen exportieren",

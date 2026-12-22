@@ -9,6 +9,7 @@
     var item = Model.Item;
     var language = BizLanguages.Current;
     var mode = ItemView.PriceMode(item.PriceMode);
+    var modeInText = ItemView.PriceModeInText(item.PriceMode, language);
     ViewData["Title"] = item.Name;
     ViewData["PageSub"] = item.Number + " \u00b7 " + ItemView.Kind(item.Kind) + " \u00b7 " + ItemView.Status(item.Status);
     ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (item.Name, null) };
@@ -28,13 +29,13 @@
 {
     <div class="mat-stats" data-item-figures>
         <div class="mat-stat">
-            <span class="mat-stat__label">@L["items.Field.SalesPrice"] (@mode)</span>
+            <span class="mat-stat__label">@L["items.Figure.Sales", modeInText]</span>
             <span class="mat-stat__value" data-sales-price>@ItemView.Money(item.SalesPrice, language)</span>
         </div>
         @if (Model.SeesPurchasePrices)
         {
             <div class="mat-stat">
-                <span class="mat-stat__label">@L["items.Field.PurchasePrice"]</span>
+                <span class="mat-stat__label">@L["items.Figure.Purchase"]</span>
                 <span class="mat-stat__value" data-purchase-price>@ItemView.Money(item.PurchasePrice, language)</span>
             </div>
             <div class="mat-stat @(item.Margin is > 0 ? "mat-stat--success" : null)">
@@ -170,53 +171,53 @@ else if (Model.Active == DetailsModel.Prices)
             <h2 class="mat-card__title">@L["items.Prices.Title"]</h2>
         </div>
         <div class="mat-card__body">
-            <p class="mat-muted">@L["items.Prices.Text", ItemView.Money(item.SalesPrice, language), mode]</p>
+            <p class="mat-muted">@L["items.Prices.Text", ItemView.Money(item.SalesPrice, language), modeInText]</p>
             @if (Model.PriceList.Count == 0)
             {
                 <p>@L["items.Prices.Empty"]</p>
             }
-            else
-            {
-                <div class="mat-table-wrap">
-                    <table class="mat-table" id="item-prices">
-                        <caption class="mat-sr-only">@L["items.Prices.Title"]</caption>
-                        <thead>
+        </div>
+        @if (Model.PriceList.Count > 0)
+        {
+            <div class="mat-table-wrap">
+                <table class="mat-table" id="item-prices">
+                    <caption class="mat-sr-only">@L["items.Prices.Title"]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="mat-num">@L["items.Field.MinQuantity"]</th>
+                            <th scope="col" class="mat-num">@L["items.Field.Price"]</th>
+                            <th scope="col">@L["items.Field.PriceGroup"]</th>
+                            <th scope="col">@L["items.Field.Period"]</th>
+                            @if (Model.CanWrite)
+                            {
+                                <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var price in Model.PriceList)
+                        {
                             <tr>
-                                <th scope="col" class="mat-num">@L["items.Field.MinQuantity"]</th>
-                                <th scope="col" class="mat-num">@L["items.Field.Price"]</th>
-                                <th scope="col">@L["items.Field.PriceGroup"]</th>
-                                <th scope="col">@L["items.Field.Period"]</th>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["items.Field.MinQuantity"]">@ItemView.Number(price.MinQuantity, language) @item.UnitLabel</td>
+                                <td class="mat-num mat-table__primary" data-label="@L["items.Field.Price"]">@ItemView.Money(price.Price, language)</td>
+                                <td data-label="@L["items.Field.PriceGroup"]">@(price.PriceGroupLabel ?? L["items.Prices.Everybody"].Value)</td>
+                                <td data-label="@L["items.Field.Period"]">@(price.ValidFrom is null && price.ValidTo is null ? L["items.Prices.Always"].Value : $"{price.ValidFrom?.ToString("d", ItemView.Culture(language))} \u2013 {price.ValidTo?.ToString("d", ItemView.Culture(language))}")</td>
                                 @if (Model.CanWrite)
                                 {
-                                    <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                                    <td class="mat-table__cell-actions">
+                                        <form method="post" asp-page-handler="RemovePrice" class="mat-table__actions">
+                                            <input type="hidden" name="Id" value="@item.Id" />
+                                            <input type="hidden" name="price" value="@price.Id" />
+                                            <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="@L["items.Price.Remove"]" data-tip="@L["items.Price.Remove"]" data-confirm="@L["items.Price.RemoveConfirm"]">@UiHtml.Icon("trash")</button>
+                                        </form>
+                                    </td>
                                 }
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var price in Model.PriceList)
-                            {
-                                <tr>
-                                    <td class="mat-num" data-label="@L["items.Field.MinQuantity"]">@ItemView.Number(price.MinQuantity, language) @item.UnitLabel</td>
-                                    <td class="mat-num mat-table__primary" data-label="@L["items.Field.Price"]">@ItemView.Money(price.Price, language)</td>
-                                    <td data-label="@L["items.Field.PriceGroup"]">@(price.PriceGroupLabel ?? L["items.Prices.Everybody"].Value)</td>
-                                    <td data-label="@L["items.Field.Period"]">@(price.ValidFrom is null && price.ValidTo is null ? L["items.Prices.Always"].Value : $"{price.ValidFrom?.ToString("d", ItemView.Culture(language))} \u2013 {price.ValidTo?.ToString("d", ItemView.Culture(language))}")</td>
-                                    @if (Model.CanWrite)
-                                    {
-                                        <td class="mat-table__cell-actions">
-                                            <form method="post" asp-page-handler="RemovePrice">
-                                                <input type="hidden" name="Id" value="@item.Id" />
-                                                <input type="hidden" name="price" value="@price.Id" />
-                                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="@L["items.Price.Remove"]" data-tip="@L["items.Price.Remove"]" data-confirm="@L["items.Price.RemoveConfirm"]">@UiHtml.Icon("trash")</button>
-                                            </form>
-                                        </td>
-                                    }
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-        </div>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     </div>
     @if (Model.CanWrite)
     {
@@ -285,15 +286,15 @@ else if (Model.Active == DetailsModel.Images)
                 <div class="mat-card__body mat-form__grid">
                     <mat-field name="File" kind="file" label="@L["items.Images.File"]" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" max-size="5 MB" required full />
                     <mat-field name="AltText" label="@L["items.Images.AltText"]" maxlength="200" full />
+                    <mat-buttons save="@L["items.Images.Upload"].Value" />
                 </div>
             </div>
-            <mat-buttons save="@L["items.Images.Upload"].Value" />
         </form>
     }
 }
 else
 {
-    <div class="mat-card" data-item-variants>
+    <div class="mat-card @(Model.VariantList.Count == 0 ? null : "mat-card--flush")" data-item-variants>
         <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Variants.Title"]</h2></div>
         <div class="mat-card__body">
             @if (Model.VariantList.Count == 0)

@@ -1,6 +1,6 @@
 {
   "sample.Title": "Sample notes",
-  "sample.Sub": "The notes of the sample module, from the same service as the API.",
+  "sample.Sub": "The notes of the sample module.",
   "sample.Column.Title": "Title",
   "sample.Column.Body": "Text",
   "sample.Column.Updated": "Changed",
@@ -32,7 +32,7 @@
   "sample.Note.Demo.Text": "The demo data of Klangwerk HiFi GmbH is in place.",
   "sample.fields.note.Title": "Title",
   "sample.Module.Name": "Sample module",
-  "sample.Module.Description": "Notes as the template of every module: page, service and API.",
+  "sample.Module.Description": "Notes as the template of new modules.",
   "sample.Right.NotesRead": "Read notes",
   "sample.Right.NotesWrite": "Write notes",
   "sample.Right.NotesExport": "Export notes",

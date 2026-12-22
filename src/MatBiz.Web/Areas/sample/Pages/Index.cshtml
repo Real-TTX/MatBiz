@@ -17,6 +17,12 @@
         ],
         note => [new RowAction("edit", L["sample.Edit.Action"].Value, "/sample/Edit?id=" + note.Id)]);
 }
+@section TopActions {
+    @if (list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/sample/Edit">@UiHtml.Icon("plus")<span>@L["sample.New"]</span></a>
+    }
+}
 <div class="mat-list">
     <partial name="_BizViews" model="list.Views" />
     <partial name="_MatToolbar" model="list.Toolbar" />
@@ -29,7 +35,4 @@
         <partial name="_BizTable" model="table" />
     }
     <partial name="_MatPager" model="list.Pager" />
-    <div class="mat-actions">
-        <a class="mat-btn mat-btn--primary" href="/sample/Edit">@UiHtml.Icon("plus")<span>@L["sample.New"]</span></a>
-    </div>
 </div>

@@ -8,6 +8,12 @@
     ViewData["ActiveHref"] = "/items";
     var empty = new EmptyStateModel("folder", L["items.Categories.Empty.Title"].Value, L["items.Categories.Empty.Text"].Value, true, Model.CanWrite ? "/items/Categories/Edit" : null, L["items.Categories.New"].Value);
 }
+@section TopActions {
+    @if (Model.CanWrite && Model.Tree.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/items/Categories/Edit">@UiHtml.Icon("plus")<span>@L["items.Categories.New"]</span></a>
+    }
+}
 <div class="mat-list">
     @if (Model.Tree.Count == 0)
     {
@@ -39,7 +45,7 @@
                                 }
                                 <a href="/items?category=@category.Id">@category.Name</a>
                             </td>
-                            <td class="mat-num" data-label="@L["items.Categories.Items"]">@category.ItemCount</td>
+                            <td class="mat-num mat-table__keep-label" data-label="@L["items.Categories.Items"]">@category.ItemCount</td>
                             @if (Model.CanWrite)
                             {
                                 <td class="mat-table__cell-actions">
@@ -54,11 +60,4 @@
             </table>
         </div>
     }
-    <div class="mat-actions">
-        @if (Model.CanWrite)
-        {
-            <a class="mat-btn mat-btn--primary" href="/items/Categories/Edit">@UiHtml.Icon("plus")<span>@L["items.Categories.New"]</span></a>
-        }
-        <a class="mat-btn" href="/items">@UiHtml.Icon("tag")<span>@L["items.Title"]</span></a>
-    </div>
 </div>

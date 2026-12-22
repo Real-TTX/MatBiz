@@ -194,14 +194,19 @@ public sealed class ItemPagesTests(ItemsFactory app)
 
         var list = await client.AssertPageAsync("/items", "Artikel");
         Assert.Contains("Lautsprecherkabel", list, StringComparison.Ordinal);
+
+        // a row has one title on a phone: the name, not the number as well
+        Assert.Matches("data-column=\"name\" class=\"mat-table__primary\"", list);
+        Assert.DoesNotMatch("data-column=\"number\" class=\"[^\"]*mat-table__primary", list);
         var overview = await client.AssertPageAsync("/items/Details?id=" + cable.Id);
         Assert.Contains("<h3>Daten</h3>", overview, StringComparison.Ordinal);
         Assert.Contains("54,4 %", overview, StringComparison.Ordinal);
         Assert.Contains("62,00", await client.AssertPageAsync($"/items/Details?id={cable.Id}&tab=prices"), StringComparison.Ordinal);
         Assert.Contains("/items/Image?id=", await client.AssertPageAsync($"/items/Details?id={cable.Id}&tab=images"), StringComparison.Ordinal);
         await client.AssertPageAsync($"/items/Details?id={cable.Id}&tab=variants");
-        await client.AssertPageAsync("/items/Edit?id=" + cable.Id);
-        await client.AssertPageAsync("/items/Price?id=" + cable.Id);
+        var edit = await client.AssertPageAsync("/items/Edit?id=" + cable.Id);
+        Assert.Matches("<input[^>]*name=\"SalesPrice\"[^>]*value=\"68\\.00\"", edit);
+        Assert.Contains("Der Preis gilt netto,", await client.AssertPageAsync("/items/Price?id=" + cable.Id), StringComparison.Ordinal);
         Assert.Contains("Kabel", await client.AssertPageAsync("/items/Categories"), StringComparison.Ordinal);
         await client.AssertPageAsync("/items/Categories/Edit?id=" + category.Id);
 

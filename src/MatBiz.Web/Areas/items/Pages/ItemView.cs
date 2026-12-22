@@ -17,8 +17,11 @@ public static class ItemView
     /// <summary>A number without needless places (<c>12</c>, <c>2,5</c>); empty for none.</summary>
     public static string Number(decimal? value, string language) => value is { } v ? v.ToString("0.###", Culture(language)) : string.Empty;
 
-    /// <summary>A number as a form field takes it (<c>89.00</c>): invariant, without needless places.</summary>
+    /// <summary>A number as a form field takes it (<c>2.5</c>): invariant, without needless places.</summary>
     public static string Field(decimal? value) => value is { } v ? v.ToString("0.####", CultureInfo.InvariantCulture) : string.Empty;
+
+    /// <summary>A price as a form field takes it (<c>89.00</c>, <c>0.0125</c>): invariant, at least the cents.</summary>
+    public static string PriceField(decimal? value) => value is { } v ? v.ToString("0.00##", CultureInfo.InvariantCulture) : string.Empty;
 
     /// <summary>A percent with one place (<c>40,0 %</c>); a dash for none.</summary>
     public static string Percent(decimal? value, string language) => value is { } v ? v.ToString("0.0", Culture(language)) + " %" : "\u2013";
@@ -87,4 +90,7 @@ public static class ItemView
 
     /// <summary>The word of a price mode.</summary>
     public static string PriceMode(PriceMode mode) => Text.T(mode == Domain.PriceMode.Gross ? "items.PriceMode.Gross" : "items.PriceMode.Net");
+
+    /// <summary>The word of a price mode inside a sentence (<c>netto</c>).</summary>
+    public static string PriceModeInText(PriceMode mode, string language) => PriceMode(mode).ToLower(Culture(language));
 }

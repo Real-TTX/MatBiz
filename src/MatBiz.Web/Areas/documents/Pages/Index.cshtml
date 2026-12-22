@@ -24,7 +24,7 @@
             : [new RowAction("download", L["documents.Download"].Value, DocumentPaths.Download(d.Id))]);
 }
 @section TopActions {
-    @if (canWrite)
+    @if (canWrite && list.Result.Items.Count > 0)
     {
         <a class="mat-btn mat-btn--primary" href="/documents/Upload" id="documents-upload">@UiHtml.Icon("upload")<span>@L["documents.Upload.Action"]</span></a>
     }

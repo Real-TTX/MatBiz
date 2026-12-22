@@ -69,9 +69,9 @@
                         <mat-field name="file" kind="file" label="@L["documents.Field.File"]" required accept="@Model.Accept" max-size="@(Model.MaxSizeMb + " MB")"
                                    hint="@L["documents.Version.Hint"]" msg-required="@L["documents.Error.FileRequired"]" full />
                         <mat-field name="Comment" label="@L["documents.Field.Comment"]" value="@Model.Comment" maxlength="300" autocomplete="off" full />
+                        <mat-buttons save="@L["documents.Version.Upload"].Value" save-icon="upload" />
                     </div>
                 </div>
-                <mat-buttons save="@L["documents.Version.Upload"].Value" save-icon="upload" />
             </form>
         }
     </div>
@@ -93,7 +93,7 @@
                         @foreach (var v in d.Versions)
                         {
                             <tr data-version="@v.Number">
-                                <td class="mat-num" data-label="@L["documents.Column.Version"]">@v.Number</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["documents.Column.Version"]">@v.Number</td>
                                 <td class="mat-table__primary" data-label="@L["documents.Column.File"]">
                                     <div>
                                         @v.FileName
