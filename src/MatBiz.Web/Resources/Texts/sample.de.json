@@ -8,5 +8,7 @@
   "sample.Note.First.Title": "Erste Notiz",
   "sample.Note.First.Text": "Diese Notiz kommt vom Dienst des Beispielmoduls.",
   "sample.Note.Second.Title": "Zweite Notiz",
-  "sample.Note.Second.Text": "Seite und API zeigen dieselben Daten."
+  "sample.Note.Second.Text": "Seite und API zeigen dieselben Daten.",
+  "sample.Note.Demo.Title": "Beispielfirma Klangwerk",
+  "sample.Note.Demo.Text": "Die Demodaten der Klangwerk HiFi GmbH sind angelegt."
 }

@@ -1,0 +1,106 @@
+using System.Collections.Concurrent;
+using MatBiz.Kernel.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tests.Support;
+
+/// <summary>
+/// The test door, only in this project: stands in front of the host's <see cref="IBizHost"/> and, for a request that carries
+/// <see cref="Header"/> with a value <see cref="BizFactory.ClientAs"/> handed out, answers with that client's actor. An actor of
+/// <see cref="IBizHost.RunAs"/> still wins, everything else goes to the host. The product has no such door
+/// (<c>DoorTests.The_product_has_no_test_door</c>).
+/// </summary>
+internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor, ActorScope scope, ConcurrentDictionary<string, BizActor> actors) : IBizHost
+{
+    /// <summary>The header with the random value of a client of <see cref="BizFactory.ClientAs"/>.</summary>
+    public const string Header = "X-MatBiz-Test-Actor";
+
+    public BizActor Actor
+    {
+        get
+        {
+            if (scope.Current is null
+                && accessor.HttpContext is { } http
+                && http.Request.Headers[Header].ToString() is { Length: > 0 } token
+                && actors.TryGetValue(token, out var actor))
+            {
+                return actor with { CorrelationId = http.TraceIdentifier };
+            }
+
+            return inner.Actor;
+        }
+    }
+
+    public TimeProvider Clock => inner.Clock;
+
+    public string ConnectionString => inner.ConnectionString;
+
+    public string DataDirectory => inner.DataDirectory;
+
+    public string BasePath => inner.BasePath;
+
+    public string Layout => inner.Layout;
+
+    public IDisposable RunAs(BizActor actor) => inner.RunAs(actor);
+
+    /// <summary>Puts the door in front of the last <see cref="IBizHost"/> the host registered, whatever way it registered it.</summary>
+    public static void Install(IServiceCollection services, ConcurrentDictionary<string, BizActor> actors)
+    {
+        var original = services.LastOrDefault(d => d.ServiceType == typeof(IBizHost))
+            ?? throw new InvalidOperationException("The host registered no IBizHost.");
+        services.Remove(original);
+        services.Add(new ServiceDescriptor(
+            typeof(IBizHost),
+            sp => new TestBizHost(Create(original, sp), sp.GetRequiredService<IHttpContextAccessor>(), sp.GetRequiredService<ActorScope>(), actors),
+            original.Lifetime));
+    }
+
+    private static IBizHost Create(ServiceDescriptor original, IServiceProvider sp) => (IBizHost)(
+        original.ImplementationInstance
+        ?? original.ImplementationFactory?.Invoke(sp)
+        ?? ActivatorUtilities.CreateInstance(sp, original.ImplementationType
+            ?? throw new InvalidOperationException("The IBizHost of the host cannot be built.")));
+}
+
+/// <summary>What a service sees of the one who acts, as the probe <see cref="ActorProbe.Path"/> answers it.</summary>
+public sealed record ActorSeen(long? PersonId, string DisplayName, long? CompanyId, string[] Rights, bool IsAdmin, string Channel);
+
+/// <summary>
+/// A test service that reads the actor through <see cref="IBizHost"/> like every service of a module, and the endpoint
+/// <see cref="Path"/> that answers it for a request (test project only).
+/// </summary>
+public sealed class ActorProbe(IBizHost host)
+{
+    /// <summary>The probe's address in the app of a <see cref="BizFactory"/>.</summary>
+    public const string Path = "/__test/actor";
+
+    /// <summary>What the service sees.</summary>
+    public ActorSeen See()
+    {
+        var actor = host.Actor;
+        return new ActorSeen(actor.PersonId, actor.DisplayName, actor.CompanyId, [.. actor.Rights.Order(StringComparer.Ordinal)], actor.IsAdmin, actor.Channel.ToString());
+    }
+
+    /// <summary>Maps <see cref="Path"/> in front of the app's own pipeline.</summary>
+    internal sealed class Endpoint : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, inner) =>
+            {
+                if (context.Request.Path == Path)
+                {
+                    var probe = ActivatorUtilities.CreateInstance<ActorProbe>(context.RequestServices);
+                    await context.Response.WriteAsJsonAsync(probe.See());
+                    return;
+                }
+
+                await inner(context);
+            });
+            next(app);
+        };
+    }
+}

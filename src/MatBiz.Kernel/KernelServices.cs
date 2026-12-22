@@ -11,6 +11,7 @@ public static class KernelServices
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<Demo.DemoSeeder>();
         return services;
     }
 }

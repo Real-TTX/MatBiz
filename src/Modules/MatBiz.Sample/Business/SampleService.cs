@@ -24,6 +24,18 @@ public sealed class SampleService
     {
         var language = _host.Actor.Language;
         var notes = await _store.AllAsync(ct);
-        return [.. notes.Select(n => new SampleNoteDto(n.Id, Text.In(language, n.TitleKey), Text.In(language, n.TextKey)))];
+        return [.. notes.Select(n => ToDto(n, language))];
     }
+
+    /// <summary>Adds a note from the keys of its texts (catalogue file <c>sample</c>), so it reads in every language.</summary>
+    public async Task<SampleNoteDto> AddAsync(string titleKey, string textKey, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(titleKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(textKey);
+        var note = await _store.AddAsync(titleKey, textKey, ct);
+        return ToDto(note, _host.Actor.Language);
+    }
+
+    private static SampleNoteDto ToDto(Models.SampleNote note, string language) =>
+        new(note.Id, Text.In(language, note.TitleKey), Text.In(language, note.TextKey));
 }

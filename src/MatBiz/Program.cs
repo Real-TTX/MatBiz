@@ -5,6 +5,7 @@ using MatBiz.Host;
 using MatBiz.Host.Platform;
 using MatBiz.Host.Shell;
 using MatBiz.Kernel;
+using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Hosting;
@@ -20,7 +21,9 @@ if (args.Contains("--healthcheck"))
     return await HealthCheck.RunAsync();
 }
 
-var builder = WebApplication.CreateBuilder(args);
+// dotnet MatBiz.dll --demo: database, then the demo data of every module (IDemoData), then exit. Without it there is never demo data.
+var demo = args.Contains("--demo");
+var builder = WebApplication.CreateBuilder([.. args.Where(a => a != "--demo")]);
 
 // appsettings.json, then the environment: MATBIZ__Database__Host is Database:Host.
 builder.Configuration.AddEnvironmentVariables("MATBIZ__");
@@ -93,6 +96,12 @@ var app = builder.Build();
 if (settings.Database.EnsureOnStart)
 {
     await BizDatabase.EnsureDatabaseAsync(settings.Database, app.Logger);
+}
+
+if (demo)
+{
+    await app.Services.GetRequiredService<DemoSeeder>().RunAsync();
+    return 0;
 }
 
 app.UseMiddleware<SecurityHeaders>();

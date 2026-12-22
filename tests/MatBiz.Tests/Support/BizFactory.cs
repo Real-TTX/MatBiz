@@ -1,0 +1,222 @@
+using System.Collections.Concurrent;
+using MatBiz.Kernel.Hosting;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
+
+namespace MatBiz.Tests.Support;
+
+/// <summary>
+/// The whole app in memory against a real PostgreSQL: a database of its own (<see cref="TestDb"/> on <c>MATBIZ_TEST_DB</c>, created by the
+/// app's start) and a data folder of its own, both removed at the end. The start sees <c>MATBIZ__Database__*</c>, <c>MATBIZ_DATA</c>,
+/// <c>Modules:Sample=true</c>, the environment <c>Development</c> and none of the platform's variables (<c>MAT_*</c>, <c>MATIDENTITY_*</c>,
+/// <c>MATSMTP_*</c>). No background work (<see cref="IHostedService"/> is removed), the clock is <see cref="Clock"/>, and the test door
+/// (<see cref="TestBizHost"/>) lets <see cref="ClientAs"/> act as anyone.
+/// </summary>
+/// <remarks>
+/// Share one per test class with <c>[Collection(AppCollection.Name)]</c>, or make one in a test (<c>await using var app = new BizFactory()</c>)
+/// when the test needs an app of its own or extra services. <c>Program</c> reads the environment while it starts, so the variables are set
+/// for the start only and the tests of this assembly run one after the other (<c>AssemblyInfo.cs</c>). Tests that use it are
+/// <see cref="DatabaseFactAttribute"/>: without <c>MATBIZ_TEST_DB</c> they are skipped.
+/// </remarks>
+public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    /// <summary>Where <see cref="Clock"/> starts: a Monday morning in June 2026 (UTC).</summary>
+    public static readonly DateTimeOffset Start = new(2026, 6, 15, 8, 0, 0, TimeSpan.Zero);
+
+    private static readonly string[] PlatformPrefixes = ["MAT_", "MATIDENTITY_", "MATSMTP_"];
+
+    private readonly Action<IServiceCollection>? _services;
+    private readonly ConcurrentDictionary<string, BizActor> _actors = new(StringComparer.Ordinal);
+    private readonly TestDb? _db;
+    private bool _cleaned;
+
+    /// <summary>The app as it is.</summary>
+    public BizFactory()
+        : this(null)
+    {
+    }
+
+    /// <param name="services">Changes to the services after the app registered its own (extra seeders, fakes).</param>
+    protected BizFactory(Action<IServiceCollection>? services)
+    {
+        _services = services;
+        _db = TestDb.Available ? TestDb.Reserve() : null;
+    }
+
+    /// <summary>An app of its own with changes to the services after the app registered its own (extra seeders, fakes).</summary>
+    public static BizFactory With(Action<IServiceCollection> services) => new(services);
+
+    /// <summary>The database of this app.</summary>
+    public TestDb Database => _db ?? throw NoDatabase();
+
+    /// <summary>The data folder of this app (<c>MATBIZ_DATA</c>).</summary>
+    public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "mbz-fx-" + Guid.NewGuid().ToString("N")[..8]);
+
+    /// <summary>The app's clock (<see cref="TimeProvider"/>): starts at <see cref="Start"/> and moves only when a test moves it.</summary>
+    public FakeTimeProvider Clock { get; } = new(Start);
+
+    // ------------------------------------------------------------------------------------------------------------- acting as someone
+
+    /// <summary>Runs <paramref name="action"/> in a scope of its own as <paramref name="actor"/> (<see cref="IBizHost.RunAs"/>).</summary>
+    public async Task<T> AsAsync<T>(BizActor actor, Func<IServiceProvider, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(action);
+        await using var scope = Services.CreateAsyncScope();
+        using (scope.ServiceProvider.GetRequiredService<IBizHost>().RunAs(actor))
+        {
+            return await action(scope.ServiceProvider);
+        }
+    }
+
+    /// <summary>Runs <paramref name="action"/> in a scope of its own as <paramref name="actor"/> (<see cref="IBizHost.RunAs"/>).</summary>
+    public Task AsAsync(BizActor actor, Func<IServiceProvider, Task> action) => AsAsync(actor, async sp =>
+    {
+        await action(sp);
+        return true;
+    });
+
+    /// <summary>Runs <paramref name="action"/> in a scope of its own without an actor of its own (<see cref="BizActor.Nobody"/>).</summary>
+    public async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        await using var scope = Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider);
+    }
+
+    /// <summary>
+    /// A browser (cookies kept) whose requests run as <paramref name="actor"/>: until K-03 brings sign-in, the test door looks the actor up by
+    /// a random value in the header <see cref="TestBizHost.Header"/>.
+    /// </summary>
+    public HttpClient ClientAs(BizActor actor, bool followRedirects = false)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var token = Guid.NewGuid().ToString("N");
+        _actors[token] = actor;
+        var client = NewClient(followRedirects);
+        client.DefaultRequestHeaders.Add(TestBizHost.Header, token);
+        return client;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- clients
+
+    /// <summary>A browser: cookies kept, redirects followed only when asked.</summary>
+    public HttpClient NewClient(bool followRedirects = false) =>
+        CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = followRedirects, HandleCookies = true });
+
+    /// <summary>A client of the API (JSON, no redirects); K-16 adds the key in the header.</summary>
+    public HttpClient ApiClient()
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        return client;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- the start
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.UseEnvironment(Environments.Development);
+        builder.ConfigureTestServices(services =>
+        {
+            // no background work: the tests look at what they put in
+            foreach (var worker in services.Where(d => d.ServiceType == typeof(IHostedService)).ToList())
+            {
+                services.Remove(worker);
+            }
+
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+            TestBizHost.Install(services, _actors);
+            services.AddSingleton<IStartupFilter, ActorProbe.Endpoint>();
+            _services?.Invoke(services);
+        });
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var db = _db ?? throw NoDatabase();
+        var variables = new Dictionary<string, string?>(db.AppVariables)
+        {
+            ["MATBIZ_DATA"] = DataDirectory,
+            ["MATBIZ__Modules__Sample"] = "true",
+        };
+
+        // the platform's variables of this machine must not reach the app (a MatIdentity, a MatSMTP of the developer)
+        foreach (var name in Environment.GetEnvironmentVariables().Keys.OfType<string>())
+        {
+            if (PlatformPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            {
+                variables[name] = null;
+            }
+        }
+
+        var before = variables.Keys.ToDictionary(k => k, Environment.GetEnvironmentVariable);
+        foreach (var (name, value) in variables)
+        {
+            Environment.SetEnvironmentVariable(name, value);
+        }
+
+        try
+        {
+            return base.CreateHost(builder);
+        }
+        finally
+        {
+            foreach (var (name, value) in before)
+            {
+                Environment.SetEnvironmentVariable(name, value);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- the end
+
+    Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
+
+    async Task IAsyncLifetime.DisposeAsync() => await DisposeAsync();
+
+    /// <summary>Stops the app, drops its database and removes its data folder.</summary>
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (_cleaned)
+        {
+            return;
+        }
+
+        _cleaned = true;
+        if (_db is not null)
+        {
+            await _db.DisposeAsync();
+        }
+
+        try
+        {
+            if (Directory.Exists(DataDirectory))
+            {
+                Directory.Delete(DataDirectory, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // a temporary folder that stays behind is not worth failing a test
+        }
+    }
+
+    private static InvalidOperationException NoDatabase() =>
+        new($"{TestDb.Variable} is not set: the app of BizFactory needs a PostgreSQL. Mark the test [DatabaseFact].");
+}
+
+/// <summary>The test classes that share one <see cref="BizFactory"/>: <c>[Collection(AppCollection.Name)]</c>.</summary>
+[CollectionDefinition(Name)]
+public sealed class AppCollection : ICollectionFixture<BizFactory>
+{
+    public const string Name = "app";
+}
