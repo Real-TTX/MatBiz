@@ -16,7 +16,8 @@ namespace MatBiz.Host.Connections;
 /// Only administrators of the installation; an address is checked before anybody is asked (<see cref="CloudAddress"/>); a problem is told in MatBiz's
 /// own words by the status of the answer, never with the words of the other side; "switched off in MatCloud" (403) keeps the key; the last check
 /// is kept in the database (<see cref="ConnectionChecks"/>), so opening a page asks nobody. The key of the device stays where MatPlatform keeps it,
-/// protected in the data folder.
+/// protected in the data folder. A cancellation holds while waiting for the turn (<see cref="CloudSignIn.InTurnAsync"/>): asking for the key, keeping it
+/// and disconnecting run to the end once begun, whether or not somebody still waits on the page.
 /// </summary>
 internal sealed class MatCloudAccount(
     IBizHost host, MatCloudConnection connection, CloudSignIn signIn, ConnectionChecks checks, IAuditLog audit, IKernelSettings settings) : ICloudAccount
@@ -44,7 +45,7 @@ internal sealed class MatCloudAccount(
     public async Task<CloudStatusDto> StatusAsync(CancellationToken ct = default)
     {
         DemandAdministrator();
-        return await DescribeAsync(await connection.GetStatusAsync(ct), ct);
+        return await DescribeAsync(await signIn.StatusAsync(ct), ct);
     }
 
     public async Task<CloudStatusDto> StartConnectAsync(string? server, CancellationToken ct = default)
@@ -55,9 +56,67 @@ internal sealed class MatCloudAccount(
             throw new BizException("cloud_no_data_folder", "connections.MatCloud.NoData");
         }
 
+        return await DescribeAsync(await signIn.InTurnAsync(() => StartOnceAsync(server, ct), ct), ct);
+    }
+
+    public async Task<CloudStatusDto> PollAsync(CancellationToken ct = default)
+    {
+        DemandAdministrator();
+        var server = (await signIn.StatusAsync(ct)).Server ?? MatCloudOptions.DefaultServer;
+        var answer = CloudAnswer.Listen();
+        MatCloudStatus now;
+        try
+        {
+            now = await signIn.AskAsync(ct);
+        }
+        catch (Exception ex) when (FromOutside(ex, ct))
+        {
+            throw Problem(ex, server, field: null);
+        }
+
+        // MatPlatform goes on waiting without a word when nobody answered: "not confirmed yet" would be wrong
+        return now.State == MatCloudState.Pending && answer.IsMissing
+            ? throw Unreached(server, field: null)
+            : await DescribeAsync(now, ct);
+    }
+
+    public async Task<CloudStatusDto> CancelConnectAsync(CancellationToken ct = default)
+    {
+        DemandAdministrator();
+        signIn.Stop();
+        connection.CancelConnect();
+        return await StatusAsync(ct);
+    }
+
+    public async Task<CloudStatusDto> DisconnectAsync(CancellationToken ct = default)
+    {
+        DemandAdministrator();
+        var left = await signIn.InTurnAsync(DisconnectOnceAsync, ct);
+        return (await StatusAsync(ct)) with { LeftDevice = left };
+    }
+
+    public async Task<CloudStatusDto> CheckAsync(CancellationToken ct = default)
+    {
+        DemandAdministrator();
         if (await connection.IsConnectedAsync(ct))
         {
-            return await StatusAsync(ct);
+            var (state, message) = await AskAccountAsync(ct);
+            await checks.SaveAsync(ConnectionId, state, message, ct);
+        }
+
+        return await StatusAsync(ct);
+    }
+
+    /// <summary>
+    /// Starts a sign-in, unless MatBiz is connected or one is running: somebody may be confirming its code right now, so nothing typed elsewhere throws it
+    /// away. Whoever wants another address cancels first.
+    /// </summary>
+    private async Task<MatCloudStatus> StartOnceAsync(string? server, CancellationToken ct)
+    {
+        var now = await signIn.StatusAsync(ct);
+        if (now.State is MatCloudState.Connected or MatCloudState.Pending)
+        {
+            return now;
         }
 
         var address = CloudAddress.Server(server) ?? throw new BizException("cloud_address", "connections.MatCloud.Address") { Field = ServerField };
@@ -80,69 +139,37 @@ internal sealed class MatCloudAccount(
             throw Problem(ex, address, ServerField);
         }
 
-        signIn.Watch(host.Actor);
-        return await StatusAsync(ct);
+        now = await connection.GetStatusAsync(CancellationToken.None);
+        signIn.Watch(host.Actor, now);
+        return now;
     }
 
-    public async Task<CloudStatusDto> PollAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Ends the connection: the sign-out in MatCloud, the key, the last check, the entry of the audit log. What comes back is the name of the device when
+    /// MatCloud did not confirm the sign-out (switched off there, a problem, nobody answered): its key still works there until somebody removes it.
+    /// </summary>
+    private async Task<string?> DisconnectOnceAsync()
     {
-        DemandAdministrator();
-        var before = await connection.GetStatusAsync(ct);
-        try
-        {
-            return await DescribeAsync(await signIn.AskAsync(ct), ct);
-        }
-        catch (Exception ex) when (FromOutside(ex, ct))
-        {
-            throw Problem(ex, before.Server ?? MatCloudOptions.DefaultServer, field: null);
-        }
-    }
-
-    public async Task<CloudStatusDto> CancelConnectAsync(CancellationToken ct = default)
-    {
-        DemandAdministrator();
         signIn.Stop();
         connection.CancelConnect();
-        return await StatusAsync(ct);
-    }
-
-    public async Task<CloudStatusDto> DisconnectAsync(CancellationToken ct = default)
-    {
-        DemandAdministrator();
-        signIn.Stop();
-        connection.CancelConnect();
-        var before = await connection.GetStatusAsync(ct);
-        if (before.State != MatCloudState.NotConnected)
+        var before = await connection.GetStatusAsync(CancellationToken.None);
+        if (before.State == MatCloudState.NotConnected)
         {
-            await connection.DisconnectAsync(ct);
-            await checks.ClearAsync(ConnectionId, ct);
-            await audit.WriteAsync(
-                DisconnectedAction,
-                summary: Text.In(BizLanguages.Default, "connections.MatCloud.Audit.Disconnected", AccountOf(before), CloudAddress.Host(before.Server!)),
-                ct: ct);
+            return null;
         }
 
-        return await StatusAsync(ct);
+        var answer = CloudAnswer.Listen();
+        await connection.DisconnectAsync(CancellationToken.None);
+        var left = answer.LeftDevice;
+        await checks.ClearAsync(ConnectionId, CancellationToken.None);
+
+        // it stands in the log of the company the administrator works in, which others may read: no account and no address
+        await audit.WriteAsync(
+            DisconnectedAction,
+            summary: Text.In(BizLanguages.Default, left ? "connections.MatCloud.Audit.DisconnectedHere" : "connections.MatCloud.Audit.Disconnected"),
+            ct: CancellationToken.None);
+        return left ? CloudAddress.Name(before.DeviceName) ?? connection.Options.AppName : null;
     }
-
-    public async Task<CloudStatusDto> CheckAsync(CancellationToken ct = default)
-    {
-        DemandAdministrator();
-        if (await connection.IsConnectedAsync(ct))
-        {
-            var (state, message) = await AskAccountAsync(ct);
-            await checks.SaveAsync(ConnectionId, state, message, ct);
-        }
-
-        return await StatusAsync(ct);
-    }
-
-    /// <summary>The account for people: „Muster GmbH (firma)", or the one of the two there is.</summary>
-    public static string AccountOf(MatCloudStatus status) => (CloudAddress.Name(status.DisplayName), CloudAddress.Name(status.UserName)) switch
-    {
-        ({ } name, { } user) => $"{name} ({user})",
-        var (name, user) => name ?? user ?? "?",
-    };
 
     /// <summary>Asks for the account: the state to keep and the text key of what went wrong.</summary>
     private async Task<(string State, string? MessageKey)> AskAccountAsync(CancellationToken ct)
@@ -182,10 +209,29 @@ internal sealed class MatCloudAccount(
             MatCloudState.Connected => check?.State == nameof(CloudState.SwitchedOff) ? CloudState.SwitchedOff : CloudState.Connected,
             _ => CloudState.NotConnected,
         };
+        var message = state switch
+        {
+            CloudState.NotConnected => EndOfSignIn(status.Message),
+            CloudState.Lost => status.Message?.Contains("nicht mehr lesen", StringComparison.Ordinal) == true ? "connections.MatCloud.Lost.Key" : "connections.MatCloud.Lost.Removed",
+            CloudState.Connected or CloudState.SwitchedOff => check?.MessageKey,
+            _ => null,
+        };
         return new CloudStatusDto(state)
         {
             CanConnect = connection.Enabled,
-            Server = status.Server?.TrimEnd('/'),
+            StateKey = state switch
+            {
+                CloudState.Pending => "connections.MatCloud.State.Pending",
+                CloudState.Connected when check?.State == Unreachable => "connections.MatCloud.State.Unreachable",
+                CloudState.Connected when message is not null => "connections.MatCloud.State.CheckFailed",
+                CloudState.Connected => "connections.State.Connected",
+                CloudState.Lost => "connections.MatCloud.State.Lost",
+                CloudState.SwitchedOff => "connections.MatCloud.State.SwitchedOff",
+                _ => CloudStatusDto.NotConnectedKey,
+            },
+
+            // a sign-in that ended without a connection: "once more" means the same address
+            Server = (status.Server ?? (message is null ? null : signIn.Server))?.TrimEnd('/'),
             Account = CloudAddress.Name(status.UserName),
             DisplayName = CloudAddress.Name(status.DisplayName),
             DeviceName = CloudAddress.Name(status.DeviceName),
@@ -193,13 +239,7 @@ internal sealed class MatCloudAccount(
             Code = CloudAddress.Code(status.Code),
             VerificationUrl = CloudAddress.Page(status.VerificationUrl),
             ExpiresAt = status.ExpiresAt,
-            MessageKey = state switch
-            {
-                CloudState.NotConnected => EndOfSignIn(status.Message),
-                CloudState.Lost => status.Message?.Contains("nicht mehr lesen", StringComparison.Ordinal) == true ? "connections.MatCloud.Lost.Key" : "connections.MatCloud.Lost.Removed",
-                CloudState.Connected or CloudState.SwitchedOff => check?.MessageKey,
-                _ => null,
-            },
+            MessageKey = message,
             CheckedAt = check?.At,
         };
     }
@@ -222,10 +262,9 @@ internal sealed class MatCloudAccount(
     /// <summary>A problem in MatBiz's words, by the status of the answer only.</summary>
     private static BizException Problem(Exception ex, string server, string? field)
     {
-        var host = CloudAddress.Host(server);
         if (ex is not MatCloudException { Status: { } status })
         {
-            return new BizException("cloud_unreachable", "connections.MatCloud.Unreachable", host) { Field = field };
+            return Unreached(server, field);
         }
 
         var key = status switch
@@ -235,8 +274,12 @@ internal sealed class MatCloudAccount(
             HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError => "connections.MatCloud.Busy",
             _ => "connections.MatCloud.NoMatCloud",
         };
-        return new BizException("cloud_refused", key, host) { Field = field };
+        return new BizException("cloud_refused", key, CloudAddress.Host(server)) { Field = field };
     }
+
+    /// <summary>Nobody answered at <paramref name="server"/>.</summary>
+    private static BizException Unreached(string server, string? field) =>
+        new("cloud_unreachable", "connections.MatCloud.Unreachable", CloudAddress.Host(server)) { Field = field };
 
     private void DemandAdministrator()
     {

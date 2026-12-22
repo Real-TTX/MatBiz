@@ -46,6 +46,7 @@
   "connections.MatCloud.State.Lost": "Connection lost",
   "connections.MatCloud.State.SwitchedOff": "Switched off",
   "connections.MatCloud.State.Unreachable": "Not reachable",
+  "connections.MatCloud.State.CheckFailed": "Check failed",
   "connections.MatCloud.Lost.Removed": "MatCloud no longer knows this device. Connect it again.",
   "connections.MatCloud.Lost.Key": "The key of the connection can no longer be read. Connect again.",
   "connections.MatCloud.SwitchedOff.Text": "MatBiz is switched off in MatCloud. Switch it on there, then check.",
@@ -55,6 +56,8 @@
   "connections.MatCloud.Reconnect": "Connect again",
   "connections.MatCloud.DisconnectConfirm": "Disconnect MatBiz from MatCloud? The backups in MatCloud stay.",
   "connections.MatCloud.Disconnected": "MatBiz is no longer connected with MatCloud.",
-  "connections.MatCloud.Audit.Connected": "Connected with MatCloud: {0}, {1}",
-  "connections.MatCloud.Audit.Disconnected": "Disconnected from MatCloud: {0}, {1}"
+  "connections.MatCloud.LeftDevice": "MatCloud did not confirm the sign-out, so remove the device “{0}” there.",
+  "connections.MatCloud.Audit.Connected": "Connected with MatCloud",
+  "connections.MatCloud.Audit.Disconnected": "Disconnected from MatCloud",
+  "connections.MatCloud.Audit.DisconnectedHere": "Disconnected from MatCloud, the device is still signed in there"
 }

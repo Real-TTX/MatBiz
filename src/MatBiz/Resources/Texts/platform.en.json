@@ -3,7 +3,6 @@
   "platform.Consumes.Identity": "Signs people in with",
   "platform.Consumes.Mail": "Sends mail through",
   "platform.Consumes.Ai": "Makes suggestions with AI through",
-  "platform.Consumes.Cloud": "Backs up and sends through the account at",
   "platform.Tile.Version": "Version",
   "platform.Page.Overview": "Overview",
   "platform.Page.Settings": "Settings",

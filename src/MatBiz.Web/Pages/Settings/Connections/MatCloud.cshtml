@@ -13,6 +13,7 @@
     var s = Model.Status;
     var known = s.State is CloudState.Connected or CloudState.Lost or CloudState.SwitchedOff;
     var tone = s.State == CloudState.Lost ? "mat-alert--danger" : "mat-alert--warning";
+    var pill = s.State == CloudState.Lost ? "mat-pill--error" : s.State == CloudState.SwitchedOff || s.MessageKey is not null ? "mat-pill--warn" : "mat-pill--ok";
 }
 @section TopActions {
     @if (known)
@@ -36,6 +37,10 @@
 {
     <div class="mat-alert mat-alert--warning" role="status" id="cloud-no-data">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["connections.MatCloud.NoData"]</div></div>
 }
+@if (Model.LeftDevice is { } device)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="cloud-left-device">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["connections.MatCloud.LeftDevice", device]</div></div>
+}
 @if (Model.Notice is { } notice)
 {
     <div class="mat-alert mat-alert--info" role="status" id="cloud-notice">@UiHtml.Icon("info")<div class="mat-alert__body">@notice</div></div>
@@ -50,7 +55,7 @@
 }
 @if (s.State == CloudState.Pending)
 {
-    <form class="mat-form" method="post" id="cloud-pending" data-cloud-link="@(MatBiz.Web.Pages.Settings.Connections.MatCloudModel.Address)?handler=State">
+    <form class="mat-form" method="post" id="cloud-pending" data-cloud-link="@(MatBiz.Web.Pages.Settings.Connections.MatCloudModel.Address)?handler=State" data-cloud-code="@s.Code">
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["connections.MatCloud.Pending"]</h2></div>
             <div class="mat-card__body mat-stack">
@@ -75,18 +80,7 @@ else if (known)
     <div class="mat-card" id="cloud-account">
         <div class="mat-card__head">
             <h2 class="mat-card__title mat-flex-grow">@L["connections.MatCloud.Connection"]</h2>
-            @switch (s.State)
-            {
-                case CloudState.Lost:
-                    <span class="mat-pill mat-pill--error">@L["connections.MatCloud.State.Lost"]</span>
-                    break;
-                case CloudState.SwitchedOff:
-                    <span class="mat-pill mat-pill--warn">@L["connections.MatCloud.State.SwitchedOff"]</span>
-                    break;
-                default:
-                    <span class="mat-pill mat-pill--ok">@L["connections.State.Connected"]</span>
-                    break;
-            }
+            <span class="mat-pill @pill" id="cloud-state">@L[s.StateKey]</span>
         </div>
         <div class="mat-card__body">
             <dl class="mat-kv">

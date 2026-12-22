@@ -47,7 +47,6 @@ stehen sie als auskommentierte Zeilen.
 | `MATIDENTITY_INTERNAL_URL` | Adresse von MatIdentity im selben Netz, wenn sie von der öffentlichen abweicht. |
 | `MATSMTP_HOST`, `MATSMTP_PORT`, `MATSMTP_USERNAME`, `MATSMTP_PASSWORD`, `MATSMTP_FROM`, `MATSMTP_TLS` | Bindung `mail.smtp`: alle Mails über MatSMTP; die eigenen SMTP-Einstellungen sind dann fest. |
 | `MATAI_URL`, `MATAI_KEY`, `MATAI_MODEL` | Bindung `ai.openai`: Vorschläge des Assistenten über MatAi (ab C-06). |
-| `MAT_CLOUD_ACCOUNT_URL`, `MAT_CLOUD_ACCOUNT_INTERNAL_URL`, `MAT_CLOUD_ACCOUNT_KEY` | Bindung `cloud.account` durch einen Broker; sonst verbindet sich MatBiz selbst unter „Verbindungen“ mit MatCloud (C-04). |
 | `NUGET_AUTH_TOKEN` | Nur zum Bauen: Token mit `read:packages` für GitHub Packages (`MatUi`, `MatBill.Domain`); beim Image als Geheimnis `nuget_auth_token`. |
 
 Jede Bindung lässt sich auch ohne Broker eintragen: mit den Variablen oben oder, wo MatPlatform es erlaubt, von Hand unter

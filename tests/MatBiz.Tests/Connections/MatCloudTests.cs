@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Audit;
 using MatBiz.Contracts.Connections;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Settings;
+using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Settings;
@@ -44,7 +46,7 @@ public sealed class MatCloudTests(CloudFactory app)
         Assert.Contains(">WXYZ-1234<", html, StringComparison.Ordinal);
         Assert.Contains("href=\"https://cloud.test/Connect?code=WXYZ-1234\" target=\"_blank\" rel=\"noopener noreferrer\"", html, StringComparison.Ordinal);
         Assert.Contains("/js/cloud-link.js", html, StringComparison.Ordinal);
-        Assert.Equal("Pending", (await client.GetJsonAsync<StateAnswer>(Page + "?handler=State")).State);
+        Assert.Equal(new StateAnswer("Pending", "WXYZ-1234"), await client.GetJsonAsync<StateAnswer>(Page + "?handler=State"));
         Assert.Contains("Wartet auf Bestätigung", await client.AssertPageAsync(Overview), StringComparison.Ordinal);
 
         // nobody confirmed yet
@@ -75,7 +77,7 @@ public sealed class MatCloudTests(CloudFactory app)
 
         // one entry in the audit log, of the person who started it
         var entry = Assert.Single(await app.AuditAsync(audit));
-        Assert.Equal(("connections.matcloud.connected", TestActors.AdminId, "Mit MatCloud verbunden: Muster GmbH (firma), cloud.test"), (entry.Action, entry.ActorId, entry.Summary));
+        Assert.Equal(("connections.matcloud.connected", TestActors.AdminId, "Mit MatCloud verbunden"), (entry.Action, entry.ActorId, entry.Summary));
     }
 
     [DatabaseFact]
@@ -188,7 +190,7 @@ public sealed class MatCloudTests(CloudFactory app)
         Assert.Null(await app.InScopeAsync(sp => sp.GetRequiredService<ConnectionChecks>().LastAsync("matcloud")));
         Assert.Contains("Mit MatCloud verbinden", await client.AssertPageAsync(Page), StringComparison.Ordinal);
         var entry = Assert.Single(await app.AuditAsync(audit));
-        Assert.Equal(("connections.matcloud.disconnected", "Von MatCloud getrennt: Muster GmbH (firma), cloud.test"), (entry.Action, entry.Summary));
+        Assert.Equal(("connections.matcloud.disconnected", "Von MatCloud getrennt"), (entry.Action, entry.Summary));
 
         // a second click (another window) ends nothing and notes nothing
         Assert.Equal(CloudState.NotConnected, (await app.CloudAsync(c => c.DisconnectAsync())).State);
@@ -202,17 +204,247 @@ public sealed class MatCloudTests(CloudFactory app)
     }
 
     [DatabaseFact]
+    public async Task Disconnect_without_a_sign_out_says_that_the_device_is_still_in_MatCloud()
+    {
+        var problems = new (string What, Action Break)[]
+        {
+            ("switched off there", () => app.Cloud.AppSwitchedOff = true),
+            ("a problem there", () => app.Cloud.Answer = _ => FakeMatCloud.Refusal(HttpStatusCode.InternalServerError)),
+            ("nobody answers", () => app.Cloud.Unreachable = true),
+        };
+        foreach (var (what, @break) in problems)
+        {
+            var client = await app.ConnectedAsync();
+            var device = (await app.CloudAsync(c => c.StatusAsync())).DeviceName;
+            var audit = await app.LastAuditAsync();
+            @break();
+            await app.CloudAsync(c => c.CheckAsync());
+
+            using (var ended = await client.PostFormAsync(Page, new Dictionary<string, string>(), Page + "?handler=Disconnect"))
+            {
+                Assert.True(ended.StatusCode == HttpStatusCode.Redirect, what);
+            }
+
+            // forgotten here all the same, and one sentence with the name of the device, which only the page of administrators shows; once
+            Assert.False(File.Exists(app.FilePath), what);
+            var html = await client.AssertPageAsync(Page);
+            Assert.False(string.IsNullOrEmpty(device));
+            Assert.Contains($"MatCloud hat die Abmeldung nicht bestätigt: Entferne dort das Gerät „{device}“.", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("MatBiz ist nicht mehr mit MatCloud verbunden.", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("nicht bestätigt: Entferne", await client.AssertPageAsync(Page), StringComparison.Ordinal);
+            var entry = Assert.Single(await app.AuditAsync(audit));
+            Assert.Equal(("connections.matcloud.disconnected", "Von MatCloud getrennt, das Gerät ist dort noch angemeldet"), (entry.Action, entry.Summary));
+        }
+
+        // 401 counts as signed out: MatCloud does not know the key any more. A lost connection has no key to sign out with
+        foreach (var check in new[] { false, true })
+        {
+            var client = await app.ConnectedAsync();
+            var audit = await app.LastAuditAsync();
+            app.Cloud.DeviceRemoved = true;
+            if (check)
+            {
+                Assert.Equal(CloudState.Lost, (await app.CloudAsync(c => c.CheckAsync())).State);
+            }
+
+            using var ended = await client.PostFormAsync(Page, new Dictionary<string, string>(), Page + "?handler=Disconnect");
+            Assert.Contains("MatBiz ist nicht mehr mit MatCloud verbunden.", await client.AssertPageAsync(Page), StringComparison.Ordinal);
+            Assert.Equal("Von MatCloud getrennt", Assert.Single(await app.AuditAsync(audit)).Summary);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Leaving_the_page_does_not_stop_a_disconnect()
+    {
+        await app.ConnectedAsync();
+        await app.CloudAsync(c => c.CheckAsync());
+        var audit = await app.LastAuditAsync();
+        using var left = new CancellationTokenSource();
+        app.Cloud.Answer = r =>
+        {
+            if (!r.RequestUri!.AbsolutePath.EndsWith("/devices/logout", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            left.Cancel();
+            throw new OperationCanceledException();
+        };
+
+        var status = await app.CloudAsync(c => c.DisconnectAsync(left.Token));
+
+        Assert.True(left.IsCancellationRequested);
+        Assert.Equal(CloudState.NotConnected, status.State);
+        Assert.False(File.Exists(app.FilePath));
+        Assert.Null(await app.InScopeAsync(sp => sp.GetRequiredService<ConnectionChecks>().LastAsync("matcloud")));
+        Assert.Equal("connections.matcloud.disconnected", Assert.Single(await app.AuditAsync(audit)).Action);
+    }
+
+    [DatabaseFact]
+    public async Task The_audit_log_of_a_company_does_not_name_the_account()
+    {
+        await app.FreshAsync();
+        var company = await app.CreateCompanyAsync("Protokoll " + Random.Shared.NextInt64(10_000, 1_000_000_000));
+        var admin = TestActors.Admin(company.Id);
+        Task<CloudStatusDto> InCompanyAsync(Func<ICloudAccount, Task<CloudStatusDto>> action) => app.AsAsync(admin, sp => action(sp.GetRequiredService<ICloudAccount>()));
+        async Task ConnectAsync()
+        {
+            await InCompanyAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
+            app.Cloud.Approve();
+            Assert.Equal(CloudState.Connected, (await InCompanyAsync(c => c.PollAsync())).State);
+        }
+
+        await ConnectAsync();
+        await InCompanyAsync(c => c.DisconnectAsync());
+        await ConnectAsync();
+        app.Cloud.AppSwitchedOff = true;
+        await InCompanyAsync(c => c.DisconnectAsync());
+
+        // whoever may read the log of the company sees who and when, and nothing of the account of the installation
+        var reader = TestActors.Person(company.Id, KernelRights.AuditRead);
+        var log = await app.AsAsync(reader, sp => sp.GetRequiredService<AuditTrail>().SearchAsync(new AuditQuery(Kind: AuditQuery.OtherKind, Source: "kernel")));
+        var entries = log.Items.Where(e => e.Action.StartsWith("connections.", StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            ["connections.matcloud.disconnected", "connections.matcloud.connected", "connections.matcloud.disconnected", "connections.matcloud.connected"],
+            entries.Select(e => e.Action));
+        Assert.All(entries, e => Assert.All(
+            new[] { "Muster GmbH", "firma", "cloud.test", "(" },
+            word => Assert.DoesNotContain(word, e.Summary, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [DatabaseFact]
     public async Task An_expired_code_says_so_and_offers_to_connect_again()
     {
         var client = await app.FreshAsync();
         await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
         app.Clock.Advance(TimeSpan.FromMinutes(11));
+        await RoundsAsync(async () => (await app.CloudAsync(c => c.StatusAsync())).State == CloudState.NotConnected);
 
         var html = await client.AssertPageAsync(Page);
 
         Assert.Contains("Der Code ist abgelaufen.", html, StringComparison.Ordinal);
         Assert.Contains("Mit MatCloud verbinden", html, StringComparison.Ordinal);
         Assert.DoesNotContain("WXYZ-1234", html, StringComparison.Ordinal);
+
+        // "once more" means the same address, not the suggestion of an empty page
+        Assert.Contains("value=\"https://cloud.test\"", html, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_code_confirmed_in_its_last_second_still_connects()
+    {
+        await app.FreshAsync();
+        var audit = await app.LastAuditAsync();
+        var expires = (await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server))).ExpiresAt!.Value;
+
+        // every question in time comes before the confirmation; MatCloud hands the key of a confirmed code out after it expired, too
+        app.Cloud.Answer = r => r.RequestUri!.AbsolutePath.EndsWith("/link/poll", StringComparison.Ordinal) && app.Clock.GetUtcNow() < expires ? FakeMatCloud.Waiting() : null;
+        app.Clock.Advance(expires - app.Clock.GetUtcNow() - TimeSpan.FromSeconds(1));
+        Assert.Equal(CloudState.Pending, (await app.CloudAsync(c => c.PollAsync())).State);
+        app.Cloud.Approve();
+        app.Clock.Advance(TimeSpan.FromSeconds(2));
+
+        // a page that looks in between does not give the code up
+        await RoundsAsync(async () => (await app.CloudAsync(c => c.StatusAsync())).State != CloudState.Pending);
+
+        // asked by hand it waits until the loop has noted what it found
+        Assert.Equal(CloudState.Connected, (await app.CloudAsync(c => c.PollAsync())).State);
+        Assert.Equal("connections.matcloud.connected", Assert.Single(await app.AuditAsync(audit)).Action);
+    }
+
+    [DatabaseFact]
+    public async Task A_caller_who_gives_up_does_not_lose_the_key()
+    {
+        await app.FreshAsync();
+        var audit = await app.LastAuditAsync();
+        await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
+        app.Cloud.Approve();
+        using var left = new CancellationTokenSource();
+        app.Cloud.Answer = r =>
+        {
+            if (r.RequestUri!.AbsolutePath.EndsWith("/link/poll", StringComparison.Ordinal))
+            {
+                left.Cancel();
+            }
+
+            return null;
+        };
+
+        try
+        {
+            await app.CloudAsync(c => c.PollAsync(left.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            // nobody reads the answer any more
+        }
+
+        Assert.True(left.IsCancellationRequested);
+        app.Cloud.Answer = null;
+        Assert.Equal(CloudState.Connected, (await app.CloudAsync(c => c.StatusAsync())).State);
+        Assert.True(File.Exists(app.FilePath));
+        Assert.Equal("connections.matcloud.connected", Assert.Single(await app.AuditAsync(audit)).Action);
+    }
+
+    [DatabaseFact]
+    public async Task A_failed_attempt_leaves_a_running_sign_in_alone()
+    {
+        var client = await app.FreshAsync();
+        await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
+        app.Cloud.Unreachable = true;
+
+        // the form of an older copy of the page: it leads to the code that is waiting
+        using (var other = await client.PostFormAsync(Page, new Dictionary<string, string> { ["Server"] = "https://other.test" }, Page + "?handler=Connect"))
+        {
+            Assert.Equal((HttpStatusCode.Redirect, Page), (other.StatusCode, other.Headers.Location?.ToString()));
+        }
+
+        Assert.DoesNotContain(app.Cloud.Requests, r => r.Contains("other.test", StringComparison.Ordinal));
+        Assert.Contains(">WXYZ-1234<", await client.AssertPageAsync(Page), StringComparison.Ordinal);
+        app.Cloud.Unreachable = false;
+        app.Cloud.Approve();
+        Assert.Equal(CloudState.Connected, (await app.CloudAsync(c => c.PollAsync())).State);
+    }
+
+    [DatabaseFact]
+    public async Task A_question_nobody_answers_says_so_and_goes_on_waiting()
+    {
+        var client = await app.FreshAsync();
+        await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
+        app.Cloud.Unreachable = true;
+
+        using (var asked = await client.PostFormAsync(Page, new Dictionary<string, string>(), Page + "?handler=Poll"))
+        {
+            Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
+            var html = WebUtility.HtmlDecode(await asked.Content.ReadAsStringAsync());
+            Assert.Contains("MatCloud (cloud.test) ist nicht erreichbar.", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Der Code ist noch nicht bestätigt.", html, StringComparison.Ordinal);
+            Assert.Contains(">WXYZ-1234<", html, StringComparison.Ordinal);
+        }
+
+        var problem = await Assert.ThrowsAsync<BizException>(() => app.CloudAsync(c => c.PollAsync()));
+        Assert.Equal(("cloud_unreachable", (string?)null), (problem.Code, problem.Field));
+        Assert.Equal(CloudState.Pending, (await app.CloudAsync(c => c.StatusAsync())).State);
+
+        app.Cloud.Unreachable = false;
+        app.Cloud.Approve();
+        Assert.Equal(CloudState.Connected, (await app.CloudAsync(c => c.PollAsync())).State);
+    }
+
+    [DatabaseFact]
+    public async Task The_state_carries_the_code_that_is_valid_now()
+    {
+        var client = await app.FreshAsync();
+        await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
+        Assert.Contains("data-cloud-code=\"WXYZ-1234\"", await client.AssertPageAsync(Page), StringComparison.Ordinal);
+        Assert.Equal(new StateAnswer("Pending", "WXYZ-1234"), await client.GetJsonAsync<StateAnswer>(Page + "?handler=State"));
+
+        // cancelled and started again elsewhere: the page with the first code learns that another one is valid
+        await app.CloudAsync(c => c.CancelConnectAsync());
+        Assert.Equal(new StateAnswer("NotConnected", null), await client.GetJsonAsync<StateAnswer>(Page + "?handler=State"));
+        await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
+        Assert.Equal(new StateAnswer("Pending", FakeMatCloud.CodeOf(2)), await client.GetJsonAsync<StateAnswer>(Page + "?handler=State"));
+        Assert.Contains($"data-cloud-code=\"{FakeMatCloud.CodeOf(2)}\"", await client.AssertPageAsync(Page), StringComparison.Ordinal);
     }
 
     [DatabaseFact]
@@ -223,7 +455,9 @@ public sealed class MatCloudTests(CloudFactory app)
         await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
         app.Cloud.Deny();
         Assert.Equal(CloudState.NotConnected, (await app.CloudAsync(c => c.PollAsync())).State);
-        Assert.Contains("Die Anmeldung wurde in MatCloud abgelehnt.", await client.AssertPageAsync(Page), StringComparison.Ordinal);
+        var refused = await client.AssertPageAsync(Page);
+        Assert.Contains("Die Anmeldung wurde in MatCloud abgelehnt.", refused, StringComparison.Ordinal);
+        Assert.Contains("value=\"https://cloud.test\"", refused, StringComparison.Ordinal);
 
         await app.CloudAsync(c => c.StartConnectAsync(FakeMatCloud.Server));
         using (var cancelled = await client.PostFormAsync(Page, new Dictionary<string, string>(), Page + "?handler=Cancel"))
@@ -233,7 +467,7 @@ public sealed class MatCloudTests(CloudFactory app)
 
         app.Cloud.Approve();
         var status = await app.CloudAsync(c => c.PollAsync());
-        Assert.Equal((CloudState.NotConnected, (string?)null), (status.State, status.MessageKey));
+        Assert.Equal((CloudState.NotConnected, (string?)null, (string?)null), (status.State, status.MessageKey, status.Server));
         Assert.Empty(await app.AuditAsync(audit));
     }
 
@@ -448,12 +682,36 @@ public sealed class MatCloudTests(CloudFactory app)
         var status = await app.CloudAsync(c => c.CheckAsync());
 
         Assert.Equal((CloudState.Connected, "connections.MatCloud.Check.Unreachable"), (status.State, status.MessageKey));
-        Assert.Contains("MatCloud hat bei der letzten Prüfung nicht geantwortet.", await client.AssertPageAsync(Page), StringComparison.Ordinal);
-        Assert.Contains("Nicht erreichbar", await client.AssertPageAsync(Overview), StringComparison.Ordinal);
+        var page = await client.AssertPageAsync(Page);
+        Assert.Contains("MatCloud hat bei der letzten Prüfung nicht geantwortet.", page, StringComparison.Ordinal);
+        Assert.Matches("mat-pill--warn\"[^>]*>Nicht erreichbar<", page);
+        Assert.Contains(">Nicht erreichbar<", await client.AssertPageAsync(Overview), StringComparison.Ordinal);
 
         app.Cloud.Unreachable = false;
         status = await app.CloudAsync(c => c.CheckAsync());
         Assert.Equal((CloudState.Connected, (string?)null), (status.State, status.MessageKey));
+        Assert.Matches("mat-pill--ok\"[^>]*>Verbunden<", await client.AssertPageAsync(Page));
+    }
+
+    [DatabaseFact]
+    public async Task A_refused_check_says_the_same_on_the_card_and_on_the_page()
+    {
+        var client = await app.ConnectedAsync();
+        app.Cloud.Answer = _ => FakeMatCloud.Refusal(HttpStatusCode.InternalServerError);
+
+        var status = await app.CloudAsync(c => c.CheckAsync());
+
+        // MatCloud answered, so nobody goes looking for a problem of the network
+        Assert.Equal((CloudState.Connected, "connections.MatCloud.Check.Refused"), (status.State, status.MessageKey));
+        var overview = await client.AssertPageAsync(Overview);
+        var page = await client.AssertPageAsync(Page);
+        Assert.Contains("MatCloud hat die letzte Prüfung abgelehnt.", page, StringComparison.Ordinal);
+        Assert.All(new[] { overview, page }, html =>
+        {
+            Assert.Matches("mat-pill--warn\"[^>]*>Prüfung fehlgeschlagen<", html);
+            Assert.DoesNotContain("Nicht erreichbar", html, StringComparison.Ordinal);
+            Assert.DoesNotContain(">Verbunden<", html, StringComparison.Ordinal);
+        });
     }
 
     [DatabaseFact]
@@ -503,5 +761,5 @@ public sealed class MatCloudTests(CloudFactory app)
         Assert.Fail("The sign-in was not asked about in time.");
     }
 
-    private sealed record StateAnswer(string State);
+    private sealed record StateAnswer(string State, string? Code);
 }

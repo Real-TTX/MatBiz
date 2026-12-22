@@ -280,38 +280,28 @@ public sealed class PlatformApiTests(PlatformFactory app)
     [DatabaseFact]
     public async Task The_Connections_area_is_for_administrators_and_says_what_MatBiz_uses()
     {
-        // cloud.account entered by hand in the Connections area (a key capability), mail.smtp from the variables
-        await app.InScopeAsync(async sp =>
-        {
-            await sp.GetRequiredService<MatBindingStore>().SetUsedAsync(MatCapabilities.CloudAccount, new Dictionary<string, string>
-            {
-                [MatCapabilities.Url] = "https://cloud.example.test",
-                [MatCapabilities.Key] = "cloud-key-of-the-test",
-            });
-            return true;
-        });
-
+        // mail.smtp and ai.openai (a key capability) from the variables
         var text = await app.Platform().GetStringAsync(new Uri("/api/connections", UriKind.Relative));
         using (var doc = JsonDocument.Parse(text))
         {
             var uses = doc.RootElement.GetProperty("uses").EnumerateArray().ToDictionary(u => u.GetProperty("capability").GetString()!, u => u.Clone());
             Assert.Equal(
-                new HashSet<string> { MatCapabilities.IdentityOidc, MatCapabilities.MailSmtp, MatCapabilities.AiOpenAi, MatCapabilities.CloudAccount },
+                new HashSet<string> { MatCapabilities.IdentityOidc, MatCapabilities.MailSmtp, MatCapabilities.AiOpenAi },
                 uses.Keys.ToHashSet());
             Assert.All(uses.Values, u => Assert.True(u.GetProperty("optional").GetBoolean()));
             Assert.Equal("none", uses[MatCapabilities.IdentityOidc].GetProperty("source").GetString());
             Assert.Equal("variables", uses[MatCapabilities.MailSmtp].GetProperty("source").GetString());
-            Assert.Equal("byHand", uses[MatCapabilities.CloudAccount].GetProperty("source").GetString());
+            Assert.Equal("variables", uses[MatCapabilities.AiOpenAi].GetProperty("source").GetString());
             var password = uses[MatCapabilities.MailSmtp].GetProperty("values").EnumerateArray().Single(v => v.GetProperty("key").GetString() == "password");
             Assert.True(password.GetProperty("value").GetProperty("isSet").GetBoolean());
-            var key = uses[MatCapabilities.CloudAccount].GetProperty("values").EnumerateArray().Single(v => v.GetProperty("key").GetString() == MatCapabilities.Key);
+            var key = uses[MatCapabilities.AiOpenAi].GetProperty("values").EnumerateArray().Single(v => v.GetProperty("key").GetString() == MatCapabilities.Key);
             Assert.True(key.GetProperty("value").GetProperty("isSet").GetBoolean());
             Assert.Empty(doc.RootElement.GetProperty("offers").EnumerateArray());
             Assert.Equal("matbiz", doc.RootElement.GetProperty("contributes").GetProperty("launchers")[0].GetProperty("id").GetString());
         }
 
         Assert.DoesNotContain(PlatformFactory.SmtpPassword, text, StringComparison.Ordinal);
-        Assert.DoesNotContain("cloud-key-of-the-test", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(PlatformFactory.AiKey, text, StringComparison.Ordinal);
 
         // the page: an administrator sees the area, a person who is none gets 403
         var admin = await app.CreateAccountAsync(role: AccountRole.Admin);

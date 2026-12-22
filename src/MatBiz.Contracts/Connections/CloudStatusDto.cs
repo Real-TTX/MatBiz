@@ -26,10 +26,19 @@ public enum CloudState
 /// <param name="State">Where the connection stands.</param>
 public sealed record CloudStatusDto(CloudState State)
 {
+    /// <summary>The text key of "not connected".</summary>
+    public const string NotConnectedKey = "connections.State.NotConnected";
+
+    /// <summary>The text key of the state in a word or two, the same on the card and on the page ("Nicht erreichbar" after a check nobody answered).</summary>
+    public string StateKey { get; init; } = NotConnectedKey;
+
     /// <summary>False when MatBiz has no data folder: it cannot keep a connection.</summary>
     public bool CanConnect { get; init; } = true;
 
-    /// <summary>The address of the MatCloud, without a slash at the end; null when not connected.</summary>
+    /// <summary>
+    /// The address of the MatCloud, without a slash at the end. Not connected: the one of a sign-in that has just ended without a connection
+    /// (<see cref="MessageKey"/> says why), else null.
+    /// </summary>
     public string? Server { get; init; }
 
     /// <summary>The account's name for signing in.</summary>
@@ -58,4 +67,10 @@ public sealed record CloudStatusDto(CloudState State)
 
     /// <summary>When the connection was checked last; null for never.</summary>
     public DateTimeOffset? CheckedAt { get; init; }
+
+    /// <summary>
+    /// Only as the answer of disconnecting: the name of the device when MatCloud did not confirm the sign-out. The key is forgotten here, but it works
+    /// there until somebody removes the device. Null when MatCloud signed it out.
+    /// </summary>
+    public string? LeftDevice { get; init; }
 }

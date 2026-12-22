@@ -109,7 +109,7 @@ public sealed class PlatformDefinitionTests
     }
 
     [Fact]
-    public void MatBiz_consumes_four_capabilities_all_optional_and_provides_none()
+    public void MatBiz_consumes_three_capabilities_all_optional_and_provides_none()
     {
         foreach (var language in new[] { "de", "en" })
         {
@@ -117,7 +117,7 @@ public sealed class PlatformDefinitionTests
             Assert.Equal(MatApiDefinition.ContractVersion, definition.Contract);
             Assert.Empty(definition.Provides);
             Assert.Equal(
-                [MatCapabilities.IdentityOidc, MatCapabilities.MailSmtp, MatCapabilities.AiOpenAi, MatCapabilities.CloudAccount],
+                [MatCapabilities.IdentityOidc, MatCapabilities.MailSmtp, MatCapabilities.AiOpenAi],
                 definition.Consumes.Select(c => c.Capability));
             Assert.All(definition.Consumes, c => Assert.True(c.Optional));
             Assert.All(definition.Consumes, c => Assert.False(string.IsNullOrWhiteSpace(c.Label)));

@@ -3,7 +3,6 @@
   "platform.Consumes.Identity": "Meldet Personen an über",
   "platform.Consumes.Mail": "Sendet Mails über",
   "platform.Consumes.Ai": "Schlägt mit KI vor über",
-  "platform.Consumes.Cloud": "Sichert und sendet über das Konto bei",
   "platform.Tile.Version": "Version",
   "platform.Page.Overview": "Übersicht",
   "platform.Page.Settings": "Einstellungen",

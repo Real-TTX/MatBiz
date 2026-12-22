@@ -86,7 +86,8 @@ internal sealed class AppPlatform(
         o.Consumes(MatCapabilities.IdentityOidc, optional: true, label: L("platform.Consumes.Identity"));
         o.Consumes(MatCapabilities.MailSmtp, optional: true, label: L("platform.Consumes.Mail"));
         o.Consumes(MatCapabilities.AiOpenAi, optional: true, label: L("platform.Consumes.Ai"));
-        o.Consumes(MatCapabilities.CloudAccount, optional: true, label: L("platform.Consumes.Cloud"));
+
+        // not cloud.account: MatBiz connects itself with MatCloud (C-04) and reads no binding for it, so the area "Weitere Anbindungen" must not offer a form
 
         // the tiles: the version, then what the kernel, the host and the modules that are on somewhere count
         var tiles = facts.Tiles.Where(t => t.Key != "version").GroupBy(t => t.Key, StringComparer.Ordinal).Select(g => g.First()).ToList();

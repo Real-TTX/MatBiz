@@ -65,6 +65,9 @@ public sealed class ConnectionsOverviewTests
         Assert.Contains("0 von 1 verbunden", overview, StringComparison.Ordinal);
         Assert.Contains(">Mit MatCloud verbinden<", overview, StringComparison.Ordinal);
         Assert.Contains(">Weitere Anbindungen<", overview, StringComparison.Ordinal);
+
+        // MatCloud is the card alone: no second row "Nicht verbunden" with a form that does nothing
+        Assert.DoesNotContain("cloud.account", overview, StringComparison.Ordinal);
         Assert.DoesNotContain("Alle prüfen", overview, StringComparison.Ordinal);
 
         var page = await client.AssertPageAsync(Page, "MatCloud");

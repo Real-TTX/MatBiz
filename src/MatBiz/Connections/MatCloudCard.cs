@@ -20,14 +20,13 @@ internal sealed class MatCloudCard(ICloudAccount cloud) : IConnectionCard
     {
         // a check without an answer: the connection is there, but somebody should look
         var failed = status.State == CloudState.Connected && status.MessageKey is not null;
-        var (state, text, action) = status.State switch
+        var (state, action) = status.State switch
         {
-            CloudState.Pending => (ConnectionState.NotConnected, "connections.MatCloud.State.Pending", "connections.MatCloud.ShowCode"),
-            CloudState.Connected when failed => (ConnectionState.Problem, "connections.MatCloud.State.Unreachable", "connections.Open"),
-            CloudState.Connected => (ConnectionState.Connected, "connections.State.Connected", "connections.Open"),
-            CloudState.Lost => (ConnectionState.Problem, "connections.MatCloud.State.Lost", "connections.MatCloud.Reconnect"),
-            CloudState.SwitchedOff => (ConnectionState.Problem, "connections.MatCloud.State.SwitchedOff", "connections.Open"),
-            _ => (ConnectionState.NotConnected, "connections.State.NotConnected", "connections.MatCloud.Connect"),
+            CloudState.Pending => (ConnectionState.NotConnected, "connections.MatCloud.ShowCode"),
+            CloudState.Connected => (failed ? ConnectionState.Problem : ConnectionState.Connected, "connections.Open"),
+            CloudState.Lost => (ConnectionState.Problem, "connections.MatCloud.Reconnect"),
+            CloudState.SwitchedOff => (ConnectionState.Problem, "connections.Open"),
+            _ => (ConnectionState.NotConnected, "connections.MatCloud.Connect"),
         };
 
         var facts = new List<ConnectionFactDto>();
@@ -41,7 +40,7 @@ internal sealed class MatCloudCard(ICloudAccount cloud) : IConnectionCard
             }
         }
 
-        return new ConnectionCardDto(MatCloudAccount.ConnectionId, "connections.MatCloud.Title", "connections.MatCloud.Text", "cloud", state, Text.T(text), "/Settings/Connections/MatCloud", action)
+        return new ConnectionCardDto(MatCloudAccount.ConnectionId, "connections.MatCloud.Title", "connections.MatCloud.Text", "cloud", state, Text.T(status.StateKey), "/Settings/Connections/MatCloud", action)
         {
             Facts = facts,
             CanCheck = status.State is CloudState.Connected or CloudState.SwitchedOff,

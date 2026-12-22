@@ -23,6 +23,9 @@ public sealed class PlatformFactory : BizFactory
     /// <summary>The password of the MatSMTP of the variables: it never leaves the app.</summary>
     public const string SmtpPassword = "smtp-secret-of-the-test";
 
+    /// <summary>The key of the MatAi of the variables: it never leaves the app.</summary>
+    public const string AiKey = "ai-key-of-the-test";
+
     public PlatformFactory()
         : base(services =>
         {
@@ -39,6 +42,8 @@ public sealed class PlatformFactory : BizFactory
         [MatPlatformSettings.ApiKeyVariable] = ApiKey,
         ["MATSMTP_HOST"] = "smtp.example.test",
         ["MATSMTP_PASSWORD"] = SmtpPassword,
+        ["MATAI_URL"] = "https://ai.example.test",
+        ["MATAI_KEY"] = AiKey,
     };
 
     /// <summary>A client of the platform with the key.</summary>

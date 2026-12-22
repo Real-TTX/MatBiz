@@ -24,7 +24,8 @@ public interface ICloudAccount
 
     /// <summary>
     /// Starts the sign-in at <paramref name="server"/>: MatCloud answers with a code that an administrator confirms there. The host keeps asking
-    /// until it is decided, so nobody has to stay on the page. Already connected: nothing happens.
+    /// until it is decided, so nobody has to stay on the page. Already connected or already waiting for a confirmation: nothing happens, what there is
+    /// comes back (whoever wants another address calls <see cref="CancelConnectAsync"/> first).
     /// </summary>
     /// <param name="server">The address of the MatCloud with http:// or https://, as the administrator typed it.</param>
     /// <param name="ct">The cancellation.</param>
@@ -34,14 +35,19 @@ public interface ICloudAccount
     /// </exception>
     Task<CloudStatusDto> StartConnectAsync(string? server, CancellationToken ct = default);
 
-    /// <summary>Asks once now whether the code was confirmed.</summary>
-    /// <exception cref="BizException"><c>cloud_refused</c>: MatCloud answered with an error; the sign-in goes on waiting.</exception>
+    /// <summary>Asks once now whether the code was confirmed. A question that has begun is not aborted by <paramref name="ct"/>: the key comes only once.</summary>
+    /// <exception cref="BizException">
+    /// <c>cloud_unreachable</c> (nobody answered), <c>cloud_refused</c> (MatCloud answered with an error); the sign-in goes on waiting.
+    /// </exception>
     Task<CloudStatusDto> PollAsync(CancellationToken ct = default);
 
     /// <summary>Stops waiting for a confirmation; the code is not used.</summary>
     Task<CloudStatusDto> CancelConnectAsync(CancellationToken ct = default);
 
-    /// <summary>Signs MatBiz out in MatCloud (when it can be reached) and forgets the key. Backups in MatCloud stay.</summary>
+    /// <summary>
+    /// Signs MatBiz out in MatCloud and forgets the key, also when MatCloud does not confirm the sign-out: <see cref="CloudStatusDto.LeftDevice"/> then
+    /// names the device somebody has to remove there. Backups in MatCloud stay. Once begun it runs to the end; <paramref name="ct"/> does not stop it.
+    /// </summary>
     Task<CloudStatusDto> DisconnectAsync(CancellationToken ct = default);
 
     /// <summary>

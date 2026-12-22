@@ -46,6 +46,7 @@
   "connections.MatCloud.State.Lost": "Verbindung verloren",
   "connections.MatCloud.State.SwitchedOff": "Ausgeschaltet",
   "connections.MatCloud.State.Unreachable": "Nicht erreichbar",
+  "connections.MatCloud.State.CheckFailed": "Prüfung fehlgeschlagen",
   "connections.MatCloud.Lost.Removed": "MatCloud kennt dieses Gerät nicht mehr. Verbinde es neu.",
   "connections.MatCloud.Lost.Key": "Der Schlüssel der Verbindung ist nicht mehr lesbar. Verbinde neu.",
   "connections.MatCloud.SwitchedOff.Text": "MatBiz ist in MatCloud ausgeschaltet. Schalte es dort ein und prüfe dann.",
@@ -55,6 +56,8 @@
   "connections.MatCloud.Reconnect": "Neu verbinden",
   "connections.MatCloud.DisconnectConfirm": "MatBiz von MatCloud trennen? Die Sicherungen in MatCloud bleiben.",
   "connections.MatCloud.Disconnected": "MatBiz ist nicht mehr mit MatCloud verbunden.",
-  "connections.MatCloud.Audit.Connected": "Mit MatCloud verbunden: {0}, {1}",
-  "connections.MatCloud.Audit.Disconnected": "Von MatCloud getrennt: {0}, {1}"
+  "connections.MatCloud.LeftDevice": "MatCloud hat die Abmeldung nicht bestätigt: Entferne dort das Gerät „{0}“.",
+  "connections.MatCloud.Audit.Connected": "Mit MatCloud verbunden",
+  "connections.MatCloud.Audit.Disconnected": "Von MatCloud getrennt",
+  "connections.MatCloud.Audit.DisconnectedHere": "Von MatCloud getrennt, das Gerät ist dort noch angemeldet"
 }

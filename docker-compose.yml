@@ -30,9 +30,6 @@ services:
     #   MATAI_URL: ""                   # Bindung ai.openai: Vorschläge über MatAi
     #   MATAI_KEY: ""
     #   MATAI_MODEL: ""
-    #   MAT_CLOUD_ACCOUNT_URL: ""       # Bindung cloud.account durch einen Broker (sonst: Verbindungen → Mit MatCloud verbinden)
-    #   MAT_CLOUD_ACCOUNT_INTERNAL_URL: ""
-    #   MAT_CLOUD_ACCOUNT_KEY: ""
     depends_on:
       db:
         condition: service_healthy

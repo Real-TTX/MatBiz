@@ -1,7 +1,8 @@
 // The connections (C-04): the page "Verbindungen" and the way to MatCloud against a small stand-in inside this process (127.0.0.1, a free
 // port; nothing leaves the machine). Not connected, an address nobody answers at (the error stands at the field), waiting with the code,
-// confirmed in the stand-in (the page moves on by itself), switched off, lost, connected again, disconnected. That the key of the device
-// shows nowhere and that nobody but an administrator gets in is checked by the server tests (Connections/MatCloudTests).
+// started again in another window (the page shows the new code by itself), confirmed in the stand-in (the page moves on by itself), a check that
+// fails, switched off, lost, connected again, disconnected with and without a sign-out over there. That the key of the device shows nowhere and
+// that nobody but an administrator gets in is checked by the server tests (Connections/MatCloudTests).
 import http from 'node:http';
 
 /** The README pictures of this flow (shots.mjs). */
@@ -15,7 +16,7 @@ const cloudPage = '/Settings/Connections/MatCloud';
 
 /** A MatCloud on this machine: the sign-in, the account, the sign-out. */
 function startCloud() {
-  const cloud = { approved: false, switchedOff: false, removed: false, calls: [] };
+  const cloud = { approved: false, broken: false, switchedOff: false, removed: false, code: '', signIns: 0, calls: [] };
   const server = http.createServer((request, response) => {
     const path = request.url.split('?')[0];
     cloud.calls.push(path);
@@ -28,9 +29,12 @@ function startCloud() {
     request.on('end', () => {
       if (path === '/api/v1/devices/link') {
         cloud.approved = false;
-        answer(200, { code: 'KLNG-2026', verificationUrl: `${cloud.address}/Connect?code=KLNG-2026`, pollToken: 'poll', expiresInSeconds: 600, intervalSeconds: 2 });
+        cloud.code = `KLNG-${2026 + cloud.signIns++}`;
+        answer(200, { code: cloud.code, verificationUrl: `${cloud.address}/Connect?code=${cloud.code}`, pollToken: 'poll', expiresInSeconds: 600, intervalSeconds: 2 });
       } else if (path === '/api/v1/devices/link/poll') {
         answer(200, cloud.approved ? { state: 'Approved', login: { token: 'e2e-device-key', deviceId: 1, account: person } } : { state: 'Pending' });
+      } else if (cloud.broken) {
+        answer(500, { message: 'raw words of the other side' });
       } else if (cloud.removed) {
         answer(401, { message: 'raw words of the other side' });
       } else if (cloud.switchedOff) {
@@ -81,6 +85,7 @@ export default async function connections({ page, base, view, check, shot, noOve
     check(await page.locator('[data-connection="matcloud"][data-state="NotConnected"]').count() === 1, 'MatCloud is a card and not connected');
     check(await page.locator(`.mat-nav__item[href="${overview}"][aria-current="page"]`).count() === 1, '"Verbindungen" is the current entry of the menu');
     check(await page.locator('#connections-check').count() === 0, '"Alle prüfen" waits for something to check');
+    check(!/cloud\.account/.test(await page.content()), 'MatCloud stands on the page once: the card, no second row with a form');
     await fits('the overview');
     await shot('connections');
 
@@ -98,7 +103,9 @@ export default async function connections({ page, base, view, check, shot, noOve
     await fits('the page with an error');
     await shot('matcloud-error');
 
-    // the code
+    // the code; another window still has the form
+    const other = await page.context().newPage();
+    await other.goto(base + cloudPage, { waitUntil: 'networkidle' });
     await page.fill('input[name="Server"]', cloud.address);
     await submit(page, '#cloud-connect-button');
     check((await text('#cloud-code')).trim() === 'KLNG-2026', 'the page shows the code');
@@ -111,6 +118,31 @@ export default async function connections({ page, base, view, check, shot, noOve
     check(/Wartet auf Bestätigung/.test(await text('[data-connection="matcloud"]')), 'the card says that it waits');
     await fits('the overview while waiting');
     await shot('connections-waiting');
+
+    // the form of the other window does not throw the running sign-in away: it leads to its code
+    await open(cloudPage);
+    await other.fill('input[name="Server"]', gone.address);
+    await submit(other, '#cloud-connect-button');
+    check((await other.locator('#cloud-code').innerText()).trim() === 'KLNG-2026', 'a second attempt shows the code that is waiting');
+
+    // cancelled and started again over there, while the questions of the first page are held: it shows the new code by itself
+    let go;
+    const held = new Promise(resolve => { go = resolve; });
+    const question = url => url.searchParams.get('handler') === 'State';
+    await page.route(question, async route => {
+      await held;
+      await route.continue();
+    });
+    await submit(other, '#cloud-cancel');
+    await other.fill('input[name="Server"]', cloud.address);
+    await submit(other, '#cloud-connect-button');
+    check((await other.locator('#cloud-code').innerText()).trim() === 'KLNG-2027', 'cancelled and started again, there is a new code');
+    check((await text('#cloud-code')).trim() === 'KLNG-2026', 'the first page still shows the old one');
+    go();
+    await page.locator('#cloud-code', { hasText: 'KLNG-2027' }).waitFor({ timeout: 15000 });
+    check(true, 'the first page shows the new code by itself');
+    await page.unroute(question);
+    await other.close();
 
     // confirmed over there: the page finds out by itself
     await open(cloudPage);
@@ -126,6 +158,19 @@ export default async function connections({ page, base, view, check, shot, noOve
     check(await page.locator('[data-connection="matcloud"][data-state="Connected"]').count() === 1, 'the card says connected');
     await fits('the overview connected');
     await shot('connections-connected');
+
+    // a check that MatCloud answers with an error: the same words on the card and on the page
+    cloud.broken = true;
+    await submit(page, '#connections-check');
+    check(/Prüfung fehlgeschlagen/.test(await text('[data-connection="matcloud"]')), 'the card says that the check failed');
+    await fits('the overview after a failed check');
+    await shot('connections-check-failed');
+    await open(cloudPage);
+    check((await text('#cloud-state')).trim() === 'Prüfung fehlgeschlagen', 'the page says the same');
+    await fits('the page after a failed check');
+    await shot('matcloud-check-failed');
+    cloud.broken = false;
+    await open(overview);
 
     // switched off over there: "Alle prüfen" finds out, the connection stays
     cloud.switchedOff = true;
@@ -162,6 +207,22 @@ export default async function connections({ page, base, view, check, shot, noOve
     await submit(page, 'dialog[open] button[value="ok"]');
     check(await page.locator('form#cloud-connect').count() === 1, 'after "Trennen" MatCloud is not connected');
     check(cloud.calls.includes('/api/v1/devices/logout'), 'the device is signed out over there');
+    check(await page.locator('#cloud-left-device').count() === 0, 'nothing is left to do over there');
+
+    // disconnected while MatBiz is switched off over there: the device is still there, and the page says which
+    await page.fill('input[name="Server"]', cloud.address);
+    await submit(page, '#cloud-connect-button');
+    cloud.approved = true;
+    await page.waitForSelector('#cloud-account', { timeout: 30000 });
+    await page.waitForLoadState('networkidle');
+    cloud.switchedOff = true;
+    await page.locator('#cloud-disconnect').click();
+    await page.waitForSelector('dialog[open]');
+    await submit(page, 'dialog[open] button[value="ok"]');
+    check(/Entferne dort das Gerät „MatBiz \(localhost\)“/.test(await text('#cloud-left-device')), 'without a sign-out the page names the device to remove');
+    check(await page.locator('form#cloud-connect').count() === 1, 'MatBiz is disconnected all the same');
+    await fits('the page with the device that is left');
+    await shot('matcloud-left-device');
   } finally {
     await cloud.close();
   }

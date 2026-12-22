@@ -27,15 +27,25 @@ public sealed class MatCloudModel(IBizHost host, ICloudAccount cloud) : Connecti
     /// <summary>A sentence about what the person has just pressed, without a redirect ("not confirmed yet"); null for none.</summary>
     public string? Notice { get; private set; }
 
+    /// <summary>The device MatCloud did not sign out when MatBiz was disconnected: the page says once that somebody has to remove it there.</summary>
+    [TempData]
+    public string? LeftDevice { get; set; }
+
     public async Task OnGetAsync(CancellationToken ct)
     {
         Status = await cloud.StatusAsync(ct);
-        Server = DefaultServer;
+        Server = Status.Server ?? DefaultServer;
     }
 
-    /// <summary>Where the sign-in stands, for the script that waits for the confirmation (<c>cloud-link.js</c>): only the state.</summary>
-    public async Task<IActionResult> OnGetStateAsync(CancellationToken ct) =>
-        new JsonResult(new { state = (await cloud.StatusAsync(ct)).State.ToString() });
+    /// <summary>
+    /// Where the sign-in stands, for the script that waits for the confirmation (<c>cloud-link.js</c>): the state and the code that is valid now, which
+    /// is another one when somebody started again elsewhere.
+    /// </summary>
+    public async Task<IActionResult> OnGetStateAsync(CancellationToken ct)
+    {
+        var status = await cloud.StatusAsync(ct);
+        return new JsonResult(new { state = status.State.ToString(), code = status.Code });
+    }
 
     /// <summary>"Mit MatCloud verbinden" and "Neu verbinden".</summary>
     public async Task<IActionResult> OnPostConnectAsync(CancellationToken ct)
@@ -99,8 +109,13 @@ public sealed class MatCloudModel(IBizHost host, ICloudAccount cloud) : Connecti
     /// <summary>"Trennen", after the question.</summary>
     public async Task<IActionResult> OnPostDisconnectAsync(CancellationToken ct)
     {
-        await cloud.DisconnectAsync(ct);
-        Flash(Text.T("connections.MatCloud.Disconnected"));
+        // a warning about the device stays on the page, a toast would be gone before its name is read
+        LeftDevice = (await cloud.DisconnectAsync(ct)).LeftDevice;
+        if (LeftDevice is null)
+        {
+            Flash(Text.T("connections.MatCloud.Disconnected"));
+        }
+
         return Redirect(Address);
     }
 }

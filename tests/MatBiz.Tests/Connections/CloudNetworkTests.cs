@@ -51,7 +51,8 @@ public sealed class CloudNetworkTests
         var status = await CloudAsync(c => c.CheckAsync());
         Assert.Equal((CloudState.Connected, "connections.MatCloud.Check.Refused"), (status.State, status.MessageKey));
         Assert.Contains(cloud.Requests, r => r == "/api/v1/account Bearer " + FakeMatCloud.Token);
-        Assert.Equal(CloudState.NotConnected, (await CloudAsync(c => c.DisconnectAsync())).State);
+        var ended = await CloudAsync(c => c.DisconnectAsync());
+        Assert.Equal((CloudState.NotConnected, "MatBiz"), (ended.State, ended.LeftDevice));
         Assert.Contains(cloud.Requests, r => r == "/api/v1/devices/logout Bearer " + FakeMatCloud.Token);
         Assert.Empty(other.Requests);
     }
@@ -71,17 +72,35 @@ public sealed class CloudNetworkTests
     [DatabaseFact]
     public async Task A_key_that_cannot_be_read_any_more_makes_the_connection_lost()
     {
-        await using var app = new BizFactory();
-        var folder = Path.Combine(app.DataDirectory, MatCloudConnection.Folder);
-        Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(
-            Path.Combine(folder, MatCloudConnection.FileName),
-            """{"server":"https://cloud.test/","token":"another-key-ring","deviceId":5,"userName":"firma","displayName":"Muster GmbH","deviceName":"MatBiz","since":"2026-06-01T08:00:00+00:00"}""");
+        await using var app = new CloudFactory();
+        await WriteUnreadableAsync(app);
 
         var status = await app.AsAsync(TestActors.Administrator(), sp => sp.GetRequiredService<ICloudAccount>().CheckAsync());
 
         Assert.Equal((CloudState.Lost, "connections.MatCloud.Lost.Key"), (status.State, status.MessageKey));
         Assert.Contains("nicht mehr lesbar", await app.ClientAs(TestActors.Administrator()).AssertPageAsync("/Settings/Connections/MatCloud"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_sign_out_with_a_key_that_cannot_be_read_confirms_nothing()
+    {
+        await using var app = new CloudFactory();
+        await WriteUnreadableAsync(app);
+
+        // nobody checked before: MatPlatform sends an empty key, and the 401 says nothing about the device
+        var ended = await app.CloudAsync(c => c.DisconnectAsync());
+
+        Assert.Equal(1, app.Cloud.Count("/api/v1/devices/logout"));
+        Assert.Equal((CloudState.NotConnected, "MatBiz"), (ended.State, ended.LeftDevice));
+    }
+
+    /// <summary>A connection in the data folder whose key belongs to another key ring.</summary>
+    private static async Task WriteUnreadableAsync(CloudFactory app)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(app.FilePath)!);
+        await File.WriteAllTextAsync(
+            app.FilePath,
+            """{"server":"https://cloud.test/","token":"another-key-ring","deviceId":5,"userName":"firma","displayName":"Muster GmbH","deviceName":"MatBiz","since":"2026-06-01T08:00:00+00:00"}""");
     }
 
     /// <summary>A server on this machine that answers by path and keeps what it was asked: the path and the header <c>Authorization</c>.</summary>

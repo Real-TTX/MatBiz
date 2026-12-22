@@ -9,7 +9,8 @@ namespace MatBiz.Tests.Support;
 /// <summary>
 /// The routes of MatCloud that MatBiz uses (contract 1.42.0: sign-in in the browser, account, logout), answered in memory like MatCloud does (camel case,
 /// enums as text, a German <c>message</c> with a refusal); port of MatBill's fake. A sign-in is confirmed by <see cref="Approve"/>, as an account would
-/// on MatCloud's page. Hung in as the handler of <c>MatCloudConnection.HttpClientName</c>; C-05 adds mail and backups.
+/// on MatCloud's page; its key is handed out once, every later question gets "Expired", and every sign-in has a code of its own. Hung in as the
+/// handler of <c>MatCloudConnection.HttpClientName</c>; C-05 adds mail and backups.
 /// </summary>
 public sealed class FakeMatCloud : HttpMessageHandler
 {
@@ -22,7 +23,11 @@ public sealed class FakeMatCloud : HttpMessageHandler
     /// <summary>The words of a refusal: a page must never show them.</summary>
     public const string RawMessage = "Rohtext der Gegenseite";
 
+    /// <summary>The code of the first sign-in after <see cref="Reset"/>.</summary>
+    public const string Code = "WXYZ-1234";
+
     private string _state = "Pending";
+    private int _signIns;
 
     /// <summary>Every call: method, host and path.</summary>
     public ConcurrentQueue<string> Requests { get; } = new();
@@ -61,6 +66,7 @@ public sealed class FakeMatCloud : HttpMessageHandler
     public void Reset()
     {
         _state = "Pending";
+        _signIns = 0;
         DeviceRemoved = false;
         AppSwitchedOff = false;
         Unreachable = false;
@@ -68,6 +74,12 @@ public sealed class FakeMatCloud : HttpMessageHandler
         App = Platform = DeviceName = null;
         Requests.Clear();
     }
+
+    /// <summary>The code of the <paramref name="number"/>th sign-in after <see cref="Reset"/> (<see cref="Code"/> is the first).</summary>
+    public static string CodeOf(int number) => "WXYZ-" + (1233 + number).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The answer to the question about a sign-in without a key: <c>Pending</c>, <c>Denied</c>, <c>Expired</c>.</summary>
+    public static HttpResponseMessage Waiting(string state = "Pending") => Json(new { state });
 
     /// <summary>A refusal as MatCloud writes it.</summary>
     public static HttpResponseMessage Refusal(HttpStatusCode status, string message = RawMessage) => Json(new { message }, status);
@@ -105,11 +117,16 @@ public sealed class FakeMatCloud : HttpMessageHandler
                 Platform = (string?)link["platform"];
                 DeviceName = (string?)link["deviceName"];
                 _state = "Pending";
-                return Json(new { code = "WXYZ-1234", verificationUrl = Server + "/Connect?code=WXYZ-1234", pollToken = "poll", expiresInSeconds = 600, intervalSeconds = 1 });
+                var code = CodeOf(++_signIns);
+                return Json(new { code, verificationUrl = Server + "/Connect?code=" + code, pollToken = "poll", expiresInSeconds = 600, intervalSeconds = 1 });
             case ("POST", "/api/v1/devices/link/poll"):
-                return _state == "Approved"
-                    ? Json(new { state = "Approved", login = new { token = Token, deviceId = 5, account = Account() } })
-                    : Json(new { state = _state });
+                if (_state != "Approved")
+                {
+                    return Waiting(_state);
+                }
+
+                _state = "Expired";
+                return Json(new { state = "Approved", login = new { token = Token, deviceId = 5, account = Account() } });
             case ("POST", "/api/v1/devices/logout"):
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             case ("GET", "/api/v1/account"):
