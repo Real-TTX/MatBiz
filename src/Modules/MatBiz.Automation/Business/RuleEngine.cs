@@ -41,11 +41,16 @@ internal sealed class RuleEngine(
 
     private readonly IReadOnlyList<IAutomationAction> _actions = [.. actions];
 
-    /// <summary>The actions of the modules that are on in the actor's company, by id.</summary>
+    /// <summary>
+    /// The actions of the modules that are on in the actor's company, by id; the automation's own always (while it is off nothing reaches them,
+    /// and its seeder writes rules for a company that switches it on later).
+    /// </summary>
     public IReadOnlyList<IAutomationAction> Actions()
     {
         var company = host.Actor.CompanyId;
-        return [.. _actions.Where(a => modules.Find(a.Module) is null || modules.IsOn(a.Module, company)).DistinctBy(a => a.Id, StringComparer.Ordinal)];
+        return [.. _actions
+            .Where(a => a.Module == ModuleIds.Automation || modules.Find(a.Module) is null || modules.IsOn(a.Module, company))
+            .DistinctBy(a => a.Id, StringComparer.Ordinal)];
     }
 
     /// <summary>The action <paramref name="id"/> of a module that is on; null for none.</summary>

@@ -22,14 +22,15 @@ public sealed class AutomationDemo(RuleService rules, IBizHost host) : IDemoData
             return;
         }
 
-        var existing = (await rules.ListAsync(new RuleQuery(PageSize: 200), ct)).Items.Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var existing = (await rules.ListAsync(new RuleQuery(PageSize: 200), ct)).Items
+            .GroupBy(r => r.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
         foreach (var template in await rules.TemplatesAsync(ct))
         {
-            if (!existing.Contains(template.Rule.Name ?? string.Empty))
-            {
-                var saved = await rules.SaveAsync(template.Rule with { IsActive = false }, ct);
-                context.Remember("automation.rule." + template.Key, saved.Rule.Id);
-            }
+            var id = existing.TryGetValue(template.Rule.Name ?? string.Empty, out var found)
+                ? found
+                : (await rules.SaveAsync(template.Rule with { IsActive = false }, ct)).Rule.Id;
+            context.Remember("automation.rule." + template.Key, id);
         }
     }
 }
