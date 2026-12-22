@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using MatBiz.Host.Platform;
-using MatBiz.Kernel.Hosting;
 
 namespace MatBiz.Host;
 
@@ -13,9 +12,8 @@ public static class AppInfo
 }
 
 /// <summary>
-/// <c>GET /api/health</c> (anonymous): 200 with <c>{ "status": "ok", "version": … }</c>, 503 with <c>"down"</c> when the database does not
-/// answer. And the command <c>dotnet MatBiz.dll --healthcheck</c> of the container, which asks it: exit code 0 = healthy, 1 = not.
-/// Until F-05 replaces it with the platform's endpoint.
+/// The command <c>dotnet MatBiz.dll --healthcheck</c> of the container: it asks <c>GET /api/health</c> of MatPlatform (anonymous; 200 for <c>ok</c> and
+/// <c>degraded</c>, 503 for <c>down</c>, see <see cref="AppPlatform.CheckHealthAsync"/>). Exit code 0 = healthy, 1 = not.
 /// </summary>
 public static partial class HealthCheck
 {
@@ -23,19 +21,6 @@ public static partial class HealthCheck
 
     [GeneratedRegex(@":(\d+)")]
     private static partial Regex PortRegex();
-
-    /// <summary>Maps <see cref="Path"/>.</summary>
-    public static IEndpointRouteBuilder MapHealth(this IEndpointRouteBuilder routes)
-    {
-        routes.MapGet(Path, async (IBizHost host, CancellationToken ct) =>
-        {
-            var up = await BizDatabase.CanConnectAsync(host.ConnectionString, ct);
-            return Results.Json(
-                new HealthAnswer(up ? "ok" : "down", AppInfo.Version),
-                statusCode: up ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
-        });
-        return routes;
-    }
 
     /// <summary>Asks the running app on this machine; 0 when it answers 200, else 1.</summary>
     public static async Task<int> RunAsync()
@@ -58,7 +43,4 @@ public static partial class HealthCheck
         var match = PortRegex().Match(Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? string.Empty);
         return match.Success && int.TryParse(match.Groups[1].Value, out var port) ? port : HostSettings.Port;
     }
-
-    /// <summary>The answer of <see cref="Path"/>.</summary>
-    public sealed record HealthAnswer(string Status, string Version);
 }

@@ -1,5 +1,10 @@
 {
   "sample.Title": "Beispielnotizen",
+  "sample.Sub": "Die Notizen des Beispielmoduls, vom selben Dienst wie die API.",
+  "sample.Column.Title": "Titel",
+  "sample.Column.Text": "Text",
+  "sample.Empty.Title": "Noch keine Notizen",
+  "sample.Empty.Text": "Das Beispielmodul hat keine Notizen.",
   "sample.Note.First.Title": "Erste Notiz",
   "sample.Note.First.Text": "Diese Notiz kommt vom Dienst des Beispielmoduls.",
   "sample.Note.Second.Title": "Zweite Notiz",

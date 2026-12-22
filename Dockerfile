@@ -14,7 +14,7 @@ WORKDIR /src
 COPY ["global.json", "Directory.Build.props", "nuget.config", "./"]
 COPY src src
 
-# MatBill.Domain comes from GitHub Packages (nuget.config, source "matthix"), which wants a token even to read: the build secret
+# MatBill.Domain and MatUi come from GitHub Packages (nuget.config, source "matthix"), which wants a token even to read: the build secret
 # nuget_auth_token (docker build --secret id=nuget_auth_token,env=NUGET_AUTH_TOKEN). It never ends up in a layer.
 RUN --mount=type=secret,id=nuget_auth_token \
     NUGET_AUTH_TOKEN="$(cat /run/secrets/nuget_auth_token 2>/dev/null || true)" \

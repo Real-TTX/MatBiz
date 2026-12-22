@@ -1,22 +1,32 @@
 @page
 @model MatBiz.Web.Areas.Sample.Pages.IndexModel
 @{
-    // no layout until F-05 brings MatUi and the shell
-    Layout = null;
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["sample.Title"].Value;
+    ViewData["PageSub"] = L["sample.Sub"].Value;
+    var empty = new EmptyStateModel("file-text", L["sample.Empty.Title"].Value, L["sample.Empty.Text"].Value, First: true);
 }
-<!DOCTYPE html>
-<html lang="@MatBiz.Kernel.Texts.BizLanguages.Current">
-<head>
-  <meta charset="utf-8">
-  <title>@L["sample.Title"]</title>
-</head>
-<body>
-  <h1>@L["sample.Title"]</h1>
-  <ul>
-    @foreach (var note in Model.Notes)
-    {
-      <li><strong>@note.Title</strong> @note.Text</li>
-    }
-  </ul>
-</body>
-</html>
+@if (Model.Notes.Count == 0)
+{
+    <partial name="_MatEmpty" model="empty" />
+}
+else
+{
+    <mat-table caption="@L["sample.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["sample.Column.Title"]</th>
+                <th scope="col">@L["sample.Column.Text"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var note in Model.Notes)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["sample.Column.Title"]">@note.Title</td>
+                    <td data-label="@L["sample.Column.Text"]">@note.Text</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}

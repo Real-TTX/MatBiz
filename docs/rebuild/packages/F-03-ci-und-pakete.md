@@ -118,6 +118,9 @@ setzt je Version ein Tag. Damit hat der Desktop-Client (D-01) etwas, das er einb
   der Plan rechnet bis dahin mit `:next`.
 - GitHub Packages verlangt auch für öffentliche Pakete ein Token. In CI reicht `GITHUB_TOKEN`; ein Paket, das einem anderen Repo gehört
   (`MatBill.Domain` aus MatBill, MatUi aus MatDesign), muss diesem Repo Lesezugriff geben oder öffentlich sein (im ersten Lauf prüfen).
+- **Von F-05:** `MatBiz.Web` nimmt seit F-05 das Paket `MatUi` (0.18.1) aus derselben Quelle `matthix`; jeder `dotnet restore` in CI
+  (Build, Tests, Packen) und der Image-Bau (Geheimnis `nuget_auth_token`) brauchen deshalb `NUGET_AUTH_TOKEN`, nicht nur der Domain-Teil.
+  F-05 hat an den Workflows nichts geändert.
 - Eine veröffentlichte Version ändert sich nie. Wer `MatBiz.Domain` anhebt, hebt `MatBiz.Contracts` im selben Commit mit an.
 - Der Server und seine Tests nehmen beide Pakete immer als Projektverweis; nur fremde Repos (MatBizDesktop, später MatCloud) nehmen
   sie als Paket mit fester Version in ihrer `Directory.Build.props`.

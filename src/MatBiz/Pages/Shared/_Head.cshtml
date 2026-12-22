@@ -1,0 +1,22 @@
+@model string
+@*
+    The head of every page (with and without the menu): the viewport for a phone (safe areas), both colour schemes, the title "Page · MatBiz", the favicon and
+    MatUi from its package (the boot script before the stylesheets, then every part in the order of the bundle), then the app's own app.css (the accent).
+    No inline script, no inline style: the content security policy (SecurityHeaders) blocks both.
+*@
+@{
+    var title = string.IsNullOrEmpty(Model) || Model == "MatBiz" ? "MatBiz" : $"{Model} · MatBiz";
+}
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="robots" content="noindex" />
+<title>@title</title>
+<link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+@* PWA (K-23): the manifest, the apple-touch-icon and the mobile-web-app metas go here. *@
+<script src="@UiAssets.BootScript" asp-append-version="true"></script>
+@foreach (var stylesheet in UiAssets.Stylesheets)
+{
+    <link rel="stylesheet" href="@stylesheet" asp-append-version="true" />
+}
+<link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />

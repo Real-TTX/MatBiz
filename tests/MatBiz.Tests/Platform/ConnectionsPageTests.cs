@@ -1,0 +1,49 @@
+using System.Net;
+using MatBiz.Tests.Support;
+
+namespace MatBiz.Tests.Platform;
+
+/// <summary>The page "Verbindungen" (/Settings/Connections): MatPlatform's Connections area, for administrators only; and the app without any platform variable.</summary>
+public sealed class ConnectionsPageTests
+{
+    [Fact]
+    public async Task Someone_who_is_no_administrator_gets_403()
+    {
+        await using var app = new TestApp(db: null, sample: false);
+
+        using var response = await app.CreateClient().GetAsync(new Uri("/Settings/Connections", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_administrator_sees_the_connections_area()
+    {
+        await using var app = new TestApp(db: null, sample: false);
+        await using var admin = app.As(Acting.Admin);
+
+        var html = await admin.CreateClient().GetStringAsync(new Uri("/Settings/Connections", UriKind.Relative));
+
+        Assert.Contains("<title>Verbindungen · MatBiz</title>", html, StringComparison.Ordinal);
+        // MatPlatform's area (it draws nothing for someone ConnectionsAccess refuses); MatBiz uses nothing of other apps yet, so it has no form
+        Assert.Contains("data-connections", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<mat-connections", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_app_starts_without_any_platform_variable()
+    {
+        await using var app = new TestApp(db: null, sample: true);
+        HttpClient client;
+        using (new EnvironmentScope(PlatformVariables.Cleared))
+        {
+            client = app.CreateClient();
+        }
+
+        foreach (var address in new[] { "/", "/sample", "/api" })
+        {
+            using var response = await client.GetAsync(new Uri(address, UriKind.Relative));
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"{address}: {(int)response.StatusCode}");
+        }
+    }
+}

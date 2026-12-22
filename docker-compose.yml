@@ -11,6 +11,15 @@ services:
       - "2501:2501"
     volumes:
       - matbiz-data:/data
+    # Mat-Plattform (alle optional, siehe README „Einstellungen“):
+    # environment:
+    #   MAT_API_KEY: ""                 # Schlüssel für /api/state, /api/configure, /api/connections (X-Api-Key)
+    #   MAT_PUBLIC_URL: ""              # öffentliche Adresse, z. B. https://erp.example.com
+    #   MAT_FRAME_ANCESTORS: ""         # Herkünfte, die MatBiz in einem Rahmen zeigen dürfen (Mattiverse)
+    #   MATIDENTITY_AUTHORITY: ""       # Anmeldung über MatIdentity (wirksam ab C-02)
+    #   MATIDENTITY_CLIENT_ID: ""
+    #   MATIDENTITY_CLIENT_SECRET: ""
+    #   MATIDENTITY_INTERNAL_URL: ""
     depends_on:
       db:
         condition: service_healthy

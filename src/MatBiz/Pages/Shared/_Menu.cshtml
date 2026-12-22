@@ -1,0 +1,21 @@
+@*
+    The menu of the shell: for now one entry, "Start". K-11 replaces it with the menu of the modules that are on.
+*@
+@{
+    var path = Context.Request.Path.Value ?? "/";
+    var atStart = path == "/";
+}
+<nav class="mat-nav__scroll" aria-label="@L["host.Shell.MainMenu"]">
+    <ul class="mat-nav__list">
+        <li>
+            @if (atStart)
+            {
+                <a class="mat-nav__item is-active" aria-current="page" href="/">@UiHtml.Icon("home")<span>@L["host.Menu.Start"]</span></a>
+            }
+            else
+            {
+                <a class="mat-nav__item" href="/">@UiHtml.Icon("home")<span>@L["host.Menu.Start"]</span></a>
+            }
+        </li>
+    </ul>
+</nav>
