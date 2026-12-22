@@ -129,7 +129,7 @@ ausgeschaltetes Modul ist aus dem Menü verschwunden.
 ### Stand nach dem Bau (fertig)
 
 - **Menü als Daten:** `MenuService`, `MenuPaths`, `MenuBadge`, `IMenuBadge`, `IMenuAreas`, `KernelMenuEntry` in `src/MatBiz.Kernel/Shell/`,
-  DTOs in `src/MatBiz.Contracts/Shell/` (Contracts 0.15.0). `MenuItemDto` hat über die Vorgabe hinaus `Also`: weitere Adressen, für die
+  DTOs in `src/MatBiz.Contracts/Shell/` (Contracts 0.16.0). `MenuItemDto` hat über die Vorgabe hinaus `Also`: weitere Adressen, für die
   ein Eintrag steht, wenn kein anderer passt. „Einstellungen" steht so auch für `/Company/…`; eigene Menüeinträge für `/Company`,
   `/Settings/Companies` oder `/Settings/Numbers` gibt es nicht, dorthin führt die Seite „Einstellungen" (K-09).
 - **Kerneinträge:** `KernelMenuEntry` hat zusätzlich `Condition` (ein `IMenuCondition`) für das, was ein Recht nicht sagt:
