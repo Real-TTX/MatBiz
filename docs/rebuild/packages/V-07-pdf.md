@@ -144,3 +144,40 @@ Steuernummern, dazu Seitenbilder für die Vorschau. Gezeichnet wird in einem eig
 - Lato bringt QuestPDF mit (Ordner `LatoFont` in der Ausgabe). Text in einem SVG-Logo setzt der Zeichner nur in Systemschriften,
   deshalb kopiert das `Dockerfile` Lato nach `/usr/share/fonts`, und `SvgForPdf` schreibt serifenlose Schriftlisten auf Lato um.
 - Unterhalb der Seiten gibt es kein `HttpContext`: Dienste liefern Bytes, Seite und API setzen Dateiname und Kopfzeilen.
+
+## Umsetzung (22.12.2026)
+
+- **Paket `MatBiz.Rendering` 0.1.0** (`src/MatBiz.Rendering`, QuestPDF 2025.12.4 fest, keine MatBiz-Referenz): Druckmodell `PrintDocument`
+  (dazu `Number` für die Metadaten, `Currency`, `Subject`, `TermsTitle`, `SignatureTitle`), `PrintLine` (`IsText`, `Notes`), `PrintTotals`
+  (`DiscountPercent`, `DiscountLabel`, `TaxLines` als `PrintTaxLine(Label, Percent, Net, Tax)`, Label null = „Umsatzsteuer“),
+  `PrintCashDiscount`, `PrintStationery` (`CompanyLines`, `SenderLine`, `FooterColumns` fertig gefüllt, `LogoImage`, Akzent, Design,
+  Layout, Logogröße, Signatur). `DocumentPdf.Render/RenderImages/SvgForPdf`, `LetterFrame` (Seite, Kopf mit fester Höhe + Anschriftfeld
+  mit Spalte daneben, Fuß; für V-10), `DocumentFooter.Fill(values, templates, language)` statt `Columns(CompanyConfig)`, `DocFmt.For(language)`
+  (Instanz statt statischer Klasse, weil die Sprache des Belegs gilt), `PrintTexts.Expand` (aus MatBills `Texts.Expand`) und
+  `PrintTexts.CashDiscount`. Die festen Wörter samt Standard-Fuß und Zahlungsbedingungen stehen als eingebettete JSON
+  (`Resources/labels.de.json`, `.en.json`), weil der Architekturtest Umlaute in `.cs`-Literalen verbietet. Spalte „Pos.“ neu; der Kopf ohne
+  Logo zeigt Name und zweite Namenszeile.
+- **Tests im Paket** (`tests/MatBiz.Rendering.Tests`, PdfPig 0.1.16): die sieben aus MatBills `DocumentTests` (der Test der fertigen Texte
+  prüft jetzt die Bedingungen und den Fuß in `PrintLabels`), `WindowTests` (30 Fälle), die vier neuen und zwei weitere (Brutto, Text- und
+  Notizzeilen, Unterschriftsfelder, Englisch; Stempel, PDF/A, dpi).
+- **Kern** (`src/MatBiz.Kernel/Documents/Output/`, eine Migration `DocumentOutput`): `kernel.Stationery` (Spalten null = nicht gewählt),
+  `kernel.DocumentArtifact` (`IAppendOnly`: der Kontext verweigert Ändern und Löschen; `INotInChangeLog`), `kernel.PrintAsset`.
+  `StationeryService` (alles mit `kernel.company.manage`; ein unveränderter Standard-Fuß wird als keiner gespeichert),
+  `StationeryEditionStep` (Abschnitt `templates`: `design`, `layout`, `logoSize`, `accentColor`, `signature`), `PrintDocumentBuilder`
+  (Fakten über `PrintFacts`: `number`, `date`, `customerNumber`, `supplyDate`, `dueDate`, `validUntil`, `paymentTerm`, `reference`,
+  `buyerReference`, `field.<key>`; leere `Facts` nehmen `PrintFacts.Default`; Zahlungsbedingungen nur bei Ausgangsbelegen mit Preisen, die
+  fällig werden), `IPrintCustomizer` mit Manifest-Eintrag `module.PrintCustomizer<T>()`, `IDocumentOutput`/`DocumentOutput`,
+  `PdfIssueStep` (im Manifest des Kerns, läuft also vor den Schritten der Module). `RenderingSetup.Configure()` ruft
+  `AddDocumentOutput` (aus `AddMatBizKernel` über `AddDocuments`) und jedes Zeichnen. Ein festgeschriebener Beleg ohne Ablage (gibt es nicht)
+  antwortet `not_found` (`doc.Error.NoFile`).
+- **Web:** `DocumentApi.MapDocumentType` mappt `pdf`, `preview`, `files` (Vertrag `tests/contracts/documents.json`, 14 Wege),
+  `Api/Kernel/StationeryApi.cs`, Seite `/Company/Stationery` (Reiter „Briefpapier“, Musterbild über `?handler=Sample&v=<revision>`),
+  `/doc/File` (`Pages/Doc/File`). Contracts 0.29.0 (`DocumentFile`, `DocumentPreview`, `DocumentArtifactDto`, `DocumentArtifactKind`,
+  `StationeryDto`, `StationeryInput`, `StationeryChoices`).
+- **Abweichung:** `IPrintCustomizer` nennt `PrintDocument` aus dem Paket; die Assembly eines Moduls darf das Paket deshalb über diese Naht
+  referenzieren (Ausnahme in `ArchitectureRules.ModuleReferences`), sein Projekt nie (`RenderingReferences`). `MatBiz.Web` referenziert es
+  weder als Assembly noch im Projekt; die Wahlwerte stehen dafür in `StationeryChoices` (ein Test hält sie gleich).
+- **Für spätere Pakete:** V-08 legt sein XML als weiteres `DocumentArtifact` (`Kind` `Xml`, `Profile`) im selben Schritt ab und ruft
+  `DocumentPdf.Render(..., pdfA: true)`; V-09 setzt den Titel „Rechnungskorrektur“ über einen `IPrintCustomizer`; V-10 zeichnet mit
+  `LetterFrame`; W-02 setzt `SignatureFields`. Wettlauf: zwei gleichzeitige Ausstellungen mit einem neuen Logo können am eindeutigen
+  `PrintAsset` scheitern (die eine wird wiederholt). Vorschlag P-14: MatBill und MatBillDesktop auf das Paket umstellen.

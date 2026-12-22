@@ -142,6 +142,10 @@ eigene Punkte mit `POST`, `PUT` mit `revision`, `DELETE`; jeder sichtbare Punkt 
 stehen in `/openapi/v1.json`. Ein Verwalter legt mit `POST accounts` und `"invite": true` ein Konto ohne Kennwort an und lädt es ein;
 `POST accounts/{id}/invite` sendet die Einladung erneut (K-24). Kennwörter gehen nie über die API.
 
+`company/stationery` (V-07): `GET` und `PUT` (`StationeryInput` mit `revision` im Körper; Design, Kopf, Logogröße, Akzent, Gruß, bis zu vier
+Spalten des Fußes mit Platzhaltern), `POST company/stationery/sample` zeichnet mit dem Körper eine Musterrechnung (Seite 1 als PNG), alle mit
+`kernel.company.manage`. Codes am Feld: `invalid`, `invalid_color`, `too_long`, `too_many`.
+
 `payment-terms` (V-04): `GET payment-terms` (jedes Mitglied; eine Firma ohne Zahlungsbedingungen bekommt zuerst „Sofort", „14 Tage netto"
 (Vorgabe), „30 Tage netto" und „14 Tage netto, 2 % Skonto in 7 Tagen"), `PUT payment-terms` mit `PaymentTermInput` (`id` und `revision` im
 Körper; eine neue `id` legt an) und `DELETE payment-terms/{id}`, beide mit `kernel.company.manage`.
@@ -171,6 +175,9 @@ des Moduls), alle über `IDocuments` des Kerns:
 | `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs) |
 | `GET {id}/chain` | Vorgänger, Nachfolger, Gegenbelege |
 | `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart |
+| `GET {id}/pdf` | das PDF (V-07): ein Entwurf frisch mit Stempel „ENTWURF“, ein festgeschriebener Beleg die beim Ausstellen abgelegten Bytes |
+| `GET {id}/preview?page=1&dpi=110` | eine Seite als PNG (`dpi` 72 bis 300, für den Druck im Client), Kopfzeile `X-Page-Count`; ein festgeschriebener Beleg aus dem abgelegten Druckmodell |
+| `GET {id}/files` | was mit dem Beleg abgelegt ist (`DocumentArtifactDto`: `Pdf`, `PrintModel`; V-08 `Xml`) |
 
 Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems` (Festschreiben verweigert; die Probleme stehen im Beleg,
 `DocumentDto.Problems`), `action_not_allowed`, `counter_not_allowed`, `quantity_exceeds_open`, `sources_differ`, `source_not_issued`,

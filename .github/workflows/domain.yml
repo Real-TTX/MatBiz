@@ -1,7 +1,7 @@
 name: domain
 
-# The NuGet packages of MatBiz for other repositories (MatBizDesktop, later MatCloud): MatBiz.Domain (the pure rules) and MatBiz.Contracts (DTOs,
-# names, events, read contracts), MatDesign docs/DOMAIN-PACKAGES.md. The server and its tests always take them as projects.
+# The NuGet packages of MatBiz for other repositories (MatBizDesktop, later MatCloud, MatBill): MatBiz.Domain (the pure rules), MatBiz.Contracts (DTOs,
+# names, events, read contracts) and MatBiz.Rendering (the paper of documents, V-07), MatDesign docs/DOMAIN-PACKAGES.md. The server and its tests always take them as projects.
 # Every run tests and packs them; a push to next, dev or main (or a manual run on one of them) publishes every version that is not published yet to
 # GitHub Packages (nuget.pkg.github.com/Real-TTX) and tags its commit <Package>/v<version>. A change of a package without a new <Version> in its
 # csproj fails the run: a published version never changes. Whoever raises MatBiz.Domain raises MatBiz.Contracts in the same commit.
@@ -9,10 +9,10 @@ name: domain
 on:
   push:
     branches: [next, dev, main]
-    paths: ['src/MatBiz.Domain/**', 'src/MatBiz.Contracts/**', 'tests/MatBiz.Domain.Tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/domain.yml']
+    paths: ['src/MatBiz.Domain/**', 'src/MatBiz.Contracts/**', 'src/MatBiz.Rendering/**', 'tests/MatBiz.Domain.Tests/**', 'tests/MatBiz.Rendering.Tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/domain.yml']
   pull_request:
     branches: [next, dev, main]
-    paths: ['src/MatBiz.Domain/**', 'src/MatBiz.Contracts/**', 'tests/MatBiz.Domain.Tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/domain.yml']
+    paths: ['src/MatBiz.Domain/**', 'src/MatBiz.Contracts/**', 'src/MatBiz.Rendering/**', 'tests/MatBiz.Domain.Tests/**', 'tests/MatBiz.Rendering.Tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/domain.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ env:
   # The packages in the order they are published: a package comes after every package it depends on. A new package (e.g. MatBiz.Rendering, V-07)
   # is appended here and its folder added to the paths above. A package is checked against src/<Package> plus the csproj of every project it
   # references (their <Version> is the version of its dependency).
-  PACKAGES: MatBiz.Domain MatBiz.Contracts
+  PACKAGES: MatBiz.Domain MatBiz.Contracts MatBiz.Rendering
   FEED: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
   # MatBill.Domain comes from GitHub Packages, which wants a token even to read (nuget.config, source "matthix").
   NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,7 +41,9 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Test
-        run: dotnet test tests/MatBiz.Domain.Tests -c Release --logger GitHubActions
+        run: |
+          dotnet test tests/MatBiz.Domain.Tests -c Release --logger GitHubActions
+          dotnet test tests/MatBiz.Rendering.Tests -c Release --logger GitHubActions
 
       # Pack every package, read its version and compare it with its tag. Nothing is published before every package has passed this check.
       - name: Pack and check versions

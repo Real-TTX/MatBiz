@@ -10,7 +10,10 @@
     "POST {type}/{id}/actions/{action}": true,
     "GET {type}/{id}/chain": true,
     "POST {type}/{id}/counter": true,
-    "GET {type}/{id}/open-quantities": true
+    "GET {type}/{id}/files": true,
+    "GET {type}/{id}/open-quantities": true,
+    "GET {type}/{id}/pdf": true,
+    "GET {type}/{id}/preview": true
   },
   "schemas": {
     "DocumentDto": {
@@ -479,6 +482,16 @@
         "integer",
         "string"
       ]
+    },
+    "DocumentArtifactDto": {
+      "fileName": "string",
+      "kind": "ref",
+      "length": [
+        "integer",
+        "string"
+      ],
+      "profile": "string",
+      "sha256": "string"
     }
   }
 }

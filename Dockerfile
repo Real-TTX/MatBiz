@@ -38,6 +38,12 @@ LABEL org.opencontainers.image.title="MatBiz" \
 
 WORKDIR /app
 
+# fontconfig: the drawer of the documents (QuestPDF, V-07) asks it for fonts (fc-cache below); fonts-dejavu-core: a font with every German
+# letter as a fallback.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 # MatBiz listens on MATBIZ_PORT itself (the base image's port 8080 is switched off).
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS="" \
@@ -49,6 +55,12 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 EXPOSE 2501
 
 COPY --from=build /app/publish .
+
+# Lato, the font of the documents, also as a font of the system: text in a logo in SVG is set in system fonts only (LetterFrame.SvgForPdf
+# names Lato). Into /usr/share/fonts beside DejaVu: the drawer looks there, not in /usr/local/share/fonts.
+RUN mkdir -p /usr/share/fonts/truetype/lato \
+    && cp /app/LatoFont/Lato-*.ttf /usr/share/fonts/truetype/lato/ \
+    && fc-cache -f
 
 # One volume for what the app keeps in files (the keys of Data Protection in /data/keys, later attachments and backups).
 # The database is the other container.
