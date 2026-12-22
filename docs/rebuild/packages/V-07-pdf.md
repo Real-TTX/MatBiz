@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-04, K-02]
-status: in-arbeit
+status: fertig
 ---
 
 # V-07 · PDF der Belege
