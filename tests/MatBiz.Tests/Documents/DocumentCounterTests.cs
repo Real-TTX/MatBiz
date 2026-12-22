@@ -262,7 +262,8 @@ public sealed class DocumentCounterTests(DocumentsFactory app)
     public async Task A_counter_document_keeps_prices_buyer_and_currency_of_its_original()
     {
         var company = await app.CompanyAsync();
-        var original = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 500m)));
+        var site = new DocumentAddressDto { Name = "Hafenkneipe", NameLine2 = "Lager", Street = "Kai 7", PostalCode = "20457", City = "Hamburg", Country = "DE" };
+        var original = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input((1m, 500m)) with { ShippingAddress = site })));
         var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
 
         var changed = await app.DocsAsync(company, d => d.UpdateAsync(counter.Id, DocumentsFactory.Input() with
@@ -271,14 +272,18 @@ public sealed class DocumentCounterTests(DocumentsFactory app)
             Currency = "CHF",
             ContactId = Guid.NewGuid(),
             Contact = new DocumentPartyDto { Name = "Jemand anders", Country = "DE" },
+            BillingAddress = new DocumentAddressDto { Name = "Jemand anders GmbH", City = "Bremen" },
+            ShippingAddress = null,
             TaxCase = TaxCaseKeys.Exempt,
             DiscountPercent = 50m,
             Lines = [new DocumentLineInput { Id = counter.Lines[0].Id, Name = "Position 1", Quantity = -1m, UnitPrice = 5m, DiscountPercent = 10m }],
         }, counter.Revision));
 
         Assert.Equal(("Storno", "EUR", null, "Hafenkneipe"), (changed.Subject, changed.Currency, changed.ContactId, changed.Contact!.Name));
+        Assert.Equal((original.BillingAddress, site), (changed.BillingAddress, changed.ShippingAddress));
         Assert.Equal((original.TaxCase, null, 500m, 0m), (changed.TaxCase, changed.DiscountPercent, changed.Lines[0].UnitPrice, changed.Lines[0].DiscountPercent));
-        Assert.Equal(-595m, (await app.IssueAsync(company, changed)).Totals.Gross);
+        var issued = await app.IssueAsync(company, changed);
+        Assert.Equal((-595m, "Hafenkneipe", "Hamburg", "Kai 7"), (issued.Totals.Gross, issued.BillingAddress!.Name, issued.BillingAddress.City, issued.ShippingAddress!.Street));
 
         // prices with tax stay prices with tax, also when the client names no price mode
         var gross = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input((1m, 119m)) with { PriceMode = PriceMode.Gross })));

@@ -180,6 +180,7 @@ public sealed class EInvoiceIssueTests(DocumentsFactory app)
             var draft = await app.DocsAsync(company, d => d.CreateCounterAsync(issued.Id, new CounterInput([new CounterLineInput(issued.Lines[0].Id, 1m)])));
             draft = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, Input(EInvoiceFormat.XRechnung) with
             {
+                BillingAddress = new DocumentAddressDto { Name = "Jemand anders GmbH", City = "Bremen" },
                 Lines = [new DocumentLineInput { Id = draft.Lines[0].Id, Name = "Position 1", Quantity = -1m, Unit = "Stk" }],
             }, draft.Revision));
             Assert.Equal("04011000-99999-07", draft.BuyerReference);
@@ -192,6 +193,7 @@ public sealed class EInvoiceIssueTests(DocumentsFactory app)
             {
                 var xml = await OutputAsync(company, o => o.XmlAsync(document.Id));
                 Keep($"kernel-amount-discount-{mode}-{name}", xml.Content);
+                Assert.DoesNotContain("Jemand anders", Encoding.UTF8.GetString(xml.Content), StringComparison.Ordinal);
                 var doc = XDocument.Parse(Encoding.UTF8.GetString(xml.Content));
                 var sums = doc.Descendants(Ram + "SpecifiedTradeSettlementHeaderMonetarySummation").Single();
                 Assert.Equal(

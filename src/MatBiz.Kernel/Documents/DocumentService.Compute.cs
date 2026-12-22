@@ -171,9 +171,10 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>
-    /// What a person may change of a counter document: buyer, currency, price mode, tax case, discount and the prices of the lines stay those of
-    /// the original, whatever the input says. A counter document takes quantities back, it never changes a price: cancelling and writing the
-    /// document anew does that. Prices and tax come from the lines of the original each time, for a line sent as text in between lost its own.
+    /// What a person may change of a counter document: buyer with both addresses, currency, price mode, tax case, discount and the prices of
+    /// the lines stay those of the original, whatever the input says (an e-invoice names the buyer from the billing address). A counter
+    /// document takes quantities back, it never changes a price: cancelling and writing the document anew does that. Prices and tax come from
+    /// the lines of the original each time, for a line sent as text in between lost its own.
     /// A buyer reference (Leitweg-ID) may be corrected; one the client leaves out stays that of the original, also when it was typed by hand.
     /// </summary>
     private async Task<DocumentInput> AsOriginalAsync(Document document, DocumentInput input, CancellationToken ct)
@@ -197,6 +198,8 @@ internal sealed partial class DocumentService
         {
             ContactId = document.ContactAppId,
             Contact = Read<DocumentPartyDto>(document.Contact),
+            BillingAddress = Read<DocumentAddressDto>(document.BillingAddress),
+            ShippingAddress = Read<DocumentAddressDto>(document.ShippingAddress),
             Currency = document.Currency,
             PriceMode = document.PriceMode,
             TaxCase = document.TaxCase,
