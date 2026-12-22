@@ -164,3 +164,38 @@ Schema `contacts`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1.
   `IBizHost.Actor`. Die Listen gehen als `ListRequest` in den Dienst und kommen als Seite von DTOs zurück (K-12), nie als `IQueryable`.
 - `TaxCase` und `PaymentTermDays` am Kontakt sind nur Vorgaben für neue Belege; ob ein Steuerfall zulässig ist, entscheidet V-04 beim
   Festschreiben über die Steuer-Engine.
+
+### Stand nach dem Bau (fertig)
+
+- **Modul:** `src/Modules/MatBiz.Contacts` (`ContactsModule`, Id `contacts`, Tier `Core`, Bereich Verkauf, `Order` 10), Schema `contacts` mit
+  `Contact`, `ContactAddress`, `ContactLink`, `ContactNote` (eine Migration `Contacts`). Die Spalte „`CompanyId`" von `ContactLink` heißt
+  `OrganizationId`, weil `CompanyId` die Spalte der Firma (Mandant) jeder Tabelle ist; in DTOs und API heißt sie weiter `companyId`.
+  Anschriften, Zuordnungen und Notizen sind `IAuditChild` und stehen im Verlauf des Kontakts (die Zuordnung in dem der Firma).
+- **Verträge (Contracts 0.26.0):** `MatBiz.Contracts/Contacts`: `IContactReader`, `IContactUsage`, die DTOs der Liste oben, dazu die Enums
+  `ContactKind`, `ContactStatus`, `ContactRole`, `AddressKind`, `NoteKind`, `ContactRemoval` und die Typen `ContactRef`, `ContactSnapshot`,
+  `ContactAddressRef`, `ContactPersonRef`, `ContactMatch`. `ContactInput` und `AddressInput` tragen `Id` (vom Client gewählt) und `Revision`
+  wie die API sie schickt. `NullContactReader` liegt in `MatBiz.Kernel/Contacts` und ist in `AddMatBizKernel` mit `AddContractFallback`
+  angemeldet; das Modul meldet `Provides<IContactReader, ContactReader>()`.
+- **Dienste:** `ContactService` (Liste über `ListRequest` und `ContactQuery`, `GetAsync`, `GetManyAsync`, `ChildrenAsync`, `PickAsync` für
+  Auswahlfelder, `CreateAsync`, `UpdateAsync`, `DeleteAsync` → `ContactRemoval`, `PeekNumberAsync`), `AddressService` (zusätzlich `GetAsync`),
+  `ContactLinkService`, `ContactNoteService`. Fehler sind `BizException` mit Feld und Code: `required`, `too_long`, `invalid`, `not_in_list`,
+  `parent_self`, `parent_descendant`, `parent_unknown`, `number_taken`, `kind_linked`, `not_person`, `not_company`, `locked`. Eigene Felder
+  melden ihren Fehler am Feld `cf.<key>`. `duplicate_suspected` steht in `ContactDto.Warnings` (nur in der Antwort von Anlegen und Ändern).
+- **Sperren statt löschen:** `DeleteAsync` fragt jede registrierte `IContactUsage` (alle, `IEnumerable`); liegt der jüngste Beleg in den
+  letzten acht Jahren nach Ende seines Jahres (`ContactService.RetentionYears`, bis S-03 `IRetention` liefert), wird der Kontakt `Locked`
+  und `contacts.contact.updated` veröffentlicht; die API antwortet dann `200` mit dem Kontakt statt `204`. Gesperrt ist nicht änderbar
+  (`422 locked`), fehlt in `SearchAsync`, `PickAsync` und der Suche, bleibt aber lesbar; Notizen gehen weiter.
+- **Suche, Verweise, Client:** `RecordType`/`RecordSource<ContactSource>` (Name, Nummer, E-Mail, Ort, USt-IdNr.; nur mit `contacts.read`),
+  `AddChangeRecords<ContactRecords>` (`GET changes` mit dem `ContactDto`), `AddAttachmentAccess<ContactAttachments>`,
+  `AddNumberUsage<ContactNumbers>` (gelöschte Kontakte behalten ihre Nummer). Eigene Felder an `contacts.contact`, Wertelisten
+  `contacts.salutation`, `contacts.industry`, `contacts.group` (mit dem Wert `gastronomie` für die Demo), `contacts.source`.
+- **Seiten:** `/contacts` (Liste mit Filtern Rolle, Art, Status, Gruppe und den eigenen Feldern; `?handler=Pick&kind=company|person&q=` für
+  die Auswahlfelder), `/contacts/Details?id=&tab=persons|addresses|history` (Reiter und Aktionen anderer Module, Verlauf = Notizen und Audit
+  in einer Zeitleiste), `/contacts/Edit` (`?kind=person`, `?role=supplier`), `/contacts/Address`, `/contacts/Link` (vorhandene Person
+  wählen oder Vor- und Nachname einer neuen), `/contacts/Note`. Menü „Kunden" und „Lieferanten" auf dieselbe Liste.
+- **Demo:** `ContactsDemo` (Order 100) setzt den Nummernkreis auf 10051 und legt 14 Kontakte an; „Café Elbblick" ist K-10057 mit Jule
+  Martens; gemerkt unter `contacts.<Name>` im `DemoContext`.
+- **Für spätere Pakete:** V-04 setzt `IContactUsage` um (einfach als Dienst registrieren, `AddScoped<IContactUsage, …>()`; mehrere
+  Umsetzungen sind erlaubt). V-05 nimmt `IContactReader.SearchAsync`/`SnapshotAsync`; `ContactSnapshot.Billing`/`Shipping` sind die Vorgabe
+  der Art, sonst die Hauptanschrift. S-03 ersetzt die feste Frist durch `IRetention`. P-04 baut Import und Export (das Recht
+  `contacts.export` ist angelegt, `ExportSource` noch nicht). `tests/contracts/lists.json` prüft weiter nur die Liste des Beispielmoduls.
