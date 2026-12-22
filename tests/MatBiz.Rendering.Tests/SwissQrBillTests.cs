@@ -78,6 +78,23 @@ public sealed class SwissQrBillTests
     }
 
     [Fact]
+    public void The_payment_part_alone_is_the_last_page_of_the_whole_document()
+    {
+        // the preview draws one page (R-01): before the last one the payment part is not drawn, and it counts as a page
+        var doc = Invoice(Bill()) with { Lines = [.. Enumerable.Range(1, 60).Select(i => Samples.Item(i, $"Position {i}", 1m, 10m))] };
+        var all = DocumentPdf.RenderImages(doc, Samples.Stationery(), 72);
+        Assert.True(all.Count >= 3, $"{all.Count} pages");
+        for (var page = 1; page <= all.Count; page++)
+        {
+            var image = DocumentPdf.RenderPage(doc, Samples.Stationery(), page, 72);
+            Assert.Equal(all.Count, image.Pages);
+            Assert.Equal(all[page - 1], image.Png);
+        }
+
+        Assert.Equal(new PageImage(null, all.Count), DocumentPdf.RenderPage(doc, Samples.Stationery(), all.Count + 1, 72));
+    }
+
+    [Fact]
     public void An_iban_takes_a_creditor_reference()
     {
         var bill = Bill(Iban);

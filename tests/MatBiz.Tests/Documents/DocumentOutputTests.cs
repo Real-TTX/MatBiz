@@ -115,6 +115,11 @@ public sealed class DocumentOutputTests(DocumentsFactory app)
         Assert.Equal("page", beyond.Field);
         Assert.Contains("Seiten: 1", Text.In("de", beyond.TextKey, [.. beyond.Args]), StringComparison.Ordinal);
         Assert.Contains("Pages: 1", Text.In("en", beyond.TextKey, [.. beyond.Args]), StringComparison.Ordinal);
+        foreach (var (missing, text) in new[] { (2, "doc.Error.Page"), (0, "doc.Error.Page"), (IDocumentOutput.MaxPreviewPages + 1, "doc.Error.PreviewPages") })
+        {
+            var refused = await Assert.ThrowsAsync<Contracts.BizException>(() => OutputAsync(company, o => o.PreviewAsync(issued.Id, missing)));
+            Assert.Equal(("page", text), (refused.Field, refused.TextKey));
+        }
     }
 
     [DatabaseFact]

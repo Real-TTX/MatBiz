@@ -111,6 +111,34 @@ public sealed class PaperTests
     }
 
     [Fact]
+    public void One_page_alone_is_the_page_of_the_whole_document()
+    {
+        var lines = Enumerable.Range(1, 90).Select(i => Samples.Item(i, $"Position {i}", 1m, 10m)).ToList();
+        var doc = Samples.Invoice(lines);
+        var all = DocumentPdf.RenderImages(doc, Samples.Stationery(), 72);
+        Assert.True(all.Count >= 3, $"{all.Count} pages");
+
+        for (var page = 1; page <= all.Count; page++)
+        {
+            var image = DocumentPdf.RenderPage(doc, Samples.Stationery(), page, 72);
+            Assert.Equal(all.Count, image.Pages);
+            Assert.Equal(all[page - 1], image.Png);
+        }
+
+        // no such page: no image, but how many there are
+        Assert.Equal(new PageImage(null, all.Count), DocumentPdf.RenderPage(doc, Samples.Stationery(), all.Count + 1, 72));
+        Assert.Equal(new PageImage(null, all.Count), DocumentPdf.RenderPage(doc, Samples.Stationery(), 0, 72));
+    }
+
+    [Fact]
+    public void Drawing_a_page_ends_with_the_request()
+    {
+        using var gone = new CancellationTokenSource();
+        gone.Cancel();
+        Assert.Throws<OperationCanceledException>(() => DocumentPdf.RenderPage(Samples.Invoice(), Samples.Stationery(), 1, 72, gone.Token));
+    }
+
+    [Fact]
     public void A_draft_carries_its_stamp_and_pdf_a_is_drawn_too()
     {
         var draft = Samples.Invoice() with { Stamp = PrintLabels.For("de").Draft };

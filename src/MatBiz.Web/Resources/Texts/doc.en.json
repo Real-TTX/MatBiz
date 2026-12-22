@@ -8,6 +8,7 @@
   "doc.Error.Percent": "Enter a percentage between 0 and 100.",
   "doc.Error.TooLarge": "This number is too large.",
   "doc.Error.AmountTooLarge": "The amount is too large. Check quantity and price.",
+  "doc.Error.PreviewPages": "The preview shows at most {0} pages. Open the PDF.",
   "doc.Error.Days": "Enter a number of days between 0 and 3650.",
   "doc.Error.Currency": "Enter the currency as three letters, for example EUR.",
   "doc.Error.SupplyPeriod": "The end of the period of supply is before its start.",

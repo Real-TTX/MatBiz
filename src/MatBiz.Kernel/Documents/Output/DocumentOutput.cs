@@ -83,6 +83,11 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
             throw new BizException("invalid", "doc.Error.Dpi", IDocumentOutput.MinDpi, IDocumentOutput.MaxDpi) { Field = "dpi" };
         }
 
+        if (page > IDocumentOutput.MaxPreviewPages)
+        {
+            throw new BizException("invalid", "doc.Error.PreviewPages", IDocumentOutput.MaxPreviewPages) { Field = "page" };
+        }
+
         var document = await ReadAsync(appId, ct);
         PrintDocument print;
         PrintStationery stationery;
@@ -96,13 +101,10 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
             (print, stationery) = await StoredAsync(appId, ct);
         }
 
-        var pages = DocumentPdf.RenderImages(print, stationery, dpi);
-        if (page < 1 || page > pages.Count)
-        {
-            throw new BizException("invalid", "doc.Error.Page", pages.Count) { Field = "page" };
-        }
-
-        return new DocumentPreview(pages[page - 1], page, pages.Count, dpi);
+        var image = DocumentPdf.RenderPage(print, stationery, page, dpi, ct);
+        return image.Png is { } png
+            ? new DocumentPreview(png, page, image.Pages, dpi)
+            : throw new BizException("invalid", "doc.Error.Page", image.Pages) { Field = "page" };
     }
 
     public async Task<IReadOnlyList<DocumentArtifactDto>> ArtifactsAsync(Guid appId, CancellationToken ct = default)

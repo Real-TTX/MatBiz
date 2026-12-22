@@ -8,6 +8,7 @@
   "doc.Error.Percent": "Gib einen Prozentsatz zwischen 0 und 100 an.",
   "doc.Error.TooLarge": "Diese Zahl ist zu groß.",
   "doc.Error.AmountTooLarge": "Der Betrag ist zu groß. Prüfe Menge und Preis.",
+  "doc.Error.PreviewPages": "Die Vorschau zeigt höchstens {0} Seiten. Öffne das PDF.",
   "doc.Error.Days": "Gib eine Zahl von Tagen zwischen 0 und 3650 an.",
   "doc.Error.Currency": "Gib die Währung mit drei Buchstaben an, zum Beispiel EUR.",
   "doc.Error.SupplyPeriod": "Das Ende des Leistungszeitraums liegt vor seinem Beginn.",

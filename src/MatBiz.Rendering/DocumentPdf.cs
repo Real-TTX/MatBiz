@@ -1,8 +1,14 @@
+using QuestPDF.Elements;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
 namespace MatBiz.Rendering;
+
+/// <summary>One page of a document as an image (<see cref="DocumentPdf.RenderPage"/>).</summary>
+/// <param name="Png">The page; null when the document has no such page.</param>
+/// <param name="Pages">How many pages the document has.</param>
+public sealed record PageImage(byte[]? Png, int Pages);
 
 /// <summary>
 /// Draws a document as an A4 PDF (taken over from MatBill's <c>InvoicePdf</c>): the frame of <see cref="LetterFrame"/> (logo, address in the
@@ -39,10 +45,49 @@ public static class DocumentPdf
         return [.. Build(document, stationery, false).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi })];
     }
 
+    /// <summary>
+    /// Page <paramref name="page"/> (from 1) as a PNG image and how many pages the document has. Unlike <see cref="RenderImages"/> no page after
+    /// it is made into an image, and none at all when the document has no such page (<see cref="PageImage.Png"/> is null then).
+    /// </summary>
+    /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled; it is looked at on every page.</exception>
+    public static PageImage RenderPage(PrintDocument document, PrintStationery stationery, int page, int dpi = 96, CancellationToken ct = default)
+    {
+        RenderingSetup.Configure();
+        var pages = 0;
+        var images = Build(document, stationery, false, Shows)
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi })
+            .ToList();
+        return new PageImage(page >= 1 && page <= pages ? images[page - 1] : null, pages);
+
+        // the pages are laid out twice: first to count them (no total yet, nothing is made into an image), then to draw them
+        bool Shows(ShowIfContext context)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (context.TotalPages is not { } total)
+            {
+                return true;
+            }
+
+            pages = total;
+            return page <= total && context.PageNumber <= page;
+        }
+    }
+
     /// <summary>The SVG of a logo as the PDF draws it (<see cref="LetterFrame.SvgForPdf"/>).</summary>
     public static string SvgForPdf(string svg) => LetterFrame.SvgForPdf(svg);
 
-    private static IDocument Build(PrintDocument doc, PrintStationery stationery, bool pdfA)
+    /// <summary>Draws nothing. QuestPDF keeps the layout of the first pass for the second one unless a part is dynamic: with it <c>shows</c> is asked in both.</summary>
+    private sealed class EveryPass : IDynamicComponent
+    {
+        public DynamicComponentComposeResult Compose(DynamicContext context) =>
+            new() { Content = context.CreateElement(_ => { }), HasMoreContent = false };
+    }
+
+    /// <param name="doc">What to draw.</param>
+    /// <param name="stationery">On what.</param>
+    /// <param name="pdfA">Whether as PDF/A-3b.</param>
+    /// <param name="shows">Whether a page is drawn; the document ends at the first one that is not. Null draws all.</param>
+    private static IDocument Build(PrintDocument doc, PrintStationery stationery, bool pdfA, Predicate<ShowIfContext>? shows = null)
     {
         ArgumentNullException.ThrowIfNull(doc);
         ArgumentNullException.ThrowIfNull(stationery);
@@ -52,7 +97,7 @@ public static class DocumentPdf
         var design = DocumentDesigns.Of(stationery.Design);
         return Document.Create(container =>
         {
-            container.Page(page => Letter(page, doc, stationery, labels, fmt, design, accent));
+            container.Page(page => Letter(page, doc, stationery, labels, fmt, design, accent, shows));
 
             // the Swiss payment part (X-04): a page of its own, the part at its bottom
             if (doc.SwissQrBill is { } bill)
@@ -61,7 +106,7 @@ public static class DocumentPdf
                 {
                     page.Size(PageSizes.A4);
                     page.Margin(0);
-                    page.Content().AlignBottom().Element(c => SwissQrBills.Draw(c, bill, labels, fmt));
+                    (shows is null ? page.Content() : page.Content().ShowIf(shows)).AlignBottom().Element(c => SwissQrBills.Draw(c, bill, labels, fmt));
                 });
             }
         })
@@ -82,11 +127,17 @@ public static class DocumentPdf
     /// <summary>The most a signature takes of the line beside the closing text (170 mm); a longer one wraps.</summary>
     private const float SignatureWidth = 80;
 
-    private static void Letter(PageDescriptor page, PrintDocument doc, PrintStationery stationery, PrintLabels labels, DocFmt fmt, string design, string accent)
+    private static void Letter(
+        PageDescriptor page, PrintDocument doc, PrintStationery stationery, PrintLabels labels, DocFmt fmt, string design, string accent, Predicate<ShowIfContext>? shows)
     {
         LetterFrame.Page(page, stationery, labels, doc.Stamp);
-        page.Content().Column(col =>
+        (shows is null ? page.Content() : page.Content().ShowIf(shows)).Column(col =>
         {
+            if (shows is not null)
+            {
+                col.Item().Dynamic(new EveryPass());
+            }
+
             LetterFrame.Head(col, stationery, doc.RecipientLines, side => TitleAndFacts(side, doc));
 
             if (!string.IsNullOrWhiteSpace(doc.Subject))

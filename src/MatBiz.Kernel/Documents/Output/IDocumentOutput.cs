@@ -16,11 +16,14 @@ public interface IDocumentOutput
     /// <summary>The highest resolution of a page image (for printing in the client).</summary>
     public const int MaxDpi = 300;
 
+    /// <summary>The last page there is an image of; the PDF has them all.</summary>
+    public const int MaxPreviewPages = 100;
+
     /// <summary>The PDF of the document.</summary>
     /// <exception cref="Contracts.BizException"><c>not_found</c>, <c>forbidden</c>, <c>module_off</c>.</exception>
     Task<DocumentFile> PdfAsync(Guid appId, CancellationToken ct = default);
 
-    /// <summary>Page <paramref name="page"/> (from 1) of the document as PNG in <paramref name="dpi"/> (72 to 300).</summary>
+    /// <summary>Page <paramref name="page"/> (from 1, at most <see cref="MaxPreviewPages"/>) of the document as PNG in <paramref name="dpi"/> (72 to 300).</summary>
     /// <exception cref="Contracts.BizException"><c>not_found</c>, <c>forbidden</c>, <c>module_off</c>, at the field <c>page</c> or <c>dpi</c> <c>invalid</c>.</exception>
     Task<DocumentPreview> PreviewAsync(Guid appId, int page = 1, int dpi = 110, CancellationToken ct = default);
 

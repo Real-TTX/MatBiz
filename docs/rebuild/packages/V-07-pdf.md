@@ -182,6 +182,8 @@ Steuernummern, dazu Seitenbilder für die Vorschau. Gezeichnet wird in einem eig
 - **Abweichung:** `IPrintCustomizer` nennt `PrintDocument` aus dem Paket; die Assembly eines Moduls darf das Paket deshalb über diese Naht
   referenzieren (Ausnahme in `ArchitectureRules.ModuleReferences`), sein Projekt nie (`RenderingReferences`). `MatBiz.Web` referenziert es
   weder als Assembly noch im Projekt; die Wahlwerte stehen dafür in `StationeryChoices` (ein Test hält sie gleich).
+- **Vorschau (R-01, 22.12.2026):** `DocumentPdf.RenderPage` macht nur die Seiten bis zur verlangten zu Bildern und bricht mit der Anfrage
+  ab; die Vorschau geht bis Seite 100 (`IDocumentOutput.MaxPreviewPages`), das PDF hat alle.
 - **Für spätere Pakete:** V-08 legt sein XML als weiteres `DocumentArtifact` (`Kind` `Xml`, `Profile`) im selben Schritt ab und ruft
   `DocumentPdf.Render(..., pdfA: true)`; V-09 setzt den Titel „Rechnungskorrektur“ über einen `IPrintCustomizer`; V-10 zeichnet mit
   `LetterFrame`; W-02 setzt `SignatureFields`. Vorschlag P-14: MatBill und MatBillDesktop auf das Paket umstellen.

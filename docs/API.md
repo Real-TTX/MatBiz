@@ -178,7 +178,7 @@ des Moduls), alle über `IDocuments` des Kerns:
 | `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart (braucht deren Leserecht); bei einem Abzug alle negativ |
 | `GET {id}/pdf` | das PDF (V-07): ein Entwurf frisch mit Stempel „ENTWURF“, ein festgeschriebener Beleg die beim Ausstellen abgelegten Bytes; bei `EInvoiceFormat` `Zugferd` ein PDF/A-3 mit `factur-x.xml` (V-08) |
 | `GET {id}/xml` | das XML der E-Rechnung (V-08, `application/xml`), beim Festschreiben abgelegt und unveränderlich; ein Entwurf und ein Beleg ohne E-Rechnung: `422 no_einvoice` |
-| `GET {id}/preview?page=1&dpi=110` | eine Seite als PNG (`dpi` 72 bis 300, für den Druck im Client), Kopfzeile `X-Page-Count`; ein festgeschriebener Beleg aus dem abgelegten Druckmodell |
+| `GET {id}/preview?page=1&dpi=110` | eine Seite als PNG (bis Seite 100, `dpi` 72 bis 300, für den Druck im Client), Kopfzeile `X-Page-Count`; ein festgeschriebener Beleg aus dem abgelegten Druckmodell |
 | `GET {id}/files` | was mit dem Beleg abgelegt ist (`DocumentArtifactDto`: `Pdf`, `PrintModel`, `Xml` mit `profile` `zugferd-en16931` oder `xrechnung`, je mit Hash) |
 
 Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems` (Festschreiben verweigert; die Probleme stehen im Beleg,
