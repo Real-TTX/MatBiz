@@ -2,8 +2,8 @@
 // dark). A flow is a module whose default function gets { page, base, view, check, shot, noOverflow, look, account }; it may export
 // `shots` for shots.mjs. After every flow the run checks that the console stayed free of errors, that no request was answered with 400 or
 // more (a flow that expects such an answer asks with page.request, which is not watched) and that the header bar of every page the flow
-// opened fitted the screen (guardHeader in lib.mjs). Before the flows of a view, every exported before({ page, base, account }) runs (the
-// sign-in of flows/10-account.mjs). Ends with code 1 on any failure.
+// opened fitted the screen and its buttons left its title free (guardHeader in lib.mjs). Before the flows of a view, every exported
+// before({ page, base, account }) runs (the sign-in of flows/10-account.mjs). Ends with code 1 on any failure.
 //
 //   node tests/e2e/run.mjs http://localhost:2501
 //
@@ -61,7 +61,7 @@ try {
       check(watched.errors.length === 0, `${flow.name}: no errors in the console${list(watched.errors)}`);
       check(watched.failed.length === 0, `${flow.name}: every request answered below 400${list(watched.failed)}`);
       const header = [...new Set(watched.header)];
-      check(header.length === 0, `${flow.name}: the header bar fits on every page${list(header)}`);
+      check(header.length === 0, `${flow.name}: the header bar and the title fit on every page${list(header)}`);
     }
   });
 } finally {

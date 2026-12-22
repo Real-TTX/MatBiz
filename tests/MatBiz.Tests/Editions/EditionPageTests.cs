@@ -31,7 +31,7 @@ public sealed class EditionPageTests(EditionsFactory app)
         Assert.Contains("id=\"menu-preview\"", html, StringComparison.Ordinal);
 
         // the button of the menu's preview stands beside the title, not in the header bar and not above the frame
-        Assert.Matches("<div class=\"mat-actions mat-flex-shrink-0\" id=\"page-actions\">\\s*<button type=\"button\" class=\"mat-btn mat-btn--secondary\" id=\"menu-preview-open\"", html);
+        Assert.Matches("<div class=\"mat-actions\" id=\"page-actions\">\\s*<button type=\"button\" class=\"mat-btn mat-btn--secondary\" id=\"menu-preview-open\"", html);
         Assert.True(html.IndexOf("id=\"menu-preview-open\"", StringComparison.Ordinal) > html.IndexOf("<body", StringComparison.Ordinal));
         Assert.Contains("href=\"/Settings/Module?id=shop\"", html, StringComparison.Ordinal);
 
@@ -94,6 +94,12 @@ public sealed class EditionPageTests(EditionsFactory app)
         var html = await client.AssertPageAsync("/Settings/Modules/Edition?id=probe", "Probe");
 
         Assert.Contains("data-change=\"till\" data-kind=\"SwitchOn\"", html, StringComparison.Ordinal);
+
+        // the values of settings are words, as on the page of the settings
+        Assert.Contains("<span class=\"mat-item__text\">Tabelle</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"mat-item__text\">Ja</span>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span class=\"mat-item__text\">gross</span>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span class=\"mat-item__text\">true</span>", html, StringComparison.Ordinal);
 
         // a module and a tile this installation does not know have no name for people: their ids do not show
         Assert.DoesNotContain("data-change=\"nothere\"", html, StringComparison.Ordinal);

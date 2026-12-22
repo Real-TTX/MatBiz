@@ -42,7 +42,7 @@
                                     var role = roles[i];
                                     var cell = row.Cells[i];
                                     <td class="mat-table__keep-label" data-label="@role.Name">
-                                        <label class="mat-check">
+                                        <label class="mat-check mat-items-center">
                                             <input type="checkbox" name="Grant" value="@(role.Id + "|" + row.Right.Key)" checked="@cell.Granted" />
                                             <span class="mat-sr-only">@L["rights.Matrix.CellLabel", role.Name, row.Right.Label]</span>
                                             @if (!cell.IsDefault)

@@ -122,8 +122,9 @@ leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`
 - `src/MatBiz/MatPlatform/` is a copy of MatDesign's MatPlatform (`tools/matplatform-copy.js` from a worktree of MatDesign `origin/dev`);
   never edit it, a test checks the hashes in `matplatform.version`. MatPlatform's tag helpers live in the host, so a page of MatBiz.Web
   draws them through a host partial (`<partial name="_Connections" />`).
-- Page actions: a page's own buttons go into the section `TopActions`; the frame draws them beside the title (below it on a phone), never in the
-  header bar. An empty list offers its button itself, so `TopActions` stays empty then. Every flow fails when a header bar does not fit (`guardHeader`).
+- Page actions: a page's own buttons go into the section `TopActions`; the frame draws them beside the title (below it when both do not fit
+  in one line: keep `PageSub` short), never in the header bar. An empty list offers its button itself, so `TopActions` stays empty then. Every flow
+  fails when a header bar does not fit or buttons cover a title (`guardHeader`).
 - Nobody types a code: countries, currencies and time zones are lists by name (`PlaceChoices` with `kind="picker"`, texts `places.*.json`). German
   says "du", the role is "Administrator"; every kind of record needs `search.Group.<type>`, every child `audit.Record.<type>` (`WordingTests`).
 - `section` is a Razor keyword.

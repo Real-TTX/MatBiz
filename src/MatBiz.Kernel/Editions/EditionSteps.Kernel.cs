@@ -334,7 +334,8 @@ internal sealed class FieldsEditionStep(IModules modules, CustomFieldService fie
 /// <summary>
 /// The section <c>settings</c>: <c>&lt;module&gt;.&lt;key&gt;</c> → value on the level of the company, through
 /// <see cref="SettingsService.SaveAsync"/>, only where the company has no value of its own (<c>Skip</c>). A setting no module declares on the
-/// level of a company, of a module that is (and stays) off, or a value its rules refuse is <c>Unavailable</c>.
+/// level of a company, of a module that is (and stays) off, or a value its rules refuse is <c>Unavailable</c>. A change says its value in words
+/// ("Tabelle", "Ja"), as the page of the settings does; what is saved is the value of the file.
 /// </summary>
 internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, SettingsService settings, EditionRun run) : IEditionStep
 {
@@ -348,7 +349,7 @@ internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, Se
         var problems = new List<EditionProblemDto>();
         foreach (var module in (await PlanAsync(section, ct)).Where(p => p.Change.Kind == EditionChangeKind.Set).GroupBy(p => p.Module))
         {
-            var values = module.ToDictionary(p => p.Change.Key, p => p.Change.Value, StringComparer.Ordinal);
+            var values = module.ToDictionary(p => p.Change.Key, p => p.Value, StringComparer.Ordinal);
             var result = await settings.SaveAsync(module.Key, SettingScope.Company, new SettingsInput(values), ct);
             problems.AddRange(result.Errors.Select(e => new EditionProblemDto(Section, e.Key, Text.In(host.Actor.Language, e.Value.TextKey, [.. e.Value.Args]))));
         }
@@ -359,9 +360,9 @@ internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, Se
         }
     }
 
-    private async Task<List<(string Module, EditionChangeDto Change)>> PlanAsync(JsonElement section, CancellationToken ct)
+    private async Task<List<(string Module, EditionChangeDto Change, string? Value)>> PlanAsync(JsonElement section, CancellationToken ct)
     {
-        var plan = new List<(string, EditionChangeDto)>();
+        var plan = new List<(string, EditionChangeDto, string?)>();
         var company = host.Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");
         if (section.ValueKind != JsonValueKind.Object)
         {
@@ -380,17 +381,26 @@ internal sealed class SettingsEditionStep(IBizHost host, SettingsStore store, Se
                 && value is not null
                 && SettingRules.Validate([definition], new Dictionary<string, string?> { [definition.Key] = value }, companyLevel: true).Count == 0;
             var label = definition is null ? null : Text.In(host.Actor.Language, definition.LabelKey);
+            var word = WordOf(definition, value);
             if (!available)
             {
-                plan.Add((moduleId, new EditionChangeDto(Section, EditionChangeKind.Unavailable, setting.Name, label, value)));
+                plan.Add((moduleId, new EditionChangeDto(Section, EditionChangeKind.Unavailable, setting.Name, label, word), value));
                 continue;
             }
 
             var own = await store.LevelAsync(company, moduleId, ct);
             var hasOwn = !string.IsNullOrEmpty(store.Plain(own.Values.GetValueOrDefault(setting.Name)));
-            plan.Add((moduleId, new EditionChangeDto(Section, hasOwn ? EditionChangeKind.Skip : EditionChangeKind.Set, setting.Name, label, value)));
+            plan.Add((moduleId, new EditionChangeDto(Section, hasOwn ? EditionChangeKind.Skip : EditionChangeKind.Set, setting.Name, label, word), value));
         }
 
         return plan;
     }
+
+    /// <summary>The value in words: the label of its option, yes or no; a number and a text stay as they are.</summary>
+    private string? WordOf(SettingDefinition? definition, string? value) => definition?.Type switch
+    {
+        SettingType.Select when definition.Options.FirstOrDefault(o => o.Value == value) is { } option => Text.In(host.Actor.Language, option.LabelKey),
+        SettingType.Bool when value is "true" or "false" => Text.In(host.Actor.Language, value == "true" ? "settings.Form.Yes" : "settings.Form.No"),
+        _ => value,
+    };
 }

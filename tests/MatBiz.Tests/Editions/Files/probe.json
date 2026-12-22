@@ -31,7 +31,7 @@
     { "record": "shop.order", "key": "notiz", "type": "Text", "label": { "de": "Notiz", "en": "Note" } },
     { "record": "nothere.thing", "key": "x", "type": "Text", "label": "X" }
   ],
-  "settings": { "shop.mode": "gross", "shop.days": 30, "nothere.key": "x" },
+  "settings": { "shop.mode": "gross", "shop.days": 30, "shop.tips": true, "nothere.key": "x" },
   "numbers": { "shop.receipt": "BON-{NNNN}" },
   "home": ["shop.tile", "nothere.tile"],
   "tax": { "profile": "standard" }

@@ -44,7 +44,7 @@ else
                     <td data-label="@L["backup.Field.Target"]">@plan.TargetName</td>
                     <td data-label="@L["backup.Field.Scope"]">@BackupView.Scope(plan.Scope)</td>
                     <td data-label="@L["backup.Field.Schedule"]">@(plan.IsEnabled ? BackupView.Describe(plan.Timing) : L["backup.Plans.Off"].Value)</td>
-                    <td data-label="@L["backup.Index.NextRun"]">@(plan.NextRunAt is null ? "–" : UiDates.Stamp(plan.NextRunAt))</td>
+                    <td class="mat-table__keep-label" data-label="@L["backup.Index.NextRun"]">@(plan.NextRunAt is null ? "–" : UiDates.Stamp(plan.NextRunAt))</td>
                 </tr>
             }
         </tbody>

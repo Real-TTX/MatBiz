@@ -151,6 +151,9 @@ public sealed class EditionTests(EditionsFactory app)
         var result = await app.EditionsAsync(EditionActors.Manager(company), e => e.ApplyAsync("probe"));
         Assert.Equal(promised, result.Changes);
 
+        // a setting says its value in words, and what is saved is the value of the file (below)
+        Assert.Equal(["Tabelle", "30", "Ja"], promised.Where(c => c.Section == "settings").Select(c => c.Value));
+
         // and it is done: the modules, the own list with its value, the fields, the settings, the number pattern, the home page
         Assert.Equal(
             [
@@ -158,7 +161,7 @@ public sealed class EditionTests(EditionsFactory app)
                 (EditionChangeKind.Create, "shop.group:retail"), (EditionChangeKind.Create, "shop.group:online"),
                 (EditionChangeKind.Create, "custom.versand"), (EditionChangeKind.Create, "custom.versand:paket"),
                 (EditionChangeKind.Create, "shop.order:versandart"), (EditionChangeKind.Create, "shop.order:notiz"),
-                (EditionChangeKind.Set, "shop.mode"), (EditionChangeKind.Set, "shop.days"),
+                (EditionChangeKind.Set, "shop.mode"), (EditionChangeKind.Set, "shop.days"), (EditionChangeKind.Set, "shop.tips"),
                 (EditionChangeKind.Set, "shop.receipt"), (EditionChangeKind.Set, "shop.tile"),
                 (EditionChangeKind.Set, "numbers.Title"), (EditionChangeKind.Set, "kernel.Area.Sales"),
                 (EditionChangeKind.Set, "areaOrder"),
@@ -172,6 +175,7 @@ public sealed class EditionTests(EditionsFactory app)
             var fields = await sp.GetRequiredService<CustomFieldService>().ListAsync("shop.order");
             Assert.Equal(new (string, CustomFieldType, string?, string?)[] { ("versandart", CustomFieldType.Select, "custom.versand", "Versand"), ("notiz", CustomFieldType.Text, null, null) }, fields.Select(f => (f.Key, f.Type, f.LookupKey, f.Section)).OrderByDescending(f => f.Key));
             Assert.Equal("gross", await sp.GetRequiredService<SettingsService>().ResolveAsync("shop", "shop.mode"));
+            Assert.Equal("true", await sp.GetRequiredService<SettingsService>().ResolveAsync("shop", "shop.tips"));
             Assert.Equal("BON-{NNNN}", (await sp.GetRequiredService<NumberRangeService>().ListAsync()).Single(r => r.Key == "shop.receipt").Pattern);
         });
 

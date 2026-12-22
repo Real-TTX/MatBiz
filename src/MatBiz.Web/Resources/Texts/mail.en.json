@@ -1,6 +1,6 @@
 {
   "mail.Title": "Email",
-  "mail.Sub": "Which way mails go out, with which sender, and a test mail.",
+  "mail.Sub": "How mails go out and with which sender.",
   "mail.Settings": "Settings",
   "mail.Entry": "Email",
   "mail.Entry.Text": "Server, sender and templates of the mails.",

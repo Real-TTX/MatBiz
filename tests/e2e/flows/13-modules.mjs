@@ -51,6 +51,8 @@ export default async function modules({ page, base, view, check, shot, noOverflo
   check(await main.locator('[data-change="sample.Menu.Notes"]').count() === 1, 'the preview lists the term of the notes');
   const bare = await main.locator('[data-change]').evaluateAll(rows => rows.filter(r => r.querySelector('.mat-item__title')?.textContent.trim() === r.dataset.change).map(r => r.dataset.change));
   check(bare.length === 0, `nothing in the preview is named by its internal id (${bare})`);
+  const layout = (await main.locator('[data-change="sample.layout"] .mat-item__text').textContent())?.trim();
+  check(layout === 'Tabelle', `a setting says its value in words, as the page of the settings does (${layout})`);
   check(await noOverflow(page), `the preview fits ${view.width} px`);
   await shot('modules-edition');
 

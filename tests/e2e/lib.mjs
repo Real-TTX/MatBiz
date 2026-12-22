@@ -91,7 +91,7 @@ export function check(ok, text) {
 const headerMark = 'matbiz-header:';
 
 /**
- * Collects what goes wrong on a page: errors in the console and on the page, answers from 400 on, header bars that do not fit (guardHeader).
+ * Collects what goes wrong on a page: errors in the console and on the page, answers from 400 on, header bars and titles that do not fit (guardHeader).
  * Call clear() between flows.
  */
 export function watch(page) {
@@ -115,8 +115,9 @@ export function watch(page) {
 
 /**
  * Measures the header bar of every page the browser loads from now on, so every flow is guarded without asking for it: the bar is not wider than
- * the screen, the bell and "+" are on it, and the parts of the breadcrumb overlap neither each other nor what follows them. A page without the bar
- * (the sign-in) has nothing to measure. watch() collects what does not fit in `header`, run.mjs fails the flow with it.
+ * the screen, the bell and "+" are on it, the parts of the breadcrumb overlap neither each other nor what follows them, and the buttons of the page
+ * do not cover its title. A page without the bar (the sign-in) has nothing to measure. watch() collects what does not fit in `header`, run.mjs
+ * fails the flow with it. The size is that of the moment of loading: a flow that asks for another width sets it and loads the page again.
  */
 export async function guardHeader(page) {
   await page.addInitScript(mark => {
@@ -161,6 +162,18 @@ export async function guardHeader(page) {
       for (let i = 1; i < parts.length; i++) {
         if (parts[i].left < parts[i - 1].right - 1) {
           wrong.push(`"${parts[i - 1].text}" runs into "${parts[i].text}" in the breadcrumb`);
+        }
+      }
+
+      // the title as far as its letters reach, which is further than its box when a long word does not fit
+      const title = document.querySelector('.mat-page__title');
+      const actions = document.getElementById('page-actions')?.getBoundingClientRect();
+      if (title && actions) {
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const letters = range.getBoundingClientRect();
+        if (letters.right > actions.left + 1 && letters.left < actions.right - 1 && letters.bottom > actions.top + 1 && letters.top < actions.bottom - 1) {
+          wrong.push(`the buttons of the page cover its title at ${width} px (${Math.round(letters.right - actions.left)} px)`);
         }
       }
 

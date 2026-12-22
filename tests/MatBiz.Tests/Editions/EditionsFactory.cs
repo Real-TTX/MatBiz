@@ -16,7 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatBiz.Tests.Editions;
 
 /// <summary>
-/// The app of the industry tests: the test modules <c>shop</c> (core: a value list, a kind of record with custom fields, two settings, a
+/// The app of the industry tests: the test modules <c>shop</c> (core: a value list, a kind of record with custom fields, three settings, a
 /// number range, a menu entry titled <c>numbers.Title</c>), <c>pay</c> (extension), <c>till</c> (extension that requires pay), <c>extra</c>
 /// (core, named by no industry) and <c>bonus</c> (extension); the industries <c>probe</c>, <c>second</c> and the broken one from
 /// <c>Editions/Files</c> (whose names come from this project's <c>Resources/Texts</c>).
@@ -122,6 +122,7 @@ public sealed class ShopModule : EditionTestModule
             Options = [new SettingOption("net", "sample.Setting.Layout.Cards"), new SettingOption("gross", "sample.Setting.Layout.Table")],
         })
         .Setting(new SettingDefinition("shop.days", "sample.Setting.MaxNotes", SettingType.Number) { Default = "14", Min = 1, Max = 90 })
+        .Setting(new SettingDefinition("shop.tips", "sample.Setting.Forward", SettingType.Bool) { Default = "false" })
         .NumberRange("shop.receipt", "numbers.Column.Name", "B-{NNNN}")
         .Tile<ShopTile>();
 }

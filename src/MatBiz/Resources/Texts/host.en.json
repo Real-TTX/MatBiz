@@ -33,7 +33,7 @@
   "host.Theme.Dark": "Dark",
   "host.Devices.Title": "Connected devices",
   "host.Devices.Tab": "Devices",
-  "host.Devices.Sub": "Programs on your computers and phones that work with MatBiz in your name.",
+  "host.Devices.Sub": "Programs that work with MatBiz in your name.",
   "host.Devices.UnknownDevice": "Unknown device",
   "host.Devices.RevokedAudit": "Device {0} of {1} disconnected.",
   "host.Devices.Empty.Title": "No devices connected",

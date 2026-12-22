@@ -69,6 +69,19 @@ export default async function notifications({ page, base, view, check, shot, noO
   check(await noOverflow(page), `the notifications fit ${view.width} px`);
   await shot('notifications');
 
+  // between the two views: the long title and two buttons, without the menu beside the page (640 px) and with it (from 901 px on)
+  if (!view.isMobile) {
+    for (const width of [640, 910]) {
+      await page.setViewportSize({ width, height: view.height });
+      await page.goto(base + '/Notifications', { waitUntil: 'networkidle' }); // guardHeader measures while the page loads
+      check(await page.locator('#page-actions .mat-btn').count() === 2, `both buttons stand at the title at ${width} px`);
+      check(await noOverflow(page), `the notifications fit ${width} px`);
+      await shot(`notifications-${width}`);
+    }
+    await page.setViewportSize({ width: view.width, height: view.height });
+    await page.goto(base + '/Notifications', { waitUntil: 'networkidle' });
+  }
+
   // open it: the note opens, and the notification is read
   await submit(page, row.locator('button.mat-item__main'));
   check(new URL(page.url()).pathname === '/sample/Edit', `the notification opens the note (${page.url()})`);

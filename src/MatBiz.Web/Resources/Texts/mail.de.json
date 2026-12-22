@@ -1,6 +1,6 @@
 {
   "mail.Title": "E-Mail",
-  "mail.Sub": "Über welchen Weg Mails hinausgehen, mit welchem Absender, und eine Testmail.",
+  "mail.Sub": "Wie und mit welchem Absender Mails hinausgehen.",
   "mail.Settings": "Einstellungen",
   "mail.Entry": "E-Mail",
   "mail.Entry.Text": "Server, Absender und Vorlagen der Mails.",

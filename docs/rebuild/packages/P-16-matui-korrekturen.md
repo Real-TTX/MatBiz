@@ -29,11 +29,18 @@ Kopfleiste und Menü
   seinen Text, und ein `li` ohne Link hat gar kein `overflow`. Lange Teile werden mitten im Buchstaben abgeschnitten oder laufen in den nächsten.
   Lösung: jeder Teil kürzt sich mit „…"; auf dem Handy reichen der letzte und der vorletzte. MatBiz setzt so lange
   `<span class="mat-text-truncate">` um den Text (`_Topbar.cshtml`).
+- **Brotkrumen: die offene Seite zuerst** (`matui.shell.css`, `.mat-crumbs li`): Alle Teile schrumpfen im Verhältnis ihrer Länge. Auf 390 px bleiben
+  154 px, dort steht „Personen und R… / Re…" und „Personen und … / Pers…": Der Bereich behält den Platz, die offene Seite ist nicht zu erkennen.
+  Lösung: `.mat-crumbs li:last-child { flex-shrink: 0; max-width: calc(100% - 44px - var(--mat-space-2)); }`. Der Bereich davor gibt nach, die
+  offene Seite bleibt ganz, solange sie passt. Die 44 px braucht der Link davor bei Finger-Bedienung (`min-width: 44px`), sonst läuft er in den
+  letzten Teil. An einer Seite mit MatUi 0.18.1 gemessen: „Rechte", „Personen", „Sicherung" und „Webhooks" stehen dann ganz da.
+- **Kopf der Seite** (`.mat-page__head`): Titel und Knöpfe brechen nicht um, der Titel darf auf null schrumpfen (`min-width: 0`); lange Wörter laufen
+  dann unter die Knöpfe. Lösung: der Kopf bricht um. MatBiz setzt `mat-flex-wrap` (`_Layout.cshtml`).
 - **Text-Knöpfe in `mat-topbar__actions`**: Die Regel SHELL-17 erlaubt nur Symbole, aber nichts hält Text-Knöpfe auf; auf 390 px schieben sie
   Glocke und „+" aus dem Bild. Lösung: in der Prüfung von MatUi melden oder auf dem Handy auf das Symbol kürzen.
 - **Firmenumschalter** (`.mat-switcher__name`, `--mat-nav-w: 236px`): Ein Name wie „Klangwerk HiFi GmbH" passt nicht, weil Symbol, Pfeil und
   Abstände viel davon nehmen. Lösung: zwei Zeilen erlauben oder die Abstände verkleinern; `small` darf nicht umbrechen. MatBiz setzt `title`
-  und `mat-text-truncate`.
+  auf beide Zeilen und `mat-text-truncate` auf die zweite.
 
 Listen, Karten und Tabellen
 
@@ -44,7 +51,9 @@ Listen, Karten und Tabellen
   legt eine `mat-row` dazwischen (`Modules.cshtml`).
 - **Kopf und erste Spalte**: Der Titel einer Karte beginnt 10 px weiter rechts als die erste Spalte der Tabelle darin. Lösung: Randzellen einer
   Tabelle direkt in der Karte nehmen den Abstand des Kopfs.
-- **Kästchen in einer Tabellenkarte** (Handy): `mat-check` steht höher als die Beschriftung seiner Zeile.
+- **Kästchen in einer Tabellenzelle** (`.mat-check`): Es richtet sich oben aus (`align-items: flex-start`) und steht darum höher als der Text seiner
+  Zeile, am Rechner 5 px, ebenso in der Tabellenkarte auf dem Handy. Lösung: in einer Zelle wie in `.mat-card__head` mittig, ohne Mindesthöhe
+  und ohne Abstand des Kästchens. MatBiz setzt `mat-items-center` (`Rights.cshtml`).
 - **Pille als Link in einer Zelle** (Finger-Bedienung): `a.mat-pill` bekommt 13 px Luft oben und unten und verliert ihre Form. Lösung: Pillen
   von der Regel ausnehmen.
 - **Zeile mit Link in `mat-kv`** (Handy): `dt` und `dd` bekommen beide die Höhe für 44 px, auch wenn sie untereinander stehen; es bleibt ein Loch.

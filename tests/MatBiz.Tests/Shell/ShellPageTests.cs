@@ -155,6 +155,7 @@ public sealed class ShellDataTests(ShellApp app)
         html = await browser.TextAsync("/");
         popup = Popup(html, "company-menu");
         Assert.Matches("<span class=\"mat-switcher__name\" title=\"(Zweite [^\"]+)\">\\1</span>", html);
+        Assert.Matches("<small class=\"mat-text-truncate\" title=\"([^\"]+)\">\\1</small>", html);
         Assert.Matches($"value=\"{second.AppId}\" />\\s*<input type=\"hidden\" name=\"ReturnUrl\" value=\"/\" />\\s*<button type=\"submit\" class=\"mat-menu__item\" role=\"menuitemradio\" aria-checked=\"true\"", popup);
         Assert.Matches($"value=\"{first.AppId}\" />\\s*<input type=\"hidden\" name=\"ReturnUrl\" value=\"/\" />\\s*<button type=\"submit\" class=\"mat-menu__item\" role=\"menuitemradio\" aria-checked=\"false\"", popup);
 
