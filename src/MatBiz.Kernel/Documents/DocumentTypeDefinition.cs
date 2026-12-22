@@ -97,6 +97,12 @@ public sealed record DocumentTypeDefinition
     /// <summary>The right to delete drafts.</summary>
     public required string DeletePermission { get; init; }
 
+    /// <summary>
+    /// Where the pages of the type live in the web (V-05): <c>/sales/Quotes</c> is its list (<c>DocumentListPage</c>), <c>…/Edit?id=</c> and
+    /// <c>…/Details?id=</c> its editor and its view; other types link there ("Als … übernehmen", the chain). Null for a type without pages.
+    /// </summary>
+    public string? PagePath { get; init; }
+
     /// <summary>The checked flow of the states.</summary>
     public DocumentFlow Flow => _flow ??= new DocumentFlow(States, Transitions, CancelledState);
 
@@ -148,6 +154,11 @@ public sealed record DocumentValidatorDefinition(Type Implementation, string Mod
 /// <param name="ModuleId">The module.</param>
 public sealed record DocumentIssueStepDefinition(Type Implementation, string ModuleId);
 
+/// <summary>A source of prices in a manifest (<see cref="IPriceSource"/>).</summary>
+/// <param name="Implementation">The source.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record PriceSourceDefinition(Type Implementation, string ModuleId);
+
 /// <summary>A source of tax data in a manifest (<see cref="ITaxProfileSource"/>).</summary>
 /// <param name="Implementation">The source.</param>
 /// <param name="ModuleId">The module.</param>
@@ -192,6 +203,14 @@ public static class DocumentManifest
     {
         ArgumentNullException.ThrowIfNull(module);
         return module.Add(new TaxProfileSourceDefinition(typeof(TSource), module.ModuleId));
+    }
+
+    /// <summary>A source of prices the document editor asks for every line with an item (<see cref="IPriceSource"/>, V-05; E-15 brings the first).</summary>
+    public static ModuleBuilder PriceSource<TSource>(this ModuleBuilder module)
+        where TSource : class, IPriceSource
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return module.Add(new PriceSourceDefinition(typeof(TSource), module.ModuleId));
     }
 
     private static ModuleBuilder Add(ModuleBuilder module, DocumentTypeDefinition definition, Type? handler)

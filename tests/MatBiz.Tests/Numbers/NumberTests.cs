@@ -226,7 +226,8 @@ public sealed class NumberTests(NumbersFactory app)
         await app.TakeAsync(actor, TallyModule.Slip, Day);
 
         var list = await app.RangesAsync(actor, r => r.ListAsync());
-        Assert.Equal([NumbersFactory.KernelRange, TallyModule.Slip, TallyModule.Monthly, TallyModule.Plain], ProductModules.Without(list.Select(r => r.Key)));
+        // the sample module (on in the tests) brings the range of its document type sample.note (V-05)
+        Assert.Equal([NumbersFactory.KernelRange, TallyModule.Slip, TallyModule.Monthly, TallyModule.Plain], ProductModules.Without(list.Select(r => r.Key)).Where(k => !k.StartsWith("sample.", StringComparison.Ordinal)));
         var slip = list.Single(r => r.Key == TallyModule.Slip);
         Assert.Equal(("T-{YYYY}-{NNNN}", true, "T-2026-0002", 2L, (long?)null, "tally"), (slip.Pattern, slip.IsDefault, slip.Next, slip.NextCounter, slip.Revision, slip.ModuleId));
         Assert.Equal(("kernel", "Kern"), (list[0].ModuleId, list[0].ModuleName));
@@ -248,7 +249,7 @@ public sealed class NumberTests(NumbersFactory app)
         Assert.Null(await app.RangesAsync(actor, r => r.GetAsync("tally.nothing")));
         Assert.Equal("not_found", (await Assert.ThrowsAsync<BizException>(() => app.RangesAsync(actor, r => r.SaveAsync("tally.nothing", new NumberRangeInput("X-{NNN}"))))).Code);
         var reader = TestActors.Person(actor.CompanyId!.Value);
-        Assert.Equal(4, ProductModules.Without((await app.RangesAsync(reader, r => r.ListAsync())).Select(r => r.Key)).Count());
+        Assert.Equal(4, ProductModules.Without((await app.RangesAsync(reader, r => r.ListAsync())).Select(r => r.Key)).Count(k => !k.StartsWith("sample.", StringComparison.Ordinal)));
         Assert.Equal("forbidden", (await Assert.ThrowsAsync<BizException>(() => app.RangesAsync(reader, r => r.SaveAsync(TallyModule.Slip, new NumberRangeInput("X-{NNN}"))))).Code);
         Assert.Equal("no_company", (await Assert.ThrowsAsync<BizException>(() => app.RangesAsync(TestActors.Nobody, r => r.ListAsync()))).Code);
     }

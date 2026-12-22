@@ -63,5 +63,19 @@
   "sample.Tile.Notes": "Neue Notizen",
   "sample.Tile.Notes.Note": "im Zeitraum angelegt",
   "sample.Tile.Latest": "Zuletzt geänderte Notizen",
-  "sample.Tile.Latest.All": "Alle Notizen"
+  "sample.Tile.Latest.All": "Alle Notizen",
+  "sample.Doc.Note": "Beispielbeleg",
+  "sample.Doc.NoteTitle": "Beispielbeleg",
+  "sample.Doc.List": "Beispielbelege",
+  "sample.Doc.List.Sub": "Belege des Beispielmoduls.",
+  "sample.Doc.Edit.Sub": "Ein Beleg des Beispielmoduls.",
+  "sample.Doc.State.Draft": "Entwurf",
+  "sample.Doc.State.Open": "Offen",
+  "sample.Doc.State.Done": "Erledigt",
+  "sample.Doc.State.Withdrawn": "Zurückgezogen",
+  "sample.Doc.State.Cancelled": "Storniert",
+  "sample.Doc.Action.Issue": "Festschreiben",
+  "sample.Doc.Action.Finish": "Als erledigt markieren",
+  "sample.Doc.Action.Withdraw": "Zurückziehen",
+  "sample.Doc.Field.Project": "Projekt"
 }

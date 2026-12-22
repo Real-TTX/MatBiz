@@ -1,0 +1,180 @@
+@model MatBiz.Web.Documents.DocumentDetailsView
+@using MatBiz.Domain.Documents
+@using MatBiz.Domain.Tax
+@using MatBiz.Web.Documents
+@*
+    A document read only (V-05): the head beside the state with its actions and "Als … übernehmen" (_DocumentActions), the chain (_DocumentChain) and
+    what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums. Amounts, percents and
+    quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
+*@
+@{
+    var d = Model.Document;
+    var language = Model.Language;
+    string Address(MatBiz.Contracts.Documents.DocumentAddressDto? a) => a is null
+        ? "\u2013"
+        : string.Join(", ", new[] { a.Name, a.Street, string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s))), a.Country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    var position = 0;
+}
+<div class="mat-cols" data-doc-view>
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Title"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["doc.Head.Contact"]</dt>
+                    <dd><strong>@(d.Contact?.Name ?? "\u2013")</strong>@if (d.Contact?.Number is { Length: > 0 } number)
+                        {
+                            <span class="mat-text-muted mat-mono"> · @number</span>
+                        }</dd>
+                    @if (d.Contact?.ContactPerson is { Length: > 0 } person)
+                    {
+                        <dt>@L["doc.Head.Person"]</dt>
+                        <dd>@person</dd>
+                    }
+                    <dt>@L["doc.Head.Billing"]</dt>
+                    <dd>@Address(d.BillingAddress)</dd>
+                    @if (d.ShippingAddress is not null)
+                    {
+                        <dt>@L["doc.Head.Shipping"]</dt>
+                        <dd>@Address(d.ShippingAddress)</dd>
+                    }
+                    <dt>@L["doc.Head.DocumentDate"]</dt>
+                    <dd>@DocumentFormat.Date(d.DocumentDate, language)</dd>
+                    @if (d.SupplyDate is { } supply)
+                    {
+                        <dt>@L["doc.Head.SupplyDate"]</dt>
+                        <dd>@DocumentFormat.Date(supply, language)</dd>
+                    }
+                    @if (d.ValidUntil is { } until)
+                    {
+                        <dt>@L["doc.Head.ValidUntil"]</dt>
+                        <dd>@DocumentFormat.Date(until, language)</dd>
+                    }
+                    @if (d.DueDate is { } due)
+                    {
+                        <dt>@L["doc.Side.Due"]</dt>
+                        <dd>@DocumentFormat.Date(due, language)</dd>
+                    }
+                    <dt>@L["doc.Head.TaxCase"]</dt>
+                    <dd>@(d.TaxCase is { } taxCase ? TaxTexts.Get(TaxTexts.CaseName(taxCase), language) : "\u2013")</dd>
+                    <dt>@L["doc.Head.PriceMode"]</dt>
+                    <dd>@(d.PriceMode == MatBiz.Domain.PriceMode.Gross ? L["doc.Head.PriceMode.Gross"] : L["doc.Head.PriceMode.Net"])</dd>
+                    @if (d.Reference is { Length: > 0 } reference)
+                    {
+                        <dt>@L["doc.Head.Reference"]</dt>
+                        <dd>@reference</dd>
+                    }
+                    @if (d.Subject is { Length: > 0 } subject)
+                    {
+                        <dt>@L["doc.Head.Subject"]</dt>
+                        <dd>@subject</dd>
+                    }
+                    @foreach (var field in Model.Type.Fields.Where(f => d.Fields.ContainsKey(f.Key)))
+                    {
+                        <dt>@field.Label</dt>
+                        <dd>@d.Fields[field.Key].ToString()</dd>
+                    }
+                    @if (d.StateReason is { Length: > 0 } reason)
+                    {
+                        <dt>@L["doc.Action.Reason"]</dt>
+                        <dd>@reason</dd>
+                    }
+                </dl>
+                @if (d.IntroText is { Length: > 0 } intro)
+                {
+                    <p class="mat-mt-4">@intro</p>
+                }
+            </div>
+        </div>
+    </div>
+    <aside class="mat-col-12 mat-col-lg-4 mat-stack" aria-label="@L["doc.Side.Label"]">
+        <div class="mat-card" data-doc-next>
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["doc.Side.Next"]</h2>
+                <span class="mat-pill" data-doc-state="@d.State">@(d.StateLabel ?? d.State)</span>
+            </div>
+            <div class="mat-card__body mat-stack">
+                @if (d.Phase == DocumentPhase.Draft && Model.Type.CanWrite)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--block" href="@Model.EditHref">@UiHtml.Icon("edit")<span>@L["doc.View.Edit"]</span></a>
+                }
+                <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=pdf" target="_blank" rel="noopener" data-doc-pdf>@UiHtml.Icon("download")<span>@L["doc.View.Pdf"]</span></a>
+                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors)" />
+                @if (Model.RecordActions.Count > 0)
+                {
+                    <partial name="_RecordActions" model="Model.RecordActions" />
+                }
+            </div>
+        </div>
+        <partial name="/Pages/Shared/Documents/_DocumentChain.cshtml" model="Model" />
+    </aside>
+    <div class="mat-col-12">
+        <mat-table caption="@L["doc.Lines.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["doc.Line.Position"]</th>
+                    <th scope="col">@L["doc.Line.Item"]</th>
+                    <th scope="col" class="mat-num">@L["doc.Line.Quantity"]</th>
+                    <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
+                    <th scope="col" class="mat-num">@L["doc.Line.Discount"]</th>
+                    <th scope="col">@L["doc.Line.Rate"]</th>
+                    <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < d.Lines.Count; i++)
+                {
+                    var line = d.Lines[i];
+                    if (line.Kind == DocumentLineKind.Text)
+                    {
+                        <tr>
+                            <td data-label="@L["doc.Line.Position"]">@UiHtml.Icon("type")</td>
+                            <td colspan="6" data-label="@L["doc.Line.Text"]">@line.Name</td>
+                        </tr>
+                        continue;
+                    }
+
+                    position++;
+                    <tr>
+                        <td class="mat-mono" data-label="@L["doc.Line.Position"]">@position</td>
+                        <td data-label="@L["doc.Line.Item"]">
+                            @if (line.ItemNumber is { Length: > 0 } itemNumber)
+                            {
+                                <span class="mat-mono mat-text-muted">@itemNumber</span>
+                            }
+                            <strong>@line.Name</strong>
+                            @if (line.Description is { Length: > 0 } description)
+                            {
+                                <div class="mat-small mat-text-muted">@description</div>
+                            }
+                        </td>
+                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, language)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]">@DocumentFormat.Money(line.UnitPrice, d.Currency, language)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Discount"]">@(line.DiscountPercent == 0m ? "\u2013" : DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
+                        <td class="mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]"><strong>@DocumentFormat.Money(line.Amount, d.Currency, language)</strong></td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+    @if (Model.History is { } history)
+    {
+        <div class="mat-col-12 mat-col-lg-7 mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
+            <div class="mat-card__body"><partial name="_History" model="history" /></div>
+        </div>
+    }
+    <div class="mat-col-12 mat-col-lg-5@(Model.History is null ? " mat-col-start-lg-8" : string.Empty)">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
+            <div class="mat-card__body">
+                <partial name="/Pages/Shared/Documents/_DocumentSums.cshtml" model="Model.Totals" />
+                @if (d.ClosingText is { Length: > 0 } closing)
+                {
+                    <p class="mat-mt-4">@closing</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>

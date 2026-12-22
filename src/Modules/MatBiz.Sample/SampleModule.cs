@@ -1,6 +1,10 @@
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
+using MatBiz.Contracts.Documents;
+using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
@@ -52,6 +56,9 @@ public sealed class SampleModule : BizModule
     /// <summary>The kind of record of a note: it carries custom fields (K-10).</summary>
     public const string NoteType = "sample.note";
 
+    /// <summary>The document type of the sample (V-05): the id of a document type is its own name, beside the kind of record of a note.</summary>
+    public const string DocumentNote = "sample.note";
+
     public override string Id => ModuleIds.Sample;
 
     public override string Icon => "file-text";
@@ -88,10 +95,48 @@ public sealed class SampleModule : BizModule
         .ExportSource<NoteExport>()
         .Tile<SampleNotesTile>()
         .Tile<SampleLatestTile>()
-        .Lookup("sample.mood", "sample.Lookup.Mood", new LookupSeed("good", "sample.Mood.Good"), new LookupSeed("calm", "sample.Mood.Calm"), new LookupSeed("busy", "sample.Mood.Busy"));
+        .Lookup("sample.mood", "sample.Lookup.Mood", new LookupSeed("good", "sample.Mood.Good"), new LookupSeed("calm", "sample.Mood.Calm"), new LookupSeed("busy", "sample.Mood.Busy"))
+        .DocumentType(NoteDocument);
+
+    /// <summary>
+    /// The document type of the sample (V-05): a note to a customer with lines and totals, numbered when it is issued, that shows the building
+    /// blocks of the document pages (<c>/sample/Notes</c>, <c>/sample/Notes/Edit</c>, <c>/sample/Notes/Details</c>).
+    /// </summary>
+    public static DocumentTypeDefinition NoteDocument { get; } = new()
+    {
+        Id = DocumentNote,
+        ApiSegment = "doc-notes",
+        NameKey = "sample.Doc.Note",
+        TitleKey = "sample.Doc.NoteTitle",
+        ContactRole = "customer",
+        NumberRange = DocumentNote,
+        DefaultPattern = "BN-{YYYY}-{NNNN}",
+        States =
+        [
+            new("draft", DocumentPhase.Draft, "sample.Doc.State.Draft"),
+            new("open", DocumentPhase.Issued, "sample.Doc.State.Open", DocumentTone.Info),
+            new("done", DocumentPhase.Issued, "sample.Doc.State.Done", DocumentTone.Success),
+            new("withdrawn", DocumentPhase.Cancelled, "sample.Doc.State.Withdrawn", DocumentTone.Danger),
+            new("cancelled", DocumentPhase.Cancelled, "sample.Doc.State.Cancelled", DocumentTone.Danger),
+        ],
+        Transitions =
+        [
+            new("issue", "draft", "open", DocumentEffect.Issue, LabelKey: "sample.Doc.Action.Issue"),
+            new("finish", "open", "done", LabelKey: "sample.Doc.Action.Finish"),
+            new("withdraw", "open", "withdrawn", DocumentEffect.Cancel, RequiresReason: true, LabelKey: "sample.Doc.Action.Withdraw"),
+        ],
+        CancelledState = "cancelled",
+        Fields = [new DocumentFieldDefinition("project", DocumentFieldType.Text, false, "sample.Doc.Field.Project")],
+        ReadPermission = NotesRead,
+        WritePermission = NotesWrite,
+        IssuePermission = NotesWrite,
+        DeletePermission = NotesWrite,
+        PagePath = "/sample/Notes",
+    };
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
+        services.AddDocumentList(DocumentNote, "/sample/Notes");
         services.AddScoped(sp => new SampleService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<SampleDbContext>()));
         services.AddDemoData<SampleDemo>();
         services.AddList(SampleService.ListId, "/sample", (sp, ct) => sp.GetRequiredService<SampleService>().ListDefinitionAsync(ct));

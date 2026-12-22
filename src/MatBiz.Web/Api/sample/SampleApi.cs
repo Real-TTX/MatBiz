@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Modules;
 using MatBiz.Sample;
 using MatBiz.Sample.Business;
+using MatBiz.Web.Api.Kernel;
 using MatBiz.Web.Hosting;
 using MatBiz.Web.Lists;
 
@@ -14,7 +15,7 @@ public sealed class SampleApi : IModuleApi
     /// <summary>
     /// Maps <c>GET notes</c> (a list as every list of the API: <c>?q=&amp;sort=&amp;dir=&amp;page=&amp;pageSize=&amp;text=</c>, answered with a
     /// <c>PageResult</c> of <c>items</c>, <c>total</c>, <c>matching</c>, <c>page</c>, <c>pageSize</c>) and <c>GET notes/{id}</c> (the notes of the
-    /// actor's company).
+    /// actor's company), and the document type <c>sample.note</c> under <c>doc-notes</c> (V-05), as a module mounts its document types.
     /// </summary>
     public void Map(RouteGroupBuilder module)
     {
@@ -27,5 +28,6 @@ public sealed class SampleApi : IModuleApi
         module.MapGet(
             "/notes/{id:guid}",
             async (Guid id, SampleService notes, CancellationToken ct) => await notes.GetAsync(id, ct) is { } note ? Results.Ok(note) : Results.NotFound()).RequireRight(SampleModule.NotesRead);
+        DocumentApi.MapDocumentType(module, SampleModule.DocumentNote);
     }
 }

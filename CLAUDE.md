@@ -96,7 +96,9 @@ and fields to lines of documents with `LineExtension<T>()`. Its tiles on "Heute"
 for `TileContext.From`–`To`, values formatted and raw; template `MatBiz.Sample/Business/SampleTiles.cs`).
 Its document types (V-04): `module.DocumentType(definition)` (or `DocumentType<THandler>`) in the manifest, states and transitions as data
 (`DocumentFlow`), the API through `DocumentApi.MapDocumentType(group, typeId)` in its `IModuleApi`; documents are stored, numbered, issued and
-chained by the kernel's `IDocuments`, never in the module's own schema (its extra tables refer to `DocumentAppId`).
+chained by the kernel's `IDocuments`, never in the module's own schema (its extra tables refer to `DocumentAppId`). Its pages (V-05) inherit
+`DocumentListPage`, `DocumentEditPage` (head), `DocumentLinePage` (one line) and `DocumentViewPage` (`src/MatBiz.Web/Documents`, template `Areas/sample/Pages/Notes`) and name only the
+type; the type says its `PagePath`, the module registers the list with `services.AddDocumentList(typeId, href)`.
 A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`

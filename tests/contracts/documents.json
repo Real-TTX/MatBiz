@@ -14,7 +14,10 @@
     "GET {type}/{id}/open-quantities": true,
     "GET {type}/{id}/pdf": true,
     "GET {type}/{id}/preview": true,
-    "GET {type}/{id}/xml": true
+    "GET {type}/{id}/xml": true,
+    "POST {type}/line": true,
+    "POST {type}/prepare": true,
+    "POST {type}/price-mode": true
   },
   "schemas": {
     "DocumentDto": {
@@ -419,6 +422,10 @@
       "unitPrice": [
         "number",
         "string"
+      ],
+      "priceSource": [
+        "null",
+        "string"
       ]
     },
     "DocumentPage": {
@@ -503,6 +510,41 @@
       ],
       "profile": "string",
       "sha256": "string"
+    },
+    "PrepareInput": {
+      "contactId": [
+        "null",
+        "string"
+      ],
+      "copyOf": [
+        "null",
+        "string"
+      ],
+      "personId": [
+        "null",
+        "string"
+      ]
+    },
+    "LineRequest": {
+      "input": "ref",
+      "itemId": "string",
+      "quantity": [
+        "number",
+        "string"
+      ],
+      "unitPrice": [
+        "null",
+        "number",
+        "string"
+      ]
+    },
+    "PriceModeInput": {
+      "input": "ref",
+      "priceMode": "ref"
+    },
+    "PriceModeResult": {
+      "input": "ref",
+      "kept": "array"
     }
   }
 }

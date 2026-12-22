@@ -99,8 +99,20 @@ internal sealed partial class DocumentService(
 
         var total = await all.CountAsync(ct);
         var count = await matching.CountAsync(ct);
-        var rows = await matching
-            .OrderByDescending(d => d.DocumentDate).ThenByDescending(d => d.Id)
+        var descending = query.Descending ?? true;
+        var ordered = query.Sort switch
+        {
+            DocumentSorts.Number => descending
+                ? matching.OrderBy(d => d.Number == null).ThenByDescending(d => d.Number).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.Number == null).ThenBy(d => d.Number).ThenBy(d => d.Id),
+            DocumentSorts.Gross => descending
+                ? matching.OrderByDescending(d => d.GrossTotal).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.GrossTotal).ThenBy(d => d.Id),
+            _ => descending
+                ? matching.OrderByDescending(d => d.DocumentDate).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.DocumentDate).ThenBy(d => d.Id),
+        };
+        var rows = await ordered
             .Skip(page.Skip).Take(page.PageSize)
             .Select(d => new DocumentListItem
             {

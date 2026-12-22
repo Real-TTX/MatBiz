@@ -1,0 +1,493 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Extensions;
+using MatBiz.Contracts.Items;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
+using MatUi.Razor;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MatBiz.Web.Documents;
+
+/// <summary>
+/// The page of one line of a draft (V-05, the owner's decision of 22.12.2026, LIST-01): item (a picker; free text allowed), description, quantity,
+/// unit, unit price with where it came from, discount, rate, a tax case of its own, the fields of the type and of the extensions (K-13), the amount.
+/// Buttons: "Speichern und nächste" (an empty line follows, the focus in the item), "Speichern", "Zurück", "Löschen" (asks first). Each save goes
+/// through <c>IDocumentEditor.ChangeLineAsync</c> against the revision of the document the page was drawn from; an old one is a conflict and
+/// overwrites nothing. A line of text has its text only. Everything works without the script (the item is taken with a button); <c>documents.js</c>
+/// only fills the item in and works the amount out on the server. A module's page inherits it and names <see cref="DocumentPageModel.TypeId"/>.
+/// </summary>
+/// <param name="services">The services of the scope of the request.</param>
+public abstract class DocumentLinePage(IServiceProvider services) : DocumentPageModel(services)
+{
+    /// <summary>The document.</summary>
+    [BindProperty(SupportsGet = true)]
+    public Guid Id { get; set; }
+
+    /// <summary>The line; empty for a new one.</summary>
+    [BindProperty(SupportsGet = true, Name = "line")]
+    public Guid? LineId { get; set; }
+
+    /// <summary>What a new line is: <c>item</c> (the default) or <c>text</c>.</summary>
+    [BindProperty(SupportsGet = true, Name = "new")]
+    public string? New { get; set; }
+
+    /// <summary>The revision of the document the page was drawn from.</summary>
+    [BindProperty]
+    public long Revision { get; set; }
+
+    /// <summary>The form of the line.</summary>
+    [BindProperty]
+    public DocumentLineForm Line { get; set; } = new();
+
+    /// <summary>What the partial draws.</summary>
+    public DocumentLineView View { get; private set; } = null!;
+
+    private IDocumentEditor Editor => Service<IDocumentEditor>();
+
+    private IItemReader Items => Service<IItemReader>();
+
+    /// <summary>The line <see cref="LineId"/> of the draft <see cref="Id"/>, or a new one (<see cref="New"/>).</summary>
+    public async Task<IActionResult> OnGetAsync(CancellationToken ct) => await RunAsync(async (type, document) =>
+    {
+        var input = DocumentInputs.From(document);
+        DocumentLineInput line;
+        if (LineId is { } lineId)
+        {
+            line = input.Lines.First(l => l.Id == lineId);
+
+            // the source of a price is not stored: a price that is what the item gives now counts as the item's again
+            line = (await Editor.RepriceAsync(TypeId, input with { Lines = [line] }, recognise: true, ct)).Lines[0];
+        }
+        else
+        {
+            line = NewLine();
+        }
+
+        Line = DocumentFormBinder.Line(line, Language);
+        Revision = document.Revision;
+        await ShowAsync(type, document, line, ct);
+        if (LineId is { } shown)
+        {
+            DocumentFormBinder.AddLineProblems(ModelState, document.Problems, shown);
+        }
+
+        return Page();
+    }, ct);
+
+    /// <summary>"Speichern" (<paramref name="next"/> false: back to the document) and "Speichern und nächste" (an empty line follows).</summary>
+    public Task<IActionResult> OnPostSaveAsync(bool next, CancellationToken ct) => RunAsync(async (type, document) =>
+    {
+        var binding = await BindAsync(type, document, ct);
+        if (binding.Errors.Count > 0)
+        {
+            return await RedrawAsync(type, document, binding, ct);
+        }
+
+        var line = await RepriceAsync(document, binding.Line, ct);
+        DocumentDto saved;
+        try
+        {
+            saved = await Editor.ChangeLineAsync(
+                document.Id,
+                Revision,
+                LineId is { } lineId ? new LineChange(LineChangeKind.Change, lineId, line) : new LineChange(LineChangeKind.Add, Line: line with { Id = null }),
+                ct);
+        }
+        catch (BizConflictException)
+        {
+            return await ConflictAsync(type, document, binding, ct);
+        }
+        catch (BizException ex) when (Refusal(ex) is null)
+        {
+            // a value the core refuses stands at its field; nothing was saved
+            ModelState.Clear();
+            AddError(ex.Field is null ? null : DocumentFormBinder.LineFieldName(ex.Field), T(ex.TextKey, [.. ex.Args]));
+            return await RedrawAsync(type, document, binding, ct, clear: false);
+        }
+
+        // the problems of the line show in the table of the document and on its page
+        var savedId = LineId ?? saved.Lines.Select(l => l.Id).Except(document.Lines.Select(l => l.Id)).FirstOrDefault();
+        Flash(T("doc.Line.Saved"));
+        return Redirect(next
+            ? Request.Path + "?id=" + saved.Id + "&new=" + (Line.IsText ? "text" : "item")
+            : DocumentHref(type, saved.Id, savedId));
+    }, ct);
+
+    /// <summary>"Löschen": the line goes (the page asked first); back to the document.</summary>
+    public Task<IActionResult> OnPostDeleteAsync(CancellationToken ct) => RunAsync(async (type, document) =>
+    {
+        if (LineId is not { } lineId)
+        {
+            return Redirect(DocumentHref(type, document.Id, null));
+        }
+
+        try
+        {
+            await Editor.ChangeLineAsync(document.Id, Revision, new LineChange(LineChangeKind.Remove, lineId), ct);
+        }
+        catch (BizConflictException)
+        {
+            return await ConflictAsync(type, document, await BindAsync(type, document, ct), ct);
+        }
+
+        Flash(T("doc.Line.Deleted"));
+        return Redirect(DocumentHref(type, document.Id, null));
+    }, ct);
+
+    /// <summary>
+    /// The item chosen (an id; without the script a number to look for) with text, number, unit, rate and the price for the quantity: the button without
+    /// the script draws the page again, the script gets the line as JSON.
+    /// </summary>
+    public Task<IActionResult> OnPostItemAsync(CancellationToken ct) => RunAsync(async (type, document) =>
+    {
+        var taken = await TakeItemAsync(document, Line, ct);
+        if (taken is null)
+        {
+            if (WantsJson)
+            {
+                return new JsonResult(new { error = T("doc.Error.ItemNotFound") }) { StatusCode = StatusCodes.Status422UnprocessableEntity };
+            }
+
+            ModelState.Clear();
+            AddError(DocumentFormBinder.LinePrefix + "." + nameof(DocumentLineForm.ItemId), T("doc.Error.ItemNotFound"));
+            return await RedrawAsync(type, document, await BindAsync(type, document, ct, takeItem: false), ct, clear: false);
+        }
+
+        Line = taken;
+        if (WantsJson)
+        {
+            return new JsonResult(new { line = taken, priceMissing = taken.PriceMissing ? T("doc.Error.PriceMissing") : null, priceHint = PriceHint(taken) });
+        }
+
+        return await RedrawAsync(type, document, await BindAsync(type, document, ct), ct);
+    }, ct);
+
+    /// <summary>
+    /// What saving would give, without saving: for the script as JSON (the amount, the price when it is the editor's and follows the quantity, the
+    /// problems by the field of the page), else the page with the new amount.
+    /// </summary>
+    public Task<IActionResult> OnPostCalculateAsync(CancellationToken ct) => RunAsync(async (type, document) =>
+    {
+        var binding = await BindAsync(type, document, ct);
+        if (!WantsJson)
+        {
+            return await RedrawAsync(type, document, binding, ct);
+        }
+
+        var line = await RepriceAsync(document, binding.Line, ct);
+        var (calculated, id) = await CalculateAsync(document, line, ct);
+        var errors = new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary();
+        foreach (var (field, text) in binding.Errors)
+        {
+            errors.AddModelError(field, text);
+        }
+
+        if (calculated is not null)
+        {
+            DocumentFormBinder.AddLineProblems(errors, calculated.Problems, id);
+        }
+
+        var price = line.PriceSource is null || line.Kind == DocumentLineKind.Text ? null : DocumentFormat.Price(line.UnitPrice, Language);
+        return new JsonResult(new
+        {
+            amount = AmountOf(calculated, id),
+            unitPrice = price,
+            autoPrice = price,
+            priceSource = line.PriceSource,
+            priceHint = PriceHint(DocumentFormBinder.Line(line, Language)),
+            errors = errors.Where(e => e.Value is { Errors.Count: > 0 }).ToDictionary(e => e.Key, e => e.Value!.Errors[0].ErrorMessage),
+        });
+    }, ct);
+
+    /// <summary>The items the picker offers (FORM-25): number and GTIN exactly, the name in part; the number is the name, the item name below it.</summary>
+    public async Task<IActionResult> OnGetItemsAsync(string? q, int? page, CancellationToken ct)
+    {
+        if (await TypeAsync(ct) is not { CanWrite: true })
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var number = Math.Max(1, page ?? 1);
+        var found = await Items.SearchAsync(q ?? string.Empty, Math.Min(number * DocumentEditPage.PickPageSize + 1, 100), null, ct);
+        return new JsonResult(new
+        {
+            items = found.Skip((number - 1) * DocumentEditPage.PickPageSize).Take(DocumentEditPage.PickPageSize)
+                .Select(i => new { value = i.AppId.ToString("D"), name = i.Number + " \u00b7 " + i.Name, description = i.Name }),
+            more = found.Count > number * DocumentEditPage.PickPageSize,
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- steps
+
+    /// <summary>Runs a handler: type, right, the stored draft of the type (a document that is no longer a draft opens its view).</summary>
+    private async Task<IActionResult> RunAsync(Func<DocumentTypeDto, DocumentDto, Task<IActionResult>> handler, CancellationToken ct)
+    {
+        if (await TypeAsync(ct) is not { } type)
+        {
+            return RefuseType();
+        }
+
+        if (!type.CanWrite)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var document = await Documents.GetAsync(Id, ct);
+            if (document is null || document.TypeId != TypeId)
+            {
+                return NotFound();
+            }
+
+            if (document.Phase != DocumentPhase.Draft)
+            {
+                return Redirect(ListHref(type) + "/Details?id=" + document.Id);
+            }
+
+            if (LineId is { } lineId && document.Lines.All(l => l.Id != lineId))
+            {
+                FlashError(T("doc.Error.LineNotFound"));
+                return Redirect(DocumentHref(type, document.Id, null));
+            }
+
+            return await handler(type, document);
+        }
+        catch (BizException ex) when (Refusal(ex) is { } refused && ex.Field is null)
+        {
+            return refused;
+        }
+        catch (BizException ex) when (Refusal(ex) is null || ex.Field is not null)
+        {
+            if (WantsJson)
+            {
+                return new JsonResult(new { error = T(ex.TextKey, [.. ex.Args]), field = DocumentFormBinder.LineFieldName(ex.Field) })
+                {
+                    StatusCode = StatusCodes.Status422UnprocessableEntity,
+                };
+            }
+
+            FlashError(T(ex.TextKey, [.. ex.Args]));
+            return await TypeAsync(ct) is { } known ? Redirect(DocumentHref(known, Id, null)) : NotFound();
+        }
+    }
+
+    /// <summary>
+    /// The page as a line: on the stored one (what the page does not carry stays), the kinds of the fields of the extensions; an item chosen but not
+    /// taken yet (the script was too slow, or there is none) is taken first, so text, number, unit and price never belong to another item.
+    /// </summary>
+    private async Task<LineBinding> BindAsync(DocumentTypeDto type, DocumentDto document, CancellationToken ct, bool takeItem = true)
+    {
+        var stored = LineId is { } lineId ? DocumentInputs.From(document).Lines.FirstOrDefault(l => l.Id == lineId) : null;
+        var binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
+        if (takeItem && binding.ItemChanged && await TakeItemAsync(document, Line, ct) is { } taken)
+        {
+            Line = taken;
+            binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
+        }
+
+        return binding;
+    }
+
+    /// <summary>The kinds of the fields of the extensions of the line (none without extensions).</summary>
+    private async Task<Func<string, LineFieldType?>> KindsAsync(DocumentDto document, DocumentLineInput? stored, CancellationToken ct)
+    {
+        if (Line.Ext.Count == 0)
+        {
+            return _ => null;
+        }
+
+        var fields = await ExtensionsAsync(document, stored ?? NewLine(), ct);
+        var kinds = fields.GroupBy(f => f.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Field.Type, StringComparer.Ordinal);
+        return key => kinds.TryGetValue(key, out var kind) ? kind : null;
+    }
+
+    /// <summary>The fields of the extensions of <paramref name="line"/> in the document.</summary>
+    private async Task<IReadOnlyList<DocumentLineExtensionField>> ExtensionsAsync(DocumentDto document, DocumentLineInput line, CancellationToken ct)
+    {
+        var input = DocumentInputs.From(document) with { Lines = [line] };
+        var all = await Editor.LineFieldsAsync(TypeId, document.Id, input, ct);
+        return all.Count > 0 ? all[0] : [];
+    }
+
+    /// <summary>The price of a line whose price is the editor's for its quantity now (a typed one stays).</summary>
+    private async Task<DocumentLineInput> RepriceAsync(DocumentDto document, DocumentLineInput line, CancellationToken ct) =>
+        line.PriceSource is null || line.ItemId is null
+            ? line
+            : (await Editor.RepriceAsync(TypeId, DocumentInputs.From(document) with { Lines = [line] }, ct: ct)).Lines[0];
+
+    /// <summary>The document with <paramref name="line"/> in place of the stored one (or added), as the core works it out; null when it refuses.</summary>
+    private async Task<(DocumentDto? Document, Guid Id)> CalculateAsync(DocumentDto document, DocumentLineInput line, CancellationToken ct)
+    {
+        var input = DocumentInputs.From(document);
+        var id = LineId ?? Guid.CreateVersion7();
+        var lines = input.Lines.ToList();
+        var place = lines.FindIndex(l => l.Id == id);
+        if (place >= 0)
+        {
+            lines[place] = line with { Id = id };
+        }
+        else
+        {
+            lines.Add(line with { Id = id });
+        }
+
+        try
+        {
+            return (await Documents.CalculateAsync(TypeId, input with { Lines = lines }, ct), id);
+        }
+        catch (BizException ex) when (Refusal(ex) is null)
+        {
+            AddError(DocumentFormBinder.LineFieldName(ex.Field), T(ex.TextKey, [.. ex.Args]));
+            return (null, id);
+        }
+    }
+
+    /// <summary>Draws the page again with what was posted (text that could not be read stays with its error) and the amount of the line.</summary>
+    private async Task<IActionResult> RedrawAsync(DocumentTypeDto type, DocumentDto document, LineBinding binding, CancellationToken ct, bool clear = true)
+    {
+        if (clear)
+        {
+            ModelState.Clear();
+        }
+
+        foreach (var (field, text) in binding.Errors)
+        {
+            ModelState.AddModelError(field, text);
+        }
+
+        var line = await RepriceAsync(document, binding.Line, ct);
+        if (line.PriceSource is not null && line.Kind == DocumentLineKind.Item && binding.Errors.All(e => !e.Key.EndsWith(nameof(DocumentLineForm.UnitPrice), StringComparison.Ordinal)))
+        {
+            Line.UnitPrice = Line.AutoPrice = DocumentFormat.Price(line.UnitPrice, Language);
+            Line.PriceSource = line.PriceSource;
+        }
+
+        await ShowAsync(type, document, line, ct);
+        return Page();
+    }
+
+    /// <summary>Somebody saved the document meanwhile: nothing was saved, the page shows the line as it is stored now (or as typed, when it is new).</summary>
+    private async Task<IActionResult> ConflictAsync(DocumentTypeDto type, DocumentDto old, LineBinding binding, CancellationToken ct)
+    {
+        var current = await Documents.GetAsync(old.Id, ct) ?? old;
+        ModelState.Clear();
+        AddError(null, T("doc.Error.Conflict"));
+        var stored = LineId is { } lineId ? DocumentInputs.From(current).Lines.FirstOrDefault(l => l.Id == lineId) : null;
+        if (stored is not null)
+        {
+            Line = DocumentFormBinder.Line(stored, Language);
+        }
+
+        Revision = current.Revision;
+        await ShowAsync(type, current, stored ?? binding.Line, ct);
+        return Page();
+    }
+
+    /// <summary>Fills <see cref="View"/>: the choices, the fields of the extensions, the amount of the line as the core works it out.</summary>
+    private async Task ShowAsync(DocumentTypeDto type, DocumentDto document, DocumentLineInput line, CancellationToken ct)
+    {
+        var taxes = Service<ITaxProfiles>();
+        var profile = await taxes.ForCompanyAsync(ct);
+        var cases = profile.Cases.Where(c => c.Direction == type.Direction).OrderBy(c => c.Sort).ToList();
+        var day = document.SupplyDate ?? document.DocumentDate;
+        var classes = profile.Rates.Where(r => r.Country == profile.Country).Select(r => r.RateClass).Distinct(StringComparer.Ordinal).ToList();
+        if (line.RateClass is { } own && !classes.Contains(own))
+        {
+            classes.Add(own);
+        }
+
+        var (calculated, id) = await CalculateAsync(document, line, ct);
+        var place = LineId is { } lineId ? document.Lines.ToList().FindIndex(l => l.Id == lineId) + 1 : document.Lines.Count + 1;
+        View = new DocumentLineView
+        {
+            Type = type,
+            Document = document,
+            Form = Line,
+            LineId = LineId,
+            Position = place,
+            New = LineId is null ? (Line.IsText ? "text" : "item") : null,
+            Revision = Revision,
+            Language = Language,
+            Href = Request.Path.Value ?? string.Empty,
+            DocumentHref = DocumentHref(type, document.Id, LineId),
+            ListHref = ListHref(type),
+            Amount = AmountOf(calculated, id),
+            PriceHint = PriceHint(Line),
+            TaxCases = [new Choice(string.Empty, T("doc.Line.TaxCase.Document")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))],
+            RateClasses =
+            [
+                .. classes.Select(c => new Choice(
+                    c,
+                    profile.Rate(c, day) is { } rate ? DocumentFormat.PercentSign(rate.Percent, Language) : TaxTexts.Get(TaxTexts.ClassName(c), Language),
+                    TaxTexts.Get(TaxTexts.ClassName(c), Language))),
+            ],
+            Extensions = line.Kind == DocumentLineKind.Text ? [] : await ExtensionsAsync(document, line with { Id = LineId }, ct),
+            ItemsAvailable = Items.Available,
+            ItemLabel = line.ItemNumber is { } number ? number + (line.Name is { } name ? " \u00b7 " + name : string.Empty) : null,
+        };
+    }
+
+    /// <summary>The item chosen in <paramref name="line"/> (an id; without the script a number) with the price that fits, as the form of the line.</summary>
+    private async Task<DocumentLineForm?> TakeItemAsync(DocumentDto document, DocumentLineForm line, CancellationToken ct)
+    {
+        var picked = line.ItemId?.Trim();
+        Guid? item = Guid.TryParse(picked, out var given) ? given : null;
+        if (item is null && !string.IsNullOrEmpty(picked))
+        {
+            var found = await Items.SearchAsync(picked, 5, null, ct);
+            item = (found.FirstOrDefault(i => string.Equals(i.Number, picked, StringComparison.OrdinalIgnoreCase)) ?? (found.Count == 1 ? found[0] : null))?.AppId;
+        }
+
+        if (item is null)
+        {
+            return null;
+        }
+
+        var quantity = DocumentFormat.TryRead(line.Quantity, Language, out var q) && q != 0m ? q : 1m;
+        DocumentLineInput resolved;
+        try
+        {
+            resolved = await Editor.ResolveLineAsync(TypeId, DocumentInputs.From(document), item.Value, quantity, null, ct);
+        }
+        catch (BizException ex) when (ex.Code == "not_found")
+        {
+            return null;
+        }
+
+        // another item replaces text, description, number, unit, rate and price of the one before; quantity, discount and the rest stay the person's
+        var taken = DocumentFormBinder.Line(resolved, Language);
+        taken.Quantity = line.Quantity is { Length: > 0 } typed ? typed : taken.Quantity;
+        taken.DiscountPercent = line.DiscountPercent;
+        taken.TaxCase = line.TaxCase;
+        taken.Fields = line.Fields;
+        taken.Ext = line.Ext;
+        taken.SourceLineId = line.SourceLineId;
+        return taken;
+    }
+
+    /// <summary>Where the price came from: nothing for the sales price, the special price or the source; "eigener Preis" for a typed one.</summary>
+    private string? PriceHint(DocumentLineForm line)
+    {
+        var automatic = !string.IsNullOrEmpty(line.AutoPrice) && line.AutoPrice == line.UnitPrice;
+        return line.PriceMissing ? null
+            : automatic ? (string.IsNullOrEmpty(line.PriceSource) ? null : line.PriceSource)
+            : !string.IsNullOrEmpty(line.ItemId) && !string.IsNullOrEmpty(line.UnitPrice) ? T("doc.Price.Typed") : null;
+    }
+
+    private string AmountOf(DocumentDto? calculated, Guid id) =>
+        calculated?.Lines.FirstOrDefault(l => l.Id == id) is { Kind: DocumentLineKind.Item } line
+            ? DocumentFormat.Money(line.Amount, calculated.Currency, Language)
+            : string.Empty;
+
+    private DocumentLineInput NewLine() => string.Equals(New, "text", StringComparison.OrdinalIgnoreCase)
+        ? new DocumentLineInput { Kind = DocumentLineKind.Text }
+        : new DocumentLineInput { Kind = DocumentLineKind.Item, Quantity = 1m, RateClass = "standard" };
+
+    /// <summary>The page of the document (with the line to look at).</summary>
+    private string DocumentHref(DocumentTypeDto type, Guid document, Guid? line) =>
+        ListHref(type) + "/Edit?id=" + document + (line is { } l ? "&focus=" + l + "#line-" + l : string.Empty);
+}

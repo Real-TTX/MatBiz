@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Pages.Settings.PaymentTerms.IndexModel
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["doc.Terms.Title"].Value;
+    ViewData["PageSub"] = L["doc.Terms.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["doc.Terms.Settings"].Value, "/Settings"), (L["doc.Terms.Title"].Value, null) };
+    var language = MatBiz.Kernel.Texts.BizLanguages.Current;
+}
+<div class="mat-list">
+    @if (Model.Terms.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@(new EmptyStateModel("currency", L["doc.Terms.Empty"].Value, L["doc.Terms.Empty.Text"].Value, true, "/Settings/PaymentTerms/Edit", L["doc.Terms.New"].Value))" />
+    }
+    else
+    {
+        <mat-table caption="@L["doc.Terms.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["doc.Terms.Column.Name"]</th>
+                    <th scope="col" class="mat-num">@L["doc.Terms.Column.Days"]</th>
+                    <th scope="col">@L["doc.Terms.Column.CashDiscount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var term in Model.Terms)
+                {
+                    <tr data-term="@term.Id">
+                        <td class="mat-table__primary" data-label="@L["doc.Terms.Column.Name"]">
+                            <a href="/Settings/PaymentTerms/Edit?id=@term.Id">@term.Name</a>
+                            @if (term.IsDefault)
+                            {
+                                <span class="mat-pill mat-pill--accent">@L["doc.Terms.Default"]</span>
+                            }
+                        </td>
+                        <td class="mat-num" data-label="@L["doc.Terms.Column.Days"]">@term.NetDays</td>
+                        <td data-label="@L["doc.Terms.Column.CashDiscount"]">
+                            @(term.CashDiscountPercent > 0m ? L["doc.Terms.CashDiscount", DocumentFormat.Percent(term.CashDiscountPercent, language), term.CashDiscountDays].Value : "\u2013")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Settings/PaymentTerms/Edit" data-term-new>@UiHtml.Icon("plus")<span>@L["doc.Terms.New"]</span></a>
+    </div>
+</div>

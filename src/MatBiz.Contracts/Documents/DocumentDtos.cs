@@ -179,6 +179,15 @@ public sealed record DocumentLineInput
 
     /// <summary>The data of the extensions of lines (K-13), by the id of the extension.</summary>
     public IReadOnlyDictionary<string, JsonElement>? Extensions { get; init; }
+
+    /// <summary>
+    /// Where the price came from (V-05): the item, a tier or group price, the label of a price source; a hint of the editor, not stored. The editor
+    /// keeps the price of a line with a source up to date with quantity, contact, date and price mode; null is a price typed by hand.
+    /// </summary>
+    public string? PriceSource { get; init; }
+
+    /// <summary>The item has no price and no source gave one (V-05): <see cref="UnitPrice"/> is 0 only because a number is needed; ask for one. Not stored.</summary>
+    public bool PriceMissing { get; init; }
 }
 
 /// <summary>What a page or a client sends to create, change or calculate a document: the whole document, always.</summary>
@@ -542,6 +551,8 @@ public sealed record DocumentListItem
 /// <param name="From">Only documents dated on or after.</param>
 /// <param name="To">Only documents dated on or before.</param>
 /// <param name="Page">The page.</param>
+/// <param name="Sort">The order (V-05): <c>date</c> (the default), <c>number</c> or <c>gross</c> (<see cref="DocumentSorts"/>).</param>
+/// <param name="Descending">Whether the order runs backwards; null: newest and largest first.</param>
 public sealed record DocumentQuery(
     string TypeId,
     string? Search = null,
@@ -550,7 +561,22 @@ public sealed record DocumentQuery(
     Guid? ContactId = null,
     DateOnly? From = null,
     DateOnly? To = null,
-    PageQuery? Page = null);
+    PageQuery? Page = null,
+    string? Sort = null,
+    bool? Descending = null);
+
+/// <summary>The orders of a list of documents (<see cref="DocumentQuery.Sort"/>).</summary>
+public static class DocumentSorts
+{
+    /// <summary>By the date of the document, then the number.</summary>
+    public const string Date = "date";
+
+    /// <summary>By the number (documents without one last).</summary>
+    public const string Number = "number";
+
+    /// <summary>By the gross total.</summary>
+    public const string Gross = "gross";
+}
 
 /// <summary>A page of documents: <see cref="PageResult{T}"/> of <see cref="DocumentListItem"/> under the name of the package V-04.</summary>
 /// <param name="Items">The rows of this page.</param>
@@ -683,6 +709,9 @@ public sealed record DocumentTypeDto
 
     /// <summary>Whether its documents can be e-invoices (V-08: invoices and credit notes).</summary>
     public bool SupportsEInvoice { get; init; }
+
+    /// <summary>Where the pages of the type live in the web (<c>/sales/Quotes</c> is the list, <c>…/Edit?id=</c> and <c>…/Details?id=</c>); null for none.</summary>
+    public string? PagePath { get; init; }
 }
 
 /// <summary>A payment term of the company.</summary>

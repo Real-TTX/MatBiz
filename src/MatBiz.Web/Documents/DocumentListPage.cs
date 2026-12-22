@@ -1,0 +1,71 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Kernel.Documents.Editing;
+using MatBiz.Kernel.Lists;
+using MatBiz.Web.Lists;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MatBiz.Web.Documents;
+
+/// <summary>
+/// The list of the documents of a type (V-05, K-12): search in number, subject, reference and contact; filters state, contact (the one the address
+/// names, <c>?contact=</c>, or the saved view; one nobody knows finds nothing) and period; orders date, number and amount; saved views. A module's page inherits it and names
+/// <see cref="DocumentPageModel.TypeId"/>; its module registers the list with <c>services.AddDocumentList(typeId, href)</c>.
+/// </summary>
+/// <param name="services">The services of the scope of the request.</param>
+public abstract class DocumentListPage(IServiceProvider services) : DocumentPageModel(services)
+{
+    /// <summary>What the page draws: views, toolbar, rows, pager.</summary>
+    public ListPage<DocumentListItem> List { get; private set; } = null!;
+
+    /// <summary>The type.</summary>
+    public DocumentTypeDto Type { get; private set; } = null!;
+
+    /// <summary>The address of the list (and of its editor: <c>…/Edit</c>, view: <c>…/Details</c>).</summary>
+    public string Href { get; private set; } = string.Empty;
+
+    /// <summary>The names of the states of the type.</summary>
+    public IReadOnlyDictionary<string, DocumentStateDto> States { get; private set; } = new Dictionary<string, DocumentStateDto>();
+
+    public async Task<IActionResult> OnGetAsync(CancellationToken ct)
+    {
+        if (await TypeAsync(ct) is not { } type)
+        {
+            return RefuseType();
+        }
+
+        try
+        {
+            Type = type;
+            Href = ListHref(type);
+            States = type.States.ToDictionary(s => s.Key);
+
+            // the contact of the address or of the saved view filters, also one nobody knows (then nothing is found); its name is offered
+            var definition = DocumentLists.Definition(type, Language);
+            var state = await Service<SavedViewService>().ApplyAsync(ListRequests.Read(Request, definition), definition, ct);
+            if (Guid.TryParse(state.Request.Filters.GetValueOrDefault(DocumentLists.ContactFilter), out var chosen))
+            {
+                var found = Service<IContactReader>().Available ? await Service<IContactReader>().FindAsync(chosen, ct) : null;
+                definition = DocumentLists.Definition(type, Language, (chosen, found?.Name ?? T("doc.List.UnknownContact")));
+            }
+            else
+            {
+                // without a contact the toolbar offers no empty choice of one
+                definition = definition with { Filters = [.. definition.Filters.Where(f => f.Options.Count > 0)] };
+            }
+
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Service<Kernel.Hosting.IBizHost>().Clock.GetUtcNow(), Zone()).DateTime);
+            var page = await Documents.ListAsync(DocumentLists.Query(TypeId, state.Request, definition, today), ct);
+            List = ListViews.Page(definition, state, DocumentLists.Result(page), Href);
+            return Page();
+        }
+        catch (BizException ex) when (Refusal(ex) is { } refused)
+        {
+            return refused;
+        }
+    }
+
+    private TimeZoneInfo Zone() =>
+        TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var zone) ? zone : TimeZoneInfo.FindSystemTimeZoneById(Kernel.Hosting.BizActor.DefaultTimeZone);
+}

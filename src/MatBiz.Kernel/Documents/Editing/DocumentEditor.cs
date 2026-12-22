@@ -1,0 +1,514 @@
+using System.Text.Json;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Extensions;
+using MatBiz.Contracts.Items;
+using MatBiz.Domain;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Extensions;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
+using MatBiz.Kernel.Settings;
+using MatBiz.Kernel.Texts;
+
+namespace MatBiz.Kernel.Documents.Editing;
+
+/// <summary>
+/// <see cref="IDocumentEditor"/> over <see cref="IDocuments"/>, the read contracts of contacts and items, the payment terms, the tax profile and the
+/// price sources of the modules that are on. It checks the right to write the type (and that its module is on) before anything else.
+/// </summary>
+internal sealed class DocumentEditor(
+    IBizHost host,
+    IDocuments documents,
+    IDocumentTypes types,
+    IContactReader contacts,
+    IItemReader items,
+    IPaymentTerms terms,
+    ITaxProfiles taxes,
+    IKernelSettings settings,
+    ILineExtensions extensions,
+    IModules modules,
+    IServiceProvider services) : IDocumentEditor
+{
+    /// <summary>The setting that chooses among the prices of the sources: <see cref="PriceRuleSpecific"/> (the default) or <see cref="PriceRuleLowest"/>.</summary>
+    public const string PriceRuleSetting = "doc.priceRule";
+
+    /// <summary>The most specific price wins (a contact's over a group's over everybody's), on a tie the lower.</summary>
+    public const string PriceRuleSpecific = "specific";
+
+    /// <summary>The lowest price wins.</summary>
+    public const string PriceRuleLowest = "lowest";
+
+    /// <summary>The key of the item's own price among the offers.</summary>
+    internal const string ItemSource = "items";
+
+    private BizActor Actor => host.Actor;
+
+    public async Task<DocumentInput> NewAsync(string typeId, DocumentDefaults? defaults = null, CancellationToken ct = default)
+    {
+        Write(typeId);
+        defaults ??= DocumentDefaults.None;
+        var today = Today();
+        var term = (await terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
+        return new DocumentInput
+        {
+            DocumentDate = today,
+            PriceMode = defaults.PriceMode,
+            ValidUntil = defaults.ValidDays is { } days and > 0 ? today.AddDays(days) : null,
+            IntroText = defaults.IntroText,
+            ClosingText = defaults.ClosingText,
+            PaymentTermDays = term?.NetDays ?? 0,
+            CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
+            CashDiscountDays = term?.CashDiscountDays ?? 0,
+        };
+    }
+
+    public async Task<DocumentInput> ApplyContactAsync(string typeId, DocumentInput input, Guid contactId, Guid? personId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var type = Write(typeId);
+        var snapshot = await contacts.SnapshotAsync(contactId, personId, ct)
+            ?? throw new BizException("not_found", "doc.Error.ContactNotFound") { Field = nameof(DocumentInput.ContactId) };
+
+        var person = snapshot.Person?.Name;
+        if (input.ContactId == snapshot.AppId && input.Contact is { } current)
+        {
+            // the same contact: the person, its e-mail and the e-mail for invoices are taken anew; addresses, tax case, terms and language stay
+            return input with
+            {
+                Contact = current with { ContactPerson = person, Email = snapshot.Email, InvoiceEmail = snapshot.InvoiceEmail },
+                BillingAddress = input.BillingAddress is { } b ? b with { ContactPerson = person } : null,
+                ShippingAddress = input.ShippingAddress is { } s ? s with { ContactPerson = person } : null,
+            };
+        }
+
+        var party = new DocumentPartyDto
+        {
+            Number = snapshot.Number,
+            Name = snapshot.Name,
+            NameLine2 = snapshot.Addition,
+            ContactPerson = person,
+            Email = snapshot.Email,
+            Country = snapshot.Billing.Country,
+            IsBusiness = snapshot.IsBusiness,
+            VatId = snapshot.VatId,
+            TaxNumber = snapshot.TaxNumber,
+            BuyerReference = snapshot.BuyerReference,
+            InvoiceEmail = snapshot.InvoiceEmail,
+            Language = snapshot.Language,
+        };
+
+        // the goods go to the billing address unless the contact has another one for shipping
+        var billing = Address(snapshot.Billing, snapshot, person);
+        var shipping = snapshot.Shipping.AppId == snapshot.Billing.AppId ? null : Address(snapshot.Shipping, snapshot, person);
+
+        var profile = await taxes.ForCompanyAsync(ct);
+        var taxCase = snapshot.TaxCase is { Length: > 0 } own && profile.Case(own) is { } known && known.Direction == type.Direction
+            ? own
+            : TaxEngine.Suggest(profile, await taxes.SituationAsync(type.Direction, party, ct: ct));
+
+        var result = input with
+        {
+            ContactId = snapshot.AppId,
+            Contact = party,
+            BillingAddress = billing,
+            ShippingAddress = shipping,
+            TaxCase = taxCase,
+            ExemptionReason = profile.Case(taxCase)?.Requires.HasFlag(TaxRequirement.ExemptionReason) == true ? input.ExemptionReason : null,
+            Language = snapshot.Language,
+        };
+
+        var list = await terms.ListAsync(ct);
+        if (snapshot.PaymentTermDays is { } days)
+        {
+            // the term of the company with these days (the default first) brings its cash discount; else none
+            var term = list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault();
+            result = result with
+            {
+                PaymentTermDays = days,
+                CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
+                CashDiscountDays = term?.CashDiscountDays ?? 0,
+            };
+        }
+        else if (input.ContactId is not null)
+        {
+            // another contact without terms of its own: the default of the company, not the terms of the contact before
+            var term = list.FirstOrDefault(t => t.IsDefault);
+            result = result with
+            {
+                PaymentTermDays = term?.NetDays ?? 0,
+                CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
+                CashDiscountDays = term?.CashDiscountDays ?? 0,
+                DueDate = null,
+            };
+        }
+
+        return result;
+    }
+
+    public async Task<DocumentLineInput> ResolveLineAsync(string typeId, DocumentInput input, Guid itemId, decimal quantity, decimal? typed = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        Write(typeId);
+        var group = await PriceGroupAsync(input, ct);
+        var (line, offer) = await PriceAsync(input, input.PriceMode, itemId, quantity, group, ct);
+        if (line is null)
+        {
+            throw new BizException("not_found", "doc.Error.ItemNotFound") { Field = nameof(LineRequest.ItemId) };
+        }
+
+        return new DocumentLineInput
+        {
+            Kind = DocumentLineKind.Item,
+            ItemId = itemId,
+            ItemNumber = line.Number,
+            Name = line.Name,
+            Description = line.Description,
+            Quantity = quantity,
+            Unit = string.IsNullOrWhiteSpace(line.UnitLabel) ? line.Unit : line.UnitLabel,
+            UnitPrice = typed ?? offer?.Price ?? 0m,
+            RateClass = line.RateClass,
+            PriceSource = typed is null ? offer?.Label : null,
+            PriceMissing = typed is null && offer is null,
+        };
+    }
+
+    public async Task<DocumentInput> RepriceAsync(string typeId, DocumentInput input, bool recognise = false, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        Write(typeId);
+        var group = await PriceGroupAsync(input, ct);
+        var lines = new List<DocumentLineInput>();
+        foreach (var line in input.Lines ?? [])
+        {
+            if (line.Kind != DocumentLineKind.Item || line.ItemId is not { } item || (line.PriceSource is null && !recognise))
+            {
+                lines.Add(line);
+                continue;
+            }
+
+            var (found, offer) = await PriceAsync(input, input.PriceMode, item, line.Quantity, group, ct);
+            if (line.PriceSource is null)
+            {
+                // a stored line whose price is what the item gives now counts as the item's (its source is not stored)
+                lines.Add(offer is not null && Rounding.Commercial(offer.Price, 4) == Rounding.Commercial(line.UnitPrice, 4) ? line with { PriceSource = offer.Label } : line);
+                continue;
+            }
+
+            // the item's price follows quantity, contact, date and price mode; without one (the item gone, no price) it stays as typed
+            lines.Add(found is not null && offer is not null ? line with { UnitPrice = offer.Price, PriceSource = offer.Label } : line with { PriceSource = null });
+        }
+
+        return input with { Lines = lines };
+    }
+
+    public async Task<PricesFollowed> FollowPricesAsync(string typeId, DocumentInput before, DocumentInput after, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        Write(typeId);
+        if (before.ContactId == after.ContactId && before.DocumentDate == after.DocumentDate && before.PriceMode == after.PriceMode
+            && string.Equals(before.Currency, after.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return new PricesFollowed(after, []);
+        }
+
+        var (groupBefore, groupAfter) = (await PriceGroupAsync(before, ct), await PriceGroupAsync(after, ct));
+        var old = (before.Lines ?? []).Where(l => l.Id is not null).GroupBy(l => l.Id!.Value).ToDictionary(g => g.Key, g => g.First());
+        var lines = new List<DocumentLineInput>();
+        var changed = new List<Guid>();
+        foreach (var line in after.Lines ?? [])
+        {
+            if (line.Kind != DocumentLineKind.Item || line.ItemId is not { } item || line.Id is not { } id || !old.TryGetValue(id, out var was)
+                || was.ItemId != item || was.UnitPrice != line.UnitPrice)
+            {
+                lines.Add(line);
+                continue;
+            }
+
+            // a price typed by hand is not what the item gave before; it stays
+            var (_, then) = await PriceAsync(before, before.PriceMode, item, was.Quantity, groupBefore, ct);
+            if (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4))
+            {
+                lines.Add(line);
+                continue;
+            }
+
+            var (_, now) = await PriceAsync(after, after.PriceMode, item, line.Quantity, groupAfter, ct);
+            if (now is null || Rounding.Commercial(now.Price, 4) == Rounding.Commercial(line.UnitPrice, 4))
+            {
+                lines.Add(line);
+                continue;
+            }
+
+            lines.Add(line with { UnitPrice = now.Price, PriceSource = now.Label });
+            changed.Add(id);
+        }
+
+        return new PricesFollowed(after with { Lines = lines }, changed);
+    }
+
+    public async Task<DocumentDto> ChangeLineAsync(Guid documentId, long revision, LineChange change, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var stored = await documents.GetAsync(documentId, ct) ?? throw NotFound();
+        Write(stored.TypeId);
+        var input = DocumentInputs.From(stored);
+        var lines = input.Lines.ToList();
+        int Place() => change.LineId is { } wanted && lines.FindIndex(l => l.Id == wanted) is var at and >= 0
+            ? at
+            : throw new BizException("not_found", "doc.Error.LineNotFound") { Field = nameof(LineChange.LineId) };
+        int Within(int? to, int count) => Math.Clamp(to ?? count, 0, count);
+        DocumentLineInput Given() => change.Line ?? throw new BizException("invalid", "doc.Error.LineMissing") { Field = nameof(LineChange.Line) };
+
+        switch (change.Kind)
+        {
+            case LineChangeKind.Add:
+                var added = Given() with { Id = change.Line!.Id is { } own && own != Guid.Empty && lines.All(l => l.Id != own) ? own : Guid.CreateVersion7() };
+                lines.Insert(Within(change.To, lines.Count), added);
+                break;
+            case LineChangeKind.Change:
+                var place = Place();
+                var given = Given();
+                lines[place] = given with { Id = lines[place].Id, SourceLineId = given.SourceLineId ?? lines[place].SourceLineId };
+                break;
+            case LineChangeKind.Move:
+                var from = Place();
+                var line = lines[from];
+                lines.RemoveAt(from);
+                lines.Insert(Within(change.To, lines.Count), line);
+                break;
+            case LineChangeKind.Remove:
+                lines.RemoveAt(Place());
+                break;
+        }
+
+        return await documents.UpdateAsync(documentId, input with { Id = documentId, Lines = lines }, revision, ct);
+    }
+
+    public async Task<PriceModeResult> SwitchPriceModeAsync(string typeId, DocumentInput input, PriceMode priceMode, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        Write(typeId);
+        var group = await PriceGroupAsync(input, ct);
+        var lines = new List<DocumentLineInput>();
+        var kept = new List<Guid>();
+        foreach (var original in input.Lines ?? [])
+        {
+            var line = original.Id is { } id && id != Guid.Empty ? original : original with { Id = Guid.CreateVersion7() };
+            if (line.Kind == DocumentLineKind.Item && line.ItemId is { } item && input.PriceMode != priceMode)
+            {
+                // the item's price (marked, or equal to what the item gives in the old mode) is taken in the new mode; a missing item keeps the line
+                var (_, before) = await PriceAsync(input, input.PriceMode, item, line.Quantity, group, ct);
+                if (line.PriceSource is not null || (before is not null && Rounding.Commercial(before.Price, 4) == Rounding.Commercial(line.UnitPrice, 4)))
+                {
+                    var (_, after) = await PriceAsync(input, priceMode, item, line.Quantity, group, ct);
+                    if (after is not null)
+                    {
+                        lines.Add(line with { UnitPrice = after.Price, PriceSource = after.Label });
+                        continue;
+                    }
+                }
+            }
+
+            if (line.Kind == DocumentLineKind.Item)
+            {
+                kept.Add(line.Id!.Value);
+            }
+
+            lines.Add(line.Kind == DocumentLineKind.Item && input.PriceMode != priceMode ? line with { PriceSource = null } : line);
+        }
+
+        return new PriceModeResult(input with { PriceMode = priceMode, Lines = lines }, kept);
+    }
+
+    public async Task<DocumentInput> CopyAsync(Guid appId, CancellationToken ct = default)
+    {
+        var original = await documents.GetAsync(appId, ct) ?? throw NotFound();
+        Write(original.TypeId);
+        var today = Today();
+        var input = DocumentInputs.From(original);
+        return input with
+        {
+            Id = null,
+            Revision = null,
+            DocumentDate = today,
+            SupplyDate = null,
+            SupplyDateTo = null,
+            DueDate = null,
+            ValidUntil = original.ValidUntil is { } until ? today.AddDays(Math.Max(0, until.DayNumber - original.DocumentDate.DayNumber)) : null,
+            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null })],
+        };
+    }
+
+    public async Task<DocumentInput> PrepareAsync(string typeId, PrepareInput prepare, DocumentDefaults? defaults = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(prepare);
+        Write(typeId);
+        DocumentInput input;
+        if (prepare.CopyOf is { } copyOf)
+        {
+            var original = await documents.GetAsync(copyOf, ct);
+            if (original is null || original.TypeId != typeId)
+            {
+                throw NotFound();
+            }
+
+            input = await CopyAsync(copyOf, ct);
+        }
+        else
+        {
+            input = await NewAsync(typeId, defaults, ct);
+        }
+
+        return prepare.ContactId is { } contact ? await ApplyContactAsync(typeId, input, contact, prepare.PersonId, ct) : input;
+    }
+
+    public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        Write(typeId);
+        var itemLines = (input.Lines ?? []).Where(l => l.Kind == DocumentLineKind.Item && l.ItemId is not null).ToList();
+        if (!Actor.Has(ItemRights.PurchasePrices) || !items.Available || itemLines.Count == 0)
+        {
+            return null;
+        }
+
+        // a line of an item without a known purchase price (none recorded, the item gone, the purchase prices off) is counted, not taken as free
+        var found = (await items.FindManyAsync([.. itemLines.Select(l => l.ItemId!.Value).Distinct()], ct)).ToDictionary(i => i.AppId);
+        var known = itemLines.Where(l => found.TryGetValue(l.ItemId!.Value, out var item) && item.PurchasePrice is not null).ToList();
+        if (known.Count == 0)
+        {
+            return null;
+        }
+
+        var cost = Rounding.Commercial(known.Sum(l => l.Quantity * found[l.ItemId!.Value].PurchasePrice!.Value), 2);
+        var net = (await documents.CalculateAsync(typeId, input, ct)).Totals.Net;
+        var margin = MarginMath.Of(net, cost);
+        return new DocumentMarginDto(net, cost, margin.Amount, margin.Percent, itemLines.Count - known.Count);
+    }
+
+    public async Task<IReadOnlyList<IReadOnlyList<DocumentLineExtensionField>>> LineFieldsAsync(string typeId, Guid? documentId, DocumentInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var type = types.Require(typeId, Company()).Definition;
+        Actor.Demand(type.ReadPermission);
+        var applying = extensions.For(new LineScope(type.Id, type.MovesGoods));
+        var all = new List<IReadOnlyList<DocumentLineExtensionField>>();
+        foreach (var line in input.Lines ?? [])
+        {
+            var fields = new List<DocumentLineExtensionField>();
+            if (line.Kind == DocumentLineKind.Item)
+            {
+                var context = new LineContext(type.Id, documentId ?? Guid.Empty, line.Id ?? Guid.Empty, line.ItemId, line.Quantity);
+                foreach (var extension in applying)
+                {
+                    JsonElement? data = line.Extensions is not null && line.Extensions.TryGetValue(extension.Id, out var value) ? value : null;
+                    fields.AddRange((await extension.FieldsAsync(context, data, ct)).Select(f => new DocumentLineExtensionField(extension.Id, f)));
+                }
+            }
+
+            all.Add(fields);
+        }
+
+        return all;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- prices
+
+    /// <summary>
+    /// The item's line (null when the item is gone or the module is off) and the price that wins for it: the item's own (for everybody) and the offers of the price sources of the modules that are
+    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price.
+    /// </summary>
+    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct)
+    {
+        var day = input.DocumentDate ?? Today();
+        var line = await items.LineAsync(new ItemLineRequest(itemId, quantity, group, day, mode), ct);
+        if (line is null)
+        {
+            return (null, null);
+        }
+
+        var offers = new List<PriceOffer>();
+        if (line.UnitPrice is { } own)
+        {
+            // the label is the hint of the line: none for the sales price, "Sonderpreis" for a price of quantity, group or period
+            offers.Add(new PriceOffer(own, ItemSource, line.FromTier ? Text.In(Actor.Language, "doc.Price.Tier") : string.Empty, PriceSpecificity.General));
+        }
+
+        var sources = RecordParts.Of<PriceSourceDefinition>(modules, Company(), d => d.ModuleId);
+        if (sources.Count > 0)
+        {
+            var currency = string.IsNullOrWhiteSpace(input.Currency) ? (await taxes.ForCompanyAsync(ct)).Currency : input.Currency.Trim().ToUpperInvariant();
+            var request = new PriceRequest(input.ContactId, itemId, quantity, day, mode, currency, group);
+            foreach (var source in sources)
+            {
+                if (await RecordParts.Make<IPriceSource>(services, source.Implementation).ResolveAsync(request, ct) is { } offer)
+                {
+                    offers.Add(offer);
+                }
+            }
+        }
+
+        return (line, Choose(offers, settings.Get(PriceRuleSetting)));
+    }
+
+    /// <summary>The offer that wins by <paramref name="rule"/>: the most specific (on a tie the lower), or with <c>lowest</c> the lowest.</summary>
+    internal static PriceOffer? Choose(IReadOnlyList<PriceOffer> offers, string? rule) =>
+        string.Equals(rule, PriceRuleLowest, StringComparison.Ordinal)
+            ? offers.OrderBy(o => o.Price).ThenByDescending(o => o.Specificity).FirstOrDefault()
+            : offers.OrderByDescending(o => o.Specificity).ThenBy(o => o.Price).FirstOrDefault();
+
+    /// <summary>The price group of the contact of <paramref name="input"/>: its price group, else its group (<c>contacts.group</c>); null without one.</summary>
+    private async Task<string?> PriceGroupAsync(DocumentInput input, CancellationToken ct)
+    {
+        if (input.ContactId is not { } contact || !contacts.Available)
+        {
+            return null;
+        }
+
+        if (await contacts.SnapshotAsync(contact, null, ct) is { PriceGroup: { Length: > 0 } priceGroup })
+        {
+            return priceGroup;
+        }
+
+        return (await contacts.FindAsync(contact, ct))?.Group;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- helpers
+
+    private static DocumentAddressDto Address(ContactAddressRef address, ContactSnapshot contact, string? person) => new()
+    {
+        Name = string.IsNullOrWhiteSpace(address.Name) ? contact.Name : address.Name,
+        NameLine2 = address.AppId is null ? contact.Addition : address.Addition,
+        ContactPerson = person,
+        Street = address.Street,
+        PostalCode = address.PostalCode,
+        City = address.City,
+        Country = address.Country,
+    };
+
+    private DocumentTypeDefinition Write(string? typeId)
+    {
+        var type = types.Require(typeId, Company()).Definition;
+        Actor.Demand(type.ReadPermission);
+        Actor.Demand(type.WritePermission);
+        return type;
+    }
+
+    private long Company() => Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");
+
+    /// <summary>Today in the time zone of the one who acts.</summary>
+    private DateOnly Today()
+    {
+        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var found)
+            ? found
+            : TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(host.Clock.GetUtcNow(), zone).DateTime);
+    }
+
+    private static BizException NotFound() => new("not_found", "doc.Error.NotFound");
+}

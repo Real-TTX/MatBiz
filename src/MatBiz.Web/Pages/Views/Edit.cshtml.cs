@@ -171,7 +171,7 @@ public sealed class EditModel(SavedViewService views, ListCatalog lists) : UiPag
         {
             if (request.Filters.TryGetValue(filter.Name, out var value))
             {
-                keeps.Add((filter.Label, filter.Options.First(o => o.Value == value).Label));
+                keeps.Add((filter.Label, filter.Options.FirstOrDefault(o => o.Value == value)?.Label ?? value));
             }
         }
 

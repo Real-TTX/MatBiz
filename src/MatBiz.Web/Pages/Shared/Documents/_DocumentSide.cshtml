@@ -1,0 +1,77 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Web.Documents
+@*
+    The side of the editor (mockup 04): "Nächster Schritt" (state, number, validity, the actions of the state of the stored draft), "Marge" (only
+    when IDocumentEditor.MarginAsync gives one: with the right to see purchase prices) and the pages of the saved draft ("Vorschau"). It
+    stands inside the form of the editor: an action is a button that saves the form and then takes the action (?handler=Action).
+*@
+@{
+    var stored = Model.Stored;
+    var calculated = Model.Calculated;
+    var draft = Model.Type.States.FirstOrDefault(s => s.Phase == MatBiz.Domain.Documents.DocumentPhase.Draft);
+    var details = Model.ListHref + "/Details?id=" + stored?.Id;
+}
+<div class="mat-card" data-doc-next>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["doc.Side.Next"]</h2>
+        <span class="mat-pill">@(stored?.StateLabel ?? draft?.Label ?? calculated.State)</span>
+    </div>
+    <div class="mat-card__body mat-stack">
+        <dl class="mat-kv">
+            <dt>@L["doc.Side.Number"]</dt>
+            <dd class="mat-mono">@(stored?.Number ?? (Model.Type.NumberAt == MatBiz.Domain.Documents.NumberAt.Issued ? L["doc.Side.NumberAtIssue"].Value : L["doc.Side.NumberAtSave"].Value))</dd>
+            @if (calculated.ValidUntil is { } until)
+            {
+                <dt>@L["doc.Head.ValidUntil"]</dt>
+                <dd>@DocumentFormat.Date(until, Model.Language)</dd>
+            }
+            @if (calculated.DueDate is { } due)
+            {
+                <dt>@L["doc.Side.Due"]</dt>
+                <dd data-doc-due>@DocumentFormat.Date(due, Model.Language)</dd>
+            }
+        </dl>
+        @if (stored is not null)
+        {
+            <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(stored, Model.Href, [], InForm: true)" />
+        }
+        else
+        {
+            <p class="mat-hint">@L["doc.Side.NotSaved"]</p>
+        }
+    </div>
+</div>
+@if (Model.ShowPreview && stored is not null)
+{
+    <div class="mat-card" data-doc-preview-pages>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["doc.Side.Preview"]</h2>
+            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/doc/File?id=@stored.Id&amp;kind=pdf" target="_blank" rel="noopener">@UiHtml.Icon("download")<span>PDF</span></a>
+        </div>
+        <div class="mat-card__body">
+            <img class="mat-img mat-w-100" src="/doc/File?handler=Preview&amp;id=@stored.Id&amp;page=1&amp;v=@stored.Revision" alt="@L["doc.Side.PreviewPage", 1]" />
+        </div>
+    </div>
+}
+@if (Model.Margin is { } margin)
+{
+    <div class="mat-card" data-doc-margin>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["doc.Side.Margin"]</h2>
+            <span class="mat-small mat-text-muted">@UiHtml.Icon("lock") @L["doc.Side.MarginRight"]</span>
+        </div>
+        <div class="mat-card__body mat-stack mat-stack--sm">
+            <div class="mat-d-flex mat-justify-between mat-items-center">
+                <strong class="mat-fs-lg mat-nowrap" data-doc-margin-amount>@DocumentFormat.Money(margin.Amount, calculated.Currency, Model.Language)</strong>
+                <span class="mat-pill @(Model.MarginMissing is not null ? "mat-pill--plain" : margin.Percent >= 0 ? "mat-pill--ok" : "mat-pill--error")" data-doc-margin-percent>@DocumentFormat.PercentSign(margin.Percent, Model.Language)</span>
+            </div>
+            <dl class="mat-kv mat-small">
+                <dt>@L["doc.Side.MarginNet"]</dt>
+                <dd class="mat-num mat-nowrap" data-doc-margin-net>@DocumentFormat.Money(margin.Net, calculated.Currency, Model.Language)</dd>
+                <dt>@L["doc.Side.MarginCost"]</dt>
+                <dd class="mat-num mat-nowrap" data-doc-margin-cost>@DocumentFormat.Money(margin.Cost, calculated.Currency, Model.Language)</dd>
+            </dl>
+            <p class="mat-hint" data-doc-margin-missing hidden="@(Model.MarginMissing is null)">@Model.MarginMissing</p>
+        </div>
+    </div>
+}

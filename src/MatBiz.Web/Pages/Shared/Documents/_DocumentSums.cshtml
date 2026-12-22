@@ -1,0 +1,31 @@
+@model MatBiz.Web.Documents.DocumentTotalsView
+@*
+    The sums of a document as text (editor and view): sum of the lines, discount, net, one row per tax line ("19 % USt auf 5.445,38 €"), gross;
+    with gross prices "enthaltene USt"; under it the notes of the tax cases and the cash discount. The data-doc-* hooks are for documents.js.
+*@
+<dl class="mat-kv" data-doc-sums>
+    <dt>@L["doc.Totals.LinesTotal"]</dt>
+    <dd class="mat-num mat-nowrap" data-doc-total="lines">@Model.LinesTotal</dd>
+    <dt data-doc-total="discount-label" hidden="@(Model.Discount is null)">@Model.DiscountLabel</dt>
+    <dd class="mat-num mat-nowrap" data-doc-total="discount" hidden="@(Model.Discount is null)">@Model.Discount</dd>
+    <dt><strong>@L["doc.Totals.Net"]</strong></dt>
+    <dd class="mat-num mat-nowrap"><strong data-doc-total="net">@Model.Net</strong></dd>
+</dl>
+<dl class="mat-kv" data-doc-taxes>
+    @foreach (var tax in Model.Taxes)
+    {
+        <dt>@tax.Label</dt>
+        <dd class="mat-num mat-nowrap">@tax.Amount</dd>
+    }
+</dl>
+<dl class="mat-kv">
+    <dt><strong>@L["doc.Totals.Gross"]</strong></dt>
+    <dd class="mat-num mat-nowrap mat-fs-lg"><strong data-doc-total="gross">@Model.Gross</strong></dd>
+</dl>
+<ul class="mat-small mat-text-muted" data-doc-notes hidden="@(Model.Notes.Count == 0)">
+    @foreach (var note in Model.Notes)
+    {
+        <li>@note</li>
+    }
+</ul>
+<p class="mat-small mat-text-muted" data-doc-total="cash" hidden="@(Model.CashDiscount is null)">@Model.CashDiscount</p>

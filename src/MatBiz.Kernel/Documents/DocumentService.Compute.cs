@@ -453,6 +453,7 @@ internal sealed partial class DocumentService
         CanWrite = Actor.Has(d.WritePermission),
         CanIssue = Actor.Has(d.IssuePermission),
         SupportsEInvoice = d.SupportsEInvoice,
+        PagePath = d.PagePath,
     };
 
     /// <summary>The content of a document for its hash, read from the record as it is stored.</summary>

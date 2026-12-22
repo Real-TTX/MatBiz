@@ -1,0 +1,76 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Web.Documents
+@*
+    The page of a document (V-05, mockup 04): the head is one form, posted to the handlers of the page (DocumentEditPage). On a wide screen the head
+    and the side (next step, margin, preview) stand side by side, the lines to read take the whole width below them (each has its own page), then
+    texts and totals side by side, the buttons and the history; narrower everything stands one below the other. Without the script every change is
+    a button that posts the form; documents.js sends the form to ?handler=Calculate after a change and writes amounts, totals and problems into the
+    page (data-doc-*). Intro and closing text carry data-doc-text (suggestions of texts, C-06).
+*@
+@{
+    var form = Model.Form;
+    var isNew = Model.Stored is null;
+    var back = isNew ? Model.ListHref : Model.ListHref + "/Details?id=" + Model.Stored!.Id;
+    string? Error(string name) => ViewData.ModelState[name]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<form class="mat-cols" method="post" novalidate id="doc-form" asp-page-handler="Save"
+      data-doc-editor data-calc-url="@(Model.Href)?handler=Calculate">
+    @* Enter in a field presses the first submit button of a form: it only computes again (never the price mode, never an action, never a save) *@
+    <button type="submit" class="mat-sr-only" formaction="@(Model.Href)?handler=Calculate" tabindex="-1" aria-hidden="true" data-doc-enter>@L["doc.Editor.Calculate"]</button>
+    <div class="mat-col-12">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    </div>
+    <input type="hidden" name="Id" value="@form.Id" />
+    <input type="hidden" name="Input.Id" value="@form.Id" />
+    <input type="hidden" name="Input.Revision" value="@form.Revision" />
+    <input type="hidden" name="Input.PriceMode" value="@form.PriceMode" />
+    <input type="hidden" name="Input.Currency" value="@form.Currency" />
+    <input type="hidden" name="Input.Language" value="@form.Language" />
+    <input type="hidden" name="Input.CopyOf" value="@form.CopyOf" />
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <partial name="/Pages/Shared/Documents/_DocumentHead.cshtml" model="Model" />
+    </div>
+    <aside class="mat-col-12 mat-col-lg-4 mat-stack" aria-label="@L["doc.Side.Label"]">
+        <partial name="/Pages/Shared/Documents/_DocumentSide.cshtml" model="Model" />
+    </aside>
+    <div class="mat-col-12">
+        <partial name="/Pages/Shared/Documents/_DocumentLines.cshtml" model="Model" />
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        <div class="mat-card mat-h-100">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Editor.Texts"]</h2></div>
+            <div class="mat-card__body mat-form">
+                @foreach (var (name, label, value) in new[] { ("IntroText", L["doc.Head.IntroText"].Value, form.IntroText), ("ClosingText", L["doc.Head.ClosingText"].Value, form.ClosingText) })
+                {
+                    var id = "Input_" + name;
+                    var error = Error("Input." + name);
+                    <div class="mat-field@(error is null ? string.Empty : " is-invalid")">
+                        <label class="mat-label" for="@id">@label</label>
+                        <textarea class="mat-textarea" id="@id" name="Input.@name" rows="3" maxlength="4000" data-doc-text aria-describedby="@id-error">@value</textarea>
+                        <span class="mat-error" id="@id-error" aria-live="polite" hidden="@(error is null)">@error</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-5">
+        <partial name="/Pages/Shared/Documents/_DocumentTotals.cshtml" model="Model" />
+    </div>
+    <div class="mat-col-12">
+        <mat-buttons save="@L["doc.Editor.Save"]" back="@back" delete-handler="@(isNew ? null : "Delete")" delete-confirm="@L["doc.Editor.DeleteConfirm"]">
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(Model.Href)?handler=Preview" data-doc-preview>@UiHtml.Icon("eye")<span>@L["doc.Editor.Preview"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(Model.Href)?handler=Calculate" data-doc-calc-button>@UiHtml.Icon("refresh")<span>@L["doc.Editor.Calculate"]</span></button>
+        </mat-buttons>
+    </div>
+    @if (Model.History is { } history)
+    {
+        <div class="mat-col-12 mat-col-lg-8">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
+                <div class="mat-card__body">
+                    <partial name="_History" model="history" />
+                </div>
+            </div>
+        </div>
+    }
+</form>

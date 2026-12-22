@@ -63,5 +63,19 @@
   "sample.Tile.Notes": "New notes",
   "sample.Tile.Notes.Note": "created in the period",
   "sample.Tile.Latest": "Latest changed notes",
-  "sample.Tile.Latest.All": "All notes"
+  "sample.Tile.Latest.All": "All notes",
+  "sample.Doc.Note": "Sample document",
+  "sample.Doc.NoteTitle": "Sample document",
+  "sample.Doc.List": "Sample documents",
+  "sample.Doc.List.Sub": "Documents of the sample module.",
+  "sample.Doc.Edit.Sub": "A document of the sample module.",
+  "sample.Doc.State.Draft": "Draft",
+  "sample.Doc.State.Open": "Open",
+  "sample.Doc.State.Done": "Done",
+  "sample.Doc.State.Withdrawn": "Withdrawn",
+  "sample.Doc.State.Cancelled": "Cancelled",
+  "sample.Doc.Action.Issue": "Issue",
+  "sample.Doc.Action.Finish": "Mark as done",
+  "sample.Doc.Action.Withdraw": "Withdraw",
+  "sample.Doc.Field.Project": "Project"
 }

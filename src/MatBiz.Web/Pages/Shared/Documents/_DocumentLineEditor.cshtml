@@ -1,0 +1,134 @@
+@model MatBiz.Web.Documents.DocumentLineView
+@using MatBiz.Contracts.Documents
+@using MatBiz.Contracts.Extensions
+@using MatBiz.Web.Documents
+@*
+    The page of one line of a draft (V-05, LIST-01, FORM-01, FORM-02): item (a picker with the items' source, FORM-25; free text in "Bezeichnung"),
+    description, quantity, unit, unit price with where it came from, discount, rate, a tax case of its own, the fields of the type and of the
+    extensions, the amount as the core works it out. A line of text has its text only. Buttons: "Speichern und nächste" (the first: Enter in a field
+    saves and opens the next line), "Speichern", "Zurück", a gap, "Löschen" (asks first). Without the script the item is taken with its button;
+    documents.js fills it in at once and asks ?handler=Calculate for the amount and a price that follows the quantity. The hidden fields say what the
+    line is (ItemOf: the item text, number and price belong to; AutoPrice: the price the editor gave, while it is still in the field it follows).
+*@
+@{
+    var form = Model.Form;
+    var href = Model.Href;
+    var query = "?id=" + Model.Document.Id + (Model.LineId is { } lineId ? "&line=" + lineId : "&new=" + Model.New);
+    string? Error(string name) => ViewData.ModelState["Line." + name]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var chosen = form.ItemId is { Length: > 0 } item ? new List<Choice> { new(item, Model.ItemLabel ?? form.ItemNumber ?? item) } : new List<Choice>();
+    var priceError = Error("UnitPrice");
+}
+<form class="mat-form" method="post" novalidate id="line-form" asp-antiforgery="true" action="@(href)@(query)&amp;handler=Save"
+      data-doc-line-editor data-calc-url="@(href)@(query)&amp;handler=Calculate" data-item-url="@(href)@(query)&amp;handler=Item" data-typed-text="@L["doc.Price.Typed"]">
+    @* Enter in a field presses the first submit button of a form: it saves the line and opens the next one (never "Artikel übernehmen", never "Löschen") *@
+    <button type="submit" class="mat-sr-only" formaction="@(href)@(query)&amp;handler=Save&amp;next=true" tabindex="-1" aria-hidden="true">@L["doc.Line.SaveNext"]</button>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Document.Id" />
+    @if (Model.LineId is { } id)
+    {
+        <input type="hidden" name="line" value="@id" />
+    }
+    else
+    {
+        <input type="hidden" name="new" value="@Model.New" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <input type="hidden" name="Line.Kind" value="@form.Kind" />
+    <input type="hidden" name="Line.SourceLineId" value="@form.SourceLineId" />
+    <div class="mat-card">
+        <div class="mat-card__head mat-d-flex mat-items-center mat-gap-3">
+            <h2 class="mat-card__title">@(Model.IsText ? L["doc.Line.TextLabel"] : L["doc.Line.Label", Model.Position])</h2>
+            @if (!Model.IsText)
+            {
+                <span class="mat-pill mat-pill--plain mat-nowrap" data-doc-line-amount>@Model.Amount</span>
+            }
+        </div>
+        <div class="mat-card__body mat-form__grid">
+            @if (Model.IsText)
+            {
+                <mat-field name="Line.Name" kind="textarea" label="@L["doc.Line.Text"]" value="@form.Name" rows="4" maxlength="4000" full autofocus="@Model.Focus" />
+            }
+            else
+            {
+                <input type="hidden" name="Line.ItemOf" value="@form.ItemOf" data-line-field="ItemOf" />
+                <input type="hidden" name="Line.ItemNumber" value="@form.ItemNumber" data-line-field="ItemNumber" />
+                <input type="hidden" name="Line.AutoPrice" value="@form.AutoPrice" data-line-field="AutoPrice" />
+                <input type="hidden" name="Line.PriceSource" value="@form.PriceSource" data-line-field="PriceSource" />
+                @if (Model.ItemsAvailable)
+                {
+                    <mat-field name="Line.ItemId" kind="picker" label="@L["doc.Line.Item"]" value="@form.ItemId" options="chosen" clearable full autofocus="@Model.Focus"
+                               picker="@("source-url=" + href + "?handler=Items")" placeholder="@L["doc.Line.Item.Placeholder"]" />
+                    <div class="mat-field--full mat-btn-row mat-btn-row--plain" data-doc-noscript>
+                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formaction="@(href)@(query)&amp;handler=Item" formnovalidate>@UiHtml.Icon("check")<span>@L["doc.Line.Item.Apply"]</span></button>
+                    </div>
+                }
+                <mat-field name="Line.Name" label="@L["doc.Line.Name"]" value="@form.Name" maxlength="1000" full autofocus="@(Model.Focus && !Model.ItemsAvailable)" />
+                <mat-field name="Line.Description" kind="textarea" label="@L["doc.Line.Description"]" value="@form.Description" rows="3" maxlength="4000" full />
+                <mat-field name="Line.Quantity" label="@L["doc.Line.Quantity"]" value="@form.Quantity" inputmode="decimal" maxlength="24" />
+                <mat-field name="Line.Unit" label="@L["doc.Line.Unit"]" value="@form.Unit" maxlength="40" />
+                <div class="mat-field@(priceError is null ? string.Empty : " is-invalid")">
+                    <label class="mat-label" for="Line_UnitPrice">@L["doc.Line.UnitPrice"]</label>
+                    <input class="mat-input mat-num" id="Line_UnitPrice" name="Line.UnitPrice" value="@form.UnitPrice" inputmode="decimal" maxlength="24"
+                           aria-invalid="@(priceError is null ? null : "true")" aria-describedby="Line_UnitPrice-hint Line_UnitPrice-error" />
+                    <span class="mat-hint" id="Line_UnitPrice-hint" data-doc-price-hint hidden="@(Model.PriceHint is null)">@Model.PriceHint</span>
+                    <span class="mat-error" id="Line_UnitPrice-error" aria-live="polite">@priceError</span>
+                </div>
+                <mat-field name="Line.DiscountPercent" label="@L["doc.Line.Discount"]" value="@form.DiscountPercent" inputmode="decimal" maxlength="10" />
+                <mat-field name="Line.RateClass" kind="select" label="@L["doc.Line.Rate"]" value="@(form.RateClass ?? "standard")" options="Model.RateClasses" />
+                <mat-field name="Line.TaxCase" kind="select" label="@L["doc.Line.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" />
+                @foreach (var field in Model.Type.LineFields)
+                {
+                    var fieldName = "Line.Fields[" + field.Key + "]";
+                    var fieldValue = form.Fields.GetValueOrDefault(field.Key);
+                    switch (field.Type)
+                    {
+                        case DocumentFieldType.Bool:
+                            <mat-field name="@fieldName" kind="switch" label="@field.Label" value="@fieldValue" />
+                            break;
+                        case DocumentFieldType.Date:
+                            <mat-field name="@fieldName" kind="date-picker" label="@field.Label" value="@fieldValue" optional="@(!field.Required)" />
+                            break;
+                        case DocumentFieldType.Number:
+                            <mat-field name="@fieldName" label="@field.Label" value="@fieldValue" inputmode="decimal" maxlength="30" />
+                            break;
+                        default:
+                            <mat-field name="@fieldName" label="@field.Label" value="@fieldValue" maxlength="1000" />
+                            break;
+                    }
+                }
+                @foreach (var ext in Model.Extensions)
+                {
+                    var name = "Line.Ext[" + ext.Key + "]";
+                    var value = form.Ext.TryGetValue(ext.Key, out var posted) ? posted : ext.Field.Value;
+                    switch (ext.Field.Type)
+                    {
+                        case LineFieldType.Bool:
+                            <mat-field name="@name" kind="switch" label="@ext.Field.Title" value="@value" />
+                            break;
+                        case LineFieldType.Select:
+                            <mat-field name="@name" kind="select" label="@ext.Field.Title" value="@value"
+                                       options="@(ext.Field.Options.Select(o => new Choice(o.Value, o.Label)).Prepend(new Choice(string.Empty, "\u2013")).ToList())" />
+                            break;
+                        case LineFieldType.Date:
+                            <mat-field name="@name" kind="date-picker" label="@ext.Field.Title" value="@value" optional="@(!ext.Field.Required)" />
+                            break;
+                        default:
+                            <mat-field name="@name" label="@ext.Field.Title" value="@value" maxlength="200" inputmode="@(ext.Field.Type == LineFieldType.Number ? "decimal" : null)" />
+                            break;
+                    }
+                }
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" formaction="@(href)@(query)&amp;handler=Save&amp;next=true" data-line-next>@L["doc.Line.SaveNext"]</button>
+        <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(href)@(query)&amp;handler=Save" data-line-save>@L["doc.Line.Save"]</button>
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@Model.DocumentHref" data-line-back>@L["doc.Line.Back"]</a>
+        <span class="mat-btn-row__spacer"></span>
+        @if (Model.LineId is not null)
+        {
+            <button type="submit" class="mat-btn mat-btn--danger mat-btn--collapse" formnovalidate formaction="@(href)@(query)&amp;handler=Delete"
+                    data-confirm="@L["doc.Line.DeleteConfirm"]" data-confirm-ok="@L["doc.Line.Delete"]" data-confirm-danger data-line-delete>@UiHtml.Icon("trash")<span>@L["doc.Line.Delete"]</span></button>
+        }
+    </div>
+</form>

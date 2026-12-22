@@ -2,6 +2,13 @@ using MatBiz.Domain;
 
 namespace MatBiz.Contracts.Items;
 
+/// <summary>The rights of the module <c>items</c> other modules ask about.</summary>
+public static class ItemRights
+{
+    /// <summary>Seeing purchase prices (and so the margin of a document, V-05).</summary>
+    public const string PurchasePrices = "items.purchase_prices";
+}
+
 /// <summary>
 /// The read contract of the module <c>items</c> (ARCHITECTURE 4.3) for every other module: documents take text, unit, rate class and the price
 /// that fits from <see cref="LineAsync"/>, the stock learns whether an item is counted. Nobody keeps a copy of prices. While the module is off

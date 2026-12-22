@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-01, V-02, V-04]
-status: offen
+status: fertig
 ---
 
 # V-05 · Beleg-Editor im Web
@@ -155,29 +155,29 @@ das Zeilen hinzufügt.
 
 ## Fertig, wenn
 
-- [ ] `DocumentEditorTests` (Dienst, echte Datenbank, `FakeContactReader` und `FakeItemReader` im Testprojekt):
+- [x] `DocumentEditorTests` (Dienst, echte Datenbank, `FakeContactReader` und `FakeItemReader` im Testprojekt):
       `Applying_a_contact_copies_addresses_person_and_terms_and_suggests_the_tax_case` (Vorgabe der Art, sonst Hauptanschrift;
       Unternehmer in FR mit USt-IdNr. → `intra-eu-supply`); `A_line_takes_text_unit_and_price_from_the_item_and_a_typed_price_wins`
       (aus `PriceTiersTests`: 15,00; ab 10 Stück 13,00; Gruppe `haendler` 12,00; getippt 9,50 bleibt);
       `A_price_source_wins_by_specificity_or_by_lowest_price` (Test-Quelle mit Kontaktpreis; `doc.priceRule` beide Werte; ohne Quelle
       wie vorher).
-- [ ] `Switching_the_price_mode_refetches_untouched_prices_and_keeps_typed_ones`; `A_copy_has_no_number_and_todays_date`;
+- [x] `Switching_the_price_mode_refetches_untouched_prices_and_keeps_typed_ones`; `A_copy_has_no_number_and_todays_date`;
       `The_margin_needs_the_right_for_purchase_prices`; `MarginMathTests` in `tests/MatBiz.Domain.Tests/Documents` (Netto 5445,38 und
       Einstand 3741,38 → 1704,00 und 31,3 %, die Zahlen des Mockups).
-- [ ] `DocumentFormBinderTests`: „1.234,56" und „1234.56" ergeben 1234,56; ein Problem an der zweiten Position steht an
+- [x] `DocumentFormBinderTests`: „1.234,56" und „1234.56" ergeben 1234,56; ein Problem an der zweiten Position steht an
       `Input.Lines[1].Quantity`, `tax_buyer_vat_id_missing` am Steuerfall; ein Feld, das die Belegart nicht kennt, wird verworfen.
-- [ ] Seitentests an `sample.note` (`PageKit`): ohne Skript Position hinzufügen, speichern, wieder öffnen; eine alte `Revision`
+- [x] Seitentests an `sample.note` (`PageKit`): ohne Skript Position hinzufügen, speichern, wieder öffnen; eine alte `Revision`
       speichert nichts und zeigt den Hinweis mit dem aktuellen Stand; ohne Schreibrecht 403; Modul aus 404.
-- [ ] `The_totals_of_the_mockup_show_on_the_page`: sechs Positionen, eine Textzeile, Nachlass 54,82 → „5.500,20", „5.445,38",
+- [x] `The_totals_of_the_mockup_show_on_the_page`: sechs Positionen, eine Textzeile, Nachlass 54,82 → „5.500,20", „5.445,38",
       „1.034,62", „6.480,00"; mit englischer Sprache „5,500.20". `Calculate_returns_what_saving_would_store`.
-- [ ] API-Tests: `prepare`, `line` und `price-mode` antworten und speichern nichts; ohne Schreibrecht 403; Vertragstest aktualisiert.
-- [ ] `LineExtensionEditorTests` mit einer Test-Erweiterung: Ihr Feld erscheint in der Position, ein Fehler der Stufe `Draft` steht
+- [x] API-Tests: `prepare`, `line` und `price-mode` antworten und speichern nichts; ohne Schreibrecht 403; Vertragstest aktualisiert.
+- [x] `LineExtensionEditorTests` mit einer Test-Erweiterung: Ihr Feld erscheint in der Position, ein Fehler der Stufe `Draft` steht
       am Feld, eine Ablehnung der Stufe `Commit` erscheint bei der Aktion.
-- [ ] `DocumentListTests` (Filter nach Zustand, Suche nach Nummer und Kontakt, gespeicherte Ansicht) und `DocumentViewTests` (Kette,
+- [x] `DocumentListTests` (Filter nach Zustand, Suche nach Nummer und Kontakt, gespeicherte Ansicht) und `DocumentViewTests` (Kette,
       Aktionen des Zustands, Aktion mit Grund).
-- [ ] Ende zu Ende, `tests/e2e/flows/25-documents.mjs` (Rahmen aus F-06): Kontakt wählen, fünf Positionen nacheinander über
+- [x] Ende zu Ende, `tests/e2e/flows/25-documents.mjs` (Rahmen aus F-06): Kontakt wählen, fünf Positionen nacheinander über
       „Speichern und nächste" erfassen, eine ändern, verschieben und löschen, Nachlass, speichern, Aktion ausführen; bei 390 px sind Positionen Karten.
-- [ ] Texte deutsch und englisch, Architekturtests grün (kein EF Core und kein `Data`-Namensraum in `MatBiz.Web`), Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün (kein EF Core und kein `Data`-Namensraum in `MatBiz.Web`), Build ohne Warnung.
 
 ## Hinweise
 
@@ -190,3 +190,103 @@ das Zeilen hinzufügt.
 - `/documents/…` gehört dem Modul `documents` (Dokumente). Was dem Belegkern gehört, heißt `doc`: gemeinsame Seiten unter `/doc/…`
   (Datei, Senden, Freigeben), Einstellungen `doc.*`, Texte `doc.*`. Die Bearbeitungsseiten einer Belegart liegen im Bereich ihres Moduls und erben von den Seiten dieses Pakets. Der Preismodus eines neuen Belegs ist `Net`, wenn
   das Modul nichts anderes hereinreicht.
+
+## Umsetzung (22.12.2026)
+
+- **Domain** (`MatBiz.Domain` 0.11.0): `Documents/MarginMath.cs` (`Of(net, cost)` → `Margin(Amount, Percent)`, eine Nachkommastelle).
+- **Contracts** (0.33.0): `Documents/EditorDtos.cs` mit `DocumentDefaults`, `DocumentMarginDto` (mit `MissingCost`), `PriceModeResult`, `PrepareInput`,
+  `LineRequest`, `PriceModeInput` (Körper von `POST price-mode`), `PriceRequest`, `PriceOffer`, `PriceSpecificity`, `IPriceSource`,
+  `DocumentLineExtensionField`, `LineChange`/`LineChangeKind` (eine Position ändern), `PricesFollowed`. Zusätzlich: `DocumentLineInput.PriceSource` und
+  `PriceMissing` (Hinweise des Editors, nicht gespeichert), `DocumentQuery.Sort`/`Descending` mit `DocumentSorts`, `DocumentTypeDto.PagePath`,
+  `ItemRights.PurchasePrices`, `FilterDefinitionDto.AnyValue` (ein Filter, der jede Id nimmt: der Kontakt einer Belegliste).
+- **Abweichung Namen:** wie V-04 heißen die Kennungen in DTOs und JSON `…Id` statt `…AppId` (`PrepareInput(ContactId, PersonId, CopyOf)`,
+  `LineRequest(Input, ItemId, Quantity, UnitPrice?)`, `PriceRequest(ContactId, ItemId, …, PriceGroup)`). `LineRequest.UnitPrice` ist der getippte Preis.
+- **Kern** (`src/MatBiz.Kernel/Documents/Editing/`): `IDocumentEditor`/`DocumentEditor` (`NewAsync`, `ApplyContactAsync`, `ResolveLineAsync`,
+  `RepriceAsync`, `FollowPricesAsync`, `ChangeLineAsync`, `SwitchPriceModeAsync`, `CopyAsync` (gibt den Entwurf als `DocumentInput` zurück),
+  `PrepareAsync`, `MarginAsync`, `LineFieldsAsync`), `DocumentInputs.From(DocumentDto)`, `DocumentLists` (Definition, `Query`, `Result`,
+  `services.AddDocumentList(typeId, href)`; Listen-Id = Id der Belegart). `ChangeLineAsync(documentId, revision, LineChange)` fügt eine Position
+  hinzu, ändert, verschiebt oder entfernt sie und speichert über `IDocuments.UpdateAsync` gegen die Revision (dieselben Prüfungen und Summen wie der
+  ganze Beleg; ein alter Stand ist ein Konflikt). Preisquellen meldet ein Modul mit `module.PriceSource<T>()` an (`PriceSourceDefinition`, nur
+  eingeschaltete Module). Einstellung `doc.priceRule` im Manifest des Kerns; der Preis des Artikels zählt als „allgemein". Preisgruppe:
+  `ContactSnapshot.PriceGroup`, sonst die Gruppe des Kontakts. `DocumentTypeDefinition.PagePath` nennt die Seiten einer Belegart.
+- **API:** `DocumentApi.MapDocumentType(group, typeId, defaults = null)` mountet zusätzlich `POST prepare`, `POST line`, `POST price-mode`
+  (Schreibrecht der Belegart); die API ganzer Belege bleibt für den Client, wie sie ist. Vertrag `tests/contracts/documents.json` nur ergänzt
+  (17 Wege mit denen von V-07), `openapi-v1.json` ebenso.
+- **Web** (`src/MatBiz.Web/Documents/`): `DocumentForm` (der Kopf), `DocumentLineForm` (eine Position), `DocumentFormBinder` (`ToInput`/`FromInput`
+  für den Kopf, `ToLine`/`Line` für eine Position, `AddProblems`, `AddLineProblems`, `FieldName`, `LineFieldName`), `DocumentFormat`,
+  `DocumentPageModel` (nimmt den `IServiceProvider` des Scopes; `HttpContext` kommt in `Documents/` nicht vor), `DocumentEditPage` (Beleg),
+  `DocumentLinePage` (Position), `DocumentViewPage` (Handler `Action`, `Successor`), `DocumentListPage`, Ansichtsmodelle (`DocumentEditorView`,
+  `DocumentLineView`, `DocumentTotalsView`, `DocumentDetailsView`). Partials in `Pages/Shared/Documents/`: `_DocumentEditor`, `_DocumentHead`,
+  `_DocumentLines` (Tabelle zum Lesen), `_DocumentLineEditor` (Seite einer Position), `_DocumentTotals`, `_DocumentSums`, `_DocumentSide`,
+  `_DocumentView`, `_DocumentChain`, `_DocumentActions`, `_DocumentList` (eingebunden mit vollem Pfad). `wwwroot/js/documents.js` für beide Seiten.
+- **Beleg-Seite** (Entscheidung vom 22.12., „Positionen" oben): Kopf als Formular (`mat-cols`: ab 1200 px Kopf (8) und Seitenbereich (4) nebeneinander,
+  darunter die Positionen über die ganze Breite, dann Texte (7) und Summen (5) mit dem Nachlass, Knöpfe, Verlauf). Die Positionen sind eine
+  `mat-table` zum Lesen (Pos, Bezeichnung mit Artikelnummer als Link auf ihre Seite und ihren Problemen, Menge, Einheit, Einzelpreis, Rabatt, USt,
+  Gesamt), am Telefon Karten. Darunter links „Position hinzufügen" und „Text hinzufügen" (`?handler=AddLine`): Sie speichern den Kopf (ein neuer
+  Beleg wird als Entwurf angelegt, eine Kopie mit den Positionen ihres Originals) und öffnen die Seite einer neuen Position. Die Reihenfolge ändern
+  Knöpfe je Zeile (`?handler=MoveLine`, auch ohne Skript; speichern den Kopf vorher); der Fokus liegt danach auf der Zeile. **Abweichung:** MatUi
+  0.18.1 hat den Griff (`data-reorder`, `mat-item__handle`) nur für `mat-itemlist`, nicht für Tabellen; ein eigenes Zieh-Skript gibt es nicht.
+  Die Aktionen im Seitenbereich speichern den Kopf und führen dann genau das aus (`?handler=Action`). `Calculate` antwortet dem Skript mit Summen,
+  Seitenbereich, Preis und Betrag jeder Zeile und dem Hinweis, wie viele Preise Kontakt und Datum folgen.
+- **Positionsseite** (`DocumentLinePage`, Vorlage `Areas/sample/Pages/Notes/Line`): Artikel (Auswahlfeld mit Quelle, FORM-25; freier Text in
+  „Bezeichnung"), Beschreibung, Menge, Einheit, Einzelpreis mit Herkunft, Rabatt, Satz, eigener Steuerfall, Felder der Belegart und der Erweiterungen,
+  Gesamt (vom Kern). Knöpfe: „Speichern und nächste" (auch Enter; eine leere Position folgt, der Fokus im Artikel), „Speichern", „Zurück", Abstand,
+  „Löschen" (fragt). Jede Speicherung geht über `ChangeLineAsync` gegen die Revision, mit der die Seite gezeichnet wurde. Ohne Skript nimmt
+  „Artikel übernehmen" den Artikel; das Skript füllt ihn sofort ein und fragt `?handler=Calculate` nach Betrag und Preis.
+- **E-Mail für Rechnungen** (für V-08): Belege mit Preisen (`ShowPrices`) zeigen im Kopf `Input.Contact.InvoiceEmail` (leer: die E-Mail des Kontakts),
+  auch mit dem Modul Kontakte. Den Kontakt noch einmal wählen (mit Skript die Auswahl, ohne Skript „Kontakt übernehmen", `?handler=Contact&again=true`)
+  holt Ansprechpartner, E-Mail und E-Mail für Rechnungen neu; eine Person „wie im Beleg" bleibt. Neue Felder von V-08 (`EInvoiceFormat`,
+  `BuyerReference`) gehen beim Speichern nicht verloren, weil der Kopf vom gespeicherten Beleg ausgeht.
+- **Offen nach dem Rebase auf R-04:** die Knöpfe der Seite in den Abschnitt `TopActions` neben dem Titel.
+- **Ohne Skript:** Kontakt und Artikel sind Auswahlfelder mit Quelle; ohne Skript nehmen „Kontakt übernehmen"/„Artikel übernehmen" auch eine Nummer
+  oder einen Namen. Die Momentaufnahme des Kontakts reist in versteckten Feldern; ohne `IContactReader.Available` sind Name, Anschrift, USt-IdNr.
+  freie Felder, alles andere reist versteckt mit.
+- **Vorschau** (nach V-07): der Knopf „Vorschau" speichert den Kopf (`OnPostPreviewAsync`) und öffnet den Entwurf mit `?preview=true`; der Seitenbereich zeigt
+  Seite 1 über `/doc/File?handler=Preview` und verlinkt das PDF. Die Ansicht verlinkt das PDF (`/doc/File?kind=pdf`).
+- **Beispiel:** `sample.note` im Modul `sample` (Segment `doc-notes`, Nummer beim Festschreiben `BN-{YYYY}-{NNNN}`), Seiten `/sample/Notes`,
+  `/sample/Notes/Edit`, `/sample/Notes/Line`, `/sample/Notes/Details` (je eine Klasse mit `[RequireRight(SampleModule.NotesRead)]` und `TypeId`).
+- **Zahlungsbedingungen:** `/Settings/PaymentTerms` und `/Settings/PaymentTerms/Edit` (Recht `kernel.company.manage`), Eintrag in „Einstellungen".
+- **Nach der Prüfung (22.12., 24 Befunde), auf Kopf und Positionsseite:**
+  - Zahlen: `DocumentFormat.TryRead` ist die eine Stelle, die liest; sie liest in der Sprache der Person (Englisch: Komma gruppiert, Punkt
+    trennt; Deutsch umgekehrt) und nur, was dort keine Zahl ist, mit `Amount.TryParse`. Formularfelder schreibt `DocumentFormat` ohne
+    Tausendertrennung (`1200,5`, `1200.5`), damit sie unverändert zurückkommen: Kopf, Position, Felder der Belegart und der Erweiterungen.
+    Was nicht lesbar oder außerhalb der Grenzen des Kerns ist (Prozent 0–100, Tage 0–3650, Leistungszeitraum, Beträge), steht am Feld und bleibt
+    im Feld stehen, nie 0, 1 oder 14. Die Zahlungsbedingungen lesen die Tage als Text.
+  - Preise: eine Position mit Preis des Editors trägt auf ihrer Seite `AutoPrice` (versteckt); steht der noch im Preisfeld, folgt der Preis der Menge
+    (`RepriceAsync`), ein getippter bleibt (Hinweis „eigener Preis"). Hinweis unter dem Preis: nichts für den Verkaufspreis, „Sonderpreis" (Staffel,
+    Gruppe, Zeitraum), sonst der Name der Preisquelle. Gespeichert kennt eine Position die Quelle nicht: beim Öffnen gilt ein Preis, der dem des
+    Artikels gleicht, als seiner, so ändert Öffnen und Speichern ohne Änderung nichts. Ändern sich Kontakt, Datum oder Preismodus im Kopf, folgen
+    alle Preise, die der Artikel unter dem alten Kopf gab (`FollowPricesAsync`), und die Seite sagt, wie viele. Ein Artikel ohne Preis lässt das Feld
+    leer (`PriceMissing`, Fehler am Feld); ein leeres Preisfeld einer Artikelposition ist ein Fehler, eine getippte 0 ein Preis. Die Marge lässt
+    Positionen ohne Einkaufspreis weg und nennt sie (`MissingCost`); ohne eine Position mit Einkaufspreis gibt es keine.
+  - Kontakt: `ApplyContactAsync` mit demselben Kontakt ändert nur die Person; ein anderer Kontakt ohne eigene Bedingung bekommt die Standardbedingung.
+    Das Formular trägt `ContactOf` (der Kontakt der Momentaufnahme); nennt die Auswahl einen anderen, nimmt jeder Post ihn zuerst. Person und
+    Anschriften starten bei dem, was der Beleg hat (sonst „wie im Beleg"); nur eine gewählte Auswahl ändert etwas (Werte `same`, `main`, `kept`).
+  - Artikel (Positionsseite): `ItemOf` nennt den Artikel, zu dem Text, Nummer, Einheit und Preis gehören; weicht `ItemId` ab, nimmt jeder Post den
+    Artikel zuerst (er ersetzt alles des alten, auch die Beschreibung). Das Skript schreibt nur die Antwort auf die letzte Wahl und nur Felder, die
+    seit der Frage niemand änderte, nie Menge und Rabatt; ein Post wartet auf eine laufende Frage. Ein geleerter Artikel nimmt Nummer und Quelle
+    mit; ohne `ItemId` speichert die Position keine Artikelnummer.
+  - Festschreiben auf der Beleg-Seite: `?handler=Action` speichert den Kopf (Revision des Formulars) und schreibt genau das fest; ein Konflikt
+    oder ein Problem bringt das Formular zurück, nichts wird festgeschrieben.
+  - Enter: auf der Beleg-Seite ist der erste Knopf ein unsichtbares „Neu berechnen", mit Skript springt Enter ins nächste Feld; auf der
+    Positionsseite ist er „Speichern und nächste".
+  - Nichts geht verloren: der Kopf startet vom gespeicherten Beleg und überschreibt nur seine Felder, die Positionen kommen nie aus dem Formular;
+    „Fällig am" (leer = nach Zahlungsziel, fällt bei anderer Bedingung oder anderem Belegdatum weg) und „Leistung bis" sind Felder; ohne Kontakte
+    reisen Kontakt-Id, Leitweg-ID, Lieferanschrift und Co. versteckt mit. Weigerungen des Kerns stehen am Feld, nie als Fehlerseite; dem Skript
+    antwortet `Calculate` mit 422 `{ error, field }`, die Summen werden grau.
+  - Grenzen: das Formular des Kopfs trägt keine Positionen mehr; 300 Positionen sind 300 Zeilen zum Lesen (geprüft). Die erhöhten Formulargrenzen
+    sind wieder weg.
+  - Kleineres: nach „Speichern und nächste" liegt der Fokus im Artikel, nach dem Verschieben und nach „Speichern" auf der Zeile; Fälligkeit,
+    Marge und Befreiungsgrund folgen der Neuberechnung des Skripts; Felder der Belegart je Art (Ja/Nein, Datum, Zahl); Textzeilen sind ein
+    `textarea`; „1 Position" in der Einzahl. Die Liste nimmt jeden Kontakt als Filter (`FilterDefinitionDto.AnyValue`), auch aus einer
+    gespeicherten Ansicht; ein unbekannter zeigt nichts („Unbekannter Kontakt").
+  - Offen: Mengenprobleme eines Gegen- oder Folgebelegs vor dem Festschreiben hängen an R-01 (`wp/R-01-belegkern`), das noch nicht auf `next` ist;
+    die Probleme, die der Kern heute meldet, stehen in der Tabelle an der Zeile und auf ihrer Seite am Feld.
+- **Tests:** `tests/MatBiz.Tests/Documents/Editing/` (`EditorFactory` mit `FakeContactReader`, `FakeItemReader`, Testmodul `vtest` mit
+  Preisquelle und Positionserweiterung an `sample.note`; `EditorForms.FormOf` liest, was ein Browser aus einer Seite posten würde),
+  `MarginMathTests`, Ende zu Ende `tests/e2e/flows/25-documents.mjs` (fünf Positionen über „Speichern und nächste", eine geändert, eine
+  verschoben, eine gelöscht). `NumberTests` zählt die Kreise ohne `sample.*`. Die volle Suite läuft in der CI.
+- **Für spätere Pakete:** V-06/V-09 setzen `PagePath`, rufen `AddDocumentList` und schreiben je Seite eine Klasse, die von `DocumentEditPage`,
+  `DocumentLinePage`, `DocumentViewPage`, `DocumentListPage` erbt (Vorgaben über `Defaults`); die API bekommt `prepare/line/price-mode` mit
+  `MapDocumentType`. E-15 meldet seine Vertragspreise als `IPriceSource`. Ein Griff für Tabellenzeilen in MatUi würde die Knöpfe zum Verschieben
+  ergänzen.

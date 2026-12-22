@@ -1,0 +1,17 @@
+@page
+@model MatBiz.Web.Areas.Sample.Pages.Notes.DetailsModel
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    var title = view.Type.Name + " " + (view.Document.Number ?? L["doc.Editor.Draft"].Value);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = (view.Document.Contact?.Name ?? string.Empty) + " · " + (view.Document.StateLabel ?? view.Document.State);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["sample.Doc.List"].Value, view.ListHref), (title, null) };
+    ViewData["Width"] = "wide";
+}
+@if (view.Tabs is { } tabs)
+{
+    <partial name="_RecordTabs" model="tabs" />
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<partial name="/Pages/Shared/Documents/_DocumentView.cshtml" model="view" />

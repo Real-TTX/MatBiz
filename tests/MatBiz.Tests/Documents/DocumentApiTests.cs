@@ -176,7 +176,7 @@ public sealed class DocumentApiTests(DocumentsFactory app)
         }
 
         var schemas = new JsonObject();
-        foreach (var name in new[] { "DocumentDto", "DocumentLineDto", "DocumentTotalsDto", "DocumentInput", "DocumentLineInput", "DocumentPage", "DocumentChainDto", "DocumentOpenQuantity", "PaymentTermDto", "DocumentArtifactDto" })
+        foreach (var name in new[] { "DocumentDto", "DocumentLineDto", "DocumentTotalsDto", "DocumentInput", "DocumentLineInput", "DocumentPage", "DocumentChainDto", "DocumentOpenQuantity", "PaymentTermDto", "DocumentArtifactDto", "PrepareInput", "LineRequest", "PriceModeInput", "PriceModeResult" })
         {
             var properties = openApi["components"]?["schemas"]?[name]?["properties"]?.AsObject() ?? throw new InvalidOperationException($"The schema {name} is missing.");
             schemas[name] = new JsonObject(properties.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)(p.Value?["type"]?.DeepClone() ?? JsonValue.Create("ref")))));
@@ -216,6 +216,6 @@ public sealed class DocumentApiTests(DocumentsFactory app)
         }
 
         Assert.True(problems.Count == 0, "Incompatible change of the API of document types:\n" + string.Join("\n", problems));
-        Assert.Equal(15, operations.Count);
+        Assert.Equal(18, operations.Count);
     }
 }

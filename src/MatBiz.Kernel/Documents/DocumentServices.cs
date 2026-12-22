@@ -1,8 +1,13 @@
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Rights;
+using MatBiz.Contracts.Settings;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Documents.Editing;
+using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -23,7 +28,21 @@ internal static class DocumentServices
     public static void AddDocuments(IServiceCollection services)
     {
         services.DescribeKernel(kernel => kernel
-            .Event<DocumentDeletedEvent>(DocumentEvents.Deleted, DocumentEvents.Version, "events.Event.DocumentDeleted"));
+            .Event<DocumentDeletedEvent>(DocumentEvents.Deleted, DocumentEvents.Version, "events.Event.DocumentDeleted")
+            .Setting(new SettingDefinition(DocumentEditor.PriceRuleSetting, "doc.Setting.PriceRule", SettingType.Select)
+            {
+                HintKey = "doc.Setting.PriceRule.Hint",
+                Default = DocumentEditor.PriceRuleSpecific,
+                Options =
+                [
+                    new SettingOption(DocumentEditor.PriceRuleSpecific, "doc.Setting.PriceRule.Specific"),
+                    new SettingOption(DocumentEditor.PriceRuleLowest, "doc.Setting.PriceRule.Lowest"),
+                ],
+                Group = "doc.Setting.Group",
+                Scope = SettingScope.Company,
+            }));
+        services.AddSettingsEntry(new SettingsEntry(
+            "paymentTerms", "doc.Settings.PaymentTerms", "doc.Settings.PaymentTerms.Text", "currency", "/Settings/PaymentTerms", KernelRights.CompanyManage, SettingsGroup.Company, 40));
         services.TryAddSingleton<IDocumentTypes>(sp => new DocumentTypes(sp.GetRequiredService<IModules>()));
         services.TryAddScoped<ITaxProfiles>(sp => new CompanyTaxProfiles(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<IModules>(), sp));
@@ -37,6 +56,18 @@ internal static class DocumentServices
             sp.GetRequiredService<ILineExtensions>(),
             sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<IAuditLog>(),
+            sp));
+        services.TryAddScoped<IDocumentEditor>(sp => new DocumentEditor(
+            sp.GetRequiredService<IBizHost>(),
+            sp.GetRequiredService<IDocuments>(),
+            sp.GetRequiredService<IDocumentTypes>(),
+            sp.GetRequiredService<IContactReader>(),
+            sp.GetRequiredService<IItemReader>(),
+            sp.GetRequiredService<IPaymentTerms>(),
+            sp.GetRequiredService<ITaxProfiles>(),
+            sp.GetRequiredService<IKernelSettings>(),
+            sp.GetRequiredService<ILineExtensions>(),
+            sp.GetRequiredService<IModules>(),
             sp));
         services.TryAddScoped<IPaymentTerms>(sp => new PaymentTermService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));

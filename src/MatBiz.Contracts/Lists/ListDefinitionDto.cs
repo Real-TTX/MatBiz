@@ -40,8 +40,15 @@ public sealed record ListDefinitionDto(
 /// <param name="Options">The values to choose from; any other value is ignored.</param>
 public sealed record FilterDefinitionDto(string Name, string Label, IReadOnlyList<FilterOptionDto> Options)
 {
-    /// <summary>Whether <paramref name="value"/> is one of <see cref="Options"/>.</summary>
-    public bool Offers(string? value) => value is not null && Options.Any(o => string.Equals(o.Value, value, StringComparison.Ordinal));
+    /// <summary>
+    /// A filter by an id that is not one of a short list (the contact of a list of documents, V-05): every value counts, <see cref="Options"/> only
+    /// names the ones known; a value nobody knows still filters (and finds nothing).
+    /// </summary>
+    public bool AnyValue { get; init; }
+
+    /// <summary>Whether <paramref name="value"/> is one of <see cref="Options"/> (with <see cref="AnyValue"/>: any value that is not empty).</summary>
+    public bool Offers(string? value) =>
+        value is not null && (AnyValue ? value.Length > 0 : Options.Any(o => string.Equals(o.Value, value, StringComparison.Ordinal)));
 }
 
 /// <summary>A value a filter offers.</summary>

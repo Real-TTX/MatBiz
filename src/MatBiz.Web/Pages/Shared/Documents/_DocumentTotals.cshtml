@@ -1,0 +1,21 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@*
+    The totals of the editor (mockup 04): the discount of the document (percent or amount, with its label) and the sums the core computed
+    (_DocumentSums: sum of the lines, discount, net, the tax per case and rate, gross; with gross prices the tax contained; the notes of the tax
+    cases and the cash discount). documents.js writes them anew after a change (data-doc-total, data-doc-taxes, data-doc-notes).
+*@
+@{
+    var form = Model.Form;
+    var kinds = new List<Choice> { new("percent", L["doc.Totals.DiscountKind.Percent"].Value), new("amount", L["doc.Totals.DiscountKind.Amount"].Value) };
+}
+<div class="mat-card mat-h-100" data-doc-totals>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
+    <div class="mat-card__body mat-stack">
+        <div class="mat-form__grid">
+            <mat-field name="Input.DiscountKind" kind="select" label="@L["doc.Totals.DiscountKind"]" value="@form.DiscountKind" options="kinds" />
+            <mat-field name="Input.Discount" label="@L["doc.Totals.DiscountValue"]" value="@form.Discount" inputmode="decimal" maxlength="20" placeholder="–" />
+            <mat-field name="Input.DiscountLabel" label="@L["doc.Totals.DiscountLabel"]" value="@form.DiscountLabel" maxlength="200" full />
+        </div>
+        <partial name="/Pages/Shared/Documents/_DocumentSums.cshtml" model="Model.Totals" />
+    </div>
+</div>

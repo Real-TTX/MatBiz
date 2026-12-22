@@ -1,0 +1,54 @@
+@model MatBiz.Web.Documents.DocumentListPage
+@using MatBiz.Contracts.Documents
+@using MatBiz.Domain.Documents
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Lists
+@*
+    The list of the documents of a type (V-05, K-12): saved views, toolbar (search, filters state, contact, period; orders date, number, amount),
+    the table (number, date, contact, state, net, gross; a draft opens in the editor, everything else in its view), pager, "Neu".
+*@
+@{
+    var list = Model.List;
+    var href = Model.Href;
+    var language = Model.Language;
+    string Open(DocumentListItem d) => href + (d.Phase == DocumentPhase.Draft && Model.Type.CanWrite ? "/Edit?id=" : "/Details?id=") + d.Id;
+    string Tone(string state) => Model.States.TryGetValue(state, out var s) ? s.Tone switch
+    {
+        DocumentTone.Info => "mat-pill mat-pill--info",
+        DocumentTone.Success => "mat-pill mat-pill--ok",
+        DocumentTone.Warning => "mat-pill mat-pill--warn",
+        DocumentTone.Danger => "mat-pill mat-pill--error",
+        _ => "mat-pill mat-pill--plain",
+    } : "mat-pill mat-pill--plain";
+    string StateLabel(string state) => Model.States.TryGetValue(state, out var s) ? s.Label : state;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<DocumentListItem>("number", @<a href="@Open(item)">@(item.Number ?? L["doc.Editor.Draft"].Value)</a>, mono: true),
+            BizTable.Column<DocumentListItem>("date", @<text>@DocumentFormat.Date(item.DocumentDate, language)</text>),
+            BizTable.Column<DocumentListItem>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<DocumentListItem>("state", @<span class="@Tone(item.State)">@StateLabel(item.State)</span>),
+            BizTable.Column<DocumentListItem>("net", @<text>@DocumentFormat.Money(item.NetTotal, item.Currency, language)</text>, hideOnPhone: true),
+            BizTable.Column<DocumentListItem>("gross", @<text>@DocumentFormat.Money(item.GrossTotal, item.Currency, language)</text>),
+        ],
+        d => [new RowAction("eye", L["doc.List.Open"].Value, Open(d))]);
+}
+<div class="mat-list" data-doc-list="@Model.Type.Id">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("file-text", L["doc.List.Empty.Title", Model.Type.Name].Value, L["doc.List.Empty.Text"].Value, Model.Type.CanWrite ? href + "/Edit" : null, L["doc.List.New", Model.Type.Name].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+    @if (Model.Type.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="@(href)/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", Model.Type.Name]</span></a>
+        </div>
+    }
+</div>

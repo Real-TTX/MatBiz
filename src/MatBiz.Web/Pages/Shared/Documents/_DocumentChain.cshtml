@@ -1,0 +1,52 @@
+@model MatBiz.Web.Documents.DocumentDetailsView
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@*
+    The chain of a document (IDocuments.ChainAsync): the documents it was made from, those made from it and those that take it back, each with
+    type, number, state, date and gross, a link to its page where its type has pages.
+*@
+@{
+    var chain = Model.Chain;
+    var groups = new List<(string Title, IReadOnlyList<DocumentChainItem> Items)>
+    {
+        (L["doc.Chain.Predecessors"].Value, chain.Predecessors),
+        (L["doc.Chain.Successors"].Value, chain.Successors),
+        (L["doc.Chain.Counters"].Value, chain.Counters),
+    };
+}
+<div class="mat-card" data-doc-chain>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Chain.Title"]</h2></div>
+    <div class="mat-card__body mat-stack">
+        @if (groups.All(g => g.Items.Count == 0))
+        {
+            <p class="mat-text-muted">@L["doc.Chain.Empty"]</p>
+        }
+        @foreach (var (title, items) in groups.Where(g => g.Items.Count > 0))
+        {
+            <div>
+                <h3 class="mat-small mat-text-muted">@title</h3>
+                <ul class="mat-listgroup mat-listgroup--flush">
+                    @foreach (var item in items)
+                    {
+                        var label = Model.TypeName(item.TypeId) + " " + (item.Number ?? L["doc.Chain.NoNumber"].Value);
+                        var states = Model.Types.TryGetValue(item.TypeId, out var type) ? type.States : [];
+                        var state = states.FirstOrDefault(s => s.Key == item.State)?.Label ?? item.State;
+                        <li class="mat-listgroup__item" data-chain-item="@item.Id">
+                            <span class="mat-listgroup__text">
+                                @if (Model.HrefOf(item) is { } href)
+                                {
+                                    <a href="@href">@label</a>
+                                }
+                                else
+                                {
+                                    <span>@label</span>
+                                }
+                                <small>@DocumentFormat.Date(item.DocumentDate, Model.Language) · @state · @DocumentFormat.Money(item.Gross, Model.Document.Currency, Model.Language)</small>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+</div>

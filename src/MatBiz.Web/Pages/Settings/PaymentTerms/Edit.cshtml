@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Pages.Settings.PaymentTerms.EditModel
+@using MatBiz.Web.Pages.Settings.PaymentTerms
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew ? L["doc.Terms.New"].Value : Model.Shown ?? Model.Name ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["doc.Terms.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["doc.Terms.Settings"].Value, "/Settings"), (L["doc.Terms.Title"].Value, "/Settings/PaymentTerms"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="term-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["doc.Terms.Field.Name"]" value="@Model.Name" maxlength="100" required full />
+            <mat-field name="NetDays" kind="number" label="@L["doc.Terms.Field.NetDays"]" value="@Model.NetDays" min="0" max="3650" />
+            <mat-field name="CashDiscountPercent" label="@L["doc.Terms.Field.CashDiscountPercent"]" value="@Model.CashDiscountPercent" inputmode="decimal" maxlength="10" />
+            <mat-field name="CashDiscountDays" kind="number" label="@L["doc.Terms.Field.CashDiscountDays"]" value="@Model.CashDiscountDays" min="0" max="3650" />
+            <mat-field name="IsDefault" kind="switch" label="@L["doc.Terms.Field.IsDefault"]" value="@(Model.IsDefault ? "true" : "false")" />
+        </div>
+    </div>
+    <mat-buttons save="@L["doc.Terms.Save"]" back="/Settings/PaymentTerms" delete-handler="@(isNew ? null : "Delete")" delete-confirm="@L["doc.Terms.DeleteConfirm"]" />
+</form>

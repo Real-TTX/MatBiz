@@ -8689,6 +8689,2031 @@
           }
         },
         "description": "The figures of an employee in a year."
+      },
+      "CounterInput": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CounterLineInput"
+            },
+            "description": "The lines to take back; null or empty for all of them."
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for the counter document.",
+            "format": "uuid"
+          }
+        },
+        "description": "What makes a counter document: without lines all of the original (cancellation), with lines those quantities (correction)."
+      },
+      "CounterLineInput": {
+        "required": [
+          "lineId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line of the original.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The quantity to take back (positive; the core negates it).",
+            "format": "double"
+          }
+        },
+        "description": "A line of a partial counter document: which line of the original and how much of it."
+      },
+      "DocumentActionDto": {
+        "required": [
+          "action",
+          "label",
+          "effect",
+          "requiresReason"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "The action."
+          },
+          "label": {
+            "type": "string",
+            "description": "Its name in the language of the one who acts."
+          },
+          "effect": {
+            "description": "What it does besides the state.",
+            "$ref": "#/components/schemas/DocumentEffect"
+          },
+          "requiresReason": {
+            "type": "boolean",
+            "description": "Whether it needs a reason."
+          }
+        },
+        "description": "An action that is allowed now (\u0060POST \u2026/{id}/actions/{action}\u0060)."
+      },
+      "DocumentActionInput": {
+        "required": [
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision it saw.",
+            "format": "int64"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reason, when the action needs one."
+          }
+        },
+        "description": "What a client sends with an action."
+      },
+      "DocumentAddressDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameLine2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactPerson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The country as ISO code."
+          }
+        },
+        "description": "An address of a document as a snapshot (billing or shipping)."
+      },
+      "DocumentArtifactDto": {
+        "required": [
+          "kind",
+          "profile",
+          "fileName",
+          "length",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "What it is.",
+            "$ref": "#/components/schemas/DocumentArtifactKind"
+          },
+          "profile": {
+            "type": "string",
+            "description": "The profile (an e-invoice\u0027s, V-08); empty for the PDF and the print model."
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The name of the file."
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its size in bytes.",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The SHA-256 of the bytes in lower case hex."
+          }
+        },
+        "description": "A file stored with an issued document."
+      },
+      "DocumentArtifactKind": {
+        "enum": [
+          "Pdf",
+          "PrintModel"
+        ],
+        "description": "What is stored with an issued document (V-07; V-08 adds \u0060Xml\u0060). Stored and sent as text."
+      },
+      "DocumentCashDiscountDto": {
+        "required": [
+          "percent",
+          "days",
+          "amount",
+          "payable",
+          "until"
+        ],
+        "type": "object",
+        "properties": {
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The percent.",
+            "format": "double"
+          },
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days.",
+            "format": "int32"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it takes off the gross total.",
+            "format": "double"
+          },
+          "payable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is to be paid with it.",
+            "format": "double"
+          },
+          "until": {
+            "type": "string",
+            "description": "The last day it applies.",
+            "format": "date"
+          }
+        },
+        "description": "The cash discount of a document."
+      },
+      "DocumentChainDto": {
+        "required": [
+          "predecessors",
+          "successors",
+          "counters"
+        ],
+        "type": "object",
+        "properties": {
+          "predecessors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentChainItem"
+            },
+            "description": "The documents it was made from, nearest first."
+          },
+          "successors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentChainItem"
+            },
+            "description": "The documents made from it, nearest first."
+          },
+          "counters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentChainItem"
+            },
+            "description": "The documents that take it back."
+          }
+        },
+        "description": "The chain of a document: the documents before it (all levels), after it (all levels) and the counter documents of it."
+      },
+      "DocumentChainItem": {
+        "required": [
+          "id",
+          "typeId",
+          "kind",
+          "number",
+          "state",
+          "phase",
+          "documentDate",
+          "gross"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The document.",
+            "format": "uuid"
+          },
+          "typeId": {
+            "type": "string",
+            "description": "Its type."
+          },
+          "kind": {
+            "description": "Regular, cancellation or correction.",
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number, when it has one."
+          },
+          "state": {
+            "type": "string",
+            "description": "Its state."
+          },
+          "phase": {
+            "description": "Its phase.",
+            "$ref": "#/components/schemas/DocumentPhase"
+          },
+          "documentDate": {
+            "type": "string",
+            "description": "Its date.",
+            "format": "date"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its gross total.",
+            "format": "double"
+          }
+        },
+        "description": "A document in the chain of another one."
+      },
+      "DocumentDto": {
+        "required": [
+          "id",
+          "typeId",
+          "state",
+          "currency",
+          "totals"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeId": {
+            "type": "string",
+            "description": "The document type (\u0060invoicing.invoice\u0060)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DocumentPhase"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state (a key of the document type)."
+          },
+          "stateLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the state in the language of the one who acts."
+          },
+          "stateChangedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "stateReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number; null until it is taken."
+          },
+          "numberRange": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "supplyDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplyDateTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentPartyDto"
+              }
+            ]
+          },
+          "billingAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentAddressDto"
+              }
+            ]
+          },
+          "shippingAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentAddressDto"
+              }
+            ]
+          },
+          "seller": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The company as it was at the issue; null for a draft.",
+                "$ref": "#/components/schemas/DocumentSellerDto"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exemptionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cashDiscountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cashDiscountDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "introText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fields": {
+            "type": "object"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentLineDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DocumentTotalsDto"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentNoteDto"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentProblemDto"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentActionDto"
+            },
+            "description": "The actions the one who acts may take now."
+          },
+          "counterOfId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The document this one takes back (cancellation, correction).",
+            "format": "uuid"
+          },
+          "issuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "issuedBy": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The person who issued it.",
+            "format": "int64"
+          },
+          "contentHash": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The hash of the issued document (\u0060DocumentHash\u0060)."
+          },
+          "firstSentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lastSentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A document with its lines, totals, notes, problems and the actions allowed now."
+      },
+      "DocumentEffect": {
+        "enum": [
+          "None",
+          "Issue",
+          "Cancel"
+        ],
+        "description": "What a transition of a document type does besides changing the state. Stored and sent as text."
+      },
+      "DocumentInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new document (a uuid); null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (for \u0060PUT\u0060 and \u0060DELETE\u0060).",
+            "format": "int64"
+          },
+          "documentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The date of the document; null is today.",
+            "format": "date"
+          },
+          "supplyDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The date (or first day) of supply: the tax rate follows it; null takes the date of the document.",
+            "format": "date"
+          },
+          "supplyDateTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The due date; null is the document date plus the days of the payment term.",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Until when a quote holds.",
+            "format": "date"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The contact (its id in the module \u0060contacts\u0060), as a value.",
+            "format": "uuid"
+          },
+          "contact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentPartyDto"
+              }
+            ]
+          },
+          "billingAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentAddressDto"
+              }
+            ]
+          },
+          "shippingAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DocumentAddressDto"
+              }
+            ]
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 4217; null takes the currency of the company."
+          },
+          "priceMode": {
+            "$ref": "#/components/schemas/PriceMode"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case of the document; null lets the engine suggest one."
+          },
+          "exemptionReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reason of an exemption (required by some cases)."
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The discount of the document in percent; only one of percent and amount.",
+            "format": "double"
+          },
+          "discountAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The discount of the document as an amount (in the price mode).",
+            "format": "double"
+          },
+          "discountLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days until the document is due.",
+            "format": "int32"
+          },
+          "cashDiscountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The cash discount in percent.",
+            "format": "double"
+          },
+          "cashDiscountDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days the cash discount applies.",
+            "format": "int32"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "introText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language of the document (\u0060de\u0060, \u0060en\u0060); null takes the partner\u0027s, else the company\u0027s."
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "description": "The fields of the document type (\u0060Fields\u0060), by key."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentLineInput"
+            },
+            "description": "The lines, in their order."
+          }
+        },
+        "description": "What a page or a client sends to create, change or calculate a document: the whole document, always."
+      },
+      "DocumentKind": {
+        "enum": [
+          "Regular",
+          "Cancellation",
+          "Correction"
+        ],
+        "description": "What a document is in its chain: a regular one, the full counter document of one (cancellation) or a partial one (correction). Stored and sent as text."
+      },
+      "DocumentLineDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place of the line, from 1.",
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentLineKind"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case the line was decided with (its own or the document\u0027s)."
+          },
+          "ownTaxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case set at the line itself; null when it follows the document (send this back as \u0060DocumentLineInput.TaxCase\u0060)."
+          },
+          "rateClass": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rate of the decision.",
+            "format": "double"
+          },
+          "taxCategory": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The category of the e-invoice; null for a line of text or an undecided line.",
+                "$ref": "#/components/schemas/TaxCategory"
+              }
+            ]
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The amount (net or gross as the price mode); 0 for a line of text.",
+            "format": "double"
+          },
+          "sourceLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of a predecessor this line took its quantity from.",
+            "format": "uuid"
+          },
+          "fields": {
+            "type": "object"
+          },
+          "extensions": {
+            "type": "object"
+          }
+        },
+        "description": "A line of a document."
+      },
+      "DocumentLineInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The identity of the line: an existing line keeps it, a new one may bring one (a uuid) or gets one.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "An item or service, or a line of text (no amount).",
+            "$ref": "#/components/schemas/DocumentLineKind"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item (its id in the module \u0060items\u0060), as a value: the core never reads the item.",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text of the line (required for an item line)."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The quantity (three places).",
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The price of one unit (four places), net or gross as the document\u0027s price mode.",
+            "format": "double"
+          },
+          "discountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The discount of the line in percent (0 to 100).",
+            "format": "double"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax case of the line; null takes the case of the document."
+          },
+          "rateClass": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The rate class (\u0060standard\u0060, \u0060reduced\u0060 \u2026); null takes \u0060standard\u0060."
+          },
+          "sourceLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of a predecessor this line took its quantity from; set by the core when a successor is made.",
+            "format": "uuid"
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "description": "The fields of the document type\u0027s lines (\u0060LineFields\u0060), by key."
+          },
+          "extensions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "description": "The data of the extensions of lines (K-13), by the id of the extension."
+          },
+          "priceSource": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the price came from when a price source gave it (V-05, the label of the offer): a hint of the editor, not stored."
+          }
+        },
+        "description": "A line of a document as a page or a client sends it."
+      },
+      "DocumentLineKind": {
+        "enum": [
+          "Item",
+          "Text"
+        ],
+        "description": "A line of a document: an item or service with quantity and price, or a line of text without an amount. Stored and sent as text."
+      },
+      "DocumentListItem": {
+        "required": [
+          "id",
+          "typeId",
+          "state",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DocumentPhase"
+          },
+          "state": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "grossTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A document in a list."
+      },
+      "DocumentNoteDto": {
+        "required": [
+          "key",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key of the note (\u0060tax.note.reverse-charge\u0060)."
+          },
+          "text": {
+            "type": "string",
+            "description": "The note in the language of the document."
+          }
+        },
+        "description": "A mandatory note on the document (from the tax cases of its lines)."
+      },
+      "DocumentOpenQuantity": {
+        "required": [
+          "lineId",
+          "name",
+          "quantity",
+          "taken",
+          "drafted",
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its text."
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its quantity.",
+            "format": "double"
+          },
+          "taken": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Taken on issued documents.",
+            "format": "double"
+          },
+          "drafted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Taken on drafts.",
+            "format": "double"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What may still be taken.",
+            "format": "double"
+          }
+        },
+        "description": "How much of a line is still open for a document type: decimal DocumentOpenQuantity.Taken on issued documents of the type (less counter documents),\r\ndecimal DocumentOpenQuantity.Drafted on drafts, and decimal DocumentOpenQuantity.Open: the smallest rest along the line and its predecessors."
+      },
+      "DocumentPage": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentListItem"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All documents of the type.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those that match the query.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "A page of documents: PageResult\u0026lt;T\u0026gt; of DocumentListItem under the name of the package V-04."
+      },
+      "DocumentPartyDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the contact (\u0060K-00042\u0060)."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name (a company or a person)."
+          },
+          "nameLine2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A second line of the name."
+          },
+          "contactPerson": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person to contact at the partner."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The country as ISO code (\u0060DE\u0060); the tax engine reads it. Empty counts as the country of the company."
+          },
+          "isBusiness": {
+            "type": "boolean",
+            "description": "A business (not a consumer)."
+          },
+          "vatId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The VAT id."
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax number."
+          },
+          "buyerReference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The buyer reference of the e-invoice (Leitweg-ID)."
+          },
+          "invoiceEmail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where invoices go by mail."
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language of the partner\u0027s documents (\u0060de\u0060, \u0060en\u0060)."
+          }
+        },
+        "description": "The partner of a document as a snapshot (V-04): what the contact was when the document was written. The document core never reads the\r\ncontacts module; the page or the module that writes the document fills it (V-05 from \u0060IContactReader\u0060)."
+      },
+      "DocumentPhase": {
+        "enum": [
+          "Draft",
+          "Issued",
+          "Cancelled"
+        ],
+        "description": "Where a document stands in its life: a draft (changeable, deletable), issued (fixed with number and hash; only its state fields change) or\r\ncancelled (issued and taken back). Every state of a document type belongs to one phase. Stored and sent as text."
+      },
+      "DocumentProblemDto": {
+        "required": [
+          "code",
+          "field",
+          "lineId",
+          "blocking",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code."
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The field of the input it is about; null for the whole document."
+          },
+          "lineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line it is about; null for the head.",
+            "format": "uuid"
+          },
+          "blocking": {
+            "type": "boolean",
+            "description": "Whether it stops the issue."
+          },
+          "text": {
+            "type": "string",
+            "description": "The problem in the language of the one who acts."
+          }
+        },
+        "description": "A problem of a document: a draft may have them, issuing is refused while a blocking one is there. string DocumentProblemDto.Code is fixed and English\r\n(\u0060tax_buyer_vat_id_missing\u0060, \u0060lines_missing\u0060; an extension of lines \u0060ext.\u0026lt;Id\u0026gt;.\u0026lt;Key\u0026gt;\u0060)."
+      },
+      "DocumentSellerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameLine2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manager": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "register": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smallBusiness": {
+            "type": "boolean",
+            "description": "A small business (section 19 UStG)."
+          },
+          "bankName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bank of the default account."
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountHolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The company as it was when the document was issued (the seller, or on the input side the buyer): set at issue, never after."
+      },
+      "DocumentTaxLineDto": {
+        "required": [
+          "taxCase",
+          "percent",
+          "category",
+          "net",
+          "tax",
+          "gross",
+          "selfAssessedTax",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "type": "string",
+            "description": "The case."
+          },
+          "percent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rate.",
+            "format": "double"
+          },
+          "category": {
+            "description": "The category of the e-invoice.",
+            "$ref": "#/components/schemas/TaxCategory"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The net amount.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax shown.",
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The gross amount.",
+            "format": "double"
+          },
+          "selfAssessedTax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax the recipient owes itself (reverse charge), else 0.",
+            "format": "double"
+          },
+          "label": {
+            "type": "string",
+            "description": "The name of the case, in the language of the one who reads."
+          }
+        },
+        "description": "A tax line of a document: all lines of one case and rate."
+      },
+      "DocumentTotalsDto": {
+        "required": [
+          "linesTotal",
+          "discount",
+          "net",
+          "tax",
+          "gross",
+          "taxLines",
+          "cashDiscount"
+        ],
+        "type": "object",
+        "properties": {
+          "linesTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The sum of the lines (in the price mode).",
+            "format": "double"
+          },
+          "discount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the discount of the document took off.",
+            "format": "double"
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The net total.",
+            "format": "double"
+          },
+          "tax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax.",
+            "format": "double"
+          },
+          "gross": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The gross total.",
+            "format": "double"
+          },
+          "taxLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentTaxLineDto"
+            },
+            "description": "The tax lines."
+          },
+          "cashDiscount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The cash discount; null without one.",
+                "$ref": "#/components/schemas/DocumentCashDiscountDto"
+              }
+            ]
+          }
+        },
+        "description": "The totals of a document (\u0060DocumentMath.Totals\u0060)."
+      },
+      "LineRequest": {
+        "required": [
+          "input",
+          "itemId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "input": {
+            "description": "The document as it is now (contact, date, price mode).",
+            "$ref": "#/components/schemas/DocumentInput"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The quantity of the line.",
+            "format": "double"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "A price typed by hand: it wins over every other.",
+            "format": "double"
+          }
+        },
+        "description": "What \u0060POST line\u0060 works out a line from: the document as it is, the item and the quantity."
+      },
+      "PrepareInput": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The contact whose snapshot, terms and tax case the document takes.",
+            "format": "uuid"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The contact person; null takes the main one.",
+            "format": "uuid"
+          },
+          "copyOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A document of the same type to copy (without number, with today\u0027s date).",
+            "format": "uuid"
+          }
+        },
+        "description": "What \u0060POST prepare\u0060 starts a new document from: a contact (and its person), or a copy of another document."
+      },
+      "PriceModeInput": {
+        "required": [
+          "input",
+          "priceMode"
+        ],
+        "type": "object",
+        "properties": {
+          "input": {
+            "description": "The document as it is now.",
+            "$ref": "#/components/schemas/DocumentInput"
+          },
+          "priceMode": {
+            "description": "The new price mode.",
+            "$ref": "#/components/schemas/PriceMode"
+          }
+        },
+        "description": "What \u0060POST price-mode\u0060 switches: the document and the price mode it gets."
+      },
+      "PriceModeResult": {
+        "required": [
+          "input",
+          "kept"
+        ],
+        "type": "object",
+        "properties": {
+          "input": {
+            "description": "The document with the new price mode: lines whose price was the item\u0027s now have the item\u0027s price in the new mode.",
+            "$ref": "#/components/schemas/DocumentInput"
+          },
+          "kept": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The lines whose price stayed as it was (typed prices, lines without an item); every line of DocumentInput PriceModeResult.Input has an id."
+          }
+        },
+        "description": "A document in another price mode (\u0060POST price-mode\u0060)."
+      },
+      "SuccessorInput": {
+        "required": [
+          "typeId",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "typeId": {
+            "type": "string",
+            "description": "The document type to make."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The documents to take from (issued, not cancelled, same company, contact, price mode and tax case)."
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SuccessorLineInput"
+            },
+            "description": "The lines and quantities to take; null or empty takes every open quantity."
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for the new document.",
+            "format": "uuid"
+          }
+        },
+        "description": "What makes a successor (an order from a quote, an invoice from orders): the target type and its sources."
+      },
+      "SuccessorLineInput": {
+        "required": [
+          "lineId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line of a source.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The quantity; at most what is open.",
+            "format": "double"
+          }
+        },
+        "description": "A line of a successor: which line of a source and how much of it."
+      },
+      "TaxCategory": {
+        "enum": [
+          "S",
+          "Z",
+          "E",
+          "AE",
+          "K",
+          "G",
+          "O",
+          null
+        ]
       }
     }
   },

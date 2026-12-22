@@ -3,6 +3,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Lists;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Web.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -49,10 +50,13 @@ public static class DocumentApi
     /// <c>GET</c> (list: <c>q</c>, <c>state</c>, <c>phase</c>, <c>contact</c>, <c>from</c>, <c>to</c>, <c>page</c>, <c>pageSize</c>), <c>POST</c>
     /// (create a draft), <c>POST calculate</c>, <c>GET/PUT/DELETE {id}</c> (<c>PUT</c> and <c>DELETE</c> with the <c>revision</c> in the body),
     /// <c>POST {id}/actions/{action}</c> (body <see cref="DocumentActionInput"/>), <c>POST {id}/counter</c> (<see cref="CounterInput"/>),
-    /// <c>POST from</c> (<see cref="SuccessorInput"/>; the type is this one), <c>GET {id}/chain</c> and <c>GET {id}/open-quantities?target=</c>.
+    /// <c>POST from</c> (<see cref="SuccessorInput"/>; the type is this one), <c>GET {id}/chain</c> and <c>GET {id}/open-quantities?target=</c>;
+    /// and what helps to write one (V-05, nothing is saved): <c>POST prepare</c> (<see cref="PrepareInput"/> → <see cref="DocumentInput"/>, with
+    /// <paramref name="defaults"/>), <c>POST line</c> (<see cref="LineRequest"/> → <see cref="DocumentLineInput"/>) and <c>POST price-mode</c>
+    /// (<see cref="PriceModeInput"/> → <see cref="PriceModeResult"/>), all three with the right to write the type.
     /// </summary>
     /// <exception cref="InvalidOperationException">No installed module declares <paramref name="typeId"/>, or it belongs to another module.</exception>
-    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId)
+    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, DocumentDefaults? defaults = null)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
@@ -131,6 +135,22 @@ public static class DocumentApi
                 d => $"{type.ModuleId}/{type.ApiSegment}/{d.Id}")))
             .RequireRight(type.WritePermission)
             .Produces<DocumentDto>(StatusCodes.Status201Created);
+
+        // V-05: what helps to write a document, without saving anything
+        group.MapPost("/prepare", (PrepareInput input, IDocumentEditor editor, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await editor.PrepareAsync(typeId, input, defaults, ct))))
+            .RequireRight(type.WritePermission)
+            .Produces<DocumentInput>();
+
+        group.MapPost("/line", (LineRequest input, IDocumentEditor editor, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await editor.ResolveLineAsync(typeId, input.Input, input.ItemId, input.Quantity, input.UnitPrice, ct))))
+            .RequireRight(type.WritePermission)
+            .Produces<DocumentLineInput>();
+
+        group.MapPost("/price-mode", (PriceModeInput input, IDocumentEditor editor, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await editor.SwitchPriceModeAsync(typeId, input.Input, input.PriceMode, ct))))
+            .RequireRight(type.WritePermission)
+            .Produces<PriceModeResult>();
 
         group.MapGet("/{id:guid}/chain", (Guid id, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
         {
