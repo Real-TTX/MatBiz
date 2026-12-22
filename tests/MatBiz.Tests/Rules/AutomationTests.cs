@@ -357,6 +357,47 @@ public sealed class AutomationTests(AutomationFactory app)
         Assert.Single(await app.RunsAsync(company, rule.Id));
     }
 
+    [DatabaseFact]
+    public async Task The_events_of_the_staff_are_triggers_with_their_status()
+    {
+        var company = await app.CompanyAsync("Regeln Personal");
+        var admin = TestActors.Admin(company.Id);
+
+        // the staff (an extension) is off: its events are no triggers; on: they are, with the field "status"
+        Assert.DoesNotContain(await app.AsAsync(admin, sp => sp.GetRequiredService<RuleService>().TriggersAsync()), t => t.Module == ModuleIds.Staff);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(ModuleIds.Staff, withRequirements: true));
+        var triggers = await app.AsAsync(admin, sp => sp.GetRequiredService<RuleService>().TriggersAsync());
+        var decided = Assert.Single(triggers, t => t.Type == MatBiz.Staff.StaffModule.AbsenceDecidedEvent);
+        Assert.Contains(decided.Fields, f => f.Name == "status");
+        Assert.Contains(triggers, t => t.Type == MatBiz.Staff.StaffModule.AbsenceRequestedEvent);
+
+        var rule = (await app.RuleAsync(company, new RuleInput
+        {
+            Name = "Urlaub genehmigt",
+            EventType = MatBiz.Staff.StaffModule.AbsenceDecidedEvent,
+            Conditions = [new ConditionDto("status", ConditionOperator.Equals, "approved")],
+            Actions = [AutomationFactory.Todo("Vertretung f\u00fcr {name} ab {fromDate} planen")],
+        })).Rule;
+
+        // an absence decided as the staff publishes it: the status is text, the record is the absence
+        async Task DecideAsync(MatBiz.Domain.Staff.AbsenceStatus status)
+        {
+            var absence = Guid.CreateVersion7();
+            var payload = new MatBiz.Contracts.Staff.AbsenceEvent(absence, Guid.CreateVersion7(), "Lena Brandt", null, new DateOnly(2026, 7, 6), new DateOnly(2026, 7, 10), 5m, status);
+            var envelope = new MatBiz.Contracts.Events.EventEnvelope(
+                Guid.CreateVersion7(), MatBiz.Staff.StaffModule.AbsenceDecidedEvent, 1, app.Clock.GetUtcNow().UtcDateTime, company.AppId, null, ModuleIds.Staff, null,
+                JsonSerializer.SerializeToElement(payload, MatBiz.Contracts.BizJson.Options));
+            await app.HandleAsync(company, envelope);
+        }
+
+        await DecideAsync(MatBiz.Domain.Staff.AbsenceStatus.Rejected);
+        await DecideAsync(MatBiz.Domain.Staff.AbsenceStatus.Approved);
+        Assert.Equal([RuleRunStatus.Skipped, RuleRunStatus.Done], (await app.RunsAsync(company, rule.Id)).Select(r => r.Status));
+        var todo = Assert.Single(await TodosAsync(company));
+        Assert.Equal("Vertretung f\u00fcr Lena Brandt ab 2026-07-06 planen", todo.Title);
+        Assert.Equal(MatBiz.Staff.StaffModule.AbsenceType, todo.Record?.Type);
+    }
+
     private Task<IReadOnlyList<TodoDto>> TodosAsync(TestCompany company) => app.AsAsync(TestActors.Admin(company.Id), async sp =>
         (IReadOnlyList<TodoDto>)[.. (await sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(State: null))).Items.Where(t => t.Module == ModuleIds.Automation)]);
 }

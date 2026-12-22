@@ -141,7 +141,7 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 
 ## Umsetzung (22.12.2026)
 
-- **Domain** (`src/MatBiz.Domain/Automation/`, Domain 0.9.0): `RuleTemplate.Render`/`Placeholders`, `RuleFields.Of(type, data, language)`
+- **Domain** (`src/MatBiz.Domain/Automation/`, Domain 0.10.0): `RuleTemplate.Render`/`Placeholders`, `RuleFields.Of(type, data, language)`
   (ein Wörterbuch der Texte; je Feld dazu Zahl oder ja/nein für die Bedingungen) und `RuleCondition` mit `ConditionOperator`.
   **Abweichung:** `RuleFields.Of` nimmt Typ und Nutzlast statt des Umschlags, weil die Domain die Verträge (`EventEnvelope`) nicht kennen
   darf. Ein fehlendes Feld: nur `NotEquals` und `IsEmpty` gelten. Zahlen in Bedingungen mit Punkt oder Komma; eine Zahl in einem Textfeld
@@ -179,7 +179,7 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
   Der Datensatz eines Ereignisses: Typ ohne letzten Teil, Id aus `id` oder `appId` der Nutzlast, nur wenn die Datensatzart bekannt ist.
 - **Dienste:** `RuleService` (`ListAsync`, `FindAsync`, `SaveAsync` → **`RuleSavedDto`** mit den neuen Geheimnissen, `SetActiveAsync`,
   `DeleteAsync`, `TriggersAsync`, `ActionsAsync`, `DryRunAsync`, zusätzlich `TemplatesAsync` und `RecentEventsAsync` für die Seite),
-  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.31.0), dazu `RuleSavedDto`,
+  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.32.0), dazu `RuleSavedDto`,
   `RuleSecretDto`, `RuleTemplateDto`, `RecentEventDto`, `ActionParameterDto`, `DryRunConditionDto`, `DryRunStepDto`.
 - **Seiten:** `/automation`, `/automation/Edit` (ohne eigenes Skript: Felder des Ereignisses und Parameter der Aktionen über
   `data-show-if` von MatUi; zehn Zeilen Bedingungen höchstens, fünf Plätze für Aktionen; Vorlagen mit `?template=welcome|cancelled`;
