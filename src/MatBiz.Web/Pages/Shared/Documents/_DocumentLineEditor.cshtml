@@ -37,7 +37,7 @@
     }
 }
 <form class="mat-form" method="post" novalidate id="line-form" asp-antiforgery="true" action="@(href)@(query)&amp;handler=Save"
-      data-doc-line-editor data-calc-url="@(href)@(query)&amp;handler=Calculate" data-item-url="@(href)@(query)&amp;handler=Item" data-typed-text="@L["doc.Price.Typed"]">
+      data-doc-line-editor data-calc-url="@(href)@(query)&amp;handler=Calculate" data-item-url="@(href)@(query)&amp;handler=Item" data-doc-unsaved="@(Model.Unsaved ? "true" : "false")">
     @* Enter in a field presses the first submit button of a form: it saves the line and opens the next one (never "Artikel übernehmen", never "Löschen") *@
     <button type="submit" class="mat-sr-only" formaction="@(href)@(query)&amp;handler=Save&amp;next=true" tabindex="-1" aria-hidden="true">@L["doc.Line.SaveNext"]</button>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />

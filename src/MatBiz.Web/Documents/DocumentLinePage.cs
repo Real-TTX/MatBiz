@@ -143,16 +143,16 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     /// </summary>
     public Task<IActionResult> OnPostItemAsync(CancellationToken ct) => RunAsync(async (type, document) =>
     {
-        var taken = await TakeItemAsync(document, Line, ct);
+        var (taken, refused) = await TakeItemAsync(document, Line, ct);
         if (taken is null)
         {
             if (WantsJson)
             {
-                return new JsonResult(new { error = T("doc.Error.ItemNotFound") }) { StatusCode = StatusCodes.Status422UnprocessableEntity };
+                return new JsonResult(new { error = refused }) { StatusCode = StatusCodes.Status422UnprocessableEntity };
             }
 
             ModelState.Clear();
-            AddError(DocumentFormBinder.LinePrefix + "." + nameof(DocumentLineForm.ItemId), T("doc.Error.ItemNotFound"));
+            AddError(DocumentFormBinder.LinePrefix + "." + nameof(DocumentLineForm.ItemId), refused);
             return await RedrawAsync(type, document, await BindAsync(type, document, ct, takeItem: false), ct, clear: false);
         }
 
@@ -285,10 +285,11 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         var binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
         if (takeItem && binding.ItemChanged)
         {
-            if (await TakeItemAsync(document, Line, ct) is not { } taken)
+            var (taken, refused) = await TakeItemAsync(document, Line, ct);
+            if (taken is null)
             {
-                // a number or an id nobody knows: the line is not saved with the text and price of the item before
-                return binding with { Errors = [.. binding.Errors, new(DocumentFormBinder.LinePrefix + "." + nameof(DocumentLineForm.ItemId), T("doc.Error.ItemNotFound"))] };
+                // a number or an id nobody knows, a day without a tax rate: the line is not saved with the text and price of the item before
+                return binding with { Errors = [.. binding.Errors, new(DocumentFormBinder.LinePrefix + "." + nameof(DocumentLineForm.ItemId), refused)] };
             }
 
             Line = taken;
@@ -373,23 +374,22 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         }
 
         await ShowAsync(type, document, line, ct);
+
+        // nothing of this post is stored: leaving the page asks first
+        View!.Unsaved = true;
         return Page();
     }
 
     /// <summary>Somebody saved the document meanwhile: nothing was saved, the page shows the line as it is stored now (or as typed, when it is new).</summary>
     private async Task<IActionResult> ConflictAsync(DocumentTypeDto type, DocumentDto old, LineBinding binding, CancellationToken ct)
     {
+        // what was typed stays in the form beside the message; the next save stores it on the document as it is now
         var current = await Documents.GetAsync(old.Id, ct) ?? old;
         ModelState.Clear();
-        AddError(null, T("doc.Error.Conflict"));
-        var stored = LineId is { } lineId ? DocumentInputs.From(current).Lines.FirstOrDefault(l => l.Id == lineId) : null;
-        if (stored is not null)
-        {
-            Line = DocumentFormBinder.Line(stored, Language);
-        }
-
+        AddError(null, T("doc.Line.Conflict"));
         Revision = current.Revision;
-        await ShowAsync(type, current, stored ?? binding.Line, ct);
+        await ShowAsync(type, current, binding.Line, ct);
+        View!.Unsaved = true;
         return Page();
     }
 
@@ -438,8 +438,9 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     }
 
     /// <summary>The item chosen in <paramref name="line"/> (an id; without the script a number) with the price that fits, as the form of the line.</summary>
-    private async Task<DocumentLineForm?> TakeItemAsync(DocumentDto document, DocumentLineForm line, CancellationToken ct)
+    private async Task<(DocumentLineForm? Taken, string Refused)> TakeItemAsync(DocumentDto document, DocumentLineForm line, CancellationToken ct)
     {
+        var unknown = T("doc.Error.ItemNotFound");
         var picked = line.ItemId?.Trim();
         Guid? item = Guid.TryParse(picked, out var given) ? given : null;
         if (item is null && !string.IsNullOrEmpty(picked))
@@ -450,7 +451,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         if (item is null)
         {
-            return null;
+            return (null, unknown);
         }
 
         var quantity = DocumentFormat.TryRead(line.Quantity, Language, out var q) && q != 0m ? q : 1m;
@@ -461,26 +462,33 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         }
         catch (BizException ex) when (ex.Code == "not_found")
         {
-            return null;
+            return (null, unknown);
+        }
+        catch (BizException ex) when (ex.Code == TaxProblems.RateMissing)
+        {
+            // a price that cannot be converted on the day of the document: the line stays as typed, the message at the item
+            return (null, T(ex.TextKey, [.. ex.Args]));
         }
 
         // another item replaces text, description, number, unit, rate and price of the one before; quantity, discount and the rest stay the person's
+        // what the page drew stays the measure of what is saved (data of a module that is off is kept); an emptied quantity is named, never 1
         var taken = DocumentFormBinder.Line(resolved, Language);
-        taken.Quantity = line.Quantity is { Length: > 0 } typed ? typed : taken.Quantity;
+        taken.Drawn = line.Drawn;
+        taken.Quantity = line.Quantity;
         taken.DiscountPercent = line.DiscountPercent;
         taken.TaxCase = line.TaxCase;
         taken.Fields = line.Fields;
         taken.Ext = line.Ext;
         taken.SourceLineId = line.SourceLineId;
-        return taken;
+        return (taken, unknown);
     }
 
     /// <summary>Where the price came from: nothing for the sales price, the special price or the source; "eigener Preis" for a typed one.</summary>
     private string? PriceHint(DocumentLineForm line)
     {
         var automatic = !string.IsNullOrEmpty(line.AutoPrice) && line.AutoPrice == line.UnitPrice;
-        return !string.IsNullOrEmpty(line.SourceLineId) && !line.PriceMissing ? T("doc.Line.Agreed")
-            : line.PriceMissing ? null
+        // an agreed price comes with its source (doc.Line.Agreed): the core decides it by the stored chain, while the line has the item of its source line
+        return line.PriceMissing ? null
             : automatic ? (string.IsNullOrEmpty(line.PriceSource) ? null : line.PriceSource)
             : !string.IsNullOrEmpty(line.ItemId) && !string.IsNullOrEmpty(line.UnitPrice) ? T("doc.Price.Typed") : null;
     }

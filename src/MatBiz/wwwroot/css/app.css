@@ -1,3 +1,9 @@
 /* MatBiz: the accent of the app over MatUi (the package, never a copy). It is light, so text on it is dark and links use a darker shade.
    Until MatDesign's registry (matui.apps.css) carries this accent for matbiz (C-09), this one line overrides the old one. No other colour here. */
 [data-app="matbiz"] { --mat-app-accent: #17b0a7; --mat-app-on-accent: #0b1020; --mat-app-accent-text: #0a7570; }
+
+/* A button that looks like a link (the title of a line of a document, which saves the head before its page opens): like the link of a list, flush with
+   the text below it, and on a phone the title of the card. MatUi has no such button yet (P-16); this rule goes when it has. */
+.biz-link { appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: start; color: var(--mat-accent-text); cursor: pointer; }
+.biz-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 720px) { .mat-table td.mat-table__primary .biz-link { color: inherit; } .mat-table td.mat-table__primary .biz-link:hover { text-decoration: none; } }

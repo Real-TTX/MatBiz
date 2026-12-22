@@ -14,12 +14,19 @@
     string? Error(string name) => ViewData.ModelState[name]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 <form class="mat-cols" method="post" novalidate id="doc-form" asp-page-handler="Save"
-      data-doc-editor data-calc-url="@(Model.Href)?handler=Calculate">
+      data-doc-editor data-calc-url="@(Model.Href)?handler=Calculate" data-doc-unsaved="@(Model.Unsaved ? "true" : "false")">
     @* Enter in a field presses the first submit button of a form: it only computes again (never the price mode, never an action, never a save) *@
     <button type="submit" class="mat-sr-only" formaction="@(Model.Href)?handler=Calculate" tabindex="-1" aria-hidden="true" data-doc-enter>@L["doc.Editor.Calculate"]</button>
     <div class="mat-col-12">
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
     </div>
+    @if (Model.Taken is { } taken)
+    {
+        @* posted again under the key of a draft that was changed since: nothing was stored, the form is as typed *@
+        <div class="mat-col-12">
+            <div class="mat-alert mat-alert--warning" role="status" data-doc-taken>@L["doc.Editor.KeyTaken"] <a href="@(Model.Href)?id=@taken">@L["doc.Editor.KeyTaken.Open"]</a></div>
+        </div>
+    }
     <input type="hidden" name="Id" value="@Model.Stored?.Id" />
     <input type="hidden" name="Input.Id" value="@form.Id" />
     <input type="hidden" name="Input.Revision" value="@form.Revision" />

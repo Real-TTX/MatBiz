@@ -256,9 +256,10 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 }
                 else if (!again)
                 {
-                    // another person: a typed e-mail for invoices stays; one that was only the e-mail before follows the new person's
+                    // another person: a typed e-mail for invoices stays; one that was only the e-mail before becomes the contact's own e-mail for
+                    // invoices, else the new person's
                     var typed = input.Contact?.InvoiceEmail;
-                    applied = applied with { Contact = party with { InvoiceEmail = typed is null || typed == input.Contact?.Email ? party.Email : typed } };
+                    applied = applied with { Contact = party with { InvoiceEmail = typed is null || typed == input.Contact?.Email ? party.InvoiceEmail ?? party.Email : typed } };
                 }
             }
 
@@ -374,6 +375,12 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             return await RedrawAsync(type, binding, ct, keepForm: true);
         }
 
+        // the title of a line stores the head only when it changed by value: a look at a line makes no other open page stale
+        if (then is { } open && open.StartsWith("line:", StringComparison.Ordinal) && Id is { } id && await UnchangedAsync(id, binding.Input, ct))
+        {
+            return Redirect(ListHref(type) + "/Line?id=" + id + "&line=" + open[5..]);
+        }
+
         var (saved, follow) = await StoreAsync(type, binding, ct);
         if (saved is null)
         {
@@ -401,16 +408,12 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var follow = await FollowAsync(binding.Input, ct);
         try
         {
-            if (Id is null && follow.Input.Id is { } key && await Documents.GetAsync(key, ct) is { } first && first.TypeId == TypeId)
+            if (Id is { } id)
             {
-                // the same new document posted twice (a double click without the script): the first draft opens
-                return (first, follow with { Changed = 0, Missing = 0 });
+                return (await Documents.UpdateAsync(id, follow.Input with { Id = id }, Input.Revision, ct), follow);
             }
 
-            var saved = Id is { } id
-                ? await Documents.UpdateAsync(id, follow.Input with { Id = id }, Input.Revision, ct)
-                : await Documents.CreateAsync(TypeId, follow.Input, ct);
-            return (saved, follow);
+            return await CreateOnceAsync(type, binding, follow, ct);
         }
         catch (BizConflictException)
         {
@@ -547,6 +550,112 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         }
     }
 
+    /// <summary>
+    /// A new document under its key (<c>Input.Id</c>, drawn with the empty form), so that a second post of the same form (a double click, a repeated
+    /// post after Back) makes no second draft and loses nothing: the draft of the key that nobody changed since it was made takes what was posted;
+    /// a draft changed since keeps its content, and the form is drawn as typed with a notice, a link to that draft and a new key; a key whose draft
+    /// was deleted or issued gets a new one. The post that loses the race of two at the same moment reads the draft again and does the same.
+    /// </summary>
+    private async Task<(DocumentDto? Saved, Followed Follow)> CreateOnceAsync(DocumentTypeDto type, DocumentBinding binding, Followed follow, CancellationToken ct)
+    {
+        var key = follow.Input.Id is { } posted && posted != Guid.Empty ? posted : Guid.CreateVersion7();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var first = await Documents.GetAsync(key, ct);
+            if (first is null)
+            {
+                try
+                {
+                    return (await Documents.CreateAsync(TypeId, follow.Input with { Id = key }, ct), follow);
+                }
+                catch (BizException ex) when (ex.TextKey == IdTaken || ex.Code == IdTakenCode)
+                {
+                    // the other post of the same moment was first (read it again), or the draft of the key was deleted (a new key)
+                    key = await Documents.GetAsync(key, ct) is null ? Guid.CreateVersion7() : key;
+                    continue;
+                }
+            }
+
+            if (first.TypeId != TypeId || first.Phase != DocumentPhase.Draft)
+            {
+                key = Guid.CreateVersion7();
+                continue;
+            }
+
+            if (first.Revision == FirstRevision)
+            {
+                try
+                {
+                    return (await Documents.UpdateAsync(key, follow.Input with { Id = key }, first.Revision, ct), follow);
+                }
+                catch (BizConflictException)
+                {
+                    // changed in the same moment: as below
+                }
+            }
+
+            // changed since it was made: nothing of this post is stored; the form stays as typed and saves a new draft next time
+            ModelState.Clear();
+            Input.Id = Guid.CreateVersion7().ToString("D");
+            await RedrawAsync(type, binding, ct, keepForm: true, clear: false, follow: false);
+            View!.Taken = first.Id;
+            return (null, follow);
+        }
+
+        return (await Documents.CreateAsync(TypeId, follow.Input with { Id = Guid.CreateVersion7() }, ct), follow);
+    }
+
+    /// <summary>Whether <paramref name="input"/> (after the prices followed) is the stored draft <paramref name="id"/> by value.</summary>
+    private async Task<bool> UnchangedAsync(Guid id, DocumentInput input, CancellationToken ct)
+    {
+        if (await Documents.GetAsync(id, ct) is not { } stored || stored.TypeId != TypeId)
+        {
+            return false;
+        }
+
+        var follow = await FollowAsync(input, ct);
+        return follow.Changed == 0 && follow.Missing == 0 && SameByValue(follow.Input with { Id = id }, DocumentInputs.From(stored));
+    }
+
+    /// <summary>
+    /// Two inputs by value, the revision aside: a number by its value (89.00 is 89.0000), an empty text, list or object as none, the keys of an
+    /// object in order.
+    /// </summary>
+    internal static bool SameByValue(DocumentInput a, DocumentInput b) =>
+        Normal(System.Text.Json.JsonSerializer.SerializeToNode(a with { Revision = null })) == Normal(System.Text.Json.JsonSerializer.SerializeToNode(b with { Revision = null }));
+
+    private static string Normal(System.Text.Json.Nodes.JsonNode? node)
+    {
+        switch (node)
+        {
+            case null:
+                return "null";
+            case System.Text.Json.Nodes.JsonObject o:
+                var pairs = o.Select(p => (p.Key, Value: Normal(p.Value))).Where(p => p.Value != "null").OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + ":" + p.Value).ToList();
+                return pairs.Count == 0 ? "null" : "{" + string.Join(",", pairs) + "}";
+            case System.Text.Json.Nodes.JsonArray list:
+                return list.Count == 0 ? "null" : "[" + string.Join(",", list.Select(Normal)) + "]";
+            default:
+                var text = node.ToJsonString();
+                return node.GetValueKind() switch
+                {
+                    System.Text.Json.JsonValueKind.Number => decimal.Parse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture)
+                        .ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture),
+                    System.Text.Json.JsonValueKind.String when text == "\"\"" => "null",
+                    _ => text,
+                };
+        }
+    }
+
+    /// <summary>The text of the core when the id of a new document belongs to another one (also a deleted one).</summary>
+    private const string IdTaken = "doc.Error.IdTaken";
+
+    /// <summary>The code of the database when two posts of the same moment insert the same id (<c>BizDbContext</c>).</summary>
+    private const string IdTakenCode = "id_taken";
+
+    /// <summary>The revision of a record as it was made (<c>BizDbContext</c>): nobody has changed it since.</summary>
+    private const long FirstRevision = 1;
+
     /// <summary>The form of the head as a document, on the stored draft (its lines, and what the form does not carry).</summary>
     private async Task<DocumentBinding> BindAsync(DocumentTypeDto type, CancellationToken ct) =>
         DocumentFormBinder.ToInput(Input, type, await Terms.ListAsync(ct), Language, (await BasisAsync(ct))?.Input);
@@ -635,6 +744,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
         var stored = Id is { } id ? await Documents.GetAsync(id, ct) : null;
         await ShowAsync(type, input, stored, showProblems: true, ct);
+
+        // nothing of this post is stored: leaving the page asks first
+        View!.Unsaved = true;
         return Page();
     }
 

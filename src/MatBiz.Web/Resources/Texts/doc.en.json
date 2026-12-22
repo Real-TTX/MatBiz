@@ -299,5 +299,8 @@
   "doc.Editor.PricesMissing.One": "1 line has no price for this contact. Check it.",
   "doc.Editor.NotIssued": "Check the changed values, then issue.",
   "doc.Editor.NoScript": "Customer and item are chosen with JavaScript on.",
-  "doc.Line.Agreed": "from the predecessor"
+  "doc.Line.Agreed": "from the predecessor",
+  "doc.Editor.KeyTaken": "Not stored: somebody changed this document since, saving makes a new one.",
+  "doc.Editor.KeyTaken.Open": "Open the stored document",
+  "doc.Line.Conflict": "Somebody changed the document meanwhile; saving takes what you typed here."
 }

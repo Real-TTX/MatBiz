@@ -27,21 +27,39 @@
     // the id of a field is its name with "_" for "." (MatUi's FieldTagHelper keeps the brackets: Input_Fields[project])
     const idOf = name => name.replace(/\./g, '_');
 
+    // what the script writes itself (an item's text, a cleared due date) is no change of the person
+    let writing = 0;
+
     // a field of a toolkit picker (select, date) gets its value through the toolkit, so that the text on screen is what is posted
     const setValue = (el, value) => {
-        if (el.closest('.mat-picker') && window.MatUi && window.MatUi.picker) {
-            window.MatUi.picker.set(el, value);
-        } else {
-            el.value = value;
-            el.dispatchEvent(new Event('change', { bubbles: true }));
+        writing++;
+        try {
+            if (el.closest('.mat-picker') && window.MatUi && window.MatUi.picker) {
+                window.MatUi.picker.set(el, value);
+            } else {
+                el.value = value;
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } finally {
+            writing--;
         }
     };
 
-    // one rule for every way out of a page: a post saves (the title of a line, the buttons); a link with unsaved changes makes the browser ask
+    // one rule for every way out of a page: a post saves (the title of a line, the buttons); a link with unsaved changes makes the browser ask.
+    // Unsaved is every change after the page is ready (typed, or chosen in a picker), and a page drawn from a post that stored nothing
+    // (data-doc-unsaved: net/gross, a contact, a refused save); never a value the script writes, never what the toolkit does while it starts.
     const guard = form => {
-        let dirty = false;
-        const mark = event => {
-            if (event.isTrusted) {
+        let dirty = form.dataset.docUnsaved === 'true';
+        let ready = false;
+        const start = () => setTimeout(() => { ready = true; }, 0);
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', start, { once: true });
+        } else {
+            start();
+        }
+
+        const mark = () => {
+            if (ready && writing === 0) {
                 dirty = true;
             }
         };
@@ -251,7 +269,6 @@
     const line = form => {
         const calcUrl = form.dataset.calcUrl;
         const itemUrl = form.dataset.itemUrl;
-        const typedText = form.dataset.typedText || '';
         const field = name => form.querySelector(`[name="Line.${name}"]`);
         const hint = form.querySelector('[data-doc-price-hint]');
         const pending = new Set();
@@ -285,10 +302,10 @@
                     price.value = answer.unitPrice;
                     auto.value = answer.autoPrice;
                     field('PriceSource').value = answer.priceSource || '';
-                    showHint(answer.priceSource);
-                } else {
-                    showHint(field('ItemId')?.value && price?.value ? typedText : '');
                 }
+
+                // the server names where the price comes from (the item, a special price, the document before, typed): one rule for page and script
+                showHint(answer.priceHint);
 
                 showErrors(form, answer.errors || {});
             } catch {

@@ -122,7 +122,7 @@ public static class DocumentFormBinder
             input = input with
             {
                 EInvoiceFormat = format,
-                BuyerReference = format == EInvoiceFormat.XRechnung ? Clean(form.BuyerReference) : basis.BuyerReference,
+                BuyerReference = format == EInvoiceFormat.XRechnung ? Clean(form.BuyerReference) : basis.ContactId == contactId ? basis.BuyerReference : null,
             };
         }
 

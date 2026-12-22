@@ -3,7 +3,7 @@
 // the script), one changed, one moved with its button, one deleted; a discount, the totals the server computed, save, then issue it in the view.
 // At 390 px the lines are cards. Each run makes documents of its own, so the desktop and the phone run side by side on one database. At 1360 px
 // a second document checks what the review of 22.12.2026 found and a browser shows: Enter, late answers of the item lookup, another item and a
-// cleared one.
+// cleared one. Leaving the page asks while something is not stored; the title of a line looks like a link.
 
 /** The README pictures of this flow (shots.mjs). */
 export const shots = [
@@ -116,6 +116,27 @@ export default async function documents({ page, base, view, check, shot, noOverf
     check(layout.headers && layout.amount, 'every column heading and the amount of line 1 lie inside the card');
   }
 
+  // the title of a line looks like the link of a list (on the phone the title of the card) and stands flush with the item number below it
+  const title = await page.evaluate(() => {
+    const button = document.querySelector('#doc-form tbody tr[data-doc-line-id] [data-doc-line-link]');
+    const number = button.parentElement.querySelector('.mat-mono');
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = 'x';
+    button.parentElement.append(link);
+    const [b, l] = [getComputedStyle(button), getComputedStyle(link)];
+    const result = {
+      same: b.color === l.color && b.fontWeight === l.fontWeight && b.fontSize === l.fontSize && b.textDecorationLine === l.textDecorationLine,
+      plain: b.backgroundColor === 'rgba(0, 0, 0, 0)' && b.borderTopWidth === '0px' && b.paddingLeft === '0px',
+      shift: Math.round(button.getBoundingClientRect().left - number.getBoundingClientRect().left),
+      looks: `${b.color} ${b.fontWeight} / ${l.color} ${l.fontWeight}`,
+    };
+    link.remove();
+    return result;
+  });
+  check(title.same && title.plain, `the title of a line looks like a link (${title.looks})`);
+  check(title.shift === 0, `the title stands flush with the item number (${title.shift} px)`);
+
   await pictures(page, shot, 'documents-editor');
 
   // the title of a line saves the head first: the discount typed above is still there when the person comes back
@@ -130,6 +151,43 @@ export default async function documents({ page, base, view, check, shot, noOverf
   check(saved.pathname === '/sample/Notes/Edit' && saved.searchParams.get('id') === id, `saving opens the draft (${page.url()})`);
   check(await page.locator(rows).count() === 4, 'the draft has four lines');
   const gross = (await page.textContent('[data-doc-total="gross"]'))?.trim();
+
+  // leaving asks while something is not stored (V-05c-5): another term chosen in its picker, the page after "Brutto"; the saved page does not
+  const draftUrl = page.url();
+  const fresh = async () => {
+    const accept = dialog => dialog.accept();
+    page.on('dialog', accept);
+    await page.goto(draftUrl, { waitUntil: 'networkidle' });
+    page.off('dialog', accept);
+  };
+  const leave = async () => {
+    let asked = '';
+    const answer = dialog => {
+      asked = dialog.type();
+      return dialog.dismiss();
+    };
+    page.on('dialog', answer);
+    await page.locator('.mat-crumbs a[href]:visible, #doc-form a.mat-btn[href]:visible').first().click({ noWaitAfter: true });
+    await page.waitForTimeout(700);
+    page.off('dialog', answer);
+    return asked === 'beforeunload' ? 'asks' : new URL(page.url()).pathname;
+  };
+  const term = page.locator('#doc-form .mat-field', { has: page.locator('[name="Input.PaymentTerm"]') });
+  if (await term.locator('.mat-picker__trigger').count() > 0) {
+    await term.locator('.mat-picker__trigger').click();
+    await page.locator('.mat-picker__panel:not([hidden]) .mat-picker__option:not([aria-selected="true"]):not([hidden])').first().click();
+  } else {
+    const other = await page.evaluate(() => [...document.querySelectorAll('#doc-form [name="Input.PaymentTerm"] option')].find(o => !o.selected)?.value);
+    await page.selectOption('#doc-form [name="Input.PaymentTerm"]', other);
+  }
+
+  check(await leave() === 'asks', 'another term chosen in its picker: leaving asks first');
+  await fresh();
+  await go('#doc-form [data-mode="Gross"]');
+  check(await leave() === 'asks', 'the page after "Brutto" (nothing stored): leaving asks first');
+  await fresh();
+  const left = await leave();
+  check(left !== 'asks' && left !== '/sample/Notes/Edit', `the saved page leaves without a question (${left})`);
 
   // the view: issue it (the question first); it gets its number
   await page.goto(`${base}/sample/Notes/Details?id=${id}`, { waitUntil: 'networkidle' });

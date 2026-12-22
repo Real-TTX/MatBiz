@@ -167,6 +167,12 @@ public sealed class DocumentEditorView
     /// <summary>The line the focus goes to after it was moved (its button), or that was opened last; null for none.</summary>
     public Guid? FocusLine { get; set; }
 
+    /// <summary>A new document posted again under the key of a draft that was changed since: that draft (the page links to it; nothing was stored).</summary>
+    public Guid? Taken { get; set; }
+
+    /// <summary>The page is drawn from a post that stored nothing: leaving it asks first (documents.js).</summary>
+    public bool Unsaved { get; set; }
+
     /// <summary>The types a document of this one can be taken over into ("Als … übernehmen").</summary>
     public IReadOnlyList<DocumentTypeDto> Successors { get; init; } = [];
 
@@ -236,6 +242,9 @@ public sealed class DocumentDetailsView
 /// <summary>What the page of a line draws (<c>_DocumentLineEditor</c>, V-05): its fields, the choices, the amount, the buttons.</summary>
 public sealed class DocumentLineView
 {
+    /// <summary>The page is drawn from a post that stored nothing: leaving it asks first (documents.js).</summary>
+    public bool Unsaved { get; set; }
+
     /// <summary>The document type.</summary>
     public required DocumentTypeDto Type { get; init; }
 

@@ -299,5 +299,8 @@
   "doc.Editor.PricesMissing.One": "1 Position hat für diesen Kontakt keinen Preis. Prüf sie.",
   "doc.Editor.NotIssued": "Prüf die geänderten Werte und schreib dann fest.",
   "doc.Editor.NoScript": "Kunde und Artikel wählst du mit eingeschaltetem JavaScript.",
-  "doc.Line.Agreed": "aus dem Vorgänger"
+  "doc.Line.Agreed": "aus dem Vorgänger",
+  "doc.Editor.KeyTaken": "Nicht gespeichert: Diesen Beleg hat inzwischen jemand geändert, Speichern legt einen neuen an.",
+  "doc.Editor.KeyTaken.Open": "Gespeicherten Beleg öffnen",
+  "doc.Line.Conflict": "Jemand hat den Beleg inzwischen geändert; Speichern übernimmt, was du hier eingegeben hast."
 }

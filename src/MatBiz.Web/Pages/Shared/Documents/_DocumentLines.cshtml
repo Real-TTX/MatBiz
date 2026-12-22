@@ -62,8 +62,8 @@
                                 <div class="mat-text-start">
                                     @if (stored)
                                     {
-                                        @* the title saves the head first (OpenLine), so nothing typed there is lost *@
-                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm mat-text-start" formaction="@(href)?handler=OpenLine&amp;line=@line.Id" autofocus="@focus"
+                                        @* the title saves the head first when it changed (OpenLine), so nothing typed there is lost; it looks like the link of a list (app.css, P-16) *@
+                                        <button type="submit" class="biz-link" formaction="@(href)?handler=OpenLine&amp;line=@line.Id" autofocus="@focus"
                                                 data-doc-line-link>@(string.IsNullOrWhiteSpace(line.Name) ? L["doc.Line.NoText"].Value : line.Name)</button>
                                     }
                                     else
