@@ -644,7 +644,7 @@ public sealed record SuccessorLineInput(Guid LineId, decimal Quantity);
 
 /// <summary>What makes a successor (an order from a quote, an invoice from orders): the target type and its sources.</summary>
 /// <param name="TypeId">The document type to make.</param>
-/// <param name="Sources">The documents to take from (issued, not cancelled, same buyer, currency, price mode, taxes and discount).</param>
+/// <param name="Sources">The documents to take from (issued, not cancelled, same buyer, currency, price mode, taxes and discount in percent; one with a discount as an amount only alone).</param>
 /// <param name="Lines">The lines and quantities to take; null or empty takes every open quantity.</param>
 /// <param name="Id">The id the client chose for the new document.</param>
 public sealed record SuccessorInput(string TypeId, IReadOnlyList<Guid> Sources, IReadOnlyList<SuccessorLineInput>? Lines = null, Guid? Id = null);

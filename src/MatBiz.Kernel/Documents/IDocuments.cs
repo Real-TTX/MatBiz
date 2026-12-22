@@ -42,7 +42,10 @@ public interface IDocuments
     /// </summary>
     Task<DocumentDto> CreateCounterAsync(Guid appId, CounterInput input, CancellationToken ct = default);
 
-    /// <summary>Makes a draft of a successor from issued sources with their open quantities (<c>sources_differ</c>, <c>quantity_exceeds_open</c>).</summary>
+    /// <summary>
+    /// Makes a draft of a successor from issued sources with their open quantities (<c>sources_differ</c>, <c>quantity_exceeds_open</c>). Several
+    /// sources belong to one buyer and have the same percent as their discount; one with a discount as an amount is taken alone.
+    /// </summary>
     Task<DocumentDto> CreateSuccessorAsync(SuccessorInput input, CancellationToken ct = default);
 
     /// <summary>

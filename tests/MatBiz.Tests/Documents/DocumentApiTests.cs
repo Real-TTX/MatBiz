@@ -166,6 +166,25 @@ public sealed class DocumentApiTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task Sources_with_a_discount_as_an_amount_are_refused_in_words()
+    {
+        var company = await app.CompanyAsync();
+        var client = app.ClientAs(TestActors.Admin(company));
+        var plain = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 1000m)));
+        var less = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input((1m, 1000m)) with { DiscountAmount = 100m })));
+
+        using (var refused = await client.PostAsJsonAsync(ClientKit.Api + "test/bills/from", new SuccessorInput("ignored", [plain.Id, less.Id]), PageKit.Json))
+        {
+            var problem = await refused.ProblemAsync((HttpStatusCode)422, "sources_differ");
+            Assert.Equal("Sources", problem.GetProperty("field").GetString());
+            Assert.Contains("einzeln", problem.GetRawText(), StringComparison.Ordinal);
+        }
+
+        var bill = await client.PostJsonAsync<SuccessorInput, DocumentDto>(ClientKit.Api + "test/bills/from", new SuccessorInput("ignored", [less.Id]));
+        Assert.Equal((100m, 900m), (bill.DiscountAmount!.Value, bill.Totals.Net));
+    }
+
+    [DatabaseFact]
     public async Task Payment_terms_go_through_the_api()
     {
         var company = await app.CompanyAsync();

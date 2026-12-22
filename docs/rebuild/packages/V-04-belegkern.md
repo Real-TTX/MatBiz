@@ -246,11 +246,14 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     `CounterLineInput` und `SuccessorLineInput` meinen 1 und −1 bei einem Abzug dasselbe Stück.
   - Der ganze Beleg zählt: was eine Position nimmt, fehlt der nächsten an derselben Position und an allen davor in der Kette.
   - Ist der Ursprungsbeleg inzwischen storniert, blockiert `source_cancelled` Entwurf und Festschreiben. Ein Gegenbeleg senkt die offene
-    Menge an seinem Beleg; für die Belege dahinter zählt das Größere aus dem, was nach ihm übrig ist, und dem, was festgeschriebene
-    Belege anderer Arten schon genommen haben, abzüglich des Berechneten. Was geliefert ist, wird also berechnet, auch wenn der Rest des
-    Auftrags danach storniert wird, aber kein Stück zweimal: von 10 Stück 4 weitergeführt und 6 zurückgenommen, dann sind es über beide
-    Wege zusammen 4.
-  - Ein Gegenbeleg behält Käufer, Währung, Preismodus, Steuerfall, Rabatt und Preise des Originals, gleich was der Client schickt, und
+    Menge an seinem Beleg; für die Belege dahinter zählt das Größere aus dem, was nach ihm übrig ist, und dem, was davor festgeschriebene
+    Belege anderer Arten davon halten, abzüglich des Berechneten und nie mehr als die Menge der Position. Was geliefert ist, wird also
+    berechnet, auch wenn der Rest des Auftrags danach storniert wird, aber kein Stück zweimal: von 10 Stück 4 weitergeführt und 6
+    zurückgenommen, dann sind es über beide Wege zusammen 4.
+  - Ein Auftrag, der berechnet ist, darf zurückgenommen und neu geschrieben werden. Der neue Auftrag über dieselben Stücke hat zum Berechnen
+    nur offen, was noch nicht berechnet ist: nach 10 von 10 nichts, nach 4 von 10 noch 6, ebenso nach Lieferungen aus dem ersten Auftrag.
+  - Ein Entwurf mit falschem Vorzeichen (von Hand geändert) nimmt nichts und gibt nichts zurück; er öffnet also keine Menge.
+  - Ein Gegenbeleg behält Käufer samt Rechnungs- und Lieferanschrift, Währung, Preismodus, Steuerfall, Rabatt und Preise des Originals, gleich was der Client schickt, und
     wird nicht gegen den heutigen Steuerstatus der Firma geprüft. Er nimmt Mengen zurück und ändert nie einen Preis; für einen anderen
     Preis storniert man und schreibt neu. Die Leitweg-ID darf man ändern; nennt der Client keine, bleibt die des Originals (V-08).
   - Vom Betragsrabatt nimmt jeder Gegenbeleg den Anteil nach dem Wert seiner Positionen zurück, der letzte den Rest (anders als Schritt 12,
@@ -258,15 +261,24 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     1000,00 zu 19 % und 1000,00 zu 7 % abzüglich 500,00 ergeben −892,50 und −802,50, zusammen −1695,00. Es bleibt nur die Rundung, weil
     jeder Beleg seine Positionen und seine Steuer für sich auf Cent rundet. Preise, Rabatt und Steuer einer Position kommen bei jedem
     Speichern vom Original, auch wenn der Client sie zwischendurch als Text geschickt hat.
-  - Den Betragsrabatt nimmt ein Nachfolger mit: nach dem Wert der genommenen Positionen am Wert aller; der letzte Teil bekommt den Rest,
-    ein vollständiger Nachfolger also alles. Was Gegenbelege der Quelle zurückgenommen haben, ist davon weg. Sind ein Beleg und einer, der
-    aus ihm entstand, zusammen Quellen, bringen die Stücke des späteren ihren Anteil von dort mit; die Reihenfolge der Quellen ändert den
-    Rabatt nicht. Über einen Beleg dazwischen zählt der Anteil nach dem Wert, dabei kann ein Cent Rundung bleiben.
-  - Mehrere Quellen: verschiedene Prozentrabatte und Betragsrabatte, die zusammen eine andere Steuer ergäben, lehnt der Kern ab
-    (`sources_differ`, Text nennt den Rabatt); ohne Kontakt-Id entscheiden Name und Rechnungsanschrift; Leistungszeit vom frühesten bis
-    zum spätesten Tag; bekäme eine übernommene Position am ersten Leistungstag einen anderen Steuersatz als in ihrer Quelle, ebenfalls
-    `sources_differ`, auch wenn die Quellen verschiedene Satzklassen haben. Ein Beleg ohne Leistungsdatum gibt keines weiter; hat keine
-    Quelle eines, entscheidet das Datum des neuen Belegs.
+  - Den Betragsrabatt nimmt ein Nachfolger mit, nach derselben Regel wie ein Gegenbeleg (`DiscountShare` in der Domain): nach dem Wert von
+    allem, was bisher genommen ist, abzüglich dessen, was auf den Belegen davor steht. Ein Cent Rundung geht so an den nächsten Teil, der
+    letzte bekommt den Rest, ein vollständiger Nachfolger alles. Was Gegenbelege der Quelle zurückgenommen haben, ist davon weg. Ein Abzug
+    trägt seinen Anteil mit umgekehrtem Vorzeichen: 2 × 100,00 und −1 × 50,00 abzüglich 15,00 sind allein 180,00 und −45,00, zusammen 135,00.
+    Einen von Hand geänderten Rabatt holen die nächsten Teile auf, drehen ihn aber nie um. Heben sich Ware und Abzug eines Auftrags fast auf
+    (354,00 und −356,00), kann ein Teil davon um einige Cent abweichen, denn der Rabatt des Auftrags steht auf ganze Cent; ganz berechnet stimmt er.
+  - Ein Beleg mit einem Betragsrabatt wird nur allein übernommen, sonst `sources_differ` mit dem Text zum Rabatt. Der Betrag gehört zu einem
+    Beleg; über die Positionen mehrerer verteilt, gewährten Korrektur und neue Rechnung ihn anderthalbmal oder halb, und die Reihenfolge der
+    Quellen änderte den Preis. Ein früher so zusammengefasster Beleg wird weiter gezeigt, korrigiert und storniert; der Rabatt der
+    Korrektur kommt aus ihm selbst, nicht aus seinen Quellen.
+  - Mehrere Quellen: verschiedene Prozentrabatte lehnt der Kern ebenso ab; ohne Kontakt-Id entscheiden Name und Rechnungsanschrift;
+    Leistungszeit vom frühesten bis zum spätesten Tag; bekäme eine übernommene Position am ersten Leistungstag einen anderen Steuersatz als in
+    ihrer Quelle, ebenfalls `sources_differ`, auch wenn die Quellen verschiedene Satzklassen haben. Ein Beleg ohne Leistungsdatum gibt keines
+    weiter; hat keine Quelle eines, entscheidet das Datum des neuen Belegs.
+  - Die Regeln für offene Mengen und Rabattanteile liegen rein in der Domain (`DocumentLedger`, `DiscountShare`); der Kern lädt nur die Positionen
+    der Kette. `ChainWalkTests` geht 6000 zufällige Ketten (Teile, Korrekturen, Stornierungen, neue Rechnungen) ohne Datenbank durch: kein Stück
+    steht zweimal auf einer Rechnung, und alles Berechnete abzüglich der Korrekturen ergibt die Belege, aus denen es kommt, auf 2 Cent.
+    `ChainWalkServerTests` hält den Kern mit Datenbank an acht dieser Ketten Beleg für Beleg gegen die Regeln.
   - Die Kette zeigt nur Belege, deren Art die Person lesen darf und deren Modul an ist; offene Mengen einer Zielart brauchen deren
     Leserecht. Für Regeln der Module (V-06 `has_successors`) gibt es `IDocuments.HasSuccessorsAsync`: ja oder nein, ohne Rechtefilter.
   - Eine entfernte Position, die der Client mit ihrer Kennung wieder schickt, kommt mit ihrer Herkunft zurück; die Kennung einer Position

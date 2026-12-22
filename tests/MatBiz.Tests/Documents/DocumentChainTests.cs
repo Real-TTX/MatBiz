@@ -3,8 +3,10 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Documents;
@@ -303,13 +305,13 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         var order = await Successor(company, TestDocumentsModule.OrderId, [quote.Id]);
         Assert.Equal((54.82m, "Treue", 6480m), (order.DiscountAmount!.Value, order.DiscountLabel, order.Totals.Gross));
 
-        // three parts of 350.00 less 10.00: by the value of what is taken, the last part takes the rest
+        // three parts of 350.00 less 10.00: by the value of what is taken so far, so a cent goes to the next part and the last takes the rest
         var note = await NoteAsync(company, DocumentsFactory.Input((3m, 100m), (1m, 50m)) with { DiscountAmount = 10m });
         var (records, cable) = (note.Lines[0].Id, note.Lines[1].Id);
         var first = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [note.Id], (records, 1m)));
         var second = await Successor(company, TestDocumentsModule.Bill, [note.Id], (records, 1m));
         var last = await Successor(company, TestDocumentsModule.Bill, [note.Id]);
-        Assert.Equal((2.86m, 2.86m, 4.28m), (first.DiscountAmount!.Value, second.DiscountAmount!.Value, last.DiscountAmount!.Value));
+        Assert.Equal((2.86m, 2.85m, 4.29m), (first.DiscountAmount!.Value, second.DiscountAmount!.Value, last.DiscountAmount!.Value));
         Assert.Equal(note.Totals.Net, first.Totals.Net + second.Totals.Net + last.Totals.Net);
         Assert.Equal([records, cable], last.Lines.Select(l => l.SourceLineId!.Value));
 
@@ -317,59 +319,161 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(first.Id, new CounterInput())));
         Assert.Equal(2.86m, (await Successor(company, TestDocumentsModule.Bill, [note.Id])).DiscountAmount);
 
-        // several sources: the discounts add up while they stay on the same rate, and are refused when the tax would change
-        var a = await NoteAsync(company, DocumentsFactory.Input((1m, 100m)) with { DiscountAmount = 5m });
-        var b = await NoteAsync(company, DocumentsFactory.Input((1m, 200m)));
-        var merged = await Successor(company, TestDocumentsModule.Bill, [a.Id, b.Id]);
-        Assert.Equal((5m, 295m), (merged.DiscountAmount!.Value, merged.Totals.Net));
-        var c = await NoteAsync(company, DocumentsFactory.Input((1m, 100m)) with { DiscountAmount = 10m });
-        var reduced = await NoteAsync(company, DocumentsFactory.Input() with { Lines = [new DocumentLineInput { Name = "Buch", Quantity = 1m, UnitPrice = 100m, RateClass = TaxRateClasses.Reduced }] });
-        var differ = await Assert.ThrowsAsync<BizException>(() => Successor(company, TestDocumentsModule.Bill, [c.Id, reduced.Id]));
-        Assert.Equal(("sources_differ", "doc.Error.SourcesDifferDiscount"), (differ.Code, differ.TextKey));
+        // the discount of a part changed by hand: the next ones catch up, so all parts give the total of the note
+        var agreed = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
+        var part = await Successor(company, TestDocumentsModule.Bill, [agreed.Id], (agreed.Lines[0].Id, 5m));
+        part = await app.IssueAsync(company, await app.DocsAsync(company, d => d.UpdateAsync(part.Id, DocumentsFactory.Input() with
+        {
+            DiscountPercent = 4m,
+            Lines = [new DocumentLineInput { Id = part.Lines[0].Id, Name = "Position 1", Quantity = 5m, UnitPrice = 100m }],
+        }, part.Revision)));
+        var rest = await Successor(company, TestDocumentsModule.Bill, [agreed.Id]);
+        Assert.Equal((480m, 420m, 900m), (part.Totals.Net, rest.Totals.Net, agreed.Totals.Net));
     }
 
     [DatabaseFact]
-    public async Task A_document_and_one_made_from_it_grant_an_amount_discount_once()
+    public async Task Documents_with_a_discount_as_an_amount_are_taken_one_by_one()
     {
         var company = await app.CompanyAsync();
 
-        // 10 x 100.00 less 100.00, an order of 5 with its share of 50.00, one bill from both: the discount is the one of the note, whatever comes first
-        foreach (var orderFirst in new[] { true, false })
-        {
-            var (note, order) = await PairAsync();
-            var bill = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, orderFirst ? [order.Id, note.Id] : [note.Id, order.Id]));
-            Assert.Equal((10m, 100m, 900m, 1071m), (bill.Lines.Sum(l => l.Quantity), bill.DiscountAmount!.Value, bill.Totals.Net, bill.Totals.Gross));
+        // 1000.00 less 100.00 and 1000.00: in one bill a correction of one line and its new bill gave 1850.00 or 1950.00 instead of 1900.00
+        var a = await NoteAsync(company, DocumentsFactory.Input((1m, 1000m)) with { DiscountAmount = 100m });
+        var b = await NoteAsync(company, DocumentsFactory.Input((1m, 1000m)));
+        await RefusedAsync(TestDocumentsModule.Bill, a, b);
+        await RefusedAsync(TestDocumentsModule.OrderId, a, b);
 
-            var (otherNote, otherOrder) = await PairAsync();
-            var halves = await Successor(company, TestDocumentsModule.Bill, orderFirst ? [otherOrder.Id, otherNote.Id] : [otherNote.Id, otherOrder.Id], (otherNote.Lines[0].Id, 5m), (otherOrder.Lines[0].Id, 5m));
-            Assert.Equal((2, 100m, 900m), (halves.Lines.Count, halves.DiscountAmount!.Value, halves.Totals.Net));
+        // each alone: billed, taken back and billed again it stays at 900.00 and 1000.00
+        var first = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [a.Id, a.Id]));
+        var second = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [b.Id]));
+        var back = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(first.Id, new CounterInput([new CounterLineInput(first.Lines[0].Id, 1m)]))));
+        var again = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [a.Id]));
+        Assert.Equal((900m, 1000m, -900m, 900m), (first.Totals.Net, second.Totals.Net, back.Totals.Net, again.Totals.Net));
+
+        // the same amount on both, and two rates, is refused as well
+        await RefusedAsync(TestDocumentsModule.Bill, a, await NoteAsync(company, DocumentsFactory.Input((1m, 1000m)) with { DiscountAmount = 100m }));
+        await RefusedAsync(TestDocumentsModule.Bill, a, await NoteAsync(company, DocumentsFactory.Input() with { Lines = [new DocumentLineInput { Name = "Buch", Quantity = 1m, UnitPrice = 100m, RateClass = TaxRateClasses.Reduced }] }));
+
+        // 10 x 100.00 less 100.00, ordered, then corrected: the same pieces cost 900.00 or 950.00, 720.00 or 760.00, by the order of the sources
+        foreach (var (ordered, corrected, net) in new[] { (10m, 5m, 900m), (8m, 6m, 720m) })
+        {
+            var note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
+            var order = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [note.Id], (note.Lines[0].Id, ordered)));
+            await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput([new CounterLineInput(note.Lines[0].Id, corrected)]))));
+            await RefusedAsync(TestDocumentsModule.Bill, note, order);
+
+            // alone the order stands as it was made, and nothing is left beside it
+            Assert.Equal(net, (await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [order.Id]))).Totals.Net);
+            Assert.Equal(0m, Open(await OpenAsync(company, note.Id, TestDocumentsModule.Bill)).Open);
         }
 
-        // a part of both: each share by its value, the rest of the discount goes with the rest of the quantity
-        var (partNote, partOrder) = await PairAsync();
-        var part = await Successor(company, TestDocumentsModule.Bill, [partNote.Id, partOrder.Id], (partOrder.Lines[0].Id, 4m), (partNote.Lines[0].Id, 3m));
-        Assert.Equal((70m, 630m), (part.DiscountAmount!.Value, part.Totals.Net));
-        var rest = await Successor(company, TestDocumentsModule.Bill, [partOrder.Id, partNote.Id]);
-        Assert.Equal((3m, 30m, 270m), (rest.Lines.Sum(l => l.Quantity), rest.DiscountAmount!.Value, rest.Totals.Net));
+        async Task RefusedAsync(string type, DocumentDto one, DocumentDto two)
+        {
+            foreach (var sources in new Guid[][] { [one.Id, two.Id], [two.Id, one.Id] })
+            {
+                // with and without lines
+                foreach (var lines in new (Guid, decimal)[][] { [], [(one.Lines[0].Id, 1m)] })
+                {
+                    var differ = await Assert.ThrowsAsync<BizException>(() => Successor(company, type, sources, lines));
+                    Assert.Equal(("sources_differ", "doc.Error.SourcesDifferDiscount", "Sources"), (differ.Code, differ.TextKey, differ.Field));
+                }
+            }
+        }
+    }
 
-        // two orders and what is left of the note, in thirds: 3.33 + 3.33 + 3.34
-        var thirds = await NoteAsync(company, DocumentsFactory.Input((3m, 100m)) with { DiscountAmount = 10m });
-        var one = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [thirds.Id], (thirds.Lines[0].Id, 1m)));
-        var two = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [thirds.Id], (thirds.Lines[0].Id, 1m)));
-        Assert.Equal(10m, (await Successor(company, TestDocumentsModule.Bill, [one.Id, two.Id, thirds.Id])).DiscountAmount);
+    [DatabaseFact]
+    public async Task A_note_and_its_orders_grant_an_amount_discount_once()
+    {
+        var company = await app.CompanyAsync();
 
-        // the deduction was ordered alone: the discount of the bill is never more than the one of the note
-        var minus = await NoteAsync(company, DocumentsFactory.Input((10m, 100m), (-1m, 900m)) with { DiscountAmount = 10m });
-        var deduction = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [minus.Id], (minus.Lines[1].Id, 1m)));
-        var both = await Successor(company, TestDocumentsModule.Bill, [deduction.Id, minus.Id]);
-        Assert.Equal((10m, 90m), (both.DiscountAmount!.Value, both.Totals.Net));
-
-        async Task<(DocumentDto Note, DocumentDto Order)> PairAsync()
+        // 10 x 100.00 less 100.00, an order of 5 with its share of 50.00: the parts of both give 900.00, whatever comes first
+        foreach (var orderFirst in new[] { true, false })
         {
             var note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
             var order = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [note.Id], (note.Lines[0].Id, 5m)));
             Assert.Equal((900m, 50m), (note.Totals.Net, order.DiscountAmount!.Value));
-            return (note, order);
+            var three = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [order.Id], (order.Lines[0].Id, 3m)));
+            var one = await app.IssueAsync(company, orderFirst ? await Successor(company, TestDocumentsModule.Bill, [order.Id]) : await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 5m)));
+            var two = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [orderFirst ? note.Id : order.Id]));
+            Assert.Equal((30m, orderFirst ? 20m : 50m, orderFirst ? 50m : 20m), (three.DiscountAmount!.Value, one.DiscountAmount!.Value, two.DiscountAmount!.Value));
+            Assert.Equal((10m, 900m), (new[] { three, one, two }.Sum(d => d.Lines.Sum(l => l.Quantity)), new[] { three, one, two }.Sum(d => d.Totals.Net)));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_deduction_brings_its_share_of_the_discount_back()
+    {
+        var company = await app.CompanyAsync();
+
+        // 2 x 100.00 and -1 x 50.00 less 15.00 = 135.00, billed whole; the deduction is taken back and billed again
+        var note = await NoteAsync(company, DocumentsFactory.Input((2m, 100m), (-1m, 50m)) with { DiscountAmount = 15m });
+        var bill = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [note.Id]));
+        var back = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(bill.Id, new CounterInput([new CounterLineInput(bill.Lines[1].Id, 1m)]))));
+        var again = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [note.Id]));
+        Assert.Equal((135m, 45m, -45m), (bill.Totals.Net, back.Totals.Net, again.Totals.Net));
+
+        // ordered with one of the two: the order and the rest of the note give 135.00
+        note = await NoteAsync(company, DocumentsFactory.Input((2m, 100m), (-1m, 50m)) with { DiscountAmount = 15m });
+        var order = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [note.Id], (note.Lines[0].Id, 1m), (note.Lines[1].Id, 1m)));
+        var rest = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 1m)));
+        var ordered = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [order.Id]));
+        Assert.Equal((10m, 5m, 135m), (rest.DiscountAmount!.Value, ordered.DiscountAmount!.Value, rest.Totals.Net + ordered.Totals.Net));
+
+        // the deduction at another rate: each rate is charged as on the note, whichever comes first
+        var input = DocumentsFactory.Input() with
+        {
+            DiscountAmount = 10m,
+            Lines =
+            [
+                new DocumentLineInput { Name = "Anlage", Quantity = 10m, UnitPrice = 100m },
+                new DocumentLineInput { Name = "Abzug", Quantity = -1m, UnitPrice = 900m, RateClass = TaxRateClasses.Reduced },
+            ],
+        };
+        foreach (var goodsFirst in new[] { true, false })
+        {
+            var mixed = await NoteAsync(company, input);
+            var one = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [mixed.Id], (mixed.Lines[goodsFirst ? 0 : 1].Id, goodsFirst ? 10m : 1m)));
+            var two = await Successor(company, TestDocumentsModule.Bill, [mixed.Id]);
+            Assert.Equal(goodsFirst ? (100m, -90m) : (-90m, 100m), (one.DiscountAmount!.Value, two.DiscountAmount!.Value));
+            Assert.Equal((90m, 114.30m), (one.Totals.Net + two.Totals.Net, one.Totals.Tax + two.Totals.Tax));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_document_merged_from_discounted_sources_before_that_was_refused_is_shown_corrected_and_cancelled()
+    {
+        var company = await app.CompanyAsync();
+        foreach (var inParts in new[] { true, false })
+        {
+            // as such a bill lies in the database: 1000.00 less 100.00 and 1000.00 in one bill of 1900.00
+            var a = await NoteAsync(company, DocumentsFactory.Input((1m, 1000m)));
+            var b = await NoteAsync(company, DocumentsFactory.Input((1m, 1000m)));
+            var draft = await Successor(company, TestDocumentsModule.Bill, [a.Id, b.Id]);
+            await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<KernelDbContext>().Set<Document>().Where(d => d.AppId == a.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.DiscountAmount, 100m).SetProperty(d => d.DiscountTotal, 100m).SetProperty(d => d.NetTotal, 900m)));
+            draft = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.Input() with
+            {
+                DiscountAmount = 100m,
+                Lines = [.. draft.Lines.Select(l => new DocumentLineInput { Id = l.Id, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice })],
+            }, draft.Revision));
+            Assert.Empty(draft.Problems);
+            var bill = await app.IssueAsync(company, draft);
+
+            var shown = (await app.DocsAsync(company, d => d.GetAsync(bill.Id)))!;
+            Assert.Equal((1900m, 100m, 2), (shown.Totals.Net, shown.DiscountAmount!.Value, (await app.DocsAsync(company, d => d.ChainAsync(bill.Id))).Predecessors.Count));
+            Assert.True((await app.DocsAsync(company, d => d.VerifyAsync(bill.Id))).IsValid);
+            Assert.Equal((1m, 0m, 0m), Open(await OpenAsync(company, a.Id, TestDocumentsModule.Bill)));
+
+            // the discount of a correction is the one of the bill, not of the notes
+            if (inParts)
+            {
+                var part = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(bill.Id, new CounterInput([new CounterLineInput(bill.Lines[0].Id, 1m)]))));
+                Assert.Equal((-50m, -950m), (part.DiscountAmount!.Value, part.Totals.Net));
+            }
+
+            var rest = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(bill.Id, new CounterInput())));
+            Assert.Equal(inParts ? (-50m, -950m) : (-100m, -1900m), (rest.DiscountAmount!.Value, rest.Totals.Net));
+            Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(bill.Id)))!.Phase);
+            Assert.Equal((0m, 0m, 1m), Open(await OpenAsync(company, a.Id, TestDocumentsModule.Bill)));
         }
     }
 
@@ -498,6 +602,77 @@ public sealed class DocumentChainTests(DocumentsFactory app)
 
         async Task CancelAsync(DocumentDto document) =>
             await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(document.Id, new CounterInput())));
+    }
+
+    [DatabaseFact]
+    public async Task An_order_written_again_bills_no_piece_twice()
+    {
+        var company = await app.CompanyAsync();
+
+        // note 10, order 10, bill 10; the order is taken back and written again: its pieces are the billed ones
+        var note = await NoteAsync(company, DocumentsFactory.Input((10m, 20m)) with { DiscountAmount = 100m });
+        var order = await OrderAsync(note);
+        var bill = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [order.Id]));
+        await CancelAsync(order);
+        var again = await OrderAsync(note);
+        Assert.Equal(10m, again.Lines[0].Quantity);
+        Assert.Equal(0m, Open(await OpenAsync(company, again.Id, TestDocumentsModule.Bill)).Open);
+        await NothingOpenAsync(again);
+        await NothingOpenAsync(again, (again.Lines[0].Id, 10m));
+
+        // the bill is taken back as well: 10 are open again, through the new order or from the note, once
+        await CancelAsync(bill);
+        Assert.Equal((10m, 100m), (Open(await OpenAsync(company, note.Id, TestDocumentsModule.Bill)).Open, (await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [again.Id]))).DiscountAmount!.Value));
+        await NothingOpenAsync(note);
+
+        // 4 of 10 billed: the new order bills the other 6
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 20m)));
+        order = await OrderAsync(note);
+        await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [order.Id], (order.Lines[0].Id, 4m)));
+        await CancelAsync(order);
+        again = await OrderAsync(note);
+        await NothingOpenAsync(again, (again.Lines[0].Id, 7m));
+        Assert.Equal(6m, (await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [again.Id]))).Lines.Single().Quantity);
+
+        // 5 delivered from the first order, 5 from the second: 10 to bill, not 15
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 20m)));
+        order = await OrderAsync(note);
+        var slip = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Slip, [order.Id], (order.Lines[0].Id, 5m)));
+        await CancelAsync(order);
+        again = await OrderAsync(note);
+        var other = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Slip, [again.Id]));
+        Assert.Equal(5m, other.Lines.Single().Quantity);
+        await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [slip.Id]));
+        await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [other.Id]));
+        await NothingOpenAsync(again);
+        await NothingOpenAsync(note);
+
+        // 4 of the note were taken back before: 6 are left and billed, a new order of 6 bills nothing more
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 20m)));
+        await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput([new CounterLineInput(note.Lines[0].Id, 4m)]))));
+        order = await OrderAsync(note);
+        Assert.Equal(6m, (await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [order.Id]))).Lines.Single().Quantity);
+        await CancelAsync(order);
+        await NothingOpenAsync(await OrderAsync(note));
+
+        // a counter draft turned around by hand gives nothing on top
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 20m)));
+        var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput([new CounterLineInput(note.Lines[0].Id, 5m)])));
+        counter = await app.DocsAsync(company, d => d.UpdateAsync(counter.Id, DocumentsFactory.Input() with
+        {
+            Lines = [new DocumentLineInput { Id = counter.Lines[0].Id, Name = "Position 1", Quantity = 5m }],
+        }, counter.Revision));
+        Assert.Contains(counter.Problems, p => p.Code == "quantity_exceeds_open");
+        Assert.Equal(10m, Open(await OpenAsync(company, note.Id, TestDocumentsModule.Bill)).Open);
+        Assert.Equal(-10m, (await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput()))).Lines.Single().Quantity);
+
+        async Task<DocumentDto> OrderAsync(DocumentDto from) => await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [from.Id]));
+
+        async Task CancelAsync(DocumentDto document) =>
+            await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(document.Id, new CounterInput())));
+
+        async Task NothingOpenAsync(DocumentDto source, params (Guid Line, decimal Quantity)[] lines) =>
+            Assert.Equal("quantity_exceeds_open", (await Assert.ThrowsAsync<BizException>(() => Successor(company, TestDocumentsModule.Bill, [source.Id], lines))).Code);
     }
 
     /// <summary>An issued note.</summary>

@@ -38,6 +38,12 @@
     <EmbeddedResource Include="Resources\Texts\*.json" WithCulture="false" />
   </ItemGroup>
 
+  <!-- the random chains of documents and the rules they are held against (Documents/ChainWalkServerTests walks some of them through the server) -->
+  <ItemGroup>
+    <Compile Include="..\MatBiz.Domain.Tests\Documents\ChainWalk.cs" Link="Documents\ChainWalk.cs" />
+    <Compile Include="..\MatBiz.Domain.Tests\Documents\RuleBook.cs" Link="Documents\RuleBook.cs" />
+  </ItemGroup>
+
   <!-- The host, and every module by the same pattern as MatBiz.Web (their internals are open to this project). -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\MatBiz\MatBiz.csproj" />

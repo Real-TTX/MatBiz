@@ -21,7 +21,7 @@
   "doc.Error.PredecessorNotAllowed": "This document cannot be made from that document type.",
   "doc.Error.SourceNotIssued": "Only issued documents that are not cancelled can be taken over.",
   "doc.Error.SourcesDiffer": "The documents belong to different contacts or have different prices, currencies or taxes.",
-  "doc.Error.SourcesDifferDiscount": "The documents have different discounts. Take them one by one.",
+  "doc.Error.SourcesDifferDiscount": "The documents have different discounts or a discount as an amount. Take them one by one.",
   "doc.Error.SuccessorLine": "Choose lines of the chosen documents with a quantity above zero, each once.",
   "doc.Error.NameRequired": "Enter a name.",
   "doc.Error.TooLong": "At most {0} characters.",

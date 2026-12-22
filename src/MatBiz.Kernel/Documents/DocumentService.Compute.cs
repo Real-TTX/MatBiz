@@ -364,7 +364,7 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>The totals of a document; amounts no column can hold are refused (<c>invalid</c>) instead of failing in the database.</summary>
-    private static DocumentTotals TotalsOf(IEnumerable<DocumentAmount> amounts, PriceMode mode, decimal? discountPercent, decimal? discountAmount, TaxProfile? profile)
+    private static DocumentTotals TotalsOf(IEnumerable<DocumentAmount> amounts, PriceMode mode, decimal? discountPercent, decimal? discountAmount, TaxProfile profile)
     {
         DocumentTotals? totals = null;
         try
@@ -401,23 +401,20 @@ internal sealed partial class DocumentService
 
         var items = await db.Set<DocumentLine>().AsNoTracking()
             .Where(l => l.DocumentId == original.Id && l.Kind == DocumentLineKind.Item)
-            .Select(l => new { l.AppId, l.Quantity, l.UnitPrice, l.DiscountPercent, l.Amount })
+            .Select(l => new { l.AppId, l.Quantity, l.UnitPrice, l.DiscountPercent })
             .ToListAsync(ct);
-        var all = true;
-        var value = 0m;
-        foreach (var item in items)
-        {
-            // with the sign of the line: what the others and this one take back of it
-            var back = item.Quantity - await CounterOpenAsync(item.AppId, counter.AppId, ct) - counter.Lines.Where(l => l.SourceLineAppId == item.AppId).Sum(l => l.Quantity);
-            all &= back == item.Quantity;
-            value += DocumentMath.LineAmount(back, item.UnitPrice, item.DiscountPercent);
-        }
 
+        // with the sign of the line: what the others and this one take back of it
+        var open = await CounterOpenAsync([.. items.Select(i => i.AppId)], counter.AppId, ct);
+        var lines = items.Select(i =>
+        {
+            var now = -counter.Lines.Where(l => l.SourceLineAppId == i.AppId).Sum(l => l.Quantity);
+            return new DiscountLine(i.Quantity, i.UnitPrice, i.DiscountPercent, i.Quantity - open[i.AppId] + now, now);
+        }).ToList();
         var others = await db.Set<Document>().AsNoTracking()
             .Where(d => d.CounterOfAppId == counter.CounterOfAppId && d.AppId != counter.AppId && d.Phase != DocumentPhase.Cancelled)
             .SumAsync(d => d.DiscountAmount ?? 0m, ct);
-        var share = -(all ? discount : Share(discount, value, items.Sum(i => i.Amount))) - others;
-        return share == 0m ? null : share;
+        return ShareOf(() => DiscountShare.OfCounter(discount, lines, others));
     }
 
     /// <summary>
@@ -430,28 +427,28 @@ internal sealed partial class DocumentService
         var sourced = document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is not null).OrderBy(l => l.Position).ToList();
         if (document.Kind == DocumentKind.Regular)
         {
-            var ledger = new Ledger(this, document.TypeId, document.AppId);
+            var ledger = await LedgerAsync(sourced.Select(l => l.SourceLineAppId!.Value), document.TypeId, document.AppId, ct);
             foreach (var line in sourced)
             {
                 var source = line.SourceLineAppId!.Value;
-                if (await ledger.EntryAsync(source, ct) is not { } entry)
+                if (!ledger.Knows(source))
                 {
                     continue;
                 }
 
-                if (entry.Cancelled)
+                if (ledger.IsCancelled(source))
                 {
                     Add(problems, Codes.SourceCancelled, "Lines", line.AppId);
                     continue;
                 }
 
-                var open = await ledger.OpenAsync(source, ct);
+                var open = ledger.Open(source);
                 if (Exceeds(line.Quantity, open))
                 {
                     Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
                 }
 
-                await ledger.TakeAsync(source, line.Quantity, ct);
+                ledger.Take(source, line.Quantity);
             }
 
             return;
@@ -468,9 +465,10 @@ internal sealed partial class DocumentService
             return;
         }
 
+        var left = await CounterOpenAsync([.. sourced.Select(l => l.SourceLineAppId!.Value)], document.AppId, ct);
         foreach (var line in sourced)
         {
-            var open = await CounterOpenAsync(line.SourceLineAppId!.Value, document.AppId, ct);
+            var open = left.GetValueOrDefault(line.SourceLineAppId!.Value);
             if (Exceeds(-line.Quantity, open))
             {
                 Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));

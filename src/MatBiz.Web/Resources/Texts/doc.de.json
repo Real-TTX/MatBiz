@@ -21,7 +21,7 @@
   "doc.Error.PredecessorNotAllowed": "Aus dieser Belegart lässt sich dieser Beleg nicht erstellen.",
   "doc.Error.SourceNotIssued": "Übernehmen lässt sich nur aus festgeschriebenen, nicht stornierten Belegen.",
   "doc.Error.SourcesDiffer": "Die Belege gehören zu verschiedenen Kontakten oder haben verschiedene Preise, Währungen oder Steuern.",
-  "doc.Error.SourcesDifferDiscount": "Die Belege haben verschiedene Rabatte. Übernimm sie einzeln.",
+  "doc.Error.SourcesDifferDiscount": "Die Belege haben verschiedene Rabatte oder einen Rabatt als Betrag. Übernimm sie einzeln.",
   "doc.Error.SuccessorLine": "Wähle Positionen der gewählten Belege mit einer Menge über null, jede einmal.",
   "doc.Error.NameRequired": "Gib einen Namen an.",
   "doc.Error.TooLong": "Höchstens {0} Zeichen.",
