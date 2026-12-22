@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-05]
-status: offen
+status: in-arbeit
 ---
 
 # K-10 · Eigene Felder und Wertelisten
