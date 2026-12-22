@@ -28,6 +28,7 @@ amtlichen Quelle lesen (die Formulare der ESTV antworteten mit 404), Zahlungen g
   QR-Referenz in den Bankdaten der Firma.
 - Den Zahlteil einmal durch das Validierungsportal von SIX und den Drucktest einer Bank schicken.
 - Textkatalog de-CH (kein „ß“, „Mehrwertsteuer“, „MWST-Nummer“).
+- Zahlen auf Schweizer Belegen in der Schreibweise des Landes („1’949.75“ mit Punkt, heute „1.949,75“); der Zahlteil hat sie schon.
 - Büsingen (DE, 78266) zählt für die MWST als Inland (ESTV „Versandhandel und Plattformbesteuerung“, Fußnote 1). Das Land allein sagt das nicht:
   heute wählt die Firma bei einem Kontakt dort den Fall „steuerbar“ von Hand. Keine Regel nach Postleitzahl, bis ein Anwender es braucht.
 - Ab welchem Betrag die Nummer des Kunden auf die Rechnung gehört und ob die Bezugsteuer einen eigenen Hinweis braucht (Art. 26 MWSTG, Text auf
