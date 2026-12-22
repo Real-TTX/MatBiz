@@ -1,21 +1,111 @@
+@using MatBiz.Contracts.Shell
+@using Microsoft.AspNetCore.Html
+@model ShellModel
 @*
-    The menu of the shell: for now one entry, "Start". K-11 replaces it with the menu of the modules that are on.
+    The menu of the shell (K-11, port of generation 2's _Menu): the entries of the kernel above the areas, a group per area with the entries of the
+    modules that are on and that the person may see, the administration as the last group. An item is an icon and a label, the current one marked
+    (is-active, aria-current); a badge at its right end (SHELL-14); a parent opens its children, one level deep, and the branch with the current page
+    is open (SHELL-13). The data come from MenuService; nothing here decides what is shown.
 *@
-@{
-    var path = Context.Request.Path.Value ?? "/";
-    var atStart = path == "/";
-}
-<nav class="mat-nav__scroll" aria-label="@L["host.Shell.MainMenu"]">
-    <ul class="mat-nav__list">
-        <li>
-            @if (atStart)
+@functions {
+    // a badge at the right end of an item: the count (nothing for a dot) and its meaning for screen readers
+    private static IHtmlContent Badge(MenuBadgeDto badge, bool sum)
+    {
+        var label = string.IsNullOrEmpty(badge.Label) ? null : badge.IsDot ? badge.Label : " " + badge.Label;
+        var builder = new HtmlContentBuilder();
+        builder.AppendHtml("<span class=\"" + ShellModel.BadgeClasses(badge, sum) + "\">");
+        builder.Append(badge.Text);
+        if (label is not null)
+        {
+            builder.AppendHtml("<span class=\"mat-sr-only\">");
+            builder.Append(label);
+            builder.AppendHtml("</span>");
+        }
+
+        builder.AppendHtml("</span>");
+        return builder;
+    }
+
+    // the items of one part of the menu, drawn the same way everywhere
+    private void Items(IEnumerable<MenuItemDto> items, string? active)
+    {
+        foreach (var item in items)
+        {
+            if (item.IsParent)
             {
-                <a class="mat-nav__item is-active" aria-current="page" href="/">@UiHtml.Icon("home")<span>@L["host.Menu.Start"]</span></a>
+                var open = item.Children.Any(c => c.Href == active);
+                var key = ShellModel.IdOf(item.Key);
+                var subId = "nav-sub-" + key;
+                var sum = ShellModel.SumOfChildren(item);
+                <li class="@(open ? "mat-nav__branch is-open is-current" : "mat-nav__branch")">
+                    <button type="button" class="mat-nav__item mat-nav__parent" aria-expanded="@(open ? "true" : "false")" aria-controls="@subId" data-nav-branch="@key">
+                        @if (item.Icon is not null)
+                        {
+                            @UiHtml.Icon(item.Icon)
+                        }
+                        <span>@item.Title</span>
+                        @if (item.Badge is not null)
+                        {
+                            @Badge(item.Badge, false)
+                        }
+                        else if (sum is not null)
+                        {
+                            @Badge(sum, true)
+                        }
+                        @UiHtml.Icon("chevron-down", "mat-nav__chev")
+                    </button>
+                    <div class="mat-nav__sub" id="@subId">
+                        <ul class="mat-nav__list">
+                            @foreach (var child in item.Children)
+                            {
+                                var current = child.Href == active;
+                                <li>
+                                    <a class="@(current ? "mat-nav__item mat-nav__item--sub is-active" : "mat-nav__item mat-nav__item--sub")" href="@child.Href" aria-current="@(current ? "page" : null)">
+                                        <span>@child.Title</span>
+                                        @if (child.Badge is not null)
+                                        {
+                                            @Badge(child.Badge, false)
+                                        }
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </li>
             }
             else
             {
-                <a class="mat-nav__item" href="/">@UiHtml.Icon("home")<span>@L["host.Menu.Start"]</span></a>
+                var current = item.Href == active;
+                <li>
+                    <a class="@(current ? "mat-nav__item is-active" : "mat-nav__item")" href="@item.Href" aria-current="@(current ? "page" : null)" data-menu-key="@item.Key">
+                        @if (item.Icon is not null)
+                        {
+                            @UiHtml.Icon(item.Icon)
+                        }
+                        <span>@item.Title</span>
+                        @if (item.Badge is not null)
+                        {
+                            @Badge(item.Badge, false)
+                        }
+                    </a>
+                </li>
             }
-        </li>
+        }
+    }
+}
+
+<nav class="mat-nav__scroll" aria-label="@L["host.Shell.MainMenu"]">
+    <ul class="mat-nav__list">
+        @{ Items(Model.Menu.Top, Model.ActiveHref); }
+        @foreach (var group in Model.Menu.Groups)
+        {
+            <li class="mat-nav__group" role="presentation">@group.Title</li>
+            Items(group.Items, Model.ActiveHref);
+        }
+        @if (Model.Menu.Manage.Count > 0)
+        {
+            <li class="mat-nav__group" role="presentation">@L["host.Menu.Manage"]</li>
+            Items(Model.Menu.Manage, Model.ActiveHref);
+        }
     </ul>
 </nav>

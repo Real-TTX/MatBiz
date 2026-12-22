@@ -6,5 +6,13 @@
   "kernel.Module.Name": "Kernel",
   "kernel.Module.Description": "Companies, accounts, rights, modules and everything every module needs.",
   "kernel.Event.ModuleEnabled": "A module was switched on in the company.",
-  "kernel.Event.ModuleDisabled": "A module was switched off in the company."
+  "kernel.Event.ModuleDisabled": "A module was switched off in the company.",
+  "kernel.Menu.Today": "Today",
+  "kernel.Menu.Modules": "Modules",
+  "kernel.Menu.Connections": "Connections",
+  "kernel.Menu.Settings": "Settings",
+  "kernel.Area.Sales": "Sales",
+  "kernel.Area.Goods": "Goods",
+  "kernel.Area.Finance": "Finance",
+  "kernel.Area.Operations": "Operations"
 }

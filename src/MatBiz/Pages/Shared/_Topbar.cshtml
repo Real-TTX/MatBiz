@@ -1,0 +1,61 @@
+@model ShellPart
+@*
+    The header bar (K-11): the burger (phones), the breadcrumb (the page's, else area and item of the menu), the search of the whole app (SHELL-20: a
+    mat-search in a form role="search" to /Search, an icon button below 640 px; only while the page /Search exists, K-13; a search, no command palette,
+    so no Ctrl or Cmd key), then the icons (mat-topbar__actions): the page's own (its section TopActions) and last the main action "New" (SHELL-17), an
+    icon button in the accent that opens a mat-menu with the entries the person may use; without one there is no button. The layout draws this twice:
+    the bar, and the popup of "New" (Popup) at the end of the page.
+*@
+@{
+    var shell = Model.Shell;
+}
+@if (!Model.Popup)
+{
+    <header class="mat-topbar">
+        <button type="button" class="mat-burger" data-nav-toggle aria-label="@L["host.Shell.OpenMenu"]" aria-controls="mat-nav" aria-expanded="false">@UiHtml.Icon("menu")</button>
+        <nav class="mat-crumbs" aria-label="@L["host.Shell.Breadcrumb"]">
+            <ol>
+                @for (var i = 0; i < Model.Crumbs.Count; i++)
+                {
+                    var crumb = Model.Crumbs[i];
+                    var last = i == Model.Crumbs.Count - 1;
+                    if (last || crumb.Url is null)
+                    {
+                        <li aria-current="@(last ? "page" : null)">@crumb.Text</li>
+                    }
+                    else
+                    {
+                        <li><a href="@crumb.Url">@crumb.Text</a></li>
+                    }
+                }
+            </ol>
+        </nav>
+        @if (shell.HasSearch)
+        {
+            <div class="mat-topbar__search">
+                <form role="search" action="/Search" method="get">
+                    <label class="mat-sr-only" for="shell-search">@L["host.Search.Label"]</label>
+                    <div class="mat-search" data-autocomplete data-results-url="/Search">
+                        <input class="mat-search__input" type="search" id="shell-search" name="q" placeholder="@L["host.Search.Placeholder"]" autocomplete="off" />
+                    </div>
+                </form>
+            </div>
+        }
+        <div class="mat-topbar__actions">
+            @Model.Actions
+            @if (shell.Creates.Count > 0)
+            {
+                <button type="button" class="mat-btn mat-btn--primary mat-btn--icon" id="new-button" data-menu-toggle="new-menu" aria-haspopup="menu" aria-expanded="false" aria-label="@L["host.New.Label"]" title="@L["host.New.Label"]">@UiHtml.Icon("plus")</button>
+            }
+        </div>
+    </header>
+}
+else if (shell.Creates.Count > 0)
+{
+    <div class="mat-menu" id="new-menu" role="menu" aria-label="@L["host.New.Label"]" hidden>
+        @foreach (var entry in shell.Creates)
+        {
+            <a class="mat-menu__item" role="menuitem" href="@entry.Href">@UiHtml.Icon(entry.Icon)<span>@entry.Title</span></a>
+        }
+    </div>
+}

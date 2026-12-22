@@ -6,5 +6,13 @@
   "kernel.Module.Name": "Kern",
   "kernel.Module.Description": "Firmen, Konten, Rechte, Module und alles, was jedes Modul braucht.",
   "kernel.Event.ModuleEnabled": "Ein Modul wurde in der Firma eingeschaltet.",
-  "kernel.Event.ModuleDisabled": "Ein Modul wurde in der Firma ausgeschaltet."
+  "kernel.Event.ModuleDisabled": "Ein Modul wurde in der Firma ausgeschaltet.",
+  "kernel.Menu.Today": "Heute",
+  "kernel.Menu.Modules": "Module",
+  "kernel.Menu.Connections": "Verbindungen",
+  "kernel.Menu.Settings": "Einstellungen",
+  "kernel.Area.Sales": "Verkauf",
+  "kernel.Area.Goods": "Ware",
+  "kernel.Area.Finance": "Finanzen",
+  "kernel.Area.Operations": "Betrieb"
 }

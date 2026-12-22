@@ -1,0 +1,33 @@
+using MatBiz.Contracts.Modules;
+
+namespace MatBiz.Kernel.Shell;
+
+/// <summary>An area of the menu as the company sees it: its place and the text key of its title.</summary>
+/// <param name="Area">The area.</param>
+/// <param name="TitleKey">The text key of its title.</param>
+public sealed record MenuArea(ModuleArea Area, string TitleKey);
+
+/// <summary>
+/// The order and the titles of the areas of the menu for the one who acts (a seam: K-06 lays the words and the order of the company's
+/// industry over them, "Baustellen" for Operations in the trades). Every area appears once.
+/// </summary>
+public interface IMenuAreas
+{
+    /// <summary>The areas in the order of the menu.</summary>
+    Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct);
+}
+
+/// <summary>The fixed order of the areas: Sales, Goods, Finance, Operations.</summary>
+internal sealed class FixedMenuAreas : IMenuAreas
+{
+    /// <summary>The areas in their fixed order.</summary>
+    public static IReadOnlyList<MenuArea> Areas { get; } =
+    [
+        new(ModuleArea.Sales, "kernel.Area.Sales"),
+        new(ModuleArea.Goods, "kernel.Area.Goods"),
+        new(ModuleArea.Finance, "kernel.Area.Finance"),
+        new(ModuleArea.Operations, "kernel.Area.Operations"),
+    ];
+
+    public Task<IReadOnlyList<MenuArea>> AreasAsync(CancellationToken ct) => Task.FromResult(Areas);
+}

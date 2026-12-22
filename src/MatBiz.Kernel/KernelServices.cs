@@ -40,6 +40,7 @@ public static class KernelServices
         Events.EventServices.AddEvents(services);
         Fields.FieldServices.AddFields(services);
         Mail.MailServices.AddMail(services);
+        Shell.ShellServices.AddShell(services);
 
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;

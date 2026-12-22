@@ -59,6 +59,7 @@ public sealed class SampleModule : BizModule
         .Right(NotesRead, "sample.Right.NotesRead", RightLevel.Viewer)
         .Right(NotesWrite, "sample.Right.NotesWrite", RightLevel.Staff)
         .Menu(new MenuEntry("sample.Menu.Notes", "/sample", "file-text", NotesRead, Order: 10))
+        .Create("sample.New", "/sample/Edit", "file-new", NotesWrite, order: 900)
         .Feature(NotesFeature)
         .Setting(new SettingDefinition(Forward, "sample.Setting.Forward", SettingType.Bool) { Default = "false", Group = "sample.Setting.Group.Mail" })
         .Setting(new SettingDefinition(ForwardTo, "sample.Setting.ForwardTo", SettingType.Email) { Required = true, ShowIf = Forward, Max = 200, Group = "sample.Setting.Group.Mail" })

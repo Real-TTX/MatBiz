@@ -91,6 +91,9 @@ builder.WebHost.UseStaticWebAssets();
 builder.Services.AddSingleton<Assets>();
 builder.Services.AddSingleton<ShellRoot>();
 
+// The frame of every page (K-11): the menu of the modules, "New", the company, the person; a kernel entry shows only while its page exists.
+builder.Services.AddMatBizShell();
+
 // The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2) from the copy of MatPlatform: /api, /api/health, /api/state, /api/connections with
 // MAT_API_KEY (or later a token of MatIdentity), the Connections area for administrators, MAT_FRAME_ANCESTORS. AppPlatform describes MatBiz.
 var platform = builder.AddMatPlatform<AppPlatform>(AppPlatform.Describe, o =>

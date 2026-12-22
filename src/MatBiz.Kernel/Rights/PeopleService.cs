@@ -85,6 +85,21 @@ public sealed class PeopleService
     }
 
     /// <summary>
+    /// The roles of the one who acts in its company, by order (the account block of the shell, K-11): no right needed, it is the person's own;
+    /// empty without a person or a company.
+    /// </summary>
+    public async Task<IReadOnlyList<RoleRefDto>> OwnRolesAsync(CancellationToken ct = default)
+    {
+        var actor = _host.Actor;
+        if (actor.PersonId is not { } personId || actor.CompanyId is null)
+        {
+            return [];
+        }
+
+        return (await RolesOfAsync([personId], ct)).GetValueOrDefault(personId) ?? [];
+    }
+
+    /// <summary>
     /// Makes the account with exactly this address a member of the company: with <paramref name="roleIds"/>, or with the role a new member gets
     /// when there are none.
     /// </summary>

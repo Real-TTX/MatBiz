@@ -1,12 +1,18 @@
 @inject Assets Toolkit
 @inject ShellRoot Root
+@inject ShellFactory Shells
 @{
     // The shell of MatBiz (MatUi's skeleton: mat-app, mat-nav, mat-topbar, mat-page). A page fills in ViewData: Title, PageSub (one line under the title),
-    // Crumbs (the breadcrumb: a list of (Text, Url?), the last one is the page), Width ("narrow" or "wide"), OwnHead (the page draws its own head).
-    // The pages of MatBiz.Web come here through their _BizLayout (IBizHost.Layout).
+    // Crumbs (the breadcrumb: a list of (Text, Url?), the last one is the page; without it the area and the item of the menu), Width ("narrow" or "wide"),
+    // OwnHead (the page draws its own head), ActiveHref (the menu item it belongs to, when the address does not say it).
+    // The pages of MatBiz.Web come here through their _BizLayout (IBizHost.Layout). The frame is K-11's: ShellFactory and the partials _Menu,
+    // _CompanySwitch, _Topbar and _UserBlock.
+    var shell = await Shells.BuildAsync(ViewData["ActiveHref"] as string, Context.RequestAborted);
     var title = ViewData["Title"] as string ?? "MatBiz";
     var sub = ViewData["PageSub"] as string;
-    var crumbs = ViewData["Crumbs"] as IReadOnlyList<(string Text, string? Url)> ?? [];
+    var crumbs = ViewData["Crumbs"] as IReadOnlyList<(string Text, string? Url)> is { Count: > 0 } own
+        ? own
+        : shell.DefaultCrumbs(title, Context.Request.Path.Value ?? "/");
     var width = ViewData["Width"] as string;
     var ownHead = ViewData["OwnHead"] is true;
     var pageClass = width switch
@@ -15,6 +21,8 @@
         "wide" => "mat-page mat-page--wide",
         _ => "mat-page",
     };
+    var actions = IsSectionDefined("TopActions") ? await RenderSectionAsync("TopActions") : null;
+    var tagline = !shell.HasSwitcher && shell.Company is { } company ? company.Name : L["host.Shell.Tagline"].Value;
 }
 <!DOCTYPE html>
 <html @Root.Attributes()>
@@ -32,49 +40,19 @@
                     <img class="mat-brandmark" src="~/logo.svg" alt="" width="38" height="38" />
                     <span>
                         <span class="mat-nav__name">MatBiz</span>
-                        <span class="mat-nav__tagline">@L["host.Shell.Tagline"]</span>
+                        <span class="mat-nav__tagline">@tagline</span>
                     </span>
                 </a>
                 <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-nav__close" data-nav-close aria-label="@L["host.Shell.CloseMenu"]">@UiHtml.Icon("x")</button>
             </div>
 
-            <partial name="_Menu" />
-
-            <div class="mat-nav__foot">
-                <div class="mat-nav__version">MatBiz @AppInfo.Version</div>
-            </div>
+            <partial name="_CompanySwitch" model="new ShellPart(shell)" />
+            <partial name="_Menu" model="shell" />
+            <partial name="_UserBlock" model="new ShellPart(shell)" />
         </aside>
 
         <div class="mat-main">
-            <header class="mat-topbar">
-                <button type="button" class="mat-burger" data-nav-toggle aria-label="@L["host.Shell.OpenMenu"]" aria-controls="mat-nav" aria-expanded="false">@UiHtml.Icon("menu")</button>
-                <nav class="mat-crumbs" aria-label="@L["host.Shell.Breadcrumb"]">
-                    <ol>
-                        @if (crumbs.Count == 0)
-                        {
-                            <li aria-current="page">@title</li>
-                        }
-                        else
-                        {
-                            @for (var i = 0; i < crumbs.Count; i++)
-                            {
-                                var crumb = crumbs[i];
-                                if (i == crumbs.Count - 1 || crumb.Url is null)
-                                {
-                                    <li aria-current="@(i == crumbs.Count - 1 ? "page" : null)">@crumb.Text</li>
-                                }
-                                else
-                                {
-                                    <li><a href="@crumb.Url">@crumb.Text</a></li>
-                                }
-                            }
-                        }
-                    </ol>
-                </nav>
-                <div class="mat-topbar__actions">
-                    @await RenderSectionAsync("TopActions", required: false)
-                </div>
-            </header>
+            <partial name="_Topbar" model="new ShellPart(shell) { Crumbs = crumbs, Actions = actions }" />
 
             <main class="@pageClass" id="main">
                 @if (!ownHead)
@@ -94,6 +72,11 @@
             </main>
         </div>
     </div>
+
+    @* the popups of the frame at the end of the page, so that nothing of the menu or the bar clips them *@
+    <partial name="_CompanySwitch" model="new ShellPart(shell, Popup: true)" />
+    <partial name="_Topbar" model="new ShellPart(shell, Popup: true)" />
+    <partial name="_UserBlock" model="new ShellPart(shell, Popup: true)" />
 
     @* after a save the page redirects and shows what was done as a toast *@
     @if (TempData["Flash"] is string flash)

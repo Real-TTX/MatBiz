@@ -1,0 +1,60 @@
+@model ShellPart
+@*
+    The account block at the foot of the menu (K-11, SHELL-03 to SHELL-06): the person with initials, name and role opens a menu ("My account",
+    "Security", "Sign out" last, as a form button: POST /Account/Logout), beside it the button for light, dark or system that keeps the choice in the
+    account (data-theme-save-url, POST /Account/Theme), below them "MatBiz <version>". The layout draws this twice: the foot in the menu, the popup
+    (Popup) at the end of the page; the popup opens upwards.
+*@
+@{
+    var shell = Model.Shell;
+    var next = shell.Theme switch { "light" => "dark", "dark" => "system", _ => "light" };
+    var themeLabel = L["host.Theme.Label", Name(shell.Theme), Name(next)].Value;
+
+    string Name(string theme) => theme switch
+    {
+        "light" => L["host.Theme.Light"].Value,
+        "dark" => L["host.Theme.Dark"].Value,
+        _ => L["host.Theme.System"].Value,
+    };
+}
+@if (!Model.Popup)
+{
+    <div class="mat-nav__foot">
+        @if (shell.HasUser)
+        {
+            <div class="mat-nav__account">
+                <button type="button" class="mat-user" id="user-button" data-menu-toggle="user-menu" data-menu-place="top" aria-haspopup="menu" aria-expanded="false">
+                    <span class="mat-avatar" aria-hidden="true">@shell.Initials</span>
+                    <span class="mat-user__text">
+                        <span class="mat-user__name">@shell.UserName</span>
+                        <span class="mat-user__role">@shell.UserRole</span>
+                    </span>
+                    @UiHtml.Icon("chevron-up", "mat-user__chev")
+                </button>
+                <button type="button" class="mat-theme" data-theme-toggle data-theme-save-url="/Account/Theme" data-theme-state="@shell.Theme" aria-label="@themeLabel" title="@themeLabel">
+                    @* MatUi shows the icon of the current state: each one carries data-theme-icon, which UiHtml.Icon does not write *@
+                    <svg class="mat-icon" data-theme-icon="system" aria-hidden="true" focusable="false"><use href="#mat-i-monitor"></use></svg>
+                    <svg class="mat-icon" data-theme-icon="light" aria-hidden="true" focusable="false"><use href="#mat-i-sun"></use></svg>
+                    <svg class="mat-icon" data-theme-icon="dark" aria-hidden="true" focusable="false"><use href="#mat-i-moon"></use></svg>
+                </button>
+            </div>
+        }
+        <div class="mat-nav__version">MatBiz @AppInfo.Version</div>
+    </div>
+}
+else if (shell.HasUser)
+{
+    <div class="mat-menu" id="user-menu" role="menu" aria-label="@shell.UserName" hidden>
+        <div class="mat-menu__head">
+            <span class="mat-avatar" aria-hidden="true">@shell.Initials</span>
+            <div><strong>@shell.UserName</strong><small>@(shell.UserEmail ?? shell.UserRole)</small></div>
+        </div>
+        <a class="mat-menu__item" role="menuitem" href="/Account/Profile">@UiHtml.Icon("user")<span>@L["host.User.Profile"]</span></a>
+        <a class="mat-menu__item" role="menuitem" href="/Account/Security">@UiHtml.Icon("shield")<span>@L["host.User.Security"]</span></a>
+        <div class="mat-menu__sep" role="separator"></div>
+        <form class="mat-menu__form" method="post" action="/Account/Logout" id="shell-logout">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="mat-menu__item mat-menu__item--danger" role="menuitem">@UiHtml.Icon("logout")<span>@L["host.User.Logout"]</span></button>
+        </form>
+    </div>
+}

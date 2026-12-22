@@ -1,0 +1,42 @@
+@model ShellPart
+@*
+    The company under the logo (K-11, SHELL-15). With more than one company to choose (or none chosen yet) it is the switcher mat-nav__switch: the
+    company's name with its industry as the second line; it opens a mat-menu with one form button per company (role="menuitemradio", the current one
+    checked) that switches with POST /Company/Switch (K-02) and goes to "Today". With one company the layout shows its name under "MatBiz" instead.
+    The layout draws this twice: the button in the menu, the popup (Popup) at the end of the page.
+*@
+@{
+    var shell = Model.Shell;
+}
+@if (shell.HasSwitcher)
+{
+    if (!Model.Popup)
+    {
+        <div class="mat-nav__switch">
+            <button type="button" class="mat-switcher" id="company-switch" data-menu-toggle="company-menu" aria-haspopup="menu" aria-expanded="false">
+                <span class="mat-switcher__icon">@UiHtml.Icon("briefcase")</span>
+                <span class="mat-switcher__text">
+                    <span class="mat-switcher__name">@(shell.Company?.Name ?? L["host.Company.Choose"].Value)</span>
+                    <small>@(shell.CompanyLine ?? L["host.Company.Switch"].Value)</small>
+                </span>
+                @UiHtml.Icon("chevron-down", "mat-switcher__chev")
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="mat-menu" id="company-menu" role="menu" aria-label="@L["host.Company.Switch"]" hidden>
+            @foreach (var company in shell.Companies)
+            {
+                <form class="mat-menu__form" method="post" action="/Company/Switch">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" value="@company.Id" />
+                    <input type="hidden" name="ReturnUrl" value="/" />
+                    <button type="submit" class="mat-menu__item" role="menuitemradio" aria-checked="@(company.IsCurrent ? "true" : "false")" data-company="@company.Slug">
+                        @UiHtml.Icon("briefcase")<span>@company.Name</span>@UiHtml.Icon("check", "mat-menu__check")
+                    </button>
+                </form>
+            }
+        </div>
+    }
+}
