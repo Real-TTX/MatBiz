@@ -63,6 +63,8 @@ public sealed class DocumentHashTests
         Language = "de",
         Fields = """{"project":"P-1"}""",
         CounterOf = Guid.Parse("66666666-6666-6666-6666-666666666666"),
+        IssuedAt = new DateTime(2026, 12, 11, 9, 30, 15, DateTimeKind.Utc).AddTicks(1_234_567),
+        IssuedBy = 7,
         Lines = [Line(1), Line(2)],
         TaxLines = [new TaxLine("taxable", 19m, TaxCategory.S, 1424m, 270.56m, 1694.56m, 0m)],
         LinesTotal = 1424m,
@@ -111,6 +113,31 @@ public sealed class DocumentHashTests
         }
 
         Assert.NotEqual(hash, DocumentHash.Compute(Content() with { Lines = [Line(1)] }));
+    }
+
+    /// <summary>The hash a document of the first version got: it must come out for ever, or documents issued before would no longer verify.</summary>
+    private const string FirstHash = "54683cff484104e5e3fb20f841755fe6c2ca2e309dd8827236a872a03f62945f";
+
+    [Fact]
+    public void A_hash_of_the_first_version_still_verifies()
+    {
+        Assert.Equal(FirstHash, DocumentHash.ComputeLike(Content(), FirstHash));
+
+        // a document that has a hash of today, or one that fits nothing, is compared with today's
+        var today = DocumentHash.Compute(Content());
+        Assert.NotEqual(FirstHash, today);
+        Assert.Equal(today, DocumentHash.ComputeLike(Content(), today));
+        Assert.NotEqual(FirstHash, DocumentHash.ComputeLike(Content() with { Subject = "x" }, FirstHash));
+        Assert.Equal(today, DocumentHash.ComputeLike(Content(), null));
+    }
+
+    [Fact]
+    public void The_moment_of_the_issue_counts_to_the_microsecond()
+    {
+        // PostgreSQL keeps microseconds: the hash before saving and after reading is the same
+        var stored = new DateTime(2026, 12, 11, 9, 30, 15, DateTimeKind.Utc).AddTicks(1_234_560);
+        Assert.Equal(DocumentHash.Compute(Content()), DocumentHash.Compute(Content() with { IssuedAt = stored }));
+        Assert.NotEqual(DocumentHash.Compute(Content()), DocumentHash.Compute(Content() with { IssuedAt = stored.AddTicks(10) }));
     }
 
     [Fact]
@@ -177,6 +204,8 @@ public sealed class DocumentHashTests
             DateOnly d => d.AddDays(1),
             decimal m => m + 0.01m,
             int i => i + 1,
+            long l => l + 1,
+            DateTime t => t.AddSeconds(1),
             Enum e => Enum.GetValues(type).Cast<object>().First(v => !v.Equals(e)),
             TaxDecision d => d with { Percent = 7m },
             IReadOnlyList<TaxLine> lines => lines.Select(l => l with { Tax = l.Tax + 0.01m }).ToList(),

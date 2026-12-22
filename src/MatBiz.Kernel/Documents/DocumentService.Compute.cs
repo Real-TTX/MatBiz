@@ -636,6 +636,8 @@ internal sealed partial class DocumentService
         Language = d.Language,
         Fields = d.Fields,
         CounterOf = d.CounterOfAppId,
+        IssuedAt = d.IssuedAt,
+        IssuedBy = d.IssuedBy,
         Lines =
         [
             .. d.Lines.Select(l => new DocumentHashLine

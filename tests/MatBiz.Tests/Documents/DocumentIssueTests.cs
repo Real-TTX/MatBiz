@@ -136,6 +136,16 @@ public sealed class DocumentIssueTests(DocumentsFactory app)
         Assert.Equal(issued.ContentHash, verified.StoredHash);
         Assert.NotEqual(verified.StoredHash, verified.ComputedHash);
 
+        // the moment of the issue belongs to what is fixed: turning it back shows
+        var dated = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 1m)));
+        await app.AsAsync(TestActors.Admin(company), sp =>
+        {
+            var db = sp.GetRequiredService<KernelDbContext>();
+            var sql = "UPDATE \"" + db.DatabaseSchema + "\".\"Document\" SET \"IssuedAt\" = \"IssuedAt\" - interval '1 day' WHERE \"AppId\" = {0}";
+            return db.Database.ExecuteSqlRawAsync(sql, dated.Id);
+        });
+        Assert.False((await app.DocsAsync(company, d => d.VerifyAsync(dated.Id))).IsValid);
+
         async Task Refused<T>(Func<KernelDbContext, Task<T>> load, Action<T> change)
         {
             await app.AsAsync(TestActors.Admin(company), async sp =>

@@ -266,6 +266,9 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     eines anderen Belegs ergibt eine neue Kennung. Eine gelöschte Zahlungsbedingung kommt mit ihrer Kennung ebenso zurück.
   - Texte (Einleitung, Schluss, Beschreibung) haben höchstens 10.000 Zeichen; ein Betrag über den Stellen der Spalte ist `invalid`
     (`doc.Error.AmountTooLarge`) statt eines Datenbankfehlers.
+  - Der Hash hat die zweite Fassung (`matbiz-document-2`): Zeitpunkt und Person des Festschreibens gehören dazu, denn der Zeitpunkt ist
+    ein Teil dessen, was die GoBD unverändert verlangt. Belege mit einem Hash der ersten Fassung prüft `DocumentHash.ComputeLike` weiter
+    nach ihr; ein neues Feld kommt nur in die neueste Fassung.
 - **API:** `DocumentApi.MapDocumentType(group, typeId)` (alle Wege mit `Produces`), `GET/PUT/DELETE payment-terms`; Vertrag der Wege und
   Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
   `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.bill` liegen in

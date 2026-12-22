@@ -8,8 +8,8 @@ namespace MatBiz.Domain.Documents;
 
 /// <summary>
 /// The content of an issued document as its hash sees it (<see cref="DocumentHash.Compute"/>): company, type, kind, number, dates, every
-/// snapshot, texts, fields, lines with their tax decisions, tax lines and totals. Not in it are the state fields that may change after the
-/// issue (state, reason, dates of sending) and the columns every table has. A snapshot or a field set is the stored JSON; it is put into a
+/// snapshot, texts, fields, lines with their tax decisions, tax lines, totals and who issued it when. Not in it are the state fields that may
+/// change after the issue (state, reason, dates of sending) and the columns every table has. A snapshot or a field set is the stored JSON; it is put into a
 /// canonical form first (<see cref="DocumentHash.CanonicalJson"/>), so the order of keys, white space and fields without a value do not count.
 /// </summary>
 public sealed record DocumentHashContent
@@ -86,6 +86,12 @@ public sealed record DocumentHashContent
 
     public Guid? CounterOf { get; init; }
 
+    /// <summary>The moment of the issue (UTC); it counts to the microsecond, which is what the database keeps. Not in the first version.</summary>
+    public DateTime? IssuedAt { get; init; }
+
+    /// <summary>The person who issued it. Not in the first version.</summary>
+    public long? IssuedBy { get; init; }
+
     public IReadOnlyList<DocumentHashLine> Lines { get; init; } = [];
 
     public IReadOnlyList<TaxLine> TaxLines { get; init; } = [];
@@ -141,26 +147,37 @@ public sealed record DocumentHashLine
 /// <summary>
 /// The hash of an issued document: SHA-256 as 64 characters of lower case hex over a fixed text form (UTF-8; one field per line as
 /// <c>name=value</c> in a fixed order; amounts with 2, quantities with 3, prices with 4 places, percents with 2, invariant; dates ISO
-/// <c>yyyy-MM-dd</c>; nothing as <c>~</c>). It secures the single document; a chain over a number range is not part of it (S-03 may add one).
+/// <c>yyyy-MM-dd</c>, moments in UTC to the microsecond; nothing as <c>~</c>). It secures the single document; a chain over a number range is not part of it (S-03 may add one).
 /// </summary>
 public static class DocumentHash
 {
     /// <summary>The version of the text form; it is the first line, so a later form never gives an old hash.</summary>
-    public const string Version = "matbiz-document-1";
+    public const string Version = "matbiz-document-2";
 
-    /// <summary>The hash of <paramref name="content"/>.</summary>
-    public static string Compute(DocumentHashContent content)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(TextForm(content))));
-    }
+    /// <summary>The first version: without the moment of the issue and who issued. Documents that have such a hash keep it.</summary>
+    public const string FirstVersion = "matbiz-document-1";
+
+    /// <summary>The hash of <paramref name="content"/>, as a document gets it when it is issued.</summary>
+    public static string Compute(DocumentHashContent content) => HashOf(content, Version);
+
+    /// <summary>
+    /// The hash of <paramref name="content"/> to compare with the <paramref name="stored"/> one: of the version that was stored (the first one
+    /// for a document from before the second), of the current version when neither fits.
+    /// </summary>
+    public static string ComputeLike(DocumentHashContent content, string? stored) =>
+        HashOf(content, FirstVersion) is var first && string.Equals(first, stored, StringComparison.Ordinal) ? first : Compute(content);
 
     /// <summary>The text form the hash is computed over (for tests and for finding out which field differs).</summary>
-    public static string TextForm(DocumentHashContent content)
+    public static string TextForm(DocumentHashContent content) => FormOf(content, Version);
+
+    private static string HashOf(DocumentHashContent content, string version) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(FormOf(content, version))));
+
+    private static string FormOf(DocumentHashContent content, string version)
     {
         ArgumentNullException.ThrowIfNull(content);
         var w = new Writer();
-        w.Raw(Version);
+        w.Raw(version);
         w.Id("company", content.Company);
         w.Id("document", content.Document);
         w.Text("type", content.TypeId);
@@ -206,6 +223,11 @@ public static class DocumentHash
         w.Text("language", content.Language);
         w.Json("fields", content.Fields);
         w.Id("counterOf", content.CounterOf);
+        if (version != FirstVersion)
+        {
+            w.Moment("issuedAt", content.IssuedAt);
+            w.Text("issuedBy", content.IssuedBy?.ToString(CultureInfo.InvariantCulture));
+        }
 
         w.Int("lines", content.Lines.Count);
         foreach (var line in content.Lines.OrderBy(l => l.Position).ThenBy(l => l.Line))
@@ -340,6 +362,9 @@ public static class DocumentHash
         public void Id(string name, Guid? value) => Line(name, value is { } id ? id.ToString("D", CultureInfo.InvariantCulture) : Nothing);
 
         public void Date(string name, DateOnly? value) => Line(name, value is { } date ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : Nothing);
+
+        public void Moment(string name, DateTime? value) =>
+            Line(name, value is { } moment ? moment.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", CultureInfo.InvariantCulture) : Nothing);
 
         public void Int(string name, int value) => Line(name, value.ToString(CultureInfo.InvariantCulture));
 

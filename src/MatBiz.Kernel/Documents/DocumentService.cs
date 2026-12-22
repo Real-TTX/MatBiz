@@ -252,7 +252,7 @@ internal sealed partial class DocumentService(
             return new DocumentVerificationDto(document.AppId, false, true, null, null);
         }
 
-        var computed = DocumentHash.Compute(await HashContentAsync(document, ct));
+        var computed = DocumentHash.ComputeLike(await HashContentAsync(document, ct), document.ContentHash);
         return new DocumentVerificationDto(document.AppId, true, string.Equals(computed, document.ContentHash, StringComparison.Ordinal), document.ContentHash, computed);
     }
 
