@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-07, K-11]
-status: in-arbeit
+status: fertig
 ---
 
 # K-17 · Benachrichtigungen und „Zu erledigen"
@@ -110,22 +110,22 @@ DTOs in `src/MatBiz.Contracts/Notifications/` und `…/Todos/`; alle Dienste han
 
 ## Fertig, wenn
 
-- [ ] `NotificationsTests` (Port): `Subscribers_and_assignees_are_told_once_with_a_link_to_the_record`,
+- [x] `NotificationsTests` (Port): `Subscribers_and_assignees_are_told_once_with_a_link_to_the_record`,
       `Nobody_is_told_about_what_they_did_themselves_nor_about_another_persons_messages`, `A_key_belongs_to_no_person`.
-- [ ] Neu: `An_event_delivered_twice_tells_nobody_twice`, `Events_of_a_module_that_is_off_tell_nobody`,
+- [x] Neu: `An_event_delivered_twice_tells_nobody_twice`, `Events_of_a_module_that_is_off_tell_nobody`,
       `Only_events_of_modules_the_person_may_read_can_be_subscribed`, `Read_notifications_older_than_the_limit_are_removed`.
-- [ ] `TodoTests` (gegen PostgreSQL): `Raising_the_same_key_twice_keeps_one_item_and_updates_it`, `Resolving_closes_it_as_the_module`,
+- [x] `TodoTests` (gegen PostgreSQL): `Raising_the_same_key_twice_keeps_one_item_and_updates_it`, `Resolving_closes_it_as_the_module`,
       `What_a_source_no_longer_names_is_closed`, `An_item_a_person_closed_is_not_reopened_by_the_next_refresh`,
       `A_person_without_the_right_does_not_see_the_item`, `Items_of_a_module_that_is_off_are_hidden_and_come_back`,
       `Another_company_never_sees_the_item`.
-- [ ] `TodoRefresherTests`: Der Dienst ruft eine Testquelle je Firma auf, überspringt ausgeschaltete Module, und ein Fehler einer Quelle
+- [x] `TodoRefresherTests`: Der Dienst ruft eine Testquelle je Firma auf, überspringt ausgeschaltete Module, und ein Fehler einer Quelle
       hält die anderen nicht auf (er steht im Protokoll).
-- [ ] Die Glocke zeigt die Zahl der ungelesenen Benachrichtigungen, der Menüeintrag die Zahl der offenen, fälligen Punkte; ein Seitentest
+- [x] Die Glocke zeigt die Zahl der ungelesenen Benachrichtigungen, der Menüeintrag die Zahl der offenen, fälligen Punkte; ein Seitentest
       prüft beide Zähler.
-- [ ] Ende zu Ende (`tests/e2e`): Ereignis abonnieren, Ereignis auslösen, Benachrichtigung öffnen (gelesen); eigenen Punkt anlegen und
+- [x] Ende zu Ende (`tests/e2e`): Ereignis abonnieren, Ereignis auslösen, Benachrichtigung öffnen (gelesen); eigenen Punkt anlegen und
       abhaken. Alle vier Seiten sind bei 390 px bedienbar.
-- [ ] Die vier Ereignisse `kernel.todo.…` stehen im Ereigniskatalog; der Vertragstest der Ereignisse ist grün (`tests/contracts/events.json`).
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Die vier Ereignisse `kernel.todo.…` stehen im Ereigniskatalog; der Vertragstest der Ereignisse ist grün (`tests/contracts/events.json`).
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
