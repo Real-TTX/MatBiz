@@ -26,7 +26,20 @@ public static class AuditView
     /// <summary>A value of a changed field: „–“ for none.</summary>
     public static string Value(string? value) => string.IsNullOrEmpty(value) ? "–" : value;
 
-    /// <summary>„1 Feld geändert“, „3 Felder geändert“.</summary>
-    public static string ChangedFields(int count) =>
-        count == 1 ? Text.T("audit.Changes.One") : Text.T("audit.Changes.Many", count);
+    /// <summary>„1 Feld geändert“, „3 Felder geändert“; for a new or a deleted record, where nothing changed, „12 Angaben“.</summary>
+    public static string ChangedFields(AuditChangeList list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        var count = list.Changes.Count;
+        return list.IsWhole
+            ? count == 1 ? Text.T("audit.Changes.ValueOne") : Text.T("audit.Changes.ValueMany", count)
+            : count == 1 ? Text.T("audit.Changes.One") : Text.T("audit.Changes.Many", count);
+    }
+}
+
+/// <summary>What the partial <c>_AuditChanges</c> folds under an entry: its action and its fields.</summary>
+public sealed record AuditChangeList(string Action, IReadOnlyList<AuditChangeDto> Changes)
+{
+    /// <summary>Whether the record came or went as a whole, so every field has one value only.</summary>
+    public bool IsWhole => Action is "created" or "deleted";
 }

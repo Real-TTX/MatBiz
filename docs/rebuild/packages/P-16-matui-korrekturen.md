@@ -59,7 +59,8 @@ Listen, Karten und Tabellen
 - **Zeile mit Link in `mat-kv`** (Handy): `dt` und `dd` bekommen beide die Höhe für 44 px, auch wenn sie untereinander stehen; es bleibt ein Loch.
   Lösung: unter 600 px nur das `dd`.
 - **Dichtes Tagesraster**: `mat-table--compact` verkleinert nur den Abstand oben und unten. Ein Monat mit 31 Tagen passt nicht auf 1360 px und
-  zeigt nicht, dass er sich schieben lässt. Lösung: eine Variante mit 4 px Seitenabstand und fester erster Spalte.
+  zeigt nicht, dass er sich schieben lässt. Lösung: eine Variante mit 4 px Seitenabstand und fester erster Spalte. MatBiz braucht sie nicht
+  mehr: Die Abwesenheiten stehen seit R-05 im Kalender von MatUi (`mat-schedule`).
 - **`mat-col-2` auf sehr schmalen Geräten**: Unter 340 px hat das Raster eine Spalte, eine breite Kachel erzwingt trotzdem zwei.
 
 Reiter, Meldungen und Felder
@@ -80,6 +81,17 @@ Reiter, Meldungen und Felder
 - **Dateifeld** (`mat-field kind="file"`): Es schreibt immer `data-paste`; bei einer Sicherung steht dann „ein Bild lässt sich auch einfügen".
   Lösung: nur, wenn `accept` Bilder zulässt oder fehlt; dazu ein Text statt der Liste der Endungen. MatBiz schreibt das eine Feld von Hand
   (`Backup/Restore/Index.cshtml`).
+
+Kalender (`mat-schedule`, seit R-05 die Abwesenheiten in `Areas/staff/Pages/Absences/Index.cshtml`)
+
+- **Ein Tag ohne Tagesansicht**: Ein Klick auf einen Tag öffnet immer die Ansicht `day`. Steht sie nicht in `data-views`, passiert nichts.
+  Lösung: dann die Liste (`agenda`) ab diesem Tag öffnen. MatBiz fängt den Klick so lange in `staff.js` ab.
+- **Eigene Wörter je Kalender**: Die Texte (`data-sch-…`) liest das Skript nur an `<html>`; ein Kalender für Abwesenheiten heißt sonst „Termine".
+  Lösung: zuerst am Kalender selbst lesen. MatBiz kopiert sie in `staff.js` auf `<html>`.
+- **Drei Zeilen je Tag**: In der Monatsansicht stehen höchstens drei Einträge, der Rest hinter „+2". Lösung: die Zahl einstellbar machen.
+- **„Wählen Sie"**: Der Hinweis der Jahresansicht (`yearHint`) siezt, der Rest des Bausteins duzt oder umgeht es.
+- **Ein Tag ohne Uhrzeit**: `UiDates` schreibt nur Zeitpunkte; für ein `DateOnly` hat MatBiz eigene Funktionen (`StaffPaths.Day`).
+  Lösung: `UiDates.Day(DateOnly)` in der Sprache der Seite.
 
 ## Abhängigkeiten
 

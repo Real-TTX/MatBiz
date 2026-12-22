@@ -17,6 +17,11 @@ async function choose(page, name, value) {
   await page.locator(`.mat-picker__option[data-value="${value}"]:visible`).first().click();
 }
 
+/** Sets the accent in the colour picker of MatUi. */
+async function colourOf(page, value) {
+  await page.evaluate(v => window.MatUi.picker.set(document.querySelector('input[name="AccentColor"]').closest('[data-picker]'), v), value);
+}
+
 /** The bytes of the sample the page shows now. */
 async function sample(page, base) {
   const src = await page.locator('#stationery-sample').getAttribute('src');
@@ -40,7 +45,7 @@ export default async function stationery({ page, base, view, check, shot, noOver
   const colour = next === 'accent' ? '#8b5e3c' : '#17b0a7';
   await choose(page, 'Design', next);
   await choose(page, 'Layout', next === 'accent' ? 'centered' : 'classic');
-  await page.fill('input[name="AccentColor"]', colour);
+  await colourOf(page, colour);
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('form.mat-form button[type="submit"]').first().click()]);
 
   check(new URL(page.url()).pathname === path, `saving comes back to ${path} (${page.url()})`);
@@ -63,8 +68,8 @@ export default async function stationery({ page, base, view, check, shot, noOver
   await placeholders.scrollIntoViewIfNeeded();
   await shot('stationery-footer');
 
-  // a colour that is none is refused at its field
-  await page.fill('input[name="AccentColor"]', 'blau');
+  // the picker offers colours only; what a page posts by itself is refused at its field
+  await page.evaluate(() => { document.querySelector('input[name="AccentColor"]').value = 'blau'; });
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('form.mat-form button[type="submit"]').first().click()]);
   check(await page.locator('.mat-field.is-invalid', { has: page.locator('input[name="AccentColor"]') }).count() === 1, 'a wrong colour is shown at its field');
 }

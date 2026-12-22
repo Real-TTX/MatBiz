@@ -32,9 +32,7 @@
 @if (Model.History is { } history)
 {
     <div class="mat-card" id="history">
-        <div class="mat-card__body">
-            <h2 class="mat-card__title">@L["audit.History.Title"]</h2>
-            <partial name="_History" model="history" />
-        </div>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+        <div class="mat-card__body"><partial name="_History" model="history" /></div>
     </div>
 }

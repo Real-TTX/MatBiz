@@ -33,6 +33,8 @@
   "audit.System": "System",
   "audit.Changes.One": "1 field changed",
   "audit.Changes.Many": "{0} fields changed",
+  "audit.Changes.ValueOne": "1 value",
+  "audit.Changes.ValueMany": "{0} values",
   "audit.Empty.Title": "No entries",
   "audit.Empty.Text": "This is where you see who changed what when. Change the search or the filter when you look for something in particular.",
   "audit.History.Title": "History",

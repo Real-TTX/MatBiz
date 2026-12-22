@@ -48,7 +48,7 @@
                                     }
                                 </span>
                             </div>
-                            <partial name="_AuditChanges" model="entry.Changes" />
+                            <partial name="_AuditChanges" model="new MatBiz.Web.Audit.AuditChangeList(entry.Action, entry.Changes)" />
                         </td>
                     </tr>
                 }

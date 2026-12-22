@@ -355,8 +355,11 @@ public sealed class AuditTests(AuditFactory app) : IClassFixture<AuditFactory>
         Assert.Contains("<ol class=\"mat-timeline\">", page, StringComparison.Ordinal);
         Assert.Contains("<dt>Titel</dt>", page, StringComparison.Ordinal);
         Assert.Contains("<dd><span class=\"mat-muted\">Alter Titel</span> → <span>Neuer Titel</span></dd>", page, StringComparison.Ordinal);
-        Assert.Contains("<dd><span class=\"mat-muted\">–</span> → <span>Alter Titel</span></dd>", page, StringComparison.Ordinal);
-        Assert.Contains("Test Admin</strong> geändert", page, StringComparison.Ordinal);
+        Assert.Matches("<strong>geändert</strong>\\s*<span class=\"mat-muted\">Test Admin</span>", page);
+
+        // a new record changed nothing: its values alone, counted as such
+        Assert.Contains("<dd>Alter Titel</dd>", page, StringComparison.Ordinal);
+        Assert.Matches("<summary>(1 Angabe|\\d+ Angaben)<", page);
 
         // in English, the name of the field in English; a field without a text keeps its name
         var english = await app.AsAsync(a with { Language = "en" }, sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(new RecordRef(SampleService.RecordType, note.Id)));

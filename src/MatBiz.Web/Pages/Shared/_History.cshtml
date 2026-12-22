@@ -3,8 +3,9 @@
 @using MatBiz.Web.Audit
 @*
     The tab "Verlauf" of a record (K-14): a module's detail page asks AuditTrail.HistoryAsync(record) (with the right to read the record, which
-    the page has checked) and draws <partial name="_History" model="Model.History" />. Newest first: time, person, action and the fields
-    "alt → neu", children of the record included; what a child is says the text audit.Record.<type>.
+    the page has checked) and draws <partial name="_History" model="Model.History" />. Newest first: time, action, person and the fields
+    "alt → neu", children of the record included; what a child is says the text audit.Record.<type>. The page of a contact writes its history the
+    same way, with the notes between.
 *@
 <section class="audit-history" aria-label="@L["audit.History.Title"]">
     @if (Model.Items.Count == 0)
@@ -19,15 +20,13 @@
                 var child = entry.Record is { } record && entry.Root is { } root && record != root ? TextCatalog.Find("audit.Record." + record.Type, BizLanguages.Current) : null;
                 <li class="@(entry.Action == "deleted" ? "mat-timeline__error" : entry.Action == "created" ? "mat-timeline__ok" : null)">
                     <span class="mat-timeline__time">@UiDates.Stamp(entry.OccurredUtc.UtcDateTime)</span>
-                    <strong>@AuditView.Who(entry)</strong> @AuditView.ActionText(entry.Action)@if (child is not null)
-                    {
-                        <span class="mat-muted"> · @child</span>
-                    }
+                    @UiHtml.Icon("activity") <strong>@(AuditView.ActionText(entry.Action) + (child is null ? null : " \u00b7 " + child))</strong>
+                    <span class="mat-muted">@AuditView.Who(entry)</span>
                     @if (!string.IsNullOrEmpty(entry.Summary))
                     {
                         <div class="mat-muted">@entry.Summary</div>
                     }
-                    <partial name="_AuditChanges" model="entry.Changes" />
+                    <partial name="_AuditChanges" model="new AuditChangeList(entry.Action, entry.Changes)" />
                 </li>
             }
         </ol>
