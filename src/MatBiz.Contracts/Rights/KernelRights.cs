@@ -14,4 +14,7 @@ public static class KernelRights
 
     /// <summary>Change the patterns of the company's number ranges and where a range goes on (<c>/Settings/Numbers</c>, <c>PUT /api/apps/v1/numbers/{key}</c>).</summary>
     public const string NumbersManage = "kernel.numbers.manage";
+
+    /// <summary>Change the settings of the company (<c>/Settings/General</c>, <c>/Settings/Module</c>, <c>PUT /api/apps/v1/settings/{module}?level=company</c>).</summary>
+    public const string SettingsManage = "kernel.settings.manage";
 }

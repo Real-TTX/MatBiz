@@ -20,10 +20,11 @@ public static class FileServices
         return services;
     }
 
-    /// <summary>The store in the data folder (<c>{data}/files</c>), <see cref="FileOptions"/> with their defaults, <see cref="IFiles"/> and <see cref="IAttachments"/>.</summary>
+    /// <summary>The store in the data folder (<c>{data}/files</c>), <see cref="FileOptions"/> from the settings, <see cref="IFiles"/> and <see cref="IAttachments"/>.</summary>
     internal static void AddFiles(IServiceCollection services)
     {
-        services.TryAddSingleton(new FileOptions());
+        // the limits per request from the settings of the installation (K-09); a test may register an instance of its own
+        services.TryAddScoped(sp => FileOptions.From(sp.GetRequiredService<Settings.IKernelSettings>()));
         services.AddScoped<IFileStore>(sp =>
         {
             var host = sp.GetRequiredService<IBizHost>();

@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-09 · Einstellungen in der Datenbank
@@ -111,18 +111,18 @@ aus K-14 vorhanden). Der Firmenfilter von `BizDbContext` greift hier nicht von s
 
 ## Fertig, wenn
 
-- [ ] Die vier Tests aus `SettingsTests` sind übernommen: `Valid_values_pass`, `Each_rule_of_a_definition_is_checked_on_the_server`,
+- [x] Die vier Tests aus `SettingsTests` sind übernommen: `Valid_values_pass`, `Each_rule_of_a_definition_is_checked_on_the_server`,
       `A_dependent_field_is_required_only_when_it_is_shown`, `On_the_level_of_a_company_an_empty_value_means_the_global_one`
       (in Generation 2 `…_of_a_tenant_…`).
-- [ ] `SettingsStoreTests.The_value_of_the_company_wins_over_the_global_one_and_the_default` (gegen PostgreSQL, zwei Firmen).
-- [ ] `A_secret_is_stored_encrypted_and_never_given_back` (Zeile in der Datenbank enthält den Klartext nicht; Formular und API liefern nur `isSet`).
-- [ ] `A_change_is_audited_with_the_names_of_the_keys_and_without_values`.
-- [ ] `A_module_gets_only_its_own_settings` (`IModuleSettings<TModule>` kennt nur die Schlüssel von `TModule`).
-- [ ] `Nothing_is_written_below_data_config` (nach Speichern gibt es keinen Ordner `config` im Datenverzeichnis).
-- [ ] `PUT /api/apps/v1/settings/{module}` mit altem `revision` antwortet `409`; ohne Recht `403`; für ein ausgeschaltetes Modul `404 module_off`.
-- [ ] Ende zu Ende (Rahmen aus F-06): Einstellung des Beispielmoduls auf der Ebene der Firma ändern, abhängiges Feld erscheint, Geheimnis
+- [x] `SettingsStoreTests.The_value_of_the_company_wins_over_the_global_one_and_the_default` (gegen PostgreSQL, zwei Firmen).
+- [x] `A_secret_is_stored_encrypted_and_never_given_back` (Zeile in der Datenbank enthält den Klartext nicht; Formular und API liefern nur `isSet`).
+- [x] `A_change_is_audited_with_the_names_of_the_keys_and_without_values`.
+- [x] `A_module_gets_only_its_own_settings` (`IModuleSettings<TModule>` kennt nur die Schlüssel von `TModule`).
+- [x] `Nothing_is_written_below_data_config` (nach Speichern gibt es keinen Ordner `config` im Datenverzeichnis).
+- [x] `PUT /api/apps/v1/settings/{module}` mit altem `revision` antwortet `409`; ohne Recht `403`; für ein ausgeschaltetes Modul `404 module_off`.
+- [x] Ende zu Ende (Rahmen aus F-06): Einstellung des Beispielmoduls auf der Ebene der Firma ändern, abhängiges Feld erscheint, Geheimnis
       setzen und entfernen; `/Settings` zeigt nur Einträge, für die das Recht da ist; bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -143,3 +143,35 @@ aus K-14 vorhanden). Der Firmenfilter von `BizDbContext` greift hier nicht von s
   eine Liste mit Verweisen, kein Formular.
 - Die Vorgabe `Scope = Company` ist Absicht: Fast alles hängt an der Firma (ARCHITECTURE 5.1). `Global` ist die Ausnahme für das, was
   die Installation betrifft (öffentliche Adresse, Grenzen).
+
+## Umsetzung (Stand Abschluss)
+
+- **Contracts** (0.9.0): `Settings/SettingsDtos.cs` mit `SettingValueDto`, `SettingsFormDto(ModuleId, Level, Definitions, Values,
+  Installation, Revision)`, `SettingsInput(Values, Clear, Revision)`, `SettingErrorDto(TextKey, Args)`, `SettingsSaveResult(Errors, Form)`,
+  `SettingsModuleDto`, `SettingsGroup` (Company, Modules, Data, Technical), `SettingsEntryDto`, `SettingsGroupDto`;
+  `KernelRights.SettingsManage = "kernel.settings.manage"`.
+- **Kern** (`src/MatBiz.Kernel/Settings/`): Entität `Setting` (Migration `Settings`, Index `NULLS NOT DISTINCT`), `SettingRules`,
+  `SettingsService` (zusätzlich `ModulesAsync` für `GET settings`, `MayChange(level)`, `ParseLevel`), `SettingsStore` mit `SettingsCache`
+  (je Ebene und Modul, beim Speichern geleert), `ISettingValues` als gemeinsame Basis von `IModuleSettings<TModule>` und `IKernelSettings`
+  (zusätzlich `Keys`; ein fremder Schlüssel wirft `ArgumentException`), `KernelSettings` mit `AddKernelSetting`, `SettingsDirectory` mit
+  `SettingsEntry` und `services.AddSettingsEntry(…)`. `ISecretProtector`/`SecretProtector` liegen in `src/MatBiz.Kernel/Security/`
+  (Zweck `MatBiz.Secrets.v1`; K-07 nimmt ihn). `FileOptions` kommt je Anfrage aus `IKernelSettings` (`FileOptions.From`).
+- **Revision einer Ebene** ist die Summe der Revisionen ihrer Zeilen: Zeilen werden nie gelöscht (zurückgenommen heißt `Value = null`),
+  also wächst sie mit jeder Änderung.
+- **Fehlertexte** heißen `settings.Error.Min` usw. (Großschreibung wie im übrigen Katalog, statt `settings.error.min`).
+- **Pflichtfeld:** Ein Feld mit Vorgabe ist nie Pflicht (leer heißt „die Vorgabe"); sonst nur auf der Ebene der Installation und nur, wenn
+  es sichtbar ist.
+- **Rechte:** Ebene der Firma: Firma, `kernel.settings.manage` und das Modul an. Ebene der Installation: Verwalter; arbeitet er in einer
+  Firma, muss das Modul dort an sein (sonst `404 module_off`). Seiten antworten ohne Recht 403, ein unbekanntes Modul oder eines ohne
+  Einstellungen 404; `/Settings/Module?id=kernel` ist 404 (das ist `/Settings/General`).
+- **`MAT_PUBLIC_URL`** gewinnt über `publicUrl` (gelesen aus der Konfiguration des Hosts); das Formular nennt es im Hinweis.
+- **Formular:** Ja/Nein und Auswahl auf der Ebene der Firma als Auswahl mit „Wie alle Firmen (…)"; ein Feld, das von einem anderen
+  abhängt, bekommt auf der Ebene der Firma auch den leeren Wert in `show-value`, wenn der Wert aller Firmen es zeigt. Ein verborgenes Feld
+  schickt nichts und bleibt, wie es ist (ein Schlüssel, der nicht in `Values` steht, bleibt unverändert).
+- **`/Settings`:** die Einträge des Kerns stehen in `SettingsEntries.Kernel`; die Rechte von K-07, K-08 und K-10 dort als Text
+  (`kernel.numbers.manage` …), damit kein Paket auf das andere wartet. Ein Eintrag erscheint nur, wenn es seine Razor-Seite gibt
+  (`SettingsPages.Existing`): Nummernkreise, Felder, Wertelisten, Ereignisse und Webhooks zeigen sich, sobald ihre Pakete zusammengeführt sind.
+- Das Beispielmodul erklärt fünf Einstellungen (`sample.forward`, `sample.forwardTo`, `sample.layout`, `sample.apiKey`, `sample.maxNotes`).
+- **API** `SettingsApi.Map` ist nicht eingehängt (K-16); die Tests hängen sie über einen `IStartupFilter` ein (`SettingsFactory`).
+- Ende zu Ende: `tests/e2e/flows/20-settings.mjs` (angemeldet über `flows/10-account.mjs`).
+- `timeZone` gibt es zusätzlich als Stammdatum der Firma (K-02, `/Company`); welches gilt, entscheidet das Paket, das „heute" rechnet.

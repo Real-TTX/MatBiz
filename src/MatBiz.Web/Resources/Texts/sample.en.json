@@ -24,5 +24,15 @@
   "sample.Module.Name": "Sample module",
   "sample.Module.Description": "Notes as the template of every module: page, service and API.",
   "sample.Right.NotesWrite": "Write notes",
-  "sample.Menu.Notes": "Notes"
+  "sample.Menu.Notes": "Notes",
+  "sample.Setting.Group.Mail": "Forwarding",
+  "sample.Setting.Group.Service": "Service",
+  "sample.Setting.Forward": "Forward notes by e-mail",
+  "sample.Setting.ForwardTo": "To this address",
+  "sample.Setting.Layout": "Layout",
+  "sample.Setting.Layout.Cards": "Cards",
+  "sample.Setting.Layout.Table": "Table",
+  "sample.Setting.ApiKey": "API key",
+  "sample.Setting.ApiKey.Hint": "The key of another service, stored encrypted.",
+  "sample.Setting.MaxNotes": "At most this many notes per company"
 }

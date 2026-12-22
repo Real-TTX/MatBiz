@@ -1,10 +1,11 @@
 using MatBiz.Domain.Files;
+using MatBiz.Kernel.Settings;
 
 namespace MatBiz.Kernel.Files;
 
 /// <summary>
-/// The limits of uploads: the settings of the kernel <c>files.maxSizeMb</c> and <c>files.extensions</c>. Until the settings in the database
-/// (K-09) are there, the defaults hold as constants and the host may register another instance; K-09 makes it read <c>IKernelSettings</c>.
+/// The limits of uploads: the settings of the kernel <c>files.maxSizeMb</c> and <c>files.extensions</c> (<see cref="KernelSettings"/>), read per
+/// request through <see cref="IKernelSettings"/> (<see cref="From"/>); a test may register an instance of its own.
 /// </summary>
 public sealed class FileOptions
 {
@@ -37,6 +38,17 @@ public sealed class FileOptions
 
     /// <summary>The value of the <c>accept</c> attribute of a file field: <c>.pdf,.docx,…</c>.</summary>
     public string Accept => string.Join(',', Allowed.Select(e => "." + e));
+
+    /// <summary>The limits as the settings of the installation say (<see cref="KernelSettings.FilesMaxSizeMb"/>, <see cref="KernelSettings.FilesExtensions"/>).</summary>
+    public static FileOptions From(IKernelSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return new FileOptions
+        {
+            MaxSizeMb = settings.GetInt(KernelSettings.FilesMaxSizeMb, DefaultMaxSizeMb),
+            Extensions = Parse(settings.Get(KernelSettings.FilesExtensions) ?? FileTypes.DefaultExtensions),
+        };
+    }
 
     /// <summary>A list of endings as a setting writes it (<c>"pdf, .DOCX, txt"</c>): lower case, without dots, forbidden ones and doubles left out.</summary>
     public static IReadOnlyList<string> Parse(string? value) =>

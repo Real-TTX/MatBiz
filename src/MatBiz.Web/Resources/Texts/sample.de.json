@@ -24,5 +24,15 @@
   "sample.Module.Name": "Beispielmodul",
   "sample.Module.Description": "Notizen als Vorlage für jedes Modul: Seite, Dienst und API.",
   "sample.Right.NotesWrite": "Notizen schreiben",
-  "sample.Menu.Notes": "Notizen"
+  "sample.Menu.Notes": "Notizen",
+  "sample.Setting.Group.Mail": "Weiterleiten",
+  "sample.Setting.Group.Service": "Dienst",
+  "sample.Setting.Forward": "Notizen per E-Mail weiterleiten",
+  "sample.Setting.ForwardTo": "An diese Adresse",
+  "sample.Setting.Layout": "Darstellung",
+  "sample.Setting.Layout.Cards": "Karten",
+  "sample.Setting.Layout.Table": "Tabelle",
+  "sample.Setting.ApiKey": "API-Schlüssel",
+  "sample.Setting.ApiKey.Hint": "Der Schlüssel eines anderen Dienstes, verschlüsselt gespeichert.",
+  "sample.Setting.MaxNotes": "Höchstens so viele Notizen je Firma"
 }

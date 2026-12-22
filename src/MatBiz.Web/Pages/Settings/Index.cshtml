@@ -1,0 +1,36 @@
+@page
+@model MatBiz.Web.Pages.Settings.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["settings.Title"].Value;
+    ViewData["PageSub"] = L["settings.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["settings.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+@foreach (var group in Model.Groups)
+{
+    var id = "settings-" + group.Group.ToString().ToLowerInvariant();
+    <section class="mat-section" aria-labelledby="@id">
+        <div class="mat-section__head">
+            <h2 id="@id">@L["settings.Group." + group.Group]</h2>
+        </div>
+        <ul class="mat-itemlist mat-itemlist--inset">
+            @foreach (var entry in group.Entries)
+            {
+                <li class="mat-item">
+                    <a class="mat-item__main" href="@entry.Href">
+                        <span class="mat-item__lead">@UiHtml.Icon(entry.Icon)</span>
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@L[entry.TitleKey]</span>
+                            @if (entry.DescriptionKey is { } description)
+                            {
+                                <span class="mat-item__text">@L[description]</span>
+                            }
+                        </span>
+                        <span class="mat-item__end">@UiHtml.Icon("chevron-right")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}

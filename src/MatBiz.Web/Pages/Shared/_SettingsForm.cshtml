@@ -1,0 +1,69 @@
+@using MatBiz.Contracts.Settings
+@using MatBiz.Web.Settings
+@model SettingsFormView
+@*
+    The form of the settings of one module on one level, drawn from what the module declared (K-09): the groups as cards, a field per setting
+    with MatUi's helpers, dependent fields with show-if, a secret as an empty field with "set" or "not set" and a switch that removes it. On the
+    level of a company the installation's value stands in the field as its placeholder (a yes/no and a select offer "as all companies").
+    The page puts its hidden fields (Id, Level, Revision) into the form through ViewData["SettingsHidden"].
+*@
+@{
+    const string P = SettingsFormView.FieldPrefix;
+    const string C = SettingsFormView.ClearPrefix;
+    var hidden = ViewData["SettingsHidden"] as IReadOnlyDictionary<string, string?> ?? new Dictionary<string, string?>();
+}
+@if (Model.Levels.Count > 1)
+{
+    <mat-tabs label="@L["settings.Form.Levels"]">
+        <mat-tab href="@Model.UrlOf(SettingScope.Company)" icon="briefcase" active="@Model.IsCompanyLevel">@L["settings.Form.Company"]</mat-tab>
+        <mat-tab href="@Model.UrlOf(SettingScope.Global)" icon="globe" active="@(!Model.IsCompanyLevel)">@L["settings.Form.Global"]</mat-tab>
+    </mat-tabs>
+}
+<p class="mat-hint">@(Model.IsCompanyLevel ? L["settings.Form.CompanyHint"] : L["settings.Form.GlobalHint"])</p>
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @foreach (var (name, value) in hidden)
+    {
+        <input type="hidden" name="@name" value="@value" />
+    }
+    <input type="hidden" name="Level" value="@SettingsFormView.LevelName(Model.Form.Level)" />
+    <input type="hidden" name="Revision" value="@Model.Form.Revision" />
+    @foreach (var group in Model.Groups)
+    {
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L[group.Key]</h2></div>
+            <div class="mat-card__body mat-form">
+                @foreach (var d in group)
+                {
+                    var name = P + d.Key;
+                    var label = L[d.LabelKey].Value;
+                    var kind = Model.Kind(d);
+                    var required = d.Required && !Model.IsCompanyLevel && string.IsNullOrEmpty(d.Default);
+                    switch (kind)
+                    {
+                        case "switch":
+                            <mat-field name="@name" kind="switch" label="@label" value="@(Model.FieldValue(d) == "true" ? "true" : "false")" hint="@Model.Hint(d)" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
+                            break;
+                        case "select":
+                            <mat-field name="@name" kind="select" label="@label" value="@(Model.FieldValue(d) ?? string.Empty)" options="Model.Choices(d)" hint="@Model.Hint(d)" required="@required" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
+                            break;
+                        case "password":
+                            <mat-field name="@name" kind="password" label="@label" autocomplete="new-password" placeholder="@(Model.IsCompanyLevel ? L["settings.Form.AsAll", Model.InstallationText(d)].Value : null)" hint="@Model.Hint(d)" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
+                            @if (Model.ValueOf(d).IsSet)
+                            {
+                                <mat-field name="@(C + d.Key)" kind="switch" label="@L["settings.Form.Remove", label].Value" value="false" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
+                            }
+                            break;
+                        case "textarea":
+                            <mat-field name="@name" kind="textarea" label="@label" value="@Model.FieldValue(d)" placeholder="@Model.Placeholder(d)" maxlength="@SettingsFormView.MaxLength(d)" hint="@Model.Hint(d)" required="@required" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" full />
+                            break;
+                        default:
+                            <mat-field name="@name" kind="@kind" label="@label" value="@Model.FieldValue(d)" placeholder="@Model.Placeholder(d)" maxlength="@SettingsFormView.MaxLength(d)" min="@SettingsFormView.Bound(d, d.Min)" max="@SettingsFormView.Bound(d, d.Max)" step="@(d.Type == SettingType.Number ? "any" : null)" hint="@Model.Hint(d)" required="@required" show-if="@Model.ShowIf(d)" show-value="@Model.ShowValue(d)" mono="@(d.Type is SettingType.Url or SettingType.Number)" full />
+                            break;
+                    }
+                }
+            </div>
+        </div>
+    }
+    <mat-buttons save="@L["settings.Save"].Value" back="/Settings" />
+</form>

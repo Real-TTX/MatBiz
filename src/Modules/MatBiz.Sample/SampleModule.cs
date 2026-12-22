@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -21,6 +22,21 @@ public sealed class SampleModule : BizModule
     /// <summary>The feature the client sees while the module is on.</summary>
     public const string NotesFeature = "sample.notes";
 
+    /// <summary>A switch of the company: send a note on by e-mail.</summary>
+    public const string Forward = "sample.forward";
+
+    /// <summary>The address notes go to; shown and required only while <see cref="Forward"/> is on.</summary>
+    public const string ForwardTo = "sample.forwardTo";
+
+    /// <summary>How the list shows notes: <c>cards</c> or <c>table</c>.</summary>
+    public const string Layout = "sample.layout";
+
+    /// <summary>A key of another service: a secret.</summary>
+    public const string ApiKey = "sample.apiKey";
+
+    /// <summary>The most notes a company keeps: one limit for the installation.</summary>
+    public const string MaxNotes = "sample.maxNotes";
+
     public override string Id => ModuleIds.Sample;
 
     public override string Icon => "file-text";
@@ -35,7 +51,16 @@ public sealed class SampleModule : BizModule
         .Database<SampleDbContext>()
         .Right(NotesWrite, "sample.Right.NotesWrite", RightLevel.Staff)
         .Menu(new MenuEntry("sample.Menu.Notes", "/sample", "file-text", Order: 10))
-        .Feature(NotesFeature);
+        .Feature(NotesFeature)
+        .Setting(new SettingDefinition(Forward, "sample.Setting.Forward", SettingType.Bool) { Default = "false", Group = "sample.Setting.Group.Mail" })
+        .Setting(new SettingDefinition(ForwardTo, "sample.Setting.ForwardTo", SettingType.Email) { Required = true, ShowIf = Forward, Max = 200, Group = "sample.Setting.Group.Mail" })
+        .Setting(new SettingDefinition(Layout, "sample.Setting.Layout", SettingType.Select)
+        {
+            Default = "cards",
+            Options = [new SettingOption("cards", "sample.Setting.Layout.Cards"), new SettingOption("table", "sample.Setting.Layout.Table")],
+        })
+        .Setting(new SettingDefinition(ApiKey, "sample.Setting.ApiKey", SettingType.Secret) { HintKey = "sample.Setting.ApiKey.Hint", Group = "sample.Setting.Group.Service" })
+        .Setting(new SettingDefinition(MaxNotes, "sample.Setting.MaxNotes", SettingType.Number) { Default = "100", Min = 1, Max = 10000, Scope = SettingScope.Global });
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {

@@ -1,0 +1,11 @@
+@page
+@model MatBiz.Web.Pages.Settings.ModuleModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Name;
+    ViewData["PageSub"] = L["settings.Module.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["settings.Title"].Value, "/Settings"), (Model.Name, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["SettingsHidden"] = new Dictionary<string, string?> { ["Id"] = Model.Id };
+}
+<partial name="_SettingsForm" model="Model.View" />

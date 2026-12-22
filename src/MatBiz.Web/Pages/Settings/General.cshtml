@@ -1,0 +1,10 @@
+@page
+@model MatBiz.Web.Pages.Settings.GeneralModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["settings.General.Title"].Value;
+    ViewData["PageSub"] = L["settings.General.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["settings.Title"].Value, "/Settings"), (L["settings.General.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_SettingsForm" model="Model.View" />
