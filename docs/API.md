@@ -175,6 +175,7 @@ des Moduls), alle über `IDocuments` des Kerns:
 Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems` (Festschreiben verweigert; die Probleme stehen im Beleg,
 `DocumentDto.Problems`), `action_not_allowed`, `counter_not_allowed`, `quantity_exceeds_open`, `sources_differ`, `source_not_issued`,
 `predecessor_not_allowed`, `module_off`. Der Vertrag der Wege und Formen liegt in `tests/contracts/documents.json`.
+
 ## Endpunkte der Module
 
 ### `items` (Artikel & Leistungen, V-02)

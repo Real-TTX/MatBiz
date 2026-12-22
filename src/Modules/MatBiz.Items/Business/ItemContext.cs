@@ -1,10 +1,10 @@
 using MatBiz.Contracts;
-using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Modules;
 using MatBiz.Domain;
 using MatBiz.Domain.Tax;
 using MatBiz.Items.Data;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
@@ -23,7 +23,6 @@ internal sealed class ItemContext(IServiceProvider services)
 {
     private IReadOnlyList<LookupValueDto>? _units;
     private TaxProfile? _profile;
-    private bool _profileRead;
 
     public IBizHost Host { get; } = services.GetRequiredService<IBizHost>();
 
@@ -88,25 +87,16 @@ internal sealed class ItemContext(IServiceProvider services)
     public async Task<IReadOnlyDictionary<string, string>> UnitLabelsAsync(CancellationToken ct) =>
         (await UnitsAsync(ct)).ToDictionary(u => u.Key, u => u.Label, StringComparer.Ordinal);
 
-    /// <summary>The tax profile of the company's country; null when MatBiz has none for it.</summary>
-    public async Task<TaxProfile?> ProfileAsync(CancellationToken ct)
-    {
-        if (!_profileRead)
-        {
-            var company = await services.GetRequiredService<ICompanyReader>().CurrentAsync(ct);
-            _profile = TaxProfiles.Find(company.Country);
-            _profileRead = true;
-        }
+    /// <summary>The tax profile of the company (V-04: its country, Germany without one, with the data of the modules over it).</summary>
+    public async Task<TaxProfile> ProfileAsync(CancellationToken ct) =>
+        _profile ??= await services.GetRequiredService<ITaxProfiles>().ForCompanyAsync(ct);
 
-        return _profile;
-    }
-
-    /// <summary>The percent of every rate class on <paramref name="day"/> in the company's country (none without a profile).</summary>
+    /// <summary>The percent of every rate class on <paramref name="day"/> in the country of the company's profile.</summary>
     public async Task<IReadOnlyDictionary<string, decimal>> RatesAsync(DateOnly day, CancellationToken ct)
     {
         var profile = await ProfileAsync(ct);
         var rates = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        foreach (var rate in profile?.Rates.Where(r => r.Country == profile.Country && r.Applies(day)) ?? [])
+        foreach (var rate in profile.Rates.Where(r => r.Country == profile.Country && r.Applies(day)))
         {
             rates[rate.RateClass] = rate.Percent;
         }
@@ -114,10 +104,10 @@ internal sealed class ItemContext(IServiceProvider services)
         return rates;
     }
 
-    /// <summary>The rate classes an item may carry: those of the company's profile (Germany's without one).</summary>
+    /// <summary>The rate classes an item may carry: those of the country of the company's profile.</summary>
     public async Task<IReadOnlyList<string>> RateClassesAsync(CancellationToken ct)
     {
-        var profile = await ProfileAsync(ct) ?? TaxProfiles.Germany;
-        return [.. profile.Rates.Select(r => r.RateClass).Distinct(StringComparer.Ordinal)];
+        var profile = await ProfileAsync(ct);
+        return [.. profile.Rates.Where(r => r.Country == profile.Country).Select(r => r.RateClass).Distinct(StringComparer.Ordinal)];
     }
 }

@@ -171,9 +171,9 @@ Schema `items`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1; Preise `num
 
 ## Umsetzung (22.12.2026)
 
-- **Domain** (`MatBiz.Domain` 0.7.0): `Items/Gtin.cs`, `Items/PriceRules.cs` (`PriceTier`, `Resolve`, dazu `Choose` mit der Staffel, die den
+- **Domain** (`MatBiz.Domain` 0.8.0): `Items/Gtin.cs`, `Items/PriceRules.cs` (`PriceTier`, `Resolve`, dazu `Choose` mit der Staffel, die den
   Preis gab, und `Problem` für die Regeln einer Staffel), `Items/ItemMath.cs` (`Margin`, `Convert` über `TaxMath`, auf den Cent).
-- **Contracts** (0.27.0): `Items/ItemDtos.cs` (DTOs, `ItemKind`, `ItemStatus`, `ItemEvent`, dazu `ItemRevisionInput` für `DELETE` und
+- **Contracts** (0.28.0): `Items/ItemDtos.cs` (DTOs, `ItemKind`, `ItemStatus`, `ItemEvent`, dazu `ItemRevisionInput` für `DELETE` und
   `ItemImageOrderInput`), `Items/IItemReader.cs` (`ItemRef`, `ItemLineRequest`, `ItemLine`; `ItemRef` und `ItemLine` tragen zusätzlich
   `UnitLabel`, `ItemRef` `ParentAppId`). `ItemInput` und `CategoryInput` tragen `Revision` für `PUT`.
 - **Abweichung Recht:** `items.purchase_prices` statt `items.purchasePrices`, weil K-05 Rechte nur klein schreibt (`RightPattern`).
@@ -198,3 +198,10 @@ Schema `items`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1; Preise `num
 - **Demo:** `ItemsDemo` (Order 40): die sechs Artikel des Mockups mit festen Nummern, fünf Kategorien, `A-00214` mit Staffel ab 5 Rollen
   (62,00) und Händlerpreis 55,00 (nur mit `contacts`), `A-00300` Wandhalter mit zwei Varianten.
 - Ereignisse: `items.item.updated` auch nach Änderungen an Preisen, Bildern, Merkmalen und beim Löschen einer Kategorie.
+- **Steuerprofil:** Umrechnung (`LineAsync`), Marge bei Bruttopreisen und die erlaubten Satzklassen kommen aus `ITaxProfiles.ForCompanyAsync`
+  (V-04), also mit den Daten der Module über dem Profil; gezählt werden nur die Sätze des Landes des Profils.
+- **Für V-05:** `ItemLine` passt auf `DocumentLineInput`: `Number` → `ItemNumber`, `Name`, `Description`, `UnitPrice` (im verlangten
+  `PriceMode` des Belegs), `RateClass`; für `Unit` ist `UnitLabel` der Text, den der Beleg druckt (`Unit` ist der Schlüssel der Werteliste).
+- **Tests:** Die Kerntests lassen die Module des Produkts über `ProductModules` (V-13) aus; `items` wird dort von selbst gefunden.
+  `NumberTests` zählt die Nummernkreise jetzt ohne die des Produkts, `NotificationKit.DispatchAsync` stellt zu, bis nichts mehr fällig
+  ist (mit mehr Kernmodulen lagen mehr als zwei Durchgänge à 50 Ereignisse in der gemeinsamen Datenbank).
