@@ -13,7 +13,20 @@
 <meta name="robots" content="noindex" />
 <title>@title</title>
 <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
-@* PWA (K-23): the manifest, the apple-touch-icon and the mobile-web-app metas go here. *@
+@* PWA (K-23): the manifest, the icons, the colour of the status bar (the page background of the look airy; MatUi follows the theme under a look),
+   the metas of an app on the home screen, and pwa.js (the service worker, the kept pages, no connection). *@
+<link rel="icon" type="image/png" sizes="32x32" href="~/img/favicon-32.png" />
+<link rel="manifest" href="~/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
+<meta name="theme-color" content="#e4ecee" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#12181b" media="(prefers-color-scheme: dark)" />
+<meta name="application-name" content="MatBiz" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="MatBiz" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="format-detection" content="telephone=no" />
+<script src="~/js/pwa.js" asp-append-version="true" defer></script>
 <script src="@UiAssets.BootScript" asp-append-version="true"></script>
 @foreach (var stylesheet in UiAssets.Stylesheets)
 {

@@ -55,6 +55,12 @@
             <partial name="_Topbar" model="new ShellPart(shell) { Crumbs = crumbs, Actions = actions }" />
 
             <main class="@pageClass" id="main">
+                @* no connection (K-23): pwa.js shows it, on a kept copy with the time it is from *@
+                <div class="mat-alert mat-alert--warning" role="status" data-offline-banner hidden>
+                    @UiHtml.Icon("plug")
+                    <div class="mat-alert__body"><strong>@L["host.Shell.Offline.Title"]</strong> <span data-offline-text>@L["host.Shell.Offline.Text"]</span></div>
+                </div>
+
                 @if (!ownHead)
                 {
                     <div class="mat-page__head">

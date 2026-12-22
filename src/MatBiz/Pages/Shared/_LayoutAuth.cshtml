@@ -2,11 +2,11 @@
 @inject ShellRoot Root
 @{
     // A page without the menu (sign-in, first setup; K-03): a centred card on the plain page background (MatUi mat-auth). The page draws its card
-    // (mat-auth__card) itself; ViewData["Title"] names it.
+    // (mat-auth__card) itself; ViewData["Title"] names it. ViewData["ClearKept"] (the sign-in page) lets pwa.js clear the kept pages (K-23).
     var title = ViewData["Title"] as string ?? "MatBiz";
 }
 <!DOCTYPE html>
-<html @Root.Attributes()>
+<html @Root.Attributes(ViewData["ClearKept"] is true)>
 <head>
     <partial name="_Head" model="title" />
 </head>

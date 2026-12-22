@@ -1,0 +1,19 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@{
+    // The page the service worker shows when there is no connection and no kept copy of the page that was asked for (K-23). Anonymous and
+    // without data of anybody: the worker keeps it when it installs, in the language of that moment. pwa.js tries again by itself and with the button.
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["host.Offline.Title"].Value;
+}
+<div class="mat-auth__card" data-offline-page>
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1>@L["host.Offline.Title"]</h1>
+        <p class="mat-muted">@L["host.Offline.Text"]</p>
+        <p class="mat-muted" aria-live="polite" data-offline-status>@L["host.Offline.Status"]</p>
+    </div>
+    <div class="mat-btn-row mat-btn-row--plain">
+        <button type="button" class="mat-btn mat-btn--primary mat-btn--block" data-reconnect>@UiHtml.Icon("refresh")<span>@L["host.Offline.Retry"]</span></button>
+    </div>
+</div>
