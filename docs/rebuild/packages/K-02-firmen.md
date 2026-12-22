@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-01]
-status: in-arbeit
+status: fertig
 ---
 
 # K-02 · Firmen und ihre Stammdaten
@@ -114,21 +114,21 @@ Schema `kernel`, alle Entitäten `internal`.
 
 ## Fertig, wenn
 
-- [ ] Domain-Tests `SlugTests`, `IbanTests` (gültige und falsche Prüfsumme, Leerzeichen, Kleinschreibung), `VatIdTests`,
+- [x] Domain-Tests `SlugTests`, `IbanTests` (gültige und falsche Prüfsumme, Leerzeichen, Kleinschreibung), `VatIdTests`,
       `SenderLineTests` sind grün.
-- [ ] `CompanyTests.A_company_keeps_its_master_data_and_a_stale_revision_is_a_conflict`.
-- [ ] `CompanyTests.A_slug_is_unique_and_made_from_the_name`, `…An_invalid_iban_is_refused_at_its_field`,
+- [x] `CompanyTests.A_company_keeps_its_master_data_and_a_stale_revision_is_a_conflict`.
+- [x] `CompanyTests.A_slug_is_unique_and_made_from_the_name`, `…An_invalid_iban_is_refused_at_its_field`,
       `…There_is_always_at_most_one_default_bank_account`.
-- [ ] `CompanyTests.A_logo_is_recognised_by_its_bytes_and_a_script_in_an_svg_is_refused`.
-- [ ] `MemberTests.A_person_sees_only_their_companies_and_an_administrator_all`, `…The_resolver_refuses_a_company_the_person_is_no_member_of`,
+- [x] `CompanyTests.A_logo_is_recognised_by_its_bytes_and_a_script_in_an_svg_is_refused`.
+- [x] `MemberTests.A_person_sees_only_their_companies_and_an_administrator_all`, `…The_resolver_refuses_a_company_the_person_is_no_member_of`,
       `…A_deactivated_company_is_not_offered_and_keeps_its_data`.
-- [ ] `ReaderTests.A_module_reads_the_company_of_the_actor_only`: `ICompanyReader` liefert nie die Stammdaten einer anderen Firma.
-- [ ] Seitentest: Stammdaten ändern, Bankverbindung anlegen, Logo hochladen, Firma wechseln (Cookie gesetzt, nächste Seite zeigt die
+- [x] `ReaderTests.A_module_reads_the_company_of_the_actor_only`: `ICompanyReader` liefert nie die Stammdaten einer anderen Firma.
+- [x] Seitentest: Stammdaten ändern, Bankverbindung anlegen, Logo hochladen, Firma wechseln (Cookie gesetzt, nächste Seite zeigt die
       andere Firma); ohne das Recht antworten die Seiten mit 403, `/Settings/Companies` einem Nicht-Verwalter ebenso. Die Seiten sind
       bei 390 px bedienbar.
-- [ ] `MemberTests.A_new_person_joins_the_only_company_with_the_default_role` und `…A_new_person_joins_nothing_when_there_are_several`.
-- [ ] Die Endpunkte aus `CompanyApi` sind über ihre Dienste getestet; `PUT company` mit alter `revision` ergibt `BizConflictException`.
-- [ ] `git grep -n "companyName"` findet auf `next` nichts; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] `MemberTests.A_new_person_joins_the_only_company_with_the_default_role` und `…A_new_person_joins_nothing_when_there_are_several`.
+- [x] Die Endpunkte aus `CompanyApi` sind über ihre Dienste getestet; `PUT company` mit alter `revision` ergibt `BizConflictException`.
+- [x] `git grep -n "companyName"` findet auf `next` nichts; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -146,3 +146,51 @@ Schema `kernel`, alle Entitäten `internal`.
   Belegkern (V-04). Diese Seite zeigt nur einen Hinweis, wenn beide fehlen.
 - Stilllegen statt löschen: Zu einer Firma gehören Belege mit Aufbewahrungsfrist. `IsActive = false` nimmt sie aus der Auswahl; ihre
   Daten bleiben, und ein Verwalter kann sie wieder aktivieren.
+
+### Umsetzung (22.12.2026)
+
+- **Domain** (`MatBiz.Domain/Companies`, Paket 0.2.0): `Slug` (dazu `Numbered` für `-2`, `-3` …), `Iban` (`Normalize`, `IsValid`,
+  `Format` in Vierergruppen), `Bic`, `SenderLine`, `LogoImage` (`Sniff`/`Inspect`: Art, Breite und Höhe aus den Bytes, SVG mit
+  `<script`, `on…=`, `<foreignObject`, `<!ENTITY` oder `javascript:` abgelehnt, auch hinter den ersten 64 KB).
+  **Abweichung:** `VatId` gab es schon (V-03, `MatBiz.Domain.Tax.VatId` mit `Normalize`); `LooksValid` (für `DE` genau neun
+  Ziffern) steht dort statt in einer zweiten Klasse `Companies.VatId`, die Tests in `Tax/VatIdTests`.
+- **Die IBAN der Beispielfirma war falsch** (`DE12 2005 0550 1234 5678 90` hat keine gültige Prüfziffer): jetzt
+  `DE34 2005 0550 1234 5678 90` in `DemoContext`, `DemoTests`, F-06 und dem Mockup 03.
+- **Daten:** `Company` (`BizEntity`, `ISoftDeletable`, `ChangeLogCompanyId => Id`), `CompanyBankAccount`, `CompanyLogo`
+  (`INotAudited`, eindeutig je Firma; ein entferntes Logo ist eine gelöschte Zeile, die das nächste wieder nimmt), `CompanyMember`
+  (`BizEntity` ohne Firmenfilter, Änderungsprotokoll unter ihrer Firma); Konfigurationen in `src/MatBiz.Kernel/Companies/`, eine
+  Migration `Companies` nach `AuditLog` (K-14). IBAN eindeutig je Firma über einen gefilterten Index (`UpdateState <> 0`), damit eine
+  gelöschte IBAN wieder angelegt werden kann; „ein Standard“ hält der Dienst (ein Index darauf würde beim Wechsel des Standards in einem
+  `SaveChanges` je nach Reihenfolge der Updates scheitern). Keine Fremdschlüssel auf `Company`.
+- **`BizDbContext`:** Eine neue Firma bekam im Änderungsprotokoll und im Audit-Log `CompanyId = 0`: Der Schlüssel aus der Datenbank
+  steht bis `AcceptAllChanges` nur im Eintrag, nicht in der Entität. `ChangeCompany` liest ihn dort (kleine Änderung, getestet in
+  `CompanyTests.A_company_keeps_…`).
+- **Dienste** (Kern, `MatBiz.Kernel.Companies`): `CompanyService` wie im Paket, dazu `IdOfAsync(appId)` (der Schlüssel für
+  `BizActor.CompanyId`, Demo und Tests); `DeleteBankAccountAsync` nimmt optional die `revision`. Fehler als `BizException` mit Feld
+  (`required`, `too_long`, `invalid`, `invalid_vat_id`, `invalid_iban`, `invalid_bic`, `taken`, `too_large`, `not_an_image`,
+  `unsafe_svg`), `forbidden`, `not_found`, `no_company`. Ereignisse `kernel.company.created/changed/deactivated`
+  (`CompanyEvents`, Nutzlast `CompanyEvent`) immer im Namen der betroffenen Firma (`RunAs`), auch wenn ein Verwalter aus einer anderen
+  handelt; Bank und Logo melden `changed`. `ICompanySetupStep` laufen nach dem Commit, je Schritt in der neuen Firma.
+  **Zusatz:** `ICompanyMemberStep` (`JoinedAsync(companyId, personId)`) für jede neue Mitgliedschaft (`SetMembersAsync`,
+  `SetCompaniesAsync`, `JoinNewPersonAsync`): darüber gibt K-04 die Standardrolle. `ChoicesAsync(personId, isAdmin)` hat wie der
+  Resolver den Schalter für Verwalter. `JoinNewPersonAsync` ändert nichts für eine Person, die schon irgendwo Mitglied ist.
+- **Welche Firma gilt:** `RequestCompanyMiddleware` (Host) ruft je Anfrage `ICompanyResolvingHost.ResolveCompanyAsync`;
+  `StandaloneBizHost` löst für seine Person mit dem Cookie `matbiz.company` auf (Nobody kostet keine Abfrage). Bis K-03 ist die Person
+  immer Nobody; K-03 setzt nur die Person aus der Sitzung, die Firma kommt dann von selbst. Die Testtür (`TestBizHost`) löst für
+  `TestActors.Member(personId, …)`/`Administrator()` (Akteure ohne feste Firma) über denselben Weg auf.
+- **Seiten:** `/Company` (Allgemein mit Kontakt für die E-Rechnung, Währung, Sprache, Zeitzone), `/Company/Tax` (Hinweis, wenn
+  Steuernummer und USt-IdNr. fehlen), `/Company/Bank` + `/Company/Bank/Edit`, `/Company/Logo` (Bild über `?handler=Image` mit eigener
+  CSP `sandbox`), `POST /Company/Switch` (prüft wie der Resolver, Cookie `HttpOnly`, `SameSite=Lax`, ein Jahr; fremde `returnUrl`
+  → `/`), `/Settings/Companies` (Suche, Filter aktiv/stillgelegt, Pager) und `/Settings/Companies/Edit` (Name, Kürzel, Anschrift,
+  Stilllegen/Aktivieren). Ohne Firma 404, ohne Recht 403. Bei 390 px (dunkel) und 1360 px einmalig mit Playwrights Headless-Shell gegen
+  die Test-App über Kestrel geprüft: kein waagrechtes Scrollen, alle Felder und Knöpfe im Bild; die Reiter scrollen bei 390 px.
+  Menüeintrag und Firmenwahl in der Shell fehlen (K-11). Ein Durchlauf von Ende zu Ende fehlt, bis es eine Anmeldung gibt (K-03).
+- **API:** `CompanyApi.Map` ist nicht eingehängt (K-16). Revision als `?revision=`; Fehler als Problem Details mit `code` (und
+  `field`, bei 409 `currentRevision`): 403 `forbidden`, 404 `not_found`/`no_company`, 409 `conflict`, sonst 400. K-16 kann
+  `CompanyApi.Run` durch seine gemeinsame Fehlerbehandlung ersetzen. Getestet über die Dienste, die Routen und einmal über HTTP
+  (`IStartupFilter` wie bei K-14).
+- **Demo:** `CompanyDemo` (Order 10) legt „Klangwerk HiFi GmbH“ mit Stammdaten, Kontakt, Steuernummer und Geschäftskonto an und setzt
+  `DemoContext.CompanyId` (`company.klangwerk`). `BizFactory.CreateCompanyAsync(name, members…)` liefert `TestCompany(Id, AppId, Slug)`.
+- `MatBiz.Contracts` 0.4.0 (`Companies/`, `KernelRights.CompanyManage`), `MatBiz.Domain` 0.2.0. `companyName` steht nur noch in
+  Dokumenten, nicht im Code. Texte `company.de.json`/`company.en.json`, darunter `company.NoCompany.*` für die Hinweisseite von C-02.
+
