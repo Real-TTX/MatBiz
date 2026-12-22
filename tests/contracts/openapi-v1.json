@@ -2422,6 +2422,77 @@
         }
       }
     },
+    "/api/apps/v1/company/stationery": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getCompanyStationery",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationeryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putCompanyStationery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationeryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationeryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/company/stationery/sample": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postCompanyStationerySample",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationeryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/todos": {
       "get": {
         "tags": [
@@ -8064,6 +8135,133 @@
           }
         },
         "description": "The body of a \u0060DELETE\u0060 of the staff module: the revision the client saw."
+      },
+      "StationeryDto": {
+        "required": [
+          "design",
+          "layout",
+          "logoSize",
+          "accentColor"
+        ],
+        "type": "object",
+        "properties": {
+          "design": {
+            "type": "string",
+            "description": "IReadOnlyList\u0026lt;string\u0026gt; StationeryChoices.Designs."
+          },
+          "layout": {
+            "type": "string",
+            "description": "IReadOnlyList\u0026lt;string\u0026gt; StationeryChoices.Layouts."
+          },
+          "logoSize": {
+            "type": "string",
+            "description": "IReadOnlyList\u0026lt;string\u0026gt; StationeryChoices.LogoSizes."
+          },
+          "accentColor": {
+            "type": "string",
+            "description": "The accent (\u0060#rrggbb\u0060)."
+          },
+          "signature": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A line in handwriting beside the closing text; null for none."
+          },
+          "footerColumns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The columns of the footer written by hand, with placeholders (\u0060{Name}\u0060, \u0060{Iban}\u0060 \u2026); empty: made from the master data."
+          },
+          "defaultFooterColumns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The standard columns of the footer in the language of the company, with placeholders (to start writing one\u0027s own from)."
+          },
+          "footerPlaceholders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The placeholders a column of the footer may use."
+          },
+          "isSaved": {
+            "type": "boolean",
+            "description": "Whether the company has chosen anything (false: every value is the default)."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision; 0 while nothing is saved.",
+            "format": "int64"
+          }
+        },
+        "description": "The stationery of the company (V-07): how its documents look. The logo belongs to the master data (\u0060ICompanyReader.LogoAsync\u0060); here\r\nare only its size and place. Values the company never chose are the defaults."
+      },
+      "StationeryInput": {
+        "type": "object",
+        "properties": {
+          "design": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "layout": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoSize": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\u0060#\u0060 and six hex digits."
+          },
+          "signature": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "At most 60 characters."
+          },
+          "footerColumns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "At most four texts of at most 1000 characters; all empty (or the standard) keeps none."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (for the API; a page sends it as its own field).",
+            "format": "int64"
+          }
+        },
+        "description": "What a page or a client sends to save the stationery. Empty values take the default."
       },
       "SubscriptionsInput": {
         "required": [
