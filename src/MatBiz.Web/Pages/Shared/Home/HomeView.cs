@@ -70,11 +70,11 @@ public static class HomeView
     public static string Percent(decimal value, decimal max)
     {
         var share = max <= 0 ? 0 : Math.Clamp(value / max * 100, 0, 100);
-        return Math.Round(share, 1).ToString(CultureInfo.InvariantCulture);
+        return Math.Round(share, 1).ToString("0.#", CultureInfo.InvariantCulture);
     }
 
     /// <summary>A number for an attribute (<c>data-value</c>): invariant, a point as the decimal sign.</summary>
-    public static string Invariant(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+    public static string Invariant(decimal value) => value.ToString("0.############################", CultureInfo.InvariantCulture);
 
     /// <summary>The largest value of every series of <paramref name="chart"/> that is not below zero (the full meter of the table).</summary>
     public static decimal MaxOf(ChartTile chart)

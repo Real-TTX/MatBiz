@@ -151,7 +151,7 @@ public sealed class EditionTests(EditionsFactory app)
         var result = await app.EditionsAsync(EditionActors.Manager(company), e => e.ApplyAsync("probe"));
         Assert.Equal(promised, result.Changes);
 
-        // and it is done: the modules, the own list with its value, the fields, the settings, the number pattern
+        // and it is done: the modules, the own list with its value, the fields, the settings, the number pattern, the home page
         Assert.Equal(
             [
                 (EditionChangeKind.SwitchOn, "pay"), (EditionChangeKind.SwitchOn, "till"),
@@ -159,7 +159,7 @@ public sealed class EditionTests(EditionsFactory app)
                 (EditionChangeKind.Create, "custom.versand"), (EditionChangeKind.Create, "custom.versand:paket"),
                 (EditionChangeKind.Create, "shop.order:versandart"), (EditionChangeKind.Create, "shop.order:notiz"),
                 (EditionChangeKind.Set, "shop.mode"), (EditionChangeKind.Set, "shop.days"),
-                (EditionChangeKind.Set, "shop.receipt"),
+                (EditionChangeKind.Set, "shop.receipt"), (EditionChangeKind.Set, "shop.tile"),
                 (EditionChangeKind.Set, "numbers.Title"), (EditionChangeKind.Set, "kernel.Area.Sales"),
                 (EditionChangeKind.Set, "areaOrder"),
             ],

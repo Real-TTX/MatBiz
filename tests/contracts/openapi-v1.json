@@ -1374,6 +1374,28 @@
         }
       }
     },
+    "/api/apps/v1/home": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getHome",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/mail": {
       "get": {
         "tags": [
