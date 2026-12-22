@@ -96,21 +96,21 @@ DTOs in `src/MatBiz.Contracts/Transfer/`.
 
 ## Fertig, wenn
 
-- [ ] `CsvTests` (Port, in den Domain-Tests): `A_spreadsheet_file_with_semicolons_quotes_and_line_breaks_is_read`,
+- [x] `CsvTests` (Port, in den Domain-Tests): `A_spreadsheet_file_with_semicolons_quotes_and_line_breaks_is_read`,
       `Commas_and_windows_1252_are_understood`, `Written_cells_cannot_become_formulas`,
       `Numbers_are_read_in_german_and_international_writing`, `Columns_are_matched_by_name_label_or_alias`; neu:
       `A_negative_number_is_written_as_a_number`.
-- [ ] `TransferTests` (Port, gegen PostgreSQL, mit Testziel und Testquelle): `A_file_is_checked_then_imported_through_the_rules_of_the_module`,
+- [x] `TransferTests` (Port, gegen PostgreSQL, mit Testziel und Testquelle): `A_file_is_checked_then_imported_through_the_rules_of_the_module`,
       `The_pages_go_upload_mapping_check_import`, `Targets_and_sources_need_their_own_rights`.
-- [ ] Neu: `The_test_run_saves_nothing`, `A_row_that_fails_does_not_stop_the_others`, `A_file_beyond_the_limits_is_refused_and_leaves_nothing_behind`,
+- [x] Neu: `The_test_run_saves_nothing`, `A_row_that_fails_does_not_stop_the_others`, `A_file_beyond_the_limits_is_refused_and_leaves_nothing_behind`,
       `Targets_of_a_module_that_is_off_are_gone`, `An_export_from_a_list_follows_its_filter_and_sorting`,
       `Another_company_never_sees_the_job_or_the_file`.
-- [ ] Der Probelauf über die API (`dryRun=true`) und der über die Seite liefern dieselben Zahlen (Test).
-- [ ] Die Fehlerliste als CSV nennt Zeile, Spalte und Meldung in der Sprache der Person; die Zeilennummer ist die der Datei (Kopfzeile = 1).
-- [ ] Nach einem Import und nach sieben Tagen liegt keine hochgeladene Datei mehr unter `{data}/tmp/import` (Test mit gestellter Uhr).
-- [ ] Ende zu Ende (`tests/e2e`): Datei hochladen, Zuordnung ändern, prüfen, importieren, aus der Liste exportieren und die Datei wieder
+- [x] Der Probelauf über die API (`dryRun=true`) und der über die Seite liefern dieselben Zahlen (Test).
+- [x] Die Fehlerliste als CSV nennt Zeile, Spalte und Meldung in der Sprache der Person; die Zeilennummer ist die der Datei (Kopfzeile = 1).
+- [x] Nach einem Import und nach sieben Tagen liegt keine hochgeladene Datei mehr unter `{data}/tmp/import` (Test mit gestellter Uhr).
+- [x] Ende zu Ende (`tests/e2e`): Datei hochladen, Zuordnung ändern, prüfen, importieren, aus der Liste exportieren und die Datei wieder
       einlesen. Die drei Seiten sind bei 390 px bedienbar (Zuordnung als Liste aus Feld und Auswahl, keine breite Tabelle).
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -126,3 +126,34 @@ DTOs in `src/MatBiz.Contracts/Transfer/`.
   die Bezeichnungen in beiden Sprachen und die Aliase.
 - Liegt K-15 schon vor, darf die hochgeladene Datei über `IFiles` mit dem Zweck `import` gehen statt über einen eigenen Ordner; an den
   Diensten ändert das nichts.
+
+### Stand nach K-21 (22.12.2026)
+
+- **Datei-Ablage:** eigener Ordner `{data}/tmp/import/<firma>/<32 hex>.csv` (`TransferStore`), nicht `IFiles`: K-15 hält Dateien als
+  Datensätze für immer und weist Windows-1252 als `type_not_allowed` ab. Der Import liest UTF-8 (mit oder ohne BOM), UTF-16 mit BOM und
+  sonst Windows-1252 (von Hand übersetzt, auch `€` = 0x80), also auch die deutsche Excel-Ausgabe „CSV (Trennzeichen-getrennt)“. Abgewiesen
+  wird `not_csv`: andere Endung als `.csv`/`.txt`/`.tsv`, NUL-Bytes, ZIP (`.xlsx`), OLE (`.xls`), PDF. Der Kern-Job `TransferCleanup`
+  (alle sechs Stunden je Firma) löscht Dateien nach sieben Tagen; der Import wird dann `Failed`.
+- **Abweichungen von den Verträgen:** `IImportTarget.FieldsAsync` und `IExportSource.ColumnsAsync` sind asynchron (eigene Felder K-10 kommen
+  je Firma aus der Datenbank); `Module` steht nicht im Interface, sondern kommt aus dem Manifest (`ImportTarget<T>()`/`ExportSource<T>()`), so
+  kann ein Ziel sich nicht einem fremden Modul zuschreiben. `IExportSource.ListId` nennt die Liste (K-12), deren Adresse der Export liest.
+  `ImportRowResult(Guid? Id, IReadOnlyList<ImportError>)` statt eines Wörterbuchs (eine Zeile darf zwei Fehler an einem Feld haben).
+  `ImportFileAsync` nimmt `FileUpload` statt `Stream` (Endung und Name wie beim Hochladen). `ITransfers` hat dazu `TargetAsync`,
+  `SourceAsync`, `ExportListAsync` und `Limits`.
+- **Zeilen:** Jede Zeile geht in einem eigenen DI-Bereich als dieselbe Person an das Ziel (`ImportRows.RunAsync` macht aus einer
+  `BizException` den Fehler in der Sprache der Person); wirft ein Modul etwas Unerwartetes oder scheitert sein Speichern, wird die Zeile als
+  „ließ sich nicht verarbeiten“ geführt und der Bereich neu gemacht, damit ein halber Speichervorgang die nächste Zeile nicht verdirbt.
+  `RunAsync` setzt den Auftrag per `ExecuteUpdate` von `Checked` auf `Running`; nur wer das schafft, importiert. Die Zeilennummer ist die
+  Zeile der Datei, in der der Datensatz beginnt (`CsvRow.Line`; eine Zelle mit Umbruch verschiebt die folgenden).
+- **Ein Import über die API** (`dryRun=false`) wird als abgeschlossener Auftrag mit Fehlern gespeichert und meldet `kernel.import.completed`;
+  der Probelauf der API speichert nichts.
+- **„Exportieren“ in der Liste:** MatUi 0.18.1 hat in `_MatToolbar` keinen Platz für Aktionen; die Aktion steht deshalb in der Reihe der
+  Ansichten (`_BizViews`, `data-list-export`, `ViewsModel.ExportHref`). Eine Listenseite gibt
+  `ListExport.HrefAsync(transfers, type, state.Request)` an `ListViews.Page(…, exportHref)`; Vorlage `Areas/sample/Pages/Index`. Für Module:
+  `ListRunner.AllAsync(query, request, spec, select)` liefert alle Zeilen einer Liste ohne Seiten.
+- **Beispielmodul:** bekommt Ziel und Quelle `sample.notes` (`Business/NoteTransfer.cs`, Recht `sample.notes.export`,
+  `SampleService.ValidateAsync`/`ExportAsync`), weil der Ende-zu-Ende-Lauf ein Ziel in der laufenden App braucht. Die Tests haben ein
+  eigenes Testmodul `transfertest` (`tests/MatBiz.Tests/Transfer/TransferFactory.cs`).
+- **Seiten** sind Kernseiten unter `src/MatBiz.Web/Pages/Transfer` (Eintrag „Import & Export“ unter Einstellungen › Daten, Recht
+  `kernel.transfer.import`); Downloads (Export, Vorlage, Fehlerliste) antworten nie mit HTML (`FileDownload`), `sw.js` bleibt unverändert.
+- Contracts 0.23.0, Domain 0.6.0 (`Transfer/Csv`, `ImportValue`, `ColumnMatch`); Kern-Migration `ImportJobs` (auf `SavedViews`).

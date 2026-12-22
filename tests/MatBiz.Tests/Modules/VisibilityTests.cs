@@ -16,7 +16,7 @@ public sealed class VisibilityTests(ModuleFactory app)
         var modules = app.Modules;
 
         // the kernel's rights are always there (K-04); here the modules'
-        Assert.Equal(["alpha.things.read", "sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));
+        Assert.Equal(["alpha.things.read", "sample.notes.export", "sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));
         Assert.Equal(["/alpha", "/sample"], modules.Contributions<MenuEntry>(company.Id).Select(e => e.Href).Order(StringComparer.Ordinal));
         Assert.Equal(["alpha.basic", "sample.notes"], (await modules.FeaturesAsync(company.Id)).Order(StringComparer.Ordinal));
         Assert.Empty(ModuleRights(modules, companyId: null));
@@ -37,7 +37,7 @@ public sealed class VisibilityTests(ModuleFactory app)
 
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("beta"));
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("alpha"));
-        Assert.Equal(["sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));
+        Assert.Equal(["sample.notes.export", "sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));
         Assert.Equal(["/sample"], modules.Contributions<MenuEntry>(company.Id).Select(e => e.Href));
         Assert.Equal(["sample.notes"], await modules.FeaturesAsync(company.Id));
 

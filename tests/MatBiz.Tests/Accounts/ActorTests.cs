@@ -35,7 +35,7 @@ public sealed class ActorTests(BizFactory app)
         Assert.Equal((account.PersonId, company.Id, false, "Browser"), (seen.PersonId, seen.CompanyId, seen.IsAdmin, seen.Channel));
         Assert.StartsWith("Person ", seen.DisplayName, StringComparison.Ordinal);
         // K-04: a new member of a company has the role "Mitarbeit" there
-        Assert.Equal([MatBiz.Sample.SampleModule.NotesRead, MatBiz.Sample.SampleModule.NotesWrite], seen.Rights.Where(r => r.StartsWith("sample.", StringComparison.Ordinal)));
+        Assert.Equal([MatBiz.Sample.SampleModule.NotesExport, MatBiz.Sample.SampleModule.NotesRead, MatBiz.Sample.SampleModule.NotesWrite], seen.Rights.Where(r => r.StartsWith("sample.", StringComparison.Ordinal)));
 
         // the same browser after the sign-out is nobody
         using (await client.LogoutAsync())
