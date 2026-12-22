@@ -158,5 +158,7 @@
   "company.Error.Color": "This is no colour. Give it as # and six hex digits, for example #8b5e3c.",
   "company.Error.FooterColumns": "The footer has at most {0} columns.",
   "company.Error.FooterLines": "A column of the footer has at most {0} lines.",
-  "company.Tax.VatIdMissing": "Add the VAT number. It belongs on every invoice."
+  "company.Tax.VatIdMissing": "Add the VAT number. It belongs on every invoice.",
+  "company.Tax.NoProfile": "MatBiz has no tax rules for the country of your company yet; it works as in Germany.",
+  "company.SavedCurrency": "Saved: the currency is now {0}, check your prices."
 }

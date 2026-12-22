@@ -315,6 +315,179 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_country_the_installation_kept_does_not_make_contacts_german()
+    {
+        // as next wrote it: the page of the installation saved the old default DE with any other setting
+        var zurich = await CompanyAsync("Global", Swiss(), "CH44 3199 9123 0008 8901 2");
+        await app.AsAsync(TestActors.Admin(zurich), sp => sp.GetRequiredService<SettingsService>().SaveAsync("contacts", MatBiz.Contracts.Settings.SettingScope.Global,
+            new MatBiz.Contracts.Settings.SettingsInput(new Dictionary<string, string?> { ["contacts.defaultCountry"] = "DE" })));
+
+        var hotel = await ContactAsync(zurich, new ContactInput { Name = "Hotel Seeblick", IsCustomer = true, IsBusiness = true, Street = "Seestrasse 5", PostalCode = "6006", City = "Luzern" });
+        var bill = await BillAsync(zurich, hotel, ("Beratung", 1m, 100m, TaxRateClasses.Standard));
+        Assert.Equal(("CH", TaxCaseKeys.Taxable, 8.10m), (bill.Contact!.Country, bill.TaxCase, bill.Totals.Tax));
+
+        var vienna = await CompanyAsync("Global", Austrian(), "AT611904300234573201");
+        var graz = await ContactAsync(vienna, new ContactInput { Name = "Feinkost Huber", IsCustomer = true, IsBusiness = true, Street = "Herrengasse 3", PostalCode = "8010", City = "Graz" });
+        Assert.Equal(("AT", TaxCaseKeys.Taxable), (await BillAsync(vienna, graz, ("Kabel", 1m, 100m, TaxRateClasses.Standard))) is var at ? (at.Contact!.Country, at.TaxCase) : default);
+
+        // a value the company stored itself still counts, for contacts and addresses alike
+        await app.AsAsync(TestActors.Admin(zurich), sp => sp.GetRequiredService<SettingsService>().SaveAsync("contacts", MatBiz.Contracts.Settings.SettingScope.Company,
+            new MatBiz.Contracts.Settings.SettingsInput(new Dictionary<string, string?> { ["contacts.defaultCountry"] = "LI" })));
+        Assert.Equal("LI", await app.AsAsync(TestActors.Admin(zurich), sp => sp.GetRequiredService<ContactService>().DefaultCountryAsync()));
+    }
+
+    [DatabaseFact]
+    public async Task A_postal_code_that_does_not_fit_the_country_of_the_contact_gives_a_notice()
+    {
+        // a contact entered while the company was still German, then the company moves to Switzerland
+        var company = await app.CompanyAsync("Umzug Kontakt");
+        var luzern = await ContactAsync(company, new ContactInput { Name = "Hotel Seeblick", IsCustomer = true, IsBusiness = true, Street = "Seestrasse 5", PostalCode = "6006", City = "Luzern" });
+        await app.AsAsync(TestActors.Admin(company), async sp =>
+        {
+            var current = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
+            await sp.GetRequiredService<CompanyService>().SaveAsync(current.Id, current.ToInput() with { Country = "CH" }, current.Revision);
+        });
+
+        var bill = await BillAsync(company, luzern, ("Beratung", 1m, 100m, TaxRateClasses.Standard));
+        Assert.Equal("DE", bill.Contact!.Country);
+        Assert.Contains(bill.Problems, p => p is { Code: "address_postal_code_country", Field: "Contact.Country", Blocking: false });
+
+        // a fitting one gives none
+        var bern = await ContactAsync(company, new ContactInput { Name = "Atelier Bern", IsCustomer = true, IsBusiness = true, Street = "Gasse 1", PostalCode = "3011", City = "Bern", Country = "CH" });
+        Assert.DoesNotContain((await BillAsync(company, bern, ("Beratung", 1m, 100m, TaxRateClasses.Standard))).Problems, p => p.Code == "address_postal_code_country");
+    }
+
+    [DatabaseFact]
+    public async Task A_cancellation_goes_through_although_a_later_rule_judges_its_case()
+    {
+        // Germany: an intra-EU supply issued to a German VAT ID with the country AT, as next let it through
+        var hamburg = await CompanyAsync("Storno DE", new CompanyInput { Name = "Klangwerk Nord GmbH", Street = "Kai 1", PostalCode = "20457", City = "Hamburg", Country = "DE", VatId = "DE318204667" }, "DE89 3704 0044 0532 0130 00");
+        var wien = await ContactAsync(hamburg, new ContactInput { Name = "Studio Wien", IsCustomer = true, IsBusiness = true, Street = "Ring 1", PostalCode = "1010", City = "Wien", Country = "AT", VatId = "ATU87654321" });
+        var supply = await app.IssueAsync(hamburg, await BillAsync(hamburg, wien, ("Verst\u00e4rker", 1m, 900m, TaxRateClasses.Standard)));
+        Assert.Equal(TaxCaseKeys.IntraEuSupply, supply.TaxCase);
+        await RewriteContactAsync(hamburg, supply.Id, "ATU87654321", "DE987654321");
+        await CancelAsync(hamburg, supply);
+
+        // Switzerland: an export issued to Liechtenstein, which is inland since X-04
+        var zurich = await CompanyAsync("Storno CH", Swiss(), "CH44 3199 9123 0008 8901 2");
+        var berlin = await ContactAsync(zurich, new ContactInput { Name = "Klangraum Berlin GmbH", IsCustomer = true, IsBusiness = true, Street = "Allee 1", PostalCode = "10115", City = "Berlin", Country = "DE" });
+        var export = await app.IssueAsync(zurich, await BillAsync(zurich, berlin, ("Lautsprecher", 1m, 500m, TaxRateClasses.Standard)));
+        Assert.Equal(TaxCaseKeys.Export, export.TaxCase);
+        await RewriteContactAsync(zurich, export.Id, "\"DE\"", "\"LI\"");
+        await CancelAsync(zurich, export);
+    }
+
+    [DatabaseFact]
+    public async Task A_company_in_a_country_without_rules_treats_its_own_country_as_domestic()
+    {
+        var vaduz = await CompanyAsync("Vaduz", new CompanyInput { Name = "Alpenrose Anstalt", Street = "St\u00e4dtle 1", PostalCode = "9490", City = "Vaduz", Country = "LI" }, "LI21 0881 0000 2324 013A A");
+        var paris = await CompanyAsync("Paris", new CompanyInput { Name = "Atelier Lumi\u00e8re SARL", Street = "Rue 1", PostalCode = "75001", City = "Paris", Country = "FR", VatId = "FR12345678901" }, "FR76 3000 6000 0112 3456 7890 189");
+
+        var schaan = await ContactAsync(vaduz, new ContactInput { Name = "Werkstatt Schaan", IsCustomer = true, IsBusiness = true, Street = "Weg 2", PostalCode = "9494", City = "Schaan" });
+        var lyon = await ContactAsync(paris, new ContactInput { Name = "Studio Lyon SARL", IsCustomer = true, IsBusiness = true, Street = "Rue 2", PostalCode = "69001", City = "Lyon", VatId = "FR98765432109" });
+        foreach (var (company, contact, country) in new[] { (vaduz, schaan, "LI"), (paris, lyon, "FR") })
+        {
+            var bill = await BillAsync(company, contact, ("Beratung", 1m, 100m, TaxRateClasses.Standard));
+            Assert.Equal((country, TaxCaseKeys.Taxable), (bill.Contact!.Country, bill.TaxCase));
+            Assert.NotEqual(0m, bill.Totals.Tax);
+            Assert.Contains(bill.Problems, p => p is { Code: "tax_no_profile", Blocking: false });
+        }
+
+        Assert.Contains("noch keine Steuerregeln", System.Net.WebUtility.HtmlDecode(await app.ClientAs(TestActors.Admin(paris)).AssertPageAsync("/Company/Tax")), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Without_its_payment_part_a_swiss_document_names_the_same_account_on_paper_and_in_the_xml()
+    {
+        // a QR-IBAN with euros: no payment part, and no other account: neither paper nor XML names the QR-IBAN, the sentence names no account
+        var euro = await CompanyAsync("Konto", Swiss() with { Currency = "EUR" }, "CH44 3199 9123 0008 8901 2");
+        var hotel = await ContactAsync(euro, new ContactInput { Name = "Hotel Seeblick", IsCustomer = true, IsBusiness = true, Street = "Seestrasse 5", PostalCode = "6006", City = "Luzern", Country = "CH" });
+        var draft = await BillAsync(euro, hotel, EInvoiceFormat.Zugferd, ("Beratung", 1m, 100m, TaxRateClasses.Standard));
+        Assert.Contains(draft.Problems, p => p is { Code: "payment_account_missing", Blocking: false });
+        var alone = await app.IssueAsync(euro, draft);
+        var xml = (await XmlAsync(euro, alone)).ToString();
+        Assert.DoesNotContain("CH4431999123000889012", xml, StringComparison.Ordinal);
+        var print = await StoredPrintAsync(euro, alone.Id);
+        Assert.Null(print.SwissQrBill);
+        Assert.DoesNotContain("unten angegebene Konto", print.Terms, StringComparison.Ordinal);
+        Assert.DoesNotContain((await StoredStationeryAsync(euro, alone.Id)).FooterColumns.SelectMany(c => c), l => l.Contains("CH44", StringComparison.Ordinal));
+
+        // with a second account that is no QR-IBAN: footer and XML both name that one
+        await app.AsAsync(TestActors.Admin(euro), sp => sp.GetRequiredService<CompanyService>().SaveBankAccountAsync(
+            new BankAccountInput(null, "Konto 2", "Kantonalbank", "CH93 0076 2011 6238 5295 7", null, null, IsDefault: false), revision: null));
+        var second = await app.IssueAsync(euro, await BillAsync(euro, hotel, EInvoiceFormat.Zugferd, ("Beratung", 1m, 100m, TaxRateClasses.Standard)));
+        var root = await XmlAsync(euro, second);
+        Assert.Equal("CH9300762011623852957", Assert.Single(root.Descendants(), e => e.Name.LocalName == "IBANID").Value);
+        Assert.DoesNotContain(root.Descendants(), e => e.Name.LocalName == "PaymentReference");
+        Assert.Contains((await StoredStationeryAsync(euro, second.Id)).FooterColumns.SelectMany(c => c), l => l.Contains("CH93 0076 2011 6238 5295 7", StringComparison.Ordinal));
+        Assert.Contains("unten angegebene Konto", (await StoredPrintAsync(euro, second.Id)).Terms, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_german_company_with_a_swiss_qr_iban_keeps_it_on_paper()
+    {
+        var company = await app.CompanyAsync("QR DE");
+        await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<CompanyService>().SaveBankAccountAsync(
+            new BankAccountInput(null, "Konto", "Bank", "CH44 3199 9123 0008 8901 2", null, null, IsDefault: true), revision: null));
+
+        var issued = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Bill, (1m, 100m)));
+        Assert.Contains((await StoredStationeryAsync(company, issued.Id)).FooterColumns.SelectMany(c => c), l => l.Contains("CH44 3199", StringComparison.Ordinal));
+        Assert.Contains("unten angegebene Konto", (await StoredPrintAsync(company, issued.Id)).Terms, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_tax_page_and_the_paper_ask_for_the_vat_number_of_the_country()
+    {
+        // Austria without any number: the page asks for the UID, not for one of the two
+        var vienna = await CompanyAsync("Ohne", Austrian() with { VatId = null }, "AT611904300234573201");
+        var page = System.Net.WebUtility.HtmlDecode(await app.ClientAs(TestActors.Admin(vienna)).AssertPageAsync("/Company/Tax"));
+        Assert.Contains("Trag die UID- bzw. MWST-Nummer ein.", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("eine der beiden", page, StringComparison.Ordinal);
+
+        // Switzerland: a number stored without its suffix is printed with MWST for a company that charges it, on the bill and on the sample
+        var zurich = await CompanyAsync("Suffix", Swiss() with { VatId = "CHE-123.456.789" }, "CH44 3199 9123 0008 8901 2");
+        var hotel = await ContactAsync(zurich, new ContactInput { Name = "Hotel Seeblick", IsCustomer = true, IsBusiness = true, Street = "Seestrasse 5", PostalCode = "6006", City = "Luzern", Country = "CH" });
+        var issued = await app.IssueAsync(zurich, await BillAsync(zurich, hotel, ("Beratung", 1m, 100m, TaxRateClasses.Standard)));
+        Assert.Contains("MWST-Nr. CHE-123.456.789 MWST", (await StoredStationeryAsync(zurich, issued.Id)).FooterColumns.SelectMany(c => c));
+        var (sample, letterhead) = await app.AsAsync(TestActors.Admin(zurich), async sp =>
+            sp.GetRequiredService<StationeryService>().Sample(await sp.GetRequiredService<ICompanyReader>().CurrentAsync(), StationeryValues.None, null));
+        Assert.Equal("MWST", sample.TaxName);
+        Assert.Contains("MWST-Nr. CHE-123.456.789 MWST", letterhead.FooterColumns.SelectMany(c => c));
+    }
+
+    [DatabaseFact]
+    public async Task A_new_currency_is_said_after_saving_and_a_draft_keeps_its_own()
+    {
+        var company = await app.CompanyAsync("Waehrung");
+        var draft = await app.DraftAsync(company, TestDocumentsModule.Bill, (1m, 1000m));
+        Assert.Equal("EUR", draft.Currency);
+
+        var id = await app.AsAsync(TestActors.Admin(company), async sp => (await sp.GetRequiredService<ICompanyReader>().CurrentAsync()).Id);
+        var admin = app.ClientAs(TestActors.Administrator());
+        var edit = $"/Settings/Companies/Edit?id={id}";
+        await admin.AssertPageAsync(edit);
+        var current = await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<ICompanyReader>().CurrentAsync());
+        using (var saved = await admin.PostFormAsync(edit, new Dictionary<string, string>
+               {
+                   ["Id"] = id.ToString(),
+                   ["Name"] = current.Name,
+                   ["Slug"] = current.Slug ?? string.Empty,
+                   ["City"] = "Z\u00fcrich",
+                   ["Country"] = "CH",
+                   ["Revision"] = current.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
+               }))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.Redirect, saved.StatusCode);
+        }
+
+        Assert.Contains("die W\u00e4hrung ist jetzt CHF", System.Net.WebUtility.HtmlDecode(await admin.TextAsync("/Settings/Companies")), StringComparison.Ordinal);
+
+        // the draft saved again without a currency stays in euros
+        var again = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.Input((1m, 1000m)), draft.Revision));
+        Assert.Equal("EUR", again.Currency);
+    }
+
+    [DatabaseFact]
     public async Task The_german_company_beside_them_stays_as_it_was()
     {
         var company = await app.CompanyAsync("Hamburg");
@@ -389,6 +562,26 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
             var image = await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<IDocumentOutput>().PreviewAsync(document, page, 150));
             await File.WriteAllBytesAsync(Path.Combine(folder, $"{name}-page{page}.png"), image.Content);
         }
+    }
+
+    /// <summary>Changes the snapshot of the contact of an issued document behind the core, as an older version of MatBiz stored it.</summary>
+    private Task RewriteContactAsync(long company, Guid document, string from, string to) =>
+        app.AsAsync(TestActors.Admin(company), async sp =>
+        {
+            var documents = sp.GetRequiredService<KernelDbContext>().Set<MatBiz.Kernel.Documents.Document>();
+            var stored = (await documents.AsNoTracking().SingleAsync(d => d.AppId == document)).Contact!;
+            var changed = stored.Replace(from, to, StringComparison.Ordinal);
+            Assert.NotEqual(stored, changed);
+            return await documents.Where(d => d.AppId == document).ExecuteUpdateAsync(u => u.SetProperty(d => d.Contact, changed));
+        });
+
+    /// <summary>Takes <paramref name="original"/> back in full: the cancellation is issued and the original is cancelled.</summary>
+    private async Task CancelAsync(long company, DocumentDto original)
+    {
+        var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
+        Assert.DoesNotContain(counter.Problems, p => p.Blocking);
+        Assert.Equal(DocumentPhase.Issued, (await app.IssueAsync(company, counter)).Phase);
+        Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
     }
 
     /// <summary>The letterhead stored at the issue.</summary>

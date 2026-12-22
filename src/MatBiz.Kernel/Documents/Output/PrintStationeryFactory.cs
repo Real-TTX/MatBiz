@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Companies;
+using MatBiz.Domain.Tax;
 using MatBiz.Rendering;
 
 namespace MatBiz.Kernel.Documents.Output;
@@ -32,6 +33,9 @@ internal sealed record PrintCompany
 
     public string? VatId { get; init; }
 
+    /// <summary>Whether the company charges no VAT (small business): a Swiss number is then printed without the suffix MWST.</summary>
+    public bool SmallBusiness { get; init; }
+
     public string? Register { get; init; }
 
     public string? BankName { get; init; }
@@ -49,16 +53,15 @@ internal sealed record PrintCompany
     public string? Bank2Bic { get; init; }
 
     /// <summary>
-    /// The master data of the company, its default account and its second one. A QR-IBAN takes payments with a QR reference only (X-04): the
-    /// footer never names one; when the default account is one, it names the first account that is none, else no account (the payment part
-    /// names the QR-IBAN).
+    /// The master data of the company, the account to pay to and a second one. The account is the choice of <see cref="SwissPayment.Account"/>
+    /// in <paramref name="profile"/> (null: as before X-04, the default account): with a Swiss payment part the footer never names a QR-IBAN.
     /// </summary>
-    public static PrintCompany Of(CompanyDto company)
+    public static PrintCompany Of(CompanyDto company, TaxProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(company);
-        var plain = company.BankAccounts.Where(b => !SwissQrBills.IsQrIban(b.Iban)).ToList();
-        var first = company.DefaultBankAccount is { } chosen && !SwissQrBills.IsQrIban(chosen.Iban) ? chosen : plain.FirstOrDefault();
-        var second = plain.FirstOrDefault(b => b != first);
+        var swiss = profile?.PaymentSlip == PaymentSlip.SwissQrBill;
+        var first = SwissPayment.Account(profile ?? TaxProfiles.Germany, DocumentService.SellerOf(company), company.BankAccounts, null, onPaper: true);
+        var second = company.BankAccounts.FirstOrDefault(b => b.Iban != first?.Iban && !(swiss && SwissQrBills.IsQrIban(b.Iban)));
         return new PrintCompany
         {
             Name = company.Name,
@@ -73,6 +76,7 @@ internal sealed record PrintCompany
             Website = company.Website,
             TaxNumber = company.TaxNumber,
             VatId = company.VatId,
+            SmallBusiness = company.SmallBusiness,
             Register = company.Register,
             BankName = first?.BankName,
             Iban = first?.Iban,
@@ -84,12 +88,15 @@ internal sealed record PrintCompany
         };
     }
 
-    /// <summary>The snapshot of an issued document; its second account (which the snapshot does not keep) from <paramref name="company"/>, as at the issue.</summary>
-    public static PrintCompany Of(DocumentSellerDto seller, CompanyDto? company)
+    /// <summary>
+    /// The snapshot of an issued document; its second account (which the snapshot does not keep) from <paramref name="company"/>, as at the issue.
+    /// The account is the choice of <see cref="SwissPayment.Account"/> in <paramref name="profile"/> (null: the snapshot's, as before X-04).
+    /// </summary>
+    public static PrintCompany Of(DocumentSellerDto seller, CompanyDto? company, TaxProfile? profile = null)
     {
         ArgumentNullException.ThrowIfNull(seller);
-        var second = company is null ? null : Of(company);
-        var qrIban = SwissQrBills.IsQrIban(seller.Iban);
+        var second = company is null ? null : Of(company, profile);
+        var account = SwissPayment.Account(profile ?? TaxProfiles.Germany, seller, company?.BankAccounts, null, onPaper: true);
         return new PrintCompany
         {
             Name = seller.Name,
@@ -104,11 +111,12 @@ internal sealed record PrintCompany
             Website = seller.Website,
             TaxNumber = seller.TaxNumber,
             VatId = seller.VatId,
+            SmallBusiness = seller.SmallBusiness,
             Register = seller.Register,
-            BankName = qrIban ? second?.BankName : seller.BankName,
-            Iban = qrIban ? second?.Iban : seller.Iban,
-            Bic = qrIban ? second?.Bic : seller.Bic,
-            AccountHolder = qrIban ? second?.AccountHolder : seller.AccountHolder,
+            BankName = account?.BankName,
+            Iban = account?.Iban,
+            Bic = account?.Bic,
+            AccountHolder = account?.AccountHolder,
             Bank2Name = second?.Bank2Name,
             Bank2Iban = second?.Bank2Iban,
             Bank2Bic = second?.Bank2Bic,
@@ -136,7 +144,7 @@ internal sealed record PrintCompany
         ["Bank2Iban"] = string.IsNullOrWhiteSpace(Bank2Iban) ? null : Domain.Companies.Iban.Format(Bank2Iban),
         ["Bank2Bic"] = Bank2Bic,
         ["TaxNumber"] = TaxNumber,
-        ["VatId"] = string.IsNullOrWhiteSpace(VatId) ? null : Domain.Tax.VatId.Format(VatId),
+        ["VatId"] = string.IsNullOrWhiteSpace(VatId) ? null : Domain.Tax.VatId.Format(VatId, registered: !SmallBusiness),
         ["Register"] = Register,
     };
 }
@@ -211,7 +219,7 @@ internal static class PrintStationeryFactory
             return columns;
         }
 
-        var (placeholder, value) = first == 0 ? ("{VatId}", Domain.Tax.VatId.Format(company.VatId)) : ("{TaxNumber}", company.TaxNumber!);
+        var (placeholder, value) = first == 0 ? ("{VatId}", Domain.Tax.VatId.Format(company.VatId, registered: !company.SmallBusiness)) : ("{TaxNumber}", company.TaxNumber!);
         var line = Standard(language, vatIdLabel).SelectMany(c => c.Split('\n')).First(l => l.Contains(placeholder, StringComparison.Ordinal))
             .Replace(placeholder, value.Trim(), StringComparison.Ordinal);
         return columns.Count == 0 ? [[line]] : [.. columns.SkipLast(1), [.. columns[^1], line]];

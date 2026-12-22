@@ -62,7 +62,7 @@ public sealed class AddressService
         var contact = await ContactAsync(contactAppId, ct);
         var city = ContactRules.Text(input.City, 100, nameof(AddressInput.City))
             ?? throw new BizException(ContactRules.Required, "contacts.Error.CityRequired") { Field = nameof(AddressInput.City) };
-        var fallback = contact.Country ?? (_settings.Get(ContactsModule.DefaultCountry) is { Length: 2 } country ? country : (await _companies.CurrentAsync(ct)).Country);
+        var fallback = contact.Country ?? await ContactRules.DefaultCountryAsync(_settings, _companies, ct);
         var countryCode = ContactRules.Country(input.Country, fallback, nameof(AddressInput.Country))!;
         if (!Enum.IsDefined(input.Kind))
         {

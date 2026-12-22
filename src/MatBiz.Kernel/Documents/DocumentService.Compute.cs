@@ -25,6 +25,8 @@ internal sealed partial class DocumentService
     {
         public const string LinesMissing = "lines_missing";
         public const string BuyerVatIdByAmount = "tax_buyer_vat_id_amount";
+        public const string PostalCodeCountry = "address_postal_code_country";
+        public const string NoTaxProfile = "tax_no_profile";
         public const string LineNameMissing = "line_name_missing";
         public const string ContactMissing = "contact_missing";
         public const string AddressMissing = "address_missing";
@@ -70,7 +72,8 @@ internal sealed partial class DocumentService
         document.ContactName = Cut(Clean(party?.Name), Document.TextLength);
         document.BillingAddress = Json(input.BillingAddress);
         document.ShippingAddress = Json(input.ShippingAddress);
-        document.Currency = (Clean(input.Currency) ?? company.Currency).ToUpperInvariant();
+        // a stored draft keeps its currency when the input names none (X-04: the company may have changed its currency since); a new one takes the company's
+        document.Currency = (Clean(input.Currency) ?? (document.Id == 0 ? company.Currency : document.Currency)).ToUpperInvariant();
         document.PriceMode = input.PriceMode;
         document.TaxCase = Clean(input.TaxCase);
         document.ExemptionReason = Cut(Clean(input.ExemptionReason), 1000);
@@ -171,13 +174,21 @@ internal sealed partial class DocumentService
             document.TaxCase = TaxEngine.Suggest(profile, situation);
         }
 
+        // a counter document keeps the case of its original: what was issued is not judged again by rules that only judge the case (X-04: a
+        // cancellation always goes through, even when a rule came after the original)
         var supplyDate = document.SupplyDate ?? document.DocumentDate;
-        if (profile.Case(document.TaxCase) is { } headCase && headCase.Requires.HasFlag(TaxRequirement.LineOnly))
+        var regular = document.Kind == DocumentKind.Regular;
+        if (regular && profile.Case(document.TaxCase) is { } headCase && headCase.Requires.HasFlag(TaxRequirement.LineOnly))
         {
             Add(problems, Codes.TaxLineOnly, nameof(DocumentInput.TaxCase), null);
         }
 
-        var cases = new List<(string? Case, Guid? Line)> { (document.TaxCase, null) };
+        var cases = new List<(string? Case, Guid? Line)>();
+        if (regular)
+        {
+            cases.Add((document.TaxCase, null));
+        }
+
         foreach (var line in document.Lines.OrderBy(l => l.Position))
         {
             if (line.Kind == DocumentLineKind.Text)
@@ -565,27 +576,51 @@ internal sealed partial class DocumentService
             return;
         }
 
+        // a postal code that does not have the form of the contact's country: the country is likely wrong (a contact entered before the company
+        // changed its country), and with it the tax case
+        var partnerCountry = Clean(address?.Country) ?? Clean(party?.Country) ?? profile.Country;
+        if (TaxProfiles.Find(partnerCountry) is { } form && !form.PostalCodeFits(address?.PostalCode))
+        {
+            Notice(problems, Codes.PostalCodeCountry, "Contact.Country");
+        }
+
+        // a country without a profile of its own works with the German one: say so
+        var company = await CompanyAsync(ct);
+        if (TaxProfiles.Find(company.Country) is null)
+        {
+            Notice(problems, Codes.NoTaxProfile, "Company");
+        }
+
         if (profile.BuyerVatIdAbove is { } limit && party?.IsBusiness == true && Math.Abs(totals.Gross) > limit && string.IsNullOrWhiteSpace(party.VatId))
         {
             Notice(problems, Codes.BuyerVatIdByAmount, "Contact.VatId", limit.ToString("N0", CultureInfo.GetCultureInfo(Output.PrintDocumentBuilder.CultureOf(document.Language))) + " " + document.Currency);
         }
 
-        // a German company reads nothing more here: its tax number replaces the VAT ID and it has no payment part
+        // a German company checks nothing more here: its tax number replaces the VAT ID and it has no payment part
         if (profile.TaxNumberReplacesVatId && profile.PaymentSlip == PaymentSlip.None)
         {
             return;
         }
 
-        var company = await CompanyAsync(ct);
         if (!profile.TaxNumberReplacesVatId && !company.SmallBusiness && string.IsNullOrWhiteSpace(company.VatId) && totals.TaxLines.Any(t => t.Tax != 0m))
         {
             Notice(problems, TaxProblems.SellerVatIdMissing, "Company");
         }
 
-        if (profile.PaymentSlip == PaymentSlip.SwissQrBill
-            && Output.SwissPayment.Of(profile, document.Number, document.Currency, totals.Payable, SellerOf(company), address, party).Problem is { } payment)
+        if (profile.PaymentSlip == PaymentSlip.SwissQrBill)
         {
-            Notice(problems, payment, "Company");
+            var seller = SellerOf(company);
+            var (bill, payment) = Output.SwissPayment.Of(profile, document.Number, document.Currency, totals.Payable, seller, address, party);
+            if (payment is not null)
+            {
+                Notice(problems, payment, "Company");
+            }
+
+            // neither the payment part nor an account the paper can name: nobody would know where to pay
+            if (bill is null && totals.Payable > 0m && Output.SwissPayment.Account(profile, seller, company.BankAccounts, null, onPaper: true) is null)
+            {
+                Notice(problems, Output.SwissPayment.NoPayAccount, "Company");
+            }
         }
     }
 

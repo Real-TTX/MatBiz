@@ -42,5 +42,6 @@
   "QrAcceptance": "Acceptance point",
   "VatIncludedOf": "{Tax} included",
   "TermsQrBill": "Please pay the amount by {DueDate} with the enclosed payment part.",
-  "VatIdWord": "VAT ID"
+  "VatIdWord": "VAT ID",
+  "TermsNoAccount": "Please pay the amount by {DueDate}."
 }

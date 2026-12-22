@@ -8,6 +8,12 @@
     ViewData["Width"] = "narrow";
 }
 <partial name="_CompanyTabs" model="@("Tax")" />
+@if (Model.NoProfile)
+{
+    <div class="mat-alert mat-alert--info" role="status">
+        <div class="mat-alert__body">@L["company.Tax.NoProfile"]</div>
+    </div>
+}
 @if (Model.NoTaxId)
 {
     <div class="mat-alert mat-alert--warning" role="status">

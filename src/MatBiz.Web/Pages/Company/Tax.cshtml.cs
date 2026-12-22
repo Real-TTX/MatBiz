@@ -26,11 +26,17 @@ public sealed class TaxModel(IBizHost host, ICompanyReader reader, CompanyServic
     [BindProperty]
     public long? Revision { get; set; }
 
-    /// <summary>Neither a tax number nor a VAT id: the page says that documents need one of them (V-04 decides).</summary>
-    public bool NoTaxId => string.IsNullOrWhiteSpace(Company.TaxNumber) && string.IsNullOrWhiteSpace(Company.VatId);
+    /// <summary>
+    /// Neither a tax number nor a VAT id where either serves (Germany): the page says that documents need one of them (V-04 decides). Where the
+    /// VAT number is required (X-04: Austria, Switzerland) <see cref="NeedsVatId"/> says that instead.
+    /// </summary>
+    public bool NoTaxId { get; private set; }
 
     /// <summary>A country whose invoices name the VAT number, which the tax number does not replace (X-04: Austria, Switzerland), and none is there.</summary>
     public bool NeedsVatId { get; private set; }
+
+    /// <summary>The country of the company has no tax profile in MatBiz yet (X-04): the German rules apply.</summary>
+    public bool NoProfile { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -40,7 +46,11 @@ public sealed class TaxModel(IBizHost host, ICompanyReader reader, CompanyServic
         }
 
         (TaxNumber, VatId, Register, SmallBusiness, Revision) = (Company.TaxNumber, Domain.Tax.VatId.Format(Company.VatId), Company.Register, Company.SmallBusiness, Company.Revision);
-        NeedsVatId = !NoTaxId && !Company.SmallBusiness && string.IsNullOrWhiteSpace(Company.VatId) && !(await taxes.ForCompanyAsync(ct)).TaxNumberReplacesVatId;
+        var profile = await taxes.ForCompanyAsync(ct);
+        var none = string.IsNullOrWhiteSpace(Company.TaxNumber) && string.IsNullOrWhiteSpace(Company.VatId);
+        NeedsVatId = !profile.TaxNumberReplacesVatId && !Company.SmallBusiness && string.IsNullOrWhiteSpace(Company.VatId);
+        NoTaxId = none && !NeedsVatId && profile.TaxNumberReplacesVatId;
+        NoProfile = Domain.Tax.TaxProfiles.Find(Company.Country) is null;
         return Page();
     }
 

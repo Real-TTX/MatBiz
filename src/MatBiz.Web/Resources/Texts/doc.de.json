@@ -308,5 +308,8 @@
   "doc.Problem.qr_bill_account": "Für den QR-Zahlteil mach ein Konto aus CH oder LI zum Standardkonto.",
   "doc.Problem.qr_bill_qr_iban_chf": "Ein QR-IBAN geht nur mit CHF. Wähle CHF oder ein anderes Konto.",
   "doc.Problem.qr_bill_address": "Für den QR-Zahlteil trag Postleitzahl und Ort deiner Firma ein.",
-  "doc.Problem.qr_bill_invalid": "Der QR-Zahlteil passt nicht zu den Daten. Prüf Konto und Anschriften."
+  "doc.Problem.qr_bill_invalid": "Der QR-Zahlteil passt nicht zu den Daten. Prüf Konto und Anschriften.",
+  "doc.Problem.address_postal_code_country": "Postleitzahl und Land passen nicht zusammen. Prüf das Land beim Kontakt.",
+  "doc.Problem.tax_no_profile": "Für das Land deiner Firma hat MatBiz noch keine Steuerregeln; es rechnet wie in Deutschland.",
+  "doc.Problem.payment_account_missing": "Auf dem Beleg steht kein Konto zum Bezahlen. Leg ein Konto an, das kein QR-IBAN ist."
 }

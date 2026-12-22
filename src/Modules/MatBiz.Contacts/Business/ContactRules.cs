@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
+using MatBiz.Kernel.Settings;
 
 namespace MatBiz.Contacts.Business;
 
@@ -70,6 +72,14 @@ internal static partial class ContactRules
             ? address
             : throw new BizException(Invalid, "contacts.Error.Website") { Field = field };
     }
+
+    /// <summary>
+    /// The country of a new contact and of an address without one: the value the company stored itself (<see cref="ContactsModule.DefaultCountry"/>),
+    /// else the country of the company. A value of the whole installation does not count (X-04): until then the setting had "DE" as its default,
+    /// which the page of the installation saved with any other setting, and it must not make the customers of a company in Zurich German.
+    /// </summary>
+    public static async Task<string> DefaultCountryAsync(IModuleSettings<ContactsModule> settings, ICompanyReader companies, CancellationToken ct) =>
+        settings.GetOwn(ContactsModule.DefaultCountry) is { Length: 2 } own ? own : (await companies.CurrentAsync(ct)).Country;
 
     /// <summary>The ISO code of a country, two letters in upper case; <paramref name="fallback"/> for none.</summary>
     /// <exception cref="BizException"><c>invalid</c>.</exception>

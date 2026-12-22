@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Domain;
@@ -22,7 +23,7 @@ namespace MatBiz.Kernel.Documents.Output;
 /// and closing text as notes, what extensions print under a position in its description, the numbers of the positions as on the paper (items
 /// counted, lines of text not). The package computes nothing.
 /// </summary>
-internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes, ILineExtensions extensions)
+internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes, ILineExtensions extensions, ICompanyReader companies)
 {
     /// <summary>The values of <paramref name="document"/> (issued: with its number and its snapshot of the company).</summary>
     public async Task<EInvoiceData> BuildAsync(DocumentDto document, DocumentTypeDefinition type, CancellationToken ct)
@@ -118,6 +119,13 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
         var lineTotal = lines.Sum(l => l.Net);
         var allowanceTotal = allowances.Sum(a => a.Amount);
         var counterOf = await CorrectedAsync(document, ct);
+        // the Swiss payment part as on the paper (PrintDocumentBuilder: an issued invoice that falls due) and the account that goes with it
+        var bill = document.Kind == DocumentKind.Regular && type.Direction == TaxDirection.Output && document.DueDate is not null
+            ? SwissPayment.Of(profile, document.Number, document.Currency, totals.Payable, seller, document.BillingAddress, document.Contact).Bill
+            : null;
+        var account = SwissPayment.Account(
+            profile, seller, profile.PaymentSlip == PaymentSlip.SwissQrBill ? (await companies.CurrentAsync(ct)).BankAccounts : null, bill, onPaper: false);
+
         return new EInvoiceData
         {
             Number = document.Number ?? string.Empty,
@@ -165,12 +173,10 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
             PaymentTerms = totals.Gross > 0m && document.DueDate is { } due
                 ? new EInvoicePaymentTerms(Text.In(language, "doc.EInvoice.PayUntil", DocFmt.For(PrintDocumentBuilder.CultureOf(language)).Date(due)), document.CashDiscountPercent, document.CashDiscountDays)
                 : null,
-            BankAccounts = string.IsNullOrWhiteSpace(seller.Iban) ? [] : [new EInvoiceBankAccount(seller.Iban, seller.Bic, seller.BankName, seller.AccountHolder)],
-
-            // the reference of the Swiss payment part, the same as on the paper (X-04): a QR-IBAN only takes payments that carry it
-            PaymentReference = document.Kind == DocumentKind.Regular && type.Direction == TaxDirection.Output
-                ? SwissPayment.Of(profile, document.Number, document.Currency, totals.Payable, seller, document.BillingAddress, document.Contact).Bill?.Reference
-                : null,
+            // the account of SwissPayment.Account, the one the paper names; with the Swiss payment part its reference too (X-04): a QR-IBAN only
+            // takes payments that carry it
+            BankAccounts = account is null ? [] : [new EInvoiceBankAccount(account.Iban, account.Bic, account.BankName, account.AccountHolder)],
+            PaymentReference = bill?.Reference,
         };
     }
 

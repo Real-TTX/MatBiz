@@ -42,5 +42,6 @@
   "QrAcceptance": "Annahmestelle",
   "VatIncludedOf": "enthaltene {Tax}",
   "TermsQrBill": "Bitte zahlen Sie den Betrag bis zum {DueDate} mit dem beiliegenden Zahlteil.",
-  "VatIdWord": "USt-IdNr."
+  "VatIdWord": "USt-IdNr.",
+  "TermsNoAccount": "Bitte zahlen Sie den Betrag bis zum {DueDate}."
 }

@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Rendering;
@@ -20,6 +21,29 @@ internal static class SwissPayment
     public const string NoAddress = "qr_bill_address";
 
     public const string Invalid = "qr_bill_invalid";
+
+    /// <summary>The notice when a document of a company with a Swiss payment part has neither the part nor an account to pay to.</summary>
+    public const string NoPayAccount = "payment_account_missing";
+
+    /// <summary>
+    /// The account a document names for the transfer, the one choice for the footer, the sentence of the terms and the e-invoice (X-04). Without
+    /// a Swiss payment part in the profile: the account of <paramref name="seller"/>, as before X-04 (a German company with a Swiss QR-IBAN keeps
+    /// it). With one: a QR-IBAN only takes payments with its QR reference, so it is named only together with the payment part and never on paper
+    /// (<paramref name="onPaper"/>, the payment part names it there); else the seller's account, else the first of <paramref name="accounts"/>
+    /// that is no QR-IBAN; null for none.
+    /// </summary>
+    public static PayAccount? Account(TaxProfile profile, DocumentSellerDto seller, IEnumerable<BankAccountDto>? accounts, PrintSwissQrBill? bill, bool onPaper)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(seller);
+        var stored = Clean(seller.Iban) is { } iban ? new PayAccount(seller.BankName, iban, seller.Bic, seller.AccountHolder) : null;
+        if (profile.PaymentSlip != PaymentSlip.SwissQrBill || (stored is not null && (!SwissQrBills.IsQrIban(stored.Iban) || (bill is not null && !onPaper))))
+        {
+            return stored;
+        }
+
+        return (accounts ?? []).Where(b => !SwissQrBills.IsQrIban(b.Iban)).Select(b => new PayAccount(b.BankName, b.Iban, b.Bic, b.AccountHolder)).FirstOrDefault();
+    }
 
     /// <summary>The payment part or why there is none; nothing at all (both null) when the profile has none or nothing is to be paid.</summary>
     public static (PrintSwissQrBill? Bill, string? Problem) Of(TaxProfile profile, string? number, string currency, decimal payable,
@@ -85,3 +109,6 @@ internal static class SwissPayment
         return clean.Length <= length ? clean : clean[..length];
     }
 }
+
+/// <summary>An account to pay to as a document names it (<see cref="SwissPayment.Account"/>).</summary>
+internal sealed record PayAccount(string? BankName, string Iban, string? Bic, string? AccountHolder);

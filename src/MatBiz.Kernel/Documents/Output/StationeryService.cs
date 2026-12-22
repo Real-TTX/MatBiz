@@ -3,6 +3,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Rights;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Rendering;
@@ -121,9 +122,24 @@ public sealed class StationeryService
         var values = Check(input);
         var company = await _companies.CurrentAsync(ct);
         var logo = await _companies.LogoAsync(ct);
-        var stationery = PrintStationeryFactory.Build(PrintCompany.Of(company), values, Defaults, logo, company.Language);
-        var document = SampleDocument.Build(company.Language, company.Currency);
+        var (document, stationery) = Sample(company, values, logo);
         return DocumentPdf.RenderImages(document, stationery, Math.Clamp(dpi, 48, 200))[0];
+    }
+
+    /// <summary>
+    /// The sample invoice and its letterhead in the words of the company's country, as on a real document (X-04): the VAT number under its name
+    /// in the footer, MWST in Switzerland.
+    /// </summary>
+    internal (PrintDocument Document, PrintStationery Stationery) Sample(CompanyDto company, StationeryValues values, CompanyLogoDto? logo)
+    {
+        var profile = TaxProfiles.Find(company.Country) ?? TaxProfiles.Germany;
+        var stationery = PrintStationeryFactory.Build(PrintCompany.Of(company, profile), values, Defaults, logo, company.Language,
+            needsVatId: !profile.TaxNumberReplacesVatId, vatIdLabel: profile.VatIdLabelKey is { } label ? TaxTexts.Get(label, company.Language) : null);
+        var document = SampleDocument.Build(company.Language, company.Currency) with
+        {
+            TaxName = profile.TaxNameKey is { } name ? TaxTexts.Get(name, company.Language) : null,
+        };
+        return (document, stationery);
     }
 
     /// <summary>What holds before the company chooses.</summary>

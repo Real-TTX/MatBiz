@@ -17,6 +17,13 @@ public interface ISettingValues
     /// <exception cref="ArgumentException">The module declared no setting <paramref name="key"/>.</exception>
     string? Get(string key);
 
+    /// <summary>
+    /// The value the company of the one who acts stored itself for <paramref name="key"/>: neither the installation's nor the default; null for
+    /// none (X-04: a value the whole installation once kept by default must not stand for a company).
+    /// </summary>
+    /// <exception cref="ArgumentException">The module declared no setting <paramref name="key"/>.</exception>
+    string? GetOwn(string key);
+
     /// <summary>Whether <paramref name="key"/> is <c>true</c>.</summary>
     /// <exception cref="ArgumentException">The module declared no setting <paramref name="key"/>.</exception>
     bool GetBool(string key);
@@ -69,6 +76,19 @@ internal abstract class SettingValues : ISettingValues
         }
 
         return _store.Resolve(_moduleId, definition, _host.Actor.CompanyId);
+    }
+
+    public string? GetOwn(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        if (!_definitions.ContainsKey(key))
+        {
+            throw new ArgumentException($"The module '{_moduleId}' declares no setting '{key}'.", nameof(key));
+        }
+
+        return _host.Actor.CompanyId is { } company && _store.Plain(_store.Level(company, _moduleId).Values.GetValueOrDefault(key)) is { Length: > 0 } value
+            ? value
+            : null;
     }
 
     public bool GetBool(string key) => string.Equals(Get(key), "true", StringComparison.OrdinalIgnoreCase);

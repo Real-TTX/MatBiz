@@ -308,5 +308,8 @@
   "doc.Problem.qr_bill_account": "For the QR payment part, make an account from CH or LI the default account.",
   "doc.Problem.qr_bill_qr_iban_chf": "A QR-IBAN works with CHF only. Choose CHF or another account.",
   "doc.Problem.qr_bill_address": "For the QR payment part, add the postal code and town of your company.",
-  "doc.Problem.qr_bill_invalid": "The QR payment part does not fit the data. Check the account and the addresses."
+  "doc.Problem.qr_bill_invalid": "The QR payment part does not fit the data. Check the account and the addresses.",
+  "doc.Problem.address_postal_code_country": "Postal code and country do not match. Check the country of the contact.",
+  "doc.Problem.tax_no_profile": "MatBiz has no tax rules for the country of your company yet; it works as in Germany.",
+  "doc.Problem.payment_account_missing": "The document names no account to pay to. Add an account that is no QR-IBAN."
 }

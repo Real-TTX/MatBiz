@@ -84,6 +84,9 @@ public sealed record PrintLabels
     /// <summary>Payment terms when the Swiss payment part is enclosed: <c>{DueDate}</c> (X-04).</summary>
     public string TermsQrBill { get; init; } = string.Empty;
 
+    /// <summary>Payment terms when the paper names no account to pay to (X-04: a Swiss company whose only account is a QR-IBAN): <c>{DueDate}</c>.</summary>
+    public string TermsNoAccount { get; init; } = string.Empty;
+
     /// <summary>The word in front of the VAT ID in the standard footer ("USt-IdNr."); another country's word replaces it (X-04).</summary>
     public string VatIdWord { get; init; } = string.Empty;
 

@@ -103,9 +103,10 @@ public sealed class IndexModel(IBizHost host, ICompanyReader reader, CompanyServ
             TimeZone = TimeZone,
         };
 
+        CompanyDto saved;
         try
         {
-            await companies.SaveAsync(Company.Id, input, Revision, ct);
+            saved = await companies.SaveAsync(Company.Id, input, Revision, ct);
         }
         catch (BizException ex)
         {
@@ -113,7 +114,8 @@ public sealed class IndexModel(IBizHost host, ICompanyReader reader, CompanyServ
             return Page();
         }
 
-        Flash(Text.T("company.Saved"));
+        // a new country may bring its currency (X-04): say so, prices of items carry no currency
+        Flash(saved.Currency != Company.Currency ? Text.T("company.SavedCurrency", saved.Currency) : Text.T("company.Saved"));
         return Redirect("/Company");
     }
 }

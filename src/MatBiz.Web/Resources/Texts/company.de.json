@@ -158,5 +158,7 @@
   "company.Error.Color": "Das ist keine Farbe. Gib sie als # und sechs Hex-Ziffern an, zum Beispiel #8b5e3c.",
   "company.Error.FooterColumns": "Die Fußzeile hat höchstens {0} Spalten.",
   "company.Error.FooterLines": "Eine Spalte der Fußzeile hat höchstens {0} Zeilen.",
-  "company.Tax.VatIdMissing": "Trag die UID- bzw. MWST-Nummer ein. Sie gehört auf jede Rechnung."
+  "company.Tax.VatIdMissing": "Trag die UID- bzw. MWST-Nummer ein. Sie gehört auf jede Rechnung.",
+  "company.Tax.NoProfile": "Für das Land deiner Firma hat MatBiz noch keine Steuerregeln; es rechnet wie in Deutschland.",
+  "company.SavedCurrency": "Gespeichert: die Währung ist jetzt {0}, prüf deine Preise."
 }

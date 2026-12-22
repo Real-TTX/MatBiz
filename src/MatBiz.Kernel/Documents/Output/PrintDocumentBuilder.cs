@@ -137,7 +137,7 @@ internal sealed class PrintDocumentBuilder(
         var logo = await companies.LogoAsync(ct);
         var values = await stationery.ValuesAsync(ct);
         var profile = await taxes.ForCompanyAsync(ct);
-        var who = document.Seller is { } seller ? PrintCompany.Of(seller, company) : PrintCompany.Of(company);
+        var who = document.Seller is { } seller ? PrintCompany.Of(seller, company, profile) : PrintCompany.Of(company, profile);
         var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language,
             needsVatId: NamesBothVatIds(document, type) || !profile.TaxNumberReplacesVatId,
             vatIdLabel: profile.VatIdLabelKey is { } vatIdLabel ? TaxTexts.Get(vatIdLabel, language) : null);
@@ -155,6 +155,11 @@ internal sealed class PrintDocumentBuilder(
         if (bill is not null)
         {
             terms = PrintTexts.Expand(labels.TermsQrBill, document.PaymentTermDays, document.DueDate, fmt);
+        }
+        else if (terms is not null && profile.PaymentSlip == PaymentSlip.SwissQrBill && who.Iban is null)
+        {
+            // neither a payment part nor an account on the paper (a QR-IBAN with EUR, no other account): the sentence points to none; a notice said so
+            terms = PrintTexts.Expand(labels.TermsNoAccount, document.PaymentTermDays, document.DueDate, fmt);
         }
 
         var print = new PrintDocument

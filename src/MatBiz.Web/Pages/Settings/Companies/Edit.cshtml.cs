@@ -106,7 +106,13 @@ public sealed class EditModel(IBizHost host, CompanyService companies, CompanyCr
 
                 IsActive = company.IsActive;
                 var input = company.ToInput() with { Name = Name, Slug = Slug, Street = Street, PostalCode = PostalCode, City = City, Country = Country };
-                await companies.SaveAsync(id, input, Revision, ct);
+                var saved = await companies.SaveAsync(id, input, Revision, ct);
+                if (saved.Currency != company.Currency)
+                {
+                    // the new country brought its currency (X-04): say so, prices of items carry no currency
+                    Flash(Text.T("company.SavedCurrency", saved.Currency));
+                    return Redirect("/Settings/Companies");
+                }
             }
             else
             {

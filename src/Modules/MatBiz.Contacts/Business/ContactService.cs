@@ -90,12 +90,8 @@ public sealed class ContactService
         return cases;
     }
 
-    /// <summary>
-    /// The country of a new contact: the setting <see cref="ContactsModule.DefaultCountry"/> when the company chose one, else the country of the
-    /// company (X-04: a customer of a company in Zurich is in Switzerland unless said otherwise).
-    /// </summary>
-    public async Task<string> DefaultCountryAsync(CancellationToken ct = default) =>
-        _settings.Get(ContactsModule.DefaultCountry) is { Length: 2 } country ? country : (await _companies.CurrentAsync(ct)).Country;
+    /// <summary>The country of a new contact (<see cref="ContactRules.DefaultCountryAsync"/>).</summary>
+    public Task<string> DefaultCountryAsync(CancellationToken ct = default) => ContactRules.DefaultCountryAsync(_settings, _companies, ct);
 
     /// <summary>Whether a contact needs an e-mail address (<see cref="ContactsModule.RequireEmail"/>).</summary>
     public bool RequiresEmail => _settings.GetBool(ContactsModule.RequireEmail);

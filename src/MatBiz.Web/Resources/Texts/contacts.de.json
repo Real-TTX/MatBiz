@@ -196,7 +196,7 @@
   "contacts.Event.Deleted": "Ein Kontakt wurde gelöscht.",
   "contacts.Event.NoteAdded": "Im Verlauf eines Kontakts wurde ein Eintrag geschrieben.",
   "contacts.Setting.DefaultCountry": "Land für neue Kontakte",
-  "contacts.Setting.DefaultCountry.Hint": "Ländercode wie DE, AT oder CH. Leer nimmt das Land der Firma.",
+  "contacts.Setting.DefaultCountry.Hint": "Ländercode wie DE, AT oder CH, je Firma. Leer nimmt das Land der Firma.",
   "contacts.Setting.RequireEmail": "E-Mail-Adresse ist Pflicht",
   "contacts.Range.Contact": "Kontakte",
   "contacts.Record.Contact": "Kontakt",
