@@ -69,6 +69,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
 | 413 | `too_large` | Der Körper ist zu groß. |
 | 422 | `invalid` (oder ein genauerer Code wie `required`, `too_long`) | Eine Regel sagt nein; `field` nennt das Feld. |
 | 422 | `idempotency_mismatch` | Derselbe `Idempotency-Key` kam mit einem anderen Körper. |
+| 422 | `invite_failed` | Die Einladung eines Kontos ging nicht in die Warteschlange (K-24); `detail` sagt warum, `account` nennt das Konto, das bleibt. |
 | 429 | `rate_limited` | Zu viele Anfragen. |
 
 `MatBizClient` macht daraus eine `MatBizApiException(Status, Code, Message, Field, Current)`.
@@ -132,4 +133,5 @@ Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Sch
 
 Neben `me` und `changes`: `companies`, `company` (Stammdaten, Bankkonten, Logo), `account`/`accounts`, `rights`, `roles`, `people`,
 `modules` (schalten), `numbers`, `settings`, `fields`, `lookups`, `events`, `webhooks`, `audit`, `attachments`, `files`, `mail`. Ihre Formen
-stehen in `/openapi/v1.json`.
+stehen in `/openapi/v1.json`. Ein Verwalter legt mit `POST accounts` und `"invite": true` ein Konto ohne Kennwort an und lädt es ein;
+`POST accounts/{id}/invite` sendet die Einladung erneut (K-24). Kennwörter gehen nie über die API.

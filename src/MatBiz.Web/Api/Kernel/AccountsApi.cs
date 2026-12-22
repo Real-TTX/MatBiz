@@ -12,7 +12,7 @@ public static class AccountsApi
 {
     /// <summary>
     /// Maps <c>GET/PUT account</c> (the own profile), <c>GET/POST accounts</c>, <c>PUT accounts/{id}</c> (with <c>?revision=</c>) and
-    /// <c>POST accounts/{id}/activate</c>, <c>…/deactivate</c>.
+    /// <c>POST accounts/{id}/activate</c>, <c>…/deactivate</c>, <c>…/invite</c> (K-24).
     /// </summary>
     public static RouteGroupBuilder Map(RouteGroupBuilder api)
     {
@@ -56,10 +56,7 @@ public static class AccountsApi
         return api;
     }
 
-    /// <summary>The answer when an invitation could not be queued: 409 <c>invite_failed</c> with the reason and the account.</summary>
-    private static IResult InviteFailed(string reason, Guid accountId) => Results.Problem(
-        statusCode: StatusCodes.Status409Conflict,
-        title: "invite_failed",
-        detail: reason,
-        extensions: new Dictionary<string, object?> { ["code"] = "invite_failed", ["account"] = accountId });
+    /// <summary>The answer when an invitation could not be queued: 422 <c>invite_failed</c> with the reason; <c>account</c> names the account, which stays.</summary>
+    private static IResult InviteFailed(string reason, Guid accountId) =>
+        ApiProblems.Result("invite_failed", reason, more: new Dictionary<string, object?> { ["account"] = accountId });
 }

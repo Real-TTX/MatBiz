@@ -112,7 +112,7 @@ wenn Mail eingerichtet ist und MatBiz seine öffentliche Adresse kennt; sonst bl
 - **Host:** `Accounts/Models/AccountLink.cs` (Zweck als Text gespeichert, eindeutiger `TokenHash`, ein offener Link je Konto und Zweck über
   einen gefilterten Index `"UsedAt" IS NULL`), `AccountLinkService` (Schlüssel 32 Bytes Base64-URL, SHA-256 hex klein; ein beendeter Link
   wird nicht gelöscht, sondern bekommt `UsedAt`, damit `CountSinceAsync` ihn für die Grenze von drei je Stunde zählt),
-  `AccountMailService` (Port von MatIdentity). Eine Host-Migration `AccountLinks` auf `IdentitySignIn` (C-02).
+  `AccountMailService` (Port von MatIdentity). Eine Host-Migration `AccountLinks` auf `Devices` (K-16).
 - **Absender:** wie im Plan angenommen: die Firma der letzten Arbeit (`CompanyResolver`), sonst die erste eigene (nach Name), sonst die erste
   aktive der Installation; `QueueAsync` läuft als `BizActor.System(firma)`. Die Entscheidung des Inhabers (Absender der Installation)
   steht weiter aus; sie wäre eine Änderung in `AccountMailService.SenderAsync`.
@@ -120,9 +120,9 @@ wenn Mail eingerichtet ist und MatBiz seine öffentliche Adresse kennt; sonst bl
   → Grund in Worten oder null), weil Seiten und API in `MatBiz.Web` den Dienst des Hosts nicht sehen. Der Host registriert
   `AccountMailService` dafür. `IAccounts.CreateAsync` mit `AccountInput.Invite = true` legt das Konto nur an, wenn Einladungen gehen
   (sonst `invite_unavailable` am Feld `Invite`); die Einladung selbst geht mit `InviteAsync`, nachdem die Firmen gesetzt sind (die Seite
-  `/Settings/Users/Edit` und „Personen" tun beides; `POST accounts` mit `invite: true` auch und antwortet bei einem Fehler 409
-  `invite_failed` mit dem Grund, das Konto bleibt). `POST accounts/{id}/invite` antwortet 200 mit dem Konto oder 409 `invite_failed`.
-- **Contracts 0.16.0:** `AccountInput.Invite`, `AccountListItemDto.IsInvited` (letzter Parameter mit Standardwert), `AccountDto.IsInvited`,
+  `/Settings/Users/Edit` und „Personen" tun beides; `POST accounts` mit `invite: true` auch und antwortet bei einem Fehler 422
+  `invite_failed` mit dem Grund und `account`, das Konto bleibt). `POST accounts/{id}/invite` antwortet 200 mit dem Konto oder 422 `invite_failed` (`ApiProblems`, K-16).
+- **Contracts 0.18.0** (nach K-16): `AccountInput.Invite`, `AccountListItemDto.IsInvited` (letzter Parameter mit Standardwert), `AccountDto.IsInvited`,
   `AccountEvents.Invited` (`host.account.invited`, über die Outbox des Hosts wie `host.account.created`).
 - **Kennwort setzen:** gilt nur, solange das Konto aktiv ist und die E-Mail des Kontos noch die des Links ist; eine Einladung nur, solange
   das Konto kein Kennwort hat. Danach sind alle offenen Links beider Zwecke beendet, alle Sitzungen beendet (`SessionCache` über

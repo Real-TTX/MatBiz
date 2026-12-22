@@ -293,6 +293,30 @@
         }
       }
     },
+    "/api/apps/v1/accounts/{id}/invite": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postAccountsByIdInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/audit": {
       "get": {
         "tags": [
@@ -1953,6 +1977,10 @@
               "string"
             ],
             "description": "The time zone; null keeps the one it has (`Europe/Berlin` for a new one)."
+          },
+          "invite": {
+            "type": "boolean",
+            "description": "A new account for an invitation (K-24): it is made only when invitations can go out (mail and the public address), else\r\n`invite_unavailable` at `Invite`. The invitation itself goes out with `IAccountInvitations.InviteAsync` once the companies\r\nare set (`POST accounts` of the API does both)."
           }
         },
         "description": "What an administrator sets of an account. A password never comes this way (the API never takes one)."
