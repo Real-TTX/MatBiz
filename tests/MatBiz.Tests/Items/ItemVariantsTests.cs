@@ -196,11 +196,11 @@ public sealed class ItemVariantsTests(ItemsFactory app)
     /// <summary>Until another connection waits for what the transaction of <paramref name="db"/> holds; <paramref name="call"/> is the one that should.</summary>
     private static async Task SomebodyWaitsAsync(ItemsDbContext db, Task call)
     {
-        var until = DateTime.UtcNow.AddSeconds(30);
+        var rounds = 0;
         while (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))").SingleAsync() == 0)
         {
             Assert.False(call.IsCompleted, "The call went through without waiting.");
-            Assert.True(DateTime.UtcNow < until, "Nobody waits for the main item.");
+            Assert.True(++rounds < 600, "Nobody waits for the main item."); // 600 rounds of 50 ms, half a minute
             await Task.Delay(50);
         }
     }
