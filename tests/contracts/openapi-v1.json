@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "MatBiz API",
-    "description": "Client-API von MatBiz (docs/API.md). Anmeldung: Authorization: Bearer mbz_… (Gerät) oder mbk_… (API-Schlüssel); Firma: X-MatBiz-Company.",
+    "description": "Client-API von MatBiz (docs/API.md). Anmeldung: Authorization: Bearer mbz_\u2026 (Ger\u00E4t) oder mbk_\u2026 (API-Schl\u00FCssel); Firma: X-MatBiz-Company.",
     "version": "v1"
   },
   "servers": [
@@ -2824,6 +2824,466 @@
         }
       }
     },
+    "/api/apps/v1/contacts": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContacts",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.postContacts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContactsByAppId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.putContactsByAppId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.deleteContactsByAppId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ContactInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/addresses": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContactsByAppIdAddresses",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.postContactsByAppIdAddresses",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/addresses/{addressId}": {
+      "put": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.putContactsByAppIdAddressesByAddressId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addressId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.deleteContactsByAppIdAddressesByAddressId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addressId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/persons": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContactsByAppIdPersons",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.postContactsByAppIdPersons",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/persons/{personId}": {
+      "delete": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.deleteContactsByAppIdPersonsByPersonId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/companies": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContactsByAppIdCompanies",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/notes": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.getContactsByAppIdNotes",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.postContactsByAppIdNotes",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/contacts/{appId}/notes/{noteId}": {
+      "delete": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "contacts.deleteContactsByAppIdNotesByNoteId",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/items/categories": {
       "get": {
         "tags": [
@@ -3377,7 +3837,7 @@
             "name": "quantity",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
               "type": [
                 "number",
                 "string"
@@ -3676,18 +4136,18 @@
               "null",
               "string"
             ],
-            "description": "The language; null keeps the one it has (`de` for a new one)."
+            "description": "The language; null keeps the one it has (\u0060de\u0060 for a new one)."
           },
           "timeZone": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The time zone; null keeps the one it has (`Europe/Berlin` for a new one)."
+            "description": "The time zone; null keeps the one it has (\u0060Europe/Berlin\u0060 for a new one)."
           },
           "invite": {
             "type": "boolean",
-            "description": "A new account for an invitation (K-24): it is made only when invitations can go out (mail and the public address), else\r\n`invite_unavailable` at `Invite`. The invitation itself goes out with `IAccountInvitations.InviteAsync` once the companies\r\nare set (`POST accounts` of the API does both)."
+            "description": "A new account for an invitation (K-24): it is made only when invitations can go out (mail and the public address), else\r\n\u0060invite_unavailable\u0060 at \u0060Invite\u0060. The invitation itself goes out with \u0060IAccountInvitations.InviteAsync\u0060 once the companies\r\nare set (\u0060POST accounts\u0060 of the API does both)."
           }
         },
         "description": "What an administrator sets of an account. A password never comes this way (the API never takes one)."
@@ -3698,6 +4158,83 @@
           "Admin",
           null
         ]
+      },
+      "AddressInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address to change; null for a new one.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (\u0060PUT\u0060).",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AddressKind"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "addition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The city (required)."
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The ISO code of the country; empty takes \u0060contacts.defaultCountry\u0060."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Make it the default of its kind (the first of a kind always is)."
+          }
+        },
+        "description": "What a page or a client sends to save a further address."
+      },
+      "AddressKind": {
+        "enum": [
+          "Billing",
+          "Shipping",
+          "Other"
+        ],
+        "description": "The kind of a further address of a contact (the main address is on the contact itself)."
       },
       "BankAccountInput": {
         "required": [
@@ -3825,7 +4362,7 @@
               "integer",
               "string"
             ],
-            "description": "The revision the client saw (`PUT`); null checks nothing.",
+            "description": "The revision the client saw (\u0060PUT\u0060); null checks nothing.",
             "format": "int64"
           }
         },
@@ -3845,15 +4382,15 @@
         "properties": {
           "module": {
             "type": "string",
-            "description": "The module of the record (`kernel` for the kernel's)."
+            "description": "The module of the record (\u0060kernel\u0060 for the kernel\u0027s)."
           },
           "type": {
             "type": "string",
-            "description": "The kind of record (`contacts.contact`)."
+            "description": "The kind of record (\u0060contacts.contact\u0060)."
           },
           "id": {
             "type": "string",
-            "description": "The record's id.",
+            "description": "The record\u0027s id.",
             "format": "uuid"
           },
           "revision": {
@@ -3880,7 +4417,7 @@
                 "type": "null"
               },
               {
-                "description": "The record as its module's `GET` answers it; missing when it is deleted, and when the kind has no reader (the client then asks the module).",
+                "description": "The record as its module\u0027s \u0060GET\u0060 answers it; missing when it is deleted, and when the kind has no reader (the client then asks the module).",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -3917,7 +4454,7 @@
             "description": "The changes, oldest first."
           }
         },
-        "description": "The answer of `GET changes`: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
+        "description": "The answer of \u0060GET changes\u0060: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
       },
       "CompanyInput": {
         "type": "object",
@@ -4020,7 +4557,7 @@
               "null",
               "string"
             ],
-            "description": "The VAT id in any form (`de 318 204 667`); stored normalized."
+            "description": "The VAT id in any form (\u0060de 318 204 667\u0060); stored normalized."
           },
           "register": {
             "type": [
@@ -4043,7 +4580,7 @@
               "null",
               "string"
             ],
-            "description": "`de` or `en`."
+            "description": "\u0060de\u0060 or \u0060en\u0060."
           },
           "timeZone": {
             "type": [
@@ -4053,7 +4590,272 @@
             "description": "An IANA time zone."
           }
         },
-        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \"from the\r\nname\" for a new company and \"as it is\" for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (`DE`, `EUR`, `de`, `Europe/Berlin`)."
+        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \u0022from the\r\nname\u0022 for a new company and \u0022as it is\u0022 for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (\u0060DE\u0060, \u0060EUR\u0060, \u0060de\u0060, \u0060Europe/Berlin\u0060)."
+      },
+      "ContactInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new contact (\u0060POST\u0060); null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (\u0060PUT\u0060, \u0060DELETE\u0060).",
+            "format": "int64"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A number of one\u0027s own; empty takes the next of the range \u0060contacts.contact\u0060. Never changed afterwards."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ContactKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ContactStatus"
+          },
+          "isCustomer": {
+            "type": "boolean"
+          },
+          "isSupplier": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of a company (required); of a person it is made from string? ContactInput.Title, string? ContactInput.FirstName and string? ContactInput.LastName."
+          },
+          "addition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salutation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firstName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mobile": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isBusiness": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "A business customer; null takes the default (a company yes, a person no)."
+          },
+          "vatId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buyerReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invoiceEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceGroup": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "industry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "remarks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields (\u0060{\u0022key\u0022: value}\u0060); left out, they stay as they are.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "What a page or a client sends to create or change a contact."
+      },
+      "ContactKind": {
+        "enum": [
+          "Company",
+          "Person"
+        ],
+        "description": "What a contact is: a company (an organisation) or a person."
+      },
+      "ContactStatus": {
+        "enum": [
+          "Lead",
+          "Active",
+          "Inactive",
+          "Locked"
+        ],
+        "description": "The state of a contact."
       },
       "CustomFieldInput": {
         "type": "object",
@@ -4082,7 +4884,7 @@
             "description": "The label."
           },
           "type": {
-            "description": "The kind; a change to another kind is refused (`type_fixed`).",
+            "description": "The kind; a change to another kind is refused (\u0060type_fixed\u0060).",
             "$ref": "#/components/schemas/CustomFieldType"
           },
           "section": {
@@ -4139,7 +4941,7 @@
           "MultiSelect",
           "Reference"
         ],
-        "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (`Select`)."
+        "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (\u0060Select\u0060)."
       },
       "DevicePollInput": {
         "required": [
@@ -4155,7 +4957,7 @@
             "description": "The secret of string DeviceStartDto.DeviceCode."
           }
         },
-        "description": "The body of `POST device/poll`."
+        "description": "The body of \u0060POST device/poll\u0060."
       },
       "DeviceStartDto": {
         "required": [
@@ -4173,7 +4975,7 @@
           },
           "userCode": {
             "type": "string",
-            "description": "The code the person compares in the browser (`WXYZ-1234`)."
+            "description": "The code the person compares in the browser (\u0060WXYZ-1234\u0060)."
           },
           "verificationUrl": {
             "type": "string",
@@ -4219,17 +5021,17 @@
               "null",
               "string"
             ],
-            "description": "The name of the computer or phone (`ANNA-PC`), at most 120 characters."
+            "description": "The name of the computer or phone (\u0060ANNA-PC\u0060), at most 120 characters."
           },
           "platform": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The system (`windows`, `macos`, `ios`), at most 20 characters; optional."
+            "description": "The system (\u0060windows\u0060, \u0060macos\u0060, \u0060ios\u0060), at most 20 characters; optional."
           }
         },
-        "description": "The body of `POST device/start`."
+        "description": "The body of \u0060POST device/start\u0060."
       },
       "DeviceTokenDto": {
         "required": [
@@ -4240,14 +5042,14 @@
         "properties": {
           "token": {
             "type": "string",
-            "description": "The key of the device (`mbz_…`) for `Authorization: Bearer`."
+            "description": "The key of the device (\u0060mbz_\u2026\u0060) for \u0060Authorization: Bearer\u0060."
           },
           "accountName": {
             "type": "string",
             "description": "The name of the person the device works for."
           }
         },
-        "description": "The answer of `POST device/poll` once the person allowed the device: the key, given out exactly once."
+        "description": "The answer of \u0060POST device/poll\u0060 once the person allowed the device: the key, given out exactly once."
       },
       "FiledDocumentDto": {
         "required": [
@@ -4267,7 +5069,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The id of the document (its `AppId`).",
+            "description": "The id of the document (its \u0060AppId\u0060).",
             "format": "uuid"
           },
           "title": {
@@ -4276,11 +5078,11 @@
           },
           "kind": {
             "type": "string",
-            "description": "The key of its kind in the value list `documents.kind` (`contract`, `certificate` …)."
+            "description": "The key of its kind in the value list \u0060documents.kind\u0060 (\u0060contract\u0060, \u0060certificate\u0060 \u2026)."
           },
           "kindLabel": {
             "type": "string",
-            "description": "The name of the kind in the company's list."
+            "description": "The name of the kind in the company\u0027s list."
           },
           "description": {
             "type": [
@@ -4302,7 +5104,7 @@
               "integer",
               "string"
             ],
-            "description": "The number of the current version (1, 2, …).",
+            "description": "The number of the current version (1, 2, \u2026).",
             "format": "int32"
           },
           "fileName": {
@@ -4347,7 +5149,7 @@
                 "type": "null"
               },
               {
-                "description": "The custom fields of the kind `documents.document` (`{\"key\": value}`); null without values.",
+                "description": "The custom fields of the kind \u0060documents.document\u0060 (\u0060{\u0022key\u0022: value}\u0060); null without values.",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -4385,7 +5187,7 @@
               "null",
               "string"
             ],
-            "description": "The key of the kind (value list `documents.kind`); empty means `other`."
+            "description": "The key of the kind (value list \u0060documents.kind\u0060); empty means \u0060other\u0060."
           },
           "description": {
             "type": [
@@ -4410,7 +5212,7 @@
                 "type": "null"
               },
               {
-                "description": "The custom fields (`{\"key\": value}`); a field that is left out keeps its value.",
+                "description": "The custom fields (\u0060{\u0022key\u0022: value}\u0060); a field that is left out keeps its value.",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -4422,7 +5224,7 @@
               "integer",
               "string"
             ],
-            "description": "The revision the client saw (`PUT` and `DELETE`).",
+            "description": "The revision the client saw (\u0060PUT\u0060 and \u0060DELETE\u0060).",
             "format": "int64"
           }
         },
@@ -4447,7 +5249,7 @@
               "integer",
               "string"
             ],
-            "description": "The number of the version (1, 2, …).",
+            "description": "The number of the version (1, 2, \u2026).",
             "format": "int32"
           },
           "fileName": {
@@ -4508,7 +5310,7 @@
             "description": "The ids of the pictures; the first becomes the main picture."
           }
         },
-        "description": "The body of `PUT items/{id}/images/order`: the pictures in their new order."
+        "description": "The body of \u0060PUT items/{id}/images/order\u0060: the pictures in their new order."
       },
       "ItemInput": {
         "type": "object",
@@ -4518,7 +5320,7 @@
               "null",
               "string"
             ],
-            "description": "The id a client chose for a new item (`POST`); ignored when changing.",
+            "description": "The id a client chose for a new item (\u0060POST\u0060); ignored when changing.",
             "format": "uuid"
           },
           "number": {
@@ -4526,7 +5328,7 @@
               "null",
               "string"
             ],
-            "description": "A number of its own; empty: the next of the range of its kind (`items.goods`, `items.service`)."
+            "description": "A number of its own; empty: the next of the range of its kind (\u0060items.goods\u0060, \u0060items.service\u0060)."
           },
           "kind": {
             "$ref": "#/components/schemas/ItemKind"
@@ -4564,10 +5366,10 @@
               "null",
               "string"
             ],
-            "description": "A key (or label) of the value list `items.unit`; empty: the first fitting one."
+            "description": "A key (or label) of the value list \u0060items.unit\u0060; empty: the first fitting one."
           },
           "salesPrice": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4581,13 +5383,13 @@
                 "type": "null"
               },
               {
-                "description": "Net or gross; null: the setting `items.priceMode` (new) or as it is (change).",
+                "description": "Net or gross; null: the setting \u0060items.priceMode\u0060 (new) or as it is (change).",
                 "$ref": "#/components/schemas/PriceMode"
               }
             ]
           },
           "purchasePrice": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4600,7 +5402,7 @@
               "null",
               "string"
             ],
-            "description": "The rate class; null: the setting `items.defaultRateClass` (new) or as it is (change)."
+            "description": "The rate class; null: the setting \u0060items.defaultRateClass\u0060 (new) or as it is (change)."
           },
           "tracksStock": {
             "type": [
@@ -4616,7 +5418,7 @@
             ]
           },
           "weightKg": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4625,7 +5427,7 @@
             "format": "double"
           },
           "lengthCm": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4634,7 +5436,7 @@
             "format": "double"
           },
           "widthCm": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4643,7 +5445,7 @@
             "format": "double"
           },
           "heightCm": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4652,7 +5454,7 @@
             "format": "double"
           },
           "packagingUnit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4705,7 +5507,7 @@
                 "type": "null"
               },
               {
-                "description": "The custom fields (`{\"material\": \"stahl\"}`); left out, they stay as they are.",
+                "description": "The custom fields (\u0060{\u0022material\u0022: \u0022stahl\u0022}\u0060); left out, they stay as they are.",
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
@@ -4717,11 +5519,11 @@
               "integer",
               "string"
             ],
-            "description": "The revision the client saw (`PUT`); another one stored now is a conflict. Null checks nothing.",
+            "description": "The revision the client saw (\u0060PUT\u0060); another one stored now is a conflict. Null checks nothing.",
             "format": "int64"
           }
         },
-        "description": "What a page or a client sends to create or change an item. Purchase price taken only from whoever has `items.purchase_prices`; for\r\neverybody else the stored one stays. For a service, GTIN, weight, measures, customs data and bool? ItemInput.TracksStock are dropped."
+        "description": "What a page or a client sends to create or change an item. Purchase price taken only from whoever has \u0060items.purchase_prices\u0060; for\r\neverybody else the stored one stays. For a service, GTIN, weight, measures, customs data and bool? ItemInput.TracksStock are dropped."
       },
       "ItemKind": {
         "enum": [
@@ -4738,7 +5540,7 @@
         "type": "object",
         "properties": {
           "minQuantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4748,7 +5550,7 @@
             "format": "double"
           },
           "price": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
@@ -4762,7 +5564,7 @@
               "null",
               "string"
             ],
-            "description": "A key of `contacts.group` (only while the module contacts is on); null for everybody."
+            "description": "A key of \u0060contacts.group\u0060 (only while the module contacts is on); null for everybody."
           },
           "validFrom": {
             "type": [
@@ -4800,7 +5602,7 @@
             "format": "int64"
           }
         },
-        "description": "The body of a `DELETE`: the revision the client saw."
+        "description": "The body of a \u0060DELETE\u0060: the revision the client saw."
       },
       "ItemStatus": {
         "enum": [
@@ -4811,6 +5613,50 @@
         "description": "Whether an item is sold."
       },
       "JsonElement": {},
+      "LinkInput": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "description": "The person.",
+            "format": "uuid"
+          },
+          "companyId": {
+            "type": "string",
+            "description": "The company.",
+            "format": "uuid"
+          },
+          "position": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "department": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Make the person the main contact of the company (at most one per company)."
+          }
+        },
+        "description": "What links a person to a company (or changes the link it has there)."
+      },
       "LookupValueInput": {
         "required": [
           "key",
@@ -4839,7 +5685,7 @@
               "null",
               "string"
             ],
-            "description": "A colour (`#rgb` or `#rrggbb`); null for none."
+            "description": "A colour (\u0060#rgb\u0060 or \u0060#rrggbb\u0060); null for none."
           },
           "sortOrder": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -4871,7 +5717,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The company's id (the value of `X-MatBiz-Company`).",
+            "description": "The company\u0027s id (the value of \u0060X-MatBiz-Company\u0060).",
             "format": "uuid"
           },
           "name": {
@@ -4892,7 +5738,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The company's id.",
+            "description": "The company\u0027s id.",
             "format": "uuid"
           },
           "name": {
@@ -4901,11 +5747,11 @@
           },
           "country": {
             "type": "string",
-            "description": "The country (ISO 3166, `DE`)."
+            "description": "The country (ISO 3166, \u0060DE\u0060)."
           },
           "currency": {
             "type": "string",
-            "description": "The currency (ISO 4217, `EUR`)."
+            "description": "The currency (ISO 4217, \u0060EUR\u0060)."
           }
         },
         "description": "The company of the request."
@@ -4920,7 +5766,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The device's id.",
+            "description": "The device\u0027s id.",
             "format": "uuid"
           },
           "client": {
@@ -4996,7 +5842,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The rights in that company (`module.right`)."
+            "description": "The rights in that company (\u0060module.right\u0060)."
           },
           "modules": {
             "type": "array",
@@ -5013,7 +5859,7 @@
             "description": "The features of those modules."
           }
         },
-        "description": "The answer of `GET me`: who the key belongs to, the company of the request and what the client may show there. IReadOnlyList&lt;string&gt; MeDto.Rights,\r\nIReadOnlyList&lt;MeModuleDto&gt; MeDto.Modules and IReadOnlyList&lt;string&gt; MeDto.Features hold for the company of the request; a module that is off, or one the person has no right\r\nin, is not there."
+        "description": "The answer of \u0060GET me\u0060: who the key belongs to, the company of the request and what the client may show there. IReadOnlyList\u0026lt;string\u0026gt; MeDto.Rights,\r\nIReadOnlyList\u0026lt;MeModuleDto\u0026gt; MeDto.Modules and IReadOnlyList\u0026lt;string\u0026gt; MeDto.Features hold for the company of the request; a module that is off, or one the person has no right\r\nin, is not there."
       },
       "MeModuleDto": {
         "required": [
@@ -5031,11 +5877,11 @@
           },
           "name": {
             "type": "string",
-            "description": "The name in the person's language."
+            "description": "The name in the person\u0027s language."
           },
           "area": {
             "type": "string",
-            "description": "The area of the menu (`sales`, `goods`, `finance`, `operations`)."
+            "description": "The area of the menu (\u0060sales\u0060, \u0060goods\u0060, \u0060finance\u0060, \u0060operations\u0060)."
           },
           "icon": {
             "type": "string",
@@ -5065,7 +5911,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The account's id.",
+            "description": "The account\u0027s id.",
             "format": "uuid"
           },
           "name": {
@@ -5078,7 +5924,7 @@
           },
           "language": {
             "type": "string",
-            "description": "The language of the account (`de`, `en`)."
+            "description": "The language of the account (\u0060de\u0060, \u0060en\u0060)."
           },
           "timeZone": {
             "type": "string",
@@ -5097,7 +5943,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "The product (`MatBiz`)."
+            "description": "The product (\u0060MatBiz\u0060)."
           },
           "version": {
             "type": "string",
@@ -5105,7 +5951,7 @@
           },
           "time": {
             "type": "string",
-            "description": "The server's clock (UTC).",
+            "description": "The server\u0027s clock (UTC).",
             "format": "date-time"
           }
         },
@@ -5122,7 +5968,40 @@
             "description": "Switch on what the module requires and is off, too."
           }
         },
-        "description": "The body of `POST modules/{id}/enable`."
+        "description": "The body of \u0060POST modules/{id}/enable\u0060."
+      },
+      "NoteInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/NoteKind"
+          },
+          "occurredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it happened; null for now.",
+            "format": "date-time"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text (required, at most 4000 characters)."
+          }
+        },
+        "description": "What a page or a client sends to add an entry to the history."
+      },
+      "NoteKind": {
+        "enum": [
+          "Note",
+          "Call",
+          "Meeting",
+          "Mail"
+        ],
+        "description": "The kind of an entry of the history of a contact."
       },
       "NumberRangeInput": {
         "required": [
@@ -5135,7 +6014,7 @@
               "null",
               "string"
             ],
-            "description": "The pattern (`RE-{YYYY}-{NNNN}`); null keeps the one the company counts with."
+            "description": "The pattern (\u0060RE-{YYYY}-{NNNN}\u0060); null keeps the one the company counts with."
           },
           "next": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -5148,7 +6027,7 @@
             "format": "int64"
           }
         },
-        "description": "A change of a number range (`PUT /api/apps/v1/numbers/{key}`)."
+        "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
       },
       "PaymentTermDto": {
         "required": [
@@ -5342,14 +6221,14 @@
               "null",
               "string"
             ],
-            "description": "`de` or `en`."
+            "description": "\u0060de\u0060 or \u0060en\u0060."
           },
           "timeZone": {
             "type": [
               "null",
               "string"
             ],
-            "description": "An IANA zone (`Europe/Berlin`)."
+            "description": "An IANA zone (\u0060Europe/Berlin\u0060)."
           },
           "theme": {
             "type": [
@@ -5359,7 +6238,7 @@
             "description": "AccountThemes; null keeps the one it has."
           }
         },
-        "description": "What a person sets of its own account (`/Account/Profile`, `PUT account`)."
+        "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
       },
       "RoleInput": {
         "type": "object",
@@ -5454,7 +6333,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The columns in their order; null or empty for the list's default columns."
+            "description": "The columns in their order; null or empty for the list\u0027s default columns."
           },
           "isDefault": {
             "type": "boolean",
@@ -5498,7 +6377,7 @@
             "format": "int64"
           }
         },
-        "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary&lt;string, string?&gt;? SettingsInput.Values stays as it is; an empty value means \"the value of the\r\ninstallation\" on the level of a company and \"the default\" on the level of the installation; an empty secret keeps what it had."
+        "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary\u0026lt;string, string?\u0026gt;? SettingsInput.Values stays as it is; an empty value means \u0022the value of the\r\ninstallation\u0022 on the level of a company and \u0022the default\u0022 on the level of the installation; an empty secret keeps what it had."
       },
       "SubscriptionsInput": {
         "required": [
@@ -5597,7 +6476,7 @@
             "description": "Its values in their order."
           }
         },
-        "description": "An attribute of the variants of an item (`Größe`) and its values (`S`, `M`, `L`)."
+        "description": "An attribute of the variants of an item (\u0060Gr\u00F6\u00DFe\u0060) and its values (\u0060S\u0060, \u0060M\u0060, \u0060L\u0060)."
       },
       "VariantOptionsInput": {
         "required": [
@@ -5644,7 +6523,7 @@
               "null",
               "string"
             ],
-            "description": "An absolute `http` or `https` address."
+            "description": "An absolute \u0060http\u0060 or \u0060https\u0060 address."
           },
           "eventTypes": {
             "type": [
@@ -5679,6 +6558,9 @@
   "tags": [
     {
       "name": "kernel"
+    },
+    {
+      "name": "contacts"
     },
     {
       "name": "items"

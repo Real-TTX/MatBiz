@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [K-10, K-12, K-13, K-16]
-status: in-arbeit
+status: fertig
 ---
 
 # V-01 · Modul Kontakte
@@ -131,23 +131,23 @@ Schema `contacts`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1.
 
 ## Fertig, wenn
 
-- [ ] `ContactRulesTests` (Dienst, echte Datenbank): Name Pflicht und höchstens 200 Zeichen, E-Mail, Webadresse, Ländercode mit zwei
+- [x] `ContactRulesTests` (Dienst, echte Datenbank): Name Pflicht und höchstens 200 Zeichen, E-Mail, Webadresse, Ländercode mit zwei
       Buchstaben, Wert der Werteliste, `ParentId` weder selbst noch Nachfahre; jede Ablehnung nennt Feld und `code`.
-- [ ] `One_person_works_for_two_companies` aus `CrmPersonsTests` ist übernommen (neue API, `AppId` statt `long`): zwei Zuordnungen,
+- [x] `One_person_works_for_two_companies` aus `CrmPersonsTests` ist übernommen (neue API, `AppId` statt `long`): zwei Zuordnungen,
       ein neuer Name erscheint bei beiden Firmen, Lösen behält die Person, Anschriften mit Vorgabe je Art.
-- [ ] `A_contact_is_customer_and_supplier_at_once`: ein Datensatz, beide Rollen, in beiden Listen; ersetzt
+- [x] `A_contact_is_customer_and_supplier_at_once`: ein Datensatz, beide Rollen, in beiden Listen; ersetzt
       `A_supplier_can_be_the_same_company_as_a_customer`.
-- [ ] `Numbers_come_from_the_range_and_a_chosen_number_must_be_free`; zwei gleichzeitig angelegte Kontakte haben verschiedene Nummern.
-- [ ] `ContactReaderTests`: `SnapshotAsync` liefert Rechnungs- und Lieferanschrift (Vorgabe der Art, sonst Hauptanschrift) und die
+- [x] `Numbers_come_from_the_range_and_a_chosen_number_must_be_free`; zwei gleichzeitig angelegte Kontakte haben verschiedene Nummern.
+- [x] `ContactReaderTests`: `SnapshotAsync` liefert Rechnungs- und Lieferanschrift (Vorgabe der Art, sonst Hauptanschrift) und die
       gewählte Ansprechperson; `MatchAsync` findet erst über USt-IdNr., dann IBAN, dann Namen; ist das Modul aus, ist `Available` falsch.
-- [ ] `The_contacts_of_one_company_are_invisible_to_another`; `A_delete_is_soft_audited_and_published` (Ereignis in der Outbox,
+- [x] `The_contacts_of_one_company_are_invisible_to_another`; `A_delete_is_soft_audited_and_published` (Ereignis in der Outbox,
       Eintrag im Verlauf); `A_contact_used_by_a_retained_document_is_locked_not_deleted` (`IContactUsage` als Testdouble).
-- [ ] API-Tests: `PUT` mit alter `revision` antwortet `409` mit dem aktuellen Stand; ohne `contacts.write` `403`; Modul aus `404`
+- [x] API-Tests: `PUT` mit alter `revision` antwortet `409` mit dem aktuellen Stand; ohne `contacts.write` `403`; Modul aus `404`
       `module_off`; `GET changes` nennt den geänderten Kontakt; Vertragstest in `tests/contracts` aktualisiert.
-- [ ] Die Suche findet „Elbblick" und „K-10057"; ohne `contacts.read` gibt es keinen Treffer.
-- [ ] Ende zu Ende (Playwright, prüfen: Rahmen aus F-06): Kontakt anlegen, Ansprechpartnerin zuordnen, zweite Lieferanschrift als
+- [x] Die Suche findet „Elbblick" und „K-10057"; ohne `contacts.read` gibt es keinen Treffer.
+- [x] Ende zu Ende (Playwright, prüfen: Rahmen aus F-06): Kontakt anlegen, Ansprechpartnerin zuordnen, zweite Lieferanschrift als
       Vorgabe, Notiz schreiben, Ansicht „Lieferanten" speichern; alle Seiten sind bei 390 px bedienbar.
-- [ ] Texte in `contacts.de.json` und `contacts.en.json` vollständig, Architekturtests grün, Build ohne Warnung.
+- [x] Texte in `contacts.de.json` und `contacts.en.json` vollständig, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
