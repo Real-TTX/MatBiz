@@ -4106,10 +4106,1176 @@
           }
         }
       }
+    },
+    "/api/apps/v1/staff/me": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/clock": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffClock",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClockStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/clock/in": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffClockIn",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClockStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/clock/out": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffClockOut",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ClockOutInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/employees": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffEmployees",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffEmployees",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/employees/{id}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffEmployeesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.putStaffEmployeesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.deleteStaffEmployeesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StaffRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/employees/{id}/years/{year}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffEmployeesByIdYearsByYear",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/years/{year}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffYearsByYear",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YearSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/employees/{id}/sessions": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffEmployeesByIdSessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkSessionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffEmployeesByIdSessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSessionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/sessions": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffSessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSessionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/sessions/{id}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffSessionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.putStaffSessionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSessionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.deleteStaffSessionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StaffRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/absences": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffAbsences",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffAbsences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbsenceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsenceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/absences/{id}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffAbsencesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsenceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/absences/{id}/decide": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffAbsencesByIdDecide",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbsenceDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsenceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/absences/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffAbsencesByIdWithdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsenceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/calendar/{year}/{month}": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffCalendarByYearByMonth",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbsenceCalendarDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/holidays": {
+      "get": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.getStaffHolidays",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HolidayDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffHolidays",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/holidays/{id}": {
+      "delete": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.deleteStaffHolidaysById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/staff/holidays/copy": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "staff.postStaffHolidaysCopy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayCopyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayCopyResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AbsenceCalendarCellDto": {
+        "required": [
+          "date",
+          "kind",
+          "status",
+          "absenceId"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The kind; null when the one who asks may not know it.",
+                "$ref": "#/components/schemas/AbsenceKind"
+              }
+            ]
+          },
+          "status": {
+            "description": "Requested or approved.",
+            "$ref": "#/components/schemas/AbsenceStatus"
+          },
+          "absenceId": {
+            "type": "string",
+            "description": "The absence.",
+            "format": "uuid"
+          }
+        },
+        "description": "A day an employee is absent."
+      },
+      "AbsenceCalendarDto": {
+        "required": [
+          "year",
+          "month",
+          "days",
+          "holidays",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year.",
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The month (1 to 12).",
+            "format": "int32"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Every day of the month."
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HolidayDto"
+            },
+            "description": "The holidays of the month."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AbsenceCalendarRowDto"
+            },
+            "description": "One row per employee who works in the month."
+          }
+        },
+        "description": "The absences of a month as a table of employees and days."
+      },
+      "AbsenceCalendarRowDto": {
+        "required": [
+          "employeeId",
+          "name",
+          "cells"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "description": "The employee.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AbsenceCalendarCellDto"
+            },
+            "description": "The absent days of the month (requested and approved)."
+          }
+        },
+        "description": "An employee in the calendar with the days they are absent."
+      },
+      "AbsenceDecisionInput": {
+        "required": [
+          "approve"
+        ],
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "description": "True approves, false rejects."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A word to the person (at most 300 characters), kept as the note of the decision."
+          }
+        },
+        "description": "The decision about a request."
+      },
+      "AbsenceDto": {
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "kind",
+          "fromDate",
+          "toDate",
+          "days",
+          "status",
+          "note",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id.",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "description": "The employee.",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Vacation, sick leave or other; null when the one who asks may not know it.",
+                "$ref": "#/components/schemas/AbsenceKind"
+              }
+            ]
+          },
+          "fromDate": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "The last day.",
+            "format": "date"
+          },
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The working days in it.",
+            "format": "double"
+          },
+          "status": {
+            "description": "Requested, approved, rejected or withdrawn.",
+            "$ref": "#/components/schemas/AbsenceStatus"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note; null for none or when the one who asks may not know it."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision.",
+            "format": "int64"
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who decided (the name); null for nobody yet or sick leave."
+          },
+          "decidedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was decided (UTC).",
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The word of the one who decided; null for none or when the one who asks may not know it."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the one who asks may do with it now: \u0060approve\u0060, \u0060reject\u0060, \u0060withdraw\u0060."
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was asked for (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "An absence over whole days. AbsenceKind? AbsenceDto.Kind and string? AbsenceDto.Note are there only for the person and for those who may read the staff\r\n(an approver sees the kind of an open request): else they are null."
+      },
+      "AbsenceInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose; null lets the server choose.",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The employee; null for the one who acts.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Vacation, sick leave or other.",
+            "$ref": "#/components/schemas/AbsenceKind"
+          },
+          "fromDate": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "The last day.",
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note (at most 300 characters)."
+          }
+        },
+        "description": "An absence asked for (or sick leave reported)."
+      },
+      "AbsenceKind": {
+        "enum": [
+          "Vacation",
+          "Sick",
+          "Other",
+          null
+        ]
+      },
+      "AbsenceStatus": {
+        "enum": [
+          "Requested",
+          "Approved",
+          "Rejected",
+          "Withdrawn"
+        ],
+        "description": "Where an absence stands. Stored and sent as text."
+      },
       "AccountInput": {
         "type": "object",
         "properties": {
@@ -4455,6 +5621,89 @@
           }
         },
         "description": "The answer of \u0060GET changes\u0060: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
+      },
+      "ClockOutInput": {
+        "type": "object",
+        "properties": {
+          "breakMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The break in minutes; null takes the default break.",
+            "format": "int32"
+          }
+        },
+        "description": "The body of \u0060POST staff/clock/out\u0060."
+      },
+      "ClockStateDto": {
+        "required": [
+          "employeeId",
+          "employeeName",
+          "clockedIn",
+          "sessionId",
+          "workDate",
+          "since",
+          "suggestedBreak"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The employee of the one who acts; null when the account belongs to none.",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name."
+          },
+          "clockedIn": {
+            "type": "boolean",
+            "description": "Whether a piece of working time is open."
+          },
+          "sessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The open piece.",
+            "format": "uuid"
+          },
+          "workDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its day.",
+            "format": "date"
+          },
+          "since": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it began.",
+            "format": "time"
+          },
+          "suggestedBreak": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The break that clocking out now takes when none is given (minutes).",
+            "format": "int32"
+          }
+        },
+        "description": "Whether the one who acts is at work now."
       },
       "CompanyInput": {
         "type": "object",
@@ -5051,6 +6300,283 @@
         },
         "description": "The answer of \u0060POST device/poll\u0060 once the person allowed the device: the key, given out exactly once."
       },
+      "EmployeeDto": {
+        "required": [
+          "id",
+          "personnelNumber",
+          "firstName",
+          "lastName",
+          "name",
+          "personId",
+          "email",
+          "position",
+          "department",
+          "entryDate",
+          "exitDate",
+          "weeklyHours",
+          "workdays",
+          "vacationDays",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the employee (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "personnelNumber": {
+            "type": "string",
+            "description": "The personnel number (\u0060M-0001\u0060), given by the server."
+          },
+          "firstName": {
+            "type": "string",
+            "description": "The first name."
+          },
+          "lastName": {
+            "type": "string",
+            "description": "The last name."
+          },
+          "name": {
+            "type": "string",
+            "description": "First and last name."
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The account the person clocks in with (\u0060BizActor.PersonId\u0060); null for none.",
+            "format": "int64"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address."
+          },
+          "position": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The position."
+          },
+          "department": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The department."
+          },
+          "entryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry; null for unknown.",
+            "format": "date"
+          },
+          "exitDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The exit; null for none.",
+            "format": "date"
+          },
+          "weeklyHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours of a week (0 to 60).",
+            "format": "double"
+          },
+          "workdays": {
+            "type": "string",
+            "description": "The working days of a week (\u0060Mon,Tue,Wed,Thu,Fri\u0060)."
+          },
+          "vacationDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The vacation days of a year (0 to 60).",
+            "format": "int32"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "personName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the account (long? EmployeeDto.PersonId); null without one or when it is no member of the company any more."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the person works here today (no exit, or an exit from today on)."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields of the kind \u0060staff.employee\u0060; null without values.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "description": "When the employee was created (UTC).",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "description": "When the employee last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "An employee as pages and the API see it."
+      },
+      "EmployeeInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new employee; null lets the server choose. Ignored when changing.",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first name (at most 100 characters)."
+          },
+          "lastName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last name (required, at most 100 characters)."
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The account the person clocks in with: a member of the company, of no other employee; null for none.",
+            "format": "int64"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address."
+          },
+          "position": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The position."
+          },
+          "department": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The department."
+          },
+          "entryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry.",
+            "format": "date"
+          },
+          "exitDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The exit (not before the entry).",
+            "format": "date"
+          },
+          "weeklyHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The weekly hours (0 to 60); null takes the setting \u0060staff.defaultWeeklyHours\u0060.",
+            "format": "double"
+          },
+          "workdays": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The working days (\u0060Mon,Tue,Wed,Thu,Fri\u0060); null or empty for Monday to Friday."
+          },
+          "vacationDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The vacation days of a year (0 to 60); null takes the setting \u0060staff.defaultVacationDays\u0060.",
+            "format": "int32"
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields (\u0060{\u0022key\u0022: value}\u0060); a field that is left out keeps its value.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (\u0060PUT\u0060 and \u0060DELETE\u0060).",
+            "format": "int64"
+          }
+        },
+        "description": "What makes an employee: to create one (the server gives the personnel number), to change one, and the revision to delete one."
+      },
       "FiledDocumentDto": {
         "required": [
           "id",
@@ -5294,6 +6820,113 @@
           }
         },
         "description": "One version of a filed document: one uploaded file. The file itself lies in the file store of the kernel (K-15)."
+      },
+      "HolidayCopyInput": {
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year to copy from.",
+            "format": "int32"
+          },
+          "to": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year to copy to.",
+            "format": "int32"
+          }
+        },
+        "description": "The body of \u0060POST staff/holidays/copy\u0060."
+      },
+      "HolidayCopyResultDto": {
+        "required": [
+          "added"
+        ],
+        "type": "object",
+        "properties": {
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many holidays were added.",
+            "format": "int32"
+          }
+        },
+        "description": "What \u0060POST staff/holidays/copy\u0060 answers."
+      },
+      "HolidayDto": {
+        "required": [
+          "id",
+          "date",
+          "name",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision.",
+            "format": "int64"
+          }
+        },
+        "description": "A holiday of the company: no working day for anybody."
+      },
+      "HolidayInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new one; with the id of one that exists it is renamed.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day (one holiday per day).",
+            "format": "date"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name (at most 100 characters)."
+          }
+        },
+        "description": "A holiday to add or to rename."
       },
       "ItemImageOrderInput": {
         "required": [
@@ -6379,6 +8012,59 @@
         },
         "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary\u0026lt;string, string?\u0026gt;? SettingsInput.Values stays as it is; an empty value means \u0022the value of the\r\ninstallation\u0022 on the level of a company and \u0022the default\u0022 on the level of the installation; an empty secret keeps what it had."
       },
+      "StaffMeDto": {
+        "required": [
+          "employee",
+          "clock",
+          "year"
+        ],
+        "type": "object",
+        "properties": {
+          "employee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The employee; null when the account belongs to none.",
+                "$ref": "#/components/schemas/EmployeeDto"
+              }
+            ]
+          },
+          "clock": {
+            "description": "Whether it is at work.",
+            "$ref": "#/components/schemas/ClockStateDto"
+          },
+          "year": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The figures of this year; null without an employee.",
+                "$ref": "#/components/schemas/YearSummaryDto"
+              }
+            ]
+          }
+        },
+        "description": "What \u0060GET staff/me\u0060 answers: the employee of the one who acts, whether it is at work, its year."
+      },
+      "StaffRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision; null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "The body of a \u0060DELETE\u0060 of the staff module: the revision the client saw."
+      },
       "SubscriptionsInput": {
         "required": [
           "types"
@@ -6552,6 +8238,258 @@
           }
         },
         "description": "What a webhook is to be: new without Guid? WebhookInput.Id."
+      },
+      "WorkSessionDto": {
+        "required": [
+          "id",
+          "employeeId",
+          "workDate",
+          "start",
+          "end",
+          "breakMinutes",
+          "hours",
+          "note",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id.",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "description": "The employee.",
+            "format": "uuid"
+          },
+          "workDate": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "start": {
+            "type": "string",
+            "description": "When the person came.",
+            "format": "time"
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the person went; null while still at work.",
+            "format": "time"
+          },
+          "breakMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The break in minutes.",
+            "format": "int32"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours without the break (up to now while open).",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision.",
+            "format": "int64"
+          }
+        },
+        "description": "A piece of working time."
+      },
+      "WorkSessionInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new piece; null lets the server choose. Ignored when changing.",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The employee; null for the one who acts. Ignored when changing.",
+            "format": "uuid"
+          },
+          "workDate": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "start": {
+            "type": "string",
+            "description": "When the person came.",
+            "format": "time"
+          },
+          "end": {
+            "type": "string",
+            "description": "When the person went.",
+            "format": "time"
+          },
+          "breakMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The break in minutes; null takes the default break (with the setting \u0060staff.autoBreak\u0060, else none).",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note (at most 300 characters)."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (\u0060PUT\u0060 and \u0060DELETE\u0060).",
+            "format": "int64"
+          }
+        },
+        "description": "A piece of working time entered afterwards or corrected: the end after the start, the day not in the future."
+      },
+      "YearSummaryDto": {
+        "required": [
+          "employeeId",
+          "employeeName",
+          "year",
+          "entitlement",
+          "vacationTaken",
+          "vacationRequested",
+          "vacationLeft",
+          "sickDays",
+          "workedHours",
+          "targetHours",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "description": "The employee.",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "year": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The year.",
+            "format": "int32"
+          },
+          "entitlement": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The vacation days of the year.",
+            "format": "int32"
+          },
+          "vacationTaken": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Approved vacation days.",
+            "format": "double"
+          },
+          "vacationRequested": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Vacation days asked for and not decided.",
+            "format": "double"
+          },
+          "vacationLeft": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is free: entitlement minus taken minus requested.",
+            "format": "double"
+          },
+          "sickDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Days of sick leave.",
+            "format": "double"
+          },
+          "workedHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Hours worked up to today.",
+            "format": "double"
+          },
+          "targetHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Hours owed from the entry up to today.",
+            "format": "double"
+          },
+          "balance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Worked minus target.",
+            "format": "double"
+          }
+        },
+        "description": "The figures of an employee in a year."
       }
     }
   },
@@ -6567,6 +8505,9 @@
     },
     {
       "name": "documents"
+    },
+    {
+      "name": "staff"
     }
   ]
 }

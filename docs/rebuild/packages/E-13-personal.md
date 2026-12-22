@@ -150,7 +150,7 @@ Schema `staff`, Pflichtspalten aus ARCHITECTURE 5.1; das Konto ist die `PersonId
   listet keine Abwesenheiten); Kachel `staff.absent`; Demodaten `StaffDemo` (Order 700). Migration `Staff` (Schema `staff`).
 - **Abweichung Feature:** `staff.personnel` statt `staff` – der Kern verlangt das Präfix des Moduls mit Punkt (wie `documents.filing`).
 - **Regeln** in `MatBiz.Domain/Staff/StaffRules.cs` (Domain 0.9.0): `Hours`, `DefaultBreak`, `WorkingDays` (Muster + Feiertage),
-  `YearSummary` → `StaffYear`; `AbsenceKind`/`AbsenceStatus` liegen in der Domain (Contracts 0.29.0 nutzt sie). „Frei“ ist Anspruch minus
+  `YearSummary` → `StaffYear`; `AbsenceKind`/`AbsenceStatus` liegen in der Domain (Contracts 0.30.0 nutzt sie). „Frei“ ist Anspruch minus
   genommen minus beantragt; eine Abwesenheit über den Jahreswechsel zählt mit ihren Tagen im jeweiligen Jahr, auch bei der Prüfung des Anspruchs.
 - **Dienste:** `EmployeeService` (`CreateAsync(input)` statt `SaveAsync(input)` für neue, `SaveAsync(id, input, revision)` zum Ändern;
   dazu `TodayAsync`, `FreePersonsAsync`, `DepartmentsAsync`), `WorkTimeService` (+ `GetAsync`), `AbsenceService` (`RequestAsync(employeeId?,

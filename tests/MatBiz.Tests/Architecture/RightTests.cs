@@ -18,7 +18,22 @@ public sealed class RightTests
     /// Pages and endpoints of a module (route patterns) that need no right of their own. Each entry gets a comment why. Empty: a module's page or
     /// endpoint without <c>[RequireRight]</c> or <c>.RequireRight</c> would be open to every member of the company.
     /// </summary>
-    private static readonly string[] OpenModuleEndpoints = [];
+    private static readonly string[] OpenModuleEndpoints =
+    [
+        // staff (E-13): one's own data with staff.self, everybody's with staff.read (absences also staff.approve, holidays any right of the
+        // module): one right alone would shut out the other group, so the module's services check it and answer 403 (StaffAccessTests)
+        "/api/apps/v1/staff/employees/{id:guid}",
+        "/api/apps/v1/staff/employees/{id:guid}/years/{year:int}",
+        "/api/apps/v1/staff/employees/{id:guid}/sessions",
+        "/api/apps/v1/staff/sessions/{id:guid}",
+        "/api/apps/v1/staff/absences",
+        "/api/apps/v1/staff/absences/{id:guid}",
+        "/api/apps/v1/staff/absences/{id:guid}/withdraw",
+        "/api/apps/v1/staff/holidays",
+        "staff/Absences",
+        "staff/Absences/Index",
+        "staff/Absences/Edit",
+    ];
 
     [Fact]
     public async Task Every_kernel_right_is_registered_and_has_texts()
