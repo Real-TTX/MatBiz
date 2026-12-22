@@ -37,10 +37,18 @@ deshalb mit eigenen Regeln davor (`src/MatBiz/Connections`). Jede andere App mit
   wird ein Rückruf „verbunden" (genau einmal). MatBiz fragt deshalb selbst (`CloudSignIn`); der Takt aus der Antwort (`IntervalSeconds`) fehlt dafür
   in `MatCloudLinkStart`.
 - **Kaputte `matcloud.json`:** Eine nicht lesbare Datei wirft eine `JsonException` bis in die Seite. Sie soll „verloren" bedeuten.
+- **Letzte Frage vor dem Ablauf:** `GetStatusAsync` gibt einen Code auf, sobald nach dem Ablauf jemand hinsieht, und `PollAsync` ruft es nach jeder Frage
+  auf. MatCloud gibt den Schlüssel eines rechtzeitig bestätigten Codes aber auch danach noch heraus. MatBiz hält den Zustand in den letzten Sekunden
+  selbst und fragt nach dem Ablauf noch einmal (`CloudSignIn.StatusAsync`). Offen bleibt nur eine Frage, die vor dem Ablauf beginnt und erst danach ohne
+  Antwort endet. Das gehört in `MatCloudConnection`: erst fragen, dann aufgeben.
+- **Abbruch durch den Aufrufer:** `PollAsync` und `DisconnectAsync` nehmen dessen Abbruch auch für das Ablegen des Schlüssels. MatBiz gibt ihn deshalb
+  nicht weiter.
+- **Ergebnis verschwiegen:** `DisconnectAsync` sagt nicht, ob MatCloud das Gerät abgemeldet hat, und `PollAsync` nicht, dass niemand geantwortet hat.
+  MatBiz liest beides an der Antwort ab (`CloudAnswer`).
 - **Trennen ohne Verbindung:** `DisconnectAsync` wirft eine `DirectoryNotFoundException`, solange es den Ordner `matplatform` nicht gibt.
-- **`<mat-connections />`:** Die Zeile für MatCloud kennt eine Verbindung über `MatCloudConnection` nicht und zeigt „Nicht verbunden",
-  darunter ein zweites Formular „Sichert und sendet über das Konto bei" mit Adresse und Schlüssel. Eine App mit eigener Seite dafür soll beides
-  abschalten können.
+- **`<mat-connections />`:** Steht `cloud.account` im Manifest, kennt die Zeile eine Verbindung über `MatCloudConnection` nicht, zeigt „Nicht verbunden" und
+  darunter ein Formular mit Adresse und Schlüssel. MatBiz nennt `cloud.account` deshalb nicht mehr im Manifest (C-04, niemand liest die Bindung). Eine
+  App, die sie liest und trotzdem eine eigene Seite hat, braucht einen Schalter dafür.
 
 ## Abhängigkeiten
 

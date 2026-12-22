@@ -58,9 +58,9 @@ Das Paket ändert drei fremde Repos und keinen Code von MatBiz.
 **Mattiverse** (Branch `wp/C-09-matbiz-katalog` von `dev`, Pull Request gegen `dev`)
 
 5. `src/MatOS.Core/Catalog/apps/matbiz.yml`: `tagline` und `description` ohne Plugins und ohne Module, die es nicht gibt; `consumes`
-   so, wie `GET /api` des Stands es nennt (heute `identity.oidc`; `mail.smtp`, `ai.openai` und `cloud.account` kommen mit C-01 von
-   selbst aus `/api` und brauchen keinen Eintrag); `ui` (Port 2501, `signIn` prüfen gegen K-03); Variablen und Umgebung des Dienstes
-   `web` gegen die Compose-Datei aus F-02 abgleichen (prüfen: `MATBIZ__Database__Host`, `MATBIZ__Database__Password`, Volume `/data`);
+   so, wie `GET /api` des Stands es nennt (heute `identity.oidc`; `mail.smtp` und `ai.openai` kommen mit C-01 von selbst aus
+   `/api` und brauchen keinen Eintrag; `cloud.account` nutzt MatBiz nicht, siehe C-04); `ui` (Port 2501, `signIn` prüfen gegen K-03);
+   Variablen und Umgebung des Dienstes `web` gegen die Compose-Datei aus F-02 abgleichen (prüfen: `MATBIZ__Database__Host`, `MATBIZ__Database__Password`, Volume `/data`);
    `notes` („erste Firma" statt „tenant", Sicherung über „Verbindungen"). `state` bleibt `preview` mit `stateNote`, bis ein Image von
    `next` veröffentlicht ist (siehe Hinweise); der Kommentar zum alten Image wird aktualisiert.
 6. Logo `src/MatOS.Web/wwwroot/img/apps/matbiz.svg` mit `Matthix.Apps/icons/MatBiz.svg` vergleichen und bei Abweichung ersetzen. Die

@@ -138,6 +138,7 @@ Cloud (Tageslimit 429, voller Speicher 507) erscheinen wörtlich und zerstören 
 
 - MatCloud zählt Mails je Konto: 200 in 24 Stunden als Vorgabe, dazu Grenzen der ganzen Cloud. Mehrere Firmen einer Installation teilen
   sich das Konto und damit das Limit (siehe C-04). Newsletter gehören nicht über diesen Weg.
+- **Eine zurückgespielte Kopie der Installation ist dasselbe Gerät** (C-04): „Trennen" oder „Neu verbinden" dort beendet die Verbindung des Originals.
 - Der Tarif Free hat 1 GB für alle Apps und Sicherungen eines Kontos. Eine echte Sicherung mit Belegen wächst darüber hinaus; mehr Platz
   vergibt nur die Administration der Cloud. Der Text an der Karte sagt das, bevor der erste Lauf scheitert (belegt und Kontingent sind bekannt).
 - MatCloud behält die letzten 10 Sicherungen je App und Gerät. `KeepDaily`, `KeepWeekly` und `KeepMonthly` eines Plans gelten dort

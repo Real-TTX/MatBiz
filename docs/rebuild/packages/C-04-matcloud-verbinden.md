@@ -109,7 +109,7 @@ und „in MatCloud ausgeschaltet" (403). Was über die Verbindung läuft (Mail, 
 - Mail über MatCloud, Sicherungsziel MatCloud, Schalter und Speicheranzeige auf der Karte, 429 und 507: C-05.
 - Karten der anderen Anbindungen: das neue Paket C-10 (MatIdentity, Mail, NAS, Geräte); MatAi C-06, MatPaper C-07 und MatDo C-08
   bringen ihre Karte selbst über `IConnectionCard` mit.
-- `cloud.account` im Plattform-Manifest, Zustand in `/api/state`: C-01.
+- Zustand in `/api/state`: C-01. `cloud.account` steht nicht im Plattform-Manifest (siehe Umsetzung).
 - Anmeldung des Desktop-Clients mit der App-ID `biz`: D-02. MatBiz als Modul in MatCloud: X-01.
 
 ## Fertig, wenn
@@ -152,7 +152,17 @@ und „in MatCloud ausgeschaltet" (403). Was über die Verbindung läuft (Mail, 
   `services.AddConnectionCheck("<id>")` (erklärt `connections.<id>.checkedAt`, `.checkState`, `.checkMessage`) und `ConnectionChecks.SaveAsync`.
   `checkMessage` ist ein Textschlüssel, nie ein Satz der Gegenseite. Die Seite wird dafür nicht angefasst.
 - **Host**, Ordner `Connections`: `MatCloudAccount` (die Naht), `CloudSignIn` (fragt alle drei Sekunden, auch wenn niemand auf der Seite ist, und
-  schreibt „verbunden" genau einmal ins Protokoll), `CloudAddress`, `CloudAnswers`, `MatCloudCard`; eine Zeile in `Program.cs`.
+  schreibt „verbunden" genau einmal ins Protokoll), `CloudAddress`, `CloudAnswers`, `CloudAnswer` (der Status der letzten Antwort für den, der über
+  MatPlatform gefragt hat), `MatCloudCard`; eine Zeile in `Program.cs`.
+- **Was begonnen hat, läuft zu Ende:** Wer die Seite verlässt, bricht nur das Warten auf die Reihe ab (`CloudSignIn.InTurnAsync`). MatCloud gibt den
+  Schlüssel genau einmal heraus, deshalb laufen Abfragen, Ablegen, Trennen und der Eintrag im Protokoll danach ohne den Abbruch der Seite, begrenzt durch
+  die 10 Sekunden des Clients. Läuft ein Code ab, wird vorher noch einmal gefragt.
+- **Eine laufende Anmeldung bleibt:** Ein zweiter Versuch zeigt ihren Code. Wer eine andere Adresse will, bricht zuerst ab; eine Seite, die noch den
+  alten Code zeigt, öffnet sich neu (`?handler=State` nennt den gültigen).
+- **Trennen ohne Bestätigung** (403, Fehler, keine Antwort): Der Schlüssel wird hier trotzdem gelöscht. Die Seite nennt das Gerät, das in MatCloud noch zu
+  entfernen ist (`CloudStatusDto.LeftDevice`), und im Protokoll steht, dass es dort noch angemeldet ist. 401 gilt als abgemeldet.
+- **Protokoll:** Die beiden Einträge stehen bei der Firma, in der der Administrator gerade arbeitet, und nennen weder Konto noch Adresse: Das Protokoll
+  lesen auch andere als Administratoren.
 - **Regeln für die eingegebene Adresse:** nur `http://` und `https://`, kein Benutzer, keine Abfrage, kein Anker, höchstens 200 Zeichen. Keine
   Weiterleitung wird verfolgt, 10 Sekunden je Frage (5 für den Aufbau), höchstens 1 MB Antwort.
 - **Seiten** `/Settings/Connections` und `/Settings/Connections/MatCloud`; beide öffnen ohne Aufruf nach außen und, solange nichts verbunden ist,
@@ -170,7 +180,10 @@ Abweichungen:
 - **Eigene Abfrage statt `pollInBackground`:** die von MatPlatform hört beim ersten Fehler auf und meldet das Ergebnis niemandem.
 - `CancelConnectAsync()` statt `CancelConnect()`, weil auch sie den Zustand liefert. Zusätzlicher Code `cloud_address` (keine gültige Adresse).
 - Die Karte hat **einen** Knopf zu ihrer Seite; „Prüfen" und „Trennen" stehen nur dort, oben auf der Übersicht steht „Alle prüfen".
-- Unter „Weitere Anbindungen" zeigt `<mat-connections />` für `cloud.account` weiter „Nicht verbunden" und ein eigenes Formular, auch wenn MatBiz
-  verbunden ist. Solange `cloud.account` im Manifest steht (C-01), lässt sich das nur in MatPlatform abschalten.
+- **`cloud.account` ist aus dem Manifest genommen** (stand seit C-01 darin), samt `platform.Consumes.Cloud` und den Variablen `MAT_CLOUD_ACCOUNT_*` in
+  README und Compose-Datei: Niemand in MatBiz liest diese Bindung, `<mat-connections />` zeigte dafür aber „Nicht verbunden" und ein Formular ohne
+  Wirkung, auch wenn MatBiz verbunden war. Sie kommt mit dem Paket zurück, das sie wirklich liest.
 - Was MatPlatform dafür fehlt, steht im Vorschlag **P-19**.
-- Die Datei `matcloud.json` liegt im Datenordner und kommt damit in jede Sicherung (K-19), geschützt mit den Schlüsseln, die auch darin liegen.
+- Die Datei `matcloud.json` liegt im Datenordner und kommt damit in jede Sicherung (K-19), geschützt mit den Schlüsseln, die auch darin liegen. **Eine
+  zurückgespielte Kopie ist deshalb dasselbe Gerät:** „Trennen" oder „Neu verbinden" dort beendet die Verbindung des Originals (dessen nächste
+  Prüfung sagt „Verbindung verloren", dann „Neu verbinden"). Mehr dazu in C-05.

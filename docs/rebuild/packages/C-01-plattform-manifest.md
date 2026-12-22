@@ -40,8 +40,9 @@ beides genauso.
 1. **`AppPlatform`** im Host (`src/MatBiz/Platform/AppPlatform.cs` aus F-05) setzt `IMatPlatformState`,
    `IMatPlatformConfiguration`, `IMatPlatformActions`, `IMatPlatformHealth`, `IMatPlatformQuotas` und `IMatPlatformWidgets` um und ruft dafür
    nur Dienste des Kerns. `Describe` wird je Anfrage gerufen und fragt den Dienst `IPlatformCatalog` (unten).
-2. **App und Verbrauch:** `o.App("matbiz", "MatBiz", …, Akzent "#17b0a7", Start "/")`; `o.Consumes` für `identity.oidc`, `mail.smtp`,
-   `ai.openai` und `cloud.account`, alle `optional: true`, jeweils mit einem Satz, wofür (de, en). Nichts wird angeboten (`Provides`).
+2. **App und Verbrauch:** `o.App("matbiz", "MatBiz", …, Akzent "#17b0a7", Start "/")`; `o.Consumes` für `identity.oidc`, `mail.smtp` und
+   `ai.openai`, alle `optional: true`, jeweils mit einem Satz, wofür (de, en). Nichts wird angeboten (`Provides`). `cloud.account` stand hier auch
+   und ist mit C-04 herausgenommen: niemand in MatBiz liest diese Bindung.
 3. **Rollen, Rechte, Kontingente:** `o.Role("admin", …)`, `o.Role("user", …)` (mächtigste zuerst; die Rollen `Admin` und `User` der
    Installation aus K-03). Je Recht eines Moduls, das in mindestens einer Firma an ist, und je Recht des Kerns (`kernel.*`) ein
    `o.Permission(key, label, hint, roles)`; der Schlüssel ist der Name des Rechts mit `-` statt `.` über `PlatformKeys.ToPlatform` aus
@@ -159,7 +160,7 @@ Keine eigenen Tabellen. Bindungen und Verbindungsdaten hält MatPlatform unter `
   keine eigene Grenze und erzwingt die von MatIdentity noch nicht (nur Firmenanlage durch Administratoren).
 - **Gesundheit:** `down` ohne Datenbank oder mit fehlender Migration (`BizMigrator.PendingAsync`), `degraded` bei gescheiterter letzter
   geplanter Sicherung oder Ereignissen, die über eine Stunde warten; die Prüfungen sind Abfragen ohne Zwischenspeicher.
-- **Bindung von Hand:** `mail.smtp` ist in MatPlatform 2.7.0 `ByHand: false`; der Test trägt sie daher über die Variablen `MATSMTP_*` ein
-  (wie in der Compose-Datei) und `cloud.account` über den Bereich „Verbindungen" (`MatBindingStore`); beide erscheinen in
-  `GET /api/connections` als verbunden, Geheimnisse nur als `{ "isSet": true }`.
+- **Bindung von Hand:** Was MatBiz nutzt, ist in MatPlatform 2.7.0 `ByHand: false`; der Test trägt `mail.smtp` und `ai.openai` daher über die
+  Variablen `MATSMTP_*` und `MATAI_*` ein (wie in der Compose-Datei). Beide erscheinen in `GET /api/connections` als verbunden, Geheimnisse nur als
+  `{ "isSet": true }`. `cloud.account` steht seit C-04 nicht mehr im Manifest.
 - Texte: `platform.de.json`/`platform.en.json` im Host; die alten Schlüssel `host.Platform.*` sind entfernt.
