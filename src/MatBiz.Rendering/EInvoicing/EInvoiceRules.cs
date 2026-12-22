@@ -256,9 +256,10 @@ public static class EInvoiceRules
             find(EInvoiceFindings.TotalsMismatch, "Totals.GrandTotal", [Money(t.TaxBasis + t.TaxTotal), Money(t.GrandTotal)]);
         }
 
-        if (t.DuePayable != t.GrandTotal)
+        // BR-CO-16: the amount to pay is the total less what was paid (nothing here) plus the rounding (BT-114, X-04)
+        if (t.DuePayable != t.GrandTotal + t.Rounding)
         {
-            find(EInvoiceFindings.TotalsMismatch, "Totals.DuePayable", [Money(t.GrandTotal), Money(t.DuePayable)]);
+            find(EInvoiceFindings.TotalsMismatch, "Totals.DuePayable", [Money(t.GrandTotal + t.Rounding), Money(t.DuePayable)]);
         }
     }
 

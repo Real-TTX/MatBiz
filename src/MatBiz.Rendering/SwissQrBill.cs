@@ -132,7 +132,7 @@ public static class SwissQrBills
 
         container.DefaultTextStyle(x => x.FontColor(Colors.Black).LineHeight(1.1f)).Column(col =>
         {
-            col.Item().AlignCenter().Text(labels.QrSeparate).FontSize(6.5f);
+            col.Item().PaddingBottom(2 * Mm).AlignCenter().Text(labels.QrSeparate).FontSize(7);
             col.Item().Height(105 * Mm).BorderTop(0.6f).BorderColor(Colors.Black).Row(row =>
             {
                 // the receipt

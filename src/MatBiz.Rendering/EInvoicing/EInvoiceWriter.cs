@@ -128,7 +128,8 @@ public static class EInvoiceWriter
             taxTotalAmount: t.TaxTotal,
             grandTotalAmount: t.GrandTotal,
             totalPrepaidAmount: 0m,
-            duePayableAmount: t.DuePayable);
+            duePayableAmount: t.DuePayable,
+            roundingAmount: t.Rounding == 0m ? null : t.Rounding);
 
         Payment(d, data, texts);
 

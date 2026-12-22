@@ -160,7 +160,8 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
             Lines = lines,
             Allowances = allowances,
             Taxes = [.. breakdown.Select(g => new EInvoiceTax(g.Category, g.Rate, g.Basis, g.Tax, Exempt(g.Category) ? g.Reason : null, Exempt(g.Category) ? g.Code : null))],
-            Totals = new EInvoiceTotals(lineTotal, allowanceTotal, totals.Net, totals.Tax, totals.Gross, totals.Gross),
+            // the amount to pay as on the paper and in the QR-bill: CHF rounded to 0.05, the difference as the rounding (BT-114, X-04)
+            Totals = new EInvoiceTotals(lineTotal, allowanceTotal, totals.Net, totals.Tax, totals.Gross, totals.Payable) { Rounding = totals.Rounding },
             PaymentTerms = totals.Gross > 0m && document.DueDate is { } due
                 ? new EInvoicePaymentTerms(Text.In(language, "doc.EInvoice.PayUntil", DocFmt.For(PrintDocumentBuilder.CultureOf(language)).Date(due)), document.CashDiscountPercent, document.CashDiscountDays)
                 : null,

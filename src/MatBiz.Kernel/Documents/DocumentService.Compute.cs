@@ -407,10 +407,18 @@ internal sealed partial class DocumentService
         };
     }
 
+    /// <summary>
+    /// The cash discount on the amount to pay (X-04: in CHF already rounded to 0.05), what is then to be paid rounded the same way; in EUR it is
+    /// the discount on the gross total as before. The QR-bill and the amount to pay of the e-invoice (BT-115) stay the full amount: the
+    /// discount is a condition in the terms (paper, and #SKONTO# in the XML), not a second amount.
+    /// </summary>
     private static DocumentCashDiscountDto CashDto(Document document)
     {
-        var cash = CashDiscount.Of(document.GrossTotal, document.CashDiscountPercent, document.CashDiscountDays, document.DocumentDate);
-        return new DocumentCashDiscountDto(document.CashDiscountPercent, document.CashDiscountDays, cash.Amount, cash.Payable, cash.Until);
+        var step = TaxProfiles.CashRoundingOf(document.Currency);
+        var payable = document.GrossTotal + DocumentMath.PayableRounding(document.GrossTotal, step);
+        var cash = CashDiscount.Of(payable, document.CashDiscountPercent, document.CashDiscountDays, document.DocumentDate);
+        var then = TaxMath.CashRound(cash.Payable, step);
+        return new DocumentCashDiscountDto(document.CashDiscountPercent, document.CashDiscountDays, payable - then, then, cash.Until);
     }
 
     private static DocumentLineDto LineDto(DocumentLine line) => new()

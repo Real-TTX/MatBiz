@@ -26,7 +26,8 @@ public sealed class CompanyResolver
 
     /// <summary>
     /// The company of a request: <paramref name="wantedAppId"/> when the person may work there (a member, or an administrator) and it is
-    /// active; else the one the person used last; else the only one it may work in; else none.
+    /// active; else the one the person used last; else the only one it is a member of (an administrator too, who may enter every other one);
+    /// else the only one it may work in; else none.
     /// </summary>
     /// <param name="personId">The person; null for nobody (then only an administrator without a person, the system, gets a company).</param>
     /// <param name="isAdmin">An administrator of the installation: works in every company without a membership.</param>
@@ -60,6 +61,17 @@ public sealed class CompanyResolver
             if (last is not null)
             {
                 return last;
+            }
+        }
+
+        if (isAdmin && personId is not null)
+        {
+            // an administrator who belongs to one company works there, not nowhere, when the installation has others (X-04: demo companies)
+            var own = await active.Where(c => members.Any(m => m.CompanyId == c.Id)).OrderBy(c => c.Id).Take(2)
+                .Select(c => new ResolvedCompany(c.Id, c.AppId)).ToListAsync(ct);
+            if (own.Count == 1)
+            {
+                return own[0];
             }
         }
 

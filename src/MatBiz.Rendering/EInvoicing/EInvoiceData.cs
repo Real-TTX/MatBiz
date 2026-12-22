@@ -231,8 +231,12 @@ public sealed record EInvoiceTax(EInvoiceCategory Category, decimal Percent, dec
 /// <param name="TaxBasis">The total without tax (BT-109).</param>
 /// <param name="TaxTotal">The tax (BT-110).</param>
 /// <param name="GrandTotal">The total with tax (BT-112).</param>
-/// <param name="DuePayable">What is to be paid (BT-115).</param>
-public sealed record EInvoiceTotals(decimal LineTotal, decimal AllowanceTotal, decimal TaxBasis, decimal TaxTotal, decimal GrandTotal, decimal DuePayable);
+/// <param name="DuePayable">What is to be paid (BT-115): <see cref="GrandTotal"/> plus <see cref="Rounding"/>.</param>
+public sealed record EInvoiceTotals(decimal LineTotal, decimal AllowanceTotal, decimal TaxBasis, decimal TaxTotal, decimal GrandTotal, decimal DuePayable)
+{
+    /// <summary>The rounding of the amount to pay (BT-114; X-04: CHF to 0.05); 0 writes none.</summary>
+    public decimal Rounding { get; init; }
+}
 
 /// <summary>The terms of payment.</summary>
 /// <param name="Text">The terms as text (BT-20), e.g. "Zahlbar bis 31.01.2027"; the line of the cash discount is added by the writer.</param>

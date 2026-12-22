@@ -91,6 +91,11 @@ public sealed class MemberTests(BizFactory app)
 
         // an administrator works in every company without a membership; nobody in none
         Assert.Equal(c.Id, (await Resolve(NewPerson(), true, c.AppId))?.Id);
+
+        // an administrator who is a member of one company lands there, though the installation has more (the demo's test account, X-04)
+        Assert.Equal(c.Id, (await Resolve(single, true, null))?.Id);
+        Assert.Equal(b.Id, (await Resolve(single, true, b.AppId))?.Id);
+        Assert.Null(await Resolve(NewPerson(), true, null));
         Assert.Equal(c.Id, (await Resolve(null, true, c.AppId))?.Id);
         Assert.Null(await Resolve(null, false, c.AppId));
     }

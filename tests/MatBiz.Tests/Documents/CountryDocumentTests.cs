@@ -109,6 +109,13 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
         Assert.StartsWith("SPC\n0200\n1\nCH4431999123000889012\nS\nSeeklang AG Zuerich", SwissQrBills.QrText(bill).Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.Equal(2, (await PreviewAsync(company, issued.Id)).PageCount);
 
+        // the same bill as a ZUGFeRD: its XML carries the rounding (BT-114) and the amount to pay of the paper and the QR-bill (BT-115)
+        var zugferd = await app.IssueAsync(company, await BillAsync(company, hotel, EInvoiceFormat.Zugferd, ("Beratung", 1m, 100.33m, TaxRateClasses.Standard), ("Zimmer", 2m, 120m, TaxRateClasses.Accommodation)));
+        var xml = await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<IDocumentOutput>().XmlAsync(zugferd.Id));
+        var summary = System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(xml.Content)).Descendants()
+            .Single(e => e.Name.LocalName == "SpecifiedTradeSettlementHeaderMonetarySummation").Elements().ToDictionary(e => e.Name.LocalName, e => e.Value);
+        Assert.Equal(("357.58", "0.02", "357.60"), (summary["GrandTotalAmount"], summary["RoundingAmount"], summary["DuePayableAmount"]));
+
         // a customer in Germany: an export, with the Swiss note; no EU case exists in Switzerland
         var berlin = await ContactAsync(company, new ContactInput { Name = "Klangraum Berlin GmbH", IsCustomer = true, IsBusiness = true, Street = "Allee 1", PostalCode = "10115", City = "Berlin", Country = "DE", VatId = "DE318204667" });
         var export = await BillAsync(company, berlin, ("Lautsprecher", 1m, 1999.99m, TaxRateClasses.Standard));
@@ -158,6 +165,9 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
 
     /// <summary>A draft of a <c>test.bill</c> to <paramref name="contact"/> (its values from the contact's snapshot), supplied on <see cref="Day"/>.</summary>
     private Task<DocumentDto> BillAsync(long company, Guid contact, params (string Name, decimal Quantity, decimal Price, string RateClass)[] lines) =>
+        BillAsync(company, contact, EInvoiceFormat.None, lines);
+
+    private Task<DocumentDto> BillAsync(long company, Guid contact, EInvoiceFormat format, params (string Name, decimal Quantity, decimal Price, string RateClass)[] lines) =>
         app.AsAsync(TestActors.Admin(company), async sp =>
         {
             var snapshot = await sp.GetRequiredService<IContactReader>().SnapshotAsync(contact) ?? throw new InvalidOperationException("The contact is gone.");
@@ -167,6 +177,7 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
                 DocumentDate = Day,
                 SupplyDate = Day,
                 ContactId = contact,
+                EInvoiceFormat = format,
                 Contact = new DocumentPartyDto { Number = snapshot.Number, Name = snapshot.Name, Country = billing.Country, IsBusiness = snapshot.IsBusiness, VatId = snapshot.VatId },
                 BillingAddress = new DocumentAddressDto { Name = snapshot.Name, Street = billing.Street, PostalCode = billing.PostalCode, City = billing.City, Country = billing.Country },
                 Lines = [.. lines.Select(l => new DocumentLineInput { Name = l.Name, Quantity = l.Quantity, UnitPrice = l.Price, RateClass = l.RateClass, Unit = "Stk" })],
