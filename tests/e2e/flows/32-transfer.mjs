@@ -42,7 +42,7 @@ export default async function transfer({ page, base, view, check, shot, noOverfl
   check((await page.textContent('main #job-valid'))?.trim() === '3', `the check finds 3 rows fine (${await page.textContent('main #job-valid')})`);
   check((await page.textContent('main #job-invalid'))?.trim() === '1', 'and 1 row with an error');
   check((await page.locator('main #job-errors tbody tr').count()) === 1, 'the error is listed');
-  check((await page.textContent('main #job-errors tbody td.mat-table__primary'))?.trim() === '4', 'at line 4 of the file');
+  check((await page.textContent('main #job-errors tbody td.mat-table__keep-label'))?.trim() === '4', 'at line 4 of the file');
   check(await noOverflow(page), `the result of the check fits ${view.width} px`);
 
   // step 3: import

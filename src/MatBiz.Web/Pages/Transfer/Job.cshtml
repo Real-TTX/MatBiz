@@ -121,9 +121,9 @@ else if (!job.HasFile)
                         @foreach (var error in job.Errors)
                         {
                             <tr>
-                                <td class="mat-table__primary mat-table__keep-label" data-label="@L["transfer.Report.Line"]">@error.Line</td>
+                                <td class="mat-table__keep-label" data-label="@L["transfer.Report.Line"]">@error.Line</td>
                                 <td data-label="@L["transfer.Errors.Field"]">@Model.FieldLabel(error.Field)</td>
-                                <td data-label="@L["transfer.Report.Message"]">@error.Message</td>
+                                <td class="mat-table__primary" data-label="@L["transfer.Report.Message"]">@error.Message</td>
                             </tr>
                         }
                     </tbody>
