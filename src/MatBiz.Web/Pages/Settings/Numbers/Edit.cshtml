@@ -1,0 +1,38 @@
+@page
+@model MatBiz.Web.Pages.Settings.Numbers.EditModel
+@{
+    Layout = "_BizLayout";
+    var range = Model.Range;
+    ViewData["Title"] = range.Label;
+    ViewData["PageSub"] = L["numbers.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["numbers.Settings"].Value, null), (L["numbers.Title"].Value, "/Settings/Numbers"), (range.Label, null) };
+    ViewData["Width"] = "narrow";
+    var exampleUrl = "/Settings/Numbers/Edit?handler=Example&key=" + Uri.EscapeDataString(range.Key);
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/numbers.js" asp-append-version="true"></script>
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Key" value="@range.Key" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Pattern" label="@L["numbers.Field.Pattern"]" hint="@L["numbers.Field.Pattern.Hint"]" required value="@Model.Pattern" maxlength="40" msg-required="@L["numbers.pattern.empty"]" mono full />
+            <div class="mat-field mat-field--full" data-number-example="@exampleUrl">
+                <span class="mat-field__label">@L["numbers.Example"]</span>
+                <output class="mat-mono" for="Pattern Next" data-example-out>@(Model.Example.Example ?? "\u2013")</output>
+                <p class="mat-field__hint" data-example-problem hidden="@(Model.Example.Problem is null)">@Model.Example.Problem</p>
+                <p class="mat-field__hint" data-example-period hidden="@(!Model.Example.NewPeriod)">@L["numbers.Example.NewPeriod"]</p>
+                <p class="mat-field__hint">@L["numbers.DefaultPattern", range.DefaultPattern]</p>
+            </div>
+            <mat-field name="Next" kind="number" label="@L["numbers.Field.Next"]" hint="@L["numbers.Field.Next.Hint", range.NextCounter]" value="@Model.Next?.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="1" mono />
+        </div>
+    </div>
+    <mat-buttons save="@L["numbers.Save"]" back="/Settings/Numbers">
+        @if (!range.IsDefault)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Reset&amp;key=@Uri.EscapeDataString(range.Key)" formnovalidate data-confirm="@L["numbers.ResetConfirm"]">@L["numbers.Reset"]</button>
+        }
+    </mat-buttons>
+</form>

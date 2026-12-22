@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Pages.Settings.Numbers.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["numbers.Title"].Value;
+    ViewData["PageSub"] = L["numbers.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["numbers.Settings"].Value, null), (L["numbers.Title"].Value, null) };
+}
+<div class="mat-list">
+    @if (Model.Ranges.Count == 0)
+    {
+        <div class="mat-card">
+            <div class="mat-card__body">
+                <h2>@L["numbers.Empty.Title"]</h2>
+                <p>@L["numbers.Empty.Text"]</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["numbers.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["numbers.Column.Name"]</th>
+                    <th scope="col">@L["numbers.Column.Module"]</th>
+                    <th scope="col">@L["numbers.Column.Pattern"]</th>
+                    <th scope="col">@L["numbers.Column.Next"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var range in Model.Ranges)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["numbers.Column.Name"]"><a href="/Settings/Numbers/Edit?key=@Uri.EscapeDataString(range.Key)">@range.Label</a></td>
+                        <td data-label="@L["numbers.Column.Module"]">@range.ModuleName</td>
+                        <td data-label="@L["numbers.Column.Pattern"]">
+                            <span class="mat-mono">@range.Pattern</span>
+                            @if (range.IsDefault)
+                            {
+                                <span class="mat-pill mat-pill--plain">@L["numbers.Default"]</span>
+                            }
+                            else
+                            {
+                                <span class="mat-pill mat-pill--ok">@L["numbers.Own"]</span>
+                            }
+                        </td>
+                        <td class="mat-mono" data-label="@L["numbers.Column.Next"]">@range.Next</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

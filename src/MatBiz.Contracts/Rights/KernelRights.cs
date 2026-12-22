@@ -11,4 +11,7 @@ public static class KernelRights
 
     /// <summary>Switch the modules of the company on and off (<c>POST /api/apps/v1/modules/{id}/enable</c>, the page "Modules" of K-06).</summary>
     public const string ModulesManage = "kernel.modules.manage";
+
+    /// <summary>Change the patterns of the company's number ranges and where a range goes on (<c>/Settings/Numbers</c>, <c>PUT /api/apps/v1/numbers/{key}</c>).</summary>
+    public const string NumbersManage = "kernel.numbers.manage";
 }

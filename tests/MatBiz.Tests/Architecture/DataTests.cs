@@ -48,6 +48,10 @@ public sealed class DataTests
 
         // K-01: BizDbDependencies.DesignTime, the dependencies of dotnet ef, is of its own type (public, see above).
         "MatBiz.Kernel.Data.BizDbDependencies",
+
+        // K-08: INumbers.NextAsync takes the caller's context (as the public base BizDbContext) to take the number on its connection and in
+        // its transaction (ARCHITECTURE 5.2): a failed save gives the number back. Nothing of the context comes out.
+        "MatBiz.Kernel.Numbers.INumbers",
     ];
 
     /// <summary>Services (full names) whose constructors may take something from outside MatBiz and the framework. Each entry gets a comment why. Empty.</summary>
