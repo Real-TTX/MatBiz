@@ -133,3 +133,6 @@ beim Anlegen, auch für „Eigene Auswahl".
   `serve.mjs`) startet der Flow einen zweiten MatBiz aus demselben Build auf einer eigenen Datenbank (Log `artifacts/setup.log`), schaut
   die Seite bei 1360 px an, richtet bei 390 px mit „Eigene Auswahl“ ein und räumt danach auf; ohne die Variable lässt er diesen Teil aus.
   Danach legt er als Testkonto eine Firma mit der Musterbranche an, wechselt hinein, prüft das Menü und wechselt zurück zu Klangwerk.
+- **Contracts 0.22.0** (neu `EditionChoiceDto`, `CompanyCreatedDto`; auf K-12 mit 0.21.0). Angepasste Tests anderer Pakete: `EditionTests`
+  (Audit hat zusätzlich „own choice“ vom Anlegen), `EditionPageTests` (eine neue Firma hat „Eigene Auswahl“ statt 204; 204 prüft jetzt
+  `CreationTests`), `ChangesTests` (eine Seite liest 2000 Zeilen, ein zweimal geänderter Datensatz ist ein Eintrag).

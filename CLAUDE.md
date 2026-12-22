@@ -98,7 +98,9 @@ applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a
-section of it registers an `IEditionStep` (`services.AddEditionStep<T>()`).
+section of it registers an `IEditionStep` (`services.AddEditionStep<T>()`). A company is made with its industry through
+`CompanyCreationService.CreateAsync(input, editionId)` (K-22; empty = "own choice", every core module); `CompanyService.CreateAsync` alone
+leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`.
 
 ## Gotchas
 
