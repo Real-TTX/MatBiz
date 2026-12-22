@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-03, K-06]
-status: in-arbeit
+status: fertig
 ---
 
 # K-22 · Branche bei der Einrichtung wählen
@@ -83,16 +83,16 @@ beim Anlegen, auch für „Eigene Auswahl".
 
 ## Fertig, wenn
 
-- [ ] `CreationTests.A_new_company_has_no_module_before_its_edition_is_applied` (Firma direkt über `CompanyService` angelegt: alle Module aus).
-- [ ] `CreationTests.An_edition_switches_on_its_modules_with_their_requirements` mit einer Testbranche aus dem Testprojekt.
-- [ ] `CreationTests.Own_choice_switches_on_every_core_module_and_no_extension` und schreibt `CompanyEdition` mit leerer Id.
-- [ ] `CreationTests.An_unknown_edition_is_refused_at_its_field_and_no_company_is_made`.
-- [ ] `CreationTests.A_failing_OnEnabledAsync_keeps_the_company_and_names_the_module`.
-- [ ] Der Test aus K-05 heißt jetzt `A_new_company_gets_the_modules_of_its_edition_and_none_before`; `…A_module_that_arrives_with_an_update_is_prepared_at_start` bleibt grün.
-- [ ] `SetupTests.The_setup_asks_for_the_edition_and_applies_it` (Port des Tests aus K-03 um die Branche erweitert).
-- [ ] Ende zu Ende (Rahmen aus F-06): Ersteinrichtung mit „Eigene Auswahl", danach als Verwalter eine zweite Firma mit einer Testbranche
+- [x] `CreationTests.A_new_company_has_no_module_before_its_edition_is_applied` (Firma direkt über `CompanyService` angelegt: alle Module aus).
+- [x] `CreationTests.An_edition_switches_on_its_modules_with_their_requirements` mit einer Testbranche aus dem Testprojekt.
+- [x] `CreationTests.Own_choice_switches_on_every_core_module_and_no_extension` und schreibt `CompanyEdition` mit leerer Id.
+- [x] `CreationTests.An_unknown_edition_is_refused_at_its_field_and_no_company_is_made`.
+- [x] `CreationTests.A_failing_OnEnabledAsync_keeps_the_company_and_names_the_module`.
+- [x] Der Test aus K-05 heißt jetzt `A_new_company_gets_the_modules_of_its_edition_and_none_before`; `…A_module_that_arrives_with_an_update_is_prepared_at_start` bleibt grün.
+- [x] `SetupTests.The_setup_asks_for_the_edition_and_applies_it` (Port des Tests aus K-03 um die Branche erweitert).
+- [x] Ende zu Ende (Rahmen aus F-06): Ersteinrichtung mit „Eigene Auswahl", danach als Verwalter eine zweite Firma mit einer Testbranche
       anlegen; das Menü der zweiten Firma zeigt genau deren Module. Beide Seiten sind bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
