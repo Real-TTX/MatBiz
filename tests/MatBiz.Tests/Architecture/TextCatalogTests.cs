@@ -32,10 +32,15 @@ public sealed class TextCatalogTests
             Entries.Select(e => e.Key).ToHashSet(StringComparer.Ordinal),
             Entries.Select(e => e.File)));
 
+    /// <summary>
+    /// The copy of MatPlatform (<c>src/MatBiz/MatPlatform/</c>) is exempt: it stays byte for byte as released (guarded by
+    /// <c>The_copy_of_MatPlatform_is_untouched</c>) and carries its own German texts.
+    /// </summary>
     [Fact]
     public void No_german_sentence_hides_in_the_code() =>
         Expect.None(ArchitectureRules.GermanInCode(Repo.SourceFiles(Repo.Src, ".cs")
-            .Where(f => !Repo.Relative(f).Contains("/Resources/", StringComparison.Ordinal))));
+            .Where(f => !Repo.Relative(f).Contains("/Resources/", StringComparison.Ordinal))
+            .Where(f => !Repo.Relative(f).StartsWith("src/MatBiz/MatPlatform/", StringComparison.Ordinal))));
 
     [Fact]
     public void The_texts_are_found()
