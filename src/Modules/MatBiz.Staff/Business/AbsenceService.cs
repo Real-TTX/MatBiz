@@ -140,6 +140,16 @@ public sealed class AbsenceService
             visible = visible.Where(a => a.FromDate <= last && a.ToDate >= first);
         }
 
+        if (query.From is { } from)
+        {
+            visible = visible.Where(a => a.ToDate >= from);
+        }
+
+        if (query.To is { } to)
+        {
+            visible = visible.Where(a => a.FromDate <= to);
+        }
+
         var rows = await visible.OrderByDescending(a => a.FromDate).ThenByDescending(a => a.Id).Take(500).Select(Projection).ToListAsync(ct);
         return await ShapeAsync(rows, ct);
     }

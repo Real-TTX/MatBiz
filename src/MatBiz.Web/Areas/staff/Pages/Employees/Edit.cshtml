@@ -23,7 +23,7 @@
     <input type="hidden" name="Revision" value="@Model.Revision" />
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Employee.Person"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="FirstName" label="@L["staff.Field.FirstName"]" value="@Model.FirstName" maxlength="100" autocomplete="off" />
             <mat-field name="LastName" label="@L["staff.Field.LastName"]" required value="@Model.LastName" maxlength="100" msg-required="@L["staff.Error.LastNameRequired"]" autocomplete="off" />
             <mat-field name="Email" kind="email" label="@L["staff.Field.Email"]" value="@Model.Email" maxlength="200" autocomplete="off" />
@@ -34,7 +34,7 @@
     </div>
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Employee.Contract"]</h2></div>
-        <div class="mat-card__body mat-form">
+        <div class="mat-card__body mat-form__grid">
             <mat-field name="EntryDate" kind="date" label="@L["staff.Field.Entry"]" value="@StaffPaths.DateValue(Model.EntryDate)" />
             <mat-field name="ExitDate" kind="date" label="@L["staff.Field.Exit"]" value="@StaffPaths.DateValue(Model.ExitDate)" />
             <mat-field name="WeeklyHours" kind="number" label="@L["staff.Field.WeeklyHours"]" value="@Model.WeeklyHours?.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="60" step="0.25" hint="@L["staff.Field.WeeklyHours.Hint"]" />

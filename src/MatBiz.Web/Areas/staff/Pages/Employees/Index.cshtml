@@ -36,7 +36,7 @@
     <partial name="_MatToolbar" model="list.Toolbar" />
     @if (list.Result.Items.Count == 0)
     {
-        <partial name="_MatEmpty" model="@list.Empty("users", L["staff.Employees.Empty.Title"].Value, L["staff.Employees.Empty.Text"].Value, canManage ? StaffPaths.EditEmployee() : null, canManage ? L["staff.Employee.New"].Value : null)" />
+        <partial name="_MatEmpty" model="@list.Empty("user-circle", L["staff.Employees.Empty.Title"].Value, L["staff.Employees.Empty.Text"].Value, canManage ? StaffPaths.EditEmployee() : null, canManage ? L["staff.Employee.New"].Value : null)" />
     }
     else
     {

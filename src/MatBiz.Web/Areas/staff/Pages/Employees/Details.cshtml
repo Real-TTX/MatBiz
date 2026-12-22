@@ -6,17 +6,17 @@
     Layout = "_BizLayout";
     var e = Model.Employee;
     ViewData["Title"] = e.Name;
-    ViewData["PageSub"] = L["staff.Employee.Sub", e.PersonnelNumber, e.Position ?? string.Empty].Value;
+    ViewData["PageSub"] = string.IsNullOrEmpty(e.Position) ? e.PersonnelNumber : L["staff.Employee.Sub", e.PersonnelNumber, e.Position].Value;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["staff.Employees.Title"].Value, StaffPaths.Employees), (e.Name, null) };
     ViewData["ActiveHref"] = StaffPaths.Employees;
     var monthValue = Model.First.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-    var monthTitle = Model.First.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+    var monthTitle = StaffPaths.Month(Model.First);
     var timesHref = StaffPaths.Details(e.Id, "times");
 }
 @section TopActions {
     @if (Model.CanManage)
     {
-        <a class="mat-btn mat-btn--primary" href="@StaffPaths.EditEmployee(e.Id)" id="staff-employee-edit">@UiHtml.Icon("edit")<span>@L["staff.Employee.Edit"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="@StaffPaths.EditEmployee(e.Id)" id="staff-employee-edit">@UiHtml.Icon("edit")<span>@L["staff.Employee.Edit"]</span></a>
     }
 }
 @if (Model.Tabs is { } tabs)
@@ -55,10 +55,10 @@
     <div class="mat-col-12 mat-col-lg-8 mat-stack">
         @if (Model.Active == MatBiz.Web.Areas.Staff.Pages.Employees.DetailsModel.TimesTab)
         {
-            <div class="mat-card" id="staff-times">
+            <div class="mat-card @(Model.Sessions.Count == 0 ? null : "mat-card--flush")" id="staff-times">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title">@L["staff.Times.Title", monthTitle]</h2>
-                    <div class="mat-btn-row">
+                    <h2 class="mat-card__title mat-flex-grow">@L["staff.Times.Title", monthTitle]</h2>
+                    <div class="mat-btn-row mat-btn-row--plain">
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(timesHref + "&month=" + Model.First.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture))" aria-label="@L["staff.Month.Previous"]" title="@L["staff.Month.Previous"]">@UiHtml.Icon("chevron-left")</a>
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(timesHref + "&month=" + Model.First.AddMonths(1).ToString("yyyy-MM", CultureInfo.InvariantCulture))" aria-label="@L["staff.Month.Next"]" title="@L["staff.Month.Next"]">@UiHtml.Icon("chevron-right")</a>
                     </div>
@@ -75,7 +75,7 @@
                                 <tr>
                                     <th scope="col">@L["staff.Column.Day"]</th>
                                     <th scope="col">@L["staff.Column.Time"]</th>
-                                    <th scope="col" class="mat-num">@L["staff.Field.Break"]</th>
+                                    <th scope="col" class="mat-num">@L["staff.Column.Break"]</th>
                                     <th scope="col" class="mat-num">@L["staff.Column.Hours"]</th>
                                     <th scope="col"><span class="mat-sr-only">@L["staff.Session.Correct"]</span></th>
                                 </tr>
@@ -86,9 +86,9 @@
                                     <tr data-session="@s.Id">
                                         <td class="mat-table__primary" data-label="@L["staff.Column.Day"]">@StaffPaths.DayLong(s.WorkDate)@if (!string.IsNullOrEmpty(s.Note)) {<div class="mat-muted">@s.Note</div>}</td>
                                         <td data-label="@L["staff.Column.Time"]">@StaffPaths.Time(s.Start) &ndash; @(s.End is null ? L["staff.Clock.Open"].Value : StaffPaths.Time(s.End))</td>
-                                        <td class="mat-num" data-label="@L["staff.Field.Break"]">@s.BreakMinutes min</td>
+                                        <td class="mat-num" data-label="@L["staff.Column.Break"]">@s.BreakMinutes min</td>
                                         <td class="mat-num" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
-                                        <td data-label="">
+                                        <td class="mat-table__cell-actions" data-label="">
                                             @if (Model.CanManage)
                                             {
                                                 <a class="mat-btn mat-btn--ghost" href="@(timesHref + "&month=" + monthValue + "&session=" + s.Id)" data-correct="@s.Id">@L["staff.Session.Correct"]</a>
@@ -122,7 +122,7 @@
                     }
                     <div class="mat-card">
                         <div class="mat-card__head"><h2 class="mat-card__title">@(Model.Session is null ? L["staff.Session.Add"] : L["staff.Session.Correct"])</h2></div>
-                        <div class="mat-card__body mat-form">
+                        <div class="mat-card__body mat-form__grid">
                             <mat-field name="WorkDate" kind="date" label="@L["staff.Field.WorkDate"]" value="@StaffPaths.DateValue(Model.WorkDate)" required />
                             <mat-field name="Start" kind="time" label="@L["staff.Field.Start"]" value="@StaffPaths.TimeValue(Model.Start)" required />
                             <mat-field name="End" kind="time" label="@L["staff.Field.End"]" value="@StaffPaths.TimeValue(Model.End)" required />
@@ -143,10 +143,10 @@
         }
         else if (Model.Active == MatBiz.Web.Areas.Staff.Pages.Employees.DetailsModel.AbsencesTab)
         {
-            <div class="mat-card" id="staff-employee-absences">
+            <div class="mat-card @(Model.Absences.Count == 0 ? null : "mat-card--flush")" id="staff-employee-absences">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title">@L["staff.Absences.Of", Model.ShownYear]</h2>
-                    <div class="mat-btn-row">
+                    <h2 class="mat-card__title mat-flex-grow">@L["staff.Absences.Of", Model.ShownYear]</h2>
+                    <div class="mat-btn-row mat-btn-row--plain">
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Details(e.Id, "absences") + "&year=" + (Model.ShownYear - 1))" aria-label="@L["staff.Year.Previous"]" title="@L["staff.Year.Previous"]">@UiHtml.Icon("chevron-left")</a>
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Details(e.Id, "absences") + "&year=" + (Model.ShownYear + 1))" aria-label="@L["staff.Year.Next"]" title="@L["staff.Year.Next"]">@UiHtml.Icon("chevron-right")</a>
                     </div>
@@ -187,8 +187,8 @@
         {
             <div class="mat-card" id="staff-employee-year">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title">@L["staff.Year.Title", y.Year]</h2>
-                    <div class="mat-btn-row">
+                    <h2 class="mat-card__title mat-flex-grow">@L["staff.Year.Title", y.Year]</h2>
+                    <div class="mat-btn-row mat-btn-row--plain">
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Details(e.Id, "year") + "&year=" + (y.Year - 1))" aria-label="@L["staff.Year.Previous"]" title="@L["staff.Year.Previous"]">@UiHtml.Icon("chevron-left")</a>
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Details(e.Id, "year") + "&year=" + (y.Year + 1))" aria-label="@L["staff.Year.Next"]" title="@L["staff.Year.Next"]">@UiHtml.Icon("chevron-right")</a>
                     </div>
@@ -218,10 +218,8 @@
         @if (Model.History is { } history)
         {
             <div class="mat-card" id="history">
-                <div class="mat-card__body">
-                    <h2 class="mat-card__title">@L["audit.History.Title"]</h2>
-                    <partial name="_History" model="history" />
-                </div>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["audit.History.Title"]</h2></div>
+                <div class="mat-card__body"><partial name="_History" model="history" /></div>
             </div>
         }
     </div>

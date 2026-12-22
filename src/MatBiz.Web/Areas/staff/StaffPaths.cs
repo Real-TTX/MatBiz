@@ -1,9 +1,14 @@
 using System.Globalization;
 using MatBiz.Domain.Staff;
+using MatBiz.Kernel.Home;
+using MatBiz.Kernel.Texts;
 
 namespace MatBiz.Web.Areas.Staff;
 
-/// <summary>The addresses of the pages of the module "Personal" and how they write days, times and hours.</summary>
+/// <summary>
+/// The addresses of the pages of the module "Personal" and how they write days, times and hours: in the language of the page (the culture of the
+/// thread is invariant on purpose, only the language changes with the request).
+/// </summary>
 public static class StaffPaths
 {
     /// <summary>"Meine Zeit".</summary>
@@ -28,11 +33,14 @@ public static class StaffPaths
     /// <summary>The page of an absence (a new request without <paramref name="id"/>).</summary>
     public static string Absence(Guid? id = null) => "/staff/Absences/Edit" + (id is { } given ? "?id=" + given.ToString("D") : string.Empty);
 
-    /// <summary>A day as the culture of the request writes it (<c>02.11.2026</c>).</summary>
-    public static string Day(DateOnly? day) => day?.ToString("d", CultureInfo.CurrentCulture) ?? string.Empty;
+    /// <summary>A day as the language of the page writes it (<c>02.11.2026</c>, <c>02/11/2026</c>).</summary>
+    public static string Day(DateOnly? day) => day?.ToString("d", Culture) ?? string.Empty;
 
-    /// <summary>A day with its weekday (<c>Mo., 02.11.2026</c>).</summary>
-    public static string DayLong(DateOnly day) => day.ToString("ddd, d", CultureInfo.CurrentCulture);
+    /// <summary>A day with its weekday (<c>Mo, 02.11.2026</c>).</summary>
+    public static string DayLong(DateOnly day) => day.ToString("ddd", Culture) + ", " + Day(day);
+
+    /// <summary>A month with its year (<c>November 2026</c>).</summary>
+    public static string Month(DateOnly day) => day.ToString("MMMM yyyy", Culture);
 
     /// <summary>A span of days (<c>02.11.2026 – 04.11.2026</c>, one day alone).</summary>
     public static string Span(DateOnly from, DateOnly to) => from == to ? Day(from) : Day(from) + " \u2013 " + Day(to);
@@ -42,16 +50,19 @@ public static class StaffPaths
 
     /// <summary>Hours with two decimals (<c>7,50</c>), a sign when asked for.</summary>
     public static string Hours(decimal hours, bool sign = false) =>
-        (sign && hours > 0 ? "+" : string.Empty) + hours.ToString("N2", CultureInfo.CurrentCulture);
+        (sign && hours > 0 ? "+" : string.Empty) + hours.ToString("N2", Culture);
 
     /// <summary>Days with at most one decimal (<c>3</c>, <c>2,5</c>).</summary>
-    public static string Days(decimal days) => days.ToString("0.#", CultureInfo.CurrentCulture);
+    public static string Days(decimal days) => days.ToString("0.#", Culture);
 
     /// <summary>The value of a date field (<c>yyyy-MM-dd</c>).</summary>
     public static string DateValue(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
 
     /// <summary>The value of a time field (<c>HH:mm</c>).</summary>
     public static string TimeValue(TimeOnly? time) => Time(time);
+
+    /// <summary>The culture of the language of the page: <c>de-DE</c> or <c>en-GB</c>.</summary>
+    private static CultureInfo Culture => HomeClock.CultureOf(BizLanguages.Current);
 
     /// <summary>The key of the text of a kind.</summary>
     public static string KindKey(AbsenceKind? kind) => kind is { } k ? "staff.Kind." + k : "staff.Kind.Hidden";

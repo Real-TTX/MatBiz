@@ -42,6 +42,9 @@ public sealed class EditModel(AbsenceService absences, EmployeeService employees
     /// <summary>The absence shown.</summary>
     public AbsenceDto? Absence { get; private set; }
 
+    /// <summary>Whether the person sees the absences of everybody; the page leads back to "Meine Zeit" else.</summary>
+    public bool SeesList => host.Actor.Has(StaffModule.Read);
+
     /// <summary>The kinds to choose from.</summary>
     public IReadOnlyList<Choice> Kinds { get; private set; } = [];
 

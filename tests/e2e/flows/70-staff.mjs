@@ -1,7 +1,8 @@
 // The module "Personal" (E-13): the pages of the staff fit the view; the administrator links Lena Brandt (RoleDemo, role "Mitarbeit") to an
 // employee, Lena signs in in a browser of her own, clocks in and out on "Meine Zeit" and asks for three days of vacation; the administrator
-// (Jonas Petersen of the demo) approves it under "Abwesenheiten", and the year overview counts the days as taken. Lena's pages are used at the
-// width of the view, 390 px too. The desktop and the phone run one after the other on one database: the second view finds Lena an employee
+// (Jonas Petersen of the demo) approves it under "Abwesenheiten", and the year overview counts the days as taken. The calendar has every day of the
+// month on the screen in both views, loads the month a person turns to, opens a day as a list and an absence as its page. Lena's pages are used at
+// the width of the view, 390 px too. The desktop and the phone run one after the other on one database: the second view finds Lena an employee
 // already and asks for another week.
 
 /** The README pictures of this flow (shots.mjs). */
@@ -11,6 +12,7 @@ export const shots = [
   { name: 'staff-absences', path: '/staff/Absences', width: 1360 },
   { name: 'staff-calendar', path: '/staff/Absences?view=calendar', width: 1360 },
   { name: 'staff-mytime-phone', path: '/staff', width: 390 },
+  { name: 'staff-calendar-phone', path: '/staff/Absences?view=calendar', width: 390 },
 ];
 
 /** Lena Brandt of the demo. */
@@ -95,6 +97,7 @@ export default async function staff({ page, base, view, check, shot, noOverflow,
   });
   const lenaPage = await her.newPage();
   let absence = null;
+  let first = null;
   let year = null;
   let days = 0;
   try {
@@ -132,6 +135,7 @@ export default async function staff({ page, base, view, check, shot, noOverflow,
       const url = new URL(lenaPage.url());
       if (url.pathname === '/staff/Absences/Edit' && url.searchParams.get('id')) {
         absence = url.searchParams.get('id');
+        first = iso(monday);
         year = monday.getFullYear();
         days = Number((await lenaPage.textContent('main [data-fact="days"]')).trim().replace(',', '.'));
       }
@@ -143,6 +147,8 @@ export default async function staff({ page, base, view, check, shot, noOverflow,
     check(await noOverflow(lenaPage), `the request fits ${view.width} px`);
     await lenaPage.goto(base + '/staff', { waitUntil: 'networkidle' });
     check(await noOverflow(lenaPage), `"Meine Zeit" with the request fits ${view.width} px`);
+    const dates = await lenaPage.textContent(`main #staff-absences tr[data-absence="${absence}"]`);
+    check(dates.includes(first.split('-').reverse().join('.')), `the days are written the German way (${dates.replace(/\s+/g, ' ').trim()})`);
 
     // the administrator approves it; the year overview counts it as taken
     const before = await taken(page, base, year, lena.name) ?? 0;
@@ -163,8 +169,34 @@ export default async function staff({ page, base, view, check, shot, noOverflow,
     await her.close();
   }
 
-  // the calendar of the month of the vacation
-  await page.goto(`${base}/staff/Absences?view=calendar`, { waitUntil: 'networkidle' });
+  // the calendar: turning from the month before loads the month of the vacation, and every day of it is on the screen
+  const month = first.slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const before = iso(new Date(y, m - 2, 1)).slice(0, 7);
+  await page.goto(`${base}/staff/Absences?view=calendar&month=${before}`, { waitUntil: 'networkidle' });
+  await page.click('#staff-calendar .mat-schedule__next');
+  await page.waitForFunction(shown => new URL(location.href).searchParams.get('month') === shown
+    && document.querySelector('#staff-calendar .mat-schedule__busy')?.hidden !== false, month);
+  await page.waitForLoadState('networkidle');
+  const shown = await page.evaluate(prefix => [...document.querySelectorAll('#staff-calendar [data-sch-day]')].filter(day => {
+    const box = day.getBoundingClientRect();
+    return day.getAttribute('data-sch-day').startsWith(prefix) && box.width > 0 && box.left >= 0 && box.right <= window.innerWidth;
+  }).length, month);
+  check(shown === new Date(y, m, 0).getDate(), `every day of ${month} is on the screen (${shown})`);
   check(await noOverflow(page), `the calendar fits ${view.width} px`);
+
+  // on the phone a day shows its absences below the month; at the desk they stand in the days
+  if (view.isMobile) {
+    await page.click(`#staff-calendar [data-sch-day="${first}"]`);
+  }
+
+  check(await page.locator('#staff-calendar', { hasText: lena.name }).count() === 1, 'the calendar names the one who is away');
   await shot('staff-calendar');
+  await page.click(view.isMobile ? `#staff-calendar [data-sch-open="${first}"]` : `#staff-calendar .mat-schedule__daynum[data-sch-day="${first}"]`);
+  const entry = page.locator(`#staff-calendar .mat-schedule__list a[href*="${absence}"]`).first();
+  await entry.waitFor();
+  check(await noOverflow(page), `the list of the calendar fits ${view.width} px`);
+  await shot('staff-calendar-list');
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), entry.click()]);
+  check(new URL(page.url()).searchParams.get('id') === absence, `an entry opens the absence (${page.url()})`);
 }

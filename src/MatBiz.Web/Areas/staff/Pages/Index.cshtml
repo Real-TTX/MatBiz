@@ -19,7 +19,7 @@
 {
     <div class="mat-card" id="staff-none">
         <div class="mat-card__body">
-            <partial name="_MatEmpty" model="@(new MatUi.Razor.EmptyStateModel("users", L["staff.MyTime.None.Title"].Value, L["staff.MyTime.None.Text"].Value, true, Model.CanRead ? StaffPaths.Employees : null, Model.CanRead ? L["staff.Menu.Employees"].Value : null))" />
+            <partial name="_MatEmpty" model="@(new MatUi.Razor.EmptyStateModel("user-circle", L["staff.MyTime.None.Title"].Value, L[Model.CanRead ? "staff.MyTime.None.Text" : "staff.MyTime.None.Ask"].Value, true, Model.CanRead ? StaffPaths.Employees : null, Model.CanRead ? L["staff.Menu.Employees"].Value : null))" />
         </div>
     </div>
 }
@@ -76,10 +76,10 @@ else
             }
         </div>
         <div class="mat-col-12 mat-col-lg-7 mat-stack">
-            <div class="mat-card" id="staff-week">
+            <div class="mat-card @(Model.Sessions.Count == 0 ? null : "mat-card--flush")" id="staff-week">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title">@L["staff.Week.Title", StaffPaths.Day(week), StaffPaths.Day(week.AddDays(6))]</h2>
-                    <div class="mat-btn-row">
+                    <h2 class="mat-card__title mat-flex-grow">@L["staff.Week.Title", StaffPaths.Day(week), StaffPaths.Day(week.AddDays(6))]</h2>
+                    <div class="mat-btn-row mat-btn-row--plain">
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.MyTime + "?week=" + StaffPaths.DateValue(week.AddDays(-7)))" aria-label="@L["staff.Week.Previous"]" title="@L["staff.Week.Previous"]" id="staff-week-prev">@UiHtml.Icon("chevron-left")</a>
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.MyTime + "?week=" + StaffPaths.DateValue(week.AddDays(7)))" aria-label="@L["staff.Week.Next"]" title="@L["staff.Week.Next"]" id="staff-week-next">@UiHtml.Icon("chevron-right")</a>
                     </div>
@@ -96,7 +96,7 @@ else
                                 <tr>
                                     <th scope="col">@L["staff.Column.Day"]</th>
                                     <th scope="col">@L["staff.Column.Time"]</th>
-                                    <th scope="col" class="mat-num">@L["staff.Field.Break"]</th>
+                                    <th scope="col" class="mat-num">@L["staff.Column.Break"]</th>
                                     <th scope="col" class="mat-num">@L["staff.Column.Hours"]</th>
                                 </tr>
                             </thead>
@@ -106,7 +106,7 @@ else
                                     <tr data-session="@s.Id">
                                         <td class="mat-table__primary" data-label="@L["staff.Column.Day"]">@StaffPaths.DayLong(s.WorkDate)</td>
                                         <td data-label="@L["staff.Column.Time"]">@StaffPaths.Time(s.Start) &ndash; @(s.End is null ? L["staff.Clock.Open"].Value : StaffPaths.Time(s.End))</td>
-                                        <td class="mat-num" data-label="@L["staff.Field.Break"]">@s.BreakMinutes min</td>
+                                        <td class="mat-num" data-label="@L["staff.Column.Break"]">@s.BreakMinutes min</td>
                                         <td class="mat-num" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
                                     </tr>
                                 }
@@ -126,7 +126,7 @@ else
                 <input type="hidden" name="Week" value="@StaffPaths.DateValue(Model.Week)" />
                 <div class="mat-card">
                     <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Session.Add"]</h2></div>
-                    <div class="mat-card__body mat-form">
+                    <div class="mat-card__body mat-form__grid">
                         <mat-field name="WorkDate" kind="date" label="@L["staff.Field.WorkDate"]" value="@StaffPaths.DateValue(Model.WorkDate)" max="@StaffPaths.DateValue(Model.Today)" required />
                         <mat-field name="Start" kind="time" label="@L["staff.Field.Start"]" value="@StaffPaths.TimeValue(Model.Start)" required />
                         <mat-field name="End" kind="time" label="@L["staff.Field.End"]" value="@StaffPaths.TimeValue(Model.End)" required />
@@ -136,10 +136,9 @@ else
                 </div>
                 <mat-buttons save="@L["staff.Session.Save"].Value" />
             </form>
-            <div class="mat-card" id="staff-absences">
+            <div class="mat-card @(Model.Absences.Count == 0 ? null : "mat-card--flush")" id="staff-absences">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title">@L["staff.MyTime.Absences"]</h2>
-                    <a class="mat-btn mat-btn--ghost" href="@StaffPaths.Absence()">@UiHtml.Icon("plus")<span>@L["staff.Absence.New"]</span></a>
+                    <h2 class="mat-card__title mat-flex-grow">@L["staff.MyTime.Absences"]</h2>
                 </div>
                 <div class="mat-card__body">
                     @if (Model.Absences.Count == 0)
@@ -166,10 +165,10 @@ else
                                         <td data-label="@L["staff.Column.Period"]">@StaffPaths.Span(a.FromDate, a.ToDate)</td>
                                         <td class="mat-num" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
                                         <td data-label="@L["staff.Column.Status"]"><span class="mat-pill @StaffPaths.StatusTone(a.Status)" data-status="@a.Status">@L[StaffPaths.StatusKey(a.Status)]</span></td>
-                                        <td data-label="">
+                                        <td class="mat-table__cell-actions" data-label="">
                                             @if (a.Actions.Contains(AbsenceService.WithdrawAction))
                                             {
-                                                <form method="post" asp-page-handler="Withdraw">
+                                                <form method="post" asp-page-handler="Withdraw" class="mat-table__actions">
                                                     <input type="hidden" name="absence" value="@a.Id" />
                                                     <input type="hidden" name="Week" value="@StaffPaths.DateValue(Model.Week)" />
                                                     <button type="submit" class="mat-btn mat-btn--ghost" data-withdraw="@a.Id">@L["staff.Absence.Withdraw"]</button>

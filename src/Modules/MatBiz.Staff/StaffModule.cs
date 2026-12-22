@@ -77,7 +77,7 @@ public sealed class StaffModule : BizModule
 
     public override string Id => ModuleIds.Staff;
 
-    public override string Icon => "users";
+    public override string Icon => "user-circle";
 
     public override ModuleTier Tier => ModuleTier.Extension;
 
@@ -95,9 +95,9 @@ public sealed class StaffModule : BizModule
         .Right(Approve, "staff.Right.Approve", RightLevel.Manager)
         .Menu(
             new MenuEntry("staff.Menu.MyTime", "/staff", "clock", Self, Order: 10),
-            new MenuEntry("staff.Menu.Employees", "/staff/Employees", "users", Read, Order: 20),
+            new MenuEntry("staff.Menu.Employees", "/staff/Employees", "user-circle", Read, Order: 20),
             new MenuEntry("staff.Menu.Absences", "/staff/Absences", "calendar", Read, Order: 30),
-            new MenuEntry("staff.Menu.Holidays", "/staff/Holidays", "calendar", Read, Order: 40))
+            new MenuEntry("staff.Menu.Holidays", "/staff/Holidays", "sun", Read, Order: 40))
         .Create("staff.New.Employee", "/staff/Employees/Edit", "user", Manage, order: 700)
         .Create("staff.New.Absence", "/staff/Absences/Edit", "calendar", Self, order: 710)
         .Feature(PersonnelFeature)
@@ -136,7 +136,7 @@ public sealed class StaffModule : BizModule
         services.AddScoped(sp => new HolidayService(sp.GetRequiredService<StaffScope>()));
         services.AddScoped(sp => new StaffTile(sp.GetRequiredService<StaffDbContext>()));
         services.AddScoped(sp => new EmployeeSource(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<StaffDbContext>()));
-        services.AddScoped(sp => new AbsenceSource(sp.GetRequiredService<AbsenceService>()));
+        services.AddScoped(sp => new AbsenceSource(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<AbsenceService>()));
         services.AddList(EmployeeService.ListId, "/staff/Employees", (sp, ct) => sp.GetRequiredService<EmployeeService>().ListDefinitionAsync(ct));
         services.AddList(AbsenceService.ListId, "/staff/Absences", (sp, ct) => sp.GetRequiredService<AbsenceService>().ListDefinitionAsync(ct));
         services.AddMenuBadge<StaffApprovalBadge>();

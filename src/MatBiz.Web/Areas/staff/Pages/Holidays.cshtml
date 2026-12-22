@@ -8,10 +8,10 @@
 }
 <div class="mat-cols">
     <div class="mat-col-12 mat-col-lg-7 mat-stack">
-        <div class="mat-card" id="staff-holidays">
+        <div class="mat-card @(Model.Holidays.Count == 0 ? null : "mat-card--flush")" id="staff-holidays">
             <div class="mat-card__head">
-                <h2 class="mat-card__title">@L["staff.Holidays.Of", Model.Shown]</h2>
-                <div class="mat-btn-row">
+                <h2 class="mat-card__title mat-flex-grow">@L["staff.Holidays.Of", Model.Shown]</h2>
+                <div class="mat-btn-row mat-btn-row--plain">
                     <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Holidays + "?year=" + (Model.Shown - 1))" aria-label="@L["staff.Year.Previous"]" title="@L["staff.Year.Previous"]" id="staff-holidays-prev">@UiHtml.Icon("chevron-left")</a>
                     <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Holidays + "?year=" + (Model.Shown + 1))" aria-label="@L["staff.Year.Next"]" title="@L["staff.Year.Next"]" id="staff-holidays-next">@UiHtml.Icon("chevron-right")</a>
                 </div>
@@ -35,12 +35,12 @@
                             @foreach (var h in Model.Holidays)
                             {
                                 <tr data-holiday="@h.Id">
-                                    <td data-label="@L["staff.Column.Date"]">@StaffPaths.DayLong(h.Date)</td>
+                                    <td class="mat-nowrap" data-label="@L["staff.Column.Date"]">@StaffPaths.DayLong(h.Date)</td>
                                     <td class="mat-table__primary" data-label="@L["staff.Column.Name"]">@h.Name</td>
-                                    <td data-label="">
+                                    <td class="mat-table__cell-actions" data-label="">
                                         @if (Model.CanManage)
                                         {
-                                            <form method="post" asp-page-handler="Remove">
+                                            <form method="post" asp-page-handler="Remove" class="mat-table__actions">
                                                 <input type="hidden" name="holiday" value="@h.Id" />
                                                 <input type="hidden" name="Year" value="@Model.Shown" />
                                                 <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon" aria-label="@L["staff.Holiday.RemoveOne", h.Name]" title="@L["staff.Holiday.RemoveOne", h.Name]">@UiHtml.Icon("trash")</button>
@@ -73,8 +73,8 @@
             <form method="post" asp-page-handler="Copy" id="staff-holiday-copy" class="mat-card">
                 <input type="hidden" name="Year" value="@Model.Shown" />
                 <div class="mat-card__body mat-stack">
-                    <p class="mat-muted">@L["staff.Holiday.CopyText", Model.Shown - 1, Model.Shown]</p>
-                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("copy")<span>@L["staff.Holiday.Copy", Model.Shown - 1]</span></button></div>
+                    <p class="mat-muted">@L["staff.Holiday.CopyText"]</p>
+                    <div class="mat-btn-row mat-btn-row--plain"><button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("copy")<span>@L["staff.Holiday.Copy", Model.Shown - 1]</span></button></div>
                 </div>
             </form>
         </div>

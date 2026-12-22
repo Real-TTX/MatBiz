@@ -37,14 +37,16 @@ internal sealed class StaffTile(StaffDbContext db) : ITile
             .FirstOrDefaultAsync(ct);
         var absent = figures?.Absent ?? 0;
         var open = figures?.Open ?? 0;
+
+        // the open requests are the pill, as a whole sentence: the number is said once
         return new TileDto(Id, TileKind.Kpi, context.Text("staff.Tile.Absent"))
         {
             Icon = "calendar",
             Href = "/staff/Absences",
             Kpi = new KpiTile(
                 context.Number(absent),
-                Note: open == 0 ? context.Text("staff.Tile.Absent.NoRequests") : context.Text("staff.Tile.Absent.Requests", context.Number(open)),
-                Pill: open == 0 ? null : context.Number(open),
+                Note: open == 0 ? context.Text("staff.Tile.Absent.NoRequests") : null,
+                Pill: open == 0 ? null : open == 1 ? context.Text("staff.Requests.One") : context.Text("staff.Requests.Many", context.Number(open)),
                 PillTone: open == 0 ? TileTone.None : TileTone.Warn)
             {
                 RawValue = absent,
@@ -66,6 +68,9 @@ internal sealed class StaffApprovalBadge(IBizHost host, StaffDbContext db) : IMe
         }
 
         var open = await db.Absence.OfCurrentEmployees().CountAsync(a => a.Status == AbsenceStatus.Requested, ct);
-        return open == 0 ? null : MenuBadge.Count(open, MenuBadgeTone.Warn, Kernel.Texts.Text.In(host.Actor.Language, "staff.Badge.Open", open));
+        return open == 0 ? null : MenuBadge.Count(open, MenuBadgeTone.Warn, Words(open));
     }
+
+    private string Words(int open) =>
+        open == 1 ? Kernel.Texts.Text.In(host.Actor.Language, "staff.Requests.One") : Kernel.Texts.Text.In(host.Actor.Language, "staff.Requests.Many", open);
 }

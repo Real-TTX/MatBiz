@@ -243,11 +243,13 @@ public sealed record AbsenceInput
 /// <param name="Note">A word to the person (at most 300 characters), kept as the note of the decision.</param>
 public sealed record AbsenceDecisionInput(bool Approve, string? Note = null);
 
-/// <summary>Which absences: one employee, one status, one year.</summary>
+/// <summary>Which absences: one employee, one status, one year, some days.</summary>
 /// <param name="EmployeeId">The employee; null for all the one who asks may see.</param>
 /// <param name="Status">The status; null for all.</param>
 /// <param name="Year">Only those that touch this year; null for all.</param>
-public sealed record AbsenceQuery(Guid? EmployeeId = null, AbsenceStatus? Status = null, int? Year = null);
+/// <param name="From">Only those that end on this day or later; null for all.</param>
+/// <param name="To">Only those that begin on this day or before; null for all.</param>
+public sealed record AbsenceQuery(Guid? EmployeeId = null, AbsenceStatus? Status = null, int? Year = null, DateOnly? From = null, DateOnly? To = null);
 
 /// <summary>The figures of an employee in a year.</summary>
 /// <param name="EmployeeId">The employee.</param>

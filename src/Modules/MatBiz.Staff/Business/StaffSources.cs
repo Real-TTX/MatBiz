@@ -53,7 +53,7 @@ internal sealed class EmployeeSource(IBizHost host, StaffDbContext db) : IRecord
 /// The source of the kind <c>staff.absence</c> (K-13): a link to an absence (a notification, a task) finds it for whoever may see it; the search
 /// never lists absences.
 /// </summary>
-internal sealed class AbsenceSource(AbsenceService absences) : IRecordSource
+internal sealed class AbsenceSource(IBizHost host, AbsenceService absences) : IRecordSource
 {
     public string RecordType => StaffModule.AbsenceType;
 
@@ -62,12 +62,13 @@ internal sealed class AbsenceSource(AbsenceService absences) : IRecordSource
         try
         {
             var absence = await absences.GetAsync(id, ct);
+            var culture = Kernel.Home.HomeClock.CultureOf(host.Actor.Language);
             return absence is null
                 ? null
                 : new RecordSummaryDto(
                     new RecordRef(StaffModule.AbsenceType, id),
                     absence.EmployeeName,
-                    absence.FromDate.ToString("d", System.Globalization.CultureInfo.InvariantCulture) + " \u2013 " + absence.ToDate.ToString("d", System.Globalization.CultureInfo.InvariantCulture),
+                    absence.FromDate.ToString("d", culture) + " \u2013 " + absence.ToDate.ToString("d", culture),
                     "calendar");
         }
         catch (Contracts.BizException)
