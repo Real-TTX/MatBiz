@@ -24,7 +24,11 @@
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["company.Stationery.Footer"]</h2></div>
         <div class="mat-card__body mat-form">
-            <p class="mat-hint">@L["company.Stationery.FooterHint", Model.Placeholders]</p>
+            <p class="mat-hint">@L["company.Stationery.FooterHint"]</p>
+            <details class="mat-collapse">
+                <summary>@L["company.Stationery.Placeholders"]<span class="mat-accordion__chev">@UiHtml.Icon("chevron-down")</span></summary>
+                <div class="mat-accordion__body mat-mono">@Model.Placeholders</div>
+            </details>
             @for (var i = 0; i < Model.Footer.Count; i++)
             {
                 <mat-field name="@($"Footer[{i}]")" kind="textarea" rows="5" label="@L["company.Field.FooterColumn", i + 1]" value="@Model.Footer[i]" maxlength="1000" mono />

@@ -3,12 +3,16 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Client;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Editions;
 using MatBiz.Contracts.Rights;
+using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Documents;
@@ -69,6 +73,61 @@ public sealed class StationeryTests(DocumentsFactory app)
         // only whoever may change the master data
         var refused = await Assert.ThrowsAsync<BizException>(() => app.AsAsync(TestActors.Person(company), sp => sp.GetRequiredService<StationeryService>().GetAsync()));
         Assert.Equal("forbidden", refused.Code);
+    }
+
+    [DatabaseFact]
+    public async Task A_footer_with_too_many_lines_is_refused()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        string Lines(int count) => string.Join('\n', Enumerable.Range(1, count).Select(i => "Zeile " + i));
+
+        var refused = await Assert.ThrowsAsync<BizException>(() => StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", Lines(100)] }, 0)));
+        Assert.Equal(("too_many", StationeryService.FooterField), (refused.Code, refused.Field));
+        Assert.Equal(StationeryService.FooterField, (await Assert.ThrowsAsync<BizException>(() => StationeryAsync(company, s => s.SampleAsync(new StationeryInput { FooterColumns = [Lines(13)] })))).Field);
+
+        // twelve lines in each of four columns are drawn; empty lines take no room and do not count
+        var most = new StationeryInput { FooterColumns = [Lines(12), Lines(12).Replace("\n", "\n\n", StringComparison.Ordinal), Lines(12), Lines(12)] };
+        Assert.NotEmpty(await StationeryAsync(company, s => s.SampleAsync(most)));
+        Assert.Equal(4, (await StationeryAsync(company, s => s.SaveAsync(most, 0))).FooterColumns.Count);
+    }
+
+    [DatabaseFact]
+    public async Task An_own_footer_keeps_the_tax_id()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        await MasterAsync(company, c => c with { VatId = "DE318204667", TaxNumber = "12/345/67890", Street = "Kai 5" });
+
+        // the numbers left out: the VAT id comes back under the last column
+        var saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}\n{Street}"] }, 0));
+        var footer = await FooterAsync();
+        Assert.Equal("USt-IdNr. DE318204667", footer[^1]);
+        Assert.Equal("Kai 5", footer[^2]);
+
+        // typed by hand, with spaces: it stays as it was typed, once
+        saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 667"] }, saved.Revision));
+        Assert.Single(await FooterAsync(), l => l.Replace(" ", string.Empty, StringComparison.Ordinal).Contains("DE318204667", StringComparison.Ordinal));
+
+        // the tax number is enough
+        saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "Steuernr. {TaxNumber}"] }, saved.Revision));
+        Assert.DoesNotContain(await FooterAsync(), l => l.Contains("DE318204667", StringComparison.Ordinal));
+
+        // a company without a VAT id: its tax number; without both: nothing
+        await MasterAsync(company, c => c with { VatId = null });
+        await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}"] }, saved.Revision));
+        Assert.Equal("Steuernummer 12/345/67890", (await FooterAsync())[^1]);
+        await MasterAsync(company, c => c with { TaxNumber = null });
+        Assert.Single(await FooterAsync());
+
+        async Task<List<string>> FooterAsync()
+        {
+            var issued = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 10m)));
+            return await app.AsAsync(TestActors.Admin(company), async sp =>
+            {
+                var artifact = await sp.GetRequiredService<KernelDbContext>().Set<DocumentArtifact>().AsNoTracking()
+                    .SingleAsync(a => a.DocumentAppId == issued.Id && a.Kind == DocumentArtifactKind.PrintModel);
+                return JsonSerializer.Deserialize<StoredPrintModel>(artifact.Content, StoredPrintModel.Json)!.Stationery.FooterColumns.SelectMany(c => c).ToList();
+            });
+        }
     }
 
     [DatabaseFact]
@@ -164,6 +223,12 @@ public sealed class StationeryTests(DocumentsFactory app)
             await ClientKit.ProblemAsync(api403, HttpStatusCode.Forbidden, ApiCodes.Forbidden);
         }
     }
+
+    private Task MasterAsync(long company, Func<CompanyInput, CompanyInput> change) => app.AsAsync(TestActors.Admin(company), async sp =>
+    {
+        var master = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
+        await sp.GetRequiredService<CompanyService>().SaveAsync(master.Id, change(master.ToInput()), master.Revision);
+    });
 
     private Task<T> StationeryAsync<T>(long company, Func<StationeryService, Task<T>> action) =>
         app.AsAsync(TestActors.Admin(company), sp => action(sp.GetRequiredService<StationeryService>()));

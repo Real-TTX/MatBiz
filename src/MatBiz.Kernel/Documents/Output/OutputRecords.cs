@@ -18,6 +18,9 @@ internal sealed class Stationery : CompanyEntity
 
     public const int FooterColumnLength = 1000;
 
+    /// <summary>The most lines of a column of the footer that say something.</summary>
+    public const int FooterLines = 12;
+
     public string? Design { get; set; }
 
     public string? Layout { get; set; }

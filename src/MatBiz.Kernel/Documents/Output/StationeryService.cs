@@ -221,6 +221,12 @@ public sealed class StationeryService
             throw new BizException("too_long", "company.Error.TooLong", Stationery.FooterColumnLength) { Field = FooterField };
         }
 
+        // the footer stands on every page: with more lines than these no room is left for the document, and it cannot be drawn
+        if (footer is not null && footer.Any(c => c.Split('\n').Count(l => !string.IsNullOrWhiteSpace(l)) > Stationery.FooterLines))
+        {
+            throw new BizException("too_many", "company.Error.FooterLines", Stationery.FooterLines) { Field = FooterField };
+        }
+
         return new StationeryValues(
             Choice(input.Design, StationeryChoices.Designs, DesignField),
             Choice(input.Layout, StationeryChoices.Layouts, LayoutField),

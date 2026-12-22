@@ -158,12 +158,39 @@ internal static class PrintStationeryFactory
     {
         CompanyLines = [.. new[] { company.Name, company.NameLine2 }.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!.Trim())],
         SenderLine = SenderLine.Build(company.Name, company.Street, company.PostalCode, company.City),
-        FooterColumns = DocumentFooter.Fill(company.Placeholders(), values.FooterColumns, language),
-        LogoImage = logo is null ? null : new Rendering.LogoImage(logo.Content, logo.ContentType == "image/svg+xml"),
+        FooterColumns = WithTaxId(DocumentFooter.Fill(company.Placeholders(), values.FooterColumns, language), company, language),
+        LogoImage = Drawable(logo),
         AccentColor = values.AccentOr(defaults.AccentColor),
         Design = values.DesignOrDefault,
         Layout = values.LayoutOrDefault,
         LogoSize = values.LogoSizeOrDefault,
         Signature = string.IsNullOrWhiteSpace(values.Signature) ? null : values.Signature.Trim(),
     };
+
+    /// <summary>The logo as the paper takes it; null for none and for one stored before the limits of today (<see cref="Domain.Companies.LogoImage.MaxSide"/>).</summary>
+    private static Rendering.LogoImage? Drawable(CompanyLogoDto? logo) =>
+        logo is null || Domain.Companies.LogoImage.Inspect(logo.Content).Verdict != LogoVerdict.Image
+            ? null
+            : new Rendering.LogoImage(logo.Content, logo.ContentType == Domain.Companies.LogoImage.Svg);
+
+    /// <summary>
+    /// An invoice names the VAT ID or the tax number of the seller (§ 14 (4) no. 2 UStG), and only the footer has them: when the company's own footer
+    /// shows neither (typed by hand counts too), the line of the VAT ID, else of the tax number, comes under its last column.
+    /// </summary>
+    private static IReadOnlyList<IReadOnlyList<string>> WithTaxId(IReadOnlyList<IReadOnlyList<string>> columns, PrintCompany company, string language)
+    {
+        static string Plain(string? text) => new([.. (text ?? string.Empty).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
+
+        string[] ids = [Plain(company.VatId), Plain(company.TaxNumber)];
+        if (Array.FindIndex(ids, id => id.Length > 0) is not (>= 0 and var first)
+            || columns.SelectMany(c => c).Select(Plain).Any(line => ids.Any(id => id.Length > 0 && line.Contains(id, StringComparison.Ordinal))))
+        {
+            return columns;
+        }
+
+        var (placeholder, value) = first == 0 ? ("{VatId}", company.VatId!) : ("{TaxNumber}", company.TaxNumber!);
+        var line = DocumentFooter.Default(language).SelectMany(c => c.Split('\n')).First(l => l.Contains(placeholder, StringComparison.Ordinal))
+            .Replace(placeholder, value.Trim(), StringComparison.Ordinal);
+        return columns.Count == 0 ? [[line]] : [.. columns.SkipLast(1), [.. columns[^1], line]];
+    }
 }

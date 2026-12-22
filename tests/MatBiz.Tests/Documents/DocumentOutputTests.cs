@@ -1,9 +1,11 @@
+using System.Text.Json;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents.Output;
+using MatBiz.Kernel.Texts;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,8 +111,135 @@ public sealed class DocumentOutputTests(DocumentsFactory app)
         var print = await OutputAsync(company, o => o.PreviewAsync(issued.Id, 1, 300));
         Assert.True(print.Content.Length > after.Content.Length);
         Assert.Equal("dpi", (await Assert.ThrowsAsync<Contracts.BizException>(() => OutputAsync(company, o => o.PreviewAsync(issued.Id, 1, 301)))).Field);
-        Assert.Equal("page", (await Assert.ThrowsAsync<Contracts.BizException>(() => OutputAsync(company, o => o.PreviewAsync(issued.Id, 2)))).Field);
+        var beyond = await Assert.ThrowsAsync<Contracts.BizException>(() => OutputAsync(company, o => o.PreviewAsync(issued.Id, 2)));
+        Assert.Equal("page", beyond.Field);
+        Assert.Contains("Seiten: 1", Text.In("de", beyond.TextKey, [.. beyond.Args]), StringComparison.Ordinal);
+        Assert.Contains("Pages: 1", Text.In("en", beyond.TextKey, [.. beyond.Args]), StringComparison.Ordinal);
     }
+
+    [DatabaseFact]
+    public async Task A_long_reference_is_printed_and_never_stops_an_issue()
+    {
+        var company = await app.CompanyAsync("Papier");
+        var reference = "Bestellung 4711 vom 12.11.2026, Abteilung Einkauf Nord ".PadRight(200, 'W');
+        var draft = await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input((1m, 100m)) with { Reference = reference }));
+        Assert.Equal(200, draft.Reference!.Length);
+
+        Assert.NotEmpty((await OutputAsync(company, o => o.PdfAsync(draft.Id))).Content);
+        Assert.NotEmpty((await OutputAsync(company, o => o.PreviewAsync(draft.Id))).Content);
+        var issued = await app.IssueAsync(company, draft);
+        Assert.Equal("TN-0001", issued.Number);
+        Assert.Equal(reference, Fact(await PrintAsync(company, issued.Id), "Ihre Referenz"));
+    }
+
+    [DatabaseFact]
+    public async Task An_intra_eu_invoice_prints_the_vat_id_of_the_buyer()
+    {
+        var company = await app.CompanyAsync("Papier");
+        await MasterAsync(company, c => c with { VatId = "DE318204667" });
+        var input = DocumentsFactory.Input((1m, 100m)) with
+        {
+            Contact = new DocumentPartyDto { Name = "Bistro Lyon", Country = "FR", IsBusiness = true, VatId = "FR40303265045" },
+            BillingAddress = new DocumentAddressDto { Name = "Bistro Lyon", Street = "Rue 1", PostalCode = "69001", City = "Lyon", Country = "FR" },
+            TaxCase = "intra-eu-supply",
+        };
+        var issued = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Bill, input)));
+        Assert.Contains((await PrintAsync(company, issued.Id)).Document.Facts, f => f.Value == "FR40303265045");
+
+        // the document that takes it back names it too
+        var note = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input)));
+        var counter = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput())));
+        Assert.Contains((await PrintAsync(company, counter.Id)).Document.Facts, f => f.Value == "FR40303265045");
+
+        // a sale at home does not
+        var home = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Bill, DocumentsFactory.Input((1m, 100m)) with
+        {
+            Contact = new DocumentPartyDto { Name = "Hafenkneipe", Country = "DE", IsBusiness = true, VatId = "DE318204667" },
+        })));
+        Assert.DoesNotContain((await PrintAsync(company, home.Id)).Document.Facts, f => f.Value == "DE318204667");
+    }
+
+    [DatabaseFact]
+    public async Task A_cancellation_asks_for_no_payment()
+    {
+        var company = await app.CompanyAsync("Papier");
+        var input = DocumentsFactory.Input((1m, 100m)) with { CashDiscountPercent = 2m, CashDiscountDays = 7, PaymentTermDays = 14, Reference = "Bestellung 9" };
+        var original = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input)));
+        var invoice = (await PrintAsync(company, original.Id)).Document;
+        Assert.Equal(2.38m, invoice.Totals.CashDiscount?.Amount);
+        Assert.NotNull(Fact(invoice, "Fällig am"));
+        Assert.Equal("Bestellung 9", Fact(invoice, "Ihre Referenz"));
+
+        var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
+        var issued = await app.IssueAsync(company, counter);
+        var print = (await PrintAsync(company, issued.Id)).Document;
+        Assert.Null(print.Totals.CashDiscount);
+        Assert.Null(print.Terms);
+        Assert.Null(Fact(print, "Fällig am"));
+        Assert.Null(Fact(print, "Ihre Referenz"));
+        Assert.Equal(original.Number, Fact(print, "Zu Beleg"));
+    }
+
+    [DatabaseFact]
+    public async Task The_terms_follow_an_own_due_date()
+    {
+        var company = await app.CompanyAsync("Papier");
+        foreach (var days in new[] { 0, 14 })
+        {
+            var input = DocumentsFactory.Input((1m, 100m)) with { DocumentDate = new DateOnly(2026, 12, 22), PaymentTermDays = days };
+            var own = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input with { DueDate = new DateOnly(2027, 1, 31) })));
+            var terms = (await PrintAsync(company, own.Id)).Document.Terms;
+            Assert.Contains("31.01.2027", terms, StringComparison.Ordinal);
+            Assert.DoesNotContain("sofort", terms, StringComparison.Ordinal);
+            Assert.DoesNotContain("14 Tagen", terms, StringComparison.Ordinal);
+
+            // a due date sent back as it was computed is the term
+            var term = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, input with { DueDate = new DateOnly(2026, 12, 22).AddDays(days) })));
+            Assert.Contains(days == 0 ? "sofort" : "14 Tagen", (await PrintAsync(company, term.Id)).Document.Terms, StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Two_first_issues_with_a_new_logo_at_once_both_succeed()
+    {
+        var company = await app.CompanyAsync("Papier");
+        await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<CompanyService>().SetLogoAsync(TestImages.Png(120, 40)));
+
+        // two types with a number range of their own: neither waits for the number of the other
+        var note = await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 10m));
+        var bill = await app.DraftAsync(company, TestDocumentsModule.Bill, (1m, 10m));
+        app.Probe.IssueDelay = TimeSpan.FromMilliseconds(400);
+        try
+        {
+            var issued = await Task.WhenAll(app.IssueAsync(company, note), app.IssueAsync(company, bill));
+            Assert.All(issued, d => Assert.Equal(DocumentPhase.Issued, d.Phase));
+        }
+        finally
+        {
+            app.Probe.IssueDelay = TimeSpan.Zero;
+        }
+
+        Assert.Equal(1, await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<KernelDbContext>().Set<PrintAsset>().CountAsync()));
+    }
+
+    /// <summary>The print model stored with an issued document.</summary>
+    private Task<StoredPrintModel> PrintAsync(long company, Guid document) => app.AsAsync(TestActors.Admin(company), async sp =>
+    {
+        var artifact = await sp.GetRequiredService<KernelDbContext>().Set<DocumentArtifact>().AsNoTracking()
+            .SingleAsync(a => a.DocumentAppId == document && a.Kind == DocumentArtifactKind.PrintModel);
+        return JsonSerializer.Deserialize<StoredPrintModel>(artifact.Content, StoredPrintModel.Json)!;
+    });
+
+    private static string? Fact(StoredPrintModel model, string label) => Fact(model.Document, label);
+
+    private static string? Fact(MatBiz.Rendering.PrintDocument document, string label) => document.Facts.SingleOrDefault(f => f.Label == label)?.Value;
+
+    /// <summary>Changes the master data of <paramref name="company"/>.</summary>
+    private Task MasterAsync(long company, Func<CompanyInput, CompanyInput> change) => app.AsAsync(TestActors.Admin(company), async sp =>
+    {
+        var master = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
+        await sp.GetRequiredService<CompanyService>().SaveAsync(master.Id, change(master.ToInput()), master.Revision);
+    });
 
     private Task<T> OutputAsync<T>(long company, Func<IDocumentOutput, Task<T>> action) =>
         app.AsAsync(TestActors.Admin(company), sp => action(sp.GetRequiredService<IDocumentOutput>()));

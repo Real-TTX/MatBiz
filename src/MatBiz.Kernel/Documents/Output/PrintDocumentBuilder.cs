@@ -6,12 +6,14 @@ using MatBiz.Contracts.Extensions;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Rendering;
+using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Kernel.Documents.Output;
 
@@ -44,6 +46,12 @@ public static class PrintFacts
 
     /// <summary>The buyer reference of the e-invoice (Leitweg-ID).</summary>
     public const string BuyerReference = "buyerReference";
+
+    /// <summary>The VAT ID of the customer. A sale without VAT to a business in another country of the EU prints it even when the type does not name it.</summary>
+    public const string CustomerVatId = "customerVatId";
+
+    /// <summary>The number of the document a counter document takes back. A counter document prints it even when the type does not name it.</summary>
+    public const string CounterOf = "counterOf";
 
     /// <summary>The prefix of a field of the head of the type (<c>field.project</c>).</summary>
     public const string FieldPrefix = "field.";
@@ -97,6 +105,7 @@ internal sealed record PrintModel(PrintDocument Document, PrintStationery Statio
 /// </summary>
 internal sealed class PrintDocumentBuilder(
     IBizHost host,
+    KernelDbContext db,
     ICompanyReader companies,
     StationeryService stationery,
     ILineExtensions extensions,
@@ -129,6 +138,10 @@ internal sealed class PrintDocumentBuilder(
         var who = document.Seller is { } seller ? PrintCompany.Of(seller, company) : PrintCompany.Of(company);
         var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language);
 
+        var counterOf = document.CounterOfId is { } original
+            ? await db.Set<Document>().AsNoTracking().Where(d => d.AppId == original).Select(d => d.Number).FirstOrDefaultAsync(ct)
+            : null;
+
         var draft = document.Phase == DocumentPhase.Draft;
         var print = new PrintDocument
         {
@@ -136,7 +149,7 @@ internal sealed class PrintDocumentBuilder(
             Number = document.Number,
             Language = culture,
             Currency = document.Currency,
-            Facts = Facts(document, type, labels, fmt, T),
+            Facts = Facts(document, type, counterOf, labels, fmt, T),
             RecipientLines = Recipient(document, company.Country),
             Subject = Clean(document.Subject),
             IntroText = Clean(document.IntroText),
@@ -149,6 +162,10 @@ internal sealed class PrintDocumentBuilder(
             Stamp = draft ? labels.Draft : null,
             ShowPrices = type.ShowPrices,
         };
+        if (!AsksForPayment(document, type))
+        {
+            print = print with { Totals = print.Totals with { CashDiscount = null } };
+        }
 
         foreach (var definition in RecordParts.Of<PrintCustomizerDefinition>(modules, host.Actor.CompanyId, d => d.ModuleId))
         {
@@ -159,10 +176,47 @@ internal sealed class PrintDocumentBuilder(
             }
         }
 
-        return new PrintModel(print, letterhead, logo);
+        return new PrintModel(print, letterhead, letterhead.LogoImage is null ? null : logo);
     }
 
-    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
+    /// <summary>Whether the paper asks the customer for money: a document of the company, not one that takes another one back, and not one it writes to a supplier.</summary>
+    private static bool AsksForPayment(DocumentDto document, DocumentTypeDefinition type) =>
+        document.Kind == DocumentKind.Regular && type.Direction == TaxDirection.Output;
+
+    /// <summary>The due date when it was set by hand: another day than the payment term gives.</summary>
+    private static DateOnly? OwnDueDate(DocumentDto document) =>
+        document.DueDate is { } due && due != DocumentMath.DueDate(document.DocumentDate, document.PaymentTermDays) ? due : null;
+
+    /// <summary>
+    /// The facts the type names, and two that no type can leave out: the document a counter document takes back, and the VAT ID of the buyer on a
+    /// sale without VAT inside the EU (§ 14a UStG).
+    /// </summary>
+    private static List<string> FactKeys(DocumentDto document, DocumentTypeDefinition type)
+    {
+        List<string> keys = [.. type.Facts.Count > 0 ? type.Facts : PrintFacts.Default];
+        void Require(string key, string after)
+        {
+            if (!keys.Contains(key))
+            {
+                var place = keys.IndexOf(after);
+                keys.Insert(place < 0 ? keys.Count : place + 1, key);
+            }
+        }
+
+        if (document.Kind != DocumentKind.Regular)
+        {
+            Require(PrintFacts.CounterOf, after: PrintFacts.Date);
+        }
+
+        if (type.Direction == TaxDirection.Output && type.ShowPrices && document.Totals.TaxLines.Any(t => t.Category is TaxCategory.K or TaxCategory.AE))
+        {
+            Require(PrintFacts.CustomerVatId, after: PrintFacts.CustomerNumber);
+        }
+
+        return keys;
+    }
+
+    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
     {
         string T(string key, params object[] args) => t(key, args);
         var facts = new List<PrintFact>();
@@ -174,7 +228,7 @@ internal sealed class PrintDocumentBuilder(
             }
         }
 
-        foreach (var key in type.Facts.Count > 0 ? type.Facts : PrintFacts.Default)
+        foreach (var key in FactKeys(document, type))
         {
             switch (key)
             {
@@ -187,20 +241,30 @@ internal sealed class PrintDocumentBuilder(
                 case PrintFacts.CustomerNumber:
                     Add(T("doc.Fact.CustomerNumber"), document.Contact?.Number);
                     break;
+                case PrintFacts.CustomerVatId:
+                    Add(T("doc.Fact.CustomerVatId"), document.Contact?.VatId);
+                    break;
+                case PrintFacts.CounterOf:
+                    Add(T("doc.Fact.CounterOf"), counterOf);
+                    break;
                 case PrintFacts.SupplyDate when document.SupplyDateTo is { } to && document.SupplyDate is { } from && to != from:
                     Add(T("doc.Fact.SupplyPeriod"), T("doc.Fact.Period", fmt.Date(from), fmt.Date(to)));
                     break;
                 case PrintFacts.SupplyDate:
                     Add(T("doc.Fact.SupplyDate"), fmt.Date(document.SupplyDate ?? document.SupplyDateTo));
                     break;
-                case PrintFacts.DueDate when type.ShowPrices && document.ValidUntil is null:
+                case PrintFacts.DueDate when type.ShowPrices && document.ValidUntil is null && AsksForPayment(document, type):
                     Add(T("doc.Fact.DueDate"), fmt.Date(document.DueDate));
                     break;
                 case PrintFacts.ValidUntil:
                     Add(T("doc.Fact.ValidUntil"), fmt.Date(document.ValidUntil));
                     break;
-                case PrintFacts.PaymentTerm:
-                    Add(T("doc.Fact.PaymentTerm"), document.PaymentTermDays == 0 ? T("doc.Fact.Immediately") : T("doc.Fact.Days", document.PaymentTermDays));
+                case PrintFacts.PaymentTerm when document.Kind == DocumentKind.Regular:
+                    Add(T("doc.Fact.PaymentTerm"), OwnDueDate(document) is { } own ? T("doc.Fact.Until", fmt.Date(own))
+                        : document.PaymentTermDays == 0 ? T("doc.Fact.Immediately") : T("doc.Fact.Days", document.PaymentTermDays));
+                    break;
+                case PrintFacts.Reference when counterOf is not null && document.Reference == counterOf:
+                    // the core fills it with the number of the original: that is no reference of the customer, and it stands there already
                     break;
                 case PrintFacts.Reference:
                     Add(T("doc.Fact.Reference"), document.Reference);
@@ -326,13 +390,13 @@ internal sealed class PrintDocumentBuilder(
     private static string? Terms(DocumentDto document, DocumentTypeDefinition type, PrintLabels labels, DocFmt fmt)
     {
         var due = type.Facts.Count > 0 ? type.Facts.Contains(PrintFacts.DueDate) || type.Facts.Contains(PrintFacts.PaymentTerm) : document.ValidUntil is null;
-        if (!type.ShowPrices || !due || document.DueDate is null || document.Kind != DocumentKind.Regular || type.Direction != TaxDirection.Output)
+        if (!type.ShowPrices || !due || document.DueDate is null || !AsksForPayment(document, type))
         {
             return null;
         }
 
-        return document.PaymentTermDays == 0
-            ? labels.TermsImmediately
+        return OwnDueDate(document) is not null ? PrintTexts.Expand(labels.TermsDate, document.PaymentTermDays, document.DueDate, fmt)
+            : document.PaymentTermDays == 0 ? labels.TermsImmediately
             : PrintTexts.Expand(labels.TermsDue, document.PaymentTermDays, document.DueDate, fmt);
     }
 

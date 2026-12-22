@@ -25,6 +25,7 @@ internal static class DocumentOutputServices
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<StationeryDefaults>()));
         services.TryAddScoped(sp => new PrintDocumentBuilder(
             sp.GetRequiredService<IBizHost>(),
+            sp.GetRequiredService<KernelDbContext>(),
             sp.GetRequiredService<ICompanyReader>(),
             sp.GetRequiredService<StationeryService>(),
             sp.GetRequiredService<ILineExtensions>(),

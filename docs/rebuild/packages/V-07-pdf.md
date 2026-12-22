@@ -184,5 +184,23 @@ Steuernummern, dazu Seitenbilder für die Vorschau. Gezeichnet wird in einem eig
   weder als Assembly noch im Projekt; die Wahlwerte stehen dafür in `StationeryChoices` (ein Test hält sie gleich).
 - **Für spätere Pakete:** V-08 legt sein XML als weiteres `DocumentArtifact` (`Kind` `Xml`, `Profile`) im selben Schritt ab und ruft
   `DocumentPdf.Render(..., pdfA: true)`; V-09 setzt den Titel „Rechnungskorrektur“ über einen `IPrintCustomizer`; V-10 zeichnet mit
-  `LetterFrame`; W-02 setzt `SignatureFields`. Wettlauf: zwei gleichzeitige Ausstellungen mit einem neuen Logo können am eindeutigen
-  `PrintAsset` scheitern (die eine wird wiederholt). Vorschlag P-14: MatBill und MatBillDesktop auf das Paket umstellen.
+  `LetterFrame`; W-02 setzt `SignatureFields`. Vorschlag P-14: MatBill und MatBillDesktop auf das Paket umstellen.
+
+### Nachbesserung R-02 (22.12.2026)
+
+- **Lange Werte:** Ein Fakt nimmt höchstens 55 mm, die Signatur 80 mm; längere Texte brechen um, statt die Ausstellung zu verhindern.
+- **Langer Firmenname** im Kopf ohne Logo wird kleiner gezeichnet; der Kopf bleibt 30 mm hoch, die Anschrift bleibt im Fenster.
+- **Einzelpreis** mit zwei bis vier Nachkommastellen (`DocFmt.Price`), Beträge weiter mit zweien.
+- **USt-IdNr. des Kunden** (`PrintFacts.CustomerVatId`) steht bei Steuerkategorie K und AE auf jedem Ausgangsbeleg mit Preisen, auch wenn die Belegart sie nicht nennt.
+- **Gegenbeleg:** kein Skonto, keine Fälligkeit, kein Zahlungsziel; dafür immer „Zu Beleg“ mit der Nummer des Originals (`PrintFacts.CounterOf`).
+  „Zu Beleg“ ist neutral, weil der Kern Rechnung und Lieferschein nicht unterscheidet; V-09 kann über seinen `IPrintCustomizer` genauer werden.
+- **Belege an Lieferanten** (`Direction` Input) drucken weder Skonto noch „Fällig am“; ein in der Belegart genanntes Zahlungsziel bleibt.
+- **Eigenes Fälligkeitsdatum:** Weicht es vom Zahlungsziel ab, nennt der Beleg nur das Datum („bis zum …“), nicht mehr die Tage oder „sofort“.
+- **Eigener Fuß ohne Steuerangabe:** Fehlen USt-IdNr. und Steuernummer, kommt die USt-IdNr. (sonst die Steuernummer) unter die letzte Spalte;
+  von Hand eingetippt zählt, Leerzeichen spielen keine Rolle.
+- **Fußzeile:** höchstens 12 Zeilen je Spalte (`too_many`); mehr ließen auf der Seite keinen Platz für den Beleg.
+- **Logo:** Was sich nicht zeichnen lässt, ersetzt der Name der Firma (`LetterFrame.CanDraw`); ein SVG ohne Größe ließ sonst den Rest der Seite leer.
+- **Gleichzeitig ausstellen:** Ein Übergang sperrt zuerst die Zeile des Belegs, der zweite bekommt `conflict` und verbraucht keine Nummer;
+  zwei erste Belege mit einem neuen Logo warten aufeinander und gelingen beide.
+- **Seite des Musterbilds:** `page` kommt nur aus der Adresse (`/doc/File?handler=Preview&page=2`): Razor Pages hat einen eigenen Routenwert `page`,
+  der sonst gewinnt. Derselbe Fehler ist in den Listen Personen, Firmen, Benutzer, Import und Sicherung behoben (`ListQuery.Page(Request)`).
