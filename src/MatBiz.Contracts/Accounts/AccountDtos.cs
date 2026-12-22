@@ -104,6 +104,12 @@ public sealed record AccountDto
     /// <summary>The companies it is a member of (their ids).</summary>
     public IReadOnlyList<Guid> CompanyIds { get; init; } = [];
 
+    /// <summary>The subject (<c>sub</c>) of MatIdentity the account is linked to (C-02); null when it is not linked.</summary>
+    public string? IdentitySubject { get; init; }
+
+    /// <summary>When the account was linked to MatIdentity (UTC); null when it is not linked.</summary>
+    public DateTime? IdentityLinkedAt { get; init; }
+
     /// <summary>The revision (for <c>PUT</c>).</summary>
     public long Revision { get; init; }
 }

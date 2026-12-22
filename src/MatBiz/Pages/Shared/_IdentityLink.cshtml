@@ -1,0 +1,20 @@
+@model MatBiz.Host.Pages.Account.IdentityLinkView
+@* The link of an account to MatIdentity (C-02): since when, and what MatIdentity sets there, as fixed. Used by /Account/Profile and /Settings/Users/Edit. *@
+<div class="mat-card" id="identity-link">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["identity.Account.Title"]</h2></div>
+    <div class="mat-card__body">
+        <p id="identity-linked">@UiHtml.Icon("link") @L["identity.Account.LinkedSince", Model.LinkedAt is null ? "-" : UiDates.Stamp(Model.LinkedAt)]</p>
+        @if (Model.Decided)
+        {
+            <div class="mat-alert mat-alert--info" role="status" id="identity-fixed"><div class="mat-alert__body">@L["identity.Account.Fixed"]</div></div>
+            <dl class="mat-kv">
+                <dt>@L["account.Field.Role"]</dt>
+                <dd id="identity-role">@L[Model.Role == MatBiz.Contracts.Accounts.AccountRole.Admin ? "account.Role.Admin" : "account.Role.User"]</dd>
+                <dt>@L["identity.Account.Rights"]</dt>
+                <dd id="identity-rights">@(Model.Permissions.Count == 0 ? L["identity.Account.None"].Value : string.Join(", ", Model.Permissions))</dd>
+                <dt>@L["identity.Account.Quotas"]</dt>
+                <dd id="identity-quotas">@(Model.Quotas.Count == 0 ? L["identity.Account.None"].Value : string.Join(", ", Model.Quotas.Select(q => q.Key + ": " + (q.Value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? L["identity.Account.NoLimit"].Value))))</dd>
+            </dl>
+        }
+    </div>
+</div>

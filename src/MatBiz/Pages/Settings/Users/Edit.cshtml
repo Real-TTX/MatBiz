@@ -18,7 +18,20 @@
         <div class="mat-card__body mat-form">
             <mat-field name="Name" label="@L["account.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" required msg-required="@L["account.Error.NameRequired"]" full />
             <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" hint="@L["account.Users.EmailHint"]" value="@Model.Email" maxlength="254" autocomplete="off" inputmode="email" required msg-required="@L["account.Error.EmailRequired"]" full />
-            <mat-field name="Role" kind="select" label="@L["account.Field.Role"]" hint="@L["account.Users.RoleHint"]" value="@Model.Role" options="roles" />
+            @if (Model.Identity is { Decided: true })
+            {
+                @* MatIdentity sets the role (C-02): shown, not chosen *@
+                <input type="hidden" name="Role" value="@Model.Role" />
+                <div class="mat-field mat-field--full">
+                    <span class="mat-label">@L["account.Field.Role"]</span>
+                    <input class="mat-input" id="user-role-fixed" value="@L[Model.Role == "Admin" ? "account.Role.Admin" : "account.Role.User"]" disabled aria-describedby="user-role-fixed-hint" />
+                    <span class="mat-hint" id="user-role-fixed-hint">@L["identity.Account.RoleFixed"]</span>
+                </div>
+            }
+            else
+            {
+                <mat-field name="Role" kind="select" label="@L["account.Field.Role"]" hint="@L["account.Users.RoleHint"]" value="@Model.Role" options="roles" />
+            }
             <mat-field name="IsActive" kind="switch" label="@L["account.Users.MaySignIn"]" value="@(Model.IsActive ? "true" : "false")" />
             <mat-field name="Password" kind="password" label="@L[isNew ? "account.Field.Password" : "account.Field.NewPassword"]" hint="@L[isNew ? "account.Users.PasswordHintNew" : "account.Users.PasswordHint"]" autocomplete="new-password" full />
         </div>
@@ -31,6 +44,18 @@
     </div>
     <mat-buttons save="@(isNew ? L["account.Users.Create"].Value : L["account.Save"].Value)" back="/Settings/Users" />
 </form>
+
+@if (Model.Account is { } linkedAccount && Model.Identity is { } identity)
+{
+    <partial name="_IdentityLink" model="identity" />
+    @if (linkedAccount.HasPassword)
+    {
+        <form id="identity-unlink-form" method="post" asp-page-handler="Unlink" class="mat-btn-row">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <button type="submit" class="mat-btn mat-btn--secondary" data-confirm="@L["identity.Account.UnlinkConfirm"]">@UiHtml.Icon("x")<span>@L["identity.Account.Unlink"]</span></button>
+        </form>
+    }
+}
 
 @if (Model.Account is { } account)
 {

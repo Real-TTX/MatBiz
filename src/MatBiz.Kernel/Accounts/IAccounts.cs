@@ -63,7 +63,7 @@ public interface IAccounts
     /// <summary>Whether there is an active administrator (until then the first start leads to the setup).</summary>
     Task<bool> AnyAdministratorAsync(CancellationToken ct = default);
 
-    /// <summary>The subject of MatIdentity of a person; null until C-02 brings the column, and for a person without one.</summary>
+    /// <summary>The subject of MatIdentity the account of a person is linked to (C-02); null for a person without one.</summary>
     Task<string?> IdentitySubjectAsync(long personId, CancellationToken ct = default);
 }
 

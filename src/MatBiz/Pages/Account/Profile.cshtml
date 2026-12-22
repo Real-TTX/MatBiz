@@ -24,6 +24,10 @@
             <mat-field name="TimeZone" label="@L["account.Field.TimeZone"]" hint="@L["account.Field.TimeZoneHint"]" value="@Model.TimeZone" maxlength="64" full />
         </div>
     </div>
+    @if (Model.Identity is { } identity)
+    {
+        <partial name="_IdentityLink" model="identity" />
+    }
     <mat-buttons save="@L["account.Save"].Value" back="/" />
 </form>
 <form id="logout-form" class="mat-form" method="post" asp-page="/Account/Logout">

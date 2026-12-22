@@ -39,7 +39,9 @@ internal static class AccountServices
         services.TryAddSingleton<TotpSecrets>();
         services.TryAddSingleton<TwoFactorTicket>();
         services.TryAddSingleton<SessionCookieEvents>();
+        services.TryAddSingleton<IdTokenProtector>();
         services.TryAddScoped<SignInService>();
+        services.TryAddScoped<IExternalSignIn, ExternalSignInService>();
         services.TryAddScoped<AccountService>();
         services.TryAddScoped<IAccounts>(sp => sp.GetRequiredService<AccountService>());
         services.TryAddScoped<IPersonPreferences, PersonPreferences>();

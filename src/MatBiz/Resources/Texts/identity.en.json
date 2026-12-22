@@ -1,0 +1,33 @@
+{
+  "identity.Login.WithIdentity": "Sign in with MatIdentity",
+  "identity.Login.Local": "Sign in with a local account",
+  "identity.Login.SignedOut": "You are signed out.",
+  "identity.Login.ErrorTitle": "The sign-in through MatIdentity did not work.",
+  "identity.Login.Error": "MatIdentity did not confirm it or cannot be reached right now. Try again or sign in here with your account.",
+  "identity.Login.UnverifiedTitle": "Your e-mail is not confirmed at MatIdentity yet.",
+  "identity.Login.Unverified": "There is an account with this e-mail here already. Confirm the address at MatIdentity first; the account is linked at your next sign-in. Until then, sign in here with your password.",
+
+  "identity.Link.Title": "Link your account with MatIdentity.",
+  "identity.Link.Text": "There is an account with the e-mail {0} here already. Sign in once with its password to link it; after that the sign-in through MatIdentity leads straight into this account. If it is not yours, cancel: then nothing is linked.",
+  "identity.Link.Cancel": "Cancel",
+  "identity.Link.Expired": "A request to link an account with MatIdentity is valid for ten minutes only. Sign in through MatIdentity again to try once more.",
+  "identity.Link.Done": "Your account is linked with MatIdentity now.",
+
+  "identity.Denied.Title": "No access",
+  "identity.Denied.Text": "MatIdentity signed you in, but there is no account here you can use. Please ask the administration.",
+  "identity.Denied.Local": "Sign in with a local account",
+
+  "identity.Account.Title": "MatIdentity",
+  "identity.Account.LinkedSince": "Linked with MatIdentity since {0}.",
+  "identity.Account.Fixed": "MatIdentity sets this person's role, rights and quotas; they are changed there.",
+  "identity.Account.RoleFixed": "MatIdentity sets the role.",
+  "identity.Account.Rights": "Rights",
+  "identity.Account.Quotas": "Quotas",
+  "identity.Account.None": "none",
+  "identity.Account.NoLimit": "no limit",
+  "identity.Account.Unlink": "Unlink",
+  "identity.Account.UnlinkConfirm": "Unlink from MatIdentity? The person then signs in with their password, or MatIdentity links the account again at the next sign-in.",
+  "identity.Account.Unlinked": "The link with MatIdentity is lifted.",
+
+  "identity.Error.NoPassword": "This account has no password of its own. Set one first, otherwise the person cannot sign in any more."
+}

@@ -91,12 +91,15 @@ builder.Services.AddSingleton<ShellRoot>();
 
 // The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2) from the copy of MatPlatform: /api, /api/health, /api/state, /api/connections with
 // MAT_API_KEY (or later a token of MatIdentity), the Connections area for administrators, MAT_FRAME_ANCESTORS. AppPlatform describes MatBiz.
-builder.AddMatPlatform<AppPlatform>(AppPlatform.Describe, o =>
+var platform = builder.AddMatPlatform<AppPlatform>(AppPlatform.Describe, o =>
 {
     o.DataDirectory = settings.DataDirectory;
     o.DefaultLanguage = BizLanguages.Default;
     o.ConnectionsAccess = http => Task.FromResult(http.RequestServices.GetRequiredService<IBizHost>().Actor.IsAdmin);
 });
+
+// The sign-in through MatIdentity beside the local one (C-02), on only with MATIDENTITY_AUTHORITY; MapMatPlatform maps its back-channel logout.
+builder.Services.AddMatBizIdentity(platform);
 
 builder.Services.AddRazorPages();
 

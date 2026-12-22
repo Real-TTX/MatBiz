@@ -64,7 +64,8 @@ internal sealed class AccountService(
     public Task<bool> AnyAdministratorAsync(CancellationToken ct = default) =>
         db.Account.AnyAsync(a => a.Role == AccountRole.Admin && a.IsActive, ct);
 
-    public Task<string?> IdentitySubjectAsync(long personId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+    public Task<string?> IdentitySubjectAsync(long personId, CancellationToken ct = default) =>
+        db.Account.AsNoTracking().Where(a => a.Id == personId).Select(a => a.IdentitySubject).FirstOrDefaultAsync(ct);
 
     // ------------------------------------------------------------------------------------------------------------- administration
 
@@ -402,6 +403,8 @@ internal sealed class AccountService(
             LockedUntil = account.LockoutEndDate > Now ? account.LockoutEndDate : null,
             LastSignInDate = account.LastSignInDate,
             CompanyIds = companies,
+            IdentitySubject = account.IdentitySubject,
+            IdentityLinkedAt = account.IdentityLinkedAt,
             Revision = account.Revision,
         };
     }

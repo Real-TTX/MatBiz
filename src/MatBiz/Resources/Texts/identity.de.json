@@ -1,0 +1,33 @@
+{
+  "identity.Login.WithIdentity": "Mit MatIdentity anmelden",
+  "identity.Login.Local": "Mit lokalem Konto anmelden",
+  "identity.Login.SignedOut": "Du bist abgemeldet.",
+  "identity.Login.ErrorTitle": "Die Anmeldung über MatIdentity hat nicht geklappt.",
+  "identity.Login.Error": "MatIdentity hat sie nicht bestätigt oder ist gerade nicht erreichbar. Versuche es erneut oder melde dich hier mit deinem Konto an.",
+  "identity.Login.UnverifiedTitle": "Deine E-Mail ist bei MatIdentity noch nicht bestätigt.",
+  "identity.Login.Unverified": "Hier gibt es schon ein Konto mit dieser E-Mail. Bestätige die Adresse zuerst bei MatIdentity, dann wird das Konto bei der nächsten Anmeldung verknüpft. Bis dahin meldest du dich hier mit deinem Kennwort an.",
+
+  "identity.Link.Title": "Konto mit MatIdentity verknüpfen.",
+  "identity.Link.Text": "Hier gibt es schon ein Konto mit der E-Mail {0}. Melde dich einmal mit seinem Kennwort an, um es zu verknüpfen; danach führt die Anmeldung über MatIdentity direkt in dieses Konto. Ist es nicht deins, brich ab: Dann wird nichts verknüpft.",
+  "identity.Link.Cancel": "Abbrechen",
+  "identity.Link.Expired": "Die Anfrage, ein Konto mit MatIdentity zu verknüpfen, gilt nur zehn Minuten. Melde dich erneut über MatIdentity an, um es noch einmal zu versuchen.",
+  "identity.Link.Done": "Dein Konto ist jetzt mit MatIdentity verknüpft.",
+
+  "identity.Denied.Title": "Kein Zugang",
+  "identity.Denied.Text": "MatIdentity hat dich angemeldet, aber zu dir gibt es hier kein Konto, das du nutzen kannst. Wende dich an die Verwaltung.",
+  "identity.Denied.Local": "Mit lokalem Konto anmelden",
+
+  "identity.Account.Title": "MatIdentity",
+  "identity.Account.LinkedSince": "Mit MatIdentity verknüpft seit {0}.",
+  "identity.Account.Fixed": "Rolle, Rechte und Kontingente dieser Person legt MatIdentity fest; geändert werden sie dort.",
+  "identity.Account.RoleFixed": "Die Rolle legt MatIdentity fest.",
+  "identity.Account.Rights": "Rechte",
+  "identity.Account.Quotas": "Kontingente",
+  "identity.Account.None": "keine",
+  "identity.Account.NoLimit": "unbegrenzt",
+  "identity.Account.Unlink": "Verknüpfung lösen",
+  "identity.Account.UnlinkConfirm": "Verknüpfung mit MatIdentity lösen? Die Person meldet sich danach mit ihrem Kennwort an, oder MatIdentity verknüpft das Konto bei der nächsten Anmeldung neu.",
+  "identity.Account.Unlinked": "Die Verknüpfung mit MatIdentity ist gelöst.",
+
+  "identity.Error.NoPassword": "Dieses Konto hat kein eigenes Kennwort. Setze zuerst eines, sonst kann sich die Person nicht mehr anmelden."
+}

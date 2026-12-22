@@ -17,6 +17,9 @@ internal sealed class Account : BizEntity, ISoftDeletable, INotInChangeLog
 
     public const int ThemeLength = 10;
 
+    /// <summary>The longest subject (and <c>sid</c>) of MatIdentity.</summary>
+    public const int IdentitySubjectLength = 200;
+
     /// <summary>The sign-in name, lower case, unique.</summary>
     public string Email { get; set; } = string.Empty;
 
@@ -50,6 +53,12 @@ internal sealed class Account : BizEntity, ISoftDeletable, INotInChangeLog
     public DateTime? LastSignInDate { get; set; }
 
     public DateTime? PasswordChangedDate { get; set; }
+
+    /// <summary>The subject (<c>sub</c>) of MatIdentity the account is linked to (C-02); unique when set, kept also when the account is deleted.</summary>
+    public string? IdentitySubject { get; set; }
+
+    /// <summary>When the account was linked to MatIdentity (UTC).</summary>
+    public DateTime? IdentityLinkedAt { get; set; }
 
     /// <summary>Soft delete (kept for later; nothing deletes an account yet).</summary>
     public UpdateState UpdateState { get; set; } = UpdateState.Created;
@@ -109,6 +118,16 @@ internal sealed class AccountSession : BizEntity, INotAudited, INotInChangeLog
     public string? UserAgent { get; set; }
 
     public DateTime? RevokedDate { get; set; }
+
+    /// <summary>The claim <c>sid</c> of MatIdentity this session came with (C-02): a back-channel logout that names it ends the session.</summary>
+    public string? IdentitySessionId { get; set; }
+
+    /// <summary>
+    /// The ID token of MatIdentity (the <c>id_token_hint</c> of the sign-out there), protected with data protection (<c>IdTokenProtector</c>);
+    /// never in the clear, never in the audit log (the row is not audited).
+    /// </summary>
+    [NoAudit]
+    public string? IdToken { get; set; }
 }
 
 /// <summary>A preference of a person (<c>IPersonPreferences</c>).</summary>

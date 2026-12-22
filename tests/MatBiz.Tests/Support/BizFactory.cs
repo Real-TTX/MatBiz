@@ -199,7 +199,8 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await EnsureAdministratorAsync();
         var client = NewClient();
-        using var response = await client.PostFormAsync("/Account/Login", new Dictionary<string, string> { ["Email"] = email, ["Password"] = password });
+        // the local form (?local=1): with MatIdentity on, the plain sign-in page goes on to MatIdentity (C-02)
+        using var response = await client.PostFormAsync("/Account/Login?local=1", new Dictionary<string, string> { ["Email"] = email, ["Password"] = password }, "/Account/Login");
         if (response.StatusCode != System.Net.HttpStatusCode.Redirect || !response.Headers.TryGetValues("Set-Cookie", out var cookies)
             || !cookies.Any(c => c.StartsWith(SessionCookie.CookieName + "=", StringComparison.Ordinal)))
         {
@@ -255,6 +256,9 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
+    /// <summary>Variables a derived fixture starts the app with on purpose, after the platform's variables of this machine were taken away.</summary>
+    protected virtual IReadOnlyDictionary<string, string?> StartVariables { get; } = new Dictionary<string, string?>();
+
     protected override IHost CreateHost(IHostBuilder builder)
     {
         var db = _db ?? throw NoDatabase();
@@ -271,6 +275,12 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
             {
                 variables[name] = null;
             }
+        }
+
+        // what a fixture of its own sets on purpose (C-02: MATIDENTITY_* of a MatIdentity that does not need to run)
+        foreach (var (name, value) in StartVariables)
+        {
+            variables[name] = value;
         }
 
         var before = variables.Keys.ToDictionary(k => k, Environment.GetEnvironmentVariable);

@@ -39,13 +39,18 @@ internal sealed record SignInResult(SignInOutcome Outcome, long? PersonId = null
 /// <param name="UserAgent">What the browser says it is.</param>
 internal sealed record SessionOrigin(string? IpAddress, string? UserAgent);
 
+/// <summary>What a session that came through MatIdentity keeps (C-02).</summary>
+/// <param name="IdToken">The ID token in the clear; it is stored protected (<see cref="IdTokenProtector"/>).</param>
+/// <param name="SessionId">The claim <c>sid</c>.</param>
+internal sealed record SessionIdentity(string? IdToken, string? SessionId);
+
 /// <summary>
 /// The password, the lock and the sessions (port of generation 2, without the request: the edge passes a <see cref="SessionOrigin"/>). A session
 /// is a row of <see cref="AccountSession"/>; the cookie only names its token.
 /// <b>Only the sign-in pages decide that the second step happened</b>: <see cref="StartSessionAsync"/> does not check it, and every new way to a
 /// session (MatIdentity in C-02, devices in K-16) decides for itself whether it asks for one.
 /// </summary>
-internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCache cache, TotpSecrets secrets, IAuditLog audit)
+internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCache cache, TotpSecrets secrets, IdTokenProtector idTokens, IAuditLog audit)
 {
     /// <summary>Wrong passwords or codes in a row that lock an account.</summary>
     public const int MaxFailures = 5;
@@ -148,7 +153,14 @@ internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCach
     /// tries count from zero again; the audit log says <c>account.signed-in</c>. It does not check a second step (see the class).
     /// </summary>
     /// <exception cref="InvalidOperationException">The account does not exist or is switched off.</exception>
-    public async Task<Guid> StartSessionAsync(long personId, SessionOrigin origin, CancellationToken ct = default)
+    public Task<Guid> StartSessionAsync(long personId, SessionOrigin origin, CancellationToken ct = default) =>
+        StartSessionAsync(personId, origin, null, ct);
+
+    /// <summary>
+    /// <see cref="StartSessionAsync(long, SessionOrigin, CancellationToken)"/> for a session that came through MatIdentity (C-02): it keeps the
+    /// protected ID token and the <c>sid</c>, and the audit log says <c>signin.matidentity</c>.
+    /// </summary>
+    public async Task<Guid> StartSessionAsync(long personId, SessionOrigin origin, SessionIdentity? identity, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(origin);
         var account = await db.Account.FirstOrDefaultAsync(a => a.Id == personId && a.IsActive, ct)
@@ -163,6 +175,8 @@ internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCach
             LastSeenDate = now,
             IpAddress = Cut(origin.IpAddress, 64),
             UserAgent = Cut(origin.UserAgent, AccountSession.UserAgentLength),
+            IdentitySessionId = Cut(identity?.SessionId, Account.IdentitySubjectLength),
+            IdToken = idTokens.Protect(identity?.IdToken),
         };
 
         using (host.RunAs(PersonActor(account)))
@@ -172,7 +186,7 @@ internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCach
             account.FailedSignIns = 0;
             account.LockoutEndDate = null;
             await db.SaveChangesAsync(ct);
-            await audit.WriteAsync("account.signed-in", Record(account), account.Email, ct);
+            await audit.WriteAsync(identity is null ? "account.signed-in" : "signin.matidentity", Record(account), account.Email, ct);
         }
 
         cache.InvalidateUser(account.Id);
@@ -205,6 +219,7 @@ internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCach
                 s.Account.TimeZone,
                 s.Account.Theme,
                 HasTotp = s.Account.Totp != null && s.Account.Totp.IsConfirmed,
+                ViaIdentity = s.IdToken != null || s.IdentitySessionId != null,
             })
             .FirstOrDefaultAsync(ct);
 
@@ -215,8 +230,9 @@ internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCach
             epoch = cache.EpochOf(row.PersonId);
             var policy = await db.SecurityPolicy.AsNoTracking().Select(p => (SecondStepPolicy?)p.RequireTotp).FirstOrDefaultAsync(ct) ?? SecondStepPolicy.Off;
             var isAdmin = row.Role == AccountRole.Admin;
-            var must = !row.HasTotp && (policy == SecondStepPolicy.All || (policy == SecondStepPolicy.Admins && isAdmin));
-            snapshot = new SessionSnapshot(token, row.PersonId, row.AppId, row.DisplayName, row.Email, isAdmin, row.Language, row.TimeZone, row.Theme, row.HasTotp, must, row.ExpiresDate);
+            // MatIdentity checked the person and its second factor: its sessions are not sent to set up a local one (C-02)
+            var must = !row.ViaIdentity && !row.HasTotp && (policy == SecondStepPolicy.All || (policy == SecondStepPolicy.Admins && isAdmin));
+            snapshot = new SessionSnapshot(token, row.PersonId, row.AppId, row.DisplayName, row.Email, isAdmin, row.Language, row.TimeZone, row.Theme, row.HasTotp, must, row.ExpiresDate, row.ViaIdentity);
 
             // when it was last seen, at most once in five minutes
             if (now - row.LastSeenDate > TimeSpan.FromMinutes(5))
@@ -229,6 +245,10 @@ internal sealed class SignInService(HostDbContext db, IBizHost host, SessionCach
         cache.Set(token, snapshot, epoch, all);
         return snapshot;
     }
+
+    /// <summary>The ID token of MatIdentity the session of <paramref name="token"/> keeps (for the sign-out there); null for none.</summary>
+    public async Task<string?> IdTokenOfAsync(Guid token, CancellationToken ct = default) =>
+        idTokens.Unprotect(await db.AccountSession.AsNoTracking().Where(s => s.Token == token).Select(s => s.IdToken).FirstOrDefaultAsync(ct));
 
     /// <summary>Ends the session of <paramref name="token"/>: the row is marked, so a kept copy of the cookie is worthless.</summary>
     public async Task EndSessionAsync(Guid token, CancellationToken ct = default)

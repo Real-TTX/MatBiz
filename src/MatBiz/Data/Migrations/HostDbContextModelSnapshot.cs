@@ -53,6 +53,13 @@ namespace MatBiz.Host.Data.Migrations
                     b.Property<int>("FailedSignIns")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("IdentityLinkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IdentitySubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -109,6 +116,10 @@ namespace MatBiz.Host.Data.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("IdentitySubject")
+                        .IsUnique()
+                        .HasFilter("\"IdentitySubject\" IS NOT NULL");
 
                     b.ToTable("Account", "host");
                 });
@@ -235,6 +246,13 @@ namespace MatBiz.Host.Data.Migrations
                     b.Property<DateTime>("ExpiresDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("IdToken")
+                        .HasColumnType("text");
+
+                    b.Property<string>("IdentitySessionId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -268,6 +286,8 @@ namespace MatBiz.Host.Data.Migrations
 
                     b.HasIndex("AppId")
                         .IsUnique();
+
+                    b.HasIndex("IdentitySessionId");
 
                     b.HasIndex("Token")
                         .IsUnique();

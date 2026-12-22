@@ -1,10 +1,12 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Accounts;
 using MatBiz.Host.Accounts;
 using MatBiz.Host.Accounts.Web;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
+using MatPlatform;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,11 +35,34 @@ internal abstract class AccountPageModel : UiPageModel
     /// </summary>
     protected async Task<IActionResult> SignInAsync(SignInService signIn, long personId, string? returnUrl)
     {
-        var token = await signIn.StartSessionAsync(personId, Origin(), Ct);
-        await SessionCookie.SignInAsync(HttpContext, token);
-
         var services = HttpContext.RequestServices;
         var person = (await services.GetRequiredService<IAccounts>().FindAsync([personId], Ct)).FirstOrDefault();
+
+        // C-02: a pending link of MatIdentity made for exactly this account links it now, after its password (and code); another account
+        // takes it away unused
+        SessionIdentity? identity = null;
+        if (person is not null && MatIdentityPendingLink.TakeFor(HttpContext, person.AppId.ToString("D")) is { } pending)
+        {
+            var linked = await services.GetRequiredService<IExternalSignIn>().LinkAsync(
+                person.AppId, new ExternalPerson(pending.Subject, pending.Email, false, pending.Name, pending.PreferredUserName, pending.Role), Ct);
+            if (linked.Succeeded)
+            {
+                identity = new SessionIdentity(pending.IdToken, pending.SessionId);
+                Flash(Text.T("identity.Link.Done"));
+            }
+            else
+            {
+                services.GetRequiredService<ILogger<AccountPageModel>>().LogWarning(
+                    "Account {PersonId} signed in, but was not linked with MatIdentity: {Reason}", personId, linked.Reason);
+            }
+        }
+
+        var token = await signIn.StartSessionAsync(personId, Origin(), identity, Ct);
+        await SessionCookie.SignInAsync(HttpContext, token);
+        if (identity is not null)
+        {
+            person = (await services.GetRequiredService<IAccounts>().FindAsync([personId], Ct)).FirstOrDefault();
+        }
         if (person is { IsAdmin: true })
         {
             using (services.GetRequiredService<IBizHost>().RunAs(BizActor.System(companyId: null)))

@@ -16,6 +16,7 @@ namespace MatBiz.Host.Accounts;
 /// <param name="HasSecondStep">Whether the person set up a second step.</param>
 /// <param name="MustSetUpSecondStep">Whether the rules of the installation want a second step the person does not have yet.</param>
 /// <param name="ExpiresDate">When the session ends (UTC).</param>
+/// <param name="ViaIdentity">Whether the session came through MatIdentity (C-02): it keeps an ID token or a <c>sid</c>.</param>
 internal sealed record SessionSnapshot(
     Guid Token,
     long PersonId,
@@ -28,7 +29,8 @@ internal sealed record SessionSnapshot(
     string Theme,
     bool HasSecondStep,
     bool MustSetUpSecondStep,
-    DateTime ExpiresDate);
+    DateTime ExpiresDate,
+    bool ViaIdentity = false);
 
 /// <summary>
 /// The answers of <see cref="SignInService.ValidateAsync"/> for 15 seconds of the app's clock (port of generation 2's <c>SessionCache</c>), so a

@@ -10,13 +10,61 @@
         <h1>MatBiz</h1>
         <p class="mat-muted">@L["account.Login.Title"]</p>
     </div>
-    <form id="login-form" class="mat-form" method="post" novalidate>
-        <partial name="_MatFormSummary" model="ViewData.ModelState" />
-        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
-        <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" value="@Model.Email" autocomplete="username" inputmode="email" required msg-required="@L["account.Error.EmailRequired"]" full />
-        <mat-field name="Password" kind="password" label="@L["account.Field.Password"]" autocomplete="current-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
-        <div class="mat-btn-row mat-btn-row--plain">
-            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("login")<span>@L["account.Login.Submit"]</span></button>
+
+    @if (Model.Unverified)
+    {
+        <div id="login-unverified" class="mat-alert mat-alert--warning" role="alert">@UiHtml.Icon("alert")<div class="mat-alert__body"><strong>@L["identity.Login.UnverifiedTitle"]</strong> @L["identity.Login.Unverified"]</div></div>
+    }
+    else if (Model.SsoError)
+    {
+        <div id="login-sso-error" class="mat-alert mat-alert--danger" role="alert">@UiHtml.Icon("alert")<div class="mat-alert__body"><strong>@L["identity.Login.ErrorTitle"]</strong> @L["identity.Login.Error"]</div></div>
+    }
+
+    @if (Model.PendingLink is { } link)
+    {
+        <div id="login-link" class="mat-alert mat-alert--info" role="status">@UiHtml.Icon("link")<div class="mat-alert__body">
+            <strong>@L["identity.Link.Title"]</strong>
+            @L["identity.Link.Text", link.Email ?? link.PreferredUserName ?? string.Empty]
+        </div></div>
+        <form id="login-link-cancel" method="post" asp-page-handler="CancelLink">
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--block">@UiHtml.Icon("x")<span>@L["identity.Link.Cancel"]</span></button>
+            </div>
+        </form>
+    }
+    else if (Model.LinkExpired)
+    {
+        <div id="login-link-expired" class="mat-alert mat-alert--info" role="status">@UiHtml.Icon("info")<div class="mat-alert__body">@L["identity.Link.Expired"]</div></div>
+    }
+
+    @if (Model.ShowLocalForm)
+    {
+        <form id="login-form" class="mat-form" method="post" novalidate>
+            <partial name="_MatFormSummary" model="ViewData.ModelState" />
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" value="@Model.Email" autocomplete="username" inputmode="email" required msg-required="@L["account.Error.EmailRequired"]" full />
+            <mat-field name="Password" kind="password" label="@L["account.Field.Password"]" autocomplete="current-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("login")<span>@L["account.Login.Submit"]</span></button>
+            </div>
+        </form>
+    }
+
+    @if (Model.IdentityEnabled)
+    {
+        <div id="login-sso">
+            @if (Model.SignedOut)
+            {
+                <p class="mat-muted" id="login-signed-out">@L["identity.Login.SignedOut"]</p>
+            }
+            <div class="mat-btn-row mat-btn-row--plain">
+                <a id="login-identity" class="mat-btn @(Model.ShowLocalForm ? "mat-btn--secondary" : "mat-btn--primary") mat-btn--block" href="@Model.IdentitySignInUrl">@UiHtml.Icon("key")<span>@L["identity.Login.WithIdentity"]</span></a>
+            </div>
+            @if (!Model.ShowLocalForm)
+            {
+                <p class="mat-muted"><a id="login-local" href="@Model.LocalSignInUrl">@L["identity.Login.Local"]</a></p>
+            }
         </div>
-    </form>
+    }
 </div>

@@ -47,6 +47,10 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
             e.Property(x => x.TimeZone).HasMaxLength(Accounts.Models.Account.TimeZoneLength);
             e.Property(x => x.Theme).HasMaxLength(Accounts.Models.Account.ThemeLength);
             e.HasOne(x => x.Totp).WithOne(t => t.Account).HasForeignKey<AccountTotp>(t => t.AccountId).OnDelete(DeleteBehavior.Cascade);
+
+            // C-02: the subject of MatIdentity, unique among the accounts that have one
+            e.Property(x => x.IdentitySubject).HasMaxLength(Accounts.Models.Account.IdentitySubjectLength);
+            e.HasIndex(x => x.IdentitySubject).IsUnique().HasFilter("\"IdentitySubject\" IS NOT NULL");
         });
 
         modelBuilder.Entity<AccountTotp>(e =>
@@ -64,6 +68,8 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
             e.HasIndex(x => x.AccountId);
             e.Property(x => x.IpAddress).HasMaxLength(64);
             e.Property(x => x.UserAgent).HasMaxLength(Accounts.Models.AccountSession.UserAgentLength);
+            e.Property(x => x.IdentitySessionId).HasMaxLength(Accounts.Models.Account.IdentitySubjectLength);
+            e.HasIndex(x => x.IdentitySessionId);
             e.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
 

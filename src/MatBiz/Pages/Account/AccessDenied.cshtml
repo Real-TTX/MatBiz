@@ -1,0 +1,16 @@
+@page
+@model MatBiz.Host.Pages.Account.AccessDeniedModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["identity.Denied.Title"].Value;
+}
+<div class="mat-auth__card" id="access-denied">
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1>@L["identity.Denied.Title"]</h1>
+    </div>
+    <p>@L["identity.Denied.Text"]</p>
+    <div class="mat-btn-row mat-btn-row--plain">
+        <a id="access-denied-local" class="mat-btn mat-btn--primary mat-btn--block" href="/Account/Login?local=1">@UiHtml.Icon("login")<span>@L["identity.Denied.Local"]</span></a>
+    </div>
+</div>

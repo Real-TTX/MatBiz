@@ -8,6 +8,8 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatUi.Razor;
+using MatBiz.Host.Pages.Account;
+using MatPlatform;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Host.Pages.Settings.Users;
@@ -16,7 +18,14 @@ namespace MatBiz.Host.Pages.Settings.Users;
 /// An account (<c>/Settings/Users/Edit</c>), only for an administrator: name, address, role, active, a new password, the companies; lift the lock
 /// and reset the second step. Without an id it creates one.
 /// </summary>
-internal sealed class EditModel(IAccounts accounts, TwoFactorService twoFactor, CompanyService companies, CompanyMemberService members, IBizHost host) : UiPageModel
+internal sealed class EditModel(
+    IAccounts accounts,
+    TwoFactorService twoFactor,
+    CompanyService companies,
+    CompanyMemberService members,
+    IBizHost host,
+    IExternalSignIn external,
+    MatAccess access) : UiPageModel
 {
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -46,6 +55,9 @@ internal sealed class EditModel(IAccounts accounts, TwoFactorService twoFactor, 
     /// <summary>The account as stored (shown, not posted); null for a new one.</summary>
     public AccountDto? Account { get; private set; }
 
+    /// <summary>The link to MatIdentity (C-02); null when there is none.</summary>
+    public IdentityLinkView? Identity { get; private set; }
+
     /// <summary>Every company to choose from.</summary>
     public IReadOnlyList<Choice> CompanyChoices { get; private set; } = [];
 
@@ -64,6 +76,7 @@ internal sealed class EditModel(IAccounts accounts, TwoFactorService twoFactor, 
             Account = account;
             (Name, Email, Role, IsActive, Revision) = (account.Name, account.Email, account.Role.ToString(), account.IsActive, account.Revision);
             Companies = string.Join(',', account.CompanyIds);
+            Identity = await IdentityLinkView.LoadAsync(access, account, Ct);
         }
 
         await LoadChoicesAsync();
@@ -72,12 +85,21 @@ internal sealed class EditModel(IAccounts accounts, TwoFactorService twoFactor, 
 
     public async Task<IActionResult> OnPostAsync()
     {
-        if (Id is { } existing && await accounts.GetAsync(existing, Ct) is null)
+        AccountDto? stored = null;
+        if (Id is { } existing && (stored = await accounts.GetAsync(existing, Ct)) is null)
         {
             return NotFound();
         }
 
-        var input = new AccountInput { Name = Name, Email = Email, Role = Enum.TryParse<AccountRole>(Role, out var role) ? role : (AccountRole)(-1), IsActive = IsActive };
+        // a role MatIdentity sets is fixed here: the stored one stays, whatever was posted (C-02)
+        var fixedRole = stored is not null && await IdentityLinkView.LoadAsync(access, stored, Ct) is { Decided: true };
+        var input = new AccountInput
+        {
+            Name = Name,
+            Email = Email,
+            Role = fixedRole ? stored!.Role : Enum.TryParse<AccountRole>(Role, out var role) ? role : (AccountRole)(-1),
+            IsActive = IsActive,
+        };
         var wanted = (Companies ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(c => Guid.TryParse(c, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
         AccountDto saved;
@@ -95,6 +117,7 @@ internal sealed class EditModel(IAccounts accounts, TwoFactorService twoFactor, 
         {
             AddError(ex.Field, Text.T(ex.TextKey, [.. ex.Args]));
             Account = Id is { } id ? await accounts.GetAsync(id, Ct) : null;
+            Identity = Account is null ? null : await IdentityLinkView.LoadAsync(access, Account, Ct);
             Password = null;
             await LoadChoicesAsync();
             return Page();
@@ -114,6 +137,27 @@ internal sealed class EditModel(IAccounts accounts, TwoFactorService twoFactor, 
 
         await accounts.UnlockAsync(id, Ct);
         Flash(Text.T("account.Users.Unlocked"));
+        return LocalRedirect("/Settings/Users/Edit?id=" + id);
+    }
+
+    /// <summary>Lifts the link to MatIdentity (C-02): only for an account with a local password.</summary>
+    public async Task<IActionResult> OnPostUnlinkAsync()
+    {
+        if (Id is not { } id)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            await external.UnlinkAsync(id, Ct);
+            Flash(Text.T("identity.Account.Unlinked"));
+        }
+        catch (BizException ex)
+        {
+            FlashError(Text.T(ex.TextKey, [.. ex.Args]));
+        }
+
         return LocalRedirect("/Settings/Users/Edit?id=" + id);
     }
 
