@@ -17,11 +17,19 @@ public static class DocumentPdf
     /// <summary>Between the head and the sender line (mm); see <see cref="LetterFrame.AddressGap"/>.</summary>
     public const float AddressGap = LetterFrame.AddressGap;
 
+    // PDFs drawn at the same moment sometimes lose the text behind the letters of a font (QuestPDF 2025.12.4): the page looks right, but nobody can
+    // search or copy it, and an issued document stays like that. One at a time never does; pictures of pages are not affected.
+    private static readonly Lock OneAtATime = new();
+
     /// <summary>The PDF; with <paramref name="pdfA"/> it is PDF/A-3b, the archive format a ZUGFeRD e-invoice is made of (V-08 adds the XML).</summary>
     public static byte[] Render(PrintDocument document, PrintStationery stationery, bool pdfA = false)
     {
         RenderingSetup.Configure();
-        return Build(document, stationery, pdfA).GeneratePdf();
+        var pdf = Build(document, stationery, pdfA);
+        lock (OneAtATime)
+        {
+            return pdf.GeneratePdf();
+        }
     }
 
     /// <summary>The pages as PNG images (<paramref name="dpi"/> 96: an A4 page is 794 pixels wide).</summary>

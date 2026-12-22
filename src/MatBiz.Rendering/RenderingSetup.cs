@@ -19,6 +19,7 @@ public static class RenderingSetup
     /// <remarks>
     /// The warm-up is not decoration: several documents drawn at the same moment as the very first ones sometimes lost the letters of a font
     /// (the regular text came out as blanks; seen in the parallel tests with QuestPDF 2025.12.4). Loading the fonts once, alone, avoids that.
+    /// For the PDFs after it see <see cref="DocumentPdf.Render"/>, which draws one at a time.
     /// </remarks>
     public static void Configure()
     {

@@ -201,6 +201,8 @@ Steuernummern, dazu Seitenbilder für die Vorschau. Gezeichnet wird in einem eig
   Sie kommt dann auch neben der Steuernummer dazu (`PrintStationeryFactory.Build(..., needsVatId)`).
 - **Fußzeile:** höchstens 12 Zeilen je Spalte (`too_many`); mehr ließen auf der Seite keinen Platz für den Beleg.
 - **Logo:** Was sich nicht zeichnen lässt, ersetzt der Name der Firma (`LetterFrame.CanDraw`); ein SVG ohne Größe ließ sonst den Rest der Seite leer.
+- **Ein PDF nach dem anderen:** Gleichzeitig gezeichnet, verlor etwa jedes 40. PDF den Text hinter den Buchstaben (sieht richtig aus, lässt sich aber
+  nicht durchsuchen). `DocumentPdf.Render` zeichnet deshalb nacheinander; wer selbst `GeneratePdf` aufruft, muss das auch tun. Seitenbilder sind frei.
 - **Gleichzeitig ausstellen:** Ein Übergang sperrt zuerst die Zeile des Belegs, der zweite bekommt `conflict` und verbraucht keine Nummer;
   zwei erste Belege mit einem neuen Logo warten aufeinander und gelingen beide.
 - **Seite des Musterbilds:** `page` kommt nur aus der Adresse (`/doc/File?handler=Preview&page=2`): Razor Pages hat einen eigenen Routenwert `page`,

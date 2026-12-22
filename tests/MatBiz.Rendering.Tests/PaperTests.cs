@@ -154,6 +154,26 @@ public sealed class PaperTests
     }
 
     [Fact]
+    public void Papers_drawn_at_the_same_moment_keep_their_text()
+    {
+        var doc = Samples.Invoice();
+        var paper = Samples.Stationery() with { Signature = "Danke!" };
+        var alone = Samples.Text(DocumentPdf.Render(doc, paper));
+        var pdfs = new byte[240][];
+        Parallel.For(0, pdfs.Length, new ParallelOptions { MaxDegreeOfParallelism = 6 }, i =>
+        {
+            pdfs[i] = DocumentPdf.Render(doc, paper);
+            if (i % 8 == 0)
+            {
+                // the preview of somebody else in between
+                Assert.NotEmpty(DocumentPdf.RenderImages(doc, paper, 48));
+            }
+        });
+
+        Assert.All(pdfs, pdf => Assert.Equal(alone, Samples.Text(pdf)));
+    }
+
+    [Fact]
     public void A_unit_price_keeps_its_four_places()
     {
         var doc = Samples.Invoice([Samples.Item(1, "Schraube", 1000, 0.0045m), Samples.Item(2, "Druck", 1000, 0.035m), Samples.Item(3, "Webdesign", 1, 1200m)]);
