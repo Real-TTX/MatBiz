@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-03]
-status: in-arbeit
+status: fertig
 ---
 
 # C-02 · Anmeldung über MatIdentity
@@ -148,7 +148,7 @@ Migration im Kontext der Konten (`HostDbContext`, Schema `host`, aus K-03): am K
   (`MatIdentityPendingLink`, auch mit TOTP) bleibt für eine Installation ohne `IMatIdentityAccountLinks` (Tests mit `PasswordLinkFactory`).
   Der Test heißt deshalb `An_unconfirmed_address_links_nothing_and_leaves_the_password_sign_in` statt `…_asks_for_the_password_once`;
   wer es wie im Plan will, braucht eine Änderung in MatDesign.
-- `IExternalSignIn` liegt im Host (`MatBiz.Host.Accounts`), `ExternalPerson` und `ExternalSignInResult` in `MatBiz.Contracts` (0.13.0).
+- `IExternalSignIn` liegt im Host (`MatBiz.Host.Accounts`), `ExternalPerson` und `ExternalSignInResult` in `MatBiz.Contracts` (0.14.0).
   Sitzungen über MatIdentity starten ohne den lokalen zweiten Schritt und werden auch von der Regel „zweiter Schritt Pflicht" nicht auf
   `/Account/Security` geschickt. Jede Anmeldung, Verknüpfung und jedes Ende über MatIdentity vergisst die Rechte der Person (`RightsCache`).
 - Offen: `The_link_page_works_after_a_sign_in_through_matidentity` (K-16 ist noch nicht zusammengeführt); die Warnung der Verwaltung, wenn
