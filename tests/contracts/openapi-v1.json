@@ -688,6 +688,89 @@
         }
       }
     },
+    "/api/apps/v1/editions": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getEditions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/editions/current": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getEditionsCurrent",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteEditionsCurrent",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/editions/{id}/preview": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getEditionsByIdPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/editions/{id}/apply": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postEditionsByIdApply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/events": {
       "get": {
         "tags": [

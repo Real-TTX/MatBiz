@@ -25,7 +25,7 @@ public sealed partial class ShellPageTests
         await using var admin = app.As(Acting.Admin);
         var html = WebUtility.HtmlDecode(await admin.CreateClient().GetStringAsync(new Uri("/", UriKind.Relative)));
 
-        // "Today" is the current item; the administration without "Modules" (its page comes with K-06)
+        // "Today" is the current item; the administration without "Modules" (K-06: it needs a company)
         Assert.Matches("<a class=\"mat-nav__item is-active\" href=\"/\" aria-current=\"page\" data-menu-key=\"today\">", html);
         Assert.Contains("<li class=\"mat-nav__group\" role=\"presentation\">Verwaltung</li>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/Settings/Connections\"", html, StringComparison.Ordinal);

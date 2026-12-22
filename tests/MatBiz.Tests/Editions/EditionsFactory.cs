@@ -134,7 +134,7 @@ public sealed class PayModule : EditionTestModule
 
     public override int Order => 20;
 
-    public override void Describe(ModuleBuilder module) => module.Menu(new MenuEntry("events.Title", "/pay", "currency"));
+    public override void Describe(ModuleBuilder module) => module.Menu(new MenuEntry("pay.Menu.Pay", "/pay", "currency"));
 }
 
 /// <summary>An extension in Sales that requires pay.</summary>
@@ -150,7 +150,7 @@ public sealed class TillModule : EditionTestModule
 
     public override IReadOnlyList<string> Requires => ["pay"];
 
-    public override void Describe(ModuleBuilder module) => module.Menu(new MenuEntry("mail.Title", "/till", "calculator"));
+    public override void Describe(ModuleBuilder module) => module.Menu(new MenuEntry("till.Menu.Till", "/till", "calculator"));
 }
 
 /// <summary>A core module no industry names.</summary>
