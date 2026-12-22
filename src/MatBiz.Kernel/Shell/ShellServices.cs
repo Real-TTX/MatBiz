@@ -19,7 +19,7 @@ internal static class ShellServices
     [
         new("today", "kernel.Menu.Today", "/Index", "home", null, MenuPlace.Top, 10),
         new("modules", "kernel.Menu.Modules", "/Settings/Modules", "apps", KernelRights.ModulesManage, MenuPlace.Manage, 10),
-        new("connections", "kernel.Menu.Connections", "/Settings/Connections", "plug", null, MenuPlace.Manage, 20) { Condition = typeof(AdministratorsOnly) },
+        new("connections", "kernel.Menu.Connections", "/Settings/Connections/Index", "plug", null, MenuPlace.Manage, 20) { Condition = typeof(AdministratorsOnly) },
 
         // the page "Settings" leads to the company's pages too, so its entry stands for them
         new("settings", "kernel.Menu.Settings", "/Settings/Index", "settings", null, MenuPlace.Manage, 30) { Condition = typeof(AnySettings), Also = ["/Company"] },

@@ -47,6 +47,9 @@ public static class KernelServices
         // K-13: links to records of every module, the search, actions and tabs on records of other modules, extensions of lines
         Records.RecordServices.AddRecords(services);
 
+        // C-04: the page "Verbindungen" with the cards of every package, the last check of each connection
+        Connections.ConnectionServices.AddConnections(services);
+
         // K-17: notifications from every event, "Zu erledigen" with its sources, the entry "Aufgaben"
         Notifications.NotificationServices.AddNotifications(services, configuration);
         Todos.TodoServices.AddTodos(services);

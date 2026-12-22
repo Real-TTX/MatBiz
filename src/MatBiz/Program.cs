@@ -4,6 +4,7 @@ using System.Text.Unicode;
 using MatBiz.Host;
 using MatBiz.Host.Accounts;
 using MatBiz.Host.Backup;
+using MatBiz.Host.Connections;
 using MatBiz.Host.Devices;
 using MatBiz.Host.Devices.Web;
 using MatBiz.Host.Platform;
@@ -69,6 +70,9 @@ builder.Services.AddMatBizBackup(builder.Configuration);
 
 // Devices of the client API (K-16): the sign-in of a device, its key mbz_… and the scheme that reads it (and the keys mbk_… of K-04)
 builder.Services.AddMatBizDevices();
+
+// The account of MatCloud the installation is connected with and its card on the page "Verbindungen" (C-04)
+builder.Services.AddMatBizConnections(settings, builder.Configuration);
 TextCatalog.AddSource(typeof(Program).Assembly);
 
 // The keys that protect cookies and secrets are in the volume: they survive a restart of the container.
