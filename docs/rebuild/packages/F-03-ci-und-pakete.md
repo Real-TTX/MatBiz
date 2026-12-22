@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [F-02]
-status: in Arbeit
+status: blockiert
 ---
 
 # F-03 · CI: Image, Tests, NuGet-Pakete Domain und Contracts
@@ -121,3 +121,19 @@ setzt je Version ein Tag. Damit hat der Desktop-Client (D-01) etwas, das er einb
 - Eine veröffentlichte Version ändert sich nie. Wer `MatBiz.Domain` anhebt, hebt `MatBiz.Contracts` im selben Commit mit an.
 - Der Server und seine Tests nehmen beide Pakete immer als Projektverweis; nur fremde Repos (MatBizDesktop, später MatCloud) nehmen
   sie als Paket mit fester Version in ihrer `Directory.Build.props`.
+
+## Stand (22.12.2026)
+
+- **Blockiert:** Schreibzugriff auf GHCR fehlt: in den Einstellungen des Pakets `matbiz` unter „Manage Actions access" das Repo `MatBiz`
+  mit der Rolle „Write" eintragen, oder die Geheimnisse `GHCR_USER` und `GHCR_TOKEN` (Token mit `write:packages`) setzen. Außerdem ist
+  `next` noch nicht geschoben; die Punkte unter „Fertig, wenn" lassen sich erst mit dem ersten Lauf prüfen (Schritt 6).
+- Workflows, Paketangaben und README sind fertig. Lokal geprüft: beide Workflows als YAML (YamlDotNet) und ihre Skripte mit `bash -n`;
+  Build ohne Warnung; die Zählung übersprungener `DatabaseFact` an einer echten `.trx` (ohne Datenbank: 2 gezählt, Lauf scheitert);
+  die Versionsprüfung von `domain` mit gestelltem `dotnet` in einem Wegwerf-Klon (neu, „published and unchanged", „raise" bei
+  Domain, „raise" bei Contracts, wenn nur Domain angehoben wurde); die `.nuspec` von `MatBiz.Contracts` 0.1.0 nennt `MatBiz.Domain`
+  0.1.0.
+- Abweichung: Image und Pakete werden nur von `next`, `dev` und `main` geschoben, auch bei `workflow_dispatch` (nie von einem
+  `wp/…`-Branch). Die Probe „raise `<Version>`" deshalb als Pull Request eines Wegwerf-Branches gegen `next` fahren: er prüft, schiebt
+  aber nichts.
+- Ein `[DatabaseFact]`, der in CI mangels Datenbank übersprungen wird, lässt `build` scheitern (Schritt „Count skipped tests", liest
+  die `.trx`). Pakete, die eigene Skip-Gründe einführen, zählen in der Zusammenfassung mit, brechen den Lauf aber nicht.
