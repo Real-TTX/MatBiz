@@ -1,0 +1,84 @@
+@page
+@model MatBiz.Web.Areas.Automation.Pages.IndexModel
+@using MatBiz.Web.Areas.Automation.Pages
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["automation.Title"].Value;
+    ViewData["PageSub"] = L["automation.Sub"].Value;
+    ViewData["Width"] = "wide";
+    var empty = new EmptyStateModel("activity", L["automation.Empty.Title"].Value, L["automation.Empty.Text"].Value, Model.CanManage, "/automation/Edit", L["automation.New"].Value,
+        Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/automation/Runs" id="rules-runs">@L["automation.Runs.Title"]</a>
+    @if (Model.CanManage)
+    {
+        <a class="mat-btn mat-btn--primary" href="/automation/Edit" id="rules-new">@L["automation.New"]</a>
+    }
+}
+<div class="mat-list" id="rules">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["automation.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["automation.Column.Name"]</th>
+                    <th scope="col">@L["automation.Column.Trigger"]</th>
+                    <th scope="col">@L["automation.Column.Runs"]</th>
+                    <th scope="col">@L["automation.Column.Last"]</th>
+                    <th scope="col">@L["automation.Column.State"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["automation.Column.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rule in Model.Items)
+                {
+                    var (tone, key) = IndexModel.StateOf(rule);
+                    <tr data-rule="@rule.Id">
+                        <td class="mat-table__primary" data-label="@L["automation.Column.Name"]">
+                            <div class="mat-table__name"><span><a href="/automation/Edit?id=@rule.Id">@rule.Name</a>@if (rule.LastError is { } error)
+                                {
+                                    <small class="mat-muted" data-rule-error>@error</small>
+                                }</span></div>
+                        </td>
+                        <td data-label="@L["automation.Column.Trigger"]">@(rule.EventLabel ?? rule.EventType)<small class="mat-mono mat-muted"> @rule.EventType</small></td>
+                        <td data-label="@L["automation.Column.Runs"]" data-rule-runs>@rule.RunCount</td>
+                        <td data-label="@L["automation.Column.Last"]">
+                            @if (rule.LastRunUtc is { } last)
+                            {
+                                <a href="/automation/Runs?rule=@rule.Id">@UiDates.Stamp(last.UtcDateTime)</a>
+                            }
+                            else
+                            {
+                                <span class="mat-muted">@L["automation.Never"]</span>
+                            }
+                        </td>
+                        <td data-label="@L["automation.Column.State"]"><span class="mat-pill mat-pill--@tone" data-rule-state>@L[key]</span></td>
+                        <td data-label="@L["automation.Column.Actions"]">
+                            @if (Model.CanManage)
+                            {
+                                <form method="post" class="mat-btn-row">
+                                    <input type="hidden" name="Id" value="@rule.Id" />
+                                    @if (rule.IsActive)
+                                    {
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm" asp-page-handler="Deactivate">@L["automation.Deactivate"]</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" asp-page-handler="Activate">@L["automation.Activate"]</button>
+                                    }
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+</div>

@@ -1,0 +1,227 @@
+@page
+@model MatBiz.Web.Areas.Automation.Pages.EditModel
+@using MatBiz.Contracts.Automation
+@using MatBiz.Web.Areas.Automation.Pages
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["automation.New"].Value : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["automation.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["automation.Title"].Value, "/automation"), (title, null) };
+    var input = Model.Input;
+    var conditionRows = Math.Min(MatBiz.Automation.Business.RuleService.MaxConditions, input.Conditions.Count + EditModel.SpareConditions);
+    var operators = EditModel.OperatorChoices();
+    var triggers = Model.TriggerChoices;
+    var people = Model.People;
+    var dryChoices = new List<Choice> { new(string.Empty, L["automation.DryRun.Sample"].Value) };
+    dryChoices.AddRange(Model.Recent.Select(e => new Choice(e.EventId.ToString(), UiDates.Stamp(e.OccurredUtc.UtcDateTime) + (e.Summary.Length > 0 ? " · " + e.Summary : string.Empty))));
+}
+@if (Model.Secrets.Count > 0)
+{
+    <div class="mat-card" id="rule-secrets">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Secret.Title"]</h2></div>
+        <div class="mat-card__body">
+            <div class="mat-alert mat-alert--warning" role="alert">
+                <div class="mat-alert__body">@L["automation.Secret.Once"]</div>
+            </div>
+            @foreach (var secret in Model.Secrets)
+            {
+                <p>@L["automation.Secret.Of", secret.Position]</p>
+                <pre class="mat-code" id="rule-secret-@secret.Position" data-copy="#rule-secret-@secret.Position"><code>@secret.Secret</code></pre>
+            }
+            <div class="mat-actions"><a class="mat-btn mat-btn--primary" href="/automation">@L["automation.Secret.Done"]</a></div>
+        </div>
+    </div>
+}
+@if (Model.Rule?.PausedReason is { } paused)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" id="rule-paused">
+        <div class="mat-alert__body">@L["automation.Paused.Alert", paused]</div>
+    </div>
+}
+@if (isNew && Model.Templates.Count > 0)
+{
+    <div class="mat-card" id="rule-templates">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Templates.Title"]</h2></div>
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["automation.Templates.Text"]</p>
+            <div class="mat-btn-row">
+                @foreach (var template in Model.Templates)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="/automation/Edit?template=@template.Key" data-template="@template.Key">@template.Name</a>
+                }
+            </div>
+        </div>
+    </div>
+}
+<form class="mat-form" method="post" novalidate id="rule-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card" id="rule-head">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Section.Trigger"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["automation.Field.Name"]" required value="@input.Name" maxlength="100" msg-required="@L["automation.Error.NameRequired"]" full />
+            <mat-field name="EventType" kind="select" label="@L["automation.Field.Trigger"]" hint="@L["automation.Field.Trigger.Hint"]" required value="@input.EventType"
+                       options="triggers" msg-required="@L["automation.Error.Trigger"]" full />
+            <mat-field name="IsActive" kind="switch" label="@L["automation.Field.IsActive"]" value="@(input.IsActive ? "true" : "false")" full />
+        </div>
+    </div>
+    <div class="mat-card" id="rule-fields">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Section.Fields"]</h2></div>
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["automation.Fields.Text"]</p>
+            @foreach (var trigger in Model.Triggers)
+            {
+                <div data-show-if="EventType" data-show-value="@trigger.Type" data-trigger-fields="@trigger.Type" hidden="@(trigger.Type != input.EventType)">
+                    <ul class="mat-chips">
+                        @foreach (var field in trigger.Fields)
+                        {
+                            <li class="mat-chip" data-field="@field.Name"><code>{@field.Name}</code></li>
+                        }
+                    </ul>
+                    @if (trigger.Sample is { } sample)
+                    {
+                        <details>
+                            <summary>@L["automation.Fields.Sample"]</summary>
+                            <pre class="mat-code"><code>@sample</code></pre>
+                        </details>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="mat-card" id="rule-conditions">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Section.Conditions"]</h2></div>
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["automation.Conditions.Text"]</p>
+            @for (var i = 0; i < conditionRows; i++)
+            {
+                var condition = i < input.Conditions.Count ? input.Conditions[i] : null;
+                <div class="mat-form mat-form--inline" data-condition="@i">
+                    <mat-field name="@($"C{i}.Field")" label="@L["automation.Condition.Field"]" value="@condition?.Field" maxlength="100" placeholder="name" mono />
+                    <mat-field name="@($"C{i}.Operator")" kind="select" label="@L["automation.Condition.Operator"]" value="@(condition?.Operator.ToString() ?? "Equals")" options="operators" />
+                    <mat-field name="@($"C{i}.Value")" label="@L["automation.Condition.Value"]" value="@condition?.Value" maxlength="500" />
+                </div>
+            }
+        </div>
+    </div>
+    <div class="mat-card" id="rule-actions">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Section.Actions"]</h2></div>
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["automation.Actions.Text"]</p>
+            @for (var slot = 0; slot < MatBiz.Automation.Business.RuleService.MaxActions; slot++)
+            {
+                var chosen = slot < input.Actions.Count ? input.Actions[slot] : null;
+                var choices = Model.ActionChoices(slot);
+                <fieldset class="mat-fieldset" data-slot="@slot">
+                    <legend>@L["automation.Step", slot + 1]</legend>
+                    <input type="hidden" name="@($"A{slot}.Key")" value="@chosen?.Key" />
+                    <div class="mat-form">
+                        <mat-field name="@($"A{slot}.Id")" kind="select" label="@L["automation.Field.Action"]" value="@(chosen?.Id ?? string.Empty)" options="choices" full />
+                    </div>
+                    @foreach (var action in Model.Actions)
+                    {
+                        <div class="mat-form" data-show-if="@($"A{slot}.Id")" data-show-value="@action.Id" data-action="@action.Id" hidden="@(chosen?.Id != action.Id)">
+                            @if (action.Hint is { } hint)
+                            {
+                                <p class="mat-muted">@hint</p>
+                            }
+                            @foreach (var p in action.Parameters)
+                            {
+                                var name = EditModel.ParamName(slot, action.Id, p.Name);
+                                var value = Model.ParamValue(slot, action.Id, p.Name);
+                                var max = p.Max?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                switch (p.Kind)
+                                {
+                                    case ActionParameterKind.LongTemplate:
+                                        <mat-field name="@name" kind="textarea" label="@p.Label" hint="@(p.Hint ?? L["automation.Param.Placeholders"].Value)" value="@value" maxlength="@max" required="@p.Required" full />
+                                        break;
+                                    case ActionParameterKind.Number:
+                                        <mat-field name="@name" kind="number" label="@p.Label" hint="@p.Hint" value="@value" min="0" max="@max" required="@p.Required" />
+                                        break;
+                                    case ActionParameterKind.Person:
+                                        <mat-field name="@name" kind="select" label="@p.Label" hint="@p.Hint" value="@(value ?? string.Empty)" options="people" />
+                                        break;
+                                    case ActionParameterKind.Url:
+                                        <mat-field name="@name" kind="url" label="@p.Label" hint="@p.Hint" value="@value" maxlength="@max" placeholder="https://example.com/hook" required="@p.Required" mono full />
+                                        break;
+                                    default:
+                                        <mat-field name="@name" label="@p.Label" hint="@(p.Hint ?? L["automation.Param.Placeholders"].Value)" value="@value" maxlength="@max" required="@p.Required" full />
+                                        break;
+                                }
+                            }
+                        </div>
+                    }
+                </fieldset>
+            }
+        </div>
+    </div>
+    <div class="mat-card" id="rule-dry">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.DryRun.Title"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <p class="mat-muted">@L["automation.DryRun.Text"]</p>
+            <mat-field name="DryEvent" kind="select" label="@L["automation.DryRun.Against"]" value="@(Model.DryEvent?.ToString() ?? string.Empty)" options="dryChoices" full />
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=DryRun&amp;id=@Model.Id" formnovalidate id="rule-dry-run">@UiHtml.Icon("play")<span>@L["automation.DryRun.Run"]</span></button>
+            </div>
+        </div>
+    </div>
+    @if (Model.CanManage)
+    {
+        <mat-buttons save="@(isNew ? L["automation.Create"].Value : L["automation.Save"].Value)" back="/automation" delete-handler="@(isNew ? null : "Delete")"
+                     delete-confirm="@L["automation.DeleteConfirm"]">
+            @if (!isNew)
+            {
+                <a class="mat-btn mat-btn--secondary" href="/automation/Runs?rule=@Model.Id">@L["automation.Runs.Title"]</a>
+            }
+        </mat-buttons>
+    }
+</form>
+@if (Model.DryRun is { } dry)
+{
+    <div class="mat-card" id="dry-run">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.DryRun.Result"]</h2></div>
+        <div class="mat-card__body">
+            <p>
+                <span class="mat-pill mat-pill--@(dry.Matches ? "ok" : "warn")" data-dry-matches="@(dry.Matches ? "true" : "false")">@L[dry.Matches ? "automation.DryRun.Matches" : "automation.DryRun.NoMatch"]</span>
+                <small class="mat-muted">@(dry.EventId is null ? L["automation.DryRun.Sample"].Value : L["automation.DryRun.Real", UiDates.Stamp(dry.OccurredUtc!.Value.UtcDateTime)].Value)</small>
+            </p>
+            @if (dry.Conditions.Count > 0)
+            {
+                <h3>@L["automation.Section.Conditions"]</h3>
+                <ul id="dry-conditions">
+                    @foreach (var c in dry.Conditions)
+                    {
+                        <li data-condition-matches="@(c.Matches ? "true" : "false")">
+                            <span class="mat-pill mat-pill--@(c.Matches ? "ok" : "error")">@L[c.Matches ? "automation.DryRun.Holds" : "automation.DryRun.Fails"]</span>
+                            <code>{@c.Field}</code> @L["automation.Operator." + c.Operator] <strong>@c.Value</strong>
+                            <small class="mat-muted">@L["automation.DryRun.Actual", c.Actual ?? L["automation.DryRun.Missing"].Value]</small>
+                        </li>
+                    }
+                </ul>
+            }
+            <h3>@L["automation.Section.Actions"]</h3>
+            <ol id="dry-steps">
+                @foreach (var step in dry.Steps)
+                {
+                    <li data-step="@step.Position"><strong>@step.ActionLabel</strong>: @step.Summary</li>
+                }
+            </ol>
+            <details>
+                <summary>@L["automation.Section.Fields"]</summary>
+                <mat-table caption="@L["automation.Section.Fields"]">
+                    <thead><tr><th scope="col">@L["automation.Condition.Field"]</th><th scope="col">@L["automation.Condition.Value"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var (name, value) in dry.Fields)
+                        {
+                            <tr><td class="mat-mono" data-label="@L["automation.Condition.Field"]">{@name}</td><td data-label="@L["automation.Condition.Value"]">@value</td></tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </details>
+        </div>
+    </div>
+}

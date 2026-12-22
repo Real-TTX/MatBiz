@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Automatisierung" (id "automation", E-14): rules "when an event, then actions". Kernel, EF Core and the tests' access come
+       from src/Modules/Directory.Build.props. -->
+
+</Project>

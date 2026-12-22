@@ -1,0 +1,116 @@
+@page
+@model MatBiz.Web.Areas.Automation.Pages.RunsModel
+@using MatBiz.Contracts.Automation
+@using MatBiz.Web.Areas.Automation.Pages
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["automation.Runs.Title"].Value;
+    ViewData["PageSub"] = L["automation.Runs.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["automation.Title"].Value, "/automation"), (L["automation.Runs.Title"].Value, null) };
+    ViewData["Width"] = "wide";
+    var empty = new EmptyStateModel("activity", L["automation.Runs.Empty.Title"].Value, L["automation.Runs.Empty.Text"].Value, false, null, null,
+        Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
+}
+@if (Model.Run is { } run)
+{
+    var href = Model.HrefOf(run.Record);
+    <div class="mat-card" id="run" data-run="@run.Id">
+        <div class="mat-card__head"><h2 class="mat-card__title">@run.RuleName · <span class="mat-mono">@run.EventType</span></h2></div>
+        <div class="mat-card__body">
+            <p>
+                <span class="mat-pill mat-pill--@RunsModel.Tone(run.Status)" data-run-status="@run.Status">@L["automation.Run." + run.Status]</span>
+                <small class="mat-muted">@UiDates.Stamp(run.StartedUtc.UtcDateTime) · @L["automation.Runs.Attempts", run.Attempts]</small>
+                @if (href is not null)
+                {
+                    <a href="@href">@L["automation.Runs.Record"]</a>
+                }
+            </p>
+            @if (run.Error is { } error)
+            {
+                <div class="mat-alert mat-alert--@(run.Status == RuleRunStatus.Failed ? "error" : "warning")" role="alert"><div class="mat-alert__body">@error</div></div>
+            }
+            @if (run.Steps.Count > 0)
+            {
+                <ol id="run-steps">
+                    @foreach (var step in run.Steps)
+                    {
+                        <li data-step="@step.Position" data-step-status="@step.Status">
+                            <strong>@step.ActionLabel</strong>
+                            <span class="mat-pill mat-pill--@(step.Status == RuleRunStepStatus.Done ? "ok" : "error")">@L["automation.Step." + step.Status]</span>
+                            @if (step.Result is { } result)
+                            {
+                                <small class="mat-mono mat-muted">@result</small>
+                            }
+                            @if (step.Error is { } stepError)
+                            {
+                                <small>@stepError</small>
+                            }
+                        </li>
+                    }
+                </ol>
+            }
+            @if (run.CanRetry && Model.CanManage)
+            {
+                <form method="post" class="mat-btn-row">
+                    <input type="hidden" name="Id" value="@run.Id" />
+                    <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Retry" id="run-retry">@L["automation.Runs.Retry"]</button>
+                </form>
+            }
+        </div>
+    </div>
+}
+<div class="mat-list" id="runs">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["automation.Runs.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["automation.Runs.Column.Time"]</th>
+                    <th scope="col">@L["automation.Runs.Column.Rule"]</th>
+                    <th scope="col">@L["automation.Runs.Column.Event"]</th>
+                    <th scope="col">@L["automation.Runs.Column.Status"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["automation.Column.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    var record = Model.HrefOf(item.Record);
+                    <tr data-run="@item.Id" data-run-status="@item.Status">
+                        <td class="mat-table__primary" data-label="@L["automation.Runs.Column.Time"]"><a href="/automation/Runs?id=@item.Id">@UiDates.Stamp(item.StartedUtc.UtcDateTime)</a></td>
+                        <td data-label="@L["automation.Runs.Column.Rule"]">@item.RuleName</td>
+                        <td data-label="@L["automation.Runs.Column.Event"]">
+                            <span class="mat-mono">@item.EventType</span>
+                            @if (record is not null)
+                            {
+                                <a href="@record">@L["automation.Runs.Record"]</a>
+                            }
+                        </td>
+                        <td data-label="@L["automation.Runs.Column.Status"]">
+                            <span class="mat-pill mat-pill--@RunsModel.Tone(item.Status)">@L["automation.Run." + item.Status]</span>
+                            @if (item.Error is { } error)
+                            {
+                                <small class="mat-muted">@error</small>
+                            }
+                        </td>
+                        <td data-label="@L["automation.Column.Actions"]">
+                            @if (item.CanRetry && Model.CanManage)
+                            {
+                                <form method="post" class="mat-btn-row">
+                                    <input type="hidden" name="Id" value="@item.Id" />
+                                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" asp-page-handler="Retry" data-run-retry>@L["automation.Runs.Retry"]</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+</div>

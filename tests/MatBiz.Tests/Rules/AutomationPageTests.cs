@@ -1,0 +1,97 @@
+using System.Net;
+using MatBiz.Automation;
+using MatBiz.Automation.Business;
+using MatBiz.Contracts.Automation;
+using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tests.Rules;
+
+/// <summary>The pages of the automation: the list, the form with its dry run and its secret, the protocol with "Erneut ausführen".</summary>
+[Collection(AutomationCollection.Name)]
+public sealed class AutomationPageTests(AutomationFactory app)
+{
+    [DatabaseFact]
+    public async Task The_form_saves_a_rule_works_it_out_and_the_protocol_shows_its_run()
+    {
+        var company = await app.CompanyAsync("Regeln Seiten");
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        var empty = await client.AssertPageAsync("/automation", "Automatisierung");
+        Assert.Contains("Noch keine Regeln", empty, StringComparison.Ordinal);
+        var form = await client.AssertPageAsync("/automation/Edit");
+        Assert.Contains("data-trigger-fields=\"sample.note.saved\"", form, StringComparison.Ordinal);
+        Assert.Contains("data-action=\"webhook\"", form, StringComparison.Ordinal);
+
+        var fields = new Dictionary<string, string>
+        {
+            ["Name"] = "Notizen anrufen",
+            ["EventType"] = AutomationFactory.NoteSaved,
+            ["IsActive"] = "true",
+            ["C0.Field"] = "title",
+            ["C0.Operator"] = "Contains",
+            ["C0.Value"] = "Werft",
+            ["A0.Id"] = "todo",
+            ["A0.todo.title"] = "Anruf zu {title}",
+            ["A0.todo.dueInDays"] = "2",
+            ["A1.Id"] = "webhook",
+            ["A1.webhook.url"] = "https://hooks.test/page",
+        };
+
+        // the dry run saves nothing
+        using (var dry = await client.PostFormAsync("/automation/Edit", fields, "/automation/Edit?handler=DryRun"))
+        {
+            var html = WebUtility.HtmlDecode(await dry.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.OK, dry.StatusCode);
+            Assert.Contains("id=\"dry-run\"", html, StringComparison.Ordinal);
+            Assert.Contains("data-dry-matches=\"false\"", html, StringComparison.Ordinal);
+            Assert.Contains("Anruf zu text", html, StringComparison.Ordinal);
+        }
+
+        Assert.Empty((await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<RuleService>().ListAsync(new RuleQuery()))).Items);
+
+        // saved with a webhook: the secret shows once, on this answer
+        string secretPage;
+        using (var saved = await client.PostFormAsync("/automation/Edit", fields))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            secretPage = WebUtility.HtmlDecode(await saved.Content.ReadAsStringAsync());
+        }
+
+        Assert.Contains("id=\"rule-secrets\"", secretPage, StringComparison.Ordinal);
+        Assert.Contains("whsec_", secretPage, StringComparison.Ordinal);
+        var rule = Assert.Single((await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<RuleService>().ListAsync(new RuleQuery()))).Items);
+        Assert.Equal(2, rule.Actions.Count);
+        var edit = await client.AssertPageAsync($"/automation/Edit?id={rule.Id}", "Notizen anrufen");
+        Assert.DoesNotContain("whsec_", edit, StringComparison.Ordinal);
+
+        // a mistake shows at its field
+        using (var wrong = await client.PostFormAsync($"/automation/Edit?id={rule.Id}", new Dictionary<string, string>(fields) { ["Id"] = rule.Id.ToString(), ["Revision"] = rule.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), ["A1.webhook.url"] = "ftp://x" }))
+        {
+            var html = WebUtility.HtmlDecode(await wrong.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.OK, wrong.StatusCode);
+            Assert.Contains("Bitte eine Adresse mit http oder https.", html, StringComparison.Ordinal);
+        }
+
+        // the receiver fails: the run is in the protocol as failed and can run again by hand
+        app.Hooks.Failures = 1;
+        await app.NoteAsync(company, "Werft Kranich");
+        await app.DeliverAsync();
+        var list = await client.AssertPageAsync("/automation");
+        Assert.Contains("Notizen anrufen", list, StringComparison.Ordinal);
+        var runs = await client.AssertPageAsync("/automation/Runs");
+        Assert.Contains("data-run-status=\"Failed\"", runs, StringComparison.Ordinal);
+        var run = Assert.Single((await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<RuleRunService>().ListAsync(new RunQuery()))).Items);
+        using (var retry = await client.PostFormAsync($"/automation/Runs?id={run.Id}", new Dictionary<string, string> { ["Id"] = run.Id.ToString() }, "/automation/Runs?handler=Retry"))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, retry.StatusCode);
+        }
+
+        var shown = await client.AssertPageAsync($"/automation/Runs?id={run.Id}");
+        Assert.Contains("id=\"run\"", shown, StringComparison.Ordinal);
+        Assert.Contains("data-run-status=\"Done\"", shown, StringComparison.Ordinal);
+
+        // without the right to read, the pages say 403
+        var other = app.ClientAs(TestActors.Person(company.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(new Uri("/automation", UriKind.Relative))).StatusCode);
+    }
+}
