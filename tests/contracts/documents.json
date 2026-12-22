@@ -1,0 +1,484 @@
+{
+  "operations": {
+    "GET {type}": true,
+    "POST {type}": true,
+    "POST {type}/calculate": true,
+    "POST {type}/from": true,
+    "DELETE {type}/{id}": true,
+    "GET {type}/{id}": true,
+    "PUT {type}/{id}": true,
+    "POST {type}/{id}/actions/{action}": true,
+    "GET {type}/{id}/chain": true,
+    "POST {type}/{id}/counter": true,
+    "GET {type}/{id}/open-quantities": true
+  },
+  "schemas": {
+    "DocumentDto": {
+      "actions": "array",
+      "billingAddress": "ref",
+      "cashDiscountDays": [
+        "integer",
+        "string"
+      ],
+      "cashDiscountPercent": [
+        "number",
+        "string"
+      ],
+      "closingText": [
+        "null",
+        "string"
+      ],
+      "contact": "ref",
+      "contactId": [
+        "null",
+        "string"
+      ],
+      "contentHash": [
+        "null",
+        "string"
+      ],
+      "counterOfId": [
+        "null",
+        "string"
+      ],
+      "created": "string",
+      "currency": "string",
+      "discountAmount": [
+        "null",
+        "number",
+        "string"
+      ],
+      "discountLabel": [
+        "null",
+        "string"
+      ],
+      "discountPercent": [
+        "null",
+        "number",
+        "string"
+      ],
+      "documentDate": "string",
+      "dueDate": [
+        "null",
+        "string"
+      ],
+      "exemptionReason": [
+        "null",
+        "string"
+      ],
+      "fields": "object",
+      "firstSentDate": [
+        "null",
+        "string"
+      ],
+      "id": "string",
+      "introText": [
+        "null",
+        "string"
+      ],
+      "issuedAt": [
+        "null",
+        "string"
+      ],
+      "issuedBy": [
+        "null",
+        "integer",
+        "string"
+      ],
+      "kind": "ref",
+      "language": [
+        "null",
+        "string"
+      ],
+      "lastSentDate": [
+        "null",
+        "string"
+      ],
+      "lines": "array",
+      "notes": "array",
+      "number": [
+        "null",
+        "string"
+      ],
+      "numberRange": [
+        "null",
+        "string"
+      ],
+      "paymentTermDays": [
+        "integer",
+        "string"
+      ],
+      "phase": "ref",
+      "priceMode": "ref",
+      "problems": "array",
+      "reference": [
+        "null",
+        "string"
+      ],
+      "revision": [
+        "integer",
+        "string"
+      ],
+      "seller": "ref",
+      "shippingAddress": "ref",
+      "state": "string",
+      "stateChangedAt": [
+        "null",
+        "string"
+      ],
+      "stateLabel": [
+        "null",
+        "string"
+      ],
+      "stateReason": [
+        "null",
+        "string"
+      ],
+      "subject": [
+        "null",
+        "string"
+      ],
+      "supplyDate": [
+        "null",
+        "string"
+      ],
+      "supplyDateTo": [
+        "null",
+        "string"
+      ],
+      "taxCase": [
+        "null",
+        "string"
+      ],
+      "totals": "ref",
+      "typeId": "string",
+      "updated": "string",
+      "validUntil": [
+        "null",
+        "string"
+      ]
+    },
+    "DocumentLineDto": {
+      "amount": [
+        "number",
+        "string"
+      ],
+      "description": [
+        "null",
+        "string"
+      ],
+      "discountPercent": [
+        "number",
+        "string"
+      ],
+      "extensions": "object",
+      "fields": "object",
+      "id": "string",
+      "itemId": [
+        "null",
+        "string"
+      ],
+      "itemNumber": [
+        "null",
+        "string"
+      ],
+      "kind": "ref",
+      "name": "string",
+      "ownTaxCase": [
+        "null",
+        "string"
+      ],
+      "position": [
+        "integer",
+        "string"
+      ],
+      "quantity": [
+        "number",
+        "string"
+      ],
+      "rateClass": [
+        "null",
+        "string"
+      ],
+      "sourceLineId": [
+        "null",
+        "string"
+      ],
+      "taxCase": [
+        "null",
+        "string"
+      ],
+      "taxCategory": "ref",
+      "taxPercent": [
+        "number",
+        "string"
+      ],
+      "unit": [
+        "null",
+        "string"
+      ],
+      "unitPrice": [
+        "number",
+        "string"
+      ]
+    },
+    "DocumentTotalsDto": {
+      "cashDiscount": "ref",
+      "discount": [
+        "number",
+        "string"
+      ],
+      "gross": [
+        "number",
+        "string"
+      ],
+      "linesTotal": [
+        "number",
+        "string"
+      ],
+      "net": [
+        "number",
+        "string"
+      ],
+      "tax": [
+        "number",
+        "string"
+      ],
+      "taxLines": "array"
+    },
+    "DocumentInput": {
+      "billingAddress": "ref",
+      "cashDiscountDays": [
+        "integer",
+        "string"
+      ],
+      "cashDiscountPercent": [
+        "number",
+        "string"
+      ],
+      "closingText": [
+        "null",
+        "string"
+      ],
+      "contact": "ref",
+      "contactId": [
+        "null",
+        "string"
+      ],
+      "currency": [
+        "null",
+        "string"
+      ],
+      "discountAmount": [
+        "null",
+        "number",
+        "string"
+      ],
+      "discountLabel": [
+        "null",
+        "string"
+      ],
+      "discountPercent": [
+        "null",
+        "number",
+        "string"
+      ],
+      "documentDate": [
+        "null",
+        "string"
+      ],
+      "dueDate": [
+        "null",
+        "string"
+      ],
+      "exemptionReason": [
+        "null",
+        "string"
+      ],
+      "fields": [
+        "null",
+        "object"
+      ],
+      "id": [
+        "null",
+        "string"
+      ],
+      "introText": [
+        "null",
+        "string"
+      ],
+      "language": [
+        "null",
+        "string"
+      ],
+      "lines": "array",
+      "paymentTermDays": [
+        "integer",
+        "string"
+      ],
+      "priceMode": "ref",
+      "reference": [
+        "null",
+        "string"
+      ],
+      "revision": [
+        "null",
+        "integer",
+        "string"
+      ],
+      "shippingAddress": "ref",
+      "subject": [
+        "null",
+        "string"
+      ],
+      "supplyDate": [
+        "null",
+        "string"
+      ],
+      "supplyDateTo": [
+        "null",
+        "string"
+      ],
+      "taxCase": [
+        "null",
+        "string"
+      ],
+      "validUntil": [
+        "null",
+        "string"
+      ]
+    },
+    "DocumentLineInput": {
+      "description": [
+        "null",
+        "string"
+      ],
+      "discountPercent": [
+        "number",
+        "string"
+      ],
+      "extensions": [
+        "null",
+        "object"
+      ],
+      "fields": [
+        "null",
+        "object"
+      ],
+      "id": [
+        "null",
+        "string"
+      ],
+      "itemId": [
+        "null",
+        "string"
+      ],
+      "itemNumber": [
+        "null",
+        "string"
+      ],
+      "kind": "ref",
+      "name": [
+        "null",
+        "string"
+      ],
+      "quantity": [
+        "number",
+        "string"
+      ],
+      "rateClass": [
+        "null",
+        "string"
+      ],
+      "sourceLineId": [
+        "null",
+        "string"
+      ],
+      "taxCase": [
+        "null",
+        "string"
+      ],
+      "unit": [
+        "null",
+        "string"
+      ],
+      "unitPrice": [
+        "number",
+        "string"
+      ]
+    },
+    "DocumentPage": {
+      "items": "array",
+      "matching": [
+        "integer",
+        "string"
+      ],
+      "page": [
+        "integer",
+        "string"
+      ],
+      "pageSize": [
+        "integer",
+        "string"
+      ],
+      "pages": [
+        "integer",
+        "string"
+      ],
+      "total": [
+        "integer",
+        "string"
+      ]
+    },
+    "DocumentChainDto": {
+      "counters": "array",
+      "predecessors": "array",
+      "successors": "array"
+    },
+    "DocumentOpenQuantity": {
+      "drafted": [
+        "number",
+        "string"
+      ],
+      "lineId": "string",
+      "name": "string",
+      "open": [
+        "number",
+        "string"
+      ],
+      "quantity": [
+        "number",
+        "string"
+      ],
+      "taken": [
+        "number",
+        "string"
+      ]
+    },
+    "PaymentTermDto": {
+      "cashDiscountDays": [
+        "integer",
+        "string"
+      ],
+      "cashDiscountPercent": [
+        "number",
+        "string"
+      ],
+      "id": "string",
+      "isDefault": "boolean",
+      "name": "string",
+      "netDays": [
+        "integer",
+        "string"
+      ],
+      "revision": [
+        "integer",
+        "string"
+      ],
+      "sortOrder": [
+        "integer",
+        "string"
+      ]
+    }
+  }
+}

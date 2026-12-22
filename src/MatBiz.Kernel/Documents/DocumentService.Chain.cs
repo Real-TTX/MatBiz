@@ -199,10 +199,10 @@ internal sealed partial class DocumentService
     {
         var document = await db.Set<Document>().AsNoTracking().FirstOrDefaultAsync(d => d.AppId == appId, ct) ?? throw NotFound();
         Read(document.TypeId);
-        var links = await db.Set<DocumentLink>().AsNoTracking().ToListAsync(ct);
-        var counters = links.Where(l => l.FromDocumentId == document.Id && l.Kind == DocumentLinkKind.Counter).Select(l => l.ToDocumentId).ToList();
-        var predecessors = Walk(document.Id, links, back: true);
-        var successors = Walk(document.Id, links, back: false);
+        var counters = await db.Set<DocumentLink>().AsNoTracking()
+            .Where(l => l.FromDocumentId == document.Id && l.Kind == DocumentLinkKind.Counter).Select(l => l.ToDocumentId).ToListAsync(ct);
+        var predecessors = await WalkAsync(document.Id, back: true, ct);
+        var successors = await WalkAsync(document.Id, back: false, ct);
         var ids = predecessors.Concat(successors).Concat(counters).Distinct().ToList();
         var items = await db.Set<Document>().AsNoTracking()
             .Where(d => ids.Contains(d.Id))
@@ -310,22 +310,20 @@ internal sealed partial class DocumentService
             .Join(db.Set<Document>(), l => l.DocumentId, d => d.Id, (l, d) => new Node(l.AppId, l.Quantity, d.AppId, d.TypeId, d.Kind, d.Phase))
             .ToListAsync(ct);
 
-    private static List<long> Walk(long start, List<DocumentLink> links, bool back)
+    /// <summary>The documents before (or after) a document, level by level, nearest first: one query per level of the chain.</summary>
+    private async Task<List<long>> WalkAsync(long start, bool back, CancellationToken ct)
     {
         var seen = new HashSet<long> { start };
         var order = new List<long>();
-        var queue = new Queue<long>([start]);
-        while (queue.Count > 0)
+        var level = new List<long> { start };
+        for (var depth = 0; level.Count > 0 && depth < 32; depth++)
         {
-            var id = queue.Dequeue();
+            var links = db.Set<DocumentLink>().AsNoTracking();
             var next = back
-                ? links.Where(l => l.ToDocumentId == id).Select(l => l.FromDocumentId)
-                : links.Where(l => l.FromDocumentId == id && l.Kind == DocumentLinkKind.Successor).Select(l => l.ToDocumentId);
-            foreach (var other in next.Where(seen.Add))
-            {
-                order.Add(other);
-                queue.Enqueue(other);
-            }
+                ? await links.Where(l => level.Contains(l.ToDocumentId)).OrderBy(l => l.Id).Select(l => l.FromDocumentId).ToListAsync(ct)
+                : await links.Where(l => level.Contains(l.FromDocumentId) && l.Kind == DocumentLinkKind.Successor).OrderBy(l => l.Id).Select(l => l.ToDocumentId).ToListAsync(ct);
+            level = [.. next.Where(seen.Add)];
+            order.AddRange(level);
         }
 
         return order;
