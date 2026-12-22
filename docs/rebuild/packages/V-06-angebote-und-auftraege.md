@@ -67,7 +67,7 @@ Muster für V-09, W-02 und W-03: ein Modul besteht aus Anmeldung, Regeln, Handle
    höchstens 100 Zeichen; beim Auftrag blockiert `quote_not_accepted` das Bestätigen, solange ein Vorgänger-Angebot nicht `Accepted` ist.
 5. `SalesHandler : IDocumentTypeHandler` (je Art): veröffentlicht bei jedem Übergang das Ereignis der Tabelle unten über
    `context.Publish`; lehnt `cancel` ab, wenn der Auftrag festgeschriebene, nicht stornierte Nachfolger hat (`has_successors`, gelesen
-   über `IDocuments.ChainAsync`).
+   über `IDocuments.HasSuccessorsAsync`; die Kette zeigt nur, was die Person lesen darf).
 6. `SalesService.ToOrderAsync(quoteAppId, lines = null)`: Das Angebot muss `Sent` oder `Accepted` sein; ein `Sent` wird erst über
    `TransitionAsync(…, "accept")` angenommen, dann entsteht der Auftrag über `IDocuments.CreateSuccessorAsync` im Zustand `Open` mit
    den offenen Mengen. Ist nichts mehr offen, antwortet der Dienst `nothing_open` (Generation 2: „schon ein Auftrag geworden").
