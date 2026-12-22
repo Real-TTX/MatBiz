@@ -1,0 +1,73 @@
+@page
+@model MatBiz.Web.Areas.Items.Pages.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["items.New"].Value : Model.Shown!;
+    var back = isNew ? "/items" : "/items/Details?id=" + Model.Id;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["items.Edit.SubNew"].Value : Model.Number;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate data-item-form>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.General"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Kind" kind="select" label="@L["items.Field.Kind"]" required value="@Model.Kind" options="Model.Kinds" />
+            <mat-field name="Number" label="@L["items.Field.Number"]" value="@Model.Number" maxlength="40"
+                       hint="@(isNew ? (Model.NextNumber is { } next ? L["items.Field.Number.Hint", next].Value : L["items.Field.Number.HintEmpty"].Value) : null)" mono />
+            <mat-field name="Name" label="@L["items.Field.Name"]" required value="@Model.Name" maxlength="200" msg-required="@L["items.Error.NameRequired"]" full />
+            <mat-field name="ShortDescription" label="@L["items.Field.ShortDescription"]" hint="@L["items.Field.ShortDescription.Hint"]" value="@Model.ShortDescription" maxlength="500" full />
+            <mat-field name="Description" kind="textarea" label="@L["items.Field.Description"]" hint="@L["items.Field.Description.Hint"]" value="@Model.Description" full />
+            <mat-field name="CategoryId" kind="select" label="@L["items.Field.Category"]" value="@Model.CategoryId" options="Model.Categories" />
+            <mat-field name="Status" kind="select" label="@L["items.Field.Status"]" value="@Model.Status" options="Model.States" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.Prices"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Unit" kind="select" label="@L["items.Field.Unit"]" value="@Model.Unit" options="Model.Units" />
+            <mat-field name="RateClass" kind="select" label="@L["items.Field.RateClass"]" hint="@L["items.Field.RateClass.Hint"]" value="@Model.RateClass" options="Model.RateClasses" />
+            <mat-field name="SalesPrice" kind="number" label="@L["items.Field.SalesPrice"]" value="@Model.SalesPrice" min="0" step="0.01" />
+            <mat-field name="PriceMode" kind="select" label="@L["items.Field.PriceMode"]" value="@Model.PriceMode" options="Model.PriceModes" />
+            @if (Model.SeesPurchasePrices)
+            {
+                <mat-field name="PurchasePrice" kind="number" label="@L["items.Field.PurchasePrice"]" hint="@L["items.Field.PurchasePrice.Hint"]" value="@Model.PurchasePrice" min="0" step="0.01" />
+            }
+        </div>
+    </div>
+    <div class="mat-card" data-show-if="#Kind" data-show-value="Goods">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.Goods"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="TracksStock" kind="switch" label="@L["items.Field.TracksStock"]" hint="@L["items.Field.TracksStock.Hint"]" value="@(Model.TracksStock ? "true" : "false")" full />
+            <mat-field name="Gtin" label="@L["items.Field.Gtin"]" value="@Model.Gtin" maxlength="20" mono />
+            <mat-field name="WeightKg" kind="number" label="@L["items.Field.WeightKg"]" value="@Model.WeightKg" min="0" step="0.001" />
+            <mat-field name="LengthCm" kind="number" label="@L["items.Field.LengthCm"]" value="@Model.LengthCm" min="0" step="0.1" />
+            <mat-field name="WidthCm" kind="number" label="@L["items.Field.WidthCm"]" value="@Model.WidthCm" min="0" step="0.1" />
+            <mat-field name="HeightCm" kind="number" label="@L["items.Field.HeightCm"]" value="@Model.HeightCm" min="0" step="0.1" />
+            <mat-field name="PackagingUnit" kind="number" label="@L["items.Field.PackagingUnit"]" value="@Model.PackagingUnit" min="0" step="1" />
+            <mat-field name="CustomsTariff" label="@L["items.Field.CustomsTariff"]" value="@Model.CustomsTariff" maxlength="14" mono />
+            <mat-field name="CountryOfOrigin" label="@L["items.Field.CountryOfOrigin"]" hint="@L["items.Field.CountryOfOrigin.Hint"]" value="@Model.CountryOfOrigin" maxlength="2" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["items.Edit.More"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Manufacturer" label="@L["items.Field.Manufacturer"]" value="@Model.Manufacturer" maxlength="200" />
+            <mat-field name="ManufacturerNumber" label="@L["items.Field.ManufacturerNumber"]" value="@Model.ManufacturerNumber" maxlength="100" mono />
+            <mat-field name="Tags" label="@L["items.Field.Tags"]" hint="@L["items.Field.Tags.Hint"]" value="@Model.Tags" full />
+            <mat-field name="Remarks" kind="textarea" label="@L["items.Field.Remarks"]" value="@Model.Remarks" full />
+        </div>
+    </div>
+    @if (Model.Custom is { } custom)
+    {
+        <partial name="_CustomFields" model="custom" />
+    }
+    <mat-buttons save="@(isNew ? L["items.Create"].Value : L["items.Save"].Value)" back="@back" delete-handler="@(Model.CanDelete ? "Delete" : null)"
+                 delete-confirm="@L["items.DeleteConfirm"]" />
+</form>

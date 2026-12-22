@@ -250,6 +250,9 @@ public sealed record ItemInput
     /// <summary>The custom fields (<c>{"material": "stahl"}</c>); left out, they stay as they are.</summary>
     public JsonElement? CustomFields { get; init; }
 
+    /// <summary>The revision the client saw (<c>PUT</c>); another one stored now is a conflict. Null checks nothing.</summary>
+    public long? Revision { get; init; }
+
     /// <summary>The custom fields as a form posts them (key → texts); a page fills it, the API never.</summary>
     [JsonIgnore]
     public IReadOnlyDictionary<string, string[]>? CustomPost { get; init; }
@@ -303,7 +306,16 @@ public sealed record CategoryDto(Guid Id, string Name, string? Description, Guid
 /// <param name="Description">A description.</param>
 /// <param name="ParentId">The category above; null for a root. Never the category itself or one below it.</param>
 /// <param name="SortOrder">The place among its siblings.</param>
-public sealed record CategoryInput(Guid? Id, string? Name, string? Description = null, Guid? ParentId = null, int SortOrder = 0);
+/// <param name="Revision">The revision the client saw (<c>PUT</c>); null checks nothing.</param>
+public sealed record CategoryInput(Guid? Id, string? Name, string? Description = null, Guid? ParentId = null, int SortOrder = 0, long? Revision = null);
+
+/// <summary>The body of a <c>DELETE</c>: the revision the client saw.</summary>
+/// <param name="Revision">The revision; null checks nothing.</param>
+public sealed record ItemRevisionInput(long? Revision);
+
+/// <summary>The body of <c>PUT items/{id}/images/order</c>: the pictures in their new order.</summary>
+/// <param name="Order">The ids of the pictures; the first becomes the main picture.</param>
+public sealed record ItemImageOrderInput(IReadOnlyList<Guid> Order);
 
 /// <summary>A further price of an item: from a quantity on, for a price group, in a period; in the price mode of the item.</summary>
 /// <param name="Id">The id of the price.</param>

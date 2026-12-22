@@ -1,0 +1,64 @@
+@page
+@model MatBiz.Web.Areas.Items.Pages.Categories.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["items.Categories.Title"].Value;
+    ViewData["PageSub"] = L["items.Categories.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (L["items.Categories.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/items";
+    var empty = new EmptyStateModel("folder", L["items.Categories.Empty.Title"].Value, L["items.Categories.Empty.Text"].Value, true, Model.CanWrite ? "/items/Categories/Edit" : null, L["items.Categories.New"].Value);
+}
+<div class="mat-list">
+    @if (Model.Tree.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table" id="item-categories">
+                <caption class="mat-sr-only">@L["items.Categories.Title"]</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@L["items.Field.Name"]</th>
+                        <th scope="col" class="mat-num">@L["items.Categories.Items"]</th>
+                        @if (Model.CanWrite)
+                        {
+                            <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var category in Model.Tree)
+                    {
+                        <tr data-category="@category.Id" data-depth="@category.Depth">
+                            <td class="mat-table__primary" data-label="@L["items.Field.Name"]">
+                                @if (category.Depth > 0)
+                                {
+                                    <span class="mat-muted" aria-hidden="true">@(string.Concat(Enumerable.Repeat("\u2014 ", category.Depth)))</span>
+                                }
+                                <a href="/items?category=@category.Id">@category.Name</a>
+                            </td>
+                            <td class="mat-num" data-label="@L["items.Categories.Items"]">@category.ItemCount</td>
+                            @if (Model.CanWrite)
+                            {
+                                <td class="mat-table__cell-actions">
+                                    <div class="mat-table__actions">
+                                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/items/Categories/Edit?id=@category.Id" aria-label="@L["items.Edit.Action"]" data-tip="@L["items.Edit.Action"]">@UiHtml.Icon("edit")</a>
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/items/Categories/Edit">@UiHtml.Icon("plus")<span>@L["items.Categories.New"]</span></a>
+        }
+        <a class="mat-btn" href="/items">@UiHtml.Icon("tag")<span>@L["items.Title"]</span></a>
+    </div>
+</div>

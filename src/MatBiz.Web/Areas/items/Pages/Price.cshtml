@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Areas.Items.Pages.PriceModel
+@using MatBiz.Web.Areas.Items.Pages
+@{
+    Layout = "_BizLayout";
+    var back = $"/items/Details?id={Model.Id}&tab={DetailsModel.Prices}";
+    ViewData["Title"] = L["items.Price.New"].Value;
+    ViewData["PageSub"] = Model.Item.Number + " \u00b7 " + Model.Item.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (Model.Item.Number, back), (L["items.Price.New"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <p class="mat-muted mat-field--full">@L["items.Price.Text", ItemView.PriceMode(Model.Item.PriceMode)]</p>
+            <mat-field name="MinQuantity" kind="number" label="@L["items.Field.MinQuantity"]" hint="@Model.Item.UnitLabel" value="@Model.MinQuantity" min="0" step="any" required />
+            <mat-field name="Price" kind="number" label="@L["items.Field.Price"]" value="@Model.Price" min="0" step="0.01" required msg-required="@L["items.Error.PriceRequired"]" />
+            @if (Model.Groups.Count > 0)
+            {
+                <mat-field name="PriceGroup" kind="select" label="@L["items.Field.PriceGroup"]" value="@Model.PriceGroup" options="Model.Groups" full />
+            }
+            <mat-field name="ValidFrom" kind="date" label="@L["items.Field.ValidFrom"]" value="@Model.ValidFrom?.ToString("yyyy-MM-dd")" />
+            <mat-field name="ValidTo" kind="date" label="@L["items.Field.ValidTo"]" value="@Model.ValidTo?.ToString("yyyy-MM-dd")" />
+        </div>
+    </div>
+    <mat-buttons save="@L["items.Price.Add"].Value" back="@back" />
+</form>

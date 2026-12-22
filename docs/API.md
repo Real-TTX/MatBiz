@@ -175,3 +175,25 @@ des Moduls), alle über `IDocuments` des Kerns:
 Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems` (Festschreiben verweigert; die Probleme stehen im Beleg,
 `DocumentDto.Problems`), `action_not_allowed`, `counter_not_allowed`, `quantity_exceeds_open`, `sources_differ`, `source_not_issued`,
 `predecessor_not_allowed`, `module_off`. Der Vertrag der Wege und Formen liegt in `tests/contracts/documents.json`.
+## Endpunkte der Module
+
+### `items` (Artikel & Leistungen, V-02)
+
+- `GET items?q=&kind=goods|service&status=active|inactive|discontinued&category=<id>&page=` (Liste, K-12; Suche in Nummer, Name, GTIN,
+  Herstellernummer; eine Kategorie schließt ihre Unterkategorien ein), `POST items`, `GET/PUT/DELETE items/{id}` (`PUT`/`DELETE` mit
+  `revision`). Ohne `number` vergibt der Server die nächste Nummer des Kreises `items.goods` (`A-00001`) bzw. `items.service` (`L-00001`);
+  eine mitgeschickte Nummer muss in der Firma frei sein (`422 number_taken`). Der Artikel trägt die Satzklasse (`rateClass`: `standard`,
+  `reduced`, `zero` …), nie einen Prozentsatz; `priceMode` sagt, ob `salesPrice` und die weiteren Preise netto oder brutto sind.
+  `purchasePrice` und `margin` stehen nur mit dem Recht `items.purchase_prices` in den Antworten, sonst `null`; ohne das Recht bleibt ein
+  gespeicherter Einkaufspreis beim `PUT` unverändert. Eine Leistung hat nie `gtin`, Gewicht, Maße oder `tracksStock`.
+- `GET/POST items/{id}/prices`, `DELETE items/{id}/prices/{priceId}`: Staffel ab `minQuantity`, `priceGroup` (ein Wert von `contacts.group`,
+  nur wenn das Modul Kontakte an ist), `validFrom`/`validTo`.
+- `GET/POST items/{id}/images` (`multipart/form-data`, Feld `file`, dazu `altText`; PNG, JPEG, WebP, GIF bis 5 MB, höchstens 20),
+  `PUT items/{id}/images/order` (`{ "order": [ids] }`, das erste ist das Hauptbild), `GET items/{id}/images/{imageId}/content`,
+  `DELETE items/{id}/images/{imageId}`.
+- `GET items/{id}/variants`, `PUT items/{id}/variant-options` (`{ "options": [{ "name", "values" }] }`, höchstens 3 Merkmale mit 20 Werten),
+  `POST items/{id}/variants` (legt die fehlenden Kombinationen als eigene Artikel an und gibt sie zurück).
+- `GET/POST items/categories`, `PUT/DELETE items/categories/{id}`: Baum über `parentId`, Name je Ebene eindeutig (`409 name_taken`), nie
+  unter sich selbst (`422 below_itself`); Löschen behält die Artikel.
+- `GET items/{id}/line?quantity=&priceGroup=&day=&priceMode=Net|Gross`: was eine Belegposition übernimmt (Text, Einheit, Satzklasse, der
+  passende Preis im verlangten Preismodus); dieselbe Antwort wie `IItemReader.LineAsync`.

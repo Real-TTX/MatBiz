@@ -32,6 +32,12 @@ public sealed partial class ItemService
     /// <summary>Whether the actor sees and changes purchase prices and margins.</summary>
     public bool SeesPurchasePrices => _context.SeesPurchasePrices;
 
+    /// <summary>Whether the actor may create and change items.</summary>
+    public bool CanWrite => _context.Actor.Has(ItemsModule.Write);
+
+    /// <summary>Whether the actor may delete items.</summary>
+    public bool CanDelete => _context.Actor.Has(ItemsModule.Delete);
+
     /// <summary>Whether price groups exist (the module contacts is on).</summary>
     public bool HasPriceGroups => _context.HasPriceGroups;
 
@@ -40,6 +46,9 @@ public sealed partial class ItemService
 
     /// <summary>The rate classes an item may carry.</summary>
     public Task<IReadOnlyList<string>> RateClassesAsync(CancellationToken ct = default) => _context.RateClassesAsync(ct);
+
+    /// <summary>Today in the time zone of the one who acts (the default day of a price).</summary>
+    public DateOnly Today => _context.Today;
 
     /// <summary>The rate class and price mode a new item starts with.</summary>
     public (string RateClass, PriceMode PriceMode) Defaults => (_context.DefaultRateClass, _context.DefaultPriceMode);

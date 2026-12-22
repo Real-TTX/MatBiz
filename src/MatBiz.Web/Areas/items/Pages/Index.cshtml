@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Areas.Items.Pages.IndexModel
+@using MatBiz.Contracts.Items
+@using MatBiz.Kernel.Texts
+@using MatBiz.Web.Areas.Items.Pages
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["items.Title"].Value;
+    ViewData["PageSub"] = L["items.Sub"].Value;
+    var list = Model.List;
+    var language = BizLanguages.Current;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ItemListItem>("number", @<a href="/items/Details?id=@item.Id">@item.Number</a>, mono: true),
+            BizTable.Column<ItemListItem>("name", @<text><a href="/items/Details?id=@item.Id">@item.Name</a>@if (item.Variant is { Length: > 0 } variant) { <span class="mat-badge mat-badge--soft" data-variant>@variant</span> }</text>),
+            BizTable.Column<ItemListItem>("category", @<text>@item.Category</text>, hideOnPhone: true),
+            BizTable.Column<ItemListItem>("unit", @<text>@(Model.Units.GetValueOrDefault(item.Unit, item.Unit))</text>, hideOnPhone: true),
+            BizTable.Column<ItemListItem>("price", @<text>@ItemView.Money(item.SalesPrice, language)</text>),
+            BizTable.Column<ItemListItem>("purchase", @<text>@ItemView.Money(item.PurchasePrice, language)</text>, hideOnPhone: true),
+            BizTable.Column<ItemListItem>("margin", @<text>@ItemView.Percent(item.Margin, language)</text>, hideOnPhone: true),
+            BizTable.Column<ItemListItem>("status", @<span class="mat-badge @ItemView.Tone(item.Status)">@ItemView.Status(item.Status)</span>),
+            BizTable.Column<ItemListItem>("gtin", @<text>@item.Gtin</text>, mono: true, hideOnPhone: true),
+        ],
+        item => Model.CanWrite
+            ? [new RowAction("edit", L["items.Edit.Action"].Value, "/items/Edit?id=" + item.Id)]
+            : []);
+}
+<div class="mat-list">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("tag", L["items.Empty.Title"].Value, L["items.Empty.Text"].Value, Model.CanWrite ? "/items/Edit" : null, L["items.New"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+    <div class="mat-actions">
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="/items/Edit">@UiHtml.Icon("plus")<span>@L["items.New"]</span></a>
+        }
+        <a class="mat-btn" href="/items/Categories">@UiHtml.Icon("folder")<span>@L["items.Categories.Title"]</span></a>
+    </div>
+</div>

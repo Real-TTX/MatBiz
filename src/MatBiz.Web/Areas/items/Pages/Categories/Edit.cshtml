@@ -1,0 +1,28 @@
+@page
+@model MatBiz.Web.Areas.Items.Pages.Categories.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["items.Categories.New"].Value : Model.Shown!;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["items.Categories.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["items.Title"].Value, "/items"), (L["items.Categories.Title"].Value, "/items/Categories"), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/items";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["items.Field.Name"]" required value="@Model.Name" maxlength="100" msg-required="@L["items.Error.NameRequired"]" full />
+            <mat-field name="ParentId" kind="select" label="@L["items.Categories.Parent"]" value="@Model.ParentId" options="Model.Parents" />
+            <mat-field name="SortOrder" kind="number" label="@L["items.Categories.SortOrder"]" value="@Model.SortOrder" step="1" />
+            <mat-field name="Description" kind="textarea" label="@L["items.Categories.Description"]" value="@Model.Description" maxlength="1000" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["items.Create"].Value : L["items.Save"].Value)" back="/items/Categories" delete-handler="@(Model.CanDelete ? "Delete" : null)"
+                 delete-confirm="@L["items.Categories.DeleteConfirm"]" />
+</form>
