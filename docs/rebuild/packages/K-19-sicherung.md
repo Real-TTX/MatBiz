@@ -162,5 +162,4 @@ DTOs in `src/MatBiz.Contracts/Backup/`.
 - **Seiten:** „Prüfen" speichert das Ziel und prüft es. Die Wiederherstellung kann auch eine Sicherheitskopie wählen. Das Wort der
   Bestätigung ist `WIEDERHERSTELLEN` (englisch `RESTORE`). Das Ergebnis steht in der Antwort selbst, denn danach ist niemand mehr angemeldet.
 - **Tests:** `tests/MatBiz.Tests/Backup/` (38 Tests; SMB gegen einen Wegwerf-Samba `dockurr/samba` auf Port 445), Ende zu Ende
-  `tests/e2e/flows/19-backup.mjs` (beide Ansichten grün). `tests/e2e/shots.mjs` beginnt auf `next` mit einem kaputten Rest
-  (`l === 'airy'`) und bricht ab; Bilder gibt es deshalb noch keine (nicht Teil dieses Pakets).
+  `tests/e2e/flows/19-backup.mjs` (beide Ansichten grün, Bilder `backup-overview`, `backup-plan`, `backup-restore-phone`).
