@@ -1,4 +1,4 @@
-l === 'airy'// The pictures of MatBiz (README, docs/images): every flow file names its own in `export const shots = [{ name, path, width, dark?,
+// The pictures of MatBiz (README, docs/images): every flow file names its own in `export const shots = [{ name, path, width, dark?,
 // fullPage? }]`; width 1360 makes a 1360×900 picture, width 390 a 390×844 one, both at 2×. A flow file may export
 // `before({ page, base, account })`, which runs once per size before any picture (from K-03 on: signing in).
 // data-look must be "airy" (the MatUi look); a page without it is not pictured and fails the run.
