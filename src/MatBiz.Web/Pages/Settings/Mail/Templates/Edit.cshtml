@@ -20,7 +20,7 @@
     }
 </mat-tabs>
 <p class="mat-hint" id="mail-template-state">@(template.Customized ? L["mail.Edit.Customized"] : L["mail.Edit.IsDefault"])</p>
-<form class="mat-form" method="post" novalidate id="mail-template">
+<form class="mat-form" method="post" action="@Model.UrlOf(template.Language)" novalidate id="mail-template">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Key" value="@template.Key" />
     <input type="hidden" name="Language" value="@template.Language" />

@@ -267,6 +267,9 @@ public sealed class MailPageTests(MailFactory app)
             Assert.Contains("Probe Klangwerk HiFi GmbH", html, StringComparison.Ordinal);
             Assert.Contains("mail-template-unknown", html, StringComparison.Ordinal);
             Assert.Contains("{Kunde}", html, StringComparison.Ordinal);
+
+            // the form keeps its own address: saving after a preview saves (the address of the preview names its handler)
+            Assert.Contains($"action=\"/Settings/Mail/Templates/Edit?key={MailService.TestTemplate}&language=de\"", html, StringComparison.Ordinal);
         }
 
         Assert.False((await app.AsAsync(TestActors.Person(company.Id, KernelRights.MailManage), sp => sp.GetRequiredService<IMailTemplates>().GetAsync(MailService.TestTemplate, "de")))!.Customized);

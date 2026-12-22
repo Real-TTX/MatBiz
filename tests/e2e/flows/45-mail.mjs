@@ -50,8 +50,8 @@ export default async function mail({ page, base, view, check, shot, noOverflow, 
   await submit(page, page.locator('#mail-template-preview-button'));
   const preview = (await page.locator('#mail-preview-subject').textContent())?.trim() ?? '';
   check(preview === `E2E ${view.width} Klangwerk HiFi GmbH`, `the preview shows the sample values (${preview})`);
-  await submit(page, page.locator('#mail-template button[type="submit"]').first());
-  check(await page.locator('#mail-template input[name="Subject"]').inputValue() === `E2E ${view.width} {Company}`, 'the template is saved');
+  await submit(page, page.locator('#mail-template button.mat-btn--primary'));
+  check(await page.locator('#mail-template input[name="Subject"]').inputValue() === `E2E ${view.width} {Company}` && new URL(page.url()).searchParams.get('handler') === null && await page.locator('#mail-template-preview-button').count() === 1, 'the template is saved');
   check(await noOverflow(page), `the template fits ${view.width} px`);
   await page.goto(base + '/Settings/Mail/Templates', { waitUntil: 'networkidle' });
   check(await page.locator('#mail-templates .mat-pill--accent').count() >= 1, 'the list marks the template as changed');
