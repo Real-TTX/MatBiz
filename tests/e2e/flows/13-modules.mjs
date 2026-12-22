@@ -50,7 +50,7 @@ export default async function modules({ page, base, view, check, shot, noOverflo
   check(new URL(page.url()).pathname === '/Settings/Modules/Edition', `a card leads to its preview (${page.url()})`);
   check(await main.locator('[data-change="sample.Menu.Notes"]').count() === 1, 'the preview lists the term of the notes');
   check(await main.locator('[data-change="contacts"][data-kind="Unavailable"]').count() === 1, 'a module that is not there yet is "noch nicht verfügbar"');
-  check((await main.locator('[data-section="home"]').textContent())?.includes('wird noch nicht angewendet') === true, 'the home page is not applied yet');
+  check(await main.locator('[data-section="home"] [data-change="reports.revenue"][data-kind="Unavailable"]').count() === 1, 'a tile of "Heute" that is not there yet is "noch nicht verfügbar"');
   check(await noOverflow(page), `the preview fits ${view.width} px`);
   await shot('modules-edition');
 
