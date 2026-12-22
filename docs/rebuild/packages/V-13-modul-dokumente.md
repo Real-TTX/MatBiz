@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-15]
-status: in-arbeit
+status: fertig
 ---
 
 # V-13 · Modul Dokumente
@@ -96,16 +96,16 @@ Werteliste `documents.kind` mit den Werten aus `DocumentKind` (Generation 2): `c
 
 ## Fertig, wenn
 
-- [ ] `DocumentsTests.A_document_is_uploaded_versioned_and_downloaded` (Port) und `…The_same_content_is_not_a_new_version`.
-- [ ] `DocumentsTests.Files_a_browser_could_run_are_refused_whatever_the_settings_say` (Port, Fehler kommt aus K-15).
-- [ ] `DocumentsTests.Reading_is_not_uploading` (Port: ohne `documents.write` 403) und `…Deleting_needs_its_own_right_and_keeps_the_files`.
-- [ ] `DocumentsTests.Another_company_never_sees_a_document_or_its_file`.
-- [ ] `DocumentsTests.Switched_off_the_module_answers_404_module_off_and_on_again_everything_is_back`.
-- [ ] Suche, `GET changes` und Kachel liefern das neue Dokument; ein Ereignis je Änderung mit der Nutzlast ohne Inhalt.
-- [ ] API-Tests für jeden Endpunkt inklusive `409` bei alter `revision` und Wiederholung eines `POST` mit gleicher `id`; Vertragstest grün.
-- [ ] Ende zu Ende (Rahmen aus F-06): Dokument hochladen, neue Version, alte Version herunterladen, Modul aus- und einschalten; alle
+- [x] `DocumentsTests.A_document_is_uploaded_versioned_and_downloaded` (Port) und `…The_same_content_is_not_a_new_version`.
+- [x] `DocumentsTests.Files_a_browser_could_run_are_refused_whatever_the_settings_say` (Port, Fehler kommt aus K-15).
+- [x] `DocumentsTests.Reading_is_not_uploading` (Port: ohne `documents.write` 403) und `…Deleting_needs_its_own_right_and_keeps_the_files`.
+- [x] `DocumentsTests.Another_company_never_sees_a_document_or_its_file`.
+- [x] `DocumentsTests.Switched_off_the_module_answers_404_module_off_and_on_again_everything_is_back`.
+- [x] Suche, `GET changes` und Kachel liefern das neue Dokument; ein Ereignis je Änderung mit der Nutzlast ohne Inhalt.
+- [x] API-Tests für jeden Endpunkt inklusive `409` bei alter `revision` und Wiederholung eines `POST` mit gleicher `id`; Vertragstest grün.
+- [x] Ende zu Ende (Rahmen aus F-06): Dokument hochladen, neue Version, alte Version herunterladen, Modul aus- und einschalten; alle
       Seiten bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün (kein `DbContext` in `MatBiz.Web`), Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün (kein `DbContext` in `MatBiz.Web`), Build ohne Warnung.
 
 ## Hinweise
 
@@ -113,3 +113,37 @@ Werteliste `documents.kind` mit den Werten aus `DocumentKind` (Generation 2): `c
   „Eigene Auswahl" (K-22) schaltet es ein.
 - Der Satz auf der Bindungsseite und die Zeile der Karte „MatPaper" gehören C-07 (Schritt 7 verweist nur darauf).
 - MatPaper ersetzt das Modul nur für Menschen, die dort ablegen. MatBiz kopiert nichts von selbst dorthin und löscht hier nie etwas.
+
+## Umsetzung (22.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Documents` (`DocumentsModule`, Order 100, Bereich Betrieb): Rechte, Menü, „Neu" → `/documents/Upload`,
+  Datensatzart `documents.document` mit `RecordSource<DocumentSource>()`, eigene Felder, Werteliste `documents.kind` (sieben Werte),
+  vier Ereignisse mit `FiledDocumentEvent`, Kachel `documents.overview`, `AddChangeRecords<DocumentChangeRecords>()`, Liste
+  `documents.documents`, Demodaten `DocumentsDemo` (Order 800). Migration `Documents` (Schema `documents`).
+- **Abweichung Namen:** Die DTOs heißen `FiledDocumentDto`, `FiledDocumentListItemDto`, `FiledDocumentVersionDto`, `FiledDocumentInput`
+  und `FiledDocumentEvent` und liegen in `src/MatBiz.Contracts/Filing/` (Namensraum `MatBiz.Contracts.Filing`), nicht in
+  `Contracts/Documents/`: Dort legt der Belegkern (V-04) `DocumentDto`/`DocumentInput` ab; zwei `DocumentDto` stießen im Code und als
+  Schema im OpenAPI-Vertrag zusammen. Die Tests liegen aus demselben Grund in `tests/MatBiz.Tests/Filing/`. Contracts 0.26.0.
+- **Abweichung Feature:** `documents.filing` statt `documents` – der Kern verlangt das Präfix des Moduls mit Punkt (K-05).
+- **Daten:** `DocumentVersion` hat zusätzlich `CreatedByName` (die Person der Version, wie `StoredFile.CreatedByName`), ist
+  `IAuditChild` des Dokuments (Versionen stehen in dessen Verlauf) und `INotInChangeLog`: `GET changes` liefert nur `documents.document`,
+  mit den Versionen im Datensatz.
+- **Dienst:** `DocumentService` prüft die Eingaben, bevor die Datei in den Speicher des Kerns geht (`IFiles.SaveAsync(upload, "document")`).
+  `same_content` (Feld `file`) prüft er vor dem Speichern, wenn die Größe der aktuellen Version gleicht (Hash über eine temporäre Datei);
+  nennt ein Absender eine falsche Länge, greift dieselbe Prüfung nach dem Speichern über den Hash des Speichers (die Kopie bleibt dann
+  liegen, wie jede Datei). Fehler eigener Felder: `DocumentFieldsException` (alle Fehler je `cf.<schlüssel>`; die API meldet den ersten).
+  Lesen verlangt `documents.read`, also auch `OpenAsync` (der Dateispeicher prüft nur die Firma). Neue Werte von `KindKey` müssen aktiv
+  sein, ein abgeschalteter bleibt am Dokument gültig.
+- **Liste:** Filter `kind` (Werte der Firma), `tag` (Schlagwörter in Gebrauch, höchstens 200) und die eigenen Felder; Sortierung
+  `updated` (Vorgabe, absteigend), `title`, `size`, `created`. Schlagwörter werden auf den Seiten mit Komma getrennt eingegeben (Textfeld;
+  das MatUi-Feld `tags` ist noch nirgends erprobt).
+- **Download:** Handler `Details?handler=Download&version=` und `GET documents/{id}/content` über `FileDownload` (K-15): `attachment`,
+  `nosniff`, Sandbox. Die Antwort ist nie `text/html` (HTML/SVG nimmt der Dateispeicher nie an), deshalb braucht der Service Worker
+  (K-23) keinen Eintrag in `NEVER`: `isPage` legt nur HTML ab.
+- **Kachel:** Zahl, belegter Platz aller Versionen, neu in 30 Tagen; eine Abfrage, unabhängig vom Zeitraum der Seite (Bestand).
+- **Tests der anderen:** Ein echtes Modul neben dem Beispielmodul änderte 26 Kerntests, die „alle Module" aufzählten. Neu
+  `tests/MatBiz.Tests/Support/ProductModules.cs` (`Ids`, `Core`, `Owns`, `Without`): Diese Tests lassen die Module des Produkts aus oder
+  schalten sie in ihrer frischen Firma ab. Spätere Module (V-01, V-02 …) brauchen dort nichts mehr; nur wer andere Module in
+  `Requires` führt, muss beim Abschalten in `ShellPageTests`/`VisibilityTests`/`HomeTests` die Reihenfolge beachten.
+- **Verträge:** `tests/contracts/openapi-v1.json` und `events.json` um das Modul ergänzt; `lists.json` prüft weiter nur die Liste des
+  Beispielmoduls.

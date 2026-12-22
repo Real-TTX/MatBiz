@@ -46,7 +46,8 @@ export default async function documents({ page, base, view, check, shot, noOverf
   check(await inMenu(page), 'the menu has "Dokumente"');
 
   // upload on its own page: without a title the file name is the title
-  await go(page, 'main a[href="/documents/Upload"]');
+  check(await page.locator('#documents-upload').count() === 1, 'the head of the list offers "Hochladen"');
+  await page.goto(base + (await page.getAttribute('#documents-upload', 'href')), { waitUntil: 'networkidle' });
   check(new URL(page.url()).pathname === '/documents/Upload', `"Hochladen" opens the upload (${page.url()})`);
   check(await noOverflow(page), `the upload fits ${view.width} px`);
   await page.setInputFiles('main #document-upload input[type="file"]', { name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from('Messwerte Version 1\n', 'utf8') });
