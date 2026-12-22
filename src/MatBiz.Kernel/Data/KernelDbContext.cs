@@ -18,6 +18,13 @@ internal sealed class KernelDbContext(DbContextOptions<KernelDbContext> options,
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(KernelDbContext).Assembly);
+
+    /// <summary>An issued document never changes (V-04, <see cref="Documents.DocumentGuard"/>): checked before every save.</summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await Documents.DocumentGuard.CheckAsync(this, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 }
 
 /// <summary>For <c>dotnet ef</c>: <c>dotnet ef migrations add &lt;Name&gt; --project src/MatBiz.Kernel --startup-project src/MatBiz.Kernel</c>.</summary>

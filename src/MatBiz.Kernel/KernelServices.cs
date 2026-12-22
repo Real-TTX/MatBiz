@@ -56,6 +56,9 @@ public static class KernelServices
         // K-18: "Heute" with the tiles of the modules, the layout per company and the section "home" of an industry
         Home.HomeServices.AddHome(services);
 
+        // V-04: the document core (document types of the modules, drafts, issue, counter documents, chain), the tax profile, payment terms
+        Documents.DocumentServices.AddDocuments(services);
+
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 

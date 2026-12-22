@@ -74,5 +74,6 @@
   "events.Event.CompanyCreated": "A company was created.",
   "events.Event.CompanyChanged": "The master data, a bank account or the logo of a company changed, or it was taken into use again.",
   "events.Event.CompanyDeactivated": "A company was taken out of use.",
+  "events.Event.DocumentDeleted": "A draft of a document was deleted.",
   "events.Event.WebhookTest": "A test message to a single webhook (\"Send test\")."
 }

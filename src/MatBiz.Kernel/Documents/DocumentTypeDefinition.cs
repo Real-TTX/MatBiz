@@ -1,0 +1,204 @@
+using MatBiz.Contracts.Documents;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Modules;
+
+namespace MatBiz.Kernel.Documents;
+
+/// <summary>A field of a document type, in the head (<see cref="DocumentTypeDefinition.Fields"/>) or at its lines (<see cref="DocumentTypeDefinition.LineFields"/>).</summary>
+/// <param name="Key">The key in the JSON of the fields.</param>
+/// <param name="Type">How it is entered and stored.</param>
+/// <param name="Required">Whether it must be filled before the issue (a draft may leave it empty).</param>
+/// <param name="LabelKey">The text key of its name.</param>
+public sealed record DocumentFieldDefinition(string Key, DocumentFieldType Type, bool Required, string LabelKey);
+
+/// <summary>
+/// A document type (V-04): a module declares it in its manifest with <see cref="DocumentManifest.DocumentType"/> and gets the document core
+/// for it: storage, totals, tax, number, issue with hash, counter documents and the chain. The <see cref="Id"/> is
+/// <c>&lt;module&gt;.&lt;name&gt;</c> and contract; the API is <c>/api/apps/v1/&lt;module&gt;/&lt;ApiSegment&gt;</c> (<c>DocumentApi.MapDocumentType</c>).
+/// </summary>
+public sealed record DocumentTypeDefinition
+{
+    /// <summary><c>&lt;module&gt;.&lt;name&gt;</c> (<c>invoicing.invoice</c>).</summary>
+    public required string Id { get; init; }
+
+    /// <summary>The module; set by the manifest.</summary>
+    public string ModuleId { get; init; } = string.Empty;
+
+    /// <summary>The segment of its API below the module (<c>invoices</c>).</summary>
+    public required string ApiSegment { get; init; }
+
+    /// <summary>The text key of its name (<c>Rechnung</c>).</summary>
+    public required string NameKey { get; init; }
+
+    /// <summary>The text key of the title on the paper.</summary>
+    public required string TitleKey { get; init; }
+
+    /// <summary>Sales (output tax) or purchases (input tax).</summary>
+    public TaxDirection Direction { get; init; } = TaxDirection.Output;
+
+    /// <summary>The role of the contact (<c>customer</c>, <c>supplier</c>), for the page that picks it.</summary>
+    public string? ContactRole { get; init; }
+
+    /// <summary>The number range (declared with the type when the module does not declare it itself).</summary>
+    public required string NumberRange { get; init; }
+
+    /// <summary>The pattern a company starts the range with (<c>RE-{YYYY}-{NNNN}</c>).</summary>
+    public required string DefaultPattern { get; init; }
+
+    /// <summary>When the number is taken: at the issue (gapless, the default) or when the draft is made.</summary>
+    public NumberAt NumberAt { get; init; } = NumberAt.Issued;
+
+    /// <summary>Whether the paper shows prices (a delivery note does not).</summary>
+    public bool ShowPrices { get; init; } = true;
+
+    /// <summary>Whether the document moves goods (delivery note, goods receipt); extensions of lines ask it (K-13).</summary>
+    public bool MovesGoods { get; init; }
+
+    /// <summary>The states (<see cref="DocumentFlow"/>: exactly one of phase Draft).</summary>
+    public required IReadOnlyList<DocumentState> States { get; init; }
+
+    /// <summary>The transitions.</summary>
+    public required IReadOnlyList<DocumentTransition> Transitions { get; init; }
+
+    /// <summary>The state a document takes when counter documents took it back completely; null keeps the state (only the phase becomes Cancelled).</summary>
+    public string? CancelledState { get; init; }
+
+    /// <summary>The types a document of this type may be made from (<c>IDocuments.CreateSuccessorAsync</c>).</summary>
+    public IReadOnlyList<string> Predecessors { get; init; } = [];
+
+    /// <summary>The type of the counter documents; null: this type itself.</summary>
+    public string? CounterTypeId { get; init; }
+
+    /// <summary>The fields of the head (stored in <c>Fields</c>, fixed with the document and in its hash).</summary>
+    public IReadOnlyList<DocumentFieldDefinition> Fields { get; init; } = [];
+
+    /// <summary>The fields of the lines.</summary>
+    public IReadOnlyList<DocumentFieldDefinition> LineFields { get; init; } = [];
+
+    /// <summary>The keys of the facts in the head of the paper (V-07).</summary>
+    public IReadOnlyList<string> Facts { get; init; } = [];
+
+    /// <summary>The right to read documents of the type.</summary>
+    public required string ReadPermission { get; init; }
+
+    /// <summary>The right to create and change drafts (and of transitions without a right of their own).</summary>
+    public required string WritePermission { get; init; }
+
+    /// <summary>The right to issue (transitions with <see cref="DocumentEffect.Issue"/> without a right of their own) and to make counter documents.</summary>
+    public required string IssuePermission { get; init; }
+
+    /// <summary>The right to delete drafts.</summary>
+    public required string DeletePermission { get; init; }
+
+    /// <summary>The checked flow of the states.</summary>
+    public DocumentFlow Flow => _flow ??= new DocumentFlow(States, Transitions, CancelledState);
+
+    private DocumentFlow? _flow;
+
+    /// <summary>The right a transition needs.</summary>
+    public string PermissionOf(DocumentTransition transition)
+    {
+        ArgumentNullException.ThrowIfNull(transition);
+        return transition.Permission ?? (transition.Effect == DocumentEffect.Issue ? IssuePermission : WritePermission);
+    }
+
+    /// <summary>What is wrong with the definition (for the start of the application); empty when all is well.</summary>
+    public IReadOnlyList<string> Problems()
+    {
+        var problems = new List<string>();
+        if (!Id.StartsWith(ModuleId + ".", StringComparison.Ordinal) || Id.Length <= ModuleId.Length + 1)
+        {
+            problems.Add($"The document type '{Id}' must begin with '{ModuleId}.'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(ApiSegment) || !ApiSegment.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
+        {
+            problems.Add($"The document type '{Id}' needs an API segment of lower case letters, digits and dashes.");
+        }
+
+        problems.AddRange(DocumentFlow.Problems(States, Transitions, CancelledState).Select(p => $"The document type '{Id}': {p}"));
+        foreach (var field in Fields.Concat(LineFields).GroupBy(f => f.Key, StringComparer.Ordinal).Where(g => g.Count() > 1 && g.Key.Length > 0))
+        {
+            problems.Add($"The document type '{Id}' has the field '{field.Key}' twice.");
+        }
+
+        return problems;
+    }
+}
+
+/// <summary>A document type in a manifest, with its handler (<see cref="IDocumentTypeHandler"/>), if any.</summary>
+/// <param name="Definition">The type.</param>
+/// <param name="Handler">Its handler; null for none.</param>
+public sealed record DocumentTypeContribution(DocumentTypeDefinition Definition, Type? Handler);
+
+/// <summary>A validator of documents in a manifest (<see cref="IDocumentValidator"/>).</summary>
+/// <param name="Implementation">The validator.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record DocumentValidatorDefinition(Type Implementation, string ModuleId);
+
+/// <summary>A step of the issue in a manifest (<see cref="IDocumentIssueStep"/>).</summary>
+/// <param name="Implementation">The step.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record DocumentIssueStepDefinition(Type Implementation, string ModuleId);
+
+/// <summary>A source of tax data in a manifest (<see cref="ITaxProfileSource"/>).</summary>
+/// <param name="Implementation">The source.</param>
+/// <param name="ModuleId">The module.</param>
+public sealed record TaxProfileSourceDefinition(Type Implementation, string ModuleId);
+
+/// <summary>
+/// The declarations of the document core in a manifest (K-05's seam <see cref="ModuleBuilder.Add{T}"/>): what a module declares here is there
+/// while the module is on in the company of the one who acts, and gone while it is off.
+/// </summary>
+public static class DocumentManifest
+{
+    /// <summary>
+    /// A document type of the module (<c>AddDocumentType</c> of the package V-04): with its number range, unless the module declares that range
+    /// itself.
+    /// </summary>
+    public static ModuleBuilder DocumentType(this ModuleBuilder module, DocumentTypeDefinition definition) => Add(module, definition, null);
+
+    /// <summary>A document type with its handler, which hears every transition (<see cref="IDocumentTypeHandler"/>).</summary>
+    public static ModuleBuilder DocumentType<THandler>(this ModuleBuilder module, DocumentTypeDefinition definition)
+        where THandler : class, IDocumentTypeHandler =>
+        Add(module, definition, typeof(THandler));
+
+    /// <summary>A validator that adds problems to documents when they are saved and issued (<see cref="IDocumentValidator"/>).</summary>
+    public static ModuleBuilder DocumentValidator<TValidator>(this ModuleBuilder module)
+        where TValidator : class, IDocumentValidator
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return module.Add(new DocumentValidatorDefinition(typeof(TValidator), module.ModuleId));
+    }
+
+    /// <summary>A step of the issue of every document type (<see cref="IDocumentIssueStep"/>; V-07 and V-08 put PDF and XML there).</summary>
+    public static ModuleBuilder DocumentIssueStep<TStep>(this ModuleBuilder module)
+        where TStep : class, IDocumentIssueStep
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return module.Add(new DocumentIssueStepDefinition(typeof(TStep), module.ModuleId));
+    }
+
+    /// <summary>A source of tax data laid over the profile of the company (<see cref="ITaxProfileSource"/>, S-01).</summary>
+    public static ModuleBuilder TaxProfileSource<TSource>(this ModuleBuilder module)
+        where TSource : class, ITaxProfileSource
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return module.Add(new TaxProfileSourceDefinition(typeof(TSource), module.ModuleId));
+    }
+
+    private static ModuleBuilder Add(ModuleBuilder module, DocumentTypeDefinition definition, Type? handler)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(definition);
+        var owned = definition with { ModuleId = module.ModuleId };
+        module.Add(new DocumentTypeContribution(owned, handler));
+        if (!module.Contributions.OfType<Numbers.NumberRangeDefinition>().Any(r => string.Equals(r.Key, owned.NumberRange, StringComparison.Ordinal)))
+        {
+            module.NumberRange(owned.NumberRange, owned.NameKey, owned.DefaultPattern);
+        }
+
+        return module;
+    }
+}

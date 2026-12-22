@@ -92,6 +92,9 @@ are found through `RecordType(…)` and `RecordSource<T>()` (search, `/Open/{typ
 actions to records of other modules with `RecordTabs<T>()`/`RecordActions<T>()` (pages draw `_RecordTabs`, `_RecordActions`, `_RecordHead`)
 and fields to lines of documents with `LineExtension<T>()`. Its tiles on "Heute" are `ITile`s declared with `Tile<T>()` (K-18: one query each, figures
 for `TileContext.From`–`To`, values formatted and raw; template `MatBiz.Sample/Business/SampleTiles.cs`).
+Its document types (V-04): `module.DocumentType(definition)` (or `DocumentType<THandler>`) in the manifest, states and transitions as data
+(`DocumentFlow`), the API through `DocumentApi.MapDocumentType(group, typeId)` in its `IModuleApi`; documents are stored, numbered, issued and
+chained by the kernel's `IDocuments`, never in the module's own schema (its extra tables refer to `DocumentAppId`).
 A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`

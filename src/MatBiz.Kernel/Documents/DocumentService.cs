@@ -1,0 +1,328 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Extensions;
+using MatBiz.Contracts.Lists;
+using MatBiz.Domain.Documents;
+using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Extensions;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Numbers;
+using MatBiz.Kernel.Texts;
+using Microsoft.EntityFrameworkCore;
+
+namespace MatBiz.Kernel.Documents;
+
+/// <summary>
+/// <see cref="IDocuments"/>: drafts (this file), the computation of a document (<c>DocumentService.Compute.cs</c>), transitions and the issue
+/// (<c>DocumentService.Issue.cs</c>), counter documents, successors and the chain (<c>DocumentService.Chain.cs</c>). The rules live in
+/// <c>MatBiz.Domain.Documents</c>; this class stores and orders them.
+/// </summary>
+internal sealed partial class DocumentService(
+    IBizHost host,
+    KernelDbContext db,
+    IDocumentTypes types,
+    ITaxProfiles taxes,
+    ICompanyReader companies,
+    INumbers numbers,
+    ILineExtensions extensions,
+    IModules modules,
+    IAuditLog audit,
+    IServiceProvider services) : IDocuments
+{
+    /// <summary>The most lines a document has.</summary>
+    public const int MaxLines = 1000;
+
+    private CompanyDto? _company;
+
+    private BizActor Actor => host.Actor;
+
+    // ------------------------------------------------------------------------------------------------------------- reading
+
+    public Task<IReadOnlyList<DocumentTypeDto>> TypesAsync(CancellationToken ct = default)
+    {
+        var company = RequireCompany();
+        IReadOnlyList<DocumentTypeDto> list =
+        [
+            .. types.On(company)
+                .Where(t => Actor.Has(t.Definition.ReadPermission))
+                .Select(t => TypeDto(t.Definition)),
+        ];
+        return Task.FromResult(list);
+    }
+
+    public async Task<DocumentPage> ListAsync(DocumentQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var type = Read(query.TypeId);
+        var page = (query.Page ?? new PageQuery()).Normalized();
+        var all = db.Set<Document>().AsNoTracking().Where(d => d.TypeId == type.Id);
+        var matching = all;
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            foreach (var word in query.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var pattern = "%" + word.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+                matching = matching.Where(d => EF.Functions.ILike(d.Number ?? string.Empty, pattern)
+                    || EF.Functions.ILike(d.Subject ?? string.Empty, pattern)
+                    || EF.Functions.ILike(d.Reference ?? string.Empty, pattern)
+                    || EF.Functions.ILike(d.ContactName ?? string.Empty, pattern));
+            }
+        }
+
+        if (query.State is { Length: > 0 } state)
+        {
+            matching = matching.Where(d => d.State == state);
+        }
+
+        if (query.Phase is { } phase)
+        {
+            matching = matching.Where(d => d.Phase == phase);
+        }
+
+        if (query.ContactId is { } contact)
+        {
+            matching = matching.Where(d => d.ContactAppId == contact);
+        }
+
+        if (query.From is { } from)
+        {
+            matching = matching.Where(d => d.DocumentDate >= from);
+        }
+
+        if (query.To is { } to)
+        {
+            matching = matching.Where(d => d.DocumentDate <= to);
+        }
+
+        var total = await all.CountAsync(ct);
+        var count = await matching.CountAsync(ct);
+        var rows = await matching
+            .OrderByDescending(d => d.DocumentDate).ThenByDescending(d => d.Id)
+            .Skip(page.Skip).Take(page.PageSize)
+            .Select(d => new DocumentListItem
+            {
+                Id = d.AppId,
+                TypeId = d.TypeId,
+                Kind = d.Kind,
+                Phase = d.Phase,
+                State = d.State,
+                Number = d.Number,
+                DocumentDate = d.DocumentDate,
+                DueDate = d.DueDate,
+                ContactId = d.ContactAppId,
+                ContactName = d.ContactName,
+                Subject = d.Subject,
+                NetTotal = d.NetTotal,
+                GrossTotal = d.GrossTotal,
+                Currency = d.Currency,
+                Revision = d.Revision,
+                Updated = d.UpdateDate,
+            })
+            .ToListAsync(ct);
+        return new DocumentPage(rows, total, count, page.Page, page.PageSize);
+    }
+
+    public async Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default)
+    {
+        var document = await LoadAsync(appId, tracking: false, ct);
+        if (document is null)
+        {
+            return null;
+        }
+
+        var type = Read(document.TypeId);
+        if (document.IsFixed)
+        {
+            return ToDto(document, type, []);
+        }
+
+        // a draft is alive: its problems are those of now
+        var problems = await ComputeAsync(document, type, LineStage.Draft, [], ct);
+        return ToDto(document, type, problems);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- drafts
+
+    public async Task<DocumentDto> CreateAsync(string typeId, DocumentInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var type = Write(typeId);
+        if (input.Id is { } wanted && wanted != Guid.Empty && await db.Set<Document>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(d => d.AppId == wanted, ct))
+        {
+            throw new BizException("invalid", "doc.Error.IdTaken") { Field = nameof(DocumentInput.Id) };
+        }
+
+        var document = New(type, input.Id);
+        var inputProblems = await ApplyAsync(document, input, type, ct);
+        return await SaveNewAsync(document, type, inputProblems, ct);
+    }
+
+    public async Task<DocumentDto> UpdateAsync(Guid appId, DocumentInput input, long? revision, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
+        var type = Write(document.TypeId);
+        db.ExpectRevision(document, revision);
+        RequireDraft(document);
+        var inputProblems = await ApplyAsync(document, input, type, ct);
+        var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
+        await db.SaveChangesAsync(ct);
+        return ToDto(document, type, problems);
+    }
+
+    public async Task DeleteDraftAsync(Guid appId, long? revision, CancellationToken ct = default)
+    {
+        var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
+        var type = Read(document.TypeId);
+        Actor.Demand(type.DeletePermission);
+        db.ExpectRevision(document, revision);
+        RequireDraft(document);
+
+        foreach (var line in document.Lines)
+        {
+            db.Remove(line);
+        }
+
+        db.Remove(document);
+        var links = await db.Set<DocumentLink>().Where(l => l.FromDocumentId == document.Id || l.ToDocumentId == document.Id).ToListAsync(ct);
+        db.RemoveRange(links);
+
+        // modules let go of what they reserved for the draft (time entries, sections of a site …)
+        db.Publish(DocumentEvents.Deleted, DocumentEvents.Version, new DocumentDeletedEvent(document.AppId, document.TypeId, document.Number));
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<DocumentDto> CalculateAsync(string typeId, DocumentInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var type = Write(typeId);
+        var document = New(type, input.Id);
+        var inputProblems = await ApplyAsync(document, input, type, ct);
+        var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
+        if (type.NumberAt == NumberAt.Created)
+        {
+            document.Number = await numbers.PeekAsync(type.NumberRange, document.DocumentDate, ct);
+        }
+
+        var dto = ToDto(document, type, problems);
+
+        return dto;
+    }
+
+    public async Task<DocumentDto> SetSentDatesAsync(Guid appId, DateOnly sentAt, CancellationToken ct = default)
+    {
+        var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
+        var type = Read(document.TypeId);
+        Actor.Demand(type.WritePermission);
+        document.FirstSentDate ??= sentAt;
+        document.LastSentDate = sentAt;
+        await db.SaveChangesAsync(ct);
+        return ToDto(document, type, document.IsFixed ? [] : await ComputeAsync(document, type, LineStage.Draft, [], ct));
+    }
+
+    public async Task<DocumentVerificationDto> VerifyAsync(Guid appId, CancellationToken ct = default)
+    {
+        var document = await LoadAsync(appId, tracking: false, ct) ?? throw NotFound();
+        Read(document.TypeId);
+        if (!document.IsFixed)
+        {
+            return new DocumentVerificationDto(document.AppId, false, true, null, null);
+        }
+
+        var computed = DocumentHash.Compute(await HashContentAsync(document, ct));
+        return new DocumentVerificationDto(document.AppId, true, string.Equals(computed, document.ContentHash, StringComparison.Ordinal), document.ContentHash, computed);
+    }
+
+    /// <summary>Saves a new document (with its number when the type numbers at creation) in one transaction.</summary>
+    private async Task<DocumentDto> SaveNewAsync(Document document, DocumentTypeDefinition type, IReadOnlyList<DocumentProblemDto> inputProblems, CancellationToken ct)
+    {
+        var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
+        db.Add(document);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (type.NumberAt == NumberAt.Created)
+        {
+            document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return ToDto(document, type, problems);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- helpers
+
+    private Document New(DocumentTypeDefinition type, Guid? id) => new()
+    {
+        AppId = id is { } given && given != Guid.Empty ? given : Guid.CreateVersion7(),
+        TypeId = type.Id,
+        Kind = DocumentKind.Regular,
+        Phase = DocumentPhase.Draft,
+        State = type.Flow.Initial.Key,
+        NumberRange = type.NumberRange,
+        DocumentDate = Today(),
+    };
+
+    /// <summary>A document of the company with its lines in their order.</summary>
+    private async Task<Document?> LoadAsync(Guid appId, bool tracking, CancellationToken ct)
+    {
+        RequireCompany();
+        var query = db.Set<Document>().Include(d => d.Lines.OrderBy(l => l.Position)).AsSplitQuery();
+        var document = await (tracking ? query : query.AsNoTracking()).FirstOrDefaultAsync(d => d.AppId == appId, ct);
+        if (document is not null)
+        {
+            // the history of a line names its document (also for lines loaded without tracking)
+            foreach (var line in document.Lines)
+            {
+                line.Document = document;
+            }
+        }
+
+        return document;
+    }
+
+    /// <summary>The type, when its module is on and the one who acts may read it.</summary>
+    private DocumentTypeDefinition Read(string? typeId)
+    {
+        var type = types.Require(typeId, RequireCompany()).Definition;
+        Actor.Demand(type.ReadPermission);
+        return type;
+    }
+
+    /// <summary>The type, when its module is on and the one who acts may write it.</summary>
+    private DocumentTypeDefinition Write(string? typeId)
+    {
+        var type = Read(typeId);
+        Actor.Demand(type.WritePermission);
+        return type;
+    }
+
+    private static void RequireDraft(Document document)
+    {
+        if (document.IsFixed)
+        {
+            throw Issued();
+        }
+    }
+
+    private long RequireCompany() => Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");
+
+    private async Task<CompanyDto> CompanyAsync(CancellationToken ct) => _company ??= await companies.CurrentAsync(ct);
+
+    /// <summary>Today in the time zone of the one who acts.</summary>
+    private DateOnly Today()
+    {
+        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var found)
+            ? found
+            : TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(host.Clock.GetUtcNow(), zone).DateTime);
+    }
+
+    private string T(string key, params object[] args) => Text.In(Actor.Language, key, args);
+
+    internal static BizException NotFound() => new("not_found", "doc.Error.NotFound");
+
+    internal static BizException Issued() => new(DocumentGuard.IssuedCode, "doc.Error.Issued");
+}

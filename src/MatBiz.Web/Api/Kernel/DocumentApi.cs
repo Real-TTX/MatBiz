@@ -1,0 +1,151 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Lists;
+using MatBiz.Domain.Documents;
+using MatBiz.Kernel.Documents;
+using MatBiz.Web.Hosting;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MatBiz.Web.Api.Kernel;
+
+/// <summary>
+/// The client API of the document core (V-04). <see cref="Map"/> mounts the payment terms of the company in <c>/api/apps/v1</c>;
+/// <see cref="MapDocumentType"/> is what a module calls in its <c>IModuleApi</c> to mount the endpoints of one of its document types under
+/// <c>/api/apps/v1/&lt;module&gt;/&lt;segment&gt;</c>, all over <see cref="IDocuments"/>. Actions run only through
+/// <c>POST …/{id}/actions/{action}</c>; which are allowed now says <c>DocumentDto.Actions</c>.
+/// </summary>
+public static class DocumentApi
+{
+    /// <summary>
+    /// Maps <c>GET payment-terms</c> (every member), <c>PUT payment-terms</c> (body <see cref="PaymentTermInput"/> with its <c>id</c> and
+    /// <c>revision</c>; creates when the id is new) and <c>DELETE payment-terms/{id}</c> (both with <c>kernel.company.manage</c>).
+    /// </summary>
+    public static RouteGroupBuilder Map(RouteGroupBuilder api)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+
+        api.MapGet("/payment-terms", (IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await terms.ListAsync(ct))));
+
+        api.MapPut("/payment-terms", (PaymentTermInput input, IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(() =>
+            ApiRevision.ChangeAsync(
+                async () => Results.Ok(await terms.SaveAsync(input, input.Revision, ct)),
+                async () => (await terms.ListAsync(ct)).FirstOrDefault(t => t.Id == input.Id))));
+
+        api.MapDelete("/payment-terms/{id:guid}", (Guid id, IPaymentTerms terms, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            await terms.DeleteAsync(id, ct);
+            return Results.NoContent();
+        }));
+
+        return api;
+    }
+
+    /// <summary>
+    /// Maps the endpoints of the document type <paramref name="typeId"/> into the group of its module (<paramref name="module"/>, already
+    /// <c>…/&lt;module&gt;</c>), below its <c>ApiSegment</c>:
+    /// <c>GET</c> (list: <c>q</c>, <c>state</c>, <c>phase</c>, <c>contact</c>, <c>from</c>, <c>to</c>, <c>page</c>, <c>pageSize</c>), <c>POST</c>
+    /// (create a draft), <c>POST calculate</c>, <c>GET/PUT/DELETE {id}</c> (<c>PUT</c> and <c>DELETE</c> with the <c>revision</c> in the body),
+    /// <c>POST {id}/actions/{action}</c> (body <see cref="DocumentActionInput"/>), <c>POST {id}/counter</c> (<see cref="CounterInput"/>),
+    /// <c>POST from</c> (<see cref="SuccessorInput"/>; the type is this one), <c>GET {id}/chain</c> and <c>GET {id}/open-quantities?target=</c>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No installed module declares <paramref name="typeId"/>, or it belongs to another module.</exception>
+    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
+        var type = ((IEndpointRouteBuilder)module).ServiceProvider.GetRequiredService<IDocumentTypes>().Find(typeId)?.Definition
+            ?? throw new InvalidOperationException($"No installed module declares the document type '{typeId}'.");
+        var group = module.MapGroup("/" + type.ApiSegment);
+
+        group.MapGet(string.Empty, (string? q, string? state, DocumentPhase? phase, Guid? contact, DateOnly? from, DateOnly? to, int? page, int? pageSize, IDocuments documents, CancellationToken ct) =>
+            CompanyApi.Run(async () => Results.Ok(await documents.ListAsync(
+                new DocumentQuery(typeId, q, state, phase, contact, from, to, new PageQuery(page ?? 1, Math.Min(pageSize ?? PageQuery.DefaultPageSize, 200))), ct))))
+            .RequireRight(type.ReadPermission);
+
+        group.MapPost(string.Empty, (DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
+            ApiRevision.CreateAsync(input.Id, id => OfTypeAsync(documents, id, typeId, ct), () => documents.CreateAsync(typeId, input, ct), d => $"{type.ModuleId}/{type.ApiSegment}/{d.Id}")))
+            .RequireRight(type.WritePermission);
+
+        group.MapPost("/calculate", (DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await documents.CalculateAsync(typeId, input, ct))))
+            .RequireRight(type.WritePermission);
+
+        group.MapGet("/{id:guid}", (Guid id, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound())))
+            .RequireRight(type.ReadPermission);
+
+        group.MapPut("/{id:guid}", (Guid id, DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
+            ApiRevision.ChangeAsync(
+                async () =>
+                {
+                    _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+                    return Results.Ok(await documents.UpdateAsync(id, input, input.Revision, ct));
+                },
+                () => OfTypeAsync(documents, id, typeId, ct))))
+            .RequireRight(type.WritePermission);
+
+        group.MapDelete("/{id:guid}", (Guid id, [FromBody] DocumentActionInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
+            ApiRevision.ChangeAsync(
+                async () =>
+                {
+                    _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+                    await documents.DeleteDraftAsync(id, input.Revision, ct);
+                    return Results.NoContent();
+                },
+                () => OfTypeAsync(documents, id, typeId, ct))))
+            .RequireRight(type.DeletePermission);
+
+        group.MapPost("/{id:guid}/actions/{action}", (Guid id, string action, DocumentActionInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
+            ApiRevision.ChangeAsync(
+                async () =>
+                {
+                    _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+                    return Results.Ok(await documents.TransitionAsync(id, action, input.Revision, input.Reason, ct));
+                },
+                () => OfTypeAsync(documents, id, typeId, ct))))
+            .RequireRight(type.ReadPermission);
+
+        group.MapPost("/{id:guid}/counter", (Guid id, CounterInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            var counter = await documents.CreateCounterAsync(id, input, ct);
+            return Results.Created($"{type.ModuleId}/{type.ApiSegment}/{counter.Id}", counter);
+        }))
+            .RequireRight(type.IssuePermission);
+
+        group.MapPost("/from", (SuccessorInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
+            ApiRevision.CreateAsync(
+                input.Id,
+                id => OfTypeAsync(documents, id, typeId, ct),
+                () => documents.CreateSuccessorAsync(input with { TypeId = typeId }, ct),
+                d => $"{type.ModuleId}/{type.ApiSegment}/{d.Id}")))
+            .RequireRight(type.WritePermission);
+
+        group.MapGet("/{id:guid}/chain", (Guid id, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            return Results.Ok(await documents.ChainAsync(id, ct));
+        }))
+            .RequireRight(type.ReadPermission);
+
+        group.MapGet("/{id:guid}/open-quantities", (Guid id, string? target, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            if (string.IsNullOrWhiteSpace(target))
+            {
+                throw new BizException("required", "doc.Error.TargetRequired") { Field = "target" };
+            }
+
+            return Results.Ok(await documents.OpenQuantitiesAsync(id, target, ct));
+        }))
+            .RequireRight(type.ReadPermission);
+
+        return group;
+    }
+
+    /// <summary>The document <paramref name="id"/> when it is of <paramref name="typeId"/>; null otherwise.</summary>
+    private static async Task<DocumentDto?> OfTypeAsync(IDocuments documents, Guid id, string typeId, CancellationToken ct) =>
+        await documents.GetAsync(id, ct) is { } document && document.TypeId == typeId ? document : null;
+
+    private static BizException NotFound() => new("not_found", "doc.Error.NotFound");
+}

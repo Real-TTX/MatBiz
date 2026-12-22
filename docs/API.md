@@ -142,6 +142,10 @@ eigene Punkte mit `POST`, `PUT` mit `revision`, `DELETE`; jeder sichtbare Punkt 
 stehen in `/openapi/v1.json`. Ein Verwalter legt mit `POST accounts` und `"invite": true` ein Konto ohne Kennwort an und lädt es ein;
 `POST accounts/{id}/invite` sendet die Einladung erneut (K-24). Kennwörter gehen nie über die API.
 
+`payment-terms` (V-04): `GET payment-terms` (jedes Mitglied; eine Firma ohne Zahlungsbedingungen bekommt zuerst „Sofort", „14 Tage netto"
+(Vorgabe), „30 Tage netto" und „14 Tage netto, 2 % Skonto in 7 Tagen"), `PUT payment-terms` mit `PaymentTermInput` (`id` und `revision` im
+Körper; eine neue `id` legt an) und `DELETE payment-terms/{id}`, beide mit `kernel.company.manage`.
+
 `transfer` (K-21): `GET transfer/targets` und `GET transfer/sources` nennen, was die Person importieren und exportieren darf (Recht
 `kernel.transfer.import` bzw. `kernel.transfer.export` und das Recht des Ziels oder der Quelle; ein Modul, das aus ist, fehlt).
 `POST transfer/imports/{type}` nimmt eine CSV-Datei (`multipart/form-data`, Feld `file`; `;`, `,` oder Tab, UTF-8 oder Windows-1252,
@@ -150,3 +154,24 @@ höchstens `Transfer:MaxRows` Zeilen und `Transfer:MaxSizeMb` MB), ordnet die Sp
 prüft sie nur und speichert nichts. Codes: `413 too_large`, `422 too_many_rows`, `not_csv`, `empty`, `required` (`field: mapping`).
 `GET transfer/exports/{type}` liefert die Quelle als CSV (Semikolon, UTF-8 mit BOM, `attachment`) und nimmt die Namen ihrer Liste mit
 (`q`, Filter, `sort`, `dir`), ohne Seitengrenze.
+
+## Belege (V-04)
+
+Jede Belegart eines Moduls hängt unter `/api/apps/v1/<modul>/<segment>` (`DocumentApi.MapDocumentType(group, typeId)` im `IModuleApi`
+des Moduls), alle über `IDocuments` des Kerns:
+
+| Weg | Was |
+|---|---|
+| `GET` | Liste (`q`, `state`, `phase`, `contact`, `from`, `to`, `page`, `pageSize` bis 200) → `DocumentPage` |
+| `POST` | Entwurf anlegen (`DocumentInput`, darf die `id` wählen); bei `NumberAt.Created` gleich mit Nummer |
+| `POST calculate` | rechnet `DocumentInput` durch, ohne zu speichern |
+| `GET/PUT/DELETE {id}` | lesen, ändern (der ganze Beleg, `revision` im Körper), löschen (nur Entwürfe; Körper `{ "revision": … }`) |
+| `POST {id}/actions/{action}` | Übergang (`{ "revision", "reason" }`); welche gehen, steht in `DocumentDto.Actions` |
+| `POST {id}/counter` | Gegenbeleg als Entwurf (`CounterInput`: ohne `lines` Storno, mit `lines` Korrektur) |
+| `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs) |
+| `GET {id}/chain` | Vorgänger, Nachfolger, Gegenbelege |
+| `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart |
+
+Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems` (Festschreiben verweigert; die Probleme stehen im Beleg,
+`DocumentDto.Problems`), `action_not_allowed`, `counter_not_allowed`, `quantity_exceeds_open`, `sources_differ`, `source_not_issued`,
+`predecessor_not_allowed`, `module_off`. Der Vertrag der Wege und Formen liegt in `tests/contracts/documents.json`.
