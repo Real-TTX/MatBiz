@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-03]
-status: in-arbeit
+status: fertig
 ---
 
 # X-04 · Österreich und Schweiz
@@ -145,7 +145,8 @@ Gelesen am 22.12.2026. „zu prüfen“ heißt: Feld steht in `ToCheck`, eine St
   festgeschrieben ist; `DocumentTotalsDto.Rounding`/`Payable` werden beim Lesen gerechnet. Keine Kern-Migration, kein neues Feld im Hash.
 - **Rendering 0.3.0:** `PrintSwissQrBill`, `QrBillAddress`, `SwissQrBills` (Referenzen, `Check`, `QrText`, Zeichnen von Empfangsschein und
   Zahlteil, 105 mm am Fuß einer eigenen Seite), `PrintDocument.SwissQrBill`, `PrintTotals.Rounding`, Zeilen „Rundung“ und „Zahlbetrag“, neue
-  Wörter in `labels.*.json`. Paket `Codecrete.SwissQRBill.Core` 3.5.1 (MIT, ohne SkiaSharp); in den Tests `ZXing.Net` 0.16.11 und
+  Wörter in `labels.*.json`. Mit Rundung stehen Gesamtbetrag und Rundung als kleine Zeilen da, der Zahlbetrag ist die große Zeile. Der
+  Zahlteil nimmt rechts den Rest der Seite (QuestPDF zeichnet A4 595 Punkte breit, 0,3 weniger als 210 mm). Paket `Codecrete.SwissQRBill.Core` 3.5.1 (MIT, ohne SkiaSharp); in den Tests `ZXing.Net` 0.16.11 und
   `StbImageSharp` 2.30.16. `DocumentPdf.Build`: die erste Seite steht jetzt in `Letter(...)`.
 - **Kern:** `PrintDocumentBuilder` nimmt `ITaxProfiles`: Wort der Steuer und Namen der Fälle aus dem Profil, Rundung, QR-Rechnung aus der
   Momentaufnahme `Seller` (nur ausgestellte, fällige Ausgangsbelege). `CompanyService`: leere Währung = Währung des Länderprofils. Demo:
