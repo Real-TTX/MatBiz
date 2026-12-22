@@ -107,7 +107,7 @@ public sealed class StationeryTests(DocumentsFactory app)
         saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 667"] }, saved.Revision));
         Assert.Single(await FooterAsync(), l => l.Replace(" ", string.Empty, StringComparison.Ordinal).Contains("DE318204667", StringComparison.Ordinal));
 
-        // the tax number is enough
+        // on a sale at home the tax number is enough
         saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "Steuernr. {TaxNumber}"] }, saved.Revision));
         Assert.DoesNotContain(await FooterAsync(), l => l.Contains("DE318204667", StringComparison.Ordinal));
 
@@ -118,16 +118,42 @@ public sealed class StationeryTests(DocumentsFactory app)
         await MasterAsync(company, c => c with { TaxNumber = null });
         Assert.Single(await FooterAsync());
 
-        async Task<List<string>> FooterAsync()
+        async Task<List<string>> FooterAsync() =>
+            await PrintedFooterAsync(company, (await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 10m)))).Id);
+    }
+
+    [DatabaseFact]
+    public async Task An_intra_eu_invoice_names_the_vat_id_of_the_seller_beside_its_tax_number()
+    {
+        var company = await app.CompanyAsync("Briefpapier");
+        await MasterAsync(company, c => c with { VatId = "DE318204667", TaxNumber = "12/345/67890" });
+        var saved = await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "Steuernr. {TaxNumber}"] }, 0));
+        var goods = DocumentsFactory.Input((1m, 100m)) with
         {
-            var issued = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 10m)));
-            return await app.AsAsync(TestActors.Admin(company), async sp =>
-            {
-                var artifact = await sp.GetRequiredService<KernelDbContext>().Set<DocumentArtifact>().AsNoTracking()
-                    .SingleAsync(a => a.DocumentAppId == issued.Id && a.Kind == DocumentArtifactKind.PrintModel);
-                return JsonSerializer.Deserialize<StoredPrintModel>(artifact.Content, StoredPrintModel.Json)!.Stationery.FooterColumns.SelectMany(c => c).ToList();
-            });
-        }
+            Contact = new DocumentPartyDto { Name = "Bistro Lyon", Country = "FR", IsBusiness = true, VatId = "FR40303265045" },
+            BillingAddress = new DocumentAddressDto { Name = "Bistro Lyon", Street = "Rue 1", PostalCode = "69001", City = "Lyon", Country = "FR" },
+            TaxCase = "intra-eu-supply",
+        };
+
+        // § 14a UStG wants the VAT ids of both sides: the tax number is no substitute here
+        string[] both = ["Steuernr. 12/345/67890", "USt-IdNr. DE318204667"];
+        Assert.Equal(both, (await IssuedFooterAsync(TestDocumentsModule.Bill, goods)).TakeLast(2));
+        Assert.Equal(both, (await IssuedFooterAsync(TestDocumentsModule.Bill, goods with { TaxCase = "eu-service" })).TakeLast(2));
+
+        // the document that takes one back names it too
+        var note = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Note, goods)));
+        var counter = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput())));
+        Assert.Equal(both, (await PrintedFooterAsync(company, counter.Id)).TakeLast(2));
+
+        // a sale at home keeps the footer as the company wrote it
+        Assert.Equal("Steuernr. 12/345/67890", (await IssuedFooterAsync(TestDocumentsModule.Bill, DocumentsFactory.Input((1m, 100m))))[^1]);
+
+        // a footer that has the VAT id already gets no second one
+        await StationeryAsync(company, s => s.SaveAsync(new StationeryInput { FooterColumns = ["{Name}", "USt-ID DE 318 204 667\nSteuernr. {TaxNumber}"] }, saved.Revision));
+        Assert.Equal(["USt-ID DE 318 204 667", "Steuernr. 12/345/67890"], (await IssuedFooterAsync(TestDocumentsModule.Bill, goods)).TakeLast(2));
+
+        async Task<List<string>> IssuedFooterAsync(string type, DocumentInput input) =>
+            await PrintedFooterAsync(company, (await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(type, input)))).Id);
     }
 
     [DatabaseFact]
@@ -227,6 +253,14 @@ public sealed class StationeryTests(DocumentsFactory app)
             await ClientKit.ProblemAsync(api403, HttpStatusCode.Forbidden, ApiCodes.Forbidden);
         }
     }
+
+    /// <summary>The lines of the footer in the print model stored at the issue.</summary>
+    private Task<List<string>> PrintedFooterAsync(long company, Guid document) => app.AsAsync(TestActors.Admin(company), async sp =>
+    {
+        var artifact = await sp.GetRequiredService<KernelDbContext>().Set<DocumentArtifact>().AsNoTracking()
+            .SingleAsync(a => a.DocumentAppId == document && a.Kind == DocumentArtifactKind.PrintModel);
+        return JsonSerializer.Deserialize<StoredPrintModel>(artifact.Content, StoredPrintModel.Json)!.Stationery.FooterColumns.SelectMany(c => c).ToList();
+    });
 
     private Task MasterAsync(long company, Func<CompanyInput, CompanyInput> change) => app.AsAsync(TestActors.Admin(company), async sp =>
     {

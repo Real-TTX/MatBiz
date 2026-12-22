@@ -67,7 +67,8 @@ public static partial class LogoImage
     [GeneratedRegex(@"\s(?<name>width|height|viewbox)\s*=\s*[""'](?<value>[^""']*)[""']", RegexOptions.CultureInvariant)]
     private static partial Regex SvgAttribute();
 
-    [GeneratedRegex(@"data:image/(?<type>[^,""'<>]*),(?<data>[^""'()<>]*)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    // every "data:image/" matches; one that is not plainly a PNG or a JPEG in base64 matches without its data
+    [GeneratedRegex(@"data:image/(?:(?:png|jpe?g);base64,(?<data>[^""'()<>]*))?", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex DataImage();
 
     /// <summary>The type of <paramref name="bytes"/>: <see cref="Png"/>, <see cref="Jpeg"/>, <see cref="Svg"/> (a harmless one), else null.</summary>
@@ -89,6 +90,12 @@ public static partial class LogoImage
         if (Raster(bytes) is { } raster)
         {
             return raster;
+        }
+
+        // two bytes a letter (UTF-16): the drawer reads that, everything below would look past it
+        if (bytes.Contains((byte)0))
+        {
+            return new LogoInfo(LogoVerdict.NotAnImage, null, null, null);
         }
 
         var text = Encoding.UTF8.GetString(bytes[..Math.Min(bytes.Length, SvgHead)]).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
@@ -145,16 +152,19 @@ public static partial class LogoImage
         };
     }
 
-    /// <summary>The pictures an SVG carries (<c>data:image/…</c>): each a PNG or a JPEG within <see cref="MaxSide"/>, together no more pixels than one of that size.</summary>
+    /// <summary>
+    /// The pictures an SVG carries (<c>data:image/…</c>): each a PNG or a JPEG within <see cref="MaxSide"/>, together no more pixels than one of that size.
+    /// Anything after <c>data:image/</c> that is not plainly one of them is refused: the drawer is not strict about the media type and would draw it unmeasured.
+    /// </summary>
     private static LogoVerdict PicturesInside(string svg)
     {
         var pixels = 0L;
         foreach (Match picture in DataImage().Matches(WebUtility.HtmlDecode(svg)))
         {
-            var data = picture.Groups["data"].Value;
+            var data = picture.Groups["data"];
             var bytes = new byte[data.Length];
-            if (!picture.Groups["type"].Value.Contains("base64", StringComparison.OrdinalIgnoreCase)
-                || !Convert.TryFromBase64String(data, bytes, out var length)
+            if (!data.Success
+                || !Convert.TryFromBase64String(data.Value, bytes, out var length)
                 || Raster(bytes.AsSpan(0, length)) is not { } raster)
             {
                 return LogoVerdict.NotAnImage;

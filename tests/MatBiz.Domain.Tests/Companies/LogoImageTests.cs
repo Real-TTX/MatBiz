@@ -102,8 +102,29 @@ public sealed class LogoImageTests
         Assert.Equal(LogoVerdict.NotAnImage, Inside("data:image/webp;base64,UklGRhIAAABXRUJQ"));
         Assert.Equal(LogoVerdict.NotAnImage, Inside("data:image/svg+xml,%3Csvg/%3E"));
 
+        // the drawer takes whatever follows ";base64,": a media type written in any other way is refused, even beside a plain picture
+        var plain = "data:image/png;base64," + Convert.ToBase64String(Png());
+        foreach (var type in new[] { "png&quot;", "&lt;png", "png&#39;", "png&gt;", "png,", "png,&quot;", string.Empty, "gif" })
+        {
+            Assert.Equal(LogoVerdict.NotAnImage, Inside(plain, $"data:image/{type};base64," + Convert.ToBase64String(Png(16000, 16000))));
+            Assert.Equal(LogoVerdict.NotAnImage, Inside(plain, $"data:image/{type};base64," + Convert.ToBase64String(Png())));
+        }
+
+        Assert.Equal(LogoVerdict.Image, Inside(plain, plain.Replace("png", "PNG", StringComparison.Ordinal), "data:image/jpg;base64," + Convert.ToBase64String(Jpeg())));
+
         static LogoVerdict Inside(params string[] links) => LogoImage.Inspect(Encoding.UTF8.GetBytes(
             "<svg viewBox=\"0 0 30 10\">" + string.Concat(links.Select(l => $"<image width=\"10\" height=\"10\" xlink:href=\"{l}\"/>")) + "</svg>")).Verdict;
+    }
+
+    [Fact]
+    public void An_svg_of_two_bytes_a_letter_is_refused()
+    {
+        // read as UTF-8 this is a harmless SVG tag, read as UTF-16 (as the drawer does) a comment and behind it an SVG of its own
+        var harmless = Encoding.Unicode.GetString(Encoding.ASCII.GetBytes("<svg viewBox=\"0 0 30 10\" font-family=\"Ari\" >"));
+        var svg = $"<!--{harmless}--><svg viewBox=\"0 0 30 10\"><image width=\"30\" height=\"10\" href=\"data:image/png;base64,{Convert.ToBase64String(Png(16000, 16000))}\"/></svg>";
+
+        Assert.Equal(LogoVerdict.NotAnImage, LogoImage.Inspect(Encoding.Unicode.GetBytes(svg)).Verdict);
+        Assert.Equal(LogoVerdict.TooManyPixels, LogoImage.Inspect(Encoding.UTF8.GetBytes(svg)).Verdict);
     }
 
     [Fact]

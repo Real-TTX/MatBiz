@@ -156,6 +156,8 @@ Schema `kernel`, alle Entitäten `internal`.
   Ziffern) steht dort statt in einer zweiten Klasse `Companies.VatId`, die Tests in `Tax/VatIdTests`.
 - **Logo, Grenzen (R-02):** höchstens 4000 Pixel je Seite, auch für Bilder in einem SVG (`LogoImage.MaxSide`, `too_large`); ein Bild ohne
   lesbare Größe und jedes, das der Zeichner nicht lesen kann (`LetterFrame.CanDraw`), lehnt das Hochladen mit `not_an_image` ab.
+  Ein Bild in einem SVG muss genau `data:image/png;base64,` oder `data:image/jpeg;base64,` (auch `jpg`) heißen, und ein SVG in UTF-16 wird nicht
+  angenommen: Der Zeichner liest beides großzügiger als die Prüfung.
 - **Die IBAN der Beispielfirma war falsch** (`DE12 2005 0550 1234 5678 90` hat keine gültige Prüfziffer): jetzt
   `DE34 2005 0550 1234 5678 90` in `DemoContext`, `DemoTests`, F-06 und dem Mockup 03.
 - **Daten:** `Company` (`BizEntity`, `ISoftDeletable`, `ChangeLogCompanyId => Id`), `CompanyBankAccount`, `CompanyLogo`

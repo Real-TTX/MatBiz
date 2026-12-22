@@ -153,12 +153,15 @@ internal sealed record StationeryValues(string? Design, string? Layout, string? 
 /// <summary>Builds the <see cref="PrintStationery"/> of a company.</summary>
 internal static class PrintStationeryFactory
 {
-    /// <summary>The letterhead of <paramref name="company"/> with <paramref name="values"/> (else <paramref name="defaults"/>) and <paramref name="logo"/>, the default footer in <paramref name="language"/>.</summary>
-    public static PrintStationery Build(PrintCompany company, StationeryValues values, StationeryDefaults defaults, CompanyLogoDto? logo, string language) => new()
+    /// <summary>
+    /// The letterhead of <paramref name="company"/> with <paramref name="values"/> (else <paramref name="defaults"/>) and <paramref name="logo"/>, the default
+    /// footer in <paramref name="language"/>; with <paramref name="needsVatId"/> the paper has to name the VAT ID of the company, not just its tax number.
+    /// </summary>
+    public static PrintStationery Build(PrintCompany company, StationeryValues values, StationeryDefaults defaults, CompanyLogoDto? logo, string language, bool needsVatId = false) => new()
     {
         CompanyLines = [.. new[] { company.Name, company.NameLine2 }.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!.Trim())],
         SenderLine = SenderLine.Build(company.Name, company.Street, company.PostalCode, company.City),
-        FooterColumns = WithTaxId(DocumentFooter.Fill(company.Placeholders(), values.FooterColumns, language), company, language),
+        FooterColumns = WithTaxId(DocumentFooter.Fill(company.Placeholders(), values.FooterColumns, language), company, language, needsVatId),
         LogoImage = Drawable(logo),
         AccentColor = values.AccentOr(defaults.AccentColor),
         Design = values.DesignOrDefault,
@@ -175,13 +178,15 @@ internal static class PrintStationeryFactory
 
     /// <summary>
     /// An invoice names the VAT ID or the tax number of the seller (§ 14 (4) no. 2 UStG), and only the footer has them: when the company's own footer
-    /// shows neither (typed by hand counts too), the line of the VAT ID, else of the tax number, comes under its last column.
+    /// shows neither (typed by hand counts too), the line of the VAT ID, else of the tax number, comes under its last column. With
+    /// <paramref name="needsVatId"/> the tax number is no substitute (§ 14a (1) and (3) UStG): the VAT ID comes even beside it.
     /// </summary>
-    private static IReadOnlyList<IReadOnlyList<string>> WithTaxId(IReadOnlyList<IReadOnlyList<string>> columns, PrintCompany company, string language)
+    private static IReadOnlyList<IReadOnlyList<string>> WithTaxId(IReadOnlyList<IReadOnlyList<string>> columns, PrintCompany company, string language, bool needsVatId)
     {
         static string Plain(string? text) => new([.. (text ?? string.Empty).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
 
-        string[] ids = [Plain(company.VatId), Plain(company.TaxNumber)];
+        var vatId = Plain(company.VatId);
+        string[] ids = needsVatId && vatId.Length > 0 ? [vatId] : [vatId, Plain(company.TaxNumber)];
         if (Array.FindIndex(ids, id => id.Length > 0) is not (>= 0 and var first)
             || columns.SelectMany(c => c).Select(Plain).Any(line => ids.Any(id => id.Length > 0 && line.Contains(id, StringComparison.Ordinal))))
         {

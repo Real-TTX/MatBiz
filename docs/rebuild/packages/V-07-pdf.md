@@ -197,7 +197,8 @@ Steuernummern, dazu Seitenbilder für die Vorschau. Gezeichnet wird in einem eig
 - **Belege an Lieferanten** (`Direction` Input) drucken weder Skonto noch „Fällig am“; ein in der Belegart genanntes Zahlungsziel bleibt.
 - **Eigenes Fälligkeitsdatum:** Weicht es vom Zahlungsziel ab, nennt der Beleg nur das Datum („bis zum …“), nicht mehr die Tage oder „sofort“.
 - **Eigener Fuß ohne Steuerangabe:** Fehlen USt-IdNr. und Steuernummer, kommt die USt-IdNr. (sonst die Steuernummer) unter die letzte Spalte;
-  von Hand eingetippt zählt, Leerzeichen spielen keine Rolle.
+  von Hand eingetippt zählt, Leerzeichen spielen keine Rolle. Bei Steuerkategorie K und AE ersetzt die Steuernummer die USt-IdNr. nicht (§ 14a UStG):
+  Sie kommt dann auch neben der Steuernummer dazu (`PrintStationeryFactory.Build(..., needsVatId)`).
 - **Fußzeile:** höchstens 12 Zeilen je Spalte (`too_many`); mehr ließen auf der Seite keinen Platz für den Beleg.
 - **Logo:** Was sich nicht zeichnen lässt, ersetzt der Name der Firma (`LetterFrame.CanDraw`); ein SVG ohne Größe ließ sonst den Rest der Seite leer.
 - **Gleichzeitig ausstellen:** Ein Übergang sperrt zuerst die Zeile des Belegs, der zweite bekommt `conflict` und verbraucht keine Nummer;

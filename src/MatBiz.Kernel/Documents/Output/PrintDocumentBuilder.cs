@@ -136,7 +136,7 @@ internal sealed class PrintDocumentBuilder(
         var logo = await companies.LogoAsync(ct);
         var values = await stationery.ValuesAsync(ct);
         var who = document.Seller is { } seller ? PrintCompany.Of(seller, company) : PrintCompany.Of(company);
-        var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language);
+        var letterhead = PrintStationeryFactory.Build(who, values, stationery.Defaults, logo, language, needsVatId: NamesBothVatIds(document, type));
 
         var counterOf = document.CounterOfId is { } original
             ? await db.Set<Document>().AsNoTracking().Where(d => d.AppId == original).Select(d => d.Number).FirstOrDefaultAsync(ct)
@@ -183,6 +183,13 @@ internal sealed class PrintDocumentBuilder(
     private static bool AsksForPayment(DocumentDto document, DocumentTypeDefinition type) =>
         document.Kind == DocumentKind.Regular && type.Direction == TaxDirection.Output;
 
+    /// <summary>
+    /// Whether the paper has to name the VAT IDs of both sides (§ 14a (1) and (3) UStG): a sale without VAT inside the EU, and the document that takes it
+    /// back. The buyer's is a fact, the seller's stands in the footer.
+    /// </summary>
+    private static bool NamesBothVatIds(DocumentDto document, DocumentTypeDefinition type) =>
+        type.Direction == TaxDirection.Output && type.ShowPrices && document.Totals.TaxLines.Any(t => t.Category is TaxCategory.K or TaxCategory.AE);
+
     /// <summary>The due date when it was set by hand: another day than the payment term gives.</summary>
     private static DateOnly? OwnDueDate(DocumentDto document) =>
         document.DueDate is { } due && due != DocumentMath.DueDate(document.DocumentDate, document.PaymentTermDays) ? due : null;
@@ -208,7 +215,7 @@ internal sealed class PrintDocumentBuilder(
             Require(PrintFacts.CounterOf, after: PrintFacts.Date);
         }
 
-        if (type.Direction == TaxDirection.Output && type.ShowPrices && document.Totals.TaxLines.Any(t => t.Category is TaxCategory.K or TaxCategory.AE))
+        if (NamesBothVatIds(document, type))
         {
             Require(PrintFacts.CustomerVatId, after: PrintFacts.CustomerNumber);
         }
