@@ -1,0 +1,37 @@
+@model MatBiz.Contracts.Connections.ConnectionCardDto
+@using MatBiz.Contracts.Connections
+@using MatBiz.Web.Pages.Settings.Connections
+@* a card of the page "Verbindungen" (C-04): what it is, how it stands, a few facts, the way to its page and when it was checked *@
+<section class="mat-card mat-d-flex mat-flex-column" data-connection="@Model.Id" data-state="@Model.State" aria-labelledby="connection-@Model.Id">
+    <div class="mat-card__body mat-stack mat-flex-grow">
+        <div class="mat-row mat-row--nowrap mat-items-start">
+            <span class="mat-item__tile mat-item__tile--accent mat-flex-shrink-0" aria-hidden="true">@UiHtml.Icon(Model.Icon)</span>
+            <div class="mat-flex-fill mat-min-w-0">
+                <div class="mat-row mat-row--between mat-gap-2">
+                    <h2 class="mat-card__title" id="connection-@Model.Id">@L[Model.TitleKey]</h2>
+                    <span class="@ConnectionView.PillClass(Model.State)">@Model.StateText</span>
+                </div>
+                <p class="mat-card__sub">@L[Model.TextKey]</p>
+            </div>
+        </div>
+        @if (Model.Facts.Count > 0)
+        {
+            <div class="mat-stack mat-stack--sm mat-small">
+                @foreach (var fact in Model.Facts.Take(ConnectionCardDto.MaxFacts))
+                {
+                    <div class="mat-row mat-row--nowrap mat-gap-2">
+                        <span class="mat-text-muted mat-flex-shrink-0" aria-hidden="true">@UiHtml.Icon(fact.Icon)</span>
+                        <span class="mat-min-w-0 mat-text-break">@fact.Text</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    <div class="mat-card__foot mat-row mat-row--between">
+        <a class="mat-btn mat-btn--secondary" href="@Model.Href">@L[Model.ActionKey]</a>
+        @if (Model.CheckedAt is { } at)
+        {
+            <span class="mat-hint">@L["connections.Checked", UiDates.Short(at.UtcDateTime)]</span>
+        }
+    </div>
+</section>

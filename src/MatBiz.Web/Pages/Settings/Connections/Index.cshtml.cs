@@ -1,14 +1,26 @@
+using MatBiz.Contracts.Connections;
+using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
-namespace MatBiz.Web.Pages.Settings;
+namespace MatBiz.Web.Pages.Settings.Connections;
 
 /// <summary>
-/// The connections of MatBiz to other apps (<c>/Settings/Connections</c>, ARCHITECTURE section 6): a placeholder with MatPlatform's Connections area until
-/// C-04 draws the page with MatCloud. For the whole installation, so only for an administrator (<see cref="BizActor.IsAdmin"/>); everyone else gets 403.
+/// The page "Verbindungen" (<c>/Settings/Connections</c>, C-04): the cards of every connection a package registered (<see cref="IConnectionCard"/>) with
+/// "3 von 6 verbunden" and "Alle prüfen", below them the Connections area of MatPlatform. Opening it asks nobody outside.
 /// </summary>
-public sealed class ConnectionsModel(IBizHost host) : PageModel
+public sealed class IndexModel(IBizHost host, ConnectionsService connections) : ConnectionPageModel(host)
 {
-    public IActionResult OnGet() => host.Actor.IsAdmin ? Page() : StatusCode(StatusCodes.Status403Forbidden);
+    public ConnectionsOverviewDto Overview { get; private set; } = new([], 0, 0);
+
+    public async Task OnGetAsync(CancellationToken ct) => Overview = await connections.ListAsync(ct);
+
+    /// <summary>"Alle prüfen": every connection that has something to check.</summary>
+    public async Task<IActionResult> OnPostCheckAsync(CancellationToken ct)
+    {
+        await connections.CheckAllAsync(ct);
+        Flash(Text.T("connections.CheckedAll"));
+        return Redirect("/Settings/Connections");
+    }
 }

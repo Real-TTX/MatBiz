@@ -1,0 +1,130 @@
+@page
+@model MatBiz.Web.Pages.Settings.Connections.MatCloudModel
+@using MatBiz.Contracts.Connections
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["connections.MatCloud.Title"].Value;
+    ViewData["PageSub"] = L["connections.MatCloud.Text"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)>
+    {
+        (L["connections.Settings"].Value, "/Settings"), (L["connections.Title"].Value, "/Settings/Connections"), (L["connections.MatCloud.Title"].Value, null),
+    };
+    ViewData["Width"] = "narrow";
+    var s = Model.Status;
+    var known = s.State is CloudState.Connected or CloudState.Lost or CloudState.SwitchedOff;
+    var tone = s.State == CloudState.Lost ? "mat-alert--danger" : "mat-alert--warning";
+}
+@section TopActions {
+    @if (known)
+    {
+        <form method="post" class="mat-actions" id="cloud-actions">
+            @if (s.State == CloudState.Lost)
+            {
+                <input type="hidden" name="Server" value="@s.Server" />
+                <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Connect" id="cloud-reconnect">@UiHtml.Icon("plug")<span>@L["connections.MatCloud.Reconnect"]</span></button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Check" id="cloud-check">@UiHtml.Icon("refresh")<span>@L["connections.Check"]</span></button>
+            }
+            <button type="submit" class="mat-btn mat-btn--danger" asp-page-handler="Disconnect" id="cloud-disconnect" data-confirm="@L["connections.MatCloud.DisconnectConfirm"]">@L["connections.Disconnect"]</button>
+        </form>
+    }
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (!s.CanConnect)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="cloud-no-data">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["connections.MatCloud.NoData"]</div></div>
+}
+@if (Model.Notice is { } notice)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="cloud-notice">@UiHtml.Icon("info")<div class="mat-alert__body">@notice</div></div>
+}
+@if (s.State == CloudState.SwitchedOff)
+{
+    <div class="mat-alert mat-alert--warning" role="status" id="cloud-switched-off">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["connections.MatCloud.SwitchedOff.Text"]</div></div>
+}
+@if (s.MessageKey is { } message)
+{
+    <div class="mat-alert @tone" role="status" id="cloud-message">@UiHtml.Icon("alert")<div class="mat-alert__body">@L[message]</div></div>
+}
+@if (s.State == CloudState.Pending)
+{
+    <form class="mat-form" method="post" id="cloud-pending" data-cloud-link="@(MatBiz.Web.Pages.Settings.Connections.MatCloudModel.Address)?handler=State">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["connections.MatCloud.Pending"]</h2></div>
+            <div class="mat-card__body mat-stack">
+                <p>@L["connections.MatCloud.Pending.Text"]</p>
+                <p class="mat-mono mat-fs-3xl mat-fw-strong" id="cloud-code">@s.Code</p>
+                @if (s.ExpiresAt is { } expires)
+                {
+                    <p class="mat-hint">@L["connections.MatCloud.Pending.Until", UiDates.Short(expires.UtcDateTime)]</p>
+                }
+            </div>
+        </div>
+        @* three buttons with words: on a phone the row breaks (mat-btn-row--form would run out of the window) *@
+        <div class="mat-btn-row">
+            <a class="mat-btn mat-btn--primary" href="@s.VerificationUrl" target="_blank" rel="noopener noreferrer" id="cloud-open">@UiHtml.Icon("external")<span>@L["connections.MatCloud.Open"]</span></a>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Poll" id="cloud-poll">@UiHtml.Icon("refresh")<span>@L["connections.MatCloud.Poll"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Cancel" id="cloud-cancel">@L["connections.MatCloud.Cancel"]</button>
+        </div>
+    </form>
+}
+else if (known)
+{
+    <div class="mat-card" id="cloud-account">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title mat-flex-grow">@L["connections.MatCloud.Connection"]</h2>
+            @switch (s.State)
+            {
+                case CloudState.Lost:
+                    <span class="mat-pill mat-pill--error">@L["connections.MatCloud.State.Lost"]</span>
+                    break;
+                case CloudState.SwitchedOff:
+                    <span class="mat-pill mat-pill--warn">@L["connections.MatCloud.State.SwitchedOff"]</span>
+                    break;
+                default:
+                    <span class="mat-pill mat-pill--ok">@L["connections.State.Connected"]</span>
+                    break;
+            }
+        </div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["connections.MatCloud.Account"]</dt>
+                <dd>@(s.DisplayName is null ? s.Account : s.Account is null ? s.DisplayName : $"{s.DisplayName} ({s.Account})")</dd>
+                <dt>@L["connections.MatCloud.Server"]</dt>
+                <dd>@s.Server</dd>
+                <dt>@L["connections.MatCloud.Device"]</dt>
+                <dd>@s.DeviceName</dd>
+                <dt>@L["connections.MatCloud.Since"]</dt>
+                <dd>@UiDates.Stamp(s.Since?.UtcDateTime)</dd>
+                @if (s.CheckedAt is { } at)
+                {
+                    <dt>@L["connections.LastCheck"]</dt>
+                    <dd>@UiDates.Stamp(at.UtcDateTime)</dd>
+                }
+            </dl>
+        </div>
+    </div>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="Connect" novalidate id="cloud-connect">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["connections.MatCloud.Connect.Title"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-hint">@L["connections.MatCloud.Connect.Text"]</p>
+                <mat-field name="Server" kind="url" label="@L["connections.MatCloud.Server"]" value="@Model.Server" maxlength="200" placeholder="@MatBiz.Web.Pages.Settings.Connections.MatCloudModel.DefaultServer" autocomplete="off" required disabled="@(!s.CanConnect)" full />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--primary" id="cloud-connect-button" disabled="@(!s.CanConnect)">@UiHtml.Icon("plug")<span>@L["connections.MatCloud.Connect"]</span></button>
+        </div>
+    </form>
+}
+@section Scripts {
+    @if (s.State == CloudState.Pending)
+    {
+        <script src="/_content/MatBiz.Web/js/cloud-link.js" asp-append-version="true"></script>
+    }
+}

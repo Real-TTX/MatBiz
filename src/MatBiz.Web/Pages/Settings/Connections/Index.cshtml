@@ -1,10 +1,32 @@
 @page
-@model MatBiz.Web.Pages.Settings.ConnectionsModel
+@model MatBiz.Web.Pages.Settings.Connections.IndexModel
 @{
     Layout = "_BizLayout";
     ViewData["Title"] = L["connections.Title"].Value;
     ViewData["PageSub"] = L["connections.Sub"].Value;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["connections.Settings"].Value, "/Settings"), (L["connections.Title"].Value, null) };
+    var overview = Model.Overview;
 }
-@* the Connections area of MatPlatform, the same in every Mat app: the host draws it (its partial _Connections holds <mat-connections />) *@
-<partial name="_Connections" />
+@section TopActions {
+    <span class="mat-pill mat-pill--plain" id="connections-count">@L["connections.Count", overview.Connected, overview.Total]</span>
+    @* nothing connected: nothing to check *@
+    @if (overview.CanCheck)
+    {
+        <form method="post" asp-page-handler="Check" class="mat-actions">
+            <button type="submit" class="mat-btn mat-btn--secondary" id="connections-check">@UiHtml.Icon("refresh")<span>@L["connections.CheckAll"]</span></button>
+        </form>
+    }
+}
+<div class="mat-stack mat-stack--lg">
+    <div class="mat-grid mat-grid--3" id="connections">
+        @foreach (var card in overview.Cards)
+        {
+            <partial name="_ConnectionCard" model="card" />
+        }
+    </div>
+    <section class="mat-section" aria-labelledby="connections-more">
+        <h2 id="connections-more">@L["connections.More"]</h2>
+        @* the Connections area of MatPlatform, the same in every Mat app: the host draws it (its partial _Connections holds <mat-connections />) *@
+        <partial name="_Connections" />
+    </section>
+</div>
