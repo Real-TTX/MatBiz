@@ -37,8 +37,8 @@ public sealed partial class ShellPageTests
         Assert.DoesNotContain("id=\"new-menu\"", html, StringComparison.Ordinal);
 
         // the account block: initials, name, role, the menu with "Sign out" as a form last, the theme button that keeps the choice
-        Assert.Contains("<span class=\"mat-user__name\">Admin</span>", html, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"mat-user__role\">Administrator</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"mat-user__name\" title=\"Admin\">Admin</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"mat-user__role\" title=\"Administrator\">Administrator</span>", html, StringComparison.Ordinal);
         Assert.Contains("data-theme-save-url=\"/Account/Theme\"", html, StringComparison.Ordinal);
         var userMenu = Between(html, "<div class=\"mat-menu\" id=\"user-menu\"", "\n    </div>");
         Assert.True(userMenu.IndexOf("/Account/Profile", StringComparison.Ordinal) < userMenu.IndexOf("/Account/Security", StringComparison.Ordinal));
@@ -51,7 +51,7 @@ public sealed partial class ShellPageTests
         Assert.DoesNotContain("data-key", html, StringComparison.Ordinal);
 
         // the breadcrumb of a page that sets none: its item
-        Assert.Contains("<li aria-current=\"page\">Heute</li>", html, StringComparison.Ordinal);
+        Assert.Contains("<li aria-current=\"page\"><span class=\"mat-text-truncate\">Heute</span></li>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -154,12 +154,12 @@ public sealed class ShellDataTests(ShellApp app)
 
         html = await browser.TextAsync("/");
         popup = Popup(html, "company-menu");
-        Assert.Contains("<span class=\"mat-switcher__name\">Zweite ", html, StringComparison.Ordinal);
+        Assert.Matches("<span class=\"mat-switcher__name\" title=\"(Zweite [^\"]+)\">\\1</span>", html);
         Assert.Matches($"value=\"{second.AppId}\" />\\s*<input type=\"hidden\" name=\"ReturnUrl\" value=\"/\" />\\s*<button type=\"submit\" class=\"mat-menu__item\" role=\"menuitemradio\" aria-checked=\"true\"", popup);
         Assert.Matches($"value=\"{first.AppId}\" />\\s*<input type=\"hidden\" name=\"ReturnUrl\" value=\"/\" />\\s*<button type=\"submit\" class=\"mat-menu__item\" role=\"menuitemradio\" aria-checked=\"false\"", popup);
 
         // the role of the person in that company under its name
-        Assert.Contains("<span class=\"mat-user__role\">Mitarbeit</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"mat-user__role\" title=\"Mitarbeit\">Mitarbeit</span>", html, StringComparison.Ordinal);
     }
 
     [DatabaseFact]
@@ -173,7 +173,8 @@ public sealed class ShellDataTests(ShellApp app)
         Assert.DoesNotContain("mat-nav__switch", html, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"company-menu\"", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"mat-nav__tagline\">Einzig ", html, StringComparison.Ordinal);
-        Assert.Contains($"<span class=\"mat-user__name\">Person {account.Email[..account.Email.IndexOf('@', StringComparison.Ordinal)]}</span>", html, StringComparison.Ordinal);
+        var name = $"Person {account.Email[..account.Email.IndexOf('@', StringComparison.Ordinal)]}";
+        Assert.Contains($"<span class=\"mat-user__name\" title=\"{name}\">{name}</span>", html, StringComparison.Ordinal);
     }
 
     [DatabaseFact]
@@ -234,7 +235,33 @@ public sealed class ShellDataTests(ShellApp app)
         var reader = await app.ClientAs(TestActors.Person(company.Id, SampleModule.NotesRead)).TextAsync("/sample");
         Assert.Matches("<a class=\"mat-nav__item is-active\" href=\"/sample\" aria-current=\"page\"", reader);
         Assert.DoesNotContain("id=\"new-button\"", reader, StringComparison.Ordinal);
-        Assert.Contains("<li>Betrieb</li>", reader, StringComparison.Ordinal);
+        Assert.Contains("<li><span class=\"mat-text-truncate\">Betrieb</span></li>", reader, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_change_shows_in_the_count_of_the_menu_on_the_next_page()
+    {
+        var company = await app.CreateCompanyAsync("Zahl " + Suffix());
+        var page = app.ClientAs(TestActors.Admin(company.Id));
+        app.NewNotes = 7;
+        try
+        {
+            Assert.Contains("mat-nav__badge--warn\">7<", await page.TextAsync("/"), StringComparison.Ordinal);
+
+            // kept for 30 seconds while somebody only reads
+            app.NewNotes = 8;
+            Assert.Contains("mat-nav__badge--warn\">7<", await page.TextAsync("/"), StringComparison.Ordinal);
+            using (var saved = await page.PostFormAsync("/sample/Edit", new Dictionary<string, string> { ["Title"] = "Neu" }))
+            {
+                Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+            }
+
+            Assert.Contains("mat-nav__badge--warn\">8<", await page.TextAsync("/"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            app.NewNotes = 7;
+        }
     }
 
     private static string Suffix() => Guid.NewGuid().ToString("N")[..6];
@@ -252,16 +279,28 @@ public sealed class ShellDataTests(ShellApp app)
 public sealed class ShellApp : BizFactory
 {
     public ShellApp()
-        : base(services => services.AddMenuBadge<NotesBadge>())
+        : base(services => services.AddMenuBadge<NotesBadge>().AddSingleton<NoteCount>())
     {
     }
 
-    /// <summary>The badge of the notes: seven new ones, a warning.</summary>
-    private sealed class NotesBadge : IMenuBadge
+    /// <summary>How many new notes the badge counts.</summary>
+    public int NewNotes
+    {
+        get => Services.GetRequiredService<NoteCount>().Value;
+        set => Services.GetRequiredService<NoteCount>().Value = value;
+    }
+
+    private sealed class NoteCount
+    {
+        public int Value { get; set; } = 7;
+    }
+
+    /// <summary>The badge of the notes: the new ones, a warning.</summary>
+    private sealed class NotesBadge(NoteCount count) : IMenuBadge
     {
         public string Href => "/sample";
 
-        public Task<MenuBadge?> GetAsync(CancellationToken ct) => Task.FromResult<MenuBadge?>(MenuBadge.Count(7, MenuBadgeTone.Warn, "neue Notizen"));
+        public Task<MenuBadge?> GetAsync(CancellationToken ct) => Task.FromResult<MenuBadge?>(MenuBadge.Count(count.Value, MenuBadgeTone.Warn, "neue Notizen"));
     }
 }
 

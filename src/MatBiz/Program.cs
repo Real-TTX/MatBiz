@@ -16,6 +16,7 @@ using MatBiz.Kernel.Texts;
 using MatBiz.Web.Api;
 using MatBiz.Web.Hosting;
 using MatPlatform;
+using MatUi.Razor;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
@@ -123,6 +124,9 @@ builder.Services.AddRazorPages();
 var app = builder.Build();
 built = app.Services;
 
+// UiDates writes times without a person (lists of the installation, the backups) in the zone the plans of the backup run in; without it they are UTC
+UiDates.Zone = app.Services.GetRequiredService<BackupOptions>().Zone;
+
 // Wait for PostgreSQL, create the database when it is missing, then bring every schema up to date: the kernel, then every module.
 if (settings.Database.EnsureOnStart)
 {
@@ -158,6 +162,9 @@ app.UseRequestLocalization();
 
 // The company of the request (K-02): the cookie matbiz.company, checked against the memberships on every request.
 app.UseMiddleware<RequestCompanyMiddleware>();
+
+// whoever changed something sees the counts of the menu as they are now (K-11)
+app.UseMiddleware<BadgeFreshness>();
 
 // a call of the client API that names a company its key may not work in answers 403 company_forbidden (K-16)
 app.UseMiddleware<ClientApiGate>();

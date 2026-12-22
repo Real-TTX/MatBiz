@@ -16,8 +16,8 @@
             <button type="button" class="mat-switcher" id="company-switch" data-menu-toggle="company-menu" aria-haspopup="menu" aria-expanded="false">
                 <span class="mat-switcher__icon">@UiHtml.Icon("briefcase")</span>
                 <span class="mat-switcher__text">
-                    <span class="mat-switcher__name">@(shell.Company?.Name ?? L["host.Company.Choose"].Value)</span>
-                    <small>@(shell.CompanyLine ?? L["host.Company.Switch"].Value)</small>
+                    <span class="mat-switcher__name" title="@shell.Company?.Name">@(shell.Company?.Name ?? L["host.Company.Choose"].Value)</span>
+                    <small class="mat-text-truncate">@(shell.CompanyLine ?? L["host.Company.Switch"].Value)</small>
                 </span>
                 @UiHtml.Icon("chevron-down", "mat-switcher__chev")
             </button>

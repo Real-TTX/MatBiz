@@ -112,7 +112,7 @@ public sealed class ActorTests(BizFactory app)
             ["Revision"] = me.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
         Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
-        Assert.Contains("Es muss mindestens ein aktiver Verwalter bleiben.", await AccountKit.TextOf(refused), StringComparison.Ordinal);
+        Assert.Contains("Es muss mindestens ein aktiver Administrator bleiben.", await AccountKit.TextOf(refused), StringComparison.Ordinal);
     }
 
     [DatabaseFact]

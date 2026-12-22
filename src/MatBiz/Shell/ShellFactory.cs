@@ -151,9 +151,6 @@ public sealed record ShellPart(ShellModel Shell, bool Popup = false)
 {
     /// <summary>The breadcrumb of the page (the header bar).</summary>
     public IReadOnlyList<(string Text, string? Url)> Crumbs { get; init; } = [];
-
-    /// <summary>The page's own icons of the header bar (its section <c>TopActions</c>); null for none.</summary>
-    public Microsoft.AspNetCore.Html.IHtmlContent? Actions { get; init; }
 }
 
 /// <summary>

@@ -2,10 +2,11 @@
 @*
     The header bar (K-11): the burger (phones), the breadcrumb (the page's, else area and item of the menu), the search of the whole app (SHELL-20: a
     mat-search in a form role="search" to /Search, an icon button below 640 px; only while the page /Search exists, K-13; a search, no command palette,
-    so no Ctrl or Cmd key; its suggestions come from /Search?handler=Suggest), then the icons (mat-topbar__actions): the page's own (its section TopActions),
-    the bell of K-17 (a ghost icon button to /Notifications with the count of the unread ones, only for a person in a company) and last the main action
-    "New" (SHELL-17), an icon button in the accent that opens a mat-menu with the entries the person may use; without one there is no button. The layout
-    draws this twice: the bar, and the popup of "New" (Popup) at the end of the page.
+    so no Ctrl or Cmd key; its suggestions come from /Search?handler=Suggest), then the icons (mat-topbar__actions): the bell of K-17 (a ghost
+    icon button to /Notifications with the count of the unread ones, only for a person in a company) and last the main action "New" (SHELL-17), an icon
+    button in the accent that opens a mat-menu with the entries the person may use; without one there is no button. Nothing else goes in there: a page's
+    own buttons stand beside its title (the section TopActions, _Layout). The text of a crumb is in an element of its own, so that a narrow bar cuts it
+    with an ellipsis (MatUi cuts linked crumbs only, P-16). The layout draws this twice: the bar, and the popup of "New" (Popup) at the end of the page.
 *@
 @{
     var shell = Model.Shell;
@@ -22,7 +23,7 @@
                     var last = i == Model.Crumbs.Count - 1;
                     if (last || crumb.Url is null)
                     {
-                        <li aria-current="@(last ? "page" : null)">@crumb.Text</li>
+                        <li aria-current="@(last ? "page" : null)"><span class="mat-text-truncate">@crumb.Text</span></li>
                     }
                     else
                     {
@@ -43,7 +44,6 @@
             </div>
         }
         <div class="mat-topbar__actions">
-            @Model.Actions
             @if (shell.UnreadNotifications is { } unread)
             {
                 var bell = unread == 0 ? L["notifications.Bell"].Value : L["notifications.Bell.Unread", unread].Value;

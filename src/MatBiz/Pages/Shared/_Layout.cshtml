@@ -21,8 +21,8 @@
         "wide" => "mat-page mat-page--wide",
         _ => "mat-page",
     };
-    // RenderSectionAsync writes the section where it is called and returns nothing: the page's icons are caught in a buffer of their own, so the
-    // header bar draws them (before, they landed above the frame)
+    // the buttons of the page (its section TopActions) stand beside its title, on a phone below it, never in the header bar (SHELL-17: icons only).
+    // RenderSectionAsync writes the section where it is called and returns nothing: a buffer catches it, so that an empty section draws no row
     Microsoft.AspNetCore.Html.IHtmlContent? actions = null;
     if (IsSectionDefined("TopActions"))
     {
@@ -37,7 +37,8 @@
             PopWriter();
         }
 
-        actions = new Microsoft.AspNetCore.Html.HtmlString(buffer.ToString());
+        var drawn = buffer.ToString();
+        actions = string.IsNullOrWhiteSpace(drawn) ? null : new Microsoft.AspNetCore.Html.HtmlString(drawn);
     }
     var tagline = !shell.HasSwitcher && shell.Company is { } company ? company.Name : L["host.Shell.Tagline"].Value;
 }
@@ -69,7 +70,7 @@
         </aside>
 
         <div class="mat-main">
-            <partial name="_Topbar" model="new ShellPart(shell) { Crumbs = crumbs, Actions = actions }" />
+            <partial name="_Topbar" model="new ShellPart(shell) { Crumbs = crumbs }" />
 
             <main class="@pageClass" id="main">
                 @* no connection (K-23): pwa.js shows it, on a kept copy with the time it is from *@
@@ -80,15 +81,23 @@
 
                 @if (!ownHead)
                 {
-                    <div class="mat-page__head">
-                        <div class="mat-page__title">
+                    <div class="mat-page__head mat-flex-column mat-flex-sm-row">
+                        <div class="mat-page__title mat-flex-grow">
                             <h1>@title</h1>
                             @if (!string.IsNullOrEmpty(sub))
                             {
                                 <p class="mat-page__sub">@sub</p>
                             }
                         </div>
+                        @if (actions is not null)
+                        {
+                            <div class="mat-actions mat-flex-shrink-0" id="page-actions">@actions</div>
+                        }
                     </div>
+                }
+                else if (actions is not null)
+                {
+                    <div class="mat-actions" id="page-actions">@actions</div>
                 }
 
                 @RenderBody()

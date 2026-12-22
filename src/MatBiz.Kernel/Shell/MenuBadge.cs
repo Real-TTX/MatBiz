@@ -66,7 +66,7 @@ public sealed record MenuBadge(string Text, MenuBadgeTone Tone = MenuBadgeTone.A
 /// <summary>
 /// The badge of one menu item (the port of generation 2's <c>IMenuBadge</c>), registered by a module with
 /// <see cref="MenuBadges.AddMenuBadge{TBadge}"/> (scoped). The menu asks it only while its item is shown (its module is on and the person
-/// has the right), at most every 30 seconds per person and company; one that fails is left out.
+/// has the right), at most every 30 seconds per person and company until somebody changes something there; one that fails is left out.
 /// </summary>
 public interface IMenuBadge
 {
@@ -92,7 +92,8 @@ public static class MenuBadges
 
 /// <summary>
 /// What the badges answered, for 30 seconds of the host's clock per person, company and address (one object for the application): the menu
-/// is drawn on every page, a count need not be asked each time.
+/// is drawn on every page, a count need not be asked each time. Whoever changes something in a company forgets its answers (<see cref="Forget"/>),
+/// so a count is right on the very next page.
 /// </summary>
 public sealed class MenuBadgeCache
 {
@@ -127,6 +128,15 @@ public sealed class MenuBadgeCache
         }
 
         _answers[(actor.PersonId, actor.CompanyId, href)] = (badge, now + Lifetime);
+    }
+
+    /// <summary>Forgets the answers of <paramref name="company"/> for everybody: something was changed there.</summary>
+    public void Forget(long? company)
+    {
+        foreach (var key in _answers.Keys.Where(k => k.Company == company))
+        {
+            _answers.TryRemove(key, out _);
+        }
     }
 
     /// <summary>Forgets every answer (a module was switched, a test).</summary>

@@ -179,6 +179,15 @@ public sealed class MenuTests
         Assert.Equal(2, counted.Calls);
         await kit.BuildAsync(actor with { PersonId = 99 });
         Assert.Equal(3, counted.Calls);
+
+        // after a change in the company everybody there is asked anew, elsewhere nothing changed
+        kit.Badges.Forget(Company + 1);
+        await kit.BuildAsync(actor);
+        Assert.Equal(3, counted.Calls);
+        kit.Badges.Forget(Company);
+        await kit.BuildAsync(actor);
+        await kit.BuildAsync(actor with { PersonId = 99 });
+        Assert.Equal(5, counted.Calls);
     }
 
     [Fact]
@@ -308,7 +317,6 @@ public sealed class MenuTests
         private readonly IMenuPages _pages;
         private readonly IReadOnlyList<IMenuBadge> _badges;
         private readonly IReadOnlyList<KernelMenuEntry> _entries;
-        private readonly MenuBadgeCache _cache = new();
 
         public MenuKit(string[] on, IMenuAreas? areas = null, IMenuPages? pages = null, IMenuBadge[]? badges = null, KernelMenuEntry[]? more = null)
         {
@@ -322,6 +330,8 @@ public sealed class MenuTests
 
         public FakeTimeProvider Clock { get; } = new(BizFactory.Start);
 
+        public MenuBadgeCache Badges { get; } = new();
+
         public async Task<MenuDto> BuildAsync(BizActor actor) => await Service(actor).BuildAsync();
 
         public async Task<IReadOnlyList<CreateEntryDto>> CreateAsync(BizActor actor) => await Service(actor).CreateEntriesAsync();
@@ -334,7 +344,7 @@ public sealed class MenuTests
                 .AddSingleton<AnySettings>(_ => throw new InvalidOperationException("not here"))
                 .BuildServiceProvider();
             var entries = _entries.Select(e => e.Condition == typeof(AnySettings) ? e with { Condition = typeof(AdministratorsOnly) } : e).ToList();
-            return new MenuService(new Host(actor, Clock), _modules, entries, _badges, _areas, _pages, _cache, services, NullLogger<MenuService>.Instance);
+            return new MenuService(new Host(actor, Clock), _modules, entries, _badges, _areas, _pages, Badges, services, NullLogger<MenuService>.Instance);
         }
     }
 
