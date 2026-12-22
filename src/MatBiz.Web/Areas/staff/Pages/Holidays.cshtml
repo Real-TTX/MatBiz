@@ -36,7 +36,7 @@
                             {
                                 <tr data-holiday="@h.Id">
                                     <td class="mat-nowrap" data-label="@L["staff.Column.Date"]">@StaffPaths.DayLong(h.Date)</td>
-                                    <td class="mat-table__primary" data-label="@L["staff.Column.Name"]">@h.Name</td>
+                                    <td data-label="@L["staff.Column.Name"]">@h.Name</td>
                                     <td class="mat-table__cell-actions" data-label="">
                                         @if (Model.CanManage)
                                         {
@@ -66,9 +66,9 @@
                     <div class="mat-card__body mat-form">
                         <mat-field name="Date" kind="date" label="@L["staff.Column.Date"]" value="@StaffPaths.DateValue(Model.Date)" required />
                         <mat-field name="Name" label="@L["staff.Column.Name"]" value="@Model.Name" maxlength="100" required msg-required="@L["staff.Error.HolidayNameRequired"]" autocomplete="off" />
+                        <mat-buttons save="@L["staff.Holiday.Add"].Value" save-icon="plus" />
                     </div>
                 </div>
-                <mat-buttons save="@L["staff.Holiday.Add"].Value" save-icon="plus" />
             </form>
             <form method="post" asp-page-handler="Copy" id="staff-holiday-copy" class="mat-card">
                 <input type="hidden" name="Year" value="@Model.Shown" />

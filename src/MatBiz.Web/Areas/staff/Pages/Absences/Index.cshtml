@@ -16,7 +16,10 @@
     }
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--primary" href="@StaffPaths.Absence()" id="staff-absence-new">@UiHtml.Icon("plus")<span>@L["staff.Absence.New"]</span></a>
+    @if (Model.List is not { Result.Items.Count: 0 })
+    {
+        <a class="mat-btn mat-btn--primary" href="@StaffPaths.Absence()" id="staff-absence-new">@UiHtml.Icon("plus")<span>@L["staff.Absence.New"]</span></a>
+    }
 }
 @if (Model.CanRead)
 {
@@ -69,12 +72,12 @@ else if (Model.Shown == "year")
                         {
                             <tr data-employee="@y.EmployeeId">
                                 <td class="mat-table__primary" data-label="@L["staff.Column.Employee"]"><a href="@(StaffPaths.Details(y.EmployeeId, "year") + "&year=" + y.Year)">@y.EmployeeName</a></td>
-                                <td class="mat-num" data-label="@L["staff.Year.Entitlement"]">@y.Entitlement</td>
-                                <td class="mat-num" data-label="@L["staff.Year.Taken"]" data-fact="taken">@StaffPaths.Days(y.VacationTaken)</td>
-                                <td class="mat-num" data-label="@L["staff.Year.Requested"]" data-fact="requested">@StaffPaths.Days(y.VacationRequested)</td>
-                                <td class="mat-num" data-label="@L["staff.Year.Left"]" data-fact="left">@StaffPaths.Days(y.VacationLeft)</td>
-                                <td class="mat-num" data-label="@L["staff.Year.Sick"]" data-fact="sick">@StaffPaths.Days(y.SickDays)</td>
-                                <td class="mat-num" data-label="@L["staff.Year.Balance"]" data-fact="balance">@StaffPaths.Hours(y.Balance, sign: true)</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["staff.Year.Entitlement"]">@y.Entitlement</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["staff.Year.Taken"]" data-fact="taken">@StaffPaths.Days(y.VacationTaken)</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["staff.Year.Requested"]" data-fact="requested">@StaffPaths.Days(y.VacationRequested)</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["staff.Year.Left"]" data-fact="left">@StaffPaths.Days(y.VacationLeft)</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["staff.Year.Sick"]" data-fact="sick">@StaffPaths.Days(y.SickDays)</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["staff.Year.Balance"]" data-fact="balance">@StaffPaths.Hours(y.Balance, sign: true)</td>
                             </tr>
                         }
                     </tbody>
@@ -113,7 +116,7 @@ else
                                     <td class="mat-table__primary" data-label="@L["staff.Column.Employee"]"><a href="@StaffPaths.Absence(a.Id)">@a.EmployeeName</a></td>
                                     <td data-label="@L["staff.Column.Kind"]">@L[StaffPaths.KindKey(a.Kind)]</td>
                                     <td data-label="@L["staff.Column.Period"]">@StaffPaths.Span(a.FromDate, a.ToDate)</td>
-                                    <td class="mat-num" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
                                     <td class="mat-table__cell-actions" data-label="">
                                         <form method="post" asp-page-handler="Decide" class="mat-table__actions">
                                             <input type="hidden" name="absence" value="@a.Id" />
@@ -140,8 +143,7 @@ else
                 BizTable.Column<AbsenceDto>("to", @<text>@StaffPaths.Day(item.ToDate)</text>, hideOnPhone: true),
                 BizTable.Column<AbsenceDto>("days", @<text>@StaffPaths.Days(item.Days)</text>, hideOnPhone: true),
                 BizTable.Column<AbsenceDto>("status", @<text><span class="mat-pill @StaffPaths.StatusTone(item.Status)" data-status="@item.Status">@L[StaffPaths.StatusKey(item.Status)]</span></text>),
-            ],
-            a => [new RowAction("open", L["staff.Absence.Open"].Value, StaffPaths.Absence(a.Id))]);
+            ]);
         <div class="mat-list" id="staff-absences-list">
             <partial name="_BizViews" model="list.Views" />
             <partial name="_MatToolbar" model="list.Toolbar" />

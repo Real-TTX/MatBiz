@@ -178,6 +178,9 @@ export default async function staff({ page, base, view, check, shot, noOverflow,
   await page.waitForFunction(shown => new URL(location.href).searchParams.get('month') === shown
     && document.querySelector('#staff-calendar .mat-schedule__busy')?.hidden !== false, month);
   await page.waitForLoadState('networkidle');
+
+  // the new month slides in: the days are measured where they come to rest
+  await page.evaluate(() => Promise.allSettled(document.getElementById('staff-calendar').getAnimations({ subtree: true }).map(a => a.finished)));
   const shown = await page.evaluate(prefix => [...document.querySelectorAll('#staff-calendar [data-sch-day]')].filter(day => {
     const box = day.getBoundingClientRect();
     return day.getAttribute('data-sch-day').startsWith(prefix) && box.width > 0 && box.left >= 0 && box.right <= window.innerWidth;

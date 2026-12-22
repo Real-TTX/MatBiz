@@ -78,7 +78,7 @@ else
         <div class="mat-col-12 mat-col-lg-7 mat-stack">
             <div class="mat-card @(Model.Sessions.Count == 0 ? null : "mat-card--flush")" id="staff-week">
                 <div class="mat-card__head">
-                    <h2 class="mat-card__title mat-flex-grow">@L["staff.Week.Title", StaffPaths.Day(week), StaffPaths.Day(week.AddDays(6))]</h2>
+                    <h2 class="mat-card__title mat-flex-grow">@L["staff.Week.Title", StaffPaths.Day(week)]</h2>
                     <div class="mat-btn-row mat-btn-row--plain">
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.MyTime + "?week=" + StaffPaths.DateValue(week.AddDays(-7)))" aria-label="@L["staff.Week.Previous"]" title="@L["staff.Week.Previous"]" id="staff-week-prev">@UiHtml.Icon("chevron-left")</a>
                         <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.MyTime + "?week=" + StaffPaths.DateValue(week.AddDays(7)))" aria-label="@L["staff.Week.Next"]" title="@L["staff.Week.Next"]" id="staff-week-next">@UiHtml.Icon("chevron-right")</a>
@@ -106,15 +106,15 @@ else
                                     <tr data-session="@s.Id">
                                         <td class="mat-table__primary" data-label="@L["staff.Column.Day"]">@StaffPaths.DayLong(s.WorkDate)</td>
                                         <td data-label="@L["staff.Column.Time"]">@StaffPaths.Time(s.Start) &ndash; @(s.End is null ? L["staff.Clock.Open"].Value : StaffPaths.Time(s.End))</td>
-                                        <td class="mat-num" data-label="@L["staff.Column.Break"]">@s.BreakMinutes min</td>
-                                        <td class="mat-num" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
+                                        <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Break"]">@s.BreakMinutes min</td>
+                                        <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
                                     </tr>
                                 }
                                 <tr>
                                     <td class="mat-table__primary" data-label="@L["staff.Week.Total"]"><strong>@L["staff.Week.Total"]</strong></td>
                                     <td data-label=""></td>
                                     <td data-label=""></td>
-                                    <td class="mat-num" data-label="@L["staff.Column.Hours"]" data-fact="week-total"><strong>@StaffPaths.Hours(total)</strong></td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Hours"]" data-fact="week-total"><strong>@StaffPaths.Hours(total)</strong></td>
                                 </tr>
                             </tbody>
                         </mat-table>
@@ -132,9 +132,9 @@ else
                         <mat-field name="End" kind="time" label="@L["staff.Field.End"]" value="@StaffPaths.TimeValue(Model.End)" required />
                         <mat-field name="SessionBreak" kind="number" label="@L["staff.Field.Break"]" value="@Model.SessionBreak" min="0" max="600" hint="@L["staff.Field.Break.Hint"]" />
                         <mat-field name="Note" label="@L["staff.Field.Note"]" value="@Model.Note" maxlength="300" autocomplete="off" full />
+                        <mat-buttons save="@L["staff.Session.Save"].Value" />
                     </div>
                 </div>
-                <mat-buttons save="@L["staff.Session.Save"].Value" />
             </form>
             <div class="mat-card @(Model.Absences.Count == 0 ? null : "mat-card--flush")" id="staff-absences">
                 <div class="mat-card__head">
@@ -163,7 +163,7 @@ else
                                     <tr data-absence="@a.Id">
                                         <td class="mat-table__primary" data-label="@L["staff.Column.Kind"]"><a href="@StaffPaths.Absence(a.Id)">@L[StaffPaths.KindKey(a.Kind)]</a></td>
                                         <td data-label="@L["staff.Column.Period"]">@StaffPaths.Span(a.FromDate, a.ToDate)</td>
-                                        <td class="mat-num" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
+                                        <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
                                         <td data-label="@L["staff.Column.Status"]"><span class="mat-pill @StaffPaths.StatusTone(a.Status)" data-status="@a.Status">@L[StaffPaths.StatusKey(a.Status)]</span></td>
                                         <td class="mat-table__cell-actions" data-label="">
                                             @if (a.Actions.Contains(AbsenceService.WithdrawAction))

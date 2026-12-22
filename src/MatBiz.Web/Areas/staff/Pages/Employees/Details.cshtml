@@ -86,8 +86,8 @@
                                     <tr data-session="@s.Id">
                                         <td class="mat-table__primary" data-label="@L["staff.Column.Day"]">@StaffPaths.DayLong(s.WorkDate)@if (!string.IsNullOrEmpty(s.Note)) {<div class="mat-muted">@s.Note</div>}</td>
                                         <td data-label="@L["staff.Column.Time"]">@StaffPaths.Time(s.Start) &ndash; @(s.End is null ? L["staff.Clock.Open"].Value : StaffPaths.Time(s.End))</td>
-                                        <td class="mat-num" data-label="@L["staff.Column.Break"]">@s.BreakMinutes min</td>
-                                        <td class="mat-num" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
+                                        <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Break"]">@s.BreakMinutes min</td>
+                                        <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
                                         <td class="mat-table__cell-actions" data-label="">
                                             @if (Model.CanManage)
                                             {
@@ -100,7 +100,7 @@
                                     <td class="mat-table__primary" data-label="@L["staff.Week.Total"]"><strong>@L["staff.Week.Total"]</strong></td>
                                     <td data-label=""></td>
                                     <td data-label=""></td>
-                                    <td class="mat-num" data-label="@L["staff.Column.Hours"]"><strong>@StaffPaths.Hours(Model.Sessions.Sum(s => s.Hours))</strong></td>
+                                    <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Hours"]"><strong>@StaffPaths.Hours(Model.Sessions.Sum(s => s.Hours))</strong></td>
                                     <td data-label=""></td>
                                 </tr>
                             </tbody>
@@ -128,16 +128,16 @@
                             <mat-field name="End" kind="time" label="@L["staff.Field.End"]" value="@StaffPaths.TimeValue(Model.End)" required />
                             <mat-field name="BreakMinutes" kind="number" label="@L["staff.Field.Break"]" value="@Model.BreakMinutes" min="0" max="600" hint="@L["staff.Field.Break.Hint"]" />
                             <mat-field name="Note" label="@L["staff.Field.Note"]" value="@Model.Note" maxlength="300" autocomplete="off" full />
+                            @if (Model.Session is null)
+                            {
+                                <mat-buttons save="@L["staff.Session.Save"].Value" />
+                            }
+                            else
+                            {
+                                <mat-buttons save="@L["staff.Session.Save"].Value" back="@(timesHref + "&month=" + monthValue)" delete-handler="Remove" delete-confirm="@L["staff.Session.RemoveConfirm"]" />
+                            }
                         </div>
                     </div>
-                    @if (Model.Session is null)
-                    {
-                        <mat-buttons save="@L["staff.Session.Save"].Value" />
-                    }
-                    else
-                    {
-                        <mat-buttons save="@L["staff.Session.Save"].Value" back="@(timesHref + "&month=" + monthValue)" delete-handler="Remove" delete-confirm="@L["staff.Session.RemoveConfirm"]" />
-                    }
                 </form>
             }
         }
@@ -173,7 +173,7 @@
                                     <tr data-absence="@a.Id">
                                         <td class="mat-table__primary" data-label="@L["staff.Column.Kind"]"><a href="@StaffPaths.Absence(a.Id)">@L[StaffPaths.KindKey(a.Kind)]</a></td>
                                         <td data-label="@L["staff.Column.Period"]">@StaffPaths.Span(a.FromDate, a.ToDate)</td>
-                                        <td class="mat-num" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
+                                        <td class="mat-num mat-table__keep-label" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
                                         <td data-label="@L["staff.Column.Status"]"><span class="mat-pill @StaffPaths.StatusTone(a.Status)">@L[StaffPaths.StatusKey(a.Status)]</span></td>
                                     </tr>
                                 }

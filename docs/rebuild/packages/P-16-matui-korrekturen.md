@@ -61,6 +61,9 @@ Listen, Karten und Tabellen
 - **Dichtes Tagesraster**: `mat-table--compact` verkleinert nur den Abstand oben und unten. Ein Monat mit 31 Tagen passt nicht auf 1360 px und
   zeigt nicht, dass er sich schieben lässt. Lösung: eine Variante mit 4 px Seitenabstand und fester erster Spalte. MatBiz braucht sie nicht
   mehr: Die Abwesenheiten stehen seit R-05 im Kalender von MatUi (`mat-schedule`).
+- **Gefüllte Knöpfe in `mat-table__actions`** (Handy): Der Rand links ist um 12 px zurückgezogen, damit Symbol-Knöpfe mit dem Text der Karte
+  beginnen. „Genehmigen" und „Ablehnen" (`mat-btn--primary`, `mat-btn--secondary`) stehen dadurch 12 px zu weit links. Lösung: nur zurückziehen,
+  wenn der erste Knopf `mat-btn--ghost` ist.
 - **`mat-col-2` auf sehr schmalen Geräten**: Unter 340 px hat das Raster eine Spalte, eine breite Kachel erzwingt trotzdem zwei.
 
 Reiter, Meldungen und Felder

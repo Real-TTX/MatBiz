@@ -14,7 +14,7 @@
         [
             BizTable.Column<EmployeeDto>("name", @<text><a href="@StaffPaths.Details(item.Id)" data-employee="@item.Id">@item.Name</a>@if (!item.IsActive) { <span class="mat-pill mat-pill--plain">@L["staff.Employee.Left"]</span> }</text>),
             BizTable.Column<EmployeeDto>("number", @<text>@item.PersonnelNumber</text>),
-            BizTable.Column<EmployeeDto>("position", @<text>@item.Position</text>, hideOnPhone: true),
+            BizTable.Column<EmployeeDto>("position", @<text>@item.Position</text>),
             BizTable.Column<EmployeeDto>("department", @<text>@item.Department</text>, hideOnPhone: true),
             BizTable.Column<EmployeeDto>("hours", @<text>@StaffPaths.Hours(item.WeeklyHours)</text>, hideOnPhone: true),
             BizTable.Column<EmployeeDto>("vacation", @<text>@item.VacationDays</text>, hideOnPhone: true),
@@ -26,7 +26,7 @@
             : []);
 }
 @section TopActions {
-    @if (canManage)
+    @if (canManage && list.Result.Items.Count > 0)
     {
         <a class="mat-btn mat-btn--primary" href="@StaffPaths.EditEmployee()" id="staff-employee-new">@UiHtml.Icon("plus")<span>@L["staff.Employee.New"]</span></a>
     }
