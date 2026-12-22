@@ -2,6 +2,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Architecture.Bad.Business;
 using MatBiz.Tests.Architecture.Bad.Data;
+using MatBiz.Tests.Architecture.Bad.Pages;
 
 namespace MatBiz.Tests.Architecture;
 
@@ -68,6 +69,17 @@ public sealed class ArchitectureRulesTests
                 $"{typeof(BadModule).FullName}: the text \"nowhere.Right.Read\" is not in the catalogue",
             ],
             violations);
+    }
+
+    [Fact]
+    public void A_type_outside_the_namespaces_of_data_that_uses_data_is_reported()
+    {
+        var violations = ArchitectureRules.DataUse([typeof(DataReadingPage), typeof(BadDbContext), typeof(BadEntity)], ["MatBiz.Tests.Architecture.Bad.Data"]);
+
+        Assert.Contains($"{typeof(DataReadingPage).FullName} uses {typeof(BadDbContext).FullName}", violations);
+        Assert.Contains($"{typeof(DataReadingPage).FullName} uses {typeof(BadEntity).FullName}", violations);
+        Assert.Contains(violations, v => v.Contains("uses Microsoft.EntityFrameworkCore.", StringComparison.Ordinal));
+        Assert.All(violations, v => Assert.StartsWith(typeof(DataReadingPage).FullName!, v, StringComparison.Ordinal));
     }
 
     [Fact]

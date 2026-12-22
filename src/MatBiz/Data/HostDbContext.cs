@@ -56,15 +56,15 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
             e.HasIndex(x => x.Token).IsUnique();
             e.HasIndex(x => x.AccountId);
             e.Property(x => x.IpAddress).HasMaxLength(64);
-            e.Property(x => x.UserAgent).HasMaxLength(AccountSession.UserAgentLength);
+            e.Property(x => x.UserAgent).HasMaxLength(Accounts.Models.AccountSession.UserAgentLength);
             e.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AccountPreference>(e =>
         {
             e.HasIndex(x => new { x.AccountId, x.Key }).IsUnique();
-            e.Property(x => x.Key).HasMaxLength(AccountPreference.KeyLength);
-            e.Property(x => x.Value).HasMaxLength(AccountPreference.ValueLength);
+            e.Property(x => x.Key).HasMaxLength(Accounts.Models.AccountPreference.KeyLength);
+            e.Property(x => x.Value).HasMaxLength(Accounts.Models.AccountPreference.ValueLength);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
     }

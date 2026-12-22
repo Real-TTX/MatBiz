@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using MatBiz.Host.Platform;
 using MatBiz.Kernel.Hosting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -104,6 +105,18 @@ public sealed class ActorProbe(IBizHost host)
             {
                 if (context.Request.Path == Path)
                 {
+                    // in front of the app's pipeline: the session of the cookie (K-03) and the company of the request as the app would find them
+                    var signedIn = await context.AuthenticateAsync();
+                    if (signedIn.Succeeded)
+                    {
+                        context.User = signedIn.Principal;
+                    }
+
+                    if (context.RequestServices.GetRequiredService<IBizHost>() is ICompanyResolvingHost resolving)
+                    {
+                        await resolving.ResolveCompanyAsync(context.RequestAborted);
+                    }
+
                     var probe = ActivatorUtilities.CreateInstance<ActorProbe>(context.RequestServices);
                     await context.Response.WriteAsJsonAsync(probe.See());
                     return;

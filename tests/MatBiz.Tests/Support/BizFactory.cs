@@ -1,5 +1,9 @@
 using System.Collections.Concurrent;
+using MatBiz.Contracts.Accounts;
 using MatBiz.Contracts.Companies;
+using MatBiz.Host.Accounts;
+using MatBiz.Host.Accounts.Web;
+using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Hosting;
 using Microsoft.AspNetCore.Hosting;
@@ -139,6 +143,59 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
         });
     }
 
+    // ------------------------------------------------------------------------------------------------------------- accounts (K-03)
+
+    /// <summary>The password of the accounts of the tests (the test password of every Mat app).</summary>
+    public const string TestPassword = AccountDemo.DefaultPassword;
+
+    /// <summary>
+    /// Creates an account through the host's account service as the system: a new address (<c>p-&lt;random&gt;@example.test</c>) unless one is
+    /// given, <see cref="TestPassword"/>, the role, and the memberships of <paramref name="companies"/>. A real person, unlike <see cref="TestActors"/>.
+    /// </summary>
+    public async Task<TestAccount> CreateAccountAsync(string? email = null, AccountRole role = AccountRole.User, string password = TestPassword, params TestCompany[] companies)
+    {
+        email ??= "p-" + Guid.NewGuid().ToString("N")[..10] + "@example.test";
+        return await AsAsync(TestActors.System(null), async sp =>
+        {
+            var account = await sp.GetRequiredService<AccountService>().CreateWithPasswordAsync(
+                new AccountInput { Name = "Person " + email[..email.IndexOf('@', StringComparison.Ordinal)], Email = email, Role = role }, password);
+            if (companies.Length > 0)
+            {
+                await sp.GetRequiredService<CompanyMemberService>().SetCompaniesAsync(account.PersonId, [.. companies.Select(c => c.AppId)]);
+            }
+
+            return new TestAccount(account.PersonId, account.Id, account.Email, password);
+        });
+    }
+
+    /// <summary>
+    /// A browser signed in through <c>/Account/Login</c> with <paramref name="email"/> and <paramref name="password"/> (no second step): it carries
+    /// the session cookie like a real one. An installation without an administrator would show the setup, so the fixture makes one first.
+    /// </summary>
+    public async Task<HttpClient> LoginAsync(string email, string password = TestPassword)
+    {
+        await EnsureAdministratorAsync();
+        var client = NewClient();
+        using var response = await client.PostFormAsync("/Account/Login", new Dictionary<string, string> { ["Email"] = email, ["Password"] = password });
+        if (response.StatusCode != System.Net.HttpStatusCode.Redirect || !response.Headers.TryGetValues("Set-Cookie", out var cookies)
+            || !cookies.Any(c => c.StartsWith(SessionCookie.CookieName + "=", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException($"The sign-in of {email} answered {(int)response.StatusCode} without a session.");
+        }
+
+        return client;
+    }
+
+    /// <summary>Makes sure the installation has an active administrator (else every page leads to the setup).</summary>
+    public async Task EnsureAdministratorAsync()
+    {
+        var any = await InScopeAsync(sp => sp.GetRequiredService<IAccounts>().AnyAdministratorAsync());
+        if (!any)
+        {
+            await CreateAccountAsync("fixture-admin-" + Guid.NewGuid().ToString("N")[..6] + "@example.test", AccountRole.Admin);
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------------------- clients
 
     /// <summary>A browser: cookies kept, redirects followed only when asked.</summary>
@@ -255,6 +312,13 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
 /// <param name="AppId">Its id outside the database.</param>
 /// <param name="Slug">Its short name.</param>
 public sealed record TestCompany(long Id, Guid AppId, string Slug);
+
+/// <summary>An account of a test (<see cref="BizFactory.CreateAccountAsync"/>).</summary>
+/// <param name="PersonId">The person's key (<c>BizActor.PersonId</c>).</param>
+/// <param name="AppId">The account's id outside the database.</param>
+/// <param name="Email">The address.</param>
+/// <param name="Password">The password.</param>
+public sealed record TestAccount(long PersonId, Guid AppId, string Email, string Password);
 
 /// <summary>The test classes that share one <see cref="BizFactory"/>: <c>[Collection(AppCollection.Name)]</c>.</summary>
 [CollectionDefinition(Name)]

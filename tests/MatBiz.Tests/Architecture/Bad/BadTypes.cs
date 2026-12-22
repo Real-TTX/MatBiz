@@ -41,3 +41,14 @@ namespace MatBiz.Tests.Architecture.Bad.Business
         public string Path => accessor.HttpContext?.Request.Path.Value ?? string.Empty;
     }
 }
+
+namespace MatBiz.Tests.Architecture.Bad.Pages
+{
+    /// <summary>A page that reaches past the services into the data: in a signature and in a method body.</summary>
+    public sealed class DataReadingPage
+    {
+        public int Count(BadDbContext db) => db.Entities.Count();
+
+        public Type Kind() => typeof(BadEntity);
+    }
+}

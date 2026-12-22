@@ -7,10 +7,19 @@ public sealed class LayerTests
     private static readonly string[] PureDomainPackages = ["MatBill.Domain"];
 
     /// <summary>
-    /// Assemblies or types (<c>Namespace.Type</c>) of EF Core, Npgsql or a module's data the host may use after all. Each entry gets a
-    /// comment why. Empty.
+    /// The namespaces of the host whose types may use EF Core, Npgsql and the data of MatBiz after all (and, for a <c>*.Models</c> entry, the
+    /// namespace it belongs to: its business part). Each entry gets a comment why.
     /// </summary>
-    private static readonly string[] HostDataExceptions = [];
+    private static readonly string[] HostDataExceptions =
+    [
+        // K-03: the accounts belong to the host, not to the kernel (ARCHITECTURE 3: in MatCloud the person comes from there, and MatBiz.Web knows
+        // only IAccounts). Their database is the host's own HostDbContext (schema host; K-16 and K-19 add their tables to it).
+        "MatBiz.Host.Data",
+
+        // K-03: the entities of the accounts; with them their services in MatBiz.Host.Accounts (AccountService, SignInService …), the host's
+        // business part. Pages, the shell and the platform's copy still use no data.
+        "MatBiz.Host.Accounts.Models",
+    ];
 
     [Fact]
     public void Domain_references_only_pure_domain_packages() =>
@@ -31,7 +40,7 @@ public sealed class LayerTests
     [Fact]
     public void Web_uses_no_ef_core_and_no_data() =>
         Expect.None(ArchitectureRules.DataReferences(Layers.Web, [])
-            .Concat(ArchitectureRules.DataReferences(Layers.Host, HostDataExceptions)));
+            .Concat(ArchitectureRules.DataUse(Layers.Host.GetTypes(), HostDataExceptions)));
 
     [Fact]
     public void Nobody_opens_internals_for_the_web() =>

@@ -39,6 +39,6 @@ internal sealed class ThemeModel(IAccounts accounts) : AccountPageModel
             await accounts.SaveOwnProfileAsync(new ProfileInput { Name = own.Name, Language = own.Language, TimeZone = own.TimeZone, Theme = AccountThemes.Normalize(theme) }, Ct);
         }
 
-        return NoContent();
+        return new NoContentResult();
     }
 }
