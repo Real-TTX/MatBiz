@@ -5,7 +5,7 @@ namespace MatBiz.Tests.Support;
 
 /// <summary>
 /// A database of its own for a test, on the PostgreSQL of <c>MATBIZ_TEST_DB</c> (a connection string such as
-/// <c>Host=ve-docker-2;Port=15432;Username=postgres;Password=…</c>; never Docker Desktop on the development PC). The database is called
+/// <c>Host=test-server;Port=15432;Username=postgres;Password=…</c>; never Docker Desktop on the development PC). The database is called
 /// <c>mbz_&lt;random&gt;</c> and is dropped with <c>DROP DATABASE … WITH (FORCE)</c> when the test disposes it.
 /// </summary>
 public sealed class TestDb : IAsyncDisposable

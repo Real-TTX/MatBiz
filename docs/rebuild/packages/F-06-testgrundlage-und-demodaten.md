@@ -116,7 +116,7 @@ braucht Docker Desktop auf dem Entwicklungsrechner.
 ## Hinweise
 
 - **Nie Docker Desktop auf dem Entwicklungsrechner** für Tests, Messungen oder parallele Agenten: Dort hängen viele andere Arbeiten
-  daran. PostgreSQL läuft als Wegwerf-Container auf dem Server (üblich: `ve-docker-2`, gesetzt in `MATBIZ_TEST_SSH`), die App selbst
+  daran. PostgreSQL läuft als Wegwerf-Container auf einem anderen Rechner (`MATBIZ_TEST_SSH`), die App selbst
   nativ mit `dotnet`. Mehrere Agenten teilen sich einen Container; jede Fixture und jeder Lauf nimmt eine eigene Datenbank darin.
 - **Nie Edge oder Chrome starten.** Unter Windows prüft jeder Start mit frischem Profil eine Anmeldung ohne Passwort; zehn solche
   Fehlversuche sperren das Windows-Konto. Deshalb der strenge `launch()` ohne Rückfall auf einen Kanal.

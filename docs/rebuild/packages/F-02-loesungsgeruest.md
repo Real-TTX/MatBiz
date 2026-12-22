@@ -128,7 +128,7 @@ legt nur noch Dateien in dieses Gerüst; ein neues Modul braucht genau einen Ord
 ## Hinweise
 
 - **Nicht gegen Docker Desktop auf dem Entwicklungsrechner bauen oder testen** (ARCHITECTURE 11). PostgreSQL für `dotnet run` und die
-  Tests ist ein Wegwerf-Container auf dem Server `ve-docker-2`; das Image wird dort gebaut (`git archive` des Branches, `docker build`
+  Tests ist ein Wegwerf-Container auf einem anderen Rechner; das Image wird dort gebaut (`git archive` des Branches, `docker build`
   per SSH) oder von F-03 in CI. `redeploy.ps1` ist für den Inhaber gedacht.
 - `IBizHost` wird hier in seiner endgültigen Form angelegt, damit K-01 bis K-05 ihn nicht nacheinander umbauen. K-02 füllt `CompanyId`,
   K-03 `PersonId`, K-04 `Rights`. Dienste nehmen `IBizHost`, nie `IHttpContextAccessor`; nur `StandaloneBizHost` kennt die Anfrage.
