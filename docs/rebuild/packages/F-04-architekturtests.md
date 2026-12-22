@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [F-02]
-status: offen
+status: fertig
 ---
 
 # F-04 · Architekturtests für Schichten, Module, Texte
@@ -96,17 +96,17 @@ So lässt sich jede Regel auch gegen ein absichtlich falsches Beispiel prüfen (
 
 ## Fertig, wenn
 
-- [ ] Alle Tests aus den Schritten 2 bis 7 sind auf dem Stand von F-02 grün (`dotnet test MatBiz.slnx`), mit dem Beispielmodul als
+- [x] Alle Tests aus den Schritten 2 bis 7 sind auf dem Stand von F-02 grün (`dotnet test MatBiz.slnx`), mit dem Beispielmodul als
       einzigem Modul.
-- [ ] Die vier Gegenproben aus Schritt 8 sind grün, das heißt: jede Regel meldet ihr falsches Beispiel mit Typnamen.
-- [ ] Probe von Hand, jeweils wieder zurückgenommen und im Commit-Text vermerkt: (a) `SampleService` bekommt eine öffentliche Methode
+- [x] Die vier Gegenproben aus Schritt 8 sind grün, das heißt: jede Regel meldet ihr falsches Beispiel mit Typnamen.
+- [x] Probe von Hand, jeweils wieder zurückgenommen und im Commit-Text vermerkt: (a) `SampleService` bekommt eine öffentliche Methode
       mit `IQueryable<SampleNoteDto>` → `Services_return_no_queryable_and_no_entities` ist rot; (b) in `sample.en.json` fehlt ein
       Schlüssel → `Every_key_has_german_and_english` ist rot und nennt Datei und Schlüssel; (c) ein zweites Modulprojekt verweist auf
       `MatBiz.Sample` → `No_module_references_another_module` ist rot.
-- [ ] Jede Meldung eines roten Tests nennt den Verstoß so, dass er ohne Suchen zu finden ist (Typ oder `Pfad:Zeile`).
-- [ ] Die Listen erlaubter Ausnahmen sind benannte Felder am Anfang der Testklasse und leer.
-- [ ] Die Tests laufen ohne `MATBIZ_TEST_DB` (außer Schritt 7) und zusammen in unter zehn Sekunden.
-- [ ] `CLAUDE.md` nennt die Regeln und den Ort der Tests; Build ohne Warnung.
+- [x] Jede Meldung eines roten Tests nennt den Verstoß so, dass er ohne Suchen zu finden ist (Typ oder `Pfad:Zeile`).
+- [x] Die Listen erlaubter Ausnahmen sind benannte Felder am Anfang der Testklasse und leer.
+- [x] Die Tests laufen ohne `MATBIZ_TEST_DB` (außer Schritt 7) und zusammen in unter zehn Sekunden.
+- [x] `CLAUDE.md` nennt die Regeln und den Ort der Tests; Build ohne Warnung.
 
 ## Hinweise
 

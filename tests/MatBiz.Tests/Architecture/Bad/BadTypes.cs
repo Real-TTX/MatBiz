@@ -1,0 +1,43 @@
+// Types that break the rules of ARCHITECTURE section 3 on purpose: ArchitectureRulesTests shows that each rule reports its type. The real
+// tests skip the namespace MatBiz.Tests.Architecture.Bad (ArchitectureRules.BadNamespace).
+
+using MatBiz.Contracts.Sample;
+using MatBiz.Tests.Architecture.Bad.Data;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace MatBiz.Tests.Architecture.Bad.Data
+{
+    /// <summary>An entity that is public (it should be internal).</summary>
+    public sealed class BadEntity
+    {
+        public long Id { get; set; }
+    }
+
+    /// <summary>A DbContext that is public (it should be internal).</summary>
+    public sealed class BadDbContext(DbContextOptions<BadDbContext> options) : DbContext(options)
+    {
+        public DbSet<BadEntity> Entities => Set<BadEntity>();
+    }
+}
+
+namespace MatBiz.Tests.Architecture.Bad.Business
+{
+    /// <summary>A service that hands out a query instead of DTOs.</summary>
+    public sealed class QueryableService
+    {
+        public IQueryable<SampleNoteDto> Notes() => Enumerable.Empty<SampleNoteDto>().AsQueryable();
+    }
+
+    /// <summary>A service that returns an entity instead of a DTO.</summary>
+    public sealed class EntityService
+    {
+        public BadEntity Find(long id) => new() { Id = id };
+    }
+
+    /// <summary>A service that reads the request instead of asking IBizHost.</summary>
+    public sealed class RequestService(IHttpContextAccessor accessor)
+    {
+        public string Path => accessor.HttpContext?.Request.Path.Value ?? string.Empty;
+    }
+}

@@ -1,0 +1,70 @@
+using MatBiz.Tests.Architecture.Bad.Business;
+using MatBiz.Tests.Architecture.Bad.Data;
+
+namespace MatBiz.Tests.Architecture;
+
+/// <summary>The counter-check: each rule reports its type of <see cref="ArchitectureRules.BadNamespace"/>, which breaks it on purpose, by name.</summary>
+public sealed class ArchitectureRulesTests
+{
+    [Fact]
+    public void A_service_with_a_queryable_is_reported()
+    {
+        var violation = Assert.Single(ArchitectureRules.LeakingServiceMembers([typeof(QueryableService)], []));
+        Assert.StartsWith(typeof(QueryableService).FullName + ".Notes()", violation, StringComparison.Ordinal);
+        Assert.Contains("IQueryable<SampleNoteDto>", violation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_service_that_returns_an_entity_is_reported()
+    {
+        var violation = Assert.Single(ArchitectureRules.LeakingServiceMembers([typeof(EntityService)], []));
+        Assert.StartsWith(typeof(EntityService).FullName + ".Find()", violation, StringComparison.Ordinal);
+        Assert.Contains(nameof(BadEntity), violation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_public_DbContext_is_reported()
+    {
+        var violation = Assert.Single(ArchitectureRules.PublicDataTypes([typeof(BadDbContext)], []));
+        Assert.Equal($"{typeof(BadDbContext).FullName} is public and a DbContext", violation);
+    }
+
+    [Fact]
+    public void A_service_that_takes_the_request_is_reported()
+    {
+        var violation = Assert.Single(ArchitectureRules.ServiceDependencies([typeof(RequestService)], []));
+        Assert.Equal($"{typeof(RequestService).FullName}: constructor takes IHttpContextAccessor accessor", violation);
+    }
+
+    [Fact]
+    public void Each_rule_reports_only_its_own_bad_types()
+    {
+        var bad = typeof(BadDbContext).Assembly.GetTypes()
+            .Where(t => (t.Namespace ?? string.Empty).StartsWith(ArchitectureRules.BadNamespace, StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(
+            [typeof(BadDbContext).FullName!, typeof(BadEntity).FullName!],
+            ArchitectureRules.PublicDataTypes(bad, []).Select(v => v.Split(' ')[0]).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            [typeof(EntityService).FullName!, typeof(QueryableService).FullName!],
+            ArchitectureRules.LeakingServiceMembers(bad.Where(t => t.Namespace!.EndsWith(".Business", StringComparison.Ordinal)), [])
+                .Select(v => v[..v.LastIndexOf('.', v.IndexOf(':', StringComparison.Ordinal))])
+                .Order(StringComparer.Ordinal));
+        Assert.Equal(
+            [typeof(RequestService).FullName!],
+            ArchitectureRules.ServiceDependencies(bad.Where(t => t.Namespace!.EndsWith(".Business", StringComparison.Ordinal)), []).Select(v => v.Split(':')[0]));
+    }
+
+    [Fact]
+    public void The_real_tests_skip_the_bad_types() =>
+        Assert.DoesNotContain(ArchitectureRules.TypesOf([typeof(BadDbContext).Assembly]), t => t == typeof(BadDbContext) || t == typeof(QueryableService));
+
+    [Fact]
+    public void German_in_a_literal_is_found_but_not_in_a_comment()
+    {
+        const string Source = "// Grüße\nvar a = \"ok\"; /* Straße */\nvar b = \"Größe\";\nvar c = @\"x \"\"ä\"\" y\";\nvar d = '\\'';\n";
+        var literals = ArchitectureRules.Literals(Source).ToList();
+        Assert.Equal([(2, "ok"), (3, "Größe"), (4, "x \"\"ä\"\" y"), (5, "\\'")], literals);
+    }
+}
