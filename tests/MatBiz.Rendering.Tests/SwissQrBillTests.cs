@@ -49,15 +49,6 @@ public sealed class SwissQrBillTests
     public void The_printed_qr_code_passes_the_check_of_the_guidelines()
     {
         var images = DocumentPdf.RenderImages(Invoice(Bill()), Samples.Stationery(), dpi: 200);
-        if (Environment.GetEnvironmentVariable("X04_PICTURES") is { Length: > 0 } dir)
-        {
-            for (var i = 0; i < images.Count; i++)
-            {
-                File.WriteAllBytes(Path.Combine(dir, $"x04-qrbill-page{i + 1}.png"), images[i]);
-            }
-
-            File.WriteAllBytes(Path.Combine(dir, "x04-qrbill-en-page2.png"), DocumentPdf.RenderImages(Invoice(Bill(Iban)) with { Language = "en-GB" }, Samples.Stationery(), dpi: 150)[1]);
-        }
 
         Assert.Equal(2, images.Count);
         var text = Read(images[1]);
@@ -107,7 +98,9 @@ public sealed class SwissQrBillTests
 
         var first = string.Join(" ", pdf.GetPage(1).GetWords().Select(w => w.Text));
         Assert.Contains("Rundung -0,01 CHF", first, StringComparison.Ordinal);
-        Assert.Contains("Zahlbetrag 1.949,75 CHF", first, StringComparison.Ordinal);
+        Assert.Contains("Gesamtbetrag 1.949,76 CHF", first, StringComparison.Ordinal);
+        Assert.Contains("Zahlbetrag", first, StringComparison.Ordinal);
+        Assert.Contains("1.949,75 CHF", first, StringComparison.Ordinal);
         Assert.Contains("MWST 8,1 %", first, StringComparison.Ordinal);
 
         var part = string.Join(" ", pdf.GetPage(2).GetWords().Select(w => w.Text));

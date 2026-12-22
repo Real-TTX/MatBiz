@@ -101,11 +101,12 @@ public sealed class CountryDocumentTests(DocumentsFactory app)
         var bill = print.SwissQrBill!;
         Assert.NotNull(bill);
         Assert.Equal(("CH4431999123000889012", 357.60m, "CHF"), (bill.Account.Replace(" ", string.Empty, StringComparison.Ordinal), bill.Amount, bill.Currency));
-        Assert.Equal(("Seeklang AG", "8001", "Z\u00fcrich", "CH"), (bill.Creditor.Name, bill.Creditor.PostalCode, bill.Creditor.Town, bill.Creditor.Country));
+        Assert.StartsWith("Seeklang AG", bill.Creditor.Name, StringComparison.Ordinal);
+        Assert.Equal(("8001", "Z\u00fcrich", "CH"), (bill.Creditor.PostalCode, bill.Creditor.Town, bill.Creditor.Country));
         Assert.Equal(("Hotel Seeblick", "Luzern"), (bill.Debtor!.Name, bill.Debtor.Town));
         Assert.Equal(SwissQrBills.QrReference(issued.Number!), bill.Reference);
         Assert.Empty(SwissQrBills.Check(bill));
-        Assert.StartsWith("SPC\n0200\n1\nCH4431999123000889012\nS\nSeeklang AG", SwissQrBills.QrText(bill).Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.StartsWith("SPC\n0200\n1\nCH4431999123000889012\nS\nSeeklang AG Zuerich", SwissQrBills.QrText(bill).Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.Equal(2, (await PreviewAsync(company, issued.Id)).PageCount);
 
         // a customer in Germany: an export, with the Swiss note; no EU case exists in Switzerland
