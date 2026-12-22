@@ -47,7 +47,7 @@ Lohn, Buchhaltung nach UGB oder OR, Meldung an FinanzOnline oder die ESTV, Liech
 
 - [x] Je Land ein Paket mit eigenem „Fertig, wenn“; jede Zahl des Profils trägt ihre Quelle und das Datum der Prüfung.
       Die beiden Länder sind unten als eigene Abschnitte „Österreich“ und „Schweiz“ mit eigenem „Fertig, wenn“ geschnitten; was erst nach
-      V-08, V-10, S-01, S-02, W-05 und den B-Paketen geht, steht als Vorschlag in P-15 (Österreich) und P-16 (Schweiz). Quellen: Tabelle
+      V-08, V-10, S-01, S-02, W-05 und den B-Paketen geht, steht als Vorschlag in P-17 (Österreich) und P-18 (Schweiz). Quellen: Tabelle
       „Quellen“ unten und im Code `TaxRate.Source`, `TaxCase.Source`, `SmallBusinessLimit.Source`, `TaxProfile.Sources` (Test
       `CountryProfileTests.Every_value_names_its_source_and_what_is_to_check`).
 - [x] Tabellentests der Steuer-Engine je Land (Sätze mit Gültigkeit, jeder Steuerfall, Kleinunternehmergrenze) in den Domain-Tests:
@@ -59,7 +59,7 @@ Lohn, Buchhaltung nach UGB oder OR, Meldung an FinanzOnline oder die ESTV, Liech
       Validierungsportal von SIX (Hochladen eines PDF) ist nicht benutzt; das bleibt eine Prüfung von Hand vor dem ersten echten Anwender.
 - [x] Eine Firma in Wien und eine in Zürich durchlaufen Kontakt bis Zahlung von Ende zu Ende; die deutsche Firma daneben bleibt gleich.
       Abweichung: bis „ausgestellt und gedruckt, Zahlbetrag bereit“ (`CountryDocumentTests`); die Zahlung selbst gibt es erst mit V-10, die
-      dann `DocumentTotalsDto.Payable` nimmt (P-15, P-16). Rechnungsarten gibt es erst mit V-09; der Test nimmt die Testbelegart `test.bill`.
+      dann `DocumentTotalsDto.Payable` nimmt (P-17, P-18). Rechnungsarten gibt es erst mit V-09; der Test nimmt die Testbelegart `test.bill`.
 - [x] Kein Modul enthält ein `if (country == …)`: Ein Architekturtest sucht danach (`CountryTests`, Regel `ArchitectureRules.CountryBranches`
       über Module, MatBiz.Web, Kern und Host); alles Landesspezifische steht im Profil.
 
@@ -77,7 +77,7 @@ Fertig, wenn:
 - [x] Kleinunternehmergrenze 55.000 / 60.500 EUR, `Gross = true`, ab 2025-01-01.
 - [x] Eine Firma in Wien schreibt an einen Kunden in Graz (20 % und 4,9 %) und an einen in München (innergemeinschaftliche Lieferung mit
       österreichischem Hinweis); Beleg in EUR, ohne Rundung, ohne Zahlteil.
-- [ ] Offen in P-15: ebInterface (nach V-08), Kennzahlen der U 30 ohne Lücke (S-01, S-04), RKSV (mit X-05), de-AT in der Oberfläche,
+- [ ] Offen in P-17: ebInterface (nach V-08), Kennzahlen der U 30 ohne Lücke (S-01, S-04), RKSV (mit X-05), de-AT in der Oberfläche,
       Zahlungen und Auswertungen (V-10, W-05), Seite „Steuer“ (S-01), Steuerprofil in den Editionen (B-01 bis B-04).
 
 ## Schweiz
@@ -98,7 +98,7 @@ Fertig, wenn:
 - [x] QR-Rechnung: Zahlteil mit Empfangsschein, Adresstyp S, QR-IBAN mit QR-Referenz aus der Belegnummer, IBAN mit Creditor Reference (RF);
       Entwürfe bekommen keinen Zahlteil; Daten, die die Prüfung nicht bestehen (IBAN außerhalb CH/LI, Anschrift ohne Ort), drucken den Beleg
       ohne Zahlteil statt mit einem falschen.
-- [ ] Offen in P-16: Ziffern der MWST-Abrechnung (amtliche Quelle nicht geöffnet), Schrift des Zahlteils (die Richtlinie verlangt Arial,
+- [ ] Offen in P-18: Ziffern der MWST-Abrechnung (amtliche Quelle nicht geöffnet), Schrift des Zahlteils (die Richtlinie verlangt Arial,
       Frutiger, Helvetica oder Liberation Sans; gezeichnet wird mit der Schrift von QuestPDF), BESR-ID/Referenzpräfix in den Bankdaten, eBill,
       de-CH in der Oberfläche, Zahlungen mit QR-Referenz (V-10, E-06), Prüfung im Validierungsportal von SIX.
 
@@ -154,7 +154,7 @@ Gelesen am 22.12.2026. „zu prüfen“ heißt: Feld steht in `ToCheck`, eine St
   fest aus `TaxProfiles.Germany`.
 - **Contracts 0.35.0:** `DocumentTotalsDto.Rounding`, `Payable`.
 - **Nicht gebaut (Voraussetzungen fehlen):** ebInterface (V-08 läuft), Zahlungen (V-10), Auswertungen (W-05), DATEV (S-02), Seite „Steuer“
-  (S-01), Editionen mit Steuerprofil (B-01 bis B-04), de-AT/de-CH im ganzen Textkatalog, RKSV (X-05). Siehe P-15 und P-16.
+  (S-01), Editionen mit Steuerprofil (B-01 bis B-04), de-AT/de-CH im ganzen Textkatalog, RKSV (X-05). Siehe P-17 und P-18.
 - **Für spätere Pakete:** V-10 bucht gegen `Payable`, nicht `Gross`; der QR-Referenz eines Schweizer Belegs ist `SwissQrBills.QrReference(Nummer)`
   (E-06 kann camt.054 daran zuordnen). Der Standardwert des Landes neuer Kontakte (`ContactsModule.DefaultCountry`) ist noch „DE“; eine
   Firma in AT/CH setzt ihn in den Einstellungen. Die Namen der Steuerzeilen in `DocumentDto.Totals.TaxLines[].Label` sind noch die deutschen

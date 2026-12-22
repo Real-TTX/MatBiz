@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Companies;
 using MatBiz.Domain.Companies;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 
 namespace MatBiz.Kernel.Companies;

@@ -1,5 +1,5 @@
 ---
-id: P-15
+id: P-17
 title: Österreich, zweiter Schnitt
 phase: P
 lane: server
@@ -9,7 +9,7 @@ depends: [X-04, V-08, V-10, S-01]
 status: vorschlag
 ---
 
-# P-15 · Österreich, zweiter Schnitt
+# P-17 · Österreich, zweiter Schnitt
 
 ## Ziel
 

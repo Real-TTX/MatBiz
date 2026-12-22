@@ -1,5 +1,5 @@
 ---
-id: P-16
+id: P-18
 title: Schweiz, zweiter Schnitt
 phase: P
 lane: server
@@ -9,7 +9,7 @@ depends: [X-04, V-10, S-01]
 status: vorschlag
 ---
 
-# P-16 · Schweiz, zweiter Schnitt
+# P-18 · Schweiz, zweiter Schnitt
 
 ## Ziel
 
