@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-05, K-08, K-09, K-10, K-11]
-status: in-arbeit
+status: fertig
 ---
 
 # K-06 · Branchen und die Seite „Module"
@@ -127,17 +127,17 @@ Schema `kernel`, Entität `internal` als `IEntityTypeConfiguration` in `src/MatB
 
 ## Fertig, wenn
 
-- [ ] `EditionFileTests.Every_edition_file_is_valid` prüft jede Datei unter `Editions/` und zwei Testdateien (eine gültige; eine mit unbekanntem Abschnitt, fehlendem Text und fremdem Textschlüssel).
-- [ ] `EditionTests.Applying_switches_modules_on_and_never_off` und `Modules_that_others_need_are_switched_on_first`.
-- [ ] `Applying_twice_changes_nothing` und `What_the_company_changed_is_not_overwritten` (umbenannter Wert einer Liste, eigene Einstellung).
-- [ ] `Something_that_does_not_exist_yet_is_skipped_and_reported`, `The_preview_lists_exactly_what_applying_does` und
+- [x] `EditionFileTests.Every_edition_file_is_valid` prüft jede Datei unter `Editions/` und zwei Testdateien (eine gültige; eine mit unbekanntem Abschnitt, fehlendem Text und fremdem Textschlüssel).
+- [x] `EditionTests.Applying_switches_modules_on_and_never_off` und `Modules_that_others_need_are_switched_on_first`.
+- [x] `Applying_twice_changes_nothing` und `What_the_company_changed_is_not_overwritten` (umbenannter Wert einer Liste, eigene Einstellung).
+- [x] `Something_that_does_not_exist_yet_is_skipped_and_reported`, `The_preview_lists_exactly_what_applying_does` und
       `A_core_module_the_edition_does_not_name_stays_as_it_is_and_is_listed_as_unused`, `Own_choice_switches_on_every_core_module`.
-- [ ] `Terms_and_the_order_of_areas_hold_for_this_company_only_and_go_with_the_edition` (zwei Firmen, zwei Sprachen, Menü über
+- [x] `Terms_and_the_order_of_areas_hold_for_this_company_only_and_go_with_the_edition` (zwei Firmen, zwei Sprachen, Menü über
       `MenuService`) und `Choosing_no_edition_keeps_modules_fields_and_values`.
-- [ ] `A_module_another_one_needs_cannot_be_switched_off_and_says_why`; ohne `kernel.modules.manage` antworten Schalten und Anwenden 403.
-- [ ] Ende zu Ende (Rahmen aus F-06) mit einer Testbranche: Vorschau öffnen, anwenden, das Menü zeigt den Begriff, ein Modul aus- und
+- [x] `A_module_another_one_needs_cannot_be_switched_off_and_says_why`; ohne `kernel.modules.manage` antworten Schalten und Anwenden 403.
+- [x] Ende zu Ende (Rahmen aus F-06) mit einer Testbranche: Vorschau öffnen, anwenden, das Menü zeigt den Begriff, ein Modul aus- und
       wieder einschalten; die Seite ist bei 390 px bedienbar (Karten und Kacheln untereinander).
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -181,4 +181,6 @@ Schema `kernel`, Entität `internal` als `IEntityTypeConfiguration` in `src/MatB
   `noscript` (Vorschlag für MatUi: ein Schalter als Sendeknopf). Fehlen Voraussetzungen, fragt die Seite über `?ask=<id>` nach. Filter
   der Erweiterungen als `mat-seg` mit Links (`?filter=recommended|on`). Die zweite Zeile unter der Firma („Branche: …“) setzt
   `ShellFactory` für eine angemeldete Sitzung; bei „Eigene Auswahl“ bleibt sie leer.
+- **Rahmen:** `_Layout.cshtml` des Hosts fängt die Sektion `TopActions` jetzt in einem Puffer (`PushWriter`); vorher landeten die
+  Knöpfe einer Seite oberhalb des Rahmens (`RenderSectionAsync` schreibt an der Stelle des Aufrufs).
 - **API:** `EditionsApi` hat zusätzlich `GET editions/current` (204 ohne Wahl); unbekannte Branche 404 `edition_unknown`.
