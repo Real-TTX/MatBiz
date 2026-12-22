@@ -321,7 +321,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
     }, ct);
 
     /// <summary>The contacts the picker offers (FORM-25): of the role of the type, by name, a page of <see cref="PickPageSize"/>.</summary>
-    public async Task<IActionResult> OnGetContactsAsync(string? q, int? page, CancellationToken ct)
+    public async Task<IActionResult> OnGetContactsAsync(string? q, [FromQuery(Name = "page")] int? page, CancellationToken ct)
     {
         if (await TypeAsync(ct) is not { CanWrite: true } type)
         {

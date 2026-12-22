@@ -203,7 +203,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     }, ct);
 
     /// <summary>The items the picker offers (FORM-25): number and GTIN exactly, the name in part; the number is the name, the item name below it.</summary>
-    public async Task<IActionResult> OnGetItemsAsync(string? q, int? page, CancellationToken ct)
+    public async Task<IActionResult> OnGetItemsAsync(string? q, [FromQuery(Name = "page")] int? page, CancellationToken ct)
     {
         if (await TypeAsync(ct) is not { CanWrite: true })
         {
