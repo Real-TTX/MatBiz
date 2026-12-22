@@ -19,8 +19,14 @@
     <Description>The contracts of MatBiz: DTOs, names, events and the read contracts between its modules.</Description>
     <RepositoryUrl>https://github.com/Real-TTX/MatBiz</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/Real-TTX/MatBiz/tree/next/src/MatBiz.Contracts</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MatBiz.Domain\MatBiz.Domain.csproj" />

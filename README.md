@@ -12,6 +12,15 @@ ausschalten; eine Branche stellt die passende Auswahl zusammen.
 
 ![MatBiz: Startseite „Heute" (Mockup)](docs/rebuild/mockups/png/01-heute.png)
 
+## Bauen und testen
+
+`dotnet build MatBiz.slnx`, dann `dotnet test MatBiz.slnx` mit `MATBIZ_TEST_DB` auf ein PostgreSQL (ohne werden die Tests mit Datenbank
+übersprungen). Die CI (`.github/workflows/build.yml`) macht dasselbe und legt das Image `ghcr.io/real-ttx/matbiz` ab.
+
+Einige Pakete (`MatBill.Domain`, `MatUi`, auch die eigenen `MatBiz.Domain` und `MatBiz.Contracts` für andere Repos) kommen von GitHub
+Packages, das auch zum Lesen ein Token will: einmal `gh auth refresh -h github.com -s read:packages`, dann `gh auth token` als
+Umgebungsvariable `NUGET_AUTH_TOKEN` setzen.
+
 ## Generation 2
 
 Das bisherige MatBiz liegt unverändert auf dem Branch `gen2` (Tag `gen2-final`). Es wird nicht weiterentwickelt; der Neubau übernimmt

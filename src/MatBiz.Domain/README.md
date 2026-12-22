@@ -7,7 +7,8 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
   (`MatDesign/docs/DOMAIN-PACKAGES.md`). Niemand kopiert Logik.
 - Einzige Abhängigkeit sind reine Domain-Pakete derselben Art: `MatBill.Domain` 1.0.0, unverändert genutzt. Neue Regeln entstehen hier,
   nicht im Repo MatBill.
-- Die Version steht von Hand in `MatBiz.Domain.csproj` (SemVer).
+- Die Version steht von Hand in `MatBiz.Domain.csproj` (SemVer). Eine veröffentlichte Version ändert sich nie; wer sie anhebt, hebt
+  `MatBiz.Contracts` im selben Commit mit an. Veröffentlicht wird vom Workflow `domain` im Repo MatBiz (Tag `MatBiz.Domain/v<version>`).
 
 ## Inhalt
 

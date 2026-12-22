@@ -1,0 +1,191 @@
+name: build
+
+# The solution without a warning, every test against a real PostgreSQL, then the image for linux/amd64 and linux/arm64 in ghcr.io/real-ttx/matbiz.
+# Channels: main -> release, dev -> nightly, next -> nightly (own tags only, see "Image tags"), everything else and every pull request -> local.
+# Pull requests build and test, but push nothing.
+
+on:
+  push:
+    branches: [next, dev, main]
+  pull_request:
+    branches: [next, dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write   # push the image; also reads the domain packages of other repos (MatBill.Domain, MatUi) from GitHub Packages
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # The tests of the server run the app against a real PostgreSQL ([DatabaseFact], MATBIZ_TEST_DB).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: matbiz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # main -> release (<major>.<minor>.<run number>-<date>), dev and next -> nightly (nightly-<run number>-<date>), everything else -> local.
+      # The image is pushed only from next, dev and main, and never from a pull request.
+      - name: Determine version metadata
+        id: ver
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main)     channel=release ;;
+            dev|next) channel=nightly ;;
+            *)        channel=local ;;
+          esac
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then channel=local; fi
+          push=false
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+            case "${GITHUB_REF}" in
+              refs/heads/next|refs/heads/dev|refs/heads/main) push=true ;;
+            esac
+          fi
+          {
+            echo "channel=$channel"
+            echo "date=$(date -u +%Y%m%d)"
+            echo "build=${GITHUB_RUN_NUMBER}"
+            echo "push=$push"
+          } >> "$GITHUB_OUTPUT"
+
+      # MatBill.Domain (and from F-05 on MatUi) come from GitHub Packages, which wants a token even to read (nuget.config, source "matthix").
+      - name: Restore
+        env:
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet restore MatBiz.slnx
+
+      # Warnings are errors (Directory.Build.props).
+      - name: Build
+        run: >
+          dotnet build MatBiz.slnx -c Release --no-restore
+          -p:Channel=${{ steps.ver.outputs.channel }}
+          -p:BuildNumber=${{ steps.ver.outputs.build }}
+          -p:BuildDate=${{ steps.ver.outputs.date }}
+
+      - name: Test
+        env:
+          MATBIZ_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=matbiz
+        run: >
+          dotnet test MatBiz.slnx -c Release --no-build
+          --logger GitHubActions
+          --logger trx
+          --results-directory "${{ runner.temp }}/test-results"
+
+      # A [DatabaseFact] is skipped when it finds no PostgreSQL. In CI that would hide a broken service, so the run names the number of skipped
+      # tests and fails when one of them was skipped for want of a database.
+      - name: Count skipped tests
+        if: always()
+        shell: bash
+        run: |
+          dir="${RUNNER_TEMP}/test-results"
+          skipped=0
+          nodb=0
+          shopt -s nullglob
+          for f in "$dir"/*.trx; do
+            # One outcome="NotExecuted" per skipped test; the reason of a skipped [DatabaseFact] is its <Message> (TestDb, DatabaseFactAttribute).
+            s=$({ grep -o 'outcome="NotExecuted"' "$f" || true; } | wc -l)
+            n=$({ grep -o '<Message>MATBIZ_TEST_DB is not set' "$f" || true; } | wc -l)
+            skipped=$((skipped + s))
+            nodb=$((nodb + n))
+          done
+          printf '### Tests\n\n- skipped: %s\n- skipped `DatabaseFact` (no PostgreSQL): %s\n' "$skipped" "$nodb" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$nodb" -gt 0 ]; then
+            echo "::error::$nodb [DatabaseFact] test(s) skipped: MATBIZ_TEST_DB did not reach the postgres service."
+            exit 1
+          fi
+
+      - name: Resolve version string
+        id: appver
+        shell: bash
+        run: |
+          v=$(dotnet msbuild src/MatBiz/MatBiz.csproj -getProperty:InformationalVersion \
+                -p:Channel=${{ steps.ver.outputs.channel }} \
+                -p:BuildNumber=${{ steps.ver.outputs.build }} \
+                -p:BuildDate=${{ steps.ver.outputs.date }})
+          v=$(echo "$v" | tr -d '[:space:]')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $v"
+          echo "### MatBiz $v" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up QEMU (arm64)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Lowercase image name
+        id: img
+        shell: bash
+        run: echo "name=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      # The package ghcr.io/real-ttx/matbiz belongs to the earlier repository: the GITHUB_TOKEN of this one may write to it only once the owner
+      # gives this repository write access in the settings of the package ("Manage Actions access", role "Write"). The alternative are the
+      # secrets GHCR_USER and GHCR_TOKEN (a personal access token with write:packages); they win when they are set.
+      - name: Log in to GHCR
+        if: steps.ver.outputs.push == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ secrets.GHCR_USER || github.actor }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      # main: <version>, latest, release   |   dev: <version>, nightly   |   next: <version>, next   |   anything else: <version> (never pushed).
+      # next never touches :nightly or :latest: :latest is still the old Matbiz of June 2026 in the catalogue of Mattiverse until a release on main.
+      - name: Image tags
+        id: tags
+        shell: bash
+        run: |
+          image="${{ steps.img.outputs.name }}"
+          version="${{ steps.appver.outputs.version }}"
+          tags="$image:$version"
+          if [ "${{ steps.ver.outputs.push }}" = "true" ]; then
+            case "${GITHUB_REF_NAME}" in
+              main) tags="$tags"$'\n'"$image:latest"$'\n'"$image:release" ;;
+              dev)  tags="$tags"$'\n'"$image:nightly" ;;
+              next) tags="$tags"$'\n'"$image:next" ;;
+            esac
+          fi
+          {
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          printf '\nImage tags (push: %s):\n\n```\n%s\n```\n' "${{ steps.ver.outputs.push }}" "$tags" >> "$GITHUB_STEP_SUMMARY"
+
+      # The Dockerfile restores with the build secret nuget_auth_token (GitHub Packages); it never ends up in a layer.
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ steps.ver.outputs.push == 'true' }}
+          build-args: |
+            Channel=${{ steps.ver.outputs.channel }}
+            BuildNumber=${{ steps.ver.outputs.build }}
+            BuildDate=${{ steps.ver.outputs.date }}
+          secrets: |
+            nuget_auth_token=${{ secrets.GITHUB_TOKEN }}
+          tags: ${{ steps.tags.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

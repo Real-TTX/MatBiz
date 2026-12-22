@@ -1,0 +1,109 @@
+name: domain
+
+# The NuGet packages of MatBiz for other repositories (MatBizDesktop, later MatCloud): MatBiz.Domain (the pure rules) and MatBiz.Contracts (DTOs,
+# names, events, read contracts), MatDesign docs/DOMAIN-PACKAGES.md. The server and its tests always take them as projects.
+# Every run tests and packs them; a push to next, dev or main (or a manual run on one of them) publishes every version that is not published yet to
+# GitHub Packages (nuget.pkg.github.com/Real-TTX) and tags its commit <Package>/v<version>. A change of a package without a new <Version> in its
+# csproj fails the run: a published version never changes. Whoever raises MatBiz.Domain raises MatBiz.Contracts in the same commit.
+
+on:
+  push:
+    branches: [next, dev, main]
+    paths: ['src/MatBiz.Domain/**', 'src/MatBiz.Contracts/**', 'tests/MatBiz.Domain.Tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/domain.yml']
+  pull_request:
+    branches: [next, dev, main]
+    paths: ['src/MatBiz.Domain/**', 'src/MatBiz.Contracts/**', 'tests/MatBiz.Domain.Tests/**', 'Directory.Build.props', 'global.json', '.github/workflows/domain.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the tag of a published version
+  packages: write   # GitHub Packages (also reads MatBill.Domain)
+
+env:
+  # The packages in the order they are published: a package comes after every package it depends on. A new package (e.g. MatBiz.Rendering, V-07)
+  # is appended here and its folder added to the paths above. A package is checked against src/<Package> plus the csproj of every project it
+  # references (their <Version> is the version of its dependency).
+  PACKAGES: MatBiz.Domain MatBiz.Contracts
+  FEED: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+  # MatBill.Domain comes from GitHub Packages, which wants a token even to read (nuget.config, source "matthix").
+  NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/MatBiz.Domain.Tests -c Release --logger GitHubActions
+
+      # Pack every package, read its version and compare it with its tag. Nothing is published before every package has passed this check.
+      - name: Pack and check versions
+        id: check
+        shell: bash
+        run: |
+          printf '### Packages\n\n| Package | Version | State |\n|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          publish=""
+          failed=0
+          for p in $PACKAGES; do
+            csproj="src/$p/$p.csproj"
+            dotnet pack "$csproj" -c Release -o out
+            v=$(dotnet msbuild "$csproj" -getProperty:Version | tr -d '[:space:]')
+            tag="$p/v$v"
+            # src/<Package> plus the csproj of every referenced project (..\MatBiz.Domain\MatBiz.Domain.csproj -> src/MatBiz.Domain/MatBiz.Domain.csproj).
+            watched="src/$p"
+            refs=$({ grep -o 'ProjectReference Include="[^"]*"' "$csproj" || true; } | sed -E 's/.*Include="([^"]*)"/\1/' | tr '\\' '/')
+            for ref in $refs; do
+              watched="$watched $(realpath --relative-to=. "src/$p/$ref")"
+            done
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              if git diff --quiet "$tag" HEAD -- $watched; then
+                echo "$p $v is published and unchanged."
+                printf '| %s | `%s` | published and unchanged |\n' "$p" "$v" >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::error::$watched changed since $tag: raise <Version> in $p.csproj (a published version never changes)."
+                printf '| %s | `%s` | changed since `%s`: raise `<Version>` in `%s.csproj` |\n' "$p" "$v" "$tag" "$p" >> "$GITHUB_STEP_SUMMARY"
+                failed=1
+              fi
+            else
+              echo "$p $v is not published yet."
+              printf '| %s | `%s` | new |\n' "$p" "$v" >> "$GITHUB_STEP_SUMMARY"
+              publish="$publish $p=$v"
+            fi
+          done
+          echo "publish=${publish# }" >> "$GITHUB_OUTPUT"
+          exit $failed
+
+      # Only from next, dev and main and never from a pull request: a version published from a work branch could never change again.
+      - name: Publish to GitHub Packages and tag
+        if: >-
+          github.event_name != 'pull_request' && steps.check.outputs.publish != '' &&
+          (github.ref == 'refs/heads/next' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        shell: bash
+        env:
+          API_KEY: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH: ${{ steps.check.outputs.publish }}
+        run: |
+          printf '\n' >> "$GITHUB_STEP_SUMMARY"
+          for item in $PUBLISH; do
+            p="${item%%=*}"
+            v="${item#*=}"
+            tag="$p/v$v"
+            dotnet nuget push "out/$p.$v.nupkg" --source "$FEED" --api-key "$API_KEY" --skip-duplicate
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+            printf -- '- published `%s`, tag `%s` (%s)\n' "$p $v" "$tag" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packages
+          path: out/*.nupkg
+          if-no-files-found: ignore
