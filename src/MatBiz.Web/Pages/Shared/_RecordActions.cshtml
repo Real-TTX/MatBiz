@@ -2,7 +2,8 @@
 @using MatBiz.Contracts.Records
 @*
     The actions other modules offer on a record (K-13, IRecordContributions.ActionsAsync): buttons for the head of its page. A link, or with IsPost a
-    form with its anti-forgery field that posts to the page of the module; ConfirmText asks first (data-confirm). The tone says what it means.
+    form with its anti-forgery field that posts to the page of the module; ConfirmText asks first (data-confirm; Razor writes a data- attribute even
+    when its value is null, so an action without a question has none). The tone says what it means.
 *@
 @if (Model.Count > 0)
 {
@@ -17,14 +18,24 @@
             };
             if (action.IsPost)
             {
-                <form method="post" action="@action.Href">
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="@css" data-action="@action.Key" data-confirm="@action.ConfirmText">@UiHtml.Icon(action.Icon)<span>@action.Title</span></button>
+                <form method="post" action="@action.Href" asp-antiforgery="true">
+                    @if (action.ConfirmText is { Length: > 0 } question)
+                    {
+                        <button type="submit" class="@css" data-action="@action.Key" data-confirm="@question">@UiHtml.Icon(action.Icon)<span>@action.Title</span></button>
+                    }
+                    else
+                    {
+                        <button type="submit" class="@css" data-action="@action.Key">@UiHtml.Icon(action.Icon)<span>@action.Title</span></button>
+                    }
                 </form>
+            }
+            else if (action.ConfirmText is { Length: > 0 } question)
+            {
+                <a class="@css" href="@action.Href" data-action="@action.Key" data-confirm="@question">@UiHtml.Icon(action.Icon)<span>@action.Title</span></a>
             }
             else
             {
-                <a class="@css" href="@action.Href" data-action="@action.Key" data-confirm="@action.ConfirmText">@UiHtml.Icon(action.Icon)<span>@action.Title</span></a>
+                <a class="@css" href="@action.Href" data-action="@action.Key">@UiHtml.Icon(action.Icon)<span>@action.Title</span></a>
             }
         }
     </div>

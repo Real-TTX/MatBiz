@@ -87,7 +87,10 @@ A new module: folder `src/Modules/MatBiz.<Name>` with a public `<Name>Module : B
 found at the start, switched per company; K-05), one line in `MatBiz.slnx`, pages under `src/MatBiz.Web/Areas/<id>/Pages`, API as an
 `IModuleApi` under `src/MatBiz.Web/Api/<id>`, texts `<id>.Module.Name`/`.Description`, a flow `tests/e2e/flows/<nn>-<id>.mjs`, a seeder
 `<Name>Demo : IDemoData`. Its menu comes from the manifest (`Menu(…)` in the module's `Area`, `Create(…)` for "New", counts as
-`services.AddMenuBadge<T>()`; K-11); the frame (`src/MatBiz/Pages/Shared/_Layout.cshtml` with `ShellFactory`) draws it, nobody edits a menu.
+`services.AddMenuBadge<T>()`; K-11); the frame (`src/MatBiz/Pages/Shared/_Layout.cshtml` with `ShellFactory`) draws it, nobody edits a menu. Its records
+are found through `RecordType(…)` and `RecordSource<T>()` (search, `/Open/{type}/{id}`, reference fields, `IRecordLinks`; K-13); it adds tabs and
+actions to records of other modules with `RecordTabs<T>()`/`RecordActions<T>()` (pages draw `_RecordTabs`, `_RecordActions`, `_RecordHead`)
+and fields to lines of documents with `LineExtension<T>()`.
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a

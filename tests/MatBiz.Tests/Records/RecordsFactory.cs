@@ -10,11 +10,6 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Sample;
 using MatBiz.Tests.Support;
-using MatBiz.Web.Api.Kernel;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Records;
@@ -23,8 +18,8 @@ namespace MatBiz.Tests.Records;
 /// The app of the tests of K-13: two test modules with a kind of record and a source each (<c>findone.thing</c> with a reading right,
 /// <c>findtwo.part</c> without one), whose records live in memory per company (<see cref="RecordStore"/>); both add a tab and an action to the
 /// notes of the sample module (<c>sample.note</c>), and the tab of <c>findone</c> is a page of this test project
-/// (<c>Areas/findone/Pages/Tab.cshtml</c>). <see cref="RecordProbe"/> makes a source or a contribution fail. <see cref="RecordsApi"/> is mounted
-/// under <c>/api/apps/v1</c> (K-16 mounts it in the product).
+/// (<c>Areas/findone/Pages/Tab.cshtml</c>). <see cref="RecordProbe"/> makes a source or a contribution fail. The API (<c>RecordsApi</c>) is in the
+/// product's group since K-16.
 /// </summary>
 public sealed class RecordsFactory : BizFactory
 {
@@ -36,7 +31,6 @@ public sealed class RecordsFactory : BizFactory
             services.AddBizModule(new FindOneModule());
             services.AddSingleton<RecordStore>();
             services.AddSingleton<RecordProbe>();
-            services.AddSingleton<IStartupFilter, RecordsApiEndpoints>();
 
             // the page of the tab of findone lives in this assembly
             services.AddRazorPages().AddApplicationPart(typeof(RecordsFactory).Assembly);
@@ -67,23 +61,6 @@ public sealed class RecordsFactory : BizFactory
         {
             await AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(module, false));
         }
-    }
-
-    /// <summary>Mounts <see cref="RecordsApi"/> under <c>/api/apps/v1</c> in front of the app's own pipeline.</summary>
-    private sealed class RecordsApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/search", StringComparison.Ordinal)
-                     || c.Request.Path.StartsWithSegments("/api/apps/v1/records", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => RecordsApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }
 

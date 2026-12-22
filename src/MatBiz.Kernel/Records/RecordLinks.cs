@@ -30,7 +30,7 @@ public interface IRecordLinks
 }
 
 /// <summary>
-/// The kinds of record and their sources in the scope of one call (shared by <see cref="RecordLinks"/> and <see cref="RecordSearch"/>): the
+/// The kinds of record and their sources in the scope of one call (shared by <see cref="RecordLinks"/> and <see cref="SourceSearch"/>): the
 /// sources are made once per company and kept for the scope.
 /// </summary>
 internal sealed class RecordSources(IBizHost host, IModules modules, IServiceProvider services)

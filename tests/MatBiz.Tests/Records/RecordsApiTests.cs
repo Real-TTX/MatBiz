@@ -56,4 +56,15 @@ public sealed class RecordsApiTests(RecordsFactory app)
         using var foreign = await app.ClientAs(TestActors.Admin(RecordsFactory.NewCompany())).GetAsync(new Uri($"/api/apps/v1/records/findone.thing/{thing.Id}", UriKind.Relative));
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
     }
+
+    [DatabaseFact]
+    public async Task Without_a_sign_in_the_search_answers_401()
+    {
+        using var nobody = app.ApiClient();
+        foreach (var url in new[] { "/api/apps/v1/search?q=poller", "/api/apps/v1/records" })
+        {
+            using var call = await nobody.GetAsync(new Uri(url, UriKind.Relative));
+            Assert.Equal(HttpStatusCode.Unauthorized, call.StatusCode);
+        }
+    }
 }

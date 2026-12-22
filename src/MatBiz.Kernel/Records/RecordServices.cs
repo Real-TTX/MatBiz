@@ -15,7 +15,7 @@ internal static class RecordServices
     {
         services.TryAddScoped(sp => new RecordSources(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IModules>(), sp));
         services.TryAddScoped<IRecordLinks>(sp => new RecordLinks(sp.GetRequiredService<RecordSources>()));
-        services.TryAddScoped<ISearch>(sp => new RecordSearch(sp.GetRequiredService<RecordSources>(), sp.GetRequiredService<ILogger<RecordSearch>>()));
+        services.TryAddScoped<ISearch>(sp => new SourceSearch(sp.GetRequiredService<RecordSources>(), sp.GetRequiredService<ILogger<SourceSearch>>()));
         services.TryAddScoped<IRecordContributions>(sp => new RecordContributions(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IModules>(), sp, sp.GetRequiredService<ILogger<RecordContributions>>()));
         services.TryAddScoped<ILineExtensions>(sp => new LineExtensions(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IModules>(), sp));

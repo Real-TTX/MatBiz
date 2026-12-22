@@ -20,8 +20,8 @@ public interface ISearch
     Task<IReadOnlyList<RecordSummaryDto>> InTypeAsync(string type, string? text, int max = RecordSearch.PerType, CancellationToken ct = default);
 }
 
-/// <summary><see cref="ISearch"/> over <see cref="RecordSources"/>.</summary>
-internal sealed class RecordSearch(RecordSources sources, ILogger<RecordSearch> logger) : ISearch
+/// <summary>The limits of the search (<see cref="ISearch"/>).</summary>
+public static class RecordSearch
 {
     /// <summary>The hits per kind of the page <c>/Search</c>.</summary>
     public const int PerType = 10;
@@ -37,6 +37,16 @@ internal sealed class RecordSearch(RecordSources sources, ILogger<RecordSearch> 
 
     /// <summary>The most hits per kind anybody may ask for.</summary>
     public const int MaxPerType = 50;
+}
+
+/// <summary><see cref="ISearch"/> over <see cref="RecordSources"/>.</summary>
+internal sealed class SourceSearch(RecordSources sources, ILogger<SourceSearch> logger) : ISearch
+{
+    private const int PerType = RecordSearch.PerType;
+    private const int Suggestions = RecordSearch.Suggestions;
+    private const int MinLength = RecordSearch.MinLength;
+    private const int MaxLength = RecordSearch.MaxLength;
+    private const int MaxPerType = RecordSearch.MaxPerType;
 
     public async Task<SearchResultDto> SearchAsync(string? text, int perType = PerType, CancellationToken ct = default)
     {
