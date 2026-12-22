@@ -40,7 +40,7 @@
             <mat-field name="WeeklyHours" kind="number" label="@L["staff.Field.WeeklyHours"]" value="@Model.WeeklyHours?.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="60" step="0.25" hint="@L["staff.Field.WeeklyHours.Hint"]" />
             <mat-field name="VacationDays" kind="number" label="@L["staff.Field.VacationDays"]" value="@Model.VacationDays" min="0" max="60" hint="@L["staff.Field.VacationDays.Hint"]" />
             <fieldset class="mat-field mat-fieldset mat-field--full" id="Workdays">
-                <legend class="mat-label">@L["staff.Field.Workdays"]</legend>
+                <legend class="mat-legend">@L["staff.Field.Workdays"]</legend>
                 <div class="mat-checks mat-checks--inline" role="group" aria-label="@L["staff.Field.Workdays"]">
                     @foreach (var day in StaffPaths.Week)
                     {

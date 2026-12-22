@@ -108,7 +108,6 @@
   "staff.Field.Decision": "Reason",
   "staff.Field.Decision.Hint": "Shown to the person with the decision.",
   "staff.Save": "Save",
-  "staff.None": "–",
   "staff.MyTime.Title": "My time",
   "staff.MyTime.Sub": "{0} · {1}",
   "staff.MyTime.SubNone": "In, out, vacation",

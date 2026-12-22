@@ -50,8 +50,11 @@
                             }
                         }
                     </dd>
-                    <dt>@L["documents.Field.Description"]</dt>
-                    <dd data-fact="description">@(string.IsNullOrEmpty(d.Description) ? L["documents.None"].Value : d.Description)</dd>
+                    @if (!string.IsNullOrEmpty(d.Description))
+                    {
+                        <dt>@L["documents.Field.Description"]</dt>
+                        <dd data-fact="description">@d.Description</dd>
+                    }
                     <dt>@L["documents.Column.Created"]</dt>
                     <dd data-fact="created">@UiDates.Stamp(d.Created)</dd>
                 </dl>

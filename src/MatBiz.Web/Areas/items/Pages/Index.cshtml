@@ -13,7 +13,7 @@
     var table = BizTable.Of(
         list,
         [
-            BizTable.Column<ItemListItem>("number", @<a href="/items/Details?id=@item.Id">@item.Number</a>, mono: true),
+            BizTable.Column<ItemListItem>("number", @<text>@item.Number</text>, mono: true),
             BizTable.Column<ItemListItem>("name", @<text><a href="/items/Details?id=@item.Id">@item.Name</a>@if (item.Variant is { Length: > 0 } variant && !item.Name.EndsWith(variant, StringComparison.OrdinalIgnoreCase)) { <span class="mat-badge mat-badge--soft" data-variant>@variant</span> }</text>),
             BizTable.Column<ItemListItem>("category", @<text>@item.Category</text>, hideOnPhone: true),
             BizTable.Column<ItemListItem>("unit", @<text>@(Model.Units.GetValueOrDefault(item.Unit, item.Unit))</text>, hideOnPhone: true),

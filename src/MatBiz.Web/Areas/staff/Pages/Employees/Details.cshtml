@@ -31,16 +31,28 @@
                 <dl class="mat-kv">
                     <dt>@L["staff.Column.Number"]</dt>
                     <dd data-fact="number">@e.PersonnelNumber</dd>
-                    <dt>@L["staff.Field.Department"]</dt>
-                    <dd data-fact="department">@(e.Department ?? L["staff.None"].Value)</dd>
-                    <dt>@L["staff.Field.Email"]</dt>
-                    <dd data-fact="email">@(e.Email ?? L["staff.None"].Value)</dd>
+                    @if (!string.IsNullOrEmpty(e.Department))
+                    {
+                        <dt>@L["staff.Field.Department"]</dt>
+                        <dd data-fact="department">@e.Department</dd>
+                    }
+                    @if (!string.IsNullOrEmpty(e.Email))
+                    {
+                        <dt>@L["staff.Field.Email"]</dt>
+                        <dd data-fact="email">@e.Email</dd>
+                    }
                     <dt>@L["staff.Field.Account"]</dt>
                     <dd data-fact="account">@(e.PersonName ?? L["staff.Employee.NoAccount"].Value)</dd>
-                    <dt>@L["staff.Field.Entry"]</dt>
-                    <dd data-fact="entry">@(e.EntryDate is null ? L["staff.None"].Value : StaffPaths.Day(e.EntryDate))</dd>
-                    <dt>@L["staff.Field.Exit"]</dt>
-                    <dd data-fact="exit">@(e.ExitDate is null ? L["staff.None"].Value : StaffPaths.Day(e.ExitDate))</dd>
+                    @if (e.EntryDate is not null)
+                    {
+                        <dt>@L["staff.Field.Entry"]</dt>
+                        <dd data-fact="entry">@StaffPaths.Day(e.EntryDate)</dd>
+                    }
+                    @if (e.ExitDate is not null)
+                    {
+                        <dt>@L["staff.Field.Exit"]</dt>
+                        <dd data-fact="exit">@StaffPaths.Day(e.ExitDate)</dd>
+                    }
                     <dt>@L["staff.Field.WeeklyHours"]</dt>
                     <dd data-fact="hours">@StaffPaths.Hours(e.WeeklyHours)</dd>
                     <dt>@L["staff.Field.Workdays"]</dt>
@@ -91,7 +103,9 @@
                                         <td class="mat-table__cell-actions" data-label="">
                                             @if (Model.CanManage)
                                             {
-                                                <a class="mat-btn mat-btn--ghost" href="@(timesHref + "&month=" + monthValue + "&session=" + s.Id)" data-correct="@s.Id">@L["staff.Session.Correct"]</a>
+                                                <div class="mat-table__actions">
+                                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(timesHref + "&month=" + monthValue + "&session=" + s.Id)" data-correct="@s.Id" aria-label="@L["staff.Session.Correct"]" data-tip="@L["staff.Session.Correct"]">@UiHtml.Icon("edit")</a>
+                                                </div>
                                             }
                                         </td>
                                     </tr>

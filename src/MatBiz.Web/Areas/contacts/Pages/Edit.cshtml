@@ -35,16 +35,16 @@
             <mat-field name="Status" kind="select" label="@L["contacts.Field.Status"]" value="@Model.Status.ToString()" options="statuses" />
             <mat-field name="IsCustomer" kind="switch" label="@L["contacts.Field.IsCustomer"]" value="@(Model.IsCustomer ? "true" : "false")" />
             <mat-field name="IsSupplier" kind="switch" label="@L["contacts.Field.IsSupplier"]" value="@(Model.IsSupplier ? "true" : "false")" />
-            @if (isNew)
-            {
-                <mat-field name="Number" label="@L["contacts.Field.Number"]" hint="@L["contacts.Field.Number.Hint", Model.NextNumber ?? "–"]" value="@Model.Number" maxlength="40" mono />
-            }
             <mat-field name="Name" label="@L["contacts.Field.Name"]" value="@Model.Name" maxlength="200" show-if="#Kind" show-value="Company" full />
             <mat-field name="Salutation" kind="select" label="@L["contacts.Field.Salutation"]" value="@Model.Salutation" options="Model.Salutations" show-if="#Kind" show-value="Person" />
             <mat-field name="PersonTitle" label="@L["contacts.Field.Title"]" value="@Model.PersonTitle" maxlength="60" show-if="#Kind" show-value="Person" />
             <mat-field name="FirstName" label="@L["contacts.Field.FirstName"]" value="@Model.FirstName" maxlength="100" show-if="#Kind" show-value="Person" />
             <mat-field name="LastName" label="@L["contacts.Field.LastName"]" value="@Model.LastName" maxlength="100" show-if="#Kind" show-value="Person" />
-            <mat-field name="Addition" label="@L["contacts.Field.Addition"]" value="@Model.Addition" maxlength="200" full />
+            <mat-field name="Addition" label="@L["contacts.Field.Addition"]" value="@Model.Addition" maxlength="200" full="!isNew" />
+            @if (isNew)
+            {
+                <mat-field name="Number" label="@L["contacts.Field.Number"]" hint="@L["contacts.Field.Number.Hint", Model.NextNumber ?? "–"]" value="@Model.Number" maxlength="40" mono />
+            }
         </div>
     </div>
     <div class="mat-card">

@@ -171,11 +171,7 @@ else if (Model.Active == DetailsModel.Prices)
             <h2 class="mat-card__title">@L["items.Prices.Title"]</h2>
         </div>
         <div class="mat-card__body">
-            <p class="mat-muted">@L["items.Prices.Text", ItemView.Money(item.SalesPrice, language), modeInText]</p>
-            @if (Model.PriceList.Count == 0)
-            {
-                <p>@L["items.Prices.Empty"]</p>
-            }
+            <p class="mat-muted">@(Model.PriceList.Count == 0 ? L["items.Prices.Empty"] : L["items.Prices.Text", ItemView.Money(item.SalesPrice, language), modeInText])</p>
         </div>
         @if (Model.PriceList.Count > 0)
         {
@@ -184,10 +180,10 @@ else if (Model.Active == DetailsModel.Prices)
                     <caption class="mat-sr-only">@L["items.Prices.Title"]</caption>
                     <thead>
                         <tr>
-                            <th scope="col" class="mat-num">@L["items.Field.MinQuantity"]</th>
-                            <th scope="col" class="mat-num">@L["items.Field.Price"]</th>
                             <th scope="col">@L["items.Field.PriceGroup"]</th>
                             <th scope="col">@L["items.Field.Period"]</th>
+                            <th scope="col" class="mat-num">@L["items.Field.MinQuantity"]</th>
+                            <th scope="col" class="mat-num">@L["items.Field.Price"]</th>
                             @if (Model.CanWrite)
                             {
                                 <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
@@ -198,10 +194,10 @@ else if (Model.Active == DetailsModel.Prices)
                         @foreach (var price in Model.PriceList)
                         {
                             <tr>
-                                <td class="mat-num mat-table__keep-label" data-label="@L["items.Field.MinQuantity"]">@ItemView.Number(price.MinQuantity, language) @item.UnitLabel</td>
-                                <td class="mat-num mat-table__primary" data-label="@L["items.Field.Price"]">@ItemView.Money(price.Price, language)</td>
                                 <td data-label="@L["items.Field.PriceGroup"]">@(price.PriceGroupLabel ?? L["items.Prices.Everybody"].Value)</td>
                                 <td data-label="@L["items.Field.Period"]">@(price.ValidFrom is null && price.ValidTo is null ? L["items.Prices.Always"].Value : $"{price.ValidFrom?.ToString("d", ItemView.Culture(language))} \u2013 {price.ValidTo?.ToString("d", ItemView.Culture(language))}")</td>
+                                <td class="mat-num mat-table__keep-label" data-label="@L["items.Field.MinQuantity"]">@ItemView.Number(price.MinQuantity, language) @item.UnitLabel</td>
+                                <td class="mat-num mat-table__primary" data-label="@L["items.Field.Price"]">@ItemView.Money(price.Price, language)</td>
                                 @if (Model.CanWrite)
                                 {
                                     <td class="mat-table__cell-actions">

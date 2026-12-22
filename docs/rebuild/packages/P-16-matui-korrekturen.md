@@ -92,6 +92,8 @@ Kalender (`mat-schedule`, seit R-05 die Abwesenheiten in `Areas/staff/Pages/Abse
 - **Eigene Wörter je Kalender**: Die Texte (`data-sch-…`) liest das Skript nur an `<html>`; ein Kalender für Abwesenheiten heißt sonst „Termine".
   Lösung: zuerst am Kalender selbst lesen. MatBiz kopiert sie in `staff.js` auf `<html>`.
 - **Drei Zeilen je Tag**: In der Monatsansicht stehen höchstens drei Einträge, der Rest hinter „+2". Lösung: die Zahl einstellbar machen.
+- **„Tag 1 von 3" bricht um** (Handy, Liste und Tag): Die Spalte der Uhrzeit ist zu schmal für einen Eintrag über mehrere Tage. Lösung:
+  `white-space: nowrap` und die Spalte so breit wie ihr Text.
 - **„Wählen Sie"**: Der Hinweis der Jahresansicht (`yearHint`) siezt, der Rest des Bausteins duzt oder umgeht es.
 - **Ein Tag ohne Uhrzeit**: `UiDates` schreibt nur Zeitpunkte; für ein `DateOnly` hat MatBiz eigene Funktionen (`StaffPaths.Day`).
   Lösung: `UiDates.Day(DateOnly)` in der Sprache der Seite.
