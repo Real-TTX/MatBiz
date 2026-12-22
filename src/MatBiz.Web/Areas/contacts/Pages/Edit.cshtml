@@ -1,0 +1,90 @@
+@page
+@model MatBiz.Web.Areas.Contacts.Pages.EditModel
+@using MatBiz.Contracts.Contacts
+@using MatUi.Razor
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew
+        ? (Model.Kind == ContactKind.Person ? L["contacts.New.Person"].Value : L["contacts.New.Company"].Value)
+        : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["contacts.Edit.SubNew"].Value : L["contacts.Edit.Sub", Model.Number ?? string.Empty].Value;
+    var back = isNew ? "/contacts" : "/contacts/Details?id=" + Model.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, "/contacts"), (title, null) };
+    ViewData["Width"] = "narrow";
+    var kinds = new List<Choice> { new("Company", L["contacts.Kind.Company"].Value), new("Person", L["contacts.Kind.Person"].Value) };
+    var statuses = new List<Choice>
+    {
+        new("Active", L["contacts.Status.Active"].Value), new("Lead", L["contacts.Status.Lead"].Value), new("Inactive", L["contacts.Status.Inactive"].Value),
+    };
+    var languages = new List<Choice> { new(string.Empty, L["contacts.Language.Company"].Value), new("de", L["contacts.Language.De"].Value), new("en", L["contacts.Language.En"].Value) };
+    var parent = Model.ParentId is { } parentId ? new List<Choice> { new(parentId.ToString("D"), Model.ParentName ?? parentId.ToString("D")) } : new List<Choice>();
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Section.Contact"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Kind" kind="select" label="@L["contacts.Field.Kind"]" value="@Model.Kind.ToString()" options="kinds" />
+            <mat-field name="Status" kind="select" label="@L["contacts.Field.Status"]" value="@Model.Status.ToString()" options="statuses" />
+            <mat-field name="IsCustomer" kind="switch" label="@L["contacts.Field.IsCustomer"]" value="@(Model.IsCustomer ? "true" : "false")" />
+            <mat-field name="IsSupplier" kind="switch" label="@L["contacts.Field.IsSupplier"]" value="@(Model.IsSupplier ? "true" : "false")" />
+            @if (isNew)
+            {
+                <mat-field name="Number" label="@L["contacts.Field.Number"]" hint="@L["contacts.Field.Number.Hint", Model.NextNumber ?? "–"]" value="@Model.Number" maxlength="40" mono />
+            }
+            <mat-field name="Name" label="@L["contacts.Field.Name"]" value="@Model.Name" maxlength="200" show-if="#Kind" show-value="Company" full />
+            <mat-field name="Salutation" kind="select" label="@L["contacts.Field.Salutation"]" value="@Model.Salutation" options="Model.Salutations" show-if="#Kind" show-value="Person" />
+            <mat-field name="PersonTitle" label="@L["contacts.Field.Title"]" value="@Model.PersonTitle" maxlength="60" show-if="#Kind" show-value="Person" />
+            <mat-field name="FirstName" label="@L["contacts.Field.FirstName"]" value="@Model.FirstName" maxlength="100" show-if="#Kind" show-value="Person" />
+            <mat-field name="LastName" label="@L["contacts.Field.LastName"]" value="@Model.LastName" maxlength="100" show-if="#Kind" show-value="Person" />
+            <mat-field name="Addition" label="@L["contacts.Field.Addition"]" value="@Model.Addition" maxlength="200" full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Section.Reach"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="Email" kind="email" label="@L["contacts.Field.Email"]" value="@Model.Email" maxlength="200" />
+            <mat-field name="Phone" kind="tel" label="@L["contacts.Field.Phone"]" value="@Model.Phone" maxlength="60" />
+            <mat-field name="Mobile" kind="tel" label="@L["contacts.Field.Mobile"]" value="@Model.Mobile" maxlength="60" />
+            <mat-field name="Website" label="@L["contacts.Field.Website"]" value="@Model.Website" maxlength="300" />
+            <mat-field name="Street" label="@L["contacts.Field.Street"]" value="@Model.Street" maxlength="200" full />
+            <mat-field name="PostalCode" label="@L["contacts.Field.PostalCode"]" value="@Model.PostalCode" maxlength="20" />
+            <mat-field name="City" label="@L["contacts.Field.City"]" value="@Model.City" maxlength="100" />
+            <mat-field name="Country" label="@L["contacts.Field.Country"]" hint="@L["contacts.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
+            <mat-field name="Language" kind="select" label="@L["contacts.Field.Language"]" value="@Model.Language" options="languages" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Section.Business"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="IsBusiness" kind="switch" label="@L["contacts.Field.IsBusiness"]" value="@(Model.IsBusiness ? "true" : "false")" full />
+            <mat-field name="VatId" label="@L["contacts.Field.VatId"]" value="@Model.VatId" maxlength="30" mono />
+            <mat-field name="TaxNumber" label="@L["contacts.Field.TaxNumber"]" value="@Model.TaxNumber" maxlength="30" mono />
+            <mat-field name="BuyerReference" label="@L["contacts.Field.BuyerReference"]" hint="@L["contacts.Field.BuyerReference.Hint"]" value="@Model.BuyerReference" maxlength="60" mono />
+            <mat-field name="InvoiceEmail" kind="email" label="@L["contacts.Field.InvoiceEmail"]" value="@Model.InvoiceEmail" maxlength="200" />
+            <mat-field name="Iban" label="@L["contacts.Field.Iban"]" value="@Model.Iban" maxlength="42" mono />
+            <mat-field name="Bic" label="@L["contacts.Field.Bic"]" value="@Model.Bic" maxlength="14" mono />
+            <mat-field name="PaymentTermDays" kind="number" label="@L["contacts.Field.PaymentTermDays"]" value="@Model.PaymentTermDays" min="0" max="365" />
+            <mat-field name="TaxCase" kind="select" label="@L["contacts.Field.TaxCase"]" hint="@L["contacts.Field.TaxCase.Hint"]" value="@Model.TaxCase" options="Model.TaxCases" />
+            <mat-field name="PriceGroup" label="@L["contacts.Field.PriceGroup"]" value="@Model.PriceGroup" maxlength="60" />
+            <mat-field name="Group" kind="select" label="@L["contacts.Field.Group"]" value="@Model.Group" options="Model.Groups" />
+            <mat-field name="Industry" kind="select" label="@L["contacts.Field.Industry"]" value="@Model.Industry" options="Model.Industries" />
+            <mat-field name="Source" kind="select" label="@L["contacts.Field.Source"]" value="@Model.Source" options="Model.Sources" />
+            <mat-field name="ParentId" kind="picker" label="@L["contacts.Field.Parent"]" value="@Model.ParentId?.ToString("D")" options="parent" clearable
+                       picker="source-url=/contacts?handler=Pick&kind=company" full />
+            <mat-field name="Tags" kind="tags" label="@L["contacts.Field.Tags"]" value="@Model.Tags" max="20" full />
+            <mat-field name="Remarks" kind="textarea" label="@L["contacts.Field.Remarks"]" value="@Model.Remarks" maxlength="4000" rows="3" full />
+        </div>
+    </div>
+    @if (Model.Custom is { Fields.Count: > 0 } custom)
+    {
+        <partial name="_CustomFields" model="custom" />
+    }
+    <mat-buttons save="@(isNew ? L["contacts.Create"].Value : L["contacts.Save"].Value)" back="@back" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["contacts.DeleteConfirm"]" />
+</form>

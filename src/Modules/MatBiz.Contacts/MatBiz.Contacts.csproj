@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "contacts" (V-01): companies and persons, customers and suppliers in one master, their addresses, contact persons and
+       history. Kernel, EF Core and the tests' access come from src/Modules/Directory.Build.props. -->
+
+</Project>

@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Areas.Contacts.Pages.IndexModel
+@using MatBiz.Contracts.Contacts
+@using MatBiz.Web.Areas.Contacts.Pages
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    var role = Model.Role;
+    var title = role switch
+    {
+        ContactQuery.Customer => L["contacts.Title.Customers"].Value,
+        ContactQuery.Supplier => L["contacts.Title.Suppliers"].Value,
+        _ => L["contacts.Title"].Value,
+    };
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["contacts.Sub"].Value;
+    if (role is ContactQuery.Customer or ContactQuery.Supplier)
+    {
+        ViewData["ActiveHref"] = "/contacts?role=" + role;
+    }
+
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ContactListItem>("number", @<text>@item.Number</text>, mono: true),
+            BizTable.Column<ContactListItem>("name", @<a href="/contacts/Details?id=@item.Id">@item.Name</a>),
+            BizTable.Column<ContactListItem>("role", @<text>@ContactView.Role(item.IsCustomer, item.IsSupplier)</text>, hideOnPhone: true),
+            BizTable.Column<ContactListItem>("city", @<text>@item.City</text>),
+            BizTable.Column<ContactListItem>("email", @<text>@item.Email</text>, hideOnPhone: true),
+            BizTable.Column<ContactListItem>("phone", @<text>@item.Phone</text>, hideOnPhone: true),
+            BizTable.Column<ContactListItem>("status", @<span class="@ContactView.StatusBadge(item.Status)">@ContactView.Status(item.Status)</span>),
+            BizTable.Column<ContactListItem>("updated", @<text>@UiDates.Stamp(item.Updated)</text>, hideOnPhone: true),
+        ],
+        contact => [new RowAction("edit", L["contacts.Edit.Action"].Value, "/contacts/Edit?id=" + contact.Id)]);
+}
+<div class="mat-list">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("users", L["contacts.Empty.Title"].Value, L["contacts.Empty.Text"].Value, "/contacts/Edit", L["contacts.New"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/contacts/Edit@(role == ContactQuery.Supplier ? "?role=supplier" : string.Empty)">@UiHtml.Icon("plus")<span>@L["contacts.New.Company"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="/contacts/Edit?kind=person@(role == ContactQuery.Supplier ? "&role=supplier" : string.Empty)">@UiHtml.Icon("user")<span>@L["contacts.New.Person"]</span></a>
+    </div>
+</div>

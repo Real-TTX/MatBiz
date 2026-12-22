@@ -1,0 +1,52 @@
+@page
+@model MatBiz.Web.Areas.Contacts.Pages.LinkModel
+@using MatUi.Razor
+@{
+    Layout = "_BizLayout";
+    var title = Model.Exists ? L["contacts.Link.Edit"].Value : Model.FromPerson ? L["contacts.Link.AddCompany"].Value : L["contacts.Link.Add"].Value;
+    var back = Model.Back();
+    var name = (Model.FromPerson ? Model.PersonName : Model.CompanyName) ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, "/contacts"), (name, back), (title, null) };
+    ViewData["Width"] = "narrow";
+    var persons = Model.Person is { } p ? new List<Choice> { new(p.ToString("D"), Model.PersonName ?? p.ToString("D")) } : new List<Choice>();
+    var companies = Model.Company is { } c ? new List<Choice> { new(c.ToString("D"), Model.CompanyName ?? c.ToString("D")) } : new List<Choice>();
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="FromPerson" value="@(Model.FromPerson ? "true" : "false")" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            @if (Model.Exists || Model.FromPerson)
+            {
+                <input type="hidden" name="Person" value="@Model.Person" />
+                <dl class="mat-kv"><dt>@L["contacts.Field.Person"]</dt><dd>@Model.PersonName</dd></dl>
+            }
+            else
+            {
+                <mat-field name="Person" kind="picker" label="@L["contacts.Field.Person"]" hint="@L["contacts.Field.Person.Hint"]" value="@Model.Person?.ToString("D")" options="persons" clearable
+                           picker="source-url=/contacts?handler=Pick&kind=person" full />
+                <mat-field name="FirstName" label="@L["contacts.Field.FirstName"]" value="@Model.FirstName" maxlength="100" />
+                <mat-field name="LastName" label="@L["contacts.Field.LastName"]" value="@Model.LastName" maxlength="100" />
+            }
+            @if (Model.Exists || !Model.FromPerson)
+            {
+                <input type="hidden" name="Company" value="@Model.Company" />
+                <dl class="mat-kv"><dt>@L["contacts.Field.Company"]</dt><dd>@Model.CompanyName</dd></dl>
+            }
+            else
+            {
+                <mat-field name="Company" kind="picker" label="@L["contacts.Field.Company"]" value="@Model.Company?.ToString("D")" options="companies"
+                           picker="source-url=/contacts?handler=Pick&kind=company" full />
+            }
+            <mat-field name="Position" label="@L["contacts.Field.Position"]" value="@Model.Position" maxlength="100" />
+            <mat-field name="Department" label="@L["contacts.Field.Department"]" value="@Model.Department" maxlength="100" />
+            <mat-field name="Email" kind="email" label="@L["contacts.Field.Email"]" value="@Model.Email" maxlength="200" />
+            <mat-field name="Phone" kind="tel" label="@L["contacts.Field.Phone"]" value="@Model.Phone" maxlength="60" />
+            <mat-field name="IsPrimary" kind="switch" label="@L["contacts.Field.IsPrimary"]" hint="@L["contacts.Field.IsPrimary.Hint"]" value="@(Model.IsPrimary ? "true" : "false")" full />
+        </div>
+    </div>
+    <mat-buttons save="@(Model.Exists ? L["contacts.Save"].Value : L["contacts.Link.Do"].Value)" back="@back" delete-handler="@(Model.Exists ? "Unlink" : null)"
+                 delete-label="@L["contacts.Link.End"]" delete-confirm="@L["contacts.Link.EndConfirm"]" />
+</form>

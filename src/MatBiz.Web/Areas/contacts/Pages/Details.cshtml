@@ -1,0 +1,278 @@
+@page
+@model MatBiz.Web.Areas.Contacts.Pages.DetailsModel
+@using MatBiz.Contracts.Contacts
+@using MatBiz.Web.Areas.Contacts.Pages
+@{
+    Layout = "_BizLayout";
+    var c = Model.Contact;
+    var locked = c.Status == ContactStatus.Locked;
+    var list = c.IsSupplier && !c.IsCustomer ? "/contacts?role=supplier" : c.IsCustomer ? "/contacts?role=customer" : "/contacts";
+    ViewData["Title"] = c.Name;
+    ViewData["PageSub"] = c.Number + " \u00b7 " + ContactView.Kind(c.Kind) + " \u00b7 " + ContactView.Role(c.IsCustomer, c.IsSupplier);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, list), (c.Name, null) };
+    ViewData["ActiveHref"] = list == "/contacts" ? null : list;
+    var href = "/contacts/Details?id=" + c.Id;
+}
+@section TopActions {
+    @if (!locked)
+    {
+        <a class="mat-btn mat-btn--secondary" href="/contacts/Edit?id=@c.Id" data-action="edit">@UiHtml.Icon("edit")<span>@L["contacts.Edit.Action"]</span></a>
+    }
+}
+<partial name="_RecordActions" model="Model.Actions" />
+<partial name="_RecordTabs" model="Model.Tabs" />
+@if (locked)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-locked>@L["contacts.Locked.Text"]</div>
+}
+@switch (Model.Active)
+{
+    case DetailsModel.PersonsTab:
+        <div class="mat-card" id="persons">
+            <div class="mat-card__head">
+                <h2 class="mat-card__title">@(c.Kind == ContactKind.Company ? L["contacts.Tab.Persons"] : L["contacts.Tab.Companies"])</h2>
+            </div>
+            <div class="mat-card__body">
+                @if (Model.Links.Count == 0)
+                {
+                    <p class="mat-muted">@(c.Kind == ContactKind.Company ? L["contacts.Persons.Empty"] : L["contacts.Companies.Empty"])</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["contacts.Tab.Persons"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["contacts.Column.Name"]</th>
+                                <th scope="col">@L["contacts.Field.Position"]</th>
+                                <th scope="col">@L["contacts.Field.Email"]</th>
+                                <th scope="col">@L["contacts.Field.Phone"]</th>
+                                <th scope="col"><span class="mat-sr-only">@L["contacts.Column.Actions"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var link in Model.Links)
+                            {
+                                var otherId = c.Kind == ContactKind.Company ? link.PersonId : link.CompanyId;
+                                var otherName = c.Kind == ContactKind.Company ? link.PersonName : link.CompanyName;
+                                <tr data-link="@link.Id">
+                                    <td data-label="@L["contacts.Column.Name"]">
+                                        <a href="/contacts/Details?id=@otherId">@otherName</a>
+                                        @if (link.IsPrimary)
+                                        {
+                                            <span class="mat-badge mat-badge--info">@L["contacts.Link.Primary"]</span>
+                                        }
+                                    </td>
+                                    <td data-label="@L["contacts.Field.Position"]">@link.Position @(string.IsNullOrEmpty(link.Department) ? null : "\u00b7 " + link.Department)</td>
+                                    <td data-label="@L["contacts.Field.Email"]">@link.Email</td>
+                                    <td data-label="@L["contacts.Field.Phone"]">@link.Phone</td>
+                                    <td>
+                                        @if (!locked)
+                                        {
+                                            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/contacts/Link?company=@link.CompanyId&person=@link.PersonId">@L["contacts.Edit.Action"]</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+        @if (!locked)
+        {
+            <div class="mat-actions">
+                <a class="mat-btn mat-btn--primary" href="/contacts/Link?@(c.Kind == ContactKind.Company ? "company" : "person")=@c.Id" data-action="link">@UiHtml.Icon("plus")<span>@(c.Kind == ContactKind.Company ? L["contacts.Link.Add"] : L["contacts.Link.AddCompany"])</span></a>
+            </div>
+        }
+        break;
+    case DetailsModel.AddressesTab:
+        <div class="mat-grid mat-grid--2" id="addresses">
+            <div class="mat-card" data-address="main">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Address.Main"]</h2></div>
+                <div class="mat-card__body">
+                    @foreach (var line in ContactView.Lines(c.Name, c.Addition, c.Street, c.PostalCode, c.City, c.Country))
+                    {
+                        <div>@line</div>
+                    }
+                </div>
+            </div>
+            @foreach (var a in Model.Addresses)
+            {
+                <div class="mat-card" data-address="@a.Id">
+                    <div class="mat-card__head">
+                        <h2 class="mat-card__title">@ContactView.AddressKind(a.Kind)</h2>
+                        @if (a.IsDefault)
+                        {
+                            <span class="mat-badge mat-badge--ok" data-default>@L["contacts.Address.Default"]</span>
+                        }
+                    </div>
+                    <div class="mat-card__body">
+                        @foreach (var line in ContactView.Lines(a.Name, a.Addition, a.Street, a.PostalCode, a.City, a.Country))
+                        {
+                            <div>@line</div>
+                        }
+                    </div>
+                    @if (!locked)
+                    {
+                        <div class="mat-card__foot">
+                            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/contacts/Address?contact=@c.Id&id=@a.Id">@L["contacts.Edit.Action"]</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        @if (!locked)
+        {
+            <div class="mat-actions">
+                <a class="mat-btn mat-btn--primary" href="/contacts/Address?contact=@c.Id" data-action="address">@UiHtml.Icon("plus")<span>@L["contacts.Address.Add"]</span></a>
+            </div>
+        }
+        break;
+    case DetailsModel.HistoryTab:
+        <div class="mat-card" id="history">
+            <div class="mat-card__body">
+                @if (Model.Timeline.Count == 0)
+                {
+                    <p class="mat-muted">@L["contacts.History.Empty"]</p>
+                }
+                else
+                {
+                    <ol class="mat-timeline">
+                        @foreach (var entry in Model.Timeline)
+                        {
+                            <li class="@entry.Css" data-note="@entry.NoteId">
+                                <span class="mat-timeline__time">@UiDates.Stamp(entry.At)</span>
+                                @UiHtml.Icon(entry.Icon) <strong>@entry.Title</strong>
+                                @if (entry.Who is not null)
+                                {
+                                    <span class="mat-muted">@entry.Who</span>
+                                }
+                                @if (!string.IsNullOrEmpty(entry.Text))
+                                {
+                                    <div>@entry.Text</div>
+                                }
+                                <partial name="_AuditChanges" model="entry.Changes" />
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        </div>
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/contacts/Note?contact=@c.Id" data-action="note">@UiHtml.Icon("plus")<span>@L["contacts.Note.Add"]</span></a>
+        </div>
+        break;
+    default:
+        <div class="mat-grid mat-grid--2" id="overview">
+            <div class="mat-card">
+                <div class="mat-card__head">
+                    <h2 class="mat-card__title">@L["contacts.Section.Contact"]</h2>
+                    <span class="@ContactView.StatusBadge(c.Status)" data-status="@c.Status">@ContactView.Status(c.Status)</span>
+                </div>
+                <div class="mat-card__body">
+                    <dl class="mat-kv">
+                        <dt>@L["contacts.Field.Number"]</dt><dd class="mat-mono">@c.Number</dd>
+                        <dt>@L["contacts.Field.Role"]</dt><dd>@ContactView.Role(c.IsCustomer, c.IsSupplier)</dd>
+                        @if (Model.Labels.GetValueOrDefault("salutation") is { } salutation)
+                        {
+                            <dt>@L["contacts.Field.Salutation"]</dt><dd>@salutation</dd>
+                        }
+                        <dt>@L["contacts.Field.Address"]</dt>
+                        <dd>@string.Join(", ", ContactView.Lines(null, c.Addition, c.Street, c.PostalCode, c.City, c.Country))</dd>
+                        @if (c.Email is not null)
+                        {
+                            <dt>@L["contacts.Field.Email"]</dt><dd><a href="mailto:@c.Email">@c.Email</a></dd>
+                        }
+                        @if (c.Phone is not null)
+                        {
+                            <dt>@L["contacts.Field.Phone"]</dt><dd>@c.Phone</dd>
+                        }
+                        @if (c.Mobile is not null)
+                        {
+                            <dt>@L["contacts.Field.Mobile"]</dt><dd>@c.Mobile</dd>
+                        }
+                        @if (c.Website is not null)
+                        {
+                            <dt>@L["contacts.Field.Website"]</dt><dd><a href="@c.Website" rel="noopener" target="_blank">@c.Website</a></dd>
+                        }
+                        @if (Model.Parent is { } parent)
+                        {
+                            <dt>@L["contacts.Field.Parent"]</dt><dd><a href="/contacts/Details?id=@parent.AppId">@parent.Name</a></dd>
+                        }
+                        @if (Model.Children.Count > 0)
+                        {
+                            <dt>@L["contacts.Field.Children"]</dt>
+                            <dd>
+                                @for (var i = 0; i < Model.Children.Count; i++)
+                                {
+                                    var child = Model.Children[i];
+                                    <a href="/contacts/Details?id=@child.Id">@child.Name</a>@(i < Model.Children.Count - 1 ? ", " : null)
+                                }
+                            </dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Section.Business"]</h2></div>
+                <div class="mat-card__body">
+                    <dl class="mat-kv">
+                        <dt>@L["contacts.Field.IsBusiness"]</dt><dd>@(c.IsBusiness ? L["contacts.Yes"] : L["contacts.No"])</dd>
+                        @if (c.VatId is not null)
+                        {
+                            <dt>@L["contacts.Field.VatId"]</dt><dd class="mat-mono">@c.VatId</dd>
+                        }
+                        @if (c.TaxNumber is not null)
+                        {
+                            <dt>@L["contacts.Field.TaxNumber"]</dt><dd class="mat-mono">@c.TaxNumber</dd>
+                        }
+                        @if (c.BuyerReference is not null)
+                        {
+                            <dt>@L["contacts.Field.BuyerReference"]</dt><dd class="mat-mono">@c.BuyerReference</dd>
+                        }
+                        @if (c.InvoiceEmail is not null)
+                        {
+                            <dt>@L["contacts.Field.InvoiceEmail"]</dt><dd>@c.InvoiceEmail</dd>
+                        }
+                        @if (c.Iban is not null)
+                        {
+                            <dt>@L["contacts.Field.Iban"]</dt><dd class="mat-mono">@MatBiz.Domain.Companies.Iban.Format(c.Iban)</dd>
+                        }
+                        @if (c.PaymentTermDays is { } days)
+                        {
+                            <dt>@L["contacts.Field.PaymentTermDays"]</dt><dd>@L["contacts.Days", days]</dd>
+                        }
+                        @if (c.TaxCase is not null)
+                        {
+                            <dt>@L["contacts.Field.TaxCase"]</dt><dd>@c.TaxCase</dd>
+                        }
+                        @if (Model.Labels.GetValueOrDefault("group") is { } group)
+                        {
+                            <dt>@L["contacts.Field.Group"]</dt><dd>@group</dd>
+                        }
+                        @if (Model.Labels.GetValueOrDefault("industry") is { } industry)
+                        {
+                            <dt>@L["contacts.Field.Industry"]</dt><dd>@industry</dd>
+                        }
+                        @if (Model.Labels.GetValueOrDefault("source") is { } source)
+                        {
+                            <dt>@L["contacts.Field.Source"]</dt><dd>@source</dd>
+                        }
+                        @if (c.Tags.Count > 0)
+                        {
+                            <dt>@L["contacts.Field.Tags"]</dt><dd>@string.Join(", ", c.Tags)</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(c.Remarks))
+        {
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["contacts.Field.Remarks"]</h2></div>
+                <div class="mat-card__body">@c.Remarks</div>
+            </div>
+        }
+        <partial name="_CustomValues" model="Model.Custom" />
+        break;
+}

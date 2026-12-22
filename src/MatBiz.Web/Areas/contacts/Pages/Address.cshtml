@@ -1,0 +1,32 @@
+@page
+@model MatBiz.Web.Areas.Contacts.Pages.AddressModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew ? L["contacts.Address.New"].Value : L["contacts.Address.Edit"].Value;
+    var back = $"/contacts/Details?id={Model.Contact}&tab=addresses";
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.ContactName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["contacts.Title"].Value, "/contacts"), (Model.ContactName, back), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Contact" value="@Model.Contact" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Kind" kind="select" label="@L["contacts.Field.AddressKind"]" value="@Model.Kind.ToString()" options="Model.Kinds" />
+            <mat-field name="IsDefault" kind="switch" label="@L["contacts.Field.IsDefault"]" hint="@L["contacts.Field.IsDefault.Hint"]" value="@(Model.IsDefault ? "true" : "false")" />
+            <mat-field name="Name" label="@L["contacts.Field.AddressName"]" value="@Model.Name" maxlength="200" full />
+            <mat-field name="Addition" label="@L["contacts.Field.Addition"]" value="@Model.Addition" maxlength="200" full />
+            <mat-field name="Street" label="@L["contacts.Field.Street"]" value="@Model.Street" maxlength="200" full />
+            <mat-field name="PostalCode" label="@L["contacts.Field.PostalCode"]" value="@Model.PostalCode" maxlength="20" />
+            <mat-field name="City" label="@L["contacts.Field.City"]" required value="@Model.City" maxlength="100" msg-required="@L["contacts.Error.CityRequired"]" />
+            <mat-field name="Country" label="@L["contacts.Field.Country"]" hint="@L["contacts.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["contacts.Create"].Value : L["contacts.Save"].Value)" back="@back" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["contacts.Address.DeleteConfirm"]" />
+</form>
