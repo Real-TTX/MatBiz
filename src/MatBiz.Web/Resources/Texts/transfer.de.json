@@ -3,7 +3,7 @@
   "transfer.Sub": "Datensätze aus CSV-Dateien übernehmen und als CSV herausgeben.",
   "transfer.Crumb.Settings": "Einstellungen",
   "transfer.Entry": "Import & Export",
-  "transfer.Entry.Text": "CSV-Dateien einlesen, Vorlagen und Exporte",
+  "transfer.Entry.Text": "CSV-Dateien einlesen und ausgeben.",
   "transfer.Right.Import": "Importieren",
   "transfer.Right.Import.Hint": "CSV-Dateien einlesen; dazu braucht es immer auch das Recht, die Datensätze anzulegen.",
   "transfer.Right.Export": "Exportieren",

@@ -5,7 +5,7 @@
   "mail.Entry": "E-Mail",
   "mail.Entry.Text": "Server, Absender und Vorlagen der Mails.",
   "mail.Entry.Log": "Mail-Protokoll",
-  "mail.Entry.Log.Text": "Jede Mail mit Weg, Zustand und Fehler",
+  "mail.Entry.Log.Text": "Jede Mail mit Weg, Zustand und Fehler.",
   "mail.Right.Manage": "Mail einrichten",
   "mail.Right.Manage.Hint": "Absender und Vorlagen der Firma ändern, Testmails und fehlgeschlagene Mails erneut senden.",
   "mail.Right.Read": "Mail-Protokoll lesen",

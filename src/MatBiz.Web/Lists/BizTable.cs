@@ -75,10 +75,13 @@ public static class BizTable
             .Select(key => (Definition: definition.Columns.First(c => c.Key == key), Draw: columns.FirstOrDefault(c => c.Key == key)))
             .Where(c => c.Draw is not null)
             .ToList();
+
+        // the title of the card on a phone: one column, the name rather than the number when both are fixed
+        var primary = (shown.FirstOrDefault(c => c.Definition.Fixed && !c.Draw!.Mono).Definition ?? shown.FirstOrDefault(c => c.Definition.Fixed).Definition)?.Key;
         return new BizTableModel(
             ListViews.HtmlId(definition) + "-table",
             definition.Title,
-            [.. shown.Select(c => new BizTableColumn(c.Definition.Key, c.Definition.Title, c.Definition.Numeric, c.Draw!.Mono, c.Draw.HideOnPhone, c.Definition.Fixed))],
+            [.. shown.Select(c => new BizTableColumn(c.Definition.Key, c.Definition.Title, c.Definition.Numeric, c.Draw!.Mono, c.Draw.HideOnPhone, c.Definition.Key == primary))],
             [.. items.Select(item => new BizTableRow([.. shown.Select(c => c.Draw!.Cell(item))], actions?.Invoke(item) ?? []))]);
     }
 

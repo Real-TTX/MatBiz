@@ -150,7 +150,7 @@
   "company.Field.LogoSize": "Größe des Logos",
   "company.Field.AccentColor": "Akzentfarbe",
   "company.Field.Signature": "Gruß in Handschrift",
-  "company.Field.Signature.Hint": "Steht neben dem Schlusstext, zum Beispiel „Danke!“. Leer: kein Gruß.",
+  "company.Field.Signature.Hint": "Steht neben dem Schlusstext, zum Beispiel „Danke!“.",
   "company.Field.FooterColumn": "Spalte {0}",
   "company.Error.Choice": "Bitte einen der angebotenen Werte wählen.",
   "company.Error.Color": "Das ist keine Farbe. Gib sie als # und sechs Hex-Ziffern an, zum Beispiel #8b5e3c.",

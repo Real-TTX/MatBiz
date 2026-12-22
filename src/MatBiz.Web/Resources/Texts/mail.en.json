@@ -5,7 +5,7 @@
   "mail.Entry": "Email",
   "mail.Entry.Text": "Server, sender and templates of the mails.",
   "mail.Entry.Log": "Mail log",
-  "mail.Entry.Log.Text": "Every mail with its way, state and error",
+  "mail.Entry.Log.Text": "Every mail with its way, state and error.",
   "mail.Right.Manage": "Set up mail",
   "mail.Right.Manage.Hint": "Change the company's sender and templates, send test mails and failed mails again.",
   "mail.Right.Read": "Read the mail log",

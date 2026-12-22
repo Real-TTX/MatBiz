@@ -150,7 +150,7 @@
   "company.Field.LogoSize": "Size of the logo",
   "company.Field.AccentColor": "Accent colour",
   "company.Field.Signature": "Greeting in handwriting",
-  "company.Field.Signature.Hint": "Stands beside the closing text, for example \"Thank you!\". Empty: no greeting.",
+  "company.Field.Signature.Hint": "Stands beside the closing text, for example \"Thank you!\".",
   "company.Field.FooterColumn": "Column {0}",
   "company.Error.Choice": "Please choose one of the values offered.",
   "company.Error.Color": "This is no colour. Give it as # and six hex digits, for example #8b5e3c.",

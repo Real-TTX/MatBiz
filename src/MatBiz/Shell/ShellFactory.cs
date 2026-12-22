@@ -94,7 +94,10 @@ public sealed class ShellModel
             crumbs.Add((parent.Title, null));
         }
 
-        var here = string.Equals((path.Length > 1 ? path.TrimEnd('/') : path), item.Href, StringComparison.OrdinalIgnoreCase);
+        // an entry may carry a filter in its address (/contacts?role=customer): the page with the entry's name is the entry itself, not a page below it
+        var at = path.Length > 1 ? path.TrimEnd('/') : path;
+        var here = string.Equals(at, item.Href, StringComparison.OrdinalIgnoreCase)
+            || (string.Equals(at, item.Href.Split('?')[0], StringComparison.OrdinalIgnoreCase) && title == item.Title);
         if (here)
         {
             crumbs.Add((item.Title, null));

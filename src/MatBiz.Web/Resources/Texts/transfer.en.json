@@ -3,7 +3,7 @@
   "transfer.Sub": "Take records from CSV files and give them out as CSV.",
   "transfer.Crumb.Settings": "Settings",
   "transfer.Entry": "Import & export",
-  "transfer.Entry.Text": "Read CSV files, templates and exports",
+  "transfer.Entry.Text": "Read and write CSV files.",
   "transfer.Right.Import": "Import",
   "transfer.Right.Import.Hint": "Read CSV files; this always needs the right to create the records as well.",
   "transfer.Right.Export": "Export",
