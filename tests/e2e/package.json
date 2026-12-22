@@ -1,0 +1,16 @@
+{
+  "name": "matbiz-e2e",
+  "private": true,
+  "description": "MatBiz end to end: every module adds a flow (flows/<nn>-<module>.mjs); Playwright with its own headless shell, never Edge.",
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "run": "node run.mjs http://localhost:2501",
+    "shots": "node shots.mjs http://localhost:2501 ../../docs/images",
+    "shell": "playwright-core install chromium-headless-shell"
+  },
+  "devDependencies": {
+    "pg": "^8.16.0",
+    "playwright-core": "^1.56.0"
+  }
+}
