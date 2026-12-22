@@ -216,6 +216,6 @@ public sealed class DocumentApiTests(DocumentsFactory app)
         }
 
         Assert.True(problems.Count == 0, "Incompatible change of the API of document types:\n" + string.Join("\n", problems));
-        Assert.Equal(14, operations.Count);
+        Assert.Equal(15, operations.Count);
     }
 }

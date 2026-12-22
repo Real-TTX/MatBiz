@@ -52,6 +52,9 @@ internal sealed partial class DocumentService
         Check(input.CashDiscountDays is >= 0 and <= 3650, nameof(DocumentInput.CashDiscountDays), "doc.Error.Days");
         Check(input.Currency is null || (input.Currency.Trim().Length == 3 && input.Currency.Trim().All(char.IsAsciiLetter)), nameof(DocumentInput.Currency), "doc.Error.Currency");
         Check(input.SupplyDateTo is null || input.SupplyDate is null || input.SupplyDateTo >= input.SupplyDate, nameof(DocumentInput.SupplyDateTo), "doc.Error.SupplyPeriod");
+        Check(input.EInvoiceFormat is null or EInvoiceFormat.None || type.SupportsEInvoice, nameof(DocumentInput.EInvoiceFormat), "doc.Error.EInvoiceNotSupported");
+        Check(input.EInvoiceFormat is null || Enum.IsDefined(input.EInvoiceFormat.Value), nameof(DocumentInput.EInvoiceFormat), "doc.Error.EInvoiceFormat");
+        Check(Clean(input.BuyerReference) is not { Length: > EInvoiceFormats.BuyerReferenceLength }, nameof(DocumentInput.BuyerReference), "doc.Error.TooLong", EInvoiceFormats.BuyerReferenceLength);
 
         var party = input.Contact is null ? null : input.Contact with { Country = Clean(input.Contact.Country)?.ToUpperInvariant(), VatId = Clean(input.Contact.VatId) };
         document.DocumentDate = input.DocumentDate ?? document.DocumentDate;
@@ -59,6 +62,9 @@ internal sealed partial class DocumentService
         document.SupplyDateTo = input.SupplyDateTo;
         document.ValidUntil = input.ValidUntil;
         document.ContactAppId = input.ContactId;
+        // what the buyer reference was before this input: the previous contact's, or one typed by hand (V-08)
+        var previousReference = document.BuyerReference;
+        var previousContactReference = Clean(Read<DocumentPartyDto>(document.Contact)?.BuyerReference);
         document.Contact = Json(party);
         document.ContactName = Cut(Clean(party?.Name), Document.TextLength);
         document.BillingAddress = Json(input.BillingAddress);
@@ -67,6 +73,15 @@ internal sealed partial class DocumentService
         document.PriceMode = input.PriceMode;
         document.TaxCase = Clean(input.TaxCase);
         document.ExemptionReason = Cut(Clean(input.ExemptionReason), 1000);
+        document.EInvoiceFormat = input.EInvoiceFormat ?? EInvoiceFormat.None;
+        // a reference that was only the previous contact's follows the new contact even when a client sends it back; one typed by hand stays
+        var givenReference = Clean(input.BuyerReference);
+        if (givenReference is not null && givenReference == previousReference && previousReference == previousContactReference)
+        {
+            givenReference = null;
+        }
+
+        document.BuyerReference = givenReference ?? Cut(Clean(party?.BuyerReference), EInvoiceFormats.BuyerReferenceLength);
         document.DiscountPercent = input.DiscountPercent is { } percent && percent != 0m ? Rounding.Commercial(percent, 2) : null;
         document.DiscountAmount = input.DiscountAmount is { } amount && amount != 0m ? Rounding.Commercial(amount, 2) : null;
         document.DiscountLabel = Cut(Clean(input.DiscountLabel), Document.TextLength);
@@ -347,6 +362,8 @@ internal sealed partial class DocumentService
             PriceMode = document.PriceMode,
             TaxCase = document.TaxCase,
             ExemptionReason = document.ExemptionReason,
+            EInvoiceFormat = document.EInvoiceFormat,
+            BuyerReference = document.BuyerReference,
             DiscountPercent = document.DiscountPercent,
             DiscountAmount = document.DiscountAmount,
             DiscountLabel = document.DiscountLabel,
@@ -435,6 +452,7 @@ internal sealed partial class DocumentService
         Facts = d.Facts,
         CanWrite = Actor.Has(d.WritePermission),
         CanIssue = Actor.Has(d.IssuePermission),
+        SupportsEInvoice = d.SupportsEInvoice,
     };
 
     /// <summary>The content of a document for its hash, read from the record as it is stored.</summary>
@@ -460,6 +478,8 @@ internal sealed partial class DocumentService
         PriceMode = d.PriceMode,
         TaxCase = d.TaxCase,
         ExemptionReason = d.ExemptionReason,
+        EInvoiceFormat = d.EInvoiceFormat == EInvoiceFormat.None ? null : d.EInvoiceFormat.ToString(),
+        BuyerReference = d.BuyerReference,
         DiscountPercent = d.DiscountPercent,
         DiscountAmount = d.DiscountAmount,
         DiscountLabel = d.DiscountLabel,

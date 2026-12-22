@@ -12,9 +12,9 @@
     <RootNamespace>MatBiz.Domain</RootNamespace>
     <AssemblyName>MatBiz.Domain</AssemblyName>
 
-    <Version>0.9.1</Version>
-    <AssemblyVersion>0.9.0.0</AssemblyVersion>
-    <FileVersion>0.9.0.0</FileVersion>
+    <Version>0.10.0</Version>
+    <AssemblyVersion>0.10.0.0</AssemblyVersion>
+    <FileVersion>0.10.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
 
     <IsPackable>true</IsPackable>

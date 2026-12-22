@@ -177,6 +177,19 @@ public static partial class ArchitectureRules
         return violations;
     }
 
+    /// <summary>The writer of e-invoices in the paper package (V-08).</summary>
+    public const string EInvoiceWriterName = "MatBiz.Rendering.EInvoicing.EInvoiceWriter";
+
+    /// <summary>
+    /// Only the kernel writes e-invoices (V-08): no other of <paramref name="assemblies"/> names <see cref="EInvoiceWriterName"/> (a module may name the
+    /// print model of the paper package through <c>IPrintCustomizer</c>, never its writer; the XML comes from the issue, <c>IDocumentOutput.XmlAsync</c>).
+    /// </summary>
+    public static IReadOnlyList<string> EInvoiceWriterCallers(IEnumerable<Assembly> assemblies, Assembly kernel) =>
+        [.. assemblies
+            .Where(a => a != kernel)
+            .Where(a => TypeReferences(a).Any(t => t.FullName == EInvoiceWriterName))
+            .Select(a => $"{Layers.Name(a)} uses {EInvoiceWriterName}")];
+
     /// <summary>Every module folder has <c>Models/</c>, <c>Data/</c> and <c>Business/</c>, and no pages: no <c>.cshtml</c>, no <c>.razor</c>, no <c>wwwroot</c>.</summary>
     public static IReadOnlyList<string> ModuleFolders(IEnumerable<string> moduleFolders)
     {

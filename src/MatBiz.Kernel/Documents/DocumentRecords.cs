@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Records;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
@@ -70,6 +71,12 @@ internal sealed class Document : CompanyEntity
     public string? TaxCase { get; set; }
 
     public string? ExemptionReason { get; set; }
+
+    /// <summary>The e-invoice written at the issue (V-08); only a type with <c>SupportsEInvoice</c> has another than <c>None</c>.</summary>
+    public EInvoiceFormat EInvoiceFormat { get; set; } = EInvoiceFormat.None;
+
+    /// <summary>The buyer reference of the e-invoice (Leitweg-ID): the contact's by default, changeable at the document (V-08).</summary>
+    public string? BuyerReference { get; set; }
 
     public decimal? DiscountPercent { get; set; }
 
@@ -253,6 +260,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(x => x.Currency).HasMaxLength(3);
         builder.Property(x => x.TaxCase).HasMaxLength(Document.KeyLength);
         builder.Property(x => x.ExemptionReason).HasMaxLength(1000);
+        builder.Property(x => x.BuyerReference).HasMaxLength(EInvoiceFormats.BuyerReferenceLength);
         builder.Property(x => x.DiscountPercent).HasColumnType("numeric(5,2)");
         builder.Property(x => x.DiscountLabel).HasMaxLength(Document.TextLength);
         builder.Property(x => x.CashDiscountPercent).HasColumnType("numeric(5,2)");

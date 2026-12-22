@@ -582,6 +582,10 @@ namespace MatBiz.Kernel.Data.Migrations
                     b.Property<string>("BillingAddress")
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("BuyerReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<int>("CashDiscountDays")
                         .HasColumnType("integer");
 
@@ -641,6 +645,11 @@ namespace MatBiz.Kernel.Data.Migrations
 
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("EInvoiceFormat")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("ExemptionReason")
                         .HasMaxLength(1000)

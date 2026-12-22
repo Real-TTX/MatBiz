@@ -5,6 +5,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Data;
 using MatBiz.Rendering;
+using MatBiz.Rendering.EInvoicing;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Kernel.Documents.Output;
@@ -29,9 +30,12 @@ internal sealed record StoredPrintModel(int Version, PrintDocument Document, Pri
 internal static class DocumentFileNames
 {
     /// <summary><c>Rechnung RE-2026-0042.pdf</c>; a draft: <c>Rechnung ENTWURF.pdf</c>. Characters a file system refuses become a dash.</summary>
-    public static string Of(PrintDocument document, string extension)
+    public static string Of(PrintDocument document, string extension) => Of(document.Title, document.Number, document.Language, extension);
+
+    /// <summary>The name of a file of the document titled <paramref name="title"/> with <paramref name="number"/> (null: a draft) in <paramref name="language"/>.</summary>
+    public static string Of(string title, string? number, string? language, string extension)
     {
-        var stem = $"{document.Title} {document.Number ?? PrintLabels.For(document.Language).Draft}".Trim();
+        var stem = $"{title} {number ?? PrintLabels.For(language).Draft}".Trim();
         var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|']).ToHashSet();
         var clean = new string([.. stem.Select(c => invalid.Contains(c) || char.IsControl(c) ? '-' : c)]);
         clean = clean.Length > DocumentArtifact.FileNameLength - 10 ? clean[..(DocumentArtifact.FileNameLength - 10)] : clean;
@@ -43,6 +47,9 @@ internal static class DocumentFileNames
 internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types, PrintDocumentBuilder builder, KernelDbContext db) : IDocumentOutput
 {
     public const string PdfType = "application/pdf";
+
+    /// <summary>The code of a document without an e-invoice (a draft, or issued without one).</summary>
+    public const string NoEInvoiceCode = "no_einvoice";
 
     public async Task<DocumentFile> PdfAsync(Guid appId, CancellationToken ct = default)
     {
@@ -56,6 +63,17 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
 
         var pdf = await ArtifactAsync(appId, DocumentArtifactKind.Pdf, ct) ?? throw NoFile();
         return new DocumentFile(pdf.FileName, pdf.ContentType, pdf.Content, pdf.Sha256);
+    }
+
+    public async Task<DocumentFile> XmlAsync(Guid appId, CancellationToken ct = default)
+    {
+        var document = await ReadAsync(appId, ct);
+        var xml = document.Phase == DocumentPhase.Draft
+            ? null
+            : await db.Set<DocumentArtifact>().AsNoTracking().FirstOrDefaultAsync(a => a.DocumentAppId == appId && a.Kind == DocumentArtifactKind.Xml, ct);
+        return xml is null
+            ? throw new BizException(NoEInvoiceCode, "doc.Error.NoEInvoice")
+            : new DocumentFile(xml.FileName, xml.ContentType, xml.Content, xml.Sha256);
     }
 
     public async Task<DocumentPreview> PreviewAsync(Guid appId, int page = 1, int dpi = 110, CancellationToken ct = default)
@@ -137,7 +155,19 @@ internal sealed class PdfIssueStep(KernelDbContext db, PrintDocumentBuilder buil
     {
         ArgumentNullException.ThrowIfNull(context);
         var model = await builder.BuildAsync(context.Document, context.Type, ct);
-        var pdf = DocumentPdf.Render(model.Document, model.Stationery);
+
+        // ZUGFeRD (V-08): a PDF/A-3 with the XML the EInvoiceIssueStep stored just before; an XRechnung keeps the PDF as a copy to read
+        var zugferd = context.Type.SupportsEInvoice && context.Document.EInvoiceFormat == EInvoiceFormat.Zugferd;
+        var pdf = DocumentPdf.Render(model.Document, model.Stationery, pdfA: zugferd);
+        if (zugferd)
+        {
+            var xml = db.ChangeTracker.Entries<DocumentArtifact>()
+                .Select(e => e.Entity)
+                .FirstOrDefault(a => a.DocumentAppId == context.Document.Id && a.Kind == DocumentArtifactKind.Xml)
+                ?? throw new InvalidOperationException("The XML of the e-invoice must be stored before the PDF (EInvoiceIssueStep runs before PdfIssueStep).");
+            pdf = EInvoiceWriter.Embed(pdf, xml.Content);
+        }
+
         var stored = new StoredPrintModel(
             StoredPrintModel.CurrentVersion,
             model.Document,

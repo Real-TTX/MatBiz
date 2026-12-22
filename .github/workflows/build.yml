@@ -86,6 +86,7 @@ jobs:
       - name: Test
         env:
           MATBIZ_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=matbiz
+          MATBIZ_EINVOICE_OUT: ${{ runner.temp }}/xrechnung
         run: >
           dotnet test MatBiz.slnx -c Release --no-build
           --logger GitHubActions
@@ -112,6 +113,49 @@ jobs:
           printf '### Tests\n\n- skipped: %s\n- skipped `DatabaseFact` (no PostgreSQL): %s\n' "$skipped" "$nodb" >> "$GITHUB_STEP_SUMMARY"
           if [ "$nodb" -gt 0 ]; then
             echo "::error::$nodb [DatabaseFact] test(s) skipped: MATBIZ_TEST_DB did not reach the postgres service."
+            exit 1
+          fi
+
+      # The e-invoices the tests wrote (V-08: MATBIZ_EINVOICE_OUT; XRechnungen, and ZUGFeRD XML through the scenario EN 16931 CII) go through the
+      # validator of the KoSIT with the official XRechnung configuration: EInvoiceRules are a subset, this is the check that counts. A rejected
+      # file fails the build (taken over from InvoiceMesh).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: XRechnung (KoSIT validator)
+        shell: bash
+        run: |
+          k="${RUNNER_TEMP}/kosit"
+          mkdir -p "$k/config" "$k/out"
+          curl -sSLo "$k/validator.jar" https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar
+          curl -sSLo "$k/config.zip" https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip
+          unzip -oq "$k/config.zip" -d "$k/config"
+          mkdir -p "${RUNNER_TEMP}/xrechnung"
+          ls "${RUNNER_TEMP}/xrechnung"
+          n=$(find "${RUNNER_TEMP}/xrechnung" -name "*.xml" | wc -l)
+          if [ "$n" -lt 4 ]; then
+            echo "::error::only $n e-invoice(s) written by the tests, at least 4 expected"
+            exit 1
+          fi
+          java -jar "$k/validator.jar" -s "$k/config/scenarios.xml" -r "$k/config" -o "$k/out" "${RUNNER_TEMP}"/xrechnung/*.xml | tee "$k/result.txt"
+          grep -q "Rejected:  0" "$k/result.txt"
+
+      # The ZUGFeRD PDFs the tests wrote (MATBIZ_EINVOICE_OUT/pdf) must be PDF/A-3b: veraPDF, the reference validator of the PDF Association.
+      - name: ZUGFeRD PDF/A-3 (veraPDF)
+        shell: bash
+        run: |
+          d="${RUNNER_TEMP}/xrechnung/pdf"
+          mkdir -p "$d"
+          n=$(find "$d" -name "*.pdf" | wc -l)
+          if [ "$n" -lt 1 ]; then
+            echo "::error::no ZUGFeRD PDF written by the tests"
+            exit 1
+          fi
+          docker run --rm -v "$d:/data" verapdf/cli:latest --flavour 3b --format text /data | tee "${RUNNER_TEMP}/verapdf.txt"
+          if grep -v "^PASS " "${RUNNER_TEMP}/verapdf.txt" | grep -q .; then
+            echo "::error::a ZUGFeRD PDF is no valid PDF/A-3b"
             exit 1
           fi
 

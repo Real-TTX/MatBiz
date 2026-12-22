@@ -61,7 +61,7 @@ internal sealed partial class DocumentService
 
         var untouched = open.All(o => o.Value == items[o.Key].Quantity);
         var counter = New(type, input.Id);
-        CopyHead(original, counter);
+        CopyHead(original, counter, type);
         counter.Kind = partial ? DocumentKind.Correction : DocumentKind.Cancellation;
         counter.CounterOfAppId = original.AppId;
         counter.SupplyDate = original.SupplyDate ?? original.DocumentDate;
@@ -169,7 +169,14 @@ internal sealed partial class DocumentService
         }
 
         var successor = New(type, input.Id);
-        CopyHead(first, successor);
+        CopyHead(first, successor, type);
+
+        // sources with different Leitweg-IDs give none (a source without one counts as its contact's): the rule of the e-invoice asks for it (V-08)
+        if (sources.Select(s => s.BuyerReference ?? Clean(Read<DocumentPartyDto>(s.Contact)?.BuyerReference)).Distinct(StringComparer.Ordinal).Count() > 1)
+        {
+            successor.BuyerReference = null;
+        }
+
         successor.DiscountPercent = first.DiscountPercent;
         successor.DiscountLabel = first.DiscountPercent is null ? null : first.DiscountLabel;
         successor.Reference = first.Reference;
@@ -352,7 +359,7 @@ internal sealed partial class DocumentService
         return ToDto(document, type, problems);
     }
 
-    private static void CopyHead(Document from, Document to)
+    private static void CopyHead(Document from, Document to, DocumentTypeDefinition type)
     {
         to.ContactAppId = from.ContactAppId;
         to.Contact = from.Contact;
@@ -363,6 +370,10 @@ internal sealed partial class DocumentService
         to.PriceMode = from.PriceMode;
         to.TaxCase = from.TaxCase;
         to.ExemptionReason = from.ExemptionReason;
+
+        // the e-invoice follows into a type that can be one (V-08); the buyer reference always
+        to.EInvoiceFormat = type.SupportsEInvoice ? from.EInvoiceFormat : Contracts.Documents.EInvoiceFormat.None;
+        to.BuyerReference = from.BuyerReference;
         to.PaymentTermDays = from.PaymentTermDays;
         to.CashDiscountPercent = from.CashDiscountPercent;
         to.CashDiscountDays = from.CashDiscountDays;

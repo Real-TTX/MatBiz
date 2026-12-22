@@ -54,6 +54,12 @@ public sealed record DocumentHashContent
 
     public string? ExemptionReason { get; init; }
 
+    /// <summary>The format of the e-invoice (V-08) as text; null for none, so documents without one keep their hash.</summary>
+    public string? EInvoiceFormat { get; init; }
+
+    /// <summary>The buyer reference of the e-invoice (Leitweg-ID, V-08).</summary>
+    public string? BuyerReference { get; init; }
+
     public decimal? DiscountPercent { get; init; }
 
     public decimal? DiscountAmount { get; init; }
@@ -175,6 +181,18 @@ public static class DocumentHash
         w.Text("priceMode", content.PriceMode.ToString());
         w.Text("taxCase", content.TaxCase);
         w.Text("exemptionReason", content.ExemptionReason);
+
+        // V-08: only with a value, so every document without them keeps the text form and the hash it had before (no line, not "~")
+        if (content.EInvoiceFormat is { } eInvoiceFormat)
+        {
+            w.Text("eInvoiceFormat", eInvoiceFormat);
+        }
+
+        if (content.BuyerReference is { } buyerReference)
+        {
+            w.Text("buyerReference", buyerReference);
+        }
+
         w.Percent("discountPercent", content.DiscountPercent);
         w.Amount("discountAmount", content.DiscountAmount);
         w.Text("discountLabel", content.DiscountLabel);

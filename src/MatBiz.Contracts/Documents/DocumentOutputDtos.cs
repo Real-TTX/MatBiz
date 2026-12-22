@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace MatBiz.Contracts.Documents;
 
-/// <summary>What is stored with an issued document (V-07; V-08 adds <c>Xml</c>). Stored and sent as text.</summary>
+/// <summary>What is stored with an issued document (V-07, V-08). Stored and sent as text.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DocumentArtifactKind>))]
 public enum DocumentArtifactKind
 {
@@ -11,11 +11,55 @@ public enum DocumentArtifactKind
 
     /// <summary>The print model and the stationery of the day of issue (JSON): the page images of the preview are drawn from it.</summary>
     PrintModel,
+
+    /// <summary>The XML of the e-invoice (V-08, profile in <see cref="DocumentArtifactDto.Profile"/>): the record to keep.</summary>
+    Xml,
 }
 
-/// <summary>A file of a document: the PDF (fresh for a draft, the stored bytes for an issued one).</summary>
+/// <summary>Whether and how a document is an e-invoice after EN 16931 (V-08). Stored and sent as text.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<EInvoiceFormat>))]
+public enum EInvoiceFormat
+{
+    /// <summary>No e-invoice: the PDF alone.</summary>
+    None,
+
+    /// <summary>ZUGFeRD in the profile EN 16931: a PDF/A-3 with the XML inside.</summary>
+    Zugferd,
+
+    /// <summary>XRechnung (for public buyers, with the Leitweg-ID): the XML is the invoice, the PDF a copy to read.</summary>
+    XRechnung,
+}
+
+/// <summary>The names of the e-invoice (V-08): the profiles stored with the XML and the setting of the default format.</summary>
+public static class EInvoiceFormats
+{
+    /// <summary>The profile of the XML of a ZUGFeRD e-invoice.</summary>
+    public const string ZugferdProfile = "zugferd-en16931";
+
+    /// <summary>The profile of the XML of an XRechnung.</summary>
+    public const string XRechnungProfile = "xrechnung";
+
+    /// <summary>The setting of the kernel (per company) with the format new documents to businesses start with; V-09 applies it.</summary>
+    public const string DefaultFormatSetting = "doc.einvoice.defaultFormat";
+
+    /// <summary>The type of the XML.</summary>
+    public const string ContentType = "application/xml";
+
+    /// <summary>The longest buyer reference (Leitweg-ID).</summary>
+    public const int BuyerReferenceLength = 100;
+
+    /// <summary>The profile of <paramref name="format"/>; null for <see cref="EInvoiceFormat.None"/>.</summary>
+    public static string? ProfileOf(EInvoiceFormat format) => format switch
+    {
+        EInvoiceFormat.Zugferd => ZugferdProfile,
+        EInvoiceFormat.XRechnung => XRechnungProfile,
+        _ => null,
+    };
+}
+
+/// <summary>A file of a document: the PDF (fresh for a draft, the stored bytes for an issued one) or the XML of its e-invoice.</summary>
 /// <param name="FileName">The name to save it under.</param>
-/// <param name="ContentType">The type (<c>application/pdf</c>).</param>
+/// <param name="ContentType">The type (<c>application/pdf</c>, <c>application/xml</c>).</param>
 /// <param name="Content">The bytes.</param>
 /// <param name="Sha256">The SHA-256 of the bytes in lower case hex.</param>
 public sealed record DocumentFile(string FileName, string ContentType, byte[] Content, string Sha256);

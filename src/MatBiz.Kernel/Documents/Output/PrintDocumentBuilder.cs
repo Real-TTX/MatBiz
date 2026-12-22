@@ -277,7 +277,7 @@ internal sealed class PrintDocumentBuilder(
                     Add(T("doc.Fact.Reference"), document.Reference);
                     break;
                 case PrintFacts.BuyerReference:
-                    Add(T("doc.Fact.BuyerReference"), document.Contact?.BuyerReference);
+                    Add(T("doc.Fact.BuyerReference"), document.BuyerReference ?? document.Contact?.BuyerReference);
                     break;
                 default:
                     if (key.StartsWith(PrintFacts.FieldPrefix, StringComparison.Ordinal)

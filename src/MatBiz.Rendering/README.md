@@ -8,9 +8,14 @@ dem Inhalt, dazu die Seiten als PNG für die Vorschau.
 - `LetterFrame` ist Kopf, Anschriftfeld und Fuß für jedes Schreiben (Beleg, Mahnung).
 - Das Druckmodell (`PrintDocument`, `PrintStationery`) trägt nur Werte: Summen kommen fertig gerechnet an, das Paket rechnet nichts.
 - `PrintLabels.For(language)`: die festen Wörter des Papiers auf Deutsch und Englisch; Zahlen und Datum in der Sprache des Belegs (`DocFmt`).
+- E-Rechnung nach EN 16931 (Paket V-08, Ordner `EInvoicing`, ZUGFeRD-csharp 18.0.1 fest): `EInvoiceWriter.Xml(EInvoiceData, EInvoiceProfile)`
+  schreibt CII als ZUGFeRD 2.3 im Profil EN 16931 oder als XRechnung 3.0, `EInvoiceWriter.Embed(pdfA3, xml)` legt das XML als `factur-x.xml`
+  in ein PDF/A-3 (`DocumentPdf.Render(…, pdfA: true)`), `EInvoiceRules.Check` nennt vorher fehlende Pflichtangaben und Summen, die nicht
+  aufgehen (`EInvoiceFinding`, Texte deutsch und englisch in `Resources/einvoice.*.json`). Das Wertemodell `EInvoiceData` trägt nur fertig
+  gerechnete Nettowerte; `Embed` arbeitet in einem Ordner unter dem Temp-Pfad (im Container beschreibbar).
 - `RenderingSetup.Configure()` setzt einmal die Lizenzangabe von QuestPDF (Community-Lizenz, Entscheidung des Inhabers).
 
-Das Paket kennt kein MatBiz-Projekt, kein EF Core und kein ASP.NET, nur QuestPDF in fester Version. Die Version steht von Hand in
+Das Paket kennt kein MatBiz-Projekt, kein EF Core und kein ASP.NET, nur QuestPDF und ZUGFeRD-csharp in fester Version. Die Version steht von Hand in
 `MatBiz.Rendering.csproj`; `domain.yml` veröffentlicht sie wie `MatBiz.Domain`.
 
 Im Container braucht der Zeichner `fontconfig`, eine Schrift mit allen deutschen Buchstaben (`fonts-dejavu-core`) und Lato als Systemschrift

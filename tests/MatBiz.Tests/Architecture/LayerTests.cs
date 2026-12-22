@@ -69,6 +69,14 @@ public sealed class LayerTests
     }
 
     [Fact]
+    public void Only_the_kernel_writes_e_invoices()
+    {
+        Expect.None(ArchitectureRules.EInvoiceWriterCallers(Layers.All, Layers.Kernel));
+        Assert.Contains(Layers.Kernel.GetTypes(), t => t.Name == "EInvoiceIssueStep");
+        Assert.Equal(ArchitectureRules.EInvoiceWriterName, typeof(MatBiz.Rendering.EInvoicing.EInvoiceWriter).FullName);
+    }
+
+    [Fact]
     public void Nobody_opens_internals_for_the_web() =>
         Expect.None(ArchitectureRules.InternalsOpenedToOthers(Layers.KernelAndModules));
 

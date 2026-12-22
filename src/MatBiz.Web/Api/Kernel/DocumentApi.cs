@@ -158,7 +158,8 @@ public static class DocumentApi
     }
 
     /// <summary>
-    /// V-07: <c>GET {id}/pdf</c> (a draft drawn fresh with its stamp, an issued document the PDF stored at its issue), <c>GET {id}/preview?page=&amp;dpi=</c>
+    /// V-07: <c>GET {id}/pdf</c> (a draft drawn fresh with its stamp, an issued document the PDF stored at its issue; a ZUGFeRD e-invoice is a
+    /// PDF/A-3 with its XML), V-08: <c>GET {id}/xml</c> (the XML of the e-invoice), <c>GET {id}/preview?page=&amp;dpi=</c>
     /// (a page as PNG, header <c>X-Page-Count</c>) and <c>GET {id}/files</c> (what is stored with it), all over <see cref="IDocumentOutput"/>.
     /// </summary>
     private static void MapOutput(RouteGroupBuilder group, string typeId, string readPermission)
@@ -181,6 +182,16 @@ public static class DocumentApi
         }))
             .RequireRight(readPermission)
             .Produces(StatusCodes.Status200OK, contentType: "image/png");
+
+        // V-08: the XML of the e-invoice stored at the issue (no_einvoice for a draft and a document without one)
+        group.MapGet("/{id:guid}/xml", (Guid id, IDocuments documents, IDocumentOutput output, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
+            var file = await output.XmlAsync(id, ct);
+            return Results.File(file.Content, file.ContentType, file.FileName);
+        }))
+            .RequireRight(readPermission)
+            .Produces(StatusCodes.Status200OK, contentType: EInvoiceFormats.ContentType);
 
         group.MapGet("/{id:guid}/files", (Guid id, IDocuments documents, IDocumentOutput output, CancellationToken ct) => CompanyApi.Run(async () =>
         {

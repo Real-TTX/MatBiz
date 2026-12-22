@@ -2,8 +2,9 @@
 
   <!--
     MatBiz.Rendering: the paper of a document (V-07) – the PDF in a window envelope after DIN 5008 with three designs, a logo and a footer, and
-    the pages as images for a preview. It draws a print model of plain values (PrintDocument, PrintStationery); every sum arrives computed, so
-    nothing is calculated here. It knows no MatBiz project, no EF Core and no ASP.NET, only QuestPDF in a fixed version: MatBill and
+    the pages as images for a preview; and the e-invoice after EN 16931 (V-08, EInvoicing/: ZUGFeRD, XRechnung). It draws a print model of plain
+    values (PrintDocument, PrintStationery) and writes a model of plain values (EInvoiceData); every sum arrives computed, so nothing is calculated
+    here. It knows no MatBiz project, no EF Core and no ASP.NET, only QuestPDF and ZUGFeRD-csharp in fixed versions: MatBill and
     MatBillDesktop can take it later without pulling MatBiz in (README, decision 2; MatDesign docs/DOMAIN-PACKAGES.md).
 
     The server takes it as a project (MatBiz.Kernel), every other app as the NuGet package MatBiz.Rendering. The version is set here by hand.
@@ -12,14 +13,14 @@
     <RootNamespace>MatBiz.Rendering</RootNamespace>
     <AssemblyName>MatBiz.Rendering</AssemblyName>
 
-    <Version>0.1.1</Version>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
-    <FileVersion>0.1.0.0</FileVersion>
+    <Version>0.2.0</Version>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
+    <FileVersion>0.2.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
 
     <IsPackable>true</IsPackable>
     <PackageId>MatBiz.Rendering</PackageId>
-    <Description>The paper of MatBiz documents: PDF after DIN 5008 (window envelope, three designs, logo, footer) and page images, drawn with QuestPDF from a print model of plain values.</Description>
+    <Description>The paper of MatBiz documents: PDF after DIN 5008 (window envelope, three designs, logo, footer) and page images, drawn with QuestPDF from a print model of plain values; the e-invoice after EN 16931 (ZUGFeRD, XRechnung) from a model of plain values.</Description>
     <RepositoryUrl>https://github.com/Real-TTX/MatBiz</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/Real-TTX/MatBiz/tree/next/src/MatBiz.Rendering</PackageProjectUrl>
@@ -36,6 +37,8 @@
   <ItemGroup>
     <!-- fixed version (MatBillDesktop draws with the same); its licence is set by RenderingSetup.Configure -->
     <PackageReference Include="QuestPDF" Version="2025.12.4" />
+    <!-- the e-invoice (V-08, EInvoicing/): fixed version as MatBill's; 18.0.1 is the newest release and writes ZUGFeRD 2.3 (CII D16B) -->
+    <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
   </ItemGroup>
 
 </Project>

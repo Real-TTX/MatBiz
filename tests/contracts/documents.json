@@ -13,12 +13,17 @@
     "GET {type}/{id}/files": true,
     "GET {type}/{id}/open-quantities": true,
     "GET {type}/{id}/pdf": true,
-    "GET {type}/{id}/preview": true
+    "GET {type}/{id}/preview": true,
+    "GET {type}/{id}/xml": true
   },
   "schemas": {
     "DocumentDto": {
       "actions": "array",
       "billingAddress": "ref",
+      "buyerReference": [
+        "null",
+        "string"
+      ],
       "cashDiscountDays": [
         "integer",
         "string"
@@ -65,6 +70,7 @@
         "null",
         "string"
       ],
+      "eInvoiceFormat": "ref",
       "exemptionReason": [
         "null",
         "string"
@@ -251,6 +257,10 @@
     },
     "DocumentInput": {
       "billingAddress": "ref",
+      "buyerReference": [
+        "null",
+        "string"
+      ],
       "cashDiscountDays": [
         "integer",
         "string"
@@ -294,6 +304,7 @@
         "null",
         "string"
       ],
+      "eInvoiceFormat": "ref",
       "exemptionReason": [
         "null",
         "string"

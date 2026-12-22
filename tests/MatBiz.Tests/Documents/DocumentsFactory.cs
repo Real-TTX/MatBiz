@@ -194,6 +194,7 @@ public sealed class TestDocumentsModule : BizModule
         TitleKey = "test.Bill",
         NumberRange = Bill,
         DefaultPattern = "TB-{NNNN}",
+        SupportsEInvoice = true,
         States = [new("draft", DocumentPhase.Draft, "test.State.Draft"), new("open", DocumentPhase.Issued, "test.State.Open")],
         Transitions = [new("issue", "draft", "open", DocumentEffect.Issue)],
         Predecessors = [Note, OrderId],
@@ -214,6 +215,7 @@ public sealed class TestDocumentsModule : BizModule
         .DocumentType(BillType)
         .DocumentIssueStep<TestIssueStep>()
         .LineExtension<CheckExtension>()
+        .LineExtension<SerialExtension>()
         .PrintCustomizer<TestPrintCustomizer>();
 }
 
@@ -297,6 +299,25 @@ public sealed class CheckExtension : ILineExtension
     }
 
     public Task<string?> PrintTextAsync(LineContext line, JsonElement? data, CancellationToken ct) => Task.FromResult<string?>(null);
+}
+
+/// <summary>The extension <c>test.serial</c> on the lines of bills (V-08): prints the serial number under the position.</summary>
+public sealed class SerialExtension : ILineExtension
+{
+    public string Id => "test.serial";
+
+    public bool AppliesTo(LineScope scope) => scope.DocumentType == TestDocumentsModule.Bill;
+
+    public Task<IReadOnlyList<LineFieldDto>> FieldsAsync(LineContext line, JsonElement? data, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<LineFieldDto>>([new LineFieldDto("serial", "Seriennummer", LineFieldType.Text, null, [])]);
+
+    public Task<LineExtensionResult> ValidateAsync(LineContext line, JsonElement? data, LineStage stage, CancellationToken ct) =>
+        Task.FromResult(LineExtensionResult.Ok(data));
+
+    public Task<string?> PrintTextAsync(LineContext line, JsonElement? data, CancellationToken ct) =>
+        Task.FromResult(data is { ValueKind: JsonValueKind.Object } d && d.TryGetProperty("serial", out var serial) && serial.ValueKind == JsonValueKind.String
+            ? "Seriennummer " + serial.GetString()
+            : null);
 }
 
 /// <summary>The API of the test module: the three document types, as a module mounts them.</summary>

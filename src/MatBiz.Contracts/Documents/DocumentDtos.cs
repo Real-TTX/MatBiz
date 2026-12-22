@@ -224,6 +224,15 @@ public sealed record DocumentInput
     /// <summary>The reason of an exemption (required by some cases).</summary>
     public string? ExemptionReason { get; init; }
 
+    /// <summary>The e-invoice written at the issue (V-08); null keeps <see cref="EInvoiceFormat.None"/>. Only a type with <c>SupportsEInvoice</c> takes another.</summary>
+    public EInvoiceFormat? EInvoiceFormat { get; init; }
+
+    /// <summary>
+    /// The buyer reference of the e-invoice (Leitweg-ID, at most 100 characters); null takes the one of the contact (<see cref="DocumentPartyDto.BuyerReference"/>).
+    /// Sent back unchanged with another contact, the previous contact's reference follows the new contact; one typed by hand stays.
+    /// </summary>
+    public string? BuyerReference { get; init; }
+
     /// <summary>The discount of the document in percent; only one of percent and amount.</summary>
     public decimal? DiscountPercent { get; init; }
 
@@ -424,6 +433,12 @@ public sealed record DocumentDto
     public string? TaxCase { get; init; }
 
     public string? ExemptionReason { get; init; }
+
+    /// <summary>The e-invoice written at the issue (V-08).</summary>
+    public EInvoiceFormat EInvoiceFormat { get; init; }
+
+    /// <summary>The buyer reference of the e-invoice (Leitweg-ID) in effect: the contact's or one typed by hand.</summary>
+    public string? BuyerReference { get; init; }
 
     public decimal? DiscountPercent { get; init; }
 
@@ -665,6 +680,9 @@ public sealed record DocumentTypeDto
 
     /// <summary>Whether the one who acts may issue documents of it.</summary>
     public bool CanIssue { get; init; }
+
+    /// <summary>Whether its documents can be e-invoices (V-08: invoices and credit notes).</summary>
+    public bool SupportsEInvoice { get; init; }
 }
 
 /// <summary>A payment term of the company.</summary>

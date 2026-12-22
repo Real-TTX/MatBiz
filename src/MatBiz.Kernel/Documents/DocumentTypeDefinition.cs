@@ -79,6 +79,12 @@ public sealed record DocumentTypeDefinition
     /// <summary>The keys of the facts in the head of the paper (V-07).</summary>
     public IReadOnlyList<string> Facts { get; init; } = [];
 
+    /// <summary>
+    /// Whether its documents can be e-invoices after EN 16931 (V-08): only then a document takes an <c>EInvoiceFormat</c> other than <c>None</c>,
+    /// and the issue writes the XML. Invoices and credit notes set it (V-09).
+    /// </summary>
+    public bool SupportsEInvoice { get; init; }
+
     /// <summary>The right to read documents of the type.</summary>
     public required string ReadPermission { get; init; }
 
