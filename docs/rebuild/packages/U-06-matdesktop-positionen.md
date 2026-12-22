@@ -1,15 +1,19 @@
 ---
 id: U-06
-title: MatDesktop: Positionen-Raster und Liste mit Detail
+title: MatDesktop: Liste mit Detail
 phase: U
 lane: matdesktop
 repo: MatDesign
-size: L
+size: S
 depends: [U-05]
 status: offen
 ---
 
-# U-06 · MatDesktop: Positionen-Raster und Liste mit Detail
+# U-06 · MatDesktop: Liste mit Detail
+
+> **Gekürzt (Entscheidung des Inhabers, 22.12.2026).** `MatLineEditor` (Sitzungen 1 und 2) entfällt: Positionen werden auch im Client
+> nicht in der Tabelle bearbeitet, jede hat ihre eigene Seite (D-06). Gebaut wird nur Sitzung 3 ohne ihre Teile zum Raster:
+> `MatMasterDetail`, Bilder, Niederschrift. Alles, was unten `MatLineEditor` betrifft, gilt nicht mehr.
 
 ## Ziel
 

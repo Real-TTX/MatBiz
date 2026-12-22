@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = join(here, 'packages');
-const STATES = ['offen', 'in-arbeit', 'fertig', 'blockiert', 'vorschlag'];
+// 'entfallen': dropped by a decision of the owner; stays readable, counts nowhere, nothing may wait for it.
+const STATES = ['offen', 'in-arbeit', 'fertig', 'blockiert', 'vorschlag', 'entfallen'];
+const COUNTS = p => p.status !== 'vorschlag' && p.status !== 'entfallen';
 const LANES = ['server', 'matui', 'matdesktop', 'desktop', 'mobile', 'matcloud', 'katalog'];
 // Gates (PLAN.md, "Tore"): K and C packages need M0 (all F), V W S E B X need M1 (all F and K).
 // Free of the gate: C-03 (MatCloud ids), V-03 (pure tax engine in MatBiz.Domain) and S-04 (review of its tables), so the tax adviser can start early.
@@ -88,7 +90,7 @@ if (process.argv.includes('--check')) {
 // ---- waves ----
 if (process.argv.includes('--waves')) {
   const done = new Set();
-  let rest = packages.filter(p => p.status !== 'vorschlag');
+  let rest = packages.filter(COUNTS);
   for (let wave = 1; rest.length; wave++) {
     const now = rest.filter(p => p.waits.every(d => done.has(d)));
     if (!now.length) { console.log('stuck: ' + rest.map(p => p.id).join(', ')); break; }
@@ -104,15 +106,15 @@ const is = s => packages.filter(p => p.status === s);
 const done = new Set(is('fertig').map(p => p.id));
 const ready = is('offen').filter(p => p.waits.every(d => done.has(d)));
 const line = p => '  ' + p.id.padEnd(5) + ' ' + p.size + '  ' + p.lane.padEnd(10) + ' ' + p.title;
-console.log('MatBiz Neubau: ' + done.size + ' von ' + packages.filter(p => p.status !== 'vorschlag').length + ' Paketen fertig\n');
-for (const [name, list] of [['In Arbeit', is('in-arbeit')], ['Blockiert', is('blockiert')], ['Bereit', ready], ['Vorschläge', is('vorschlag')]]) {
+console.log('MatBiz Neubau: ' + done.size + ' von ' + packages.filter(COUNTS).length + ' Paketen fertig\n');
+for (const [name, list] of [['In Arbeit', is('in-arbeit')], ['Blockiert', is('blockiert')], ['Bereit', ready], ['Vorschläge', is('vorschlag')], ['Entfallen', is('entfallen')]]) {
   if (!list.length) continue;
   console.log(name + ' (' + list.length + ')');
   console.log(list.map(line).join('\n') + '\n');
 }
-const phases = [...new Set(packages.filter(p => p.status !== 'vorschlag').map(p => p.id[0]))];
+const phases = [...new Set(packages.filter(COUNTS).map(p => p.id[0]))];
 console.log('Je Abschnitt: ' + phases.map(ph => {
-  const all = packages.filter(p => p.id[0] === ph && p.status !== 'vorschlag');
+  const all = packages.filter(p => p.id[0] === ph && COUNTS(p));
   return ph + ' ' + all.filter(p => p.status === 'fertig').length + '/' + all.length;
 }).join('  '));
 if (findings.length) console.log('\n' + findings.length + ' Unstimmigkeit(en): node docs/rebuild/plan.mjs --check');

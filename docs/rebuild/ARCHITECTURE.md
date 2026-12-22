@@ -251,7 +251,7 @@ Ein ERP braucht vier Bausteine, die MatUi noch nicht hat. Sie entstehen in MatDe
 | Baustein | Wofür | Anmerkung |
 |---|---|---|
 | `mat-chart` | Balken, Linie, Ring als SVG | in MatFramework schon beschlossen |
-| `mat-lines` | Belegpositionen als Raster mit Tastatur | Ausnahme von „kein Inline-Edit" (LIST-01, eine Regel des Inhabers): nur für Positionen, nur mit seinem Ja |
+| `mat-lines` | entfällt | Entscheidung des Inhabers (22.12.2026): Positionen werden nicht in der Tabelle bearbeitet, `LIST-01` gilt ohne Ausnahme; jede Position hat ihre eigene Seite (V-05, D-06) |
 | `mat-split` | Liste links, Vorschau rechts; dazu Druck-CSS | Bearbeiten bleibt eine eigene Seite |
 | `mat-views` | gespeicherte Ansichten, Spaltenwahl | |
 
@@ -275,9 +275,9 @@ Snapshot-Bilder, Tests mit Avalonia.Headless und einem `FakeMatBiz`.
 - **Abgleich:** lokaler Cache (SQLite) über `GET changes`, damit Listen sofort da sind und die Daten auch ohne Netz lesbar bleiben.
   Schreiben geht online; Entwürfe ohne Netz kommen als eigener Schritt (D-09). Nichts, was eine Nummer vergibt oder Bestand bucht,
   passiert ohne den Server.
-- **Was der Client besser kann als der Browser:** Positionen schnell per Tastatur erfassen, drucken ohne Dialog, Etiketten, Scanner,
+- **Was der Client besser kann als der Browser:** Positionen per Scanner und Tastatur auf der Positionsseite erfassen, drucken ohne Dialog, Etiketten, Scanner,
   mehrere Fenster, Hinweise in der Taskleiste, ein Ordner, der Eingangsrechnungen annimmt.
-- Gemeinsame Bausteine (Seitenrahmen, Tabelle, Formularfelder, Navigation mit Gruppen, Positionen-Raster, Geräte-Anmeldung) wandern nach
+- Gemeinsame Bausteine (Seitenrahmen, Tabelle, Formularfelder, Navigation mit Gruppen, Liste mit Detail, Geräte-Anmeldung) wandern nach
   MatDesktop (U-05 bis U-07), bevor MatBiz sie für zehn Module vervielfacht.
 
 ## 8. MatCloud

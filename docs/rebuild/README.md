@@ -78,7 +78,7 @@ nach MatUi.
 | | |
 |---|---|
 | ![Heute](mockups/png/01-heute.png) Startseite „Heute" | ![Rechnungen](mockups/png/03-rechnungen.png) Rechnungen: Liste mit Vorschau |
-| ![Beleg](mockups/png/04-beleg.png) Beleg-Editor mit Positionen-Raster | ![Lager](mockups/png/05-lager.png) Lager & Bestand |
+| ![Beleg](mockups/png/04-beleg.png) Beleg-Editor (Positionen anders als im Bild: nur zum Lesen, bearbeitet auf eigener Seite) | ![Lager](mockups/png/05-lager.png) Lager & Bestand |
 | ![Steuer](mockups/png/06-steuer.png) Steuer: Voranmeldung, Steuerfälle, E-Rechnung | ![Verbindungen](mockups/png/07-verbindungen.png) Verbindungen: MatCloud, MatIdentity, Geräte |
 | ![Windows](mockups/png/08-desktop-windows.png) Client unter Windows | ![macOS](mockups/png/09-desktop-mac.png) Client unter macOS, dunkel |
 | ![Handwerk](mockups/png/11-branche-handwerk.png) Dieselbe Software in der Branche Handwerk | ![Telefon](mockups/png/10-phone.png) Auf dem Telefon |
@@ -124,7 +124,7 @@ Der Plan rechnet überall mit der Empfehlung. Wer anders entscheidet, ändert di
 | 2 | MatBill und MatBiz | MatBiz baut seine Belege selbst, teilt aber die Rechenregeln (`MatBill.Domain`) und ein gemeinsames Paket für PDF und E-Rechnung. MatBill bleibt ein eigenes Produkt mit seinen Daten. Die Client-API von MatBiz hat dieselbe Form, damit MatBill später „MatBiz nur mit Rechnungen" werden kann. | V-04, V-07, V-08 |
 | 3 | Client ohne Server? | Nein. Lager und Nummern brauchen eine Stelle, die entscheidet. Ohne eigenen Server geht es später über MatBiz in MatCloud. | D-02, D-03, X-01 |
 | 4 | Mehrere Firmen in einer Installation? | Ja, Firmen sind von Anfang an im Datenmodell. Module und Branche hängen an der Firma. | K-02, K-05 |
-| 5 | Neue Bausteine in MatUi | Ja: Diagramme, Positionen-Raster (als geschriebene Ausnahme von „kein Inline-Edit", nur für Belegpositionen), Liste mit Vorschau, gespeicherte Ansichten. Ohne sie bleibt MatBiz bei Tabelle und Detailseite. | U-01 bis U-04, V-05 |
+| 5 | Neue Bausteine in MatUi | Entschieden am 22.12.2026: Diagramme, Liste mit Vorschau und gespeicherte Ansichten ja; Positionen-Raster **nein**, Positionen werden auf einer eigenen Seite bearbeitet. | U-01, U-03, U-04, V-05 |
 | 6 | Buchhaltung | Erst als Erweiterung. Zum Kern gehören Steuerfälle, die Zahlen der Voranmeldung und der DATEV-Export für den Steuerberater. | S-01, S-02, E-11 |
 | 7 | Welche Branchen zuerst? | Handel (bringt die Vertriebskanäle aus Generation 2 mit), Dienstleistung, Handwerk. | B-01 bis B-03 |
 | 8 | Geräte-Anmeldung | Jetzt selbst bauen (`/api/apps/v1/device/*`, wie MatDo), auf MatDeviceSignIn umstellen, sobald MatPlatform 3.0 da ist. | K-16, U-07 |
@@ -143,7 +143,6 @@ Der Plan rechnet überall mit der Empfehlung. Wer anders entscheidet, ändert di
 | vor M0 | Ja zum Schnitt im Repo (F-01) und dem GHCR-Paket `matbiz` Schreibzugriff für das Repo geben (Paket-Einstellung › Manage Actions access) |
 | vor M4 | das Repo `MatBizDesktop` auf GitHub anlegen und Actions einschalten |
 | vor M3 | eine Steuerberatung für S-04 finden: Kennzahlen, DATEV-Schlüssel, § 25a, Fristen und Konten prüfen lassen |
-| bei U-02 | Ja oder Nein zur Ausnahme von LIST-01 (Positionen-Raster) |
 | bei Releases | Ja zu jedem Push nach `main`, zur MatUi-Version mit den neuen Bausteinen und zur MatCloud-Vertragsversion mit `matbiz`/`biz` |
 
 ## Was bewusst fehlt

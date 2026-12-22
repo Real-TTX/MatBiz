@@ -55,11 +55,11 @@ warum es ihn gibt: ein Auftrag mit zehn Positionen ohne Maus.
 
 **Sitzung 2: Formular und Positionen.**
 
-6. `Controls/LineEditor.cs` aus der Vorlage übernehmen und auf das Raster des Mockups bringen: Pos, Artikel (mit Nummer darunter), Menge,
-   Einheit, Einzelpreis, Rabatt, USt, Gesamt; unten die Zeile „Artikel suchen oder scannen …". Tab springt zur nächsten Zelle, Eingabe in
-   der letzten Zelle legt eine neue Position an, Strg/⌘+Entf löscht die Zeile, Alt+↑/↓ verschiebt sie. Die Artikelzelle sucht beim Tippen
-   in `ItemService.List`; die Wahl füllt Text, Einheit, Steuerfall und Preis (`ItemService.PriceFor` mit Menge und Gruppe des Kunden).
-   Freitext ohne Artikel bleibt erlaubt. Enthält die MatDesktop-Kopie das Positionen-Raster (U-06 fertig), wird das genommen.
+6. Positionen (Entscheidung des Inhabers, 22.12.2026: nicht in der Tabelle bearbeiten): Im Beleg stehen sie nur zum Lesen (Pos, Artikel mit
+   Nummer darunter, Menge, Einheit, Einzelpreis, Rabatt, USt, Gesamt). Eine Zeile öffnet die Positionsseite wie im Web (V-05): Artikel mit
+   Suche in `ItemService.List`, Beschreibung, Menge, Einheit, Preis (`ItemService.PriceFor` mit Menge und Gruppe des Kunden), Rabatt,
+   Steuerfall; „Speichern und nächste" (Strg/⌘+Eingabe) legt gleich die folgende an. Freitext ohne Artikel bleibt erlaubt. Alt+↑/↓
+   verschiebt die gewählte Zeile, `Controls/LineEditor.cs` der Vorlage wird nicht übernommen.
 7. Summen: netto, je Steuersatz, brutto; Umschalter Netto/Brutto. Gerechnet wird ausschließlich mit den Belegregeln aus `MatBiz.Domain`
    (`DocumentMath.Totals` und `CashDiscount.Of` aus V-04; Steuer je Satz einmal auf die Summe gerundet). Die Spalte USt entfällt, wenn der Steuerfall keine Steuer
    ausweist (§ 19, § 13b …); dann steht der Pflichthinweis des Steuerfalls unter den Summen. Nach dem Speichern gelten die Zahlen des Servers.
@@ -105,7 +105,7 @@ warum es ihn gibt: ein Auftrag mit zehn Positionen ohne Maus.
 - Zahlung erfassen, offene Posten, Mahnungen (V-10) und Versand mit Vorlage (V-11): Der Client zeigt den Zustand; die Seiten öffnen im Browser.
 - Lieferscheine und Bestellungen als Belegarten, Karte „Lager" neben den Positionen: D-07.
 - Drucker je Belegart, Druck gleich beim Ausstellen, Etiketten, Scanner in der Positionszeile („Scanner bereit"): D-08.
-- Entwürfe ohne Netz: D-09. Positionen-Raster und „Liste mit Detail" als Bausteine von MatDesktop: U-06.
+- Entwürfe ohne Netz: D-09. „Liste mit Detail" als Baustein von MatDesktop: U-06.
 - PDF oder E-Rechnung im Client erzeugen: nie. QuestPDF und ZUGFeRD-csharp kommen nicht in dieses Repo.
 
 ## Fertig, wenn

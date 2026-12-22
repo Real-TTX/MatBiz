@@ -167,11 +167,11 @@ Innerhalb der Spur `server` laufen Pakete verschiedener Module nebeneinander, so
 | Id | Paket | Größe | Braucht |
 |---|---|---|---|
 | [U-01](packages/U-01-matui-chart.md) | MatUi: Diagramme `mat-chart` | M | – |
-| [U-02](packages/U-02-matui-lines.md) | MatUi: Belegpositionen `mat-lines` | L | – |
+| [U-02](packages/U-02-matui-lines.md) | entfallen: Belegpositionen `mat-lines` (Entscheidung 5) | L | – |
 | [U-03](packages/U-03-matui-split-und-druck.md) | MatUi: Liste mit Vorschau `mat-split`, Druck | M | – |
 | [U-04](packages/U-04-matui-views.md) | MatUi: gespeicherte Ansichten `mat-views` | M | – |
 | [U-05](packages/U-05-matdesktop-bausteine.md) | MatDesktop: Navigation mit Gruppen, Seitenrahmen, Tabelle, Formular | L | – |
-| [U-06](packages/U-06-matdesktop-positionen.md) | MatDesktop: Positionen-Raster und Liste mit Detail | L | U-05 |
+| [U-06](packages/U-06-matdesktop-positionen.md) | MatDesktop: Liste mit Detail | S | U-05 |
 | [U-07](packages/U-07-matdesktop-geraeteanmeldung.md) | MatDesktop: Geräte-Anmeldung und Schlüsselablage | M | K-16 |
 
 ### D · Desktop-Client (MatBizDesktop)

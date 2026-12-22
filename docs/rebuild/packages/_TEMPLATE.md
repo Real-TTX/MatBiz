@@ -14,7 +14,7 @@ status: offen
 <!--
 Vorlage für ein Arbeitspaket. Regeln:
 - Der Kopf oben ist maschinenlesbar (plan.mjs). `id`, `title`, `size`, `depends` stehen genau so in PLAN.md.
-  lane: server | matui | matdesktop | desktop | matcloud | katalog.  status: offen | in-arbeit | fertig | blockiert | vorschlag.
+  lane: server | matui | matdesktop | desktop | matcloud | katalog.  status: offen | in-arbeit | fertig | blockiert | vorschlag | entfallen.
 - Deutsch, vollständige Sätze, echte Umlaute. Namen im Code englisch.
 - Der Text muss für einen Agenten reichen, der nur CLAUDE.md, ARCHITECTURE.md und dieses Paket kennt. Keine Verweise auf Gespräche.
 - Konkret: Pfade, Typnamen, Endpunkte, Tabellen, Rechte, Ereignisse. Was nur vermutet ist, heißt „prüfen".

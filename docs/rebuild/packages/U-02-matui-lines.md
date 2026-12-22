@@ -6,10 +6,15 @@ lane: matui
 repo: MatDesign
 size: L
 depends: []
-status: offen
+status: entfallen
 ---
 
 # U-02 · MatUi: Belegpositionen `mat-lines`
+
+> **Entfallen (Entscheidung des Inhabers, 22.12.2026).** Positionen werden nicht in der Tabelle bearbeitet, `LIST-01` bleibt ohne
+> Ausnahme. **Hier wird nichts gebaut:** kein Baustein, keine Regel, kein Katalogeintrag. Wer dieses Paket in einer Kette von Branches
+> als Nächstes hat, legt nur den Branch an und geht weiter. Stattdessen: Positionsseite in V-05 und D-06. Der Text darunter bleibt nur
+> zum Nachlesen stehen.
 
 ## Ziel
 

@@ -49,7 +49,7 @@ Dazu kommen Hinweise am Bildschirmrand. Alles hängt am Rechner, nicht am Konto:
    Artikel): Artikel wählen, Anzahl je Artikel, Format, Etikettendrucker (eigene Einstellung), Vorschau, „Drucken".
 5. **Scanner.** `Business/ScanDetector.cs` erkennt einen Scan an der Tastatur: mindestens sechs Zeichen, weniger als 30 ms zwischen den
    Tasten, Abschluss mit Eingabe. Getipptes ist kein Scan. Das Hauptfenster hört mit und meldet `Scanned(code)` an die offene Seite:
-   - Positionen-Raster: Der Artikel kommt als neue Position; steht er schon in einer Zeile, steigt deren Menge um eins. Über dem Raster
+   - Beleg: Der Artikel kommt als neue Position; steht er schon in einer Zeile, steigt deren Menge um eins. Über den Positionen
      steht „Scanner bereit" (Mockup `09-desktop-mac.html`).
    - Inventurliste (D-07): Die Zeile des Artikels bekommt den Fokus, die Zählmenge steigt um eins.
    - Lager, Artikel, Suche: Der Artikel wird geöffnet.

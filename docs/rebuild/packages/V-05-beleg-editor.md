@@ -38,6 +38,23 @@ Geschäftsschicht und steht damit auch in der API für den Desktop-Client.
 - MatDesign, `origin/dev`: `docs/RAZOR.md` (`<mat-field>`, `<mat-buttons>`, `_MatFormSummary`, `UiPageModel`), `docs/ADOPTING.md`
   (`FORM-25`: `data-picker="select"` mit `data-source-url`, Antwort `{ items: [ { value, name, description } ], more, total }`).
 
+## Positionen (gilt vor allem, was unten anders steht)
+
+Entscheidung des Inhabers vom 22.12.2026: Positionen werden **nicht in der Tabelle** bearbeitet (`LIST-01`: eigene Seite zum Anlegen
+und Bearbeiten, kein Inline-Edit, kein Dialog). Damit entfallen die Eingabefelder der Punkte 6 und 9, `UseLinesGrid` und das Skript,
+das Zeilen hinzufügt.
+
+- **Beleg-Seite:** Kopf als Formular, darunter die Positionen als Tabelle nur zum Lesen (Pos, Bezeichnung mit Artikelnummer, Menge,
+  Einheit, Einzelpreis, Rabatt, USt, Gesamt), am Telefon als Karten. Der Titel einer Zeile öffnet ihre Seite. Unter der Tabelle links:
+  „Position hinzufügen", „Text hinzufügen". Die Reihenfolge ändert man wie in anderen Listen von MatUi (Griff, ohne Skript Knöpfe).
+- **Positionsseite:** Artikel (Auswahlfeld, freier Text erlaubt), Beschreibung, Menge, Einheit, Einzelpreis mit Herkunft, Rabatt,
+  Satzklasse, abweichender Steuerfall, Felder aus Modulen (`ILineExtension`), Gesamt. Knöpfe unter den Feldern: „Speichern und
+  nächste", „Speichern", „Zurück", Abstand, „Löschen". „Speichern und nächste" öffnet eine leere Position mit dem Fokus im Artikel, so
+  bleibt das Erfassen vieler Positionen schnell und geht ganz mit der Tastatur.
+- **Speichern:** Ein neuer Beleg wird mit seinem Kopf als Entwurf angelegt, danach kommen die Positionen dazu. Führt ein Knopf vom Kopf
+  zu einer Position, wird der Kopf vorher gespeichert; ungespeicherte Eingaben gehen nie verloren. Jede Position speichert gegen die
+  Revision des Belegs, ein alter Stand ergibt einen Konflikt und überschreibt nichts.
+
 ## Umfang
 
 **Sitzung 1: Erfassungshilfe in der Geschäftsschicht, API.**
@@ -158,14 +175,13 @@ Geschäftsschicht und steht damit auch in der API für den Desktop-Client.
       am Feld, eine Ablehnung der Stufe `Commit` erscheint bei der Aktion.
 - [ ] `DocumentListTests` (Filter nach Zustand, Suche nach Nummer und Kontakt, gespeicherte Ansicht) und `DocumentViewTests` (Kette,
       Aktionen des Zustands, Aktion mit Grund).
-- [ ] Ende zu Ende, `tests/e2e/flows/25-documents.mjs` (Rahmen aus F-06): Kontakt wählen, fünf Positionen erfassen (mit `mat-lines`
-      nur über die Tastatur, sonst über die Knöpfe), Nachlass, speichern, Aktion ausführen; bei 390 px sind Positionen Karten.
+- [ ] Ende zu Ende, `tests/e2e/flows/25-documents.mjs` (Rahmen aus F-06): Kontakt wählen, fünf Positionen nacheinander über
+      „Speichern und nächste" erfassen, eine ändern, verschieben und löschen, Nachlass, speichern, Aktion ausführen; bei 390 px sind Positionen Karten.
 - [ ] Texte deutsch und englisch, Architekturtests grün (kein EF Core und kein `Data`-Namensraum in `MatBiz.Web`), Build ohne Warnung.
 
 ## Hinweise
 
-- **Entscheidung des Inhabers** (README, Entscheidung 5): Das Raster ist die eine Ausnahme von „kein Inline-Edit". Der Plan rechnet
-  mit Ja. Der Editor hängt trotzdem nicht an U-02: Er läuft mit einfachen Zeilen und schaltet auf `mat-lines`, sobald MatUi es trägt.
+- **Entscheidung des Inhabers** (README, Entscheidung 5, 22.12.2026): kein Raster, kein Inline-Edit; siehe „Positionen" oben.
 - K-12 und K-13 (`ILineExtension`) sind mit M1 fertig; V-01 und V-02 stehen in `depends`, ihre Verträge gelten unverändert.
 - Im Browser wird nicht gerechnet: `documents.js` trägt Werte hin und her, Beträge kommen immer aus `IDocuments.CalculateAsync`. So
   zeigen Web und Client dieselben Cent. Skripte kommen nur aus dem eigenen Web-Root (CSP), ohne Inline-Skript und Inline-Stil.
