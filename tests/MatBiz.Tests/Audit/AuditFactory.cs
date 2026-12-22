@@ -28,7 +28,6 @@ public sealed class AuditFactory : BizFactory
         {
             // not AddBizDbContext: the migrator would look for migrations this test module does not have
             services.AddDbContext<AuditTestDbContext>();
-            services.AddSingleton<IStartupFilter, AuditApiEndpoints>();
         })
     {
     }
@@ -72,22 +71,6 @@ public sealed class AuditFactory : BizFactory
         {
             _gate.Release();
         }
-    }
-
-    /// <summary>Mounts <see cref="AuditApi"/> under <c>/api/apps/v1</c> in front of the app's own pipeline.</summary>
-    private sealed class AuditApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/audit", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => AuditApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }
 

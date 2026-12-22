@@ -29,7 +29,6 @@ public sealed class FilesFactory : BizFactory
         {
             services.AddAttachmentAccess<ThingAccess>();
             services.AddSingleton(new KernelFileOptions { MaxSizeMb = MaxSizeMb });
-            services.AddSingleton<IStartupFilter, FilesApiEndpoints>();
         })
     {
     }
@@ -72,22 +71,5 @@ public sealed class FilesFactory : BizFactory
 
             return Task.FromResult(actor.IsAdmin ? new AttachmentRights(true, true) : new AttachmentRights(thing.Read, thing.Read && thing.Write));
         }
-    }
-
-    /// <summary>Mounts <see cref="FilesApi"/> under <c>/api/apps/v1</c> in front of the app's own pipeline.</summary>
-    private sealed class FilesApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/attachments", StringComparison.Ordinal)
-                     || c.Request.Path.StartsWithSegments("/api/apps/v1/files", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => FilesApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }

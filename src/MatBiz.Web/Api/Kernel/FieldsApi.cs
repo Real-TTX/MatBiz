@@ -16,7 +16,7 @@ public static class FieldsApi
     /// Maps <c>GET lookups</c>, <c>GET lookups/{list}</c>, <c>POST lookups/{list}</c> (a new value), <c>PUT lookups/{list}/{key}</c>,
     /// <c>GET fields</c> (the kinds of record), <c>GET fields/{recordType}</c>, <c>POST fields/{recordType}</c> and
     /// <c>PUT fields/{recordType}/{key}</c> (<c>?revision=</c>). Problems: 403 <c>forbidden</c>, 404 <c>not_found</c>/<c>no_company</c>,
-    /// 409 <c>type_fixed</c>, <c>key_taken</c>, <c>conflict</c>, else 400 with <c>code</c> and <c>field</c>.
+    /// 409 <c>type_fixed</c>, <c>key_taken</c>, <c>conflict</c>, else 422 with <c>code</c> and <c>field</c>.
     /// </summary>
     public static RouteGroupBuilder Map(RouteGroupBuilder api)
     {

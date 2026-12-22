@@ -76,7 +76,7 @@ public sealed class SettingsApiTests(SettingsFactory app)
                    new SettingsInput(new Dictionary<string, string?> { [SampleModule.Layout] = "grid", ["sample.nothing"] = "x" }),
                    PageKit.Json))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, wrong.StatusCode);
             using var problem = JsonDocument.Parse(await wrong.Content.ReadAsStringAsync());
             var errors = problem.RootElement.GetProperty("errors");
             Assert.Equal(SettingRules.NotOption, errors.GetProperty(SampleModule.Layout).GetProperty("textKey").GetString());

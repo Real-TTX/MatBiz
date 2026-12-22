@@ -39,7 +39,6 @@ public sealed class EventsFactory : BizFactory
             services.RemoveAll<IEventTopology>();
             services.AddSingleton<IEventTopology>(sp => new SwitchableTopology(new ModuleEventTopology(sp.GetRequiredService<IModules>(), sp.GetServices<BizContextType>(), sp.GetRequiredService<IServiceScopeFactory>()), probe));
             services.AddHttpClient(WebhookSender.ClientName).ConfigurePrimaryHttpMessageHandler(() => receiver);
-            services.AddSingleton<IStartupFilter, EventsApiEndpoints>();
         })
     {
         Probe = probe;
@@ -76,22 +75,6 @@ public sealed class EventsFactory : BizFactory
         BizDbContext db = inBeta ? sp.GetRequiredService<BetaDbContext>() : sp.GetRequiredService<AlphaDbContext>();
         return await db.OutboxMessage.AsNoTracking().SingleAsync(m => m.EventId == eventId);
     });
-
-    private sealed class EventsApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/events", StringComparison.Ordinal)
-                     || c.Request.Path.StartsWithSegments("/api/apps/v1/webhooks", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => EventsApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
-    }
 }
 
 /// <summary>The test classes that share one <see cref="EventsFactory"/>.</summary>

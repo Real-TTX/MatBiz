@@ -14,7 +14,7 @@ public static class SettingsApi
 {
     /// <summary>
     /// Maps <c>GET settings</c> (the modules with settings the actor may change), <c>GET settings/{module}?level=</c> (the form) and
-    /// <c>PUT settings/{module}?level=</c> (body <see cref="SettingsInput"/>; answers the form as it is now). Problems: 400 <c>invalid</c> with
+    /// <c>PUT settings/{module}?level=</c> (body <see cref="SettingsInput"/>; answers the form as it is now). Problems: 422 <c>invalid</c> with
     /// <c>errors</c> by key, 403 <c>forbidden</c>, 404 <c>not_found</c>, <c>no_company</c> or <c>module_off</c>, 409 <c>conflict</c> with the
     /// current revision.
     /// </summary>
@@ -41,7 +41,7 @@ public static class SettingsApi
             }
 
             return Results.Problem(
-                statusCode: StatusCodes.Status400BadRequest,
+                statusCode: StatusCodes.Status422UnprocessableEntity,
                 title: "invalid",
                 detail: Text.T("settings.Error.Invalid"),
                 extensions: new Dictionary<string, object?>
@@ -55,7 +55,7 @@ public static class SettingsApi
     }
 
     private static IResult BadLevel() => Results.Problem(
-        statusCode: StatusCodes.Status400BadRequest,
+        statusCode: StatusCodes.Status422UnprocessableEntity,
         title: "invalid_level",
         detail: Text.T("settings.Error.Level"),
         extensions: new Dictionary<string, object?> { ["code"] = "invalid_level" });

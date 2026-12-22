@@ -18,7 +18,7 @@ public sealed class GuardTests
     [DatabaseFact]
     public async Task A_module_switched_off_answers_404_and_comes_back()
     {
-        await using var app = BizFactory.With(services => services.AddSingleton<IStartupFilter, ModulesApiEndpoints>());
+        await using var app = new BizFactory();
         var company = await app.CreateCompanyAsync("Sperre");
         var admin = app.ClientAs(TestActors.Admin(company.Id));
 
@@ -59,7 +59,7 @@ public sealed class GuardTests
     [DatabaseFact]
     public async Task The_api_lists_for_every_member_and_switches_only_with_the_right()
     {
-        await using var app = BizFactory.With(services => services.AddSingleton<IStartupFilter, ModulesApiEndpoints>());
+        await using var app = new BizFactory();
         var company = await app.CreateCompanyAsync("Liste");
         var member = app.ClientAs(TestActors.Person(company.Id));
 
@@ -81,21 +81,5 @@ public sealed class GuardTests
 
         using var off = await manager.PostJsonAsync("/api/apps/v1/modules/sample/disable", new { });
         Assert.Equal(HttpStatusCode.OK, off.StatusCode);
-    }
-
-    /// <summary>Mounts <see cref="ModulesApi"/> in front of the app, as K-16 will in its group.</summary>
-    private sealed class ModulesApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/modules", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => ModulesApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }

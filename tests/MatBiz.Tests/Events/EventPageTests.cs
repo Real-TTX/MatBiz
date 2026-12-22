@@ -227,7 +227,7 @@ public sealed partial class EventPageTests(EventsFactory app)
         Assert.StartsWith("whsec_", answer.Secret, StringComparison.Ordinal);
 
         using var wrong = await client.PutAsJsonAsync($"/api/apps/v1/webhooks/{answer.Webhook.Id}", new WebhookInput(null, "Per API", "mailto:x@example.test", null), PageKit.Json);
-        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, wrong.StatusCode);
         Assert.Contains("\"field\":\"Url\"", await wrong.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         using var stale = await client.PutAsJsonAsync($"/api/apps/v1/webhooks/{answer.Webhook.Id}?revision=7", new WebhookInput(null, "Neu", "https://right.test/api", null), PageKit.Json);

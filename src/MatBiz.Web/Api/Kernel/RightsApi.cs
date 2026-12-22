@@ -19,7 +19,7 @@ public static class RightsApi
     /// Maps <c>GET rights</c> (the catalogue of the company, for every member), and with <c>kernel.roles.manage</c>: <c>GET/POST roles</c>,
     /// <c>GET/PUT/DELETE roles/{id}</c>, <c>PUT roles/{id}/rights</c>, <c>GET people</c> and <c>PUT people/{personId}/roles</c>. A change takes the
     /// revision the client saw as <c>?revision=</c>. Problems: 403 <c>forbidden</c>, 404 <c>not_found</c> or <c>no_company</c>, 409 <c>conflict</c>,
-    /// <c>role_standard</c> or <c>role_has_members</c>, else 400.
+    /// <c>role_standard</c> or <c>role_has_members</c>, else 422.
     /// </summary>
     public static RouteGroupBuilder Map(RouteGroupBuilder api)
     {

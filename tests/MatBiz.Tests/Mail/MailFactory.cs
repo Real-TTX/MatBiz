@@ -40,7 +40,6 @@ public sealed class MailFactory : BizFactory
             services.AddSingleton(transport);
             services.AddScoped<IMailTransport>(sp => sp.GetRequiredService<TestMailTransport>());
             services.AddBizModule(new MailTemplateModule());
-            services.AddSingleton<IStartupFilter, MailApiEndpoints>();
             if (platform)
             {
                 services.RemoveAll<PlatformSmtp>();
@@ -94,21 +93,6 @@ public sealed class MailFactory : BizFactory
         while (await Sender.SendDueAsync() == MailSender.BatchSize)
         {
         }
-    }
-
-    private sealed class MailApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/mail", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => MailApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }
 

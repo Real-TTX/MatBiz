@@ -334,7 +334,7 @@ public sealed class MailDeliveryTests(MailFactory app)
 
         using (var again = await client.PostAsync($"/api/apps/v1/mail/deliveries/{queued.Id}/retry", null))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
         }
 
         // without the right

@@ -15,7 +15,7 @@ public static class ModulesApi
     /// <summary>
     /// Maps <c>GET modules</c>, <c>POST modules/{id}/enable</c> (body <c>{ withRequirements }</c>) and <c>POST modules/{id}/disable</c>; both
     /// answer the module as the company sees it now. Problems: 403 <c>forbidden</c>, 404 <c>module_unknown</c> or <c>no_company</c>,
-    /// 409 <c>module_requires</c> or <c>module_required_by</c>, 400 <c>module_enable_failed</c>.
+    /// 409 <c>module_requires</c> or <c>module_required_by</c>, 422 <c>module_enable_failed</c>.
     /// </summary>
     public static RouteGroupBuilder Map(RouteGroupBuilder api)
     {

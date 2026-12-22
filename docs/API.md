@@ -1,0 +1,135 @@
+# Client-API von MatBiz (`/api/apps/v1`)
+
+Die eine Tür für den Desktop-Client, das Telefon und fremde Programme (Paket K-16, ARCHITECTURE 5.5). Die Weboberfläche nutzt dieselben
+Dienste, nicht diese API. Der Vertrag steht als OpenAPI unter `/openapi/v1.json`; der angenommene Stand liegt in
+`tests/contracts/openapi-v1.json`. **v1 wird nur erweitert**: Wege, Operationen und Felder kommen dazu, nie weg (Vertragstest
+`ContractTests.The_client_API_stays_backward_compatible`; nach einer gewollten, verträglichen Änderung `MATBIZ_UPDATE_CONTRACTS=1 dotnet test`).
+
+Für .NET gibt es den Client `MatBizClient` im Paket `MatBiz.Contracts` (Namensraum `MatBiz.Contracts.Client`, ohne ASP.NET, trimmbar).
+
+## Anmeldung eines Geräts
+
+Ein Gerät meldet sich im Browser an (wie MatDo und `Matthix.Apps/docs/LOGIN.md`, Schritt 4). **Jede Person erlaubt Geräte für ihr eigenes
+Konto**; der Schlüssel hat die Rechte dieser Person.
+
+1. `POST device/start` (ohne Schlüssel) mit `{ "client": "matbiz-desktop", "deviceName": "ANNA-PC", "platform": "windows" }`
+   → `200 { deviceCode, userCode: "WXYZ-1234", verificationUrl, interval: 3, expiresIn: 600 }`. Die Adresse ist `MAT_PUBLIC_URL`, sonst die
+   der Anfrage. Der Code hat vier Buchstaben ohne `O`, `I`, `L`, einen Strich und vier Ziffern.
+2. Das Gerät zeigt `userCode` und öffnet `verificationUrl` (`/Account/Devices/Link?code=…`). Die Person meldet sich an (auch über
+   MatIdentity; der Weg zurück bleibt erhalten), vergleicht den Code und wählt „Erlauben" oder „Ablehnen". Ohne gültigen Code fragt die
+   Seite danach; Groß- und Kleinschreibung und der Strich sind egal.
+3. `POST device/poll` (ohne Schlüssel) mit `{ "deviceCode" }`, alle `interval` Sekunden:
+   - `428 authorization_pending`: noch niemand hat entschieden;
+   - `200 { token, accountName }`: genau einmal, danach gilt der Code nicht mehr;
+   - `400 access_denied`: abgelehnt;
+   - `400 expired_token`: abgelaufen, unbekannt, schon abgeholt oder das Konto ist gesperrt.
+4. `DELETE device` (mit Schlüssel): Das Gerät meldet sich selbst ab, `204`; der Schlüssel gilt sofort nicht mehr.
+
+`start` und `poll` zusammen höchstens 30 je Minute und Adresse. Die Fehler dieser beiden Aufrufe tragen zusätzlich `error` (= `code`) und
+`message` (= `detail`), weil MatKit und `MatDeviceClient` diese Felder lesen.
+
+Meldet sich dasselbe Programm am selben Gerät (Person, `client`, `deviceName`) neu an, ersetzt es das alte Gerät. Gespeichert wird vom
+Schlüssel und vom Gerätecode nur der SHA-256. Unter „Verbundene Geräte" (`/Account/Devices`) sieht die Person ihre Geräte und trennt sie;
+ein Verwalter der Installation trennt über `IDevices.RevokeAnyAsync` auch fremde (Audit `connections.device.revoked`). Eine Änderung des
+Passworts trennt keine Geräte; „Trennen" und ein gesperrtes Konto beenden den Schlüssel sofort.
+
+## Kopfzeilen
+
+| Kopfzeile | Bedeutung |
+|---|---|
+| `Authorization: Bearer mbz_…` | Schlüssel eines Geräts. `Bearer mbk_…` ist ein API-Schlüssel eines fremden Programms (K-04): eine Firma, seine Rechte, keine Person. Der Cookie des Browsers gilt hier nie. |
+| `X-MatBiz-Company: <id>` | Die Firma der Anfrage (ihre `id` aus `me`). Fehlt sie, gilt die einzige Firma der Person, bei mehreren die zuletzt im Web gewählte. Eine Firma, in der der Schlüssel nicht arbeiten darf: `403 company_forbidden`. |
+| `Idempotency-Key: <uuid>` | Für `POST`, `PUT`, `PATCH`, `DELETE`, höchstens 100 Zeichen (siehe unten). |
+| `Accept-Language` | Sprache der Fehlertexte, wenn der Schlüssel keiner Person gehört; sonst gilt die Sprache des Kontos. |
+
+Jede Antwort trägt `Cache-Control: no-store`. Alle Aufrufe außer `device/start` und `device/poll`: höchstens 600 je Minute und Schlüssel.
+Ein Körper darf höchstens 4 MB groß sein (Dateien haben ihre eigene Grenze).
+
+## Fehler
+
+Jeder Fehler ist `application/problem+json`, nie eine HTML-Seite und nie die Anmeldeseite:
+
+```json
+{ "type": "…#conflict", "title": "conflict", "status": 409, "detail": "Jemand hat das inzwischen geändert. …", "code": "conflict", "field": null, "current": { … } }
+```
+
+`code` ist fest und englisch, `detail` in der Sprache der Person. `field` nennt das Feld der Eingabe, `current` den Datensatz, wie er jetzt
+gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
+
+| Status | `code` | Wann |
+|---|---|---|
+| 400 | `invalid_json` | Der Körper ist kein gültiges JSON (oder passt nicht zur Form). |
+| 401 | `unauthorized` | Kein, ein falscher oder ein getrennter Schlüssel (mit `WWW-Authenticate: Bearer`). |
+| 403 | `forbidden` | Das Recht fehlt. |
+| 403 | `company_forbidden` | Die Firma aus `X-MatBiz-Company` ist nicht erlaubt. |
+| 404 | `not_found` | Den Weg oder den Datensatz gibt es nicht. |
+| 404 | `module_off` | Das Modul ist in dieser Firma aus. |
+| 409 | `conflict` | Die `revision` ist veraltet; `current` trägt den Stand. |
+| 409 | `idempotency_in_progress` | Die erste Anfrage mit diesem `Idempotency-Key` läuft noch. |
+| 413 | `too_large` | Der Körper ist zu groß. |
+| 422 | `invalid` (oder ein genauerer Code wie `required`, `too_long`) | Eine Regel sagt nein; `field` nennt das Feld. |
+| 422 | `idempotency_mismatch` | Derselbe `Idempotency-Key` kam mit einem anderen Körper. |
+| 429 | `rate_limited` | Zu viele Anfragen. |
+
+`MatBizClient` macht daraus eine `MatBizApiException(Status, Code, Message, Field, Current)`.
+
+## `GET me`
+
+```json
+{
+  "person": { "id": "…", "name": "Anna Berg", "email": "anna@example.com", "language": "de", "timeZone": "Europe/Berlin" },
+  "device": { "id": "…", "client": "matbiz-desktop", "name": "ANNA-PC" },
+  "server": { "name": "MatBiz", "version": "0.1.42-20261222", "time": "2026-12-22T08:00:00Z" },
+  "companies": [ { "id": "…", "name": "Klangwerk HiFi GmbH" } ],
+  "company": { "id": "…", "name": "Klangwerk HiFi GmbH", "country": "DE", "currency": "EUR" },
+  "rights": [ "contacts.read", "…" ],
+  "modules": [ { "id": "contacts", "name": "Kontakte", "area": "sales", "icon": "users", "order": 10 } ],
+  "features": [ "contacts.groups" ]
+}
+```
+
+`rights`, `modules` und `features` gelten für die Firma der Anfrage. Ein Modul, das aus ist oder in dem die Person kein Recht hat, kommt nicht
+vor, ebenso seine Features; ein Feature mit Bedingung (`Feature<TCondition>`, `IFeatureCondition`) nur, wenn sie erfüllt ist. Der Client
+zeigt, was hier steht.
+
+## `GET changes?since=<cursor>`
+
+```json
+{ "cursor": "…", "hasMore": false, "full": true,
+  "changes": [ { "module": "contacts", "type": "contacts.contact", "id": "…", "revision": 3, "deleted": false, "changedAt": "…", "record": { … } } ] }
+```
+
+- Höchstens 2000 Einträge je Antwort, von jedem Datensatz nur der neueste; `hasMore` sagt, ob gleich mehr bereitliegt.
+- `record` ist der Datensatz, wie ihn das `GET` seines Moduls liefert (über `IChangeRecords` des Moduls). Er fehlt bei `deleted: true` und
+  bei einer Art ohne `IChangeRecords`; dann holt der Client den Datensatz über das Modul.
+- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, seither Module geschaltet oder Rechte geändert) beginnt die Antwort von vorn mit
+  `full: true`: Der Client verwirft seinen Cache dieser Firma. Der Cursor ist undurchsichtig und gilt für eine Firma.
+- Der Strom liest nur abgeschlossene Vorgänge in ihrer Reihenfolge (`kernel.ChangeLog`, K-01): Ein spät bestätigter Vorgang wird nie
+  übersprungen. Ein Datensatz kann zweimal kommen; die `revision` entscheidet.
+- Was die Person nicht lesen darf und was zu einem ausgeschalteten Modul gehört, kommt nicht vor.
+
+## Regeln der Modul-Endpunkte
+
+Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Schlagwort im OpenAPI = Modul); alles andere gehört dem Kern
+(`src/MatBiz.Web/Api/Kernel`). Ein Architekturtest prüft das.
+
+- **Lesen:** `GET <modul>/<art>` (Liste mit `page`, `pageSize`), `GET <modul>/<art>/{id}`.
+- **Anlegen:** `POST <modul>/<art>`. Der Körper darf die `id` tragen, die der Client gewählt hat (eine uuid). Kommt dieselbe `id` noch
+  einmal, antwortet die API `200` mit dem schon angelegten Datensatz statt eines Fehlers (`ApiRevision.CreateAsync`); so ist Anlegen auch
+  nach den 24 Stunden des `Idempotency-Key` wiederholbar. Nummern vergibt immer der Server.
+- **Ändern und Löschen:** `PUT` und `DELETE` tragen im Körper die `revision`, die der Client gesehen hat. Weicht sie ab, antwortet die API
+  `409 conflict` mit `current` und speichert nichts (`ApiRevision.ChangeAsync`).
+- **Aktionen an Belegen:** `POST <modul>/<art>/{id}/actions/{action}`. Welche Aktionen gerade erlaubt sind, steht im Datensatz
+  (`DocumentDto.Actions`). Eigene Wege wie `/issue` gibt es nicht.
+- **Dateien:** PDF, XML und Anhänge als Download (`MatBizClient.GetFileAsync`), immer `attachment` mit `nosniff`.
+- **`Idempotency-Key`:** Dieselbe Anfrage mit demselben Schlüssel und demselben Körper bekommt dieselbe Antwort und ändert nichts ein
+  zweites Mal (Kopfzeile `Idempotent-Replayed: true`); mit anderem Körper `422 idempotency_mismatch`, solange die erste läuft
+  `409 idempotency_in_progress`. Ein Schlüssel gilt 24 Stunden je Schlüssel der Anfrage und Firma.
+- **Rechte:** Ein Endpunkt nennt sein Recht (`.RequireRight("…")`); ohne es `403 forbidden`. Ein Gerät hat die Rechte seiner Person in der
+  Firma der Anfrage.
+
+## Endpunkte des Kerns
+
+Neben `me` und `changes`: `companies`, `company` (Stammdaten, Bankkonten, Logo), `account`/`accounts`, `rights`, `roles`, `people`,
+`modules` (schalten), `numbers`, `settings`, `fields`, `lookups`, `events`, `webhooks`, `audit`, `attachments`, `files`, `mail`. Ihre Formen
+stehen in `/openapi/v1.json`.

@@ -81,7 +81,7 @@ public sealed class NumberWebTests(NumbersFactory app)
 
         using (var bad = await client.PutAsJsonAsync(Url(TallyModule.Slip, 2), new NumberRangeInput("Z-{Q}-{NNNN}"), PageKit.Json))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
             var problem = await bad.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal(("invalid", "Pattern"), (problem.GetProperty("code").GetString(), problem.GetProperty("field").GetString()));
         }

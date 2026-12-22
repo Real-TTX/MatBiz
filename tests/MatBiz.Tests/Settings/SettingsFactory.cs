@@ -17,7 +17,7 @@ namespace MatBiz.Tests.Settings;
 public sealed class SettingsFactory : BizFactory
 {
     public SettingsFactory()
-        : base(services => services.AddSingleton<IStartupFilter, SettingsApiEndpoints>())
+        : base()
     {
     }
 
@@ -41,22 +41,6 @@ public sealed class SettingsFactory : BizFactory
     /// <summary>The rows of <c>kernel.Setting</c> of <paramref name="moduleId"/>, straight from the table.</summary>
     internal Task<List<Setting>> RowsAsync(string moduleId) =>
         AsAsync(TestActors.System(null), sp => sp.GetRequiredService<KernelDbContext>().Set<Setting>().AsNoTracking().Where(s => s.ModuleId == moduleId).ToListAsync());
-
-    /// <summary>Mounts <see cref="SettingsApi"/> under <c>/api/apps/v1</c> in front of the app's own pipeline.</summary>
-    private sealed class SettingsApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/settings", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => SettingsApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
-    }
 }
 
 /// <summary>The test classes that share one <see cref="SettingsFactory"/>.</summary>

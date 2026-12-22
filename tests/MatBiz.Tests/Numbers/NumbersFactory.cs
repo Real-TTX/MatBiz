@@ -28,7 +28,6 @@ public sealed class NumbersFactory : BizFactory
         {
             services.AddBizModule(new TallyModule());
             services.AddNumberRange(KernelRange, "numbers.Title", "K-{NNN}");
-            services.AddSingleton<IStartupFilter, NumbersApiEndpoints>();
         })
     {
     }
@@ -56,22 +55,6 @@ public sealed class NumbersFactory : BizFactory
 
     /// <summary>A company of its own for a test: no other test sees its rows or counters.</summary>
     public static long NewCompany() => Random.Shared.NextInt64(1_000_000, long.MaxValue / 2);
-
-    /// <summary>Mounts <see cref="NumbersApi"/> in front of the app.</summary>
-    private sealed class NumbersApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/numbers", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => NumbersApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
-    }
 }
 
 /// <summary>The test classes that share one <see cref="NumbersFactory"/>.</summary>

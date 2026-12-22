@@ -14,7 +14,7 @@ namespace MatBiz.Web.Api.Kernel;
 /// Files and attachments in the client API (K-15), relative to the group <c>/api/apps/v1</c> that K-16 builds with its key check and mounts
 /// every file of <c>Api/Kernel</c> on: the same services as the pages, the rights those of the record (<see cref="IAttachmentAccess"/>). A rule
 /// that says no answers as problem details with its <c>code</c>: 403 <c>forbidden</c>, 404 <c>not_found</c> or <c>no_company</c>, 413
-/// <c>too_large</c>, else 400.
+/// <c>too_large</c>, else 422.
 /// </summary>
 public static class FilesApi
 {

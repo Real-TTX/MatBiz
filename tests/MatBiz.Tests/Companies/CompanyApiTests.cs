@@ -100,7 +100,7 @@ public sealed class CompanyApiTests(BizFactory app)
     [DatabaseFact]
     public async Task The_endpoints_answer_over_http_with_problem_codes()
     {
-        await using var own = BizFactory.With(services => services.AddSingleton<IStartupFilter, CompanyApiEndpoints>());
+        await using var own = new BizFactory();
         var person = 4711L;
         var company = await own.CreateCompanyAsync("Http", person);
         var client = own.ClientAs(TestActors.Person(company.Id, KernelRights.CompanyManage) with { PersonId = person });
@@ -126,7 +126,7 @@ public sealed class CompanyApiTests(BizFactory app)
 
         using (var bad = await client.PostJsonAsync("/api/apps/v1/company/bank-accounts", new BankAccountInput(null, null, null, "DE00", null, null)))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
             var problem = await bad.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal(("invalid_iban", "Iban"), (problem.GetProperty("code").GetString(), problem.GetProperty("field").GetString()));
         }
@@ -152,22 +152,5 @@ public sealed class CompanyApiTests(BizFactory app)
         var reader = own.ClientAs(TestActors.Person(company.Id));
         using var forbidden = await reader.DeleteAsync(new Uri("/api/apps/v1/company/logo", UriKind.Relative));
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-    }
-
-    /// <summary>Mounts <see cref="CompanyApi"/> in front of the app, as K-16 will in its group.</summary>
-    private sealed class CompanyApiEndpoints : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/company", StringComparison.Ordinal)
-                     || c.Request.Path.StartsWithSegments("/api/apps/v1/companies", StringComparison.Ordinal),
-                branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(e => CompanyApi.Map(e.MapGroup("/api/apps/v1")));
-                });
-            next(app);
-        };
     }
 }

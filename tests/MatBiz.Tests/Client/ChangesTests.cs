@@ -1,0 +1,159 @@
+using System.Text.Json;
+using MatBiz.Contracts.Client;
+using MatBiz.Kernel.Modules;
+using MatBiz.Tests.Modules;
+using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tests.Client;
+
+/// <summary><c>GET changes</c> (K-16): the one stream for the cache of a client, with the test modules alpha and beta.</summary>
+[Collection(ClientCollection.Name)]
+public sealed class ChangesTests(ClientFactory app)
+{
+    [DatabaseFact]
+    public async Task The_feed_names_what_changed_and_what_was_deleted()
+    {
+        var company = await app.CreateCompanyAsync("Strom");
+        var admin = TestActors.Admin(company.Id);
+        var ids = await app.AddThingsAsync(admin, 2);
+        await app.RenameAsync(admin, ids[0], "Neu");
+        await app.DeleteAsync(admin, ids[1]);
+        var client = app.ClientAs(admin);
+
+        var first = await ChangesAsync(client, null);
+        Assert.True(first.Full);
+        Assert.False(first.HasMore);
+        var changed = Assert.Single(first.Changes, c => c.Id == ids[0]);
+        Assert.Equal(("alpha", "alpha.thing", false, 2L), (changed.Module, changed.Type, changed.Deleted, changed.Revision));
+        Assert.Equal("Neu", changed.Record!.Value.GetProperty("title").GetString());
+        var deleted = Assert.Single(first.Changes, c => c.Id == ids[1]);
+        Assert.True(deleted.Deleted);
+        Assert.Null(deleted.Record);
+
+        var none = await ChangesAsync(client, first.Cursor);
+        Assert.False(none.Full);
+        Assert.Empty(none.Changes);
+
+        var more = await app.AddThingsAsync(admin, 1);
+        var next = await ChangesAsync(client, none.Cursor);
+        Assert.False(next.Full);
+        Assert.Equal(more, next.Changes.Select(c => c.Id));
+    }
+
+    [DatabaseFact]
+    public async Task The_feed_pages_at_2000_and_loses_no_entry()
+    {
+        var company = await app.CreateCompanyAsync("Seiten");
+        var admin = TestActors.Admin(company.Id);
+        var ids = await app.AddThingsAsync(admin, 2500);
+        var client = app.ClientAs(admin);
+
+        var first = await ChangesAsync(client, null);
+        Assert.Equal(2000, first.Changes.Count);
+        Assert.True(first.HasMore);
+        var second = await ChangesAsync(client, first.Cursor);
+        Assert.Equal(500, second.Changes.Count);
+        Assert.False(second.HasMore);
+        Assert.False(second.Full);
+
+        Assert.Equal(ids.Order(), first.Changes.Concat(second.Changes).Select(c => c.Id).Order());
+    }
+
+    [DatabaseFact]
+    public async Task A_transaction_that_commits_late_is_not_skipped()
+    {
+        var company = await app.CreateCompanyAsync("Spaet");
+        var admin = TestActors.Admin(company.Id);
+        var client = app.ClientAs(admin);
+        var start = await ChangesAsync(client, null);
+
+        var cursor = start.Cursor;
+        var seen = new List<Guid>();
+        Guid late = Guid.Empty;
+        List<Guid> early = [];
+        await app.AsAsync(admin, async sp =>
+        {
+            var db = sp.GetRequiredService<AlphaDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var thing = new Thing { Title = "Spaet" };
+            db.Thing.Add(thing);
+            await db.SaveChangesAsync();
+            late = thing.AppId;
+
+            // another transaction commits while this one is still open: the stream waits for the open one
+            early = await app.AddThingsAsync(admin, 1, title: "Frueh");
+            var meanwhile = await ChangesAsync(client, cursor);
+            seen.AddRange(meanwhile.Changes.Select(c => c.Id));
+            cursor = meanwhile.Cursor;
+            await transaction.CommitAsync();
+        });
+
+        var after = await ChangesAsync(client, cursor);
+        seen.AddRange(after.Changes.Select(c => c.Id));
+        Assert.Contains(late, seen);
+        Assert.Contains(early[0], seen);
+    }
+
+    [DatabaseFact]
+    public async Task A_cursor_of_another_company_answers_full()
+    {
+        var one = await app.CreateCompanyAsync("Eins");
+        var two = await app.CreateCompanyAsync("Zwei");
+        await app.AddThingsAsync(TestActors.Admin(one.Id), 1);
+        await app.AddThingsAsync(TestActors.Admin(two.Id), 1);
+        var cursor = (await ChangesAsync(app.ClientAs(TestActors.Admin(one.Id)), null)).Cursor;
+
+        var other = await ChangesAsync(app.ClientAs(TestActors.Admin(two.Id)), cursor);
+        Assert.True(other.Full);
+        Assert.Single(other.Changes);
+
+        var nonsense = await ChangesAsync(app.ClientAs(TestActors.Admin(two.Id)), "not-a-cursor");
+        Assert.True(nonsense.Full);
+    }
+
+    [DatabaseFact]
+    public async Task Records_the_person_may_not_read_do_not_appear()
+    {
+        var company = await app.CreateCompanyAsync("Rechte");
+        var admin = TestActors.Admin(company.Id);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync("beta", withRequirements: true));
+        var alpha = await app.AddThingsAsync(admin, 1);
+        var beta = await app.AddThingsAsync(admin, 1, inBeta: true);
+
+        var reader = await ChangesAsync(app.ClientAs(TestActors.Person(company.Id, AlphaModule.Read)), null);
+        Assert.Equal(alpha, reader.Changes.Select(c => c.Id));
+
+        var writer = await ChangesAsync(app.ClientAs(TestActors.Person(company.Id, AlphaModule.Read, BetaModule.Write)), null);
+        Assert.Equal(alpha.Concat(beta).Order(), writer.Changes.Select(c => c.Id).Order());
+        Assert.Equal("beta", Assert.Single(writer.Changes, c => c.Id == beta[0]).Module);
+    }
+
+    [DatabaseFact]
+    public async Task Entries_of_a_module_that_is_off_are_left_out()
+    {
+        var company = await app.CreateCompanyAsync("Aus");
+        var admin = TestActors.Admin(company.Id);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync("beta", withRequirements: true));
+        var alpha = await app.AddThingsAsync(admin, 1);
+        var beta = await app.AddThingsAsync(admin, 1, inBeta: true);
+        var client = app.ClientAs(admin);
+        var on = await ChangesAsync(client, null);
+        Assert.Equal(2, on.Changes.Count);
+
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync("beta"));
+        var off = await ChangesAsync(client, on.Cursor);
+
+        // what the client sees changed: it starts again, without beta
+        Assert.True(off.Full);
+        Assert.Equal(alpha, off.Changes.Select(c => c.Id));
+        Assert.DoesNotContain(off.Changes, c => c.Id == beta[0]);
+    }
+
+    private static async Task<ChangesDto> ChangesAsync(HttpClient client, string? cursor)
+    {
+        var json = await client.JsonAsync(ClientKit.Api + "changes" + (cursor is null ? string.Empty : "?since=" + Uri.EscapeDataString(cursor)));
+        return json.Deserialize<ChangesDto>(PageKit.Json)!;
+    }
+}

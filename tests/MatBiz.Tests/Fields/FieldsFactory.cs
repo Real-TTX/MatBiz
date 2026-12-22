@@ -86,23 +86,19 @@ public sealed class FieldsFactory : BizFactory
         }
     }
 
-    /// <summary>Mounts <see cref="FieldsApi"/> and the API of things under <c>/api/apps/v1</c> in front of the app's own pipeline.</summary>
+    /// <summary>Mounts the test API of things under <c>/api/apps/v1/things</c> in front of the app's own pipeline (FieldsApi is in the product's group since K-16).</summary>
     private sealed class FieldsApiEndpoints : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             app.MapWhen(
-                c => c.Request.Path.StartsWithSegments("/api/apps/v1/lookups", StringComparison.Ordinal)
-                     || c.Request.Path.StartsWithSegments("/api/apps/v1/fields", StringComparison.Ordinal)
-                     || c.Request.Path.StartsWithSegments("/api/apps/v1/things", StringComparison.Ordinal),
+                c => c.Request.Path.StartsWithSegments("/api/apps/v1/things", StringComparison.Ordinal),
                 branch =>
                 {
                     branch.UseRouting();
                     branch.UseEndpoints(e =>
                     {
-                        var api = e.MapGroup("/api/apps/v1");
-                        FieldsApi.Map(api);
-                        ThingService.Map(api);
+                        ThingService.Map(e.MapGroup("/api/apps/v1"));
                     });
                 });
             next(app);

@@ -410,7 +410,7 @@ public sealed class FieldsTests(FieldsFactory app) : IClassFixture<FieldsFactory
 
         using (var bad = await lookups.PostJsonAsync("/api/apps/v1/lookups/" + FieldsFactory.AnswerList, new { label = "Rot", color = "red" }))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, bad.StatusCode);
             Assert.Equal("Color", (await bad.Content.ReadFromJsonAsync<JsonElement>(PageKit.Json)).GetProperty("field").GetString());
         }
 
