@@ -2,6 +2,8 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Mail;
 using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Texts;
+using MatBiz.Contracts.Rights;
+using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +13,7 @@ namespace MatBiz.Web.Pages.Settings.Mail;
 /// The page "E-Mail" (<c>/Settings/Mail</c>): one sentence on the way mails go now, the server of the installation (administrators; fixed while
 /// MatSMTP of the platform decides), the sender of the company (<c>kernel.mail.manage</c>) and "Testmail senden". Who may neither 403.
 /// </summary>
+[RequireRight(KernelRights.MailManage)]
 public sealed class IndexModel(MailSettingsService settings, IMail mail) : UiPageModel
 {
     // ---------------------------------------------------------------- server

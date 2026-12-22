@@ -5,6 +5,7 @@ using MatBiz.Domain.Mail;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,6 +15,7 @@ namespace MatBiz.Web.Pages.Settings.Mail.Templates;
 /// One template in one language (<c>/Settings/Mail/Templates/Edit?key=…&amp;language=de</c>): a tab per language, subject and text, the
 /// placeholders, a preview with sample values ("Vorschau zeigen" renders what is in the form without saving) and "Auf Standard zurücksetzen".
 /// </summary>
+[RequireRight(KernelRights.MailManage)]
 public sealed class EditModel(IBizHost host, IMailTemplates templates) : UiPageModel
 {
     [BindProperty(SupportsGet = true)]

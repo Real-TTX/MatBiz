@@ -1,10 +1,12 @@
 using MatBiz.Contracts.Mail;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Rights;
 using MatBiz.Kernel.Security;
 using MatBiz.Kernel.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +20,7 @@ public static class MailServices
 {
     /// <summary>
     /// The settings <c>mail.*</c>, the events <c>kernel.mail.sent</c>/<c>kernel.mail.failed</c> and the template of the test mail in the
-    /// kernel's manifest; the entries "Mail" and "Mail-Protokoll" of <c>/Settings</c>; the transports of MatSMTP and the own server; the
+    /// kernel's manifest; the rights <c>kernel.mail.manage</c> and <c>kernel.mail.read</c> (K-04); the entries "Mail" and "Mail-Protokoll" of <c>/Settings</c>; the transports of MatSMTP and the own server; the
     /// services and the background service <see cref="MailSender"/>. MatSMTP stays off until the host registers its <see cref="PlatformSmtp"/>.
     /// </summary>
     internal static void AddMail(IServiceCollection services)
@@ -36,6 +38,8 @@ public static class MailServices
                 .MailTemplate(MailService.TestTemplate, "mail.Template.Test", [("Company", "Klangwerk HiFi GmbH")], "mail.Template.Test.Subject", "mail.Template.Test.Body");
         });
 
+        services.AddKernelRight(KernelRights.MailManage, "mail.Right.Manage", RightLevel.Manager, "mail.Right.Manage.Hint");
+        services.AddKernelRight(KernelRights.MailRead, "mail.Right.Read", RightLevel.Manager, "mail.Right.Read.Hint");
         services.AddSettingsEntry(new SettingsEntry("mail", "mail.Entry", "mail.Entry.Text", "mail", "/Settings/Mail", KernelRights.MailManage, SettingsGroup.Company, 40));
         services.AddSettingsEntry(new SettingsEntry("mail-log", "mail.Entry.Log", "mail.Entry.Log.Text", "archive", "/Settings/Mail/Log", KernelRights.MailRead, SettingsGroup.Data, 60));
 

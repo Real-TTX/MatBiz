@@ -4,6 +4,7 @@ using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,6 +14,7 @@ namespace MatBiz.Web.Pages.Settings.Mail;
 /// The mail log of the company (<c>/Settings/Mail/Log</c>): recipient, subject, way, state and error, filtered by state and searched; one mail
 /// opens with <c>?id=…</c>, a failed one with "Erneut senden" (<c>kernel.mail.manage</c>). Without a company 404, without <c>kernel.mail.read</c> 403.
 /// </summary>
+[RequireRight(KernelRights.MailRead)]
 public sealed class LogModel(IBizHost host, IMail mail) : UiPageModel
 {
     [BindProperty(SupportsGet = true)]
