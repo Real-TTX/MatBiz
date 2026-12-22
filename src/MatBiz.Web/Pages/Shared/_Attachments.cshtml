@@ -1,0 +1,76 @@
+@model MatBiz.Web.Files.AttachmentsView
+@using MatBiz.Web.Files
+@*
+    The tab "Anhänge" of a record (K-15): a module's detail page loads AttachmentsView.LoadAsync(attachments, options, record, returnUrl) (after it
+    checked that the actor may read the record) and draws <partial name="_Attachments" model="Model.Attachments" />. A list with name, size, date
+    and person (a card per file on a phone), the download as an attachment, removing with a question, and the upload with mat-upload; both forms
+    post to /Files/Attachments, which comes back to ReturnUrl.
+*@
+<section class="attachments mat-stack" aria-label="@L["files.Attachments.Title"]">
+    @if (Model.Items.Count == 0)
+    {
+        <p class="mat-muted">@L["files.Attachments.Empty"]</p>
+    }
+    else
+    {
+        <mat-table caption="@L["files.Attachments.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["files.Attachments.Column.Name"]</th>
+                    <th scope="col">@L["files.Attachments.Column.Size"]</th>
+                    <th scope="col">@L["files.Attachments.Column.Date"]</th>
+                    <th scope="col">@L["files.Attachments.Column.Person"]</th>
+                    @if (Model.CanWrite)
+                    {
+                        <th scope="col"><span class="mat-sr-only">@L["files.Attachments.Column.Actions"]</span></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["files.Attachments.Column.Name"]">
+                            <a href="@AttachmentsView.DownloadUrl(item.File)" download="@item.File.FileName" aria-label="@L["files.Attachments.Download", item.File.FileName]">@UiHtml.Icon("paperclip") @item.File.FileName</a>
+                            @if (!string.IsNullOrEmpty(item.Note))
+                            {
+                                <div class="mat-muted">@item.Note</div>
+                            }
+                        </td>
+                        <td class="mat-num" data-label="@L["files.Attachments.Column.Size"]">@UiHtml.Bytes(item.File.Size)</td>
+                        <td data-label="@L["files.Attachments.Column.Date"]">@UiDates.Stamp(item.File.CreatedAt.UtcDateTime)</td>
+                        <td data-label="@L["files.Attachments.Column.Person"]">@(item.File.CreatedBy ?? L["files.Attachments.System"].Value)</td>
+                        @if (Model.CanWrite)
+                        {
+                            <td data-label="@L["files.Attachments.Column.Actions"]">
+                                <form method="post" asp-page="/Files/Attachments" asp-page-handler="Remove" data-confirm="@L["files.Attachments.RemoveConfirm", item.File.FileName]">
+                                    <input type="hidden" name="Id" value="@item.Id" />
+                                    <input type="hidden" name="RecordType" value="@Model.Record.Type" />
+                                    <input type="hidden" name="RecordId" value="@Model.Record.Id" />
+                                    <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                                    <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--danger" aria-label="@L["files.Attachments.Remove", item.File.FileName]" title="@L["files.Attachments.Remove", item.File.FileName]">@UiHtml.Icon("trash")</button>
+                                </form>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    @if (Model.CanWrite)
+    {
+        <form class="mat-form" method="post" asp-page="/Files/Attachments" enctype="multipart/form-data" novalidate>
+            <input type="hidden" name="RecordType" value="@Model.Record.Type" />
+            <input type="hidden" name="RecordId" value="@Model.Record.Id" />
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+            <div class="mat-card">
+                <div class="mat-card__body mat-form">
+                    <h3>@L["files.Attachments.Add"]</h3>
+                    <mat-field name="file" kind="file" label="@L["files.Field.File"]" accept="@Model.Accept" max-size="@(Model.MaxSizeMb + " MB")" full />
+                    <mat-field name="note" label="@L["files.Field.Note"]" hint="@L["files.Field.Note.Hint"]" maxlength="300" full />
+                </div>
+            </div>
+            <mat-buttons save="@L["files.Attachments.Upload"].Value" save-icon="upload" />
+        </form>
+    }
+</section>

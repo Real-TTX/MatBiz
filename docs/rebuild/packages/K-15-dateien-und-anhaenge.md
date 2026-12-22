@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-02]
-status: in-arbeit
+status: fertig
 ---
 
 # K-15 · Dateien und Anhänge
@@ -103,19 +103,19 @@ denselben Typ. `Type` ist der Name der Datensatzart aus K-01 (`<schema>.<name>`)
 
 ## Fertig, wenn
 
-- [ ] `FileStoreTests` (Port von `DocumentStoreTests`): `A_file_is_stored_under_a_made_up_key_with_its_hash`,
+- [x] `FileStoreTests` (Port von `DocumentStoreTests`): `A_file_is_stored_under_a_made_up_key_with_its_hash`,
       `A_file_beyond_the_limit_leaves_nothing_behind`, `A_key_that_is_not_one_of_the_store_is_refused`,
       `File_names_lose_their_folders_and_bad_characters`.
-- [ ] `FileTypesTests` (in den Domain-Tests): je erkannter Familie ein Fall; `A_program_renamed_to_pdf_is_refused`,
+- [x] `FileTypesTests` (in den Domain-Tests): je erkannter Familie ein Fall; `A_program_renamed_to_pdf_is_refused`,
       `Html_or_svg_is_refused_under_any_name`, `The_content_type_comes_from_the_bytes_not_from_the_browser`.
-- [ ] `AttachmentTests` (gegen PostgreSQL): anhängen, auflisten, herunterladen, entfernen über einen Testbesitzer von `IAttachmentAccess`;
+- [x] `AttachmentTests` (gegen PostgreSQL): anhängen, auflisten, herunterladen, entfernen über einen Testbesitzer von `IAttachmentAccess`;
       `Without_an_owner_of_the_record_type_nothing_is_readable`; `Another_company_never_sees_the_file`; die Zeile ist weg, die Datei liegt noch.
-- [ ] Eine zu große Datei antwortet in der Seite mit einer Meldung am Feld und in der API mit `413` und `code: too_large`; es bleibt keine
+- [x] Eine zu große Datei antwortet in der Seite mit einer Meldung am Feld und in der API mit `413` und `code: too_large`; es bleibt keine
       `.part`-Datei zurück.
-- [ ] Der Download kommt immer als Anhang mit `nosniff`, der Dateiname ist bereinigt; ein Test prüft beide Kopfzeilen.
-- [ ] Alle Dateien liegen unter `{data}/files`; ein Test stellt sicher, dass kein Dienst dieses Pakets außerhalb davon schreibt.
-- [ ] Die Partial `_Attachments` ist bei 390 px bedienbar (Tabelle mit `data-label`, Knöpfe erreichbar).
-- [ ] Texte deutsch und englisch, Architekturtests grün (keine Entität und kein `DbContext` in `MatBiz.Web`), Build ohne Warnung.
+- [x] Der Download kommt immer als Anhang mit `nosniff`, der Dateiname ist bereinigt; ein Test prüft beide Kopfzeilen.
+- [x] Alle Dateien liegen unter `{data}/files`; ein Test stellt sicher, dass kein Dienst dieses Pakets außerhalb davon schreibt.
+- [x] Die Partial `_Attachments` ist bei 390 px bedienbar (Tabelle mit `data-label`, Knöpfe erreichbar).
+- [x] Texte deutsch und englisch, Architekturtests grün (keine Entität und kein `DbContext` in `MatBiz.Web`), Build ohne Warnung.
 
 ## Hinweise
 
@@ -128,3 +128,33 @@ denselben Typ. `Type` ist der Name der Datensatzart aus K-01 (`<schema>.<name>`)
   in die Ablage geschrieben (den gelesenen Anfang puffern, nicht zurückspulen).
 - Größen über 95 MB bleiben gesperrt, weil die Grenze des Webservers für Anfragen darunter liegen soll (Wert aus Generation 2 übernommen).
 - Zwei gleiche Dateien (gleicher SHA-256) werden zweimal gespeichert; Zusammenlegen ist bewusst kein Ziel dieses Pakets.
+
+## Umsetzung (Stand Abschluss)
+
+- **Domain** (`MatBiz.Domain` 0.3.0): `Files/FileTypes.cs` mit `FileTypes.Detect`, `FileKind`, `FileDetection` (`Code`: `empty`,
+  `type_not_allowed`, `type_mismatch`), `FileFamily`, `Forbidden`, `DefaultExtensions` und `FileNames.Clean` (Port von `CleanName`, fester
+  Zeichensatz statt `Path.GetInvalidFileNameChars`, damit Windows und Linux gleich bereinigen; höchstens 255 Zeichen, das Ende bleibt;
+  leer → `datei`). Text heißt gültiges UTF-8: eine CSV in Windows-1252 wird abgelehnt (`type_not_allowed`). Markup (`<html`, `<svg`,
+  `<script`, `<!doctype html`, `<body`, `<iframe`, `<?php`, XHTML-/SVG-Namensraum) wird in XML im ganzen Kopf, in Text nur in den ersten
+  256 Zeichen gesucht (eine `.eml` mit HTML-Teil bleibt erlaubt). Programme: `MZ`, ELF, Mach-O, `#!`. `rtf` gehört zur Familie Text.
+- **Contracts** (0.5.0): `Files/FileDto.cs` mit `FileDto`, `AttachmentDto`, `FileUpload`, `FileContent`, `AttachmentEvents`,
+  `AttachmentEvent(Attachment, Record, File, FileName, Size)`.
+- **Kern** (`src/MatBiz.Kernel/Files/`): `IFileStore` hat zusätzlich `Scheme`; `SaveAsync(companyId, content, maxBytes)` liefert
+  `SavedFile(Key, Size, Sha256)` oder null (zu groß). `LocalFileStore` unter `{IBizHost.DataDirectory}/files`. `FileOptions` (Name wie
+  im Paket; kollidiert mit `System.IO.FileOptions`, außerhalb des Namensraums per Alias nutzen) mit `MaxSizeMb`, `Extensions`, `Allowed`,
+  `Accept`, `RequestLimitBytes` (100 MB) und `Parse` für K-09. Entitäten `StoredFile` (zusätzlich `CreatedByName`: der Name der Person für
+  „Person" in der Liste und `FileDto.CreatedBy`, wie im Audit-Log so, wie er damals war; `StorageKey` ist `[NoAudit]`) und `Attachment`
+  (ein `IAuditChild` seines Datensatzes: Anhängen und Entfernen stehen im Verlauf des Datensatzes), Migration `Files`.
+- `IAttachments` hat über das Paket hinaus `RightsAsync(record)` (für die Partial) sowie `FileAsync(fileId)`/`OpenFileAsync(fileId)`: der
+  Download über `/Files/{id}` und die API geht nur, wenn die Datei an einem Datensatz hängt, den der Handelnde lesen darf. `IFiles.FindAsync`
+  und `OpenAsync` prüfen nur die Firma; ein Modul, das eigene Dateien ablegt (V-02, V-07), prüft seine Rechte selbst.
+  Fehlercodes: `no_company`, `forbidden` (auch: kein Besitzer der Art), `not_found`, am Feld `file` die vier Codes, am Feld `note` `too_long`.
+- Module melden ihren Besitzer mit `services.AddAttachmentAccess<T>()` an (scoped).
+- **Web:** Partial `_Attachments` (Modell `MatBiz.Web.Files.AttachmentsView`, `AttachmentsView.LoadAsync(attachments, options, record,
+  returnUrl)`), Seite `/Files/Attachments` (GET zeigt die Anhänge eines Datensatzes auf eigener Seite, POST fügt hinzu, `?handler=Remove`
+  entfernt, Rücksprung nur auf lokale Adressen, sonst `/`), `/Files/{id}` (Download), `FileDownload` (Kopfzeilen für Seite und API:
+  `attachment` mit bereinigtem Namen, `nosniff`, `CSP sandbox`, `no-store`), `FilesApi.Map` (nicht eingehängt, K-16; die Tests hängen
+  sie über einen `IStartupFilter` ein, `FilesFactory`). Seite und `FilesApi` heben die Grenze des Servers für die Anfrage auf 100 MB.
+- 390 px: einmalig mit Playwrights Headless-Shell gegen die Test-App über Kestrel geprüft (390 px dunkel, 1360 px hell): Karten mit
+  Beschriftung, kein waagrechtes Scrollen, Entfernen-Knopf erreichbar und fragt nach, Hochladen sichtbar; im Test prüft
+  `The_pages_and_the_api_add_and_remove_and_go_back_only_to_local_addresses` das `data-label` jeder Zelle.

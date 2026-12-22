@@ -13,7 +13,7 @@ public static class KernelServices
 {
     /// <summary>
     /// Registers the core services of MatBiz: the kernel's database and the migrator, the change log, the audit log (the sink of
-    /// every save, <see cref="IAuditLog"/> and <see cref="AuditTrail"/>), the companies (K-02) and the default layout of the database (<see cref="BizDataOptions"/>; a host that wants a prefix registers its own).
+    /// every save, <see cref="IAuditLog"/> and <see cref="AuditTrail"/>), the companies (K-02), files and attachments (K-15) and the default layout of the database (<see cref="BizDataOptions"/>; a host that wants a prefix registers its own).
     /// </summary>
     public static IServiceCollection AddMatBizKernel(this IServiceCollection services)
     {
@@ -29,6 +29,7 @@ public static class KernelServices
         services.AddBizDbContext<KernelDbContext>(BizContextType.KernelOrder);
         services.TryAddScoped(sp => new AuditTrail(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>()));
         Companies.CompanyServices.AddCompanies(services);
+        Files.FileServices.AddFiles(services);
         services.TryAddSingleton(sp => new BizMigrator(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetServices<BizContextType>(),

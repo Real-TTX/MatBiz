@@ -1,0 +1,11 @@
+@page
+@model MatBiz.Web.Pages.Files.AttachmentsModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["files.Attachments.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["files.Attachments.Back"].Value, Model.BackUrl), (L["files.Attachments.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<partial name="_Attachments" model="Model.View" />
+<p><a class="mat-btn mat-btn--secondary" href="@Model.BackUrl">@UiHtml.Icon("chevron-left") @L["files.Attachments.Back"]</a></p>
