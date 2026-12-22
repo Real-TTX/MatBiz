@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-02]
-status: offen
+status: in-arbeit
 ---
 
 # K-01 · `BizDbContext`: Firma, Audit, Revision, Änderungsprotokoll, Outbox
