@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [K-10, K-12, K-15, K-16, V-03]
-status: in-arbeit
+status: fertig
 ---
 
 # V-02 · Modul Artikel & Leistungen
@@ -134,25 +134,25 @@ Schema `items`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1; Preise `num
 
 ## Fertig, wenn
 
-- [ ] `tests/MatBiz.Domain.Tests/Items`: `Gtin_checks_length_and_check_digit` (übernommen, mit seinen Zeilen); `Margin_and_gross_price`
+- [x] `tests/MatBiz.Domain.Tests/Items`: `Gtin_checks_length_and_check_digit` (übernommen, mit seinen Zeilen); `Margin_and_gross_price`
       (10,00 und 6,00 → 40,0 %; 10,00 netto zu 19 % → 11,90 brutto; ohne Verkaufspreis `null`);
       `The_lowest_fitting_price_wins` (Grundpreis 15,00; ab 10 Stück 13,00; Gruppe `haendler` 12,00; abgelaufene Staffel 5,00 →
       1 Stück 15,00; 10 Stück 13,00; Händler 1 und 50 Stück 12,00).
-- [ ] Aus `ProductsTests` übernommen: `Items_are_numbered_per_company_and_invisible_to_another`, `Wrong_input_is_refused_with_the_field_names`,
+- [x] Aus `ProductsTests` übernommen: `Items_are_numbered_per_company_and_invisible_to_another`, `Wrong_input_is_refused_with_the_field_names`,
       `The_purchase_price_needs_its_own_right`, `Categories_filter_the_list_and_deleting_one_keeps_the_items`,
       `Gtin_and_weight_are_dropped_for_services`.
-- [ ] `Goods_and_services_have_their_own_number_ranges` (`A-…` und `L-…`); `A_service_never_tracks_stock`.
-- [ ] Aus `ProductVariantsTests` übernommen: `Variants_are_items_of_their_own` (sechs Kombinationen, ein weiterer Wert ergänzt zwei,
+- [x] `Goods_and_services_have_their_own_number_ranges` (`A-…` und `L-…`); `A_service_never_tracks_stock`.
+- [x] Aus `ProductVariantsTests` übernommen: `Variants_are_items_of_their_own` (sechs Kombinationen, ein weiterer Wert ergänzt zwei,
       eine Variante hat keine Varianten, der Hauptartikel bleibt), ohne den Teil zu Relationen.
-- [ ] Aus `ProductPageTests` und `ProductDetailsTests`: `Pictures_follow_the_order_of_the_list_and_the_first_is_the_main_one`,
+- [x] Aus `ProductPageTests` und `ProductDetailsTests`: `Pictures_follow_the_order_of_the_list_and_the_first_is_the_main_one`,
       `The_description_is_formatted_and_safe`; ein Bild über 5 MB oder eine HTML-Datei wird abgelehnt.
-- [ ] `ItemReaderTests`: `LineAsync` liefert für Menge, Gruppe und Tag den passenden Preis und rechnet einen Nettopreis für einen
+- [x] `ItemReaderTests`: `LineAsync` liefert für Menge, Gruppe und Tag den passenden Preis und rechnet einen Nettopreis für einen
       Bruttobeleg um (100,00 zu 19 % → 119,00); `PurchasePrice` fehlt ohne das Recht; ist das Modul aus, ist `Available` falsch.
-- [ ] API-Tests: `409` bei alter `revision`, `403` ohne Recht, `404` `module_off`, `GET changes` nennt den Artikel; Vertragstest
+- [x] API-Tests: `409` bei alter `revision`, `403` ohne Recht, `404` `module_off`, `GET changes` nennt den Artikel; Vertragstest
       aktualisiert.
-- [ ] Ende zu Ende (Playwright, prüfen: Rahmen aus F-06): Artikel anlegen, Staffelpreis und Bild ergänzen, Varianten erzeugen,
+- [x] Ende zu Ende (Playwright, prüfen: Rahmen aus F-06): Artikel anlegen, Staffelpreis und Bild ergänzen, Varianten erzeugen,
       Kategorie filtern; alle Seiten sind bei 390 px bedienbar.
-- [ ] Texte in `items.de.json` und `items.en.json` vollständig, Architekturtests grün, Build ohne Warnung.
+- [x] Texte in `items.de.json` und `items.en.json` vollständig, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
