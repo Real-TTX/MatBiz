@@ -33,7 +33,7 @@ public sealed partial class HomePageTests(HomeFactory app)
         // a tile of every kind, the wide ones over two columns, in the order of the tiles
         Assert.Equal(
             ["tileone.revenue:kpi", "tiletwo.flaky:kpi", "tiletwo.latest:list", "tiletwo.stock:meter", "tileone.chart:chart", "kernel.todos:todos"],
-            TileRegex().Matches(html).Select(m => m.Groups["id"].Value + ":" + m.Groups["kind"].Value).Where(t => !t.StartsWith("sample.", StringComparison.Ordinal)));
+            TileRegex().Matches(html).Select(m => m.Groups["id"].Value + ":" + m.Groups["kind"].Value).Where(t => !t.StartsWith("sample.", StringComparison.Ordinal) && !ProductModules.Owns(t)));
         Assert.Contains("<section class=\"mat-card mat-col-sm-2\" data-tile=\"tiletwo.latest\"", html, StringComparison.Ordinal);
         Assert.Contains("<section class=\"mat-card\" data-tile=\"tileone.revenue\"", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"mat-stat__delta mat-stat__delta--up\">+12,4 %</span>", html, StringComparison.Ordinal);
@@ -124,6 +124,10 @@ public sealed partial class HomePageTests(HomeFactory app)
     {
         var company = await app.CreateCompanyAsync("Leere Seite " + Guid.NewGuid().ToString("N")[..6]);
         await app.SwitchAsync(company.Id, "sample", false);
+        foreach (var product in ProductModules.Ids)
+        {
+            await app.SwitchAsync(company.Id, product, false);
+        }
 
         var html = await app.ClientAs(TestActors.Admin(company.Id)).AssertPageAsync("/", "Heute");
         Assert.Contains("id=\"home-empty\"", html, StringComparison.Ordinal);

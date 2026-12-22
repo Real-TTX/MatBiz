@@ -120,7 +120,7 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
             var (created, id) = await app.CreateAsync("Eigene", own);
 
             Assert.True(created.Edition.Succeeded, string.Join(" ", created.Edition.Problems.Select(p => p.Message)));
-            Assert.Equal(["alpha", "sample"], app.On(id));
+            Assert.Equal(["alpha", "sample"], ProductModules.Without(app.On(id)));
             Assert.False(app.Modules.IsOn("beta", id));
             Assert.False(app.Modules.IsOn("gamma", id));
             var edition = await app.EditionOfAsync(id);
@@ -181,7 +181,7 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
         Assert.Equal(2, werkstatt.ModuleCount);
         var own = choices[^1];
         Assert.True(own.IsOwnChoice);
-        Assert.Equal(("Eigene Auswahl", 2), (own.Name, own.ModuleCount));
+        Assert.Equal(("Eigene Auswahl", 2 + ProductModules.Core.Count), (own.Name, own.ModuleCount));
         Assert.Equal(1, choices[1].ModuleCount);
     }
 
@@ -192,7 +192,7 @@ public sealed class CreationTests(CreationFactory app) : IClassFixture<CreationF
         var page = await admin.AssertPageAsync("/Settings/Companies/Edit");
         Assert.Contains("data-edition=\"werkstatt\"", page, StringComparison.Ordinal);
         Assert.Matches("<input type=\"radio\" id=\"edition-own\" name=\"Edition\" value=\"\" checked=\"checked\"", page);
-        Assert.Contains("Eigene Auswahl schaltet 2 Module ein:", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+        Assert.Contains($"Eigene Auswahl schaltet {2 + ProductModules.Core.Count} Module ein:", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
 
         var tag = CreationFactory.Tag();
         using (var unknown = await admin.PostFormAsync("/Settings/Companies/Edit", new Dictionary<string, string> { ["Name"] = "Seite " + tag, ["Country"] = "DE", ["Edition"] = "gibtsnicht" }))

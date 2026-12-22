@@ -310,7 +310,7 @@ public sealed class EditionTests(EditionsFactory app)
     private Task<List<(string Area, string Title)>> MenuAsync(BizActor actor) => app.AsAsync(actor, async sp =>
     {
         var menu = await sp.GetRequiredService<MenuService>().BuildAsync();
-        return menu.Groups.SelectMany(g => g.Items.Select(i => (g.Title, i.Title))).ToList();
+        return menu.Groups.SelectMany(g => g.Items.Where(i => !ProductModules.Owns(i.ModuleId)).Select(i => (g.Title, i.Title))).ToList();
     });
 
     /// <summary>What a second apply must leave as it is: the module rows, the values, the fields, the settings, the row of the company.</summary>

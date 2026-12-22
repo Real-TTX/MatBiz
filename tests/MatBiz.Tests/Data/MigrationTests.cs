@@ -69,8 +69,8 @@ public sealed class MigrationTests
 
         var plainTables = await TablesAsync(plain.Database);
         var prefixedTables = await TablesAsync(prefixed.Database);
-        Assert.Equal(["host", "kernel", "sample"], plainTables.Select(t => t.Schema).Distinct().Order(StringComparer.Ordinal));
-        Assert.Equal(["matbiz_host", "matbiz_kernel", "matbiz_sample"], prefixedTables.Select(t => t.Schema).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(["host", "kernel", "sample"], ProductModules.Without(plainTables.Select(t => t.Schema).Distinct()).Order(StringComparer.Ordinal));
+        Assert.Equal(["matbiz_host", "matbiz_kernel", "matbiz_sample"], prefixedTables.Select(t => t.Schema).Distinct().Where(s => !ProductModules.Owns(s["matbiz_".Length..])).Order(StringComparer.Ordinal));
         Assert.Equal(
             plainTables.Select(t => ("matbiz_" + t.Schema, t.Table)).Order(),
             prefixedTables.Order());

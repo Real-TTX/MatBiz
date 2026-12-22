@@ -21,7 +21,7 @@ internal static class RightsKit
     public static async Task<RoleDto> RoleAsync(BizFactory app, long companyId, string key) =>
         (await app.AsAsync(TestActors.Admin(companyId), sp => Roles(sp).ListAsync())).Single(r => r.Key == key);
 
-    /// <summary>The rights of <paramref name="personId"/> in <paramref name="companyId"/>, by key.</summary>
+    /// <summary>The rights of <paramref name="personId"/> in <paramref name="companyId"/>, by key, without those of the product's modules (<see cref="ProductModules"/>).</summary>
     public static async Task<IReadOnlyList<string>> RightsAsync(BizFactory app, long personId, long companyId, bool isAdmin = false) =>
-        [.. (await app.AsAsync(TestActors.System(null), sp => Resolver(sp).ResolveAsync(personId, companyId, isAdmin))).Order(StringComparer.Ordinal)];
+        [.. ProductModules.Without(await app.AsAsync(TestActors.System(null), sp => Resolver(sp).ResolveAsync(personId, companyId, isAdmin))).Order(StringComparer.Ordinal)];
 }

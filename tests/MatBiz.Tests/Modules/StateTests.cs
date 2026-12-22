@@ -26,7 +26,7 @@ public sealed class StateTests(ModuleFactory app)
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("beta"));
         await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync("alpha"));
         Assert.False(app.Modules.IsOn("alpha", company.Id));
-        Assert.Equal(["sample"], app.Modules.On(company.Id).Select(m => m.Id));
+        Assert.Equal(["sample"], ProductModules.Without(app.Modules.On(company.Id).Select(m => m.Id)));
     }
 
     [Fact]
@@ -58,6 +58,6 @@ public sealed class StateTests(ModuleFactory app)
         Assert.False(app.Modules.IsOn("sample", two.Id));
 
         var list = await app.SwitchAsync(TestActors.Person(two.Id), s => s.ListAsync());
-        Assert.Equal([("alpha", true), ("beta", false), ("gamma", false), ("sample", false)], list.Select(m => (m.Id, m.IsOn)));
+        Assert.Equal([("alpha", true), ("beta", false), ("gamma", false), ("sample", false)], list.Where(m => !ProductModules.Owns(m.Id)).Select(m => (m.Id, m.IsOn)));
     }
 }

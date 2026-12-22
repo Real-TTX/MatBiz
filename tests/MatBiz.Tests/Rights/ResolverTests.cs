@@ -46,7 +46,7 @@ public sealed class ResolverTests(BizFactory app)
         var modules = app.Services.GetRequiredService<IModules>();
         foreach (var company in new[] { a, b })
         {
-            var all = modules.RightsOf(company.Id).Select(r => r.Key).Order(StringComparer.Ordinal);
+            var all = ProductModules.Without(modules.RightsOf(company.Id).Select(r => r.Key)).Order(StringComparer.Ordinal);
             Assert.Equal(all, await RightsKit.RightsAsync(app, TestActors.AdminId, company.Id, isAdmin: true));
         }
 

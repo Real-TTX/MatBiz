@@ -31,8 +31,8 @@ public sealed class DocumentsModule : BizModule
     /// <summary>The right to delete a document with all its versions.</summary>
     public const string Delete = "documents.delete";
 
-    /// <summary>The feature the client sees while the module is on.</summary>
-    public const string Feature = "documents";
+    /// <summary>The feature the client sees while the module is on (a feature carries the prefix of its module, so not the bare id).</summary>
+    public const string Feature = "documents.filing";
 
     /// <summary>The kind of record of a document: it carries custom fields, the search finds it, its page is <c>/documents/Details</c>.</summary>
     public const string DocumentType = "documents.document";

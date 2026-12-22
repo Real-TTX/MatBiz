@@ -71,7 +71,7 @@ public sealed class SetupTests
         Assert.Contains("<input type=\"radio\" id=\"edition-own\" name=\"Edition\" value=\"\" checked=\"checked\"", page, StringComparison.Ordinal);
         Assert.True(page.IndexOf("name=\"Company\"", StringComparison.Ordinal) < page.IndexOf("id=\"edition-choice\"", StringComparison.Ordinal));
         Assert.True(page.IndexOf("data-edition=\"muster\"", StringComparison.Ordinal) < page.IndexOf("data-edition=\"\"", StringComparison.Ordinal));
-        Assert.Contains("Eigene Auswahl schaltet ein Modul ein: Beispielmodul.", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+        Assert.Matches("Eigene Auswahl schaltet (ein Modul|[0-9]+ Module) ein: [^<]*Beispielmodul", WebUtility.HtmlDecode(page));
         Assert.Contains("Musterbranche schaltet ein Modul ein: Beispielmodul.", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
 
         var form = new Dictionary<string, string>
@@ -105,7 +105,7 @@ public sealed class SetupTests
         var company = seen.CompanyId!.Value;
         var edition = await app.AsAsync(TestActors.System(company), sp => sp.GetRequiredService<EditionService>().CurrentAsync());
         Assert.Equal(("muster", false), (edition!.Id, edition.IsOwnChoice));
-        Assert.Equal(["sample"], app.Services.GetRequiredService<IModules>().On(company).Select(m => m.Id));
+        Assert.Equal(["sample"], ProductModules.Without(app.Services.GetRequiredService<IModules>().On(company).Select(m => m.Id)));
     }
 
     [DatabaseFact]

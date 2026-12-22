@@ -186,6 +186,10 @@ public sealed class HomeTests(HomeFactory app)
     {
         var company = await app.CreateCompanyAsync("Leer " + Guid.NewGuid().ToString("N")[..6]);
         await app.SwitchAsync(company.Id, "sample", false);
+        foreach (var product in ProductModules.Ids)
+        {
+            await app.SwitchAsync(company.Id, product, false);
+        }
 
         // only the card "Zu erledigen", and nothing in it: no tiles at all
         Assert.Empty((await app.HomeAsync(TestActors.Admin(company.Id))).Tiles);

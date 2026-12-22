@@ -184,6 +184,12 @@ public sealed class ShellDataTests(ShellApp app)
         var page = app.ClientAs(admin);
         app.Services.GetRequiredService<MenuBadgeCache>().Clear();
 
+        // the sample module alone: the product's modules are off in this company
+        foreach (var product in ProductModules.Ids)
+        {
+            await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(product));
+        }
+
         var html = await page.TextAsync("/");
         Assert.Contains("<li class=\"mat-nav__group\" role=\"presentation\">Betrieb</li>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/sample\"", html, StringComparison.Ordinal);

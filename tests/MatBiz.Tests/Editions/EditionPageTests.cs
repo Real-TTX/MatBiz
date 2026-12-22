@@ -24,7 +24,8 @@ public sealed class EditionPageTests(EditionsFactory app)
         Assert.Contains("data-edition=\"second\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data-edition=\"broken\"", html, StringComparison.Ordinal);
         Assert.Contains("Eigene Auswahl", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"core-count\">3 von 3 an", html, StringComparison.Ordinal);
+        var core = 3 + ProductModules.Core.Count;
+        Assert.Contains($"id=\"core-count\">{core} von {core} an", html, StringComparison.Ordinal);
         Assert.Contains("id=\"extensions-count\">0 von 3 an", html, StringComparison.Ordinal);
         Assert.Contains("id=\"menu-preview\"", html, StringComparison.Ordinal);
 

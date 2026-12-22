@@ -115,7 +115,7 @@ public sealed class SwitchTests(ModuleFactory app)
         var forbidden = await Assert.ThrowsAsync<BizException>(() => app.SwitchAsync(member, s => s.EnableAsync("gamma", withRequirements: false)));
         Assert.Equal("forbidden", forbidden.Code);
         await Assert.ThrowsAsync<BizException>(() => app.SwitchAsync(member, s => s.DisableAsync("sample")));
-        Assert.Equal(4, (await app.SwitchAsync(member, s => s.ListAsync())).Count);
+        Assert.Equal(4, (await app.SwitchAsync(member, s => s.ListAsync())).Count(m => !ProductModules.Owns(m.Id)));
         var noCompany = await Assert.ThrowsAsync<BizException>(() => app.SwitchAsync(TestActors.Administrator(), s => s.ListAsync()));
         Assert.Equal("no_company", noCompany.Code);
 

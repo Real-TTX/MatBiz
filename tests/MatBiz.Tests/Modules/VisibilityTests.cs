@@ -14,6 +14,11 @@ public sealed class VisibilityTests(ModuleFactory app)
     {
         var company = await app.CreateCompanyAsync("Sichtbar");
         var modules = app.Modules;
+        foreach (var product in ProductModules.Ids)
+        {
+            // the test modules and the sample module alone
+            await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync(product));
+        }
 
         // the kernel's rights are always there (K-04); here the modules'
         Assert.Equal(["alpha.things.read", "sample.notes.export", "sample.notes.read", "sample.notes.write"], ModuleRights(modules, company.Id));

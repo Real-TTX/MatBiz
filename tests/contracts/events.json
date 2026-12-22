@@ -1,5 +1,177 @@
 [
   {
+    "type": "documents.document.changed",
+    "version": 1,
+    "moduleId": "documents",
+    "descriptionKey": "documents.Event.Changed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "documents.document.created",
+    "version": 1,
+    "moduleId": "documents",
+    "descriptionKey": "documents.Event.Created",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "documents.document.deleted",
+    "version": 1,
+    "moduleId": "documents",
+    "descriptionKey": "documents.Event.Deleted",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "documents.version.added",
+    "version": 1,
+    "moduleId": "documents",
+    "descriptionKey": "documents.Event.VersionAdded",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contentType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "size",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "kernel.apikey.created",
     "version": 1,
     "moduleId": "kernel",

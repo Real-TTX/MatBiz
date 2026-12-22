@@ -213,7 +213,7 @@ public sealed class EventDispatchTests(EventsFactory app)
         Assert.Contains(app.Probe.Calls, c => c.Envelope.Source == "host"
                                               && c.Envelope.Type == Contracts.Accounts.AccountEvents.Created
                                               && c.Envelope.Data.GetProperty("id").GetGuid() == account.AppId);
-        Assert.Equal(["kernel", "host", "alpha", "beta"], app.Services.GetRequiredService<IEventTopology>().Outboxes.Select(o => o.Source).Where(s => s != "sample"));
+        Assert.Equal(["kernel", "host", "alpha", "beta"], app.Services.GetRequiredService<IEventTopology>().Outboxes.Select(o => o.Source).Where(s => s != "sample" && !ProductModules.Owns(s)));
     }
 
     [DatabaseFact]

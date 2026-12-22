@@ -53,7 +53,7 @@ public sealed class PeopleTests(BizFactory app)
         var viewer = await RightsKit.RoleAsync(app, company.Id, RoleRules.Viewer);
         var withRoles = await app.AsAsync(manager, sp => RightsKit.People(sp).AddByEmailAsync(other.Email, [viewer.Id]));
         Assert.Equal([RoleRules.Viewer], withRoles.Roles.Select(r => r.Key));
-        Assert.Equal([SampleModule.NotesRead], withRoles.Rights);
+        Assert.Equal([SampleModule.NotesRead], ProductModules.Without(withRoles.Rights));
     }
 
     [DatabaseFact]

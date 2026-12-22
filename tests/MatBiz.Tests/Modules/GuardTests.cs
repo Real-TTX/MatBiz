@@ -65,7 +65,7 @@ public sealed class GuardTests
         var member = app.ClientAs(TestActors.Person(company.Id));
 
         var list = await member.GetJsonAsync<List<JsonElement>>("/api/apps/v1/modules");
-        var sample = Assert.Single(list);
+        var sample = Assert.Single(list, m => !ProductModules.Owns(m.GetProperty("id").GetString()!));
         Assert.Equal(("sample", "Beispielmodul", true), (sample.GetProperty("id").GetString(), sample.GetProperty("name").GetString(), sample.GetProperty("isOn").GetBoolean()));
 
         using (var forbidden = await member.PostJsonAsync("/api/apps/v1/modules/sample/disable", new { }))

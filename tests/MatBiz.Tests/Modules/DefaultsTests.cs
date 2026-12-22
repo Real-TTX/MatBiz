@@ -29,11 +29,11 @@ public sealed class DefaultsTests
         Assert.Equal([true], app.Probe.EnablesOf("alpha", own.Id));
         Assert.Empty(app.Probe.EnablesOf("beta", own.Id));
         Assert.Equal(own.Id, app.Probe.Enables.Single(e => e.Company == own.Id).ActorCompany);
-        Assert.Equal(["alpha", "sample"], app.Modules.On(own.Id).Select(m => m.Id));
+        Assert.Equal(["alpha", "sample"], ProductModules.Without(app.Modules.On(own.Id).Select(m => m.Id)));
 
         // an industry (the development one names sample): only its modules
         var muster = await app.CreateCompanyAsync("Muster", "muster");
-        Assert.Equal(["sample"], app.Modules.On(muster.Id).Select(m => m.Id));
+        Assert.Equal(["sample"], ProductModules.Without(app.Modules.On(muster.Id).Select(m => m.Id)));
         Assert.Empty(app.Probe.EnablesOf("alpha", muster.Id));
     }
 
@@ -57,7 +57,7 @@ public sealed class DefaultsTests
         Assert.Equal([("alpha", true), ("delta", true), ("sample", false)], await RowsAsync(after, active.Id));
         Assert.Equal([true], after.Probe.EnablesOf("delta", active.Id));
         Assert.Empty(after.Probe.EnablesOf("alpha", active.Id));
-        Assert.Equal(["alpha", "delta"], after.Modules.On(active.Id).Select(m => m.Id));
+        Assert.Equal(["alpha", "delta"], ProductModules.Without(after.Modules.On(active.Id).Select(m => m.Id)));
 
         Assert.Equal([("alpha", true), ("sample", true)], await RowsAsync(after, inactive.Id));
         Assert.Empty(after.Probe.EnablesOf("delta", inactive.Id));
@@ -66,5 +66,5 @@ public sealed class DefaultsTests
     private static Task<List<(string, bool)>> RowsAsync(BizFactory app, long company) =>
         app.AsAsync(TestActors.System(company), async sp =>
             (await sp.GetRequiredService<KernelDbContext>().Set<ModuleState>().AsNoTracking().OrderBy(s => s.ModuleId).ToListAsync())
-                .Select(s => (s.ModuleId, s.IsEnabled)).ToList());
+                .Where(s => !ProductModules.Owns(s.ModuleId)).Select(s => (s.ModuleId, s.IsEnabled)).ToList());
 }

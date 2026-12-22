@@ -2748,6 +2748,238 @@
           }
         }
       }
+    },
+    "/api/apps/v1/documents": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.getDocuments",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.postDocuments",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiledDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/documents/{id}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.getDocumentsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiledDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.putDocumentsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiledDocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiledDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.deleteDocumentsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiledDocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/documents/{id}/versions": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.getDocumentsByIdVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FiledDocumentVersionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.postDocumentsByIdVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiledDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/documents/{id}/content": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "operationId": "documents.getDocumentsByIdContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3290,6 +3522,250 @@
           }
         },
         "description": "The answer of \u0060POST device/poll\u0060 once the person allowed the device: the key, given out exactly once."
+      },
+      "FiledDocumentDto": {
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "kindLabel",
+          "description",
+          "tags",
+          "currentVersion",
+          "fileName",
+          "contentType",
+          "size",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the document (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The title."
+          },
+          "kind": {
+            "type": "string",
+            "description": "The key of its kind in the value list \u0060documents.kind\u0060 (\u0060contract\u0060, \u0060certificate\u0060 \u2026)."
+          },
+          "kindLabel": {
+            "type": "string",
+            "description": "The name of the kind in the company\u0027s list."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The description; null for none."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tags."
+          },
+          "currentVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The number of the current version (1, 2, \u2026).",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The file name of the current version."
+          },
+          "contentType": {
+            "type": "string",
+            "description": "The content type of the current version, made out from its bytes."
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The size of the current version in bytes.",
+            "format": "int64"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting, a newer one in the meantime is a conflict.",
+            "format": "int64"
+          },
+          "created": {
+            "type": "string",
+            "description": "When the document was uploaded (UTC).",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "description": "When the document last changed (UTC): a new version changes it too.",
+            "format": "date-time"
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields of the kind \u0060documents.document\u0060 (\u0060{\u0022key\u0022: value}\u0060); null without values.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiledDocumentVersionDto"
+            },
+            "description": "The versions, newest first."
+          }
+        },
+        "description": "A filed document as pages and the API see it, with its versions (newest first)."
+      },
+      "FiledDocumentInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose for a new document (a uuid); null lets the server choose. Ignored when changing.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The title, at most 200 characters; when uploading, empty means the file name without its ending."
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the kind (value list \u0060documents.kind\u0060); empty means \u0060other\u0060."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The description."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The tags (at most 20, each at most 60 characters; doubles count once)."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields (\u0060{\u0022key\u0022: value}\u0060); a field that is left out keeps its value.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (\u0060PUT\u0060 and \u0060DELETE\u0060).",
+            "format": "int64"
+          }
+        },
+        "description": "What describes a filed document (the file comes separately): to upload one, to change one, and the revision to delete one."
+      },
+      "FiledDocumentVersionDto": {
+        "required": [
+          "number",
+          "fileName",
+          "contentType",
+          "size",
+          "sha256",
+          "comment",
+          "created",
+          "createdBy"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The number of the version (1, 2, \u2026).",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The file name, cleaned."
+          },
+          "contentType": {
+            "type": "string",
+            "description": "The content type, made out from the bytes."
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The size in bytes.",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The SHA-256 of the content, lower case hex: proves the file is unchanged."
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is new in this version; null for nothing."
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was uploaded (UTC).",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the person who uploaded it, as it was then; null for the system."
+          }
+        },
+        "description": "One version of a filed document: one uploaded file. The file itself lies in the file store of the kernel (K-15)."
       },
       "JsonElement": {},
       "LookupValueInput": {
@@ -3962,6 +4438,9 @@
   "tags": [
     {
       "name": "kernel"
+    },
+    {
+      "name": "documents"
     }
   ]
 }

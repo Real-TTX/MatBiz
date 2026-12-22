@@ -18,8 +18,8 @@ public sealed class MigrationTests
         var migrator = app.Services.GetRequiredService<BizMigrator>();
 
         // the host's own database (K-03, schema host) belongs to no module: right after the kernel
-        Assert.Equal([typeof(KernelDbContext), typeof(MatBiz.Host.Data.HostDbContext), typeof(AlphaDbContext), typeof(BetaDbContext), typeof(SampleDbContext)], migrator.Contexts);
-        Assert.Equal(["alpha", "beta", "gamma", "sample"], app.Modules.All.Select(m => m.Id));
+        Assert.Equal([typeof(KernelDbContext), typeof(MatBiz.Host.Data.HostDbContext), typeof(AlphaDbContext), typeof(BetaDbContext), typeof(SampleDbContext)], migrator.Contexts.Where(t => !ProductModules.Owns(t)));
+        Assert.Equal(["alpha", "beta", "gamma", "sample"], ProductModules.Without(app.Modules.All.Select(m => m.Id)));
 
         var company = await app.CreateCompanyAsync("Schema");
         Assert.False(app.Modules.IsOn("beta", company.Id));
