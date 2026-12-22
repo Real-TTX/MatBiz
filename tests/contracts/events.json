@@ -140,6 +140,44 @@
     ]
   },
   {
+    "type": "kernel.import.completed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "transfer.Event.ImportCompleted",
+    "fields": [
+      {
+        "name": "job",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "target",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fileName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rows",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "imported",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "failed",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "kernel.mail.failed",
     "version": 1,
     "moduleId": "kernel",
