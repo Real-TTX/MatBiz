@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Sample.Business;
@@ -37,6 +38,9 @@ public sealed class SampleModule : BizModule
     /// <summary>The most notes a company keeps: one limit for the installation.</summary>
     public const string MaxNotes = "sample.maxNotes";
 
+    /// <summary>The kind of record of a note: it carries custom fields (K-10).</summary>
+    public const string NoteType = "sample.note";
+
     public override string Id => ModuleIds.Sample;
 
     public override string Icon => "file-text";
@@ -60,7 +64,9 @@ public sealed class SampleModule : BizModule
             Options = [new SettingOption("cards", "sample.Setting.Layout.Cards"), new SettingOption("table", "sample.Setting.Layout.Table")],
         })
         .Setting(new SettingDefinition(ApiKey, "sample.Setting.ApiKey", SettingType.Secret) { HintKey = "sample.Setting.ApiKey.Hint", Group = "sample.Setting.Group.Service" })
-        .Setting(new SettingDefinition(MaxNotes, "sample.Setting.MaxNotes", SettingType.Number) { Default = "100", Min = 1, Max = 10000, Scope = SettingScope.Global });
+        .Setting(new SettingDefinition(MaxNotes, "sample.Setting.MaxNotes", SettingType.Number) { Default = "100", Min = 1, Max = 10000, Scope = SettingScope.Global })
+        .CustomFields(NoteType, "sample.Fields.Note")
+        .Lookup("sample.mood", "sample.Lookup.Mood", new LookupSeed("good", "sample.Mood.Good"), new LookupSeed("calm", "sample.Mood.Calm"), new LookupSeed("busy", "sample.Mood.Busy"));
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {

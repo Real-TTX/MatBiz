@@ -52,6 +52,11 @@ public sealed class DataTests
         // K-08: INumbers.NextAsync takes the caller's context (as the public base BizDbContext) to take the number on its connection and in
         // its transaction (ARCHITECTURE 5.2): a failed save gives the number back. Nothing of the context comes out.
         "MatBiz.Kernel.Numbers.INumbers",
+
+        // K-10: the filters of custom fields in the database (jsonb @>) and the mapping of their column: no services, but the module SDK's
+        // part for a module's Data/ and Business/, which apply them to their own queries and models (ARCHITECTURE 5.1).
+        "MatBiz.Kernel.Fields.CustomFieldQuery",
+        "MatBiz.Kernel.Fields.CustomValuesModel",
     ];
 
     /// <summary>Services (full names) whose constructors may take something from outside MatBiz and the framework. Each entry gets a comment why. Empty.</summary>

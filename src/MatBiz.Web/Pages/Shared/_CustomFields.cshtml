@@ -7,12 +7,12 @@
     (read them with CustomFieldForm.Read); an error of the check stands at its field. A reference is a picker that asks for suggestions
     (K-13 answers them); it posts the id of the record.
 *@
-@foreach (var section in Model.Fields.GroupBy(f => f.Field.Section ?? string.Empty))
+@foreach (var part in Model.Fields.GroupBy(f => f.Field.Section ?? string.Empty))
 {
-    <div class="mat-card" data-custom-section="@section.Key">
-        <div class="mat-card__head"><h2 class="mat-card__title">@(section.Key.Length == 0 ? L["fields.More"].Value : section.Key)</h2></div>
+    <div class="mat-card" data-custom-section="@part.Key">
+        <div class="mat-card__head"><h2 class="mat-card__title">@(part.Key.Length == 0 ? L["fields.More"].Value : part.Key)</h2></div>
         <div class="mat-card__body mat-form">
-            @foreach (var input in section)
+            @foreach (var input in part)
             {
                 var f = input.Field;
                 var name = CustomFieldForm.Prefix + f.Key;

@@ -34,5 +34,10 @@
   "sample.Setting.Layout.Table": "Table",
   "sample.Setting.ApiKey": "API key",
   "sample.Setting.ApiKey.Hint": "The key of another service, stored encrypted.",
-  "sample.Setting.MaxNotes": "At most this many notes per company"
+  "sample.Setting.MaxNotes": "At most this many notes per company",
+  "sample.Fields.Note": "Note",
+  "sample.Lookup.Mood": "Mood",
+  "sample.Mood.Good": "Good",
+  "sample.Mood.Calm": "Calm",
+  "sample.Mood.Busy": "Busy"
 }
