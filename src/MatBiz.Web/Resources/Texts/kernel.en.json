@@ -1,0 +1,5 @@
+{
+  "kernel.Error.NoCompany": "Choose the company you work in first.",
+  "kernel.Error.WrongCompany": "This record belongs to another company.",
+  "kernel.Error.Conflict": "Someone changed this in the meantime. Reload the page and try again."
+}

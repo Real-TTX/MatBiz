@@ -248,6 +248,22 @@ public static partial class ArchitectureRules
         return violations;
     }
 
+    /// <summary>
+    /// No line of the <c>.cs</c> files <paramref name="files"/> switches the query filter <c>Company</c> off: no <c>IgnoreQueryFilters()</c>
+    /// without names (it switches every filter off) and none that names the filter (<c>"Company"</c>, <c>CompanyFilter</c>). Switching
+    /// <c>SoftDelete</c> off by name is fine. Comment lines do not count.
+    /// </summary>
+    public static IReadOnlyList<string> CompanyFilterSwitchedOff(IEnumerable<string> files) =>
+        [.. files
+            .SelectMany(Lines)
+            .Where(l => !IsCommentLine(l.Text) && SwitchesCompanyFilterOff(l.Text))
+            .Select(l => $"{l.Where}: {l.Text.Trim()}")];
+
+    /// <summary>Whether a line of code switches the query filter <c>Company</c> off (see <see cref="CompanyFilterSwitchedOff"/>).</summary>
+    public static bool SwitchesCompanyFilterOff(string line) =>
+        IgnoreQueryFiltersRegex().Matches(line).Any(m =>
+            (m.Groups["close"].Success && m.Groups["names"].Value.Trim().Length == 0) || m.Groups["names"].Value.Contains("Company", StringComparison.Ordinal));
+
     /// <summary>The services: the public types of a MatBiz namespace <c>*.Business</c> of the modules and the public types of the kernel (without DbContexts and migrations).</summary>
     public static IEnumerable<Type> Services(IEnumerable<Assembly> modules, Assembly kernel) =>
         TypesOf(modules).Where(t => t.IsVisible && HasSegment(t.Namespace, "Business"))
@@ -711,4 +727,8 @@ public static partial class ArchitectureRules
 
     [GeneratedRegex("[äöüÄÖÜß]")]
     private static partial Regex UmlautRegex();
+
+    // the arguments up to the closing parenthesis of the call: IgnoreQueryFilters(), IgnoreQueryFilters([BizDbContext.SoftDeleteFilter])
+    [GeneratedRegex(@"\bIgnoreQueryFilters\s*\((?<names>[^)]*)(?<close>\))?")]
+    private static partial Regex IgnoreQueryFiltersRegex();
 }

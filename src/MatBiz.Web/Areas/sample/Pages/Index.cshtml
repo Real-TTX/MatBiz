@@ -4,7 +4,10 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["sample.Title"].Value;
     ViewData["PageSub"] = L["sample.Sub"].Value;
-    var empty = new EmptyStateModel("file-text", L["sample.Empty.Title"].Value, L["sample.Empty.Text"].Value, First: true);
+    var empty = new EmptyStateModel("file-text", L["sample.Empty.Title"].Value, L["sample.Empty.Text"].Value, true, "/sample/Edit", L["sample.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/sample/Edit">@L["sample.New"]</a>
 }
 @if (Model.Notes.Count == 0)
 {
@@ -16,15 +19,15 @@ else
         <thead>
             <tr>
                 <th scope="col">@L["sample.Column.Title"]</th>
-                <th scope="col">@L["sample.Column.Text"]</th>
+                <th scope="col">@L["sample.Column.Body"]</th>
             </tr>
         </thead>
         <tbody>
             @foreach (var note in Model.Notes)
             {
                 <tr>
-                    <td class="mat-table__primary" data-label="@L["sample.Column.Title"]">@note.Title</td>
-                    <td data-label="@L["sample.Column.Text"]">@note.Text</td>
+                    <td class="mat-table__primary" data-label="@L["sample.Column.Title"]"><a href="/sample/Edit?id=@note.Id">@note.Title</a></td>
+                    <td data-label="@L["sample.Column.Body"]">@note.Body</td>
                 </tr>
             }
         </tbody>

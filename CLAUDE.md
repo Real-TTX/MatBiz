@@ -68,6 +68,10 @@ an exception is a named entry in the list of that test, with a comment why:
 - Every module brings its own end-to-end flow (`tests/e2e/flows/<nn>-<module>.mjs`, a default function and `shots`) and its own seeder
   (`IDemoData` through the module's public services, registered with `AddDemoData<T>()`); nobody edits `run.mjs` or a list for that.
   Playwright starts only its own headless shell, never Edge or Chrome: `launch()` in `tests/e2e/lib.mjs` stops when the shell is missing.
+- Migrations (one schema and history per module, `BizMigrator` runs them at the start, the kernel first):
+  `dotnet ef migrations add <Name> --project src/Modules/MatBiz.<Name> --startup-project src/Modules/MatBiz.<Name> --output-dir Data/Migrations`
+  (the kernel: `src/MatBiz.Kernel` for both), then make the new migration class `internal`. Two kernel packages side by side: the one
+  merged later makes its migration anew (`migrations remove`, then `add`), never merge `KernelDbContextModelSnapshot.cs` by hand.
 - Run: `dotnet run --project src/MatBiz` with `MATBIZ__Database__Host=…` (and `__Port`, `__Username`, `__Password`); it creates the
   database when it is missing and listens on http://localhost:2501 (`/api/health`, `/sample` in Development).
 - Container (owner's machine): `./scripts/redeploy.ps1` builds the image and starts the stack `local` (app 2501, pgAdmin 2502,
@@ -89,6 +93,9 @@ A new module: folder `src/Modules/MatBiz.<Name>`, one line in `MatBiz.slnx`, pag
   draws them through a host partial (`<partial name="_Connections" />`).
 - `section` is a Razor keyword.
 - `jsonb` columns cannot be searched with `Contains` in LINQ.
+- Data: entities derive from `CompanyEntity` (or `BizEntity`); `BizDbContext` fills `AppId`, `Revision`, company and audit columns, and
+  writes change log, outbox and audit in the transaction of the save. Never switch the query filter `Company` off; raw SQL raises
+  `Revision` itself and calls `LogChangeAsync`; a migration's raw SQL names no schema (the host may prefix every schema).
 - Playwright only with its own headless shell (`%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*`), never Edge or Chrome on
   Windows (each start costs a failed Windows logon).
 - Never run tests against Docker Desktop on the development PC; never two test runs at the same time.

@@ -1,6 +1,8 @@
 using System.Net;
 using MatBiz.Contracts.Sample;
+using MatBiz.Sample.Business;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.TestBase;
 
@@ -34,13 +36,13 @@ public sealed class PageKitTests(BizFactory app)
     [DatabaseFact]
     public async Task The_api_reads_as_json()
     {
-        var client = app.ApiClient();
-        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+        var admin = TestActors.Admin(Random.Shared.NextInt64(1_000_000, long.MaxValue / 2));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<SampleService>().SaveAsync(new SampleNoteInput(null, "First note", null), null));
 
-        var notes = await client.GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes");
-        using var post = await client.PostJsonAsync("/api/apps/v1/sample/notes", new { title = "x" });
+        var notes = await app.ClientAs(admin).GetJsonAsync<List<SampleNoteDto>>("/api/apps/v1/sample/notes");
+        using var post = await app.ApiClient().PostJsonAsync("/api/apps/v1/sample/notes", new { title = "x" });
 
-        Assert.Equal("First note", notes[0].Title);
+        Assert.Equal("First note", Assert.Single(notes).Title);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, post.StatusCode);
     }
 }

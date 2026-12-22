@@ -18,14 +18,15 @@ public sealed partial class DoorTests
             .ToList();
         Assert.Empty(knowing);
 
-        // ... no product assembly has a host besides the standalone one ...
+        // ... no product assembly has a host besides the standalone one (and the one of dotnet ef, K-01, which is always nobody) ...
         var hosts = new[] { typeof(Program), typeof(IBizHost), typeof(Web.Hosting.MatBizWeb), typeof(Sample.SampleServices) }
             .Select(t => t.Assembly)
             .SelectMany(a => a.GetTypes())
             .Where(t => typeof(IBizHost).IsAssignableFrom(t) && !t.IsInterface)
             .Select(t => t.FullName)
             .ToList();
-        Assert.Equal(["MatBiz.Host.Platform.StandaloneBizHost"], hosts);
+        Assert.Equal(["MatBiz.Host.Platform.StandaloneBizHost", "MatBiz.Kernel.Data.BizDbDependencies+DesignTimeHost"], hosts.Order(StringComparer.Ordinal));
+        Assert.Equal(BizActor.Nobody, Kernel.Data.BizDbDependencies.DesignTime.Host.Actor);
 
         // ... and the app without the fixture's door sees nobody in a request that carries it
         await using var app = new TestApp(db: null, sample: false);

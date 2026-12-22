@@ -3,9 +3,9 @@ namespace MatBiz.Contracts;
 /// <summary>
 /// A rule of MatBiz said no. The business layer throws it; a page shows <see cref="TextKey"/> (with <see cref="Args"/>) next to
 /// <see cref="Field"/>, the API answers with <see cref="Code"/>. It never carries a finished sentence: the text comes from the catalogue in the
-/// language of the one who reads it.
+/// language of the one who reads it. <see cref="BizConflictException"/> is the one kind of it that carries more (the current revision).
 /// </summary>
-public sealed class BizException : Exception
+public class BizException : Exception
 {
     /// <summary>A rule says no.</summary>
     /// <param name="code">The machine-readable reason, lower case with underscores (<c>no_company</c>), stable for clients.</param>

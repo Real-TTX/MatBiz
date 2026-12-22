@@ -22,7 +22,8 @@ public sealed class DemoTests
 
         Assert.Contains(afterFirst, n => n.Title == "Beispielfirma Klangwerk");
         Assert.Equal(afterFirst, afterSecond);
-        Assert.Equal(first.Get("sample.note"), second.Get("sample.note"));
+        Assert.Equal(first.GetAppId("sample.note"), second.GetAppId("sample.note"));
+        Assert.Single(afterSecond, n => n.Title == "Beispielfirma Klangwerk");
     }
 
     [DatabaseFact]
@@ -42,7 +43,7 @@ public sealed class DemoTests
         // the sample module's seeder (900) runs after these three; each ran as the system and found what the one before remembered
         Assert.Equal(["early System 0", "middle System 1", "late System 2"], log);
         Assert.Equal(2, context.Find("late.count"));
-        Assert.True(context.Find("sample.note") > 0);
+        Assert.NotNull(context.FindAppId("sample.note"));
     }
 
     [DatabaseFact]
@@ -62,8 +63,7 @@ public sealed class DemoTests
 
         var notes = await NotesAsync(app);
 
-        Assert.DoesNotContain(notes, n => n.Title == "Beispielfirma Klangwerk");
-        Assert.Equal(2, notes.Count);
+        Assert.Empty(notes);
     }
 
     [Fact]
@@ -81,9 +81,9 @@ public sealed class DemoTests
         Assert.EndsWith(".example", k.Domain, StringComparison.Ordinal);
     }
 
-    // as the system: German, whatever the culture of the machine
+    // as the system in the company of the demo: German, whatever the culture of the machine
     private static Task<List<Contracts.Sample.SampleNoteDto>> NotesAsync(BizFactory app) =>
-        app.AsAsync(TestActors.System(null), async sp => (await sp.GetRequiredService<SampleService>().ListAsync()).ToList());
+        app.AsAsync(TestActors.System(DemoContext.DefaultCompanyId), async sp => (await sp.GetRequiredService<SampleService>().ListAsync()).ToList());
 
     private abstract class Recording(List<string> log, IBizHost host) : IDemoData
     {

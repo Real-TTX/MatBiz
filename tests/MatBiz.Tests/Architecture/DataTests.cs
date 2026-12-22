@@ -5,13 +5,50 @@ public sealed class DataTests
 {
     /// <summary>
     /// Types (full names) of the kernel and the modules that may be public although they are a DbContext, a migration, an entity of a
-    /// DbSet or live in <c>*.Data</c>/<c>*.Models</c>. Each entry gets a comment why (K-01: <c>BizDbContext</c> and the base classes of the
-    /// entities). Empty.
+    /// DbSet or live in <c>*.Data</c>/<c>*.Models</c>. Each entry gets a comment why.
     /// </summary>
-    private static readonly string[] PublicDataExceptions = [];
+    private static readonly string[] PublicDataExceptions =
+    [
+        // K-01: the base of every module's context (ARCHITECTURE 5.1); a module in another assembly derives from it, so it must be public.
+        // Its own data (the outbox) stays internal.
+        "MatBiz.Kernel.Data.BizDbContext",
 
-    /// <summary>Services (full names) whose public members may use a queryable, EF Core or data types. Each entry gets a comment why. Empty.</summary>
-    private static readonly string[] LeakingServiceExceptions = [];
+        // K-01: the base classes and markers of the entities (ARCHITECTURE 5.1); every module's internal entity derives from or carries them.
+        "MatBiz.Kernel.Data.BizEntity",
+        "MatBiz.Kernel.Data.CompanyEntity",
+        "MatBiz.Kernel.Data.ICompanyOwned",
+        "MatBiz.Kernel.Data.ISoftDeletable",
+        "MatBiz.Kernel.Data.INotAudited",
+        "MatBiz.Kernel.Data.INotInChangeLog",
+        "MatBiz.Kernel.Data.NoAuditAttribute",
+        "MatBiz.Kernel.Data.RecordTypeAttribute",
+        "MatBiz.Kernel.Data.UpdateState",
+
+        // K-01: what a module hands to BizDbContext.LogChangeAsync after raw SQL.
+        "MatBiz.Kernel.Data.ChangeKind",
+
+        // K-01: what a module's context takes besides its options, the factory for dotnet ef it derives from and the registration it calls
+        // (AddBizDbContext); all of them belong to the module SDK's data part.
+        "MatBiz.Kernel.Data.BizDbDependencies",
+        "MatBiz.Kernel.Data.BizDesignTimeFactory`1",
+        "MatBiz.Kernel.Data.BizDataServices",
+    ];
+
+    /// <summary>Services (full names) whose public members may use a queryable, EF Core or data types. Each entry gets a comment why.</summary>
+    private static readonly string[] LeakingServiceExceptions =
+    [
+        // K-01: the base class and the marker of soft-deletable entities (public, see above) carry UpdateState of MatBiz.Kernel.Data; they
+        // are no services, but every public type of the kernel is checked as one.
+        "MatBiz.Kernel.Data.CompanyEntity",
+        "MatBiz.Kernel.Data.ISoftDeletable",
+
+        // K-01: the members of the enums UpdateState and ChangeKind are of their own type (public, see above).
+        "MatBiz.Kernel.Data.UpdateState",
+        "MatBiz.Kernel.Data.ChangeKind",
+
+        // K-01: BizDbDependencies.DesignTime, the dependencies of dotnet ef, is of its own type (public, see above).
+        "MatBiz.Kernel.Data.BizDbDependencies",
+    ];
 
     /// <summary>Services (full names) whose constructors may take something from outside MatBiz and the framework. Each entry gets a comment why. Empty.</summary>
     private static readonly string[] ServiceDependencyExceptions = [];
@@ -31,4 +68,9 @@ public sealed class DataTests
     [Fact]
     public void The_services_are_found() =>
         Assert.Contains(ArchitectureRules.Services(Layers.Modules, Layers.Kernel), t => t.FullName == "MatBiz.Sample.Business.SampleService");
+
+    /// <summary>The query filter <c>Company</c> stays on in every module: whoever works across companies does so company by company (<c>IBizHost.RunAs</c>).</summary>
+    [Fact]
+    public void No_module_switches_the_company_filter_off() =>
+        Expect.None(ArchitectureRules.CompanyFilterSwitchedOff(Repo.SourceFiles(Repo.Modules, ".cs")));
 }

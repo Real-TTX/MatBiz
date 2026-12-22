@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Sample;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
@@ -5,9 +6,8 @@ using MatBiz.Kernel.Texts;
 namespace MatBiz.Sample.Business;
 
 /// <summary>
-/// The demo data of the sample module: one note about the sample company, through <see cref="SampleService"/> like every seeder. It finds
-/// its note by the title and adds it only when it is missing. Until K-01 gives the module a table the note lives in memory, so it is there
-/// for the process that seeded it (the tests); <c>--demo</c> shows the way.
+/// The demo data of the sample module: one note about the sample company, through <see cref="SampleService"/> like every seeder, in the
+/// company of the demo. It finds its note by the title and adds it only when it is missing.
 /// </summary>
 public sealed class SampleDemo(SampleService notes, IBizHost host) : IDemoData
 {
@@ -24,9 +24,10 @@ public sealed class SampleDemo(SampleService notes, IBizHost host) : IDemoData
     public async Task SeedAsync(DemoContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var title = Text.In(host.Actor.Language, TitleKey);
+        var language = host.Actor.Language;
+        var title = Text.In(language, TitleKey);
         var existing = (await notes.ListAsync(ct)).FirstOrDefault(n => n.Title == title);
-        var note = existing ?? await notes.AddAsync(TitleKey, TextKey, ct);
+        var note = existing ?? await notes.SaveAsync(new SampleNoteInput(null, title, Text.In(language, TextKey)), revision: null, ct);
         context.Remember("sample.note", note.Id);
     }
 }

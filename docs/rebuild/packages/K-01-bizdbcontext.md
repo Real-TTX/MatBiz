@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-02]
-status: in-arbeit
+status: fertig
 ---
 
 # K-01 · `BizDbContext`: Firma, Audit, Revision, Änderungsprotokoll, Outbox
@@ -107,26 +107,26 @@ des Mandanten.
 
 ## Fertig, wenn
 
-- [ ] `BizDbContextTests.The_data_of_one_company_is_invisible_to_another` (Port) und `…A_record_of_another_company_is_never_changed`
+- [x] `BizDbContextTests.The_data_of_one_company_is_invisible_to_another` (Port) und `…A_record_of_another_company_is_never_changed`
       (Änderung und Löschung mit gefälschter Id scheitern mit `wrong_company`), `…Without_a_company_nothing_is_created`.
-- [ ] `…A_delete_is_soft_audited_and_published` (Port): Die Zeile bleibt mit `UpdateState = 0`, die Liste zeigt sie nicht mehr, die
+- [x] `…A_delete_is_soft_audited_and_published` (Port): Die Zeile bleibt mit `UpdateState = 0`, die Liste zeigt sie nicht mehr, die
       Test-Senke hat einen Eintrag `deleted`, in `sample.OutboxMessage` liegt das Ereignis.
-- [ ] `…Every_change_raises_the_revision_and_writes_one_line_to_the_change_log`: anlegen, ändern, löschen ergibt die Revisionen 1, 2, 3
+- [x] `…Every_change_raises_the_revision_and_writes_one_line_to_the_change_log`: anlegen, ändern, löschen ergibt die Revisionen 1, 2, 3
       und drei Zeilen mit `sample.note`; `AppId` bleibt gleich und lässt sich nicht überschreiben.
-- [ ] `…A_failed_save_leaves_nothing_behind`: Scheitert das Speichern (verletzter Index), gibt es weder Zeile im Änderungsprotokoll noch
+- [x] `…A_failed_save_leaves_nothing_behind`: Scheitert das Speichern (verletzter Index), gibt es weder Zeile im Änderungsprotokoll noch
       Ereignis noch Audit-Eintrag.
-- [ ] `…A_stale_revision_is_a_conflict`: `SaveAsync` mit alter `revision` wirft `BizConflictException` mit der aktuellen Revision; zwei
+- [x] `…A_stale_revision_is_a_conflict`: `SaveAsync` mit alter `revision` wirft `BizConflictException` mit der aktuellen Revision; zwei
       gleichzeitige Änderungen desselben Datensatzes ergeben genau einen Erfolg.
-- [ ] `ChangeLogTests.A_reader_never_skips_a_change_that_commits_late`: Ein Vorgang schreibt und bleibt offen, ein zweiter schreibt und
+- [x] `ChangeLogTests.A_reader_never_skips_a_change_that_commits_late`: Ein Vorgang schreibt und bleibt offen, ein zweiter schreibt und
       schließt; `ReadAsync` liefert vor dem Abschluss des ersten keine der beiden Zeilen und danach beide in der Reihenfolge von `Seq`.
-- [ ] `…A_secret_never_reaches_the_audit_record`: Ein Feld mit `[NoAudit]` fehlt in den Feldänderungen.
-- [ ] `MigrationTests.Every_schema_has_its_own_history`: nach dem Start gibt es `kernel.__EFMigrationsHistory` und
+- [x] `…A_secret_never_reaches_the_audit_record`: Ein Feld mit `[NoAudit]` fehlt in den Feldänderungen.
+- [x] `MigrationTests.Every_schema_has_its_own_history`: nach dem Start gibt es `kernel.__EFMigrationsHistory` und
       `sample.__EFMigrationsHistory`; ein zweiter Start ändert nichts; `dotnet ef migrations has-pending-model-changes` meldet für
       beide Kontexte keine offene Änderung.
-- [ ] `…A_schema_prefix_moves_every_schema`: mit `SchemaPrefix = "matbiz_"` liegen Tabellen, Migrationshistorie und Änderungsprotokoll
+- [x] `…A_schema_prefix_moves_every_schema`: mit `SchemaPrefix = "matbiz_"` liegen Tabellen, Migrationshistorie und Änderungsprotokoll
       in `matbiz_kernel` und `matbiz_sample`; ohne Präfix in `kernel` und `sample`.
-- [ ] `/sample` legt eine Notiz an, ändert und löscht sie (Seite und `GET /api/apps/v1/sample/notes`); Texte deutsch und englisch.
-- [ ] Architekturtests grün (soweit F-04 da ist; die Ausnahmeliste nennt `BizDbContext`, `BizEntity`, `CompanyEntity`), Build ohne Warnung.
+- [x] `/sample` legt eine Notiz an, ändert und löscht sie (Seite und `GET /api/apps/v1/sample/notes`); Texte deutsch und englisch.
+- [x] Architekturtests grün (soweit F-04 da ist; die Ausnahmeliste nennt `BizDbContext`, `BizEntity`, `CompanyEntity`), Build ohne Warnung.
 
 ## Hinweise
 
@@ -145,3 +145,32 @@ des Mandanten.
 - Zeitstempel sind UTC (`timestamp with time zone`); „jetzt" kommt aus `IBizHost.Clock`, nie aus `DateTime.UtcNow`.
 - Migration anlegen: `dotnet ef migrations add <Name> --project src/Modules/MatBiz.Sample --startup-project src/MatBiz` (prüfen: mit
   `PrivateAssets="compile"` aus F-02 findet das Werkzeug die Fabrik des Moduls trotzdem).
+
+### Umsetzung (22.12.2026)
+
+- **Leser des Änderungsprotokolls:** Nur `Txid < xmin` reicht mit einem `Seq`-Cursor nicht. Holt sich ein Vorgang A seine Nummer früh,
+  schreibt seine Zeile aber erst nach einem später begonnenen Vorgang B (kleinere `Seq` für B) und schließt vor B, liest der Leser A,
+  rückt den Cursor hinter B und verpasst B für immer. `ChangeLogReader` liest deshalb in der Reihenfolge (`Txid`, `Seq`) ab dem Paar der
+  Cursor-Zeile (deren `Txid` wird nachgeschlagen); der Cursor bleibt die `Seq` der letzten Zeile. Der Index ist darum
+  (`CompanyId`, `Txid`, `Seq`) statt (`CompanyId`, `Seq`). Test: `ChangeLogTests.A_reader_never_skips_a_change_whose_line_came_first_but_commits_last`.
+- `CompanyId` ist neben `Revision` Concurrency-Token: Auch ein untergeschobener Datensatz mit der eigenen Firma ändert keine fremde Zeile
+  (das `UPDATE` trifft nichts, `BizDbContext` meldet `wrong_company`).
+- `BizDesignTimeFactory<TContext>` hat keinen Parameter `schema`: Der Kontext nennt sein Schema selbst, Verbindung und Historie setzt
+  `BizDbContext.OnConfiguring`. Migrationen entstehen mit dem Modul als eigenem Startprojekt
+  (`--project src/Modules/MatBiz.Sample --startup-project src/Modules/MatBiz.Sample --output-dir Data/Migrations`; Kern: `src/MatBiz.Kernel`);
+  dafür tragen Kern und Module `Microsoft.EntityFrameworkCore.Design` mit `PrivateAssets="all"`. `dotnet ef` erzeugt die Migration
+  `public`, der Architekturtest verlangt `internal`: von Hand ändern.
+- Präfix: Das Modell trägt das Schema mit Präfix (Modell-Cache je Kontext und Schema), die Migrationen ohne; `BizMigrationsSqlGenerator`
+  schreibt beim Erzeugen des SQL das eigene Schema um, `PendingModelChangesWarning` ist nur mit Präfix aus. Roh-SQL in einer Migration
+  nennt kein Schema.
+- `BizConflictException` erbt von `BizException` (dafür ist `BizException` nicht mehr `sealed`); ein `catch (BizException)` fängt also
+  auch den Konflikt. Fehlertexte des Kerns stehen in `src/MatBiz.Web/Resources/Texts/kernel.*.json`.
+- `…A_secret_never_reaches_the_audit_record` steht bei den übrigen Audit-Tests in `BizDbContextTests`. Zusätzlich:
+  `…A_change_without_the_tracker_writes_its_line_in_the_callers_transaction` (`LogChangeAsync`), `MigrationTests.No_context_has_a_change_of_its_model_without_a_migration`
+  (wie `has-pending-model-changes`; von Hand geprüft: beide Kontexte ohne offene Änderung).
+- Demodaten: `DemoSeeder` lässt jeden Seeder als System in `DemoContext.CompanyId` laufen (bis K-02 die Zahl 1,
+  `DemoContext.DefaultCompanyId`; K-02 setzt dort die Id von Klangwerk). `DemoContext` merkt sich auch `AppId`s (`Remember(key, Guid)`,
+  `FindAppId`, `GetAppId`), denn die Ids der DTOs sind jetzt `AppId`s. `--demo` legt die Notiz von Klangwerk wirklich an.
+- Ohne Firma (bis K-02/K-03 im Browser immer) zeigt `/sample` den leeren Zustand und fragt die Datenbank nicht; Anlegen meldet
+  `no_company`. Den Ablauf Anlegen/Ändern/Löschen zeigt `SampleTests.The_page_creates_changes_and_deletes_a_note` mit `ClientAs`.
+- `MatBiz.Contracts` ist auf 0.2.0 gehoben (neue Typen, `SampleNoteDto` mit `Guid Id`, `Body`, `Revision`).

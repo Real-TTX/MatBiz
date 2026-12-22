@@ -7,7 +7,8 @@ namespace MatBiz.Kernel.Demo;
 
 /// <summary>
 /// Runs every registered <see cref="IDemoData"/> in its <see cref="IDemoData.Order"/> (then by <see cref="IDemoData.Key"/>), each in a scope
-/// of its own and as the system (<see cref="BizActor.System"/>), with one <see cref="DemoContext"/> for the whole run. Called by
+/// of its own and as the system (<see cref="BizActor.System"/>) in the company of the demo (<see cref="DemoContext.CompanyId"/>), with one
+/// <see cref="DemoContext"/> for the whole run. Called by
 /// <c>dotnet MatBiz.dll --demo</c> and by the tests; a normal start never makes demo data.
 /// </summary>
 public sealed class DemoSeeder(IServiceScopeFactory scopes, TimeProvider clock, ILogger<DemoSeeder> logger)
@@ -37,7 +38,7 @@ public sealed class DemoSeeder(IServiceScopeFactory scopes, TimeProvider clock, 
             using var scope = scopes.CreateScope();
             var host = scope.ServiceProvider.GetRequiredService<IBizHost>();
             var seeder = scope.ServiceProvider.GetServices<IDemoData>().Single(s => s.Key == key);
-            using (host.RunAs(BizActor.System(companyId: null)))
+            using (host.RunAs(BizActor.System(context.CompanyId)))
             {
                 logger.LogInformation("Demo data {Order} {Key} ...", order, key);
                 await seeder.SeedAsync(context, ct);

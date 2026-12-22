@@ -4,11 +4,16 @@ namespace MatBiz.Kernel.Demo;
 
 /// <summary>
 /// What the seeders of one run share: the fixed master data of the sample company (<see cref="Klangwerk"/>), the day the demo is made for
-/// (<see cref="Today"/>) and the ids one seeder leaves for the next (<see cref="Remember"/>, <see cref="Find"/>).
+/// (<see cref="Today"/>), the company the seeders work in (<see cref="CompanyId"/>) and the ids one seeder leaves for the next
+/// (<see cref="Remember(string, long)"/>, <see cref="Find"/>; ids outside the database with <see cref="Remember(string, Guid)"/>, <see cref="FindAppId"/>).
 /// </summary>
 public sealed class DemoContext
 {
+    /// <summary>The company of the demo until K-02 makes the sample company a record: the number the first company gets.</summary>
+    public const long DefaultCompanyId = 1;
+
     private readonly ConcurrentDictionary<string, long> _ids = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Guid> _appIds = new(StringComparer.Ordinal);
 
     /// <param name="today">The day the demo is made for, in the time zone of the company.</param>
     public DemoContext(DateOnly today)
@@ -21,6 +26,12 @@ public sealed class DemoContext
 
     /// <summary>The day the demo is made for (the host's clock, Europe/Berlin): dates and amounts of documents hang on it.</summary>
     public DateOnly Today { get; }
+
+    /// <summary>
+    /// The company the seeders work in: <see cref="DemoSeeder"/> runs each of them as the system in it. <see cref="DefaultCompanyId"/> until the
+    /// company seeder (K-02) sets the id of the sample company it made.
+    /// </summary>
+    public long CompanyId { get; set; } = DefaultCompanyId;
 
     /// <summary>Every id remembered so far, by key.</summary>
     public IReadOnlyDictionary<string, long> Remembered => _ids;
@@ -38,6 +49,20 @@ public sealed class DemoContext
     /// <summary>The id remembered under <paramref name="key"/>.</summary>
     /// <exception cref="InvalidOperationException">No seeder remembered it (a seeder with a lower <see cref="IDemoData.Order"/> is missing).</exception>
     public long Get(string key) => Find(key) ?? throw new InvalidOperationException($"No demo seeder remembered '{key}'.");
+
+    /// <summary>Keeps the id of a record outside the database (its <c>AppId</c>, the <c>Id</c> of its DTO) under <paramref name="key"/> for later seeders.</summary>
+    public void Remember(string key, Guid appId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        _appIds[key] = appId;
+    }
+
+    /// <summary>The app id remembered under <paramref name="key"/>; null when no seeder remembered it.</summary>
+    public Guid? FindAppId(string key) => _appIds.TryGetValue(key, out var id) ? id : null;
+
+    /// <summary>The app id remembered under <paramref name="key"/>.</summary>
+    /// <exception cref="InvalidOperationException">No seeder remembered it.</exception>
+    public Guid GetAppId(string key) => FindAppId(key) ?? throw new InvalidOperationException($"No demo seeder remembered '{key}'.");
 }
 
 /// <summary>

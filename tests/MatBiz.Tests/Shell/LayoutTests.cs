@@ -1,6 +1,9 @@
 using System.Text.RegularExpressions;
+using MatBiz.Contracts.Sample;
+using MatBiz.Sample.Business;
 using MatBiz.Tests.Support;
 using MatUi.Razor;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Shell;
 
@@ -83,16 +86,18 @@ public sealed partial class LayoutTests
         Assert.Contains("Skip to content", english, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [DatabaseFact]
     public async Task The_sample_shows_its_notes_as_a_table_in_the_shell()
     {
-        await using var app = new TestApp(db: null, sample: true);
+        await using var app = new BizFactory();
+        var admin = TestActors.Admin(7);
+        var note = await app.AsAsync(admin, sp => sp.GetRequiredService<SampleService>().SaveAsync(new SampleNoteInput(null, "Erste Notiz", "Text"), null));
 
-        var html = await app.CreateClient().GetStringAsync(new Uri("/sample", UriKind.Relative));
+        var html = await app.ClientAs(admin).GetStringAsync(new Uri("/sample", UriKind.Relative));
 
         Assert.Contains("class=\"mat-table-wrap\"", html, StringComparison.Ordinal);
         Assert.Contains("<caption class=\"mat-sr-only\">Beispielnotizen</caption>", html, StringComparison.Ordinal);
-        Assert.Contains("data-label=\"Titel\">Erste Notiz</td>", html, StringComparison.Ordinal);
+        Assert.Contains($"data-label=\"Titel\"><a href=\"/sample/Edit?id={note.Id}\">Erste Notiz</a></td>", html, StringComparison.Ordinal);
         Assert.Contains("<title>Beispielnotizen · MatBiz</title>", html, StringComparison.Ordinal);
     }
 

@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Sample.Pages.EditModel
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["sample.New"].Value : Model.Shown ?? string.Empty;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["sample.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["sample.Title"].Value, "/sample"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Title" label="@L["sample.Field.Title"]" required value="@Model.Title" maxlength="200" msg-required="@L["sample.Error.TitleRequired"]" full />
+            <mat-field name="Body" label="@L["sample.Field.Body"]" kind="textarea" value="@Model.Body" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["sample.Create"].Value : L["sample.Save"].Value)" back="/sample" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["sample.DeleteConfirm"]" />
+</form>

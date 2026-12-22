@@ -1,0 +1,5 @@
+{
+  "kernel.Error.NoCompany": "Wähle zuerst eine Firma, in der du arbeitest.",
+  "kernel.Error.WrongCompany": "Dieser Datensatz gehört zu einer anderen Firma.",
+  "kernel.Error.Conflict": "Jemand hat das inzwischen geändert. Lade die Seite neu und versuche es noch einmal."
+}

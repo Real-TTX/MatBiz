@@ -21,6 +21,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.*" PrivateAssets="compile;contentfiles;analyzers;build" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.*" PrivateAssets="compile;contentfiles;analyzers;build" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <!-- dotnet ef migrations add with this project as its own startup project; flows nowhere -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
   </ItemGroup>
 
   <ItemGroup>

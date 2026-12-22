@@ -60,6 +60,16 @@ public sealed class ArchitectureRulesTests
     public void The_real_tests_skip_the_bad_types() =>
         Assert.DoesNotContain(ArchitectureRules.TypesOf([typeof(BadDbContext).Assembly]), t => t == typeof(BadDbContext) || t == typeof(QueryableService));
 
+    [Theory]
+    [InlineData("var all = db.Note.IgnoreQueryFilters().ToList();", true)]
+    [InlineData("var all = db.Note.IgnoreQueryFilters([BizDbContext.CompanyFilter]);", true)]
+    [InlineData("var all = db.Note.IgnoreQueryFilters([\"Company\", \"SoftDelete\"]);", true)]
+    [InlineData("var gone = db.Note.IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]);", false)]
+    [InlineData("var gone = db.Note.IgnoreQueryFilters(", false)]
+    [InlineData("var notes = db.Note.ToList();", false)]
+    public void Switching_the_company_filter_off_is_found(string line, bool found) =>
+        Assert.Equal(found, ArchitectureRules.SwitchesCompanyFilterOff(line));
+
     [Fact]
     public void German_in_a_literal_is_found_but_not_in_a_comment()
     {

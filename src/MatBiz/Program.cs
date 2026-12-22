@@ -92,10 +92,11 @@ builder.Services.AddRazorPages();
 
 var app = builder.Build();
 
-// Wait for PostgreSQL and create the database when it is missing (the modules' schemas follow in K-01).
+// Wait for PostgreSQL, create the database when it is missing, then bring every schema up to date: the kernel, then every module.
 if (settings.Database.EnsureOnStart)
 {
     await BizDatabase.EnsureDatabaseAsync(settings.Database, app.Logger);
+    await app.Services.GetRequiredService<BizMigrator>().MigrateAllAsync();
 }
 
 if (demo)
