@@ -41,16 +41,6 @@ public interface IContactReader
     Task<IReadOnlyList<ContactMatch>> MatchAsync(string? vatId, string? iban, string? name, CancellationToken ct = default);
 }
 
-/// <summary>
-/// The usage of contacts by documents (V-01, implemented by the modules with documents, V-04): whether a contact may be deleted or must be
-/// locked because a document within its retention period names it.
-/// </summary>
-public interface IContactUsage
-{
-    /// <summary>The date of the youngest finalised document that names the contact; null when none does.</summary>
-    Task<DateOnly?> LastUsedAsync(Guid contactAppId, CancellationToken ct = default);
-}
-
 /// <summary>A contact in short.</summary>
 /// <param name="AppId">The contact.</param>
 /// <param name="Number">Its number.</param>
