@@ -138,3 +138,42 @@ Schema `staff`, Pflichtspalten aus ARCHITECTURE 5.1; das Konto ist die `PersonId
 - Datenschutz (Bericht 09, dort nicht nachgeprüft: Zugriff nach Rollen, sperren statt löschen): Krankheit ist ein Gesundheitsdatum.
   Ereignisse, Webhooks, Benachrichtigungen und die Kachel tragen nur „abwesend“, nie Art oder Notiz.
 - Entscheidung des Inhabers: Der Plan nimmt an, dass MatBiz Personal nur als leichte Zeit- und Urlaubsführung anbietet, ohne Lohn.
+
+## Umsetzung (22.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Staff` (`StaffModule`, Extension, Bereich Betrieb, Order 700, `Uses = [projects]`, Symbol `users`): Rechte
+  `staff.self` (Staff), `staff.read`, `staff.manage`, `staff.approve` (Manager); Menü „Meine Zeit“, „Beschäftigte“, „Abwesenheiten“ (Zahl offener
+  Anträge für `staff.approve`, `StaffApprovalBadge`), „Feiertage“; „Neu“: Beschäftigte(n) anlegen, Abwesenheit beantragen; Nummernkreis
+  `staff.employee` (`M-{NNNN}`); Einstellungen `staff.defaultWeeklyHours`, `staff.defaultVacationDays`, `staff.autoBreak`; vier Ereignisse
+  (`AbsenceEvent`, `EmployeeEvent`); eigene Felder `staff.employee`; Datensatzarten `staff.employee` (Suche nach Name/Nummer, nur
+  `staff.read`) und `staff.absence` (Recht `staff.read`, damit nur Leser die Ereignisse der Abwesenheiten abonnieren können; die Suche
+  listet keine Abwesenheiten); Kachel `staff.absent`; Demodaten `StaffDemo` (Order 700). Migration `Staff` (Schema `staff`).
+- **Abweichung Feature:** `staff.personnel` statt `staff` – der Kern verlangt das Präfix des Moduls mit Punkt (wie `documents.filing`).
+- **Regeln** in `MatBiz.Domain/Staff/StaffRules.cs` (Domain 0.9.0): `Hours`, `DefaultBreak`, `WorkingDays` (Muster + Feiertage),
+  `YearSummary` → `StaffYear`; `AbsenceKind`/`AbsenceStatus` liegen in der Domain (Contracts 0.29.0 nutzt sie). „Frei“ ist Anspruch minus
+  genommen minus beantragt; eine Abwesenheit über den Jahreswechsel zählt mit ihren Tagen im jeweiligen Jahr, auch bei der Prüfung des Anspruchs.
+- **Dienste:** `EmployeeService` (`CreateAsync(input)` statt `SaveAsync(input)` für neue, `SaveAsync(id, input, revision)` zum Ändern;
+  dazu `TodayAsync`, `FreePersonsAsync`, `DepartmentsAsync`), `WorkTimeService` (+ `GetAsync`), `AbsenceService` (`RequestAsync(employeeId?,
+  input)`, `DecideAsync(id, approve, note)`, `WithdrawAsync`, `CalendarAsync(year, month)`, `ListAsync(ListRequest)` und
+  `ListAsync(AbsenceQuery)`, `OpenCountAsync`), `HolidayService` (+ `GetAsync`). „Heute“ und „jetzt“ kommen aus `IBizHost.Clock` in der
+  Zeitzone der Firma (`ICompanyReader.CurrentAsync().TimeZone`, K-02).
+- **Daten:** zusätzlich `Absence.DecisionNote` (Wort der Entscheidung; `Note` und `DecisionNote` sind `[NoAudit]`). `WorkSession` ist
+  `IAuditChild` des Beschäftigten: jede Korrektur steht mit altem und neuem Wert in dessen Verlauf. Höchstens eine offene Zeit: eindeutiger
+  Teilindex `IX_WorkSession_EmployeeId_Open` (`"End" IS NULL AND "UpdateState" <> 0`); ein gleichzeitiges zweites Kommen wird `already_in`.
+  Ein vergessenes Gehen vom Vortag endet beim nächsten Kommen oder Gehen um 23:59.
+- **Sichtbarkeit:** eigene Daten mit `staff.self`, alle mit `staff.read`; Abwesenheiten (Liste, einzelne) auch mit `staff.approve`. Art und
+  Notizen nur für die Person und `staff.read`; wer nur genehmigt, sieht die Art offener Anträge (nie Krankheit, die sofort genehmigt ist).
+  Den eigenen Antrag entscheidet niemand, auch kein Verwalter (`own_request`).
+- **Hinweise (K-17):** Ein Handler des Moduls (`StaffAbsenceHandler` auf die eigenen Ereignisse) legt zu jedem Antrag einen Punkt
+  `staff.absence.request:<id>` mit `Permission = staff.approve` an und löst ihn bei der Entscheidung. K-17 kennt keinen Weg, eine Person direkt
+  zu benachrichtigen: Die Entscheidung erreicht die Person als Punkt `staff.absence.decided:<id>`, der ihr zugewiesen (`assigned`-Benachrichtigung)
+  und sofort gelöst wird. Titel nennen Name und Zeitraum, nie die Art.
+- **Seiten:** `/staff`, `/staff/Employees`, `/staff/Employees/Edit`, `/staff/Employees/Details?tab=times|absences|year` (Korrektur über
+  `&session=`), `/staff/Absences?view=requests|calendar|year` (Jahresübersicht aller dort), `/staff/Absences/Edit` (neu oder ansehen mit
+  Genehmigen/Ablehnen/Zurückziehen), `/staff/Holidays`. Der Kalender ist eine `mat-table` mit `data-table-scroll`; am Telefon zeigt jede Karte
+  nur die Tage der Abwesenheit.
+- **API:** wie in der Tabelle, dazu `GET clock`, `POST sessions` (eigene), `GET sessions/{id}`, `GET absences/{id}`, `GET years/{year}`,
+  `GET calendar/{year}/{month}`, `POST holidays/copy`; siehe docs/API.md. Endpunkte, die zwischen eigenen und fremden Daten unterscheiden,
+  prüfen das Recht im Dienst und stehen in `RightTests.OpenModuleEndpoints`.
+- **Nicht gemacht:** keine `IChangeRecords` (der Strom `GET changes` nennt Art und Id der Datensätze ohne Inhalt, Personaldaten bleiben so aus
+  dem allgemeinen Strom); kein Import/Export.

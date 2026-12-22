@@ -226,3 +226,27 @@ Firmen und Personen in einem Stamm; ein Kontakt ist Kunde, Lieferant, beides ode
 
 Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `invalid`, `not_in_list`, `parent_self`, `parent_descendant`,
 `parent_unknown`, `number_taken`, `kind_linked`, `not_person`, `not_company`, `locked`.
+
+### `staff` (Personal, E-13)
+
+Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit
+`staff.approve`); fremde Daten ohne Recht antworten `403`. Art und Notiz einer Abwesenheit (`kind`, `note`, `decisionNote`) stehen nur für
+die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die Art offener Anträge), sonst `null`.
+
+- `GET staff/me` (Beschäftigte(r) des Kontos, Stempelstand, Zahlen des Jahres), `GET staff/clock`, `POST staff/clock/in`,
+  `POST staff/clock/out` (`{ "breakMinutes": n }`, leer: Vorschlag bei `staff.autoBreak`). Stempeln braucht eine Person: ein Schlüssel
+  eines Programms bekommt `422 no_person`; zweimal Kommen `422 already_in`, Gehen ohne Kommen `422 not_in`.
+- `GET staff/employees` (Liste, K-12: `q`, `state=active|left`, `department`), `POST staff/employees` (darf die `id` wählen; die
+  Personalnummer vergibt der Kreis `staff.employee`, `M-0001`), `GET/PUT/DELETE staff/employees/{id}` (`revision` im Körper). Codes:
+  `out_of_range` (Wochenstunden, Urlaubstage), `exit_before_entry`, `not_member` und `person_taken` (Feld `PersonId`).
+- `GET staff/employees/{id}/years/{year}`, `GET staff/years/{year}` (alle, `staff.read`): Anspruch, genommen, beantragt, frei, Krankheitstage,
+  geleistet, Soll, Saldo.
+- `GET staff/employees/{id}/sessions?from=&to=`, `POST staff/employees/{id}/sessions`, `POST staff/sessions` (eigene),
+  `GET/PUT/DELETE staff/sessions/{id}`: Ende nach Beginn (`end_before_start`), nichts in der Zukunft (`in_future`); fremde nur mit
+  `staff.manage`.
+- `GET staff/absences` (Liste, K-12: `status`, `kind` nur mit `staff.read`, `employee`), `POST staff/absences` (`employeeId` leer: die eigene
+  Person), `GET staff/absences/{id}`, `POST staff/absences/{id}/decide` (`{ "approve": true, "note": "…" }`, `staff.approve`, nie der eigene
+  Antrag: `own_request`), `POST staff/absences/{id}/withdraw`. Codes: `no_working_day`, `overlap`, `not_enough_vacation`,
+  `already_decided`, `already_begun`. Welche Aktionen gehen, steht in `actions`.
+- `GET staff/calendar/{year}/{month}` (`staff.read`), `GET staff/holidays?year=`, `POST staff/holidays`, `DELETE staff/holidays/{id}`,
+  `POST staff/holidays/copy` (`{ "from": 2026, "to": 2027 }`).

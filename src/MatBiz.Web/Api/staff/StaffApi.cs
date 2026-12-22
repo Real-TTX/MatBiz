@@ -45,11 +45,11 @@ public sealed class StaffApi : IModuleApi
             .RequireRight(StaffModule.Self).Produces<ClockStateDto>();
 
         module.MapPost("/clock/in", async (WorkTimeService times, CancellationToken ct) => Results.Ok(await times.ClockInAsync(ct)))
-            .Produces<ClockStateDto>();
+            .RequireRight(StaffModule.Self).Produces<ClockStateDto>();
 
         module.MapPost("/clock/out", async ([FromBody] ClockOutInput? input, WorkTimeService times, CancellationToken ct) =>
             Results.Ok(await times.ClockOutAsync(input?.BreakMinutes, ct)))
-            .Produces<WorkSessionDto>();
+            .RequireRight(StaffModule.Self).Produces<WorkSessionDto>();
 
         // ------------------------------------------------------------------------------------------------- employees
         module.MapGet("/employees", async (HttpRequest request, EmployeeService employees, CancellationToken ct) =>
@@ -112,7 +112,7 @@ public sealed class StaffApi : IModuleApi
                 existing => times.GetAsync(existing, ct),
                 () => times.AddSessionAsync(input, ct),
                 s => $"staff/sessions/{s.Id}"))
-            .Produces<WorkSessionDto>(StatusCodes.Status201Created);
+            .RequireRight(StaffModule.Self).Produces<WorkSessionDto>(StatusCodes.Status201Created);
 
         module.MapGet("/sessions/{id:guid}", async (Guid id, WorkTimeService times, CancellationToken ct) =>
             await times.GetAsync(id, ct) is { } session ? Results.Ok(session) : SessionNotFound())

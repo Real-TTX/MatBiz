@@ -20,6 +20,7 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | `Documents.*` | Belegrechnung (Abschnitt „Documents"): Positionsbetrag, Summen mit Belegrabatt, Skonto, Zustände und Übergänge einer Belegart, Hash eines festgeschriebenen Belegs |
 | `Companies.*` | Stammdaten einer Firma: `Slug` (Kürzel aus dem Namen), `Iban` (Prüfsumme modulo 97), `Bic` (Form), `SenderLine` (Absenderzeile), `LogoImage` (Art eines Logos an seinen ersten Bytes, SVG ohne Skript) |
 | `Transfer.*` | CSV wie Tabellenprogramme: `Csv` (Lesen mit `;`, `,` oder Tab, Anführungszeichen, Umbruch in der Zelle, UTF-8/UTF-16/Windows-1252, Zeile der Datei je Datensatz; Schreiben mit `;`, BOM, Zellen gegen Formeln entschärft, Zahlen bleiben Zahlen), `ImportValue` (Zahlen deutsch und international, Ja/Nein, Enums), `ColumnMatch.AutoMap` (Spalte zu Feld über Name, Bezeichnung, Alias) |
+| `Staff.*` | Personal (E-13, Abschnitt „Staff“): Stunden einer Zeit ohne Pause, vorgeschlagene Pause, Arbeitstage nach Wochenmuster ohne Feiertage, Zahlen eines Jahres (`StaffRules`, `StaffYear`), `AbsenceKind`, `AbsenceStatus` |
 
 ## Tax
 
@@ -97,3 +98,16 @@ Die Regeln des Belegkerns (V-04, Namensraum `MatBiz.Domain.Documents`); die Abla
   `matbiz-document-1`): Felder in fester Reihenfolge, Beträge 2, Mengen 3, Preise 4, Prozente 2 Nachkommastellen, invariant, Datum ISO,
   „nichts" als `~`. Momentaufnahmen und Felder (JSON) gehen in kanonischer Form ein (`CanonicalJson`: Schlüssel sortiert, Felder ohne Wert
   weg, ohne Leerraum), damit die Schreibweise von `jsonb` nicht zählt.
+
+## Staff
+
+Die Regeln des Moduls „Personal“ (E-13, Namensraum `MatBiz.Domain.Staff`), aus `HrService` von Generation 2; „heute“ ist immer ein Argument.
+
+- `StaffRules.Hours(start, end, pause)`: Ende minus Beginn minus Pause, nie negativ, zwei Stellen.
+- `StaffRules.DefaultBreak(minuten)`: 30 Minuten über sechs, 45 über neun Stunden – nur ein Vorschlag beim Gehen (`staff.autoBreak`), keine
+  Prüfung; der Recherchebericht 09 belegt die Regel nicht.
+- `StaffRules.WorkingDays(von, bis, wochenmuster, feiertage)`: Tage des Musters (Vorgabe Montag bis Freitag) ohne die Feiertage der Firma.
+- `StaffRules.YearSummary(...)` → `StaffYear`: Anspruch, genommen (genehmigter Urlaub), beantragt, frei (Anspruch − genommen − beantragt),
+  Krankheitstage, geleistete und Soll-Stunden ab Eintritt (oder 1. Januar) bis heute (oder Austritt, 31. Dezember); Soll je Arbeitstag =
+  Wochenstunden ÷ Tage des Musters, ohne Feiertage und genehmigte Abwesenheiten. Eine Abwesenheit über den Jahreswechsel zählt mit ihren Tagen
+  im Jahr.
