@@ -19,6 +19,9 @@ public static class ProductModules
     /// <summary>The core modules of the product (on with "own choice").</summary>
     public static IReadOnlyList<IBizModule> Core => [.. Found.Value.Where(m => m.Tier == ModuleTier.Core)];
 
+    /// <summary>The extensions of the product (off until somebody switches them on; staff, E-13).</summary>
+    public static IReadOnlyList<IBizModule> Extensions => [.. Found.Value.Where(m => m.Tier == ModuleTier.Extension)];
+
     /// <summary>
     /// Whether <paramref name="id"/> belongs to a module of the product: the module itself or anything with its prefix (a right, a record type,
     /// a tile, an event).

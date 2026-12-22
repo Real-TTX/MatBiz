@@ -26,7 +26,8 @@ public sealed class EditionPageTests(EditionsFactory app)
         Assert.Contains("Eigene Auswahl", html, StringComparison.Ordinal);
         var core = 3 + ProductModules.Core.Count;
         Assert.Contains($"id=\"core-count\">{core} von {core} an", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"extensions-count\">0 von 3 an", html, StringComparison.Ordinal);
+        var extensions = 3 + ProductModules.Extensions.Count;
+        Assert.Contains($"id=\"extensions-count\">0 von {extensions} an", html, StringComparison.Ordinal);
         Assert.Contains("id=\"menu-preview\"", html, StringComparison.Ordinal);
 
         // the button of the menu's preview stands in the header bar, not above the frame
