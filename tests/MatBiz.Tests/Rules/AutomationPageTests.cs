@@ -45,6 +45,9 @@ public sealed class AutomationPageTests(AutomationFactory app)
             Assert.Contains("id=\"dry-run\"", html, StringComparison.Ordinal);
             Assert.Contains("data-dry-matches=\"false\"", html, StringComparison.Ordinal);
             Assert.Contains("Anruf zu text", html, StringComparison.Ordinal);
+
+            // "Anlegen" after the dry run saves (the address of the answer carries ?handler=DryRun)
+            Assert.Contains("action=\"/automation/Edit\"", html, StringComparison.Ordinal);
         }
 
         Assert.Empty((await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<RuleService>().ListAsync(new RuleQuery()))).Items);

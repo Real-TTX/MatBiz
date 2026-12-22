@@ -55,7 +55,8 @@
         </div>
     </div>
 }
-<form class="mat-form" method="post" novalidate id="rule-form">
+@* the form always saves to the page of the rule: after a dry run the address carries ?handler=DryRun *@
+<form class="mat-form" method="post" action="@(isNew ? "/automation/Edit" : "/automation/Edit?id=" + Model.Id)" asp-antiforgery="true" novalidate id="rule-form">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Shown" value="@Model.Shown" />

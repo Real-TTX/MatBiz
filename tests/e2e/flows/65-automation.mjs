@@ -48,6 +48,7 @@ export default async function automation({ page, base, view, check, shot, noOver
   }
 
   // the rule from its template (with the contacts), or by hand on the notes of the sample module
+  await page.goto(base + '/automation/Edit', { waitUntil: 'networkidle' });
   const withContacts = await page.locator('main #rule-templates a[data-template="welcome"]').count() === 1;
   const name = `Begr\u00fc\u00dfungsanruf ${view.name}`;
   const record = `Klangfreund ${view.name} ${Date.now().toString(36)}`;
