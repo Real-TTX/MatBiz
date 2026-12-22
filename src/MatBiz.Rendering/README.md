@@ -24,4 +24,5 @@ Im Container braucht der Zeichner `fontconfig`, eine Schrift mit allen deutschen
 Schweizer QR-Rechnung (X-04): `PrintDocument.SwissQrBill` (`PrintSwissQrBill`, Anschriften `QrBillAddress` immer strukturiert, Typ S) druckt
 Empfangsschein und Zahlteil (210 × 105 mm) am Fuß einer eigenen letzten Seite. Text des QR-Codes, Referenzen (`SwissQrBills.QrReference`,
 `CreditorReference`) und die Prüfung nach den Swiss Implementation Guidelines (`SwissQrBills.Check`) kommen aus `Codecrete.SwissQRBill.Core`
-(fest 3.5.1, MIT, ohne SkiaSharp); gezeichnet wird mit QuestPDF. `PrintTotals.Rounding` druckt „Rundung“ und „Zahlbetrag“ (CHF auf 0,05).
+(fest 3.5.1, MIT, ohne SkiaSharp); gezeichnet wird mit QuestPDF in Liberation Sans 2.1.5 (SIL OFL 1.1, als Ressource eingebettet und unter
+eigenem Namen registriert, nie aus dem System; Lizenz in `licenses/`, THIRD-PARTY-NOTICES.md). `PrintTotals.Rounding` druckt „Rundung“ und „Zahlbetrag“ (CHF auf 0,05).

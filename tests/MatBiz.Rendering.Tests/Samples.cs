@@ -60,6 +60,19 @@ internal static class Samples
         ClosingText = "Mit freundlichen Grüßen",
     };
 
+    /// <summary>
+    /// Keeps a page image for a person to look at: into the folder of <c>MATBIZ_PAPER_OUT</c> when it is set (as <c>MATBIZ_EINVOICE_OUT</c> keeps
+    /// the e-invoices); nothing otherwise.
+    /// </summary>
+    public static void KeepPicture(string name, byte[] png)
+    {
+        if (Environment.GetEnvironmentVariable("MATBIZ_PAPER_OUT") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), png);
+        }
+    }
+
     public static byte[] Png() => File.ReadAllBytes(Path.Combine(RepoRoot(), "src", "MatBiz", "wwwroot", "img", "icon-512.png"));
 
     public static string RepoRoot()

@@ -26,8 +26,7 @@ amtlichen Quelle lesen (die Formulare der ESTV antworteten mit 404), Zahlungen g
 - Ziffern der MWST-Abrechnung (effektive Methode) am Original der ESTV erheben und ins Profil schreiben; Saldosteuersatz als eigene Frage.
 - Zahlungen (V-10) gegen `DocumentTotalsDto.Payable`, Zuordnung über die QR-Referenz (camt.054, E-06); BESR-ID bzw. Präfix der
   QR-Referenz in den Bankdaten der Firma.
-- Schrift des Zahlteils nach der Richtlinie (Arial, Frutiger, Helvetica oder Liberation Sans; Liberation Sans unter SIL OFL einbetten);
-  einmal durch das Validierungsportal von SIX und den Drucktest einer Bank.
+- Den Zahlteil einmal durch das Validierungsportal von SIX und den Drucktest einer Bank schicken.
 - Textkatalog de-CH (kein „ß“, „Mehrwertsteuer“, „MWST-Nummer“), Standard-Land neuer Kontakte aus dem Land der Firma.
 - eBill, wenn ein Anwender es braucht.
 - Prüfung aller `ToCheck` des Profils durch eine Treuhand in der Schweiz (wie S-04).

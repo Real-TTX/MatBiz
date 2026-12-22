@@ -140,6 +140,8 @@ leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`
 - Playwright only with its own headless shell (`%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*`), never Edge or Chrome on
   Windows (each start costs a failed Windows logon).
 - Never run tests against Docker Desktop on the development PC; never two test runs at the same time.
+- A bundled file of others (a font, an image, a copied source file) gets an entry in `THIRD-PARTY-NOTICES.md` (name, version, source,
+  copyright, licence) and its licence text beside it; NuGet and npm dependencies bring their own.
 
 ## Git
 

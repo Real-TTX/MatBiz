@@ -36,8 +36,27 @@ public static class RenderingSetup
             }
 
             QuestPDF.Settings.License = LicenseType.Community;
+            RegisterFonts();
             WarmUp();
             _ready = true;
+        }
+    }
+
+    /// <summary>
+    /// The fonts of the package itself (X-04: Liberation Sans for the Swiss payment part), from its resources and under a name of their own, so
+    /// they are the same on Windows, macOS and in the container, whatever fonts the system has.
+    /// </summary>
+    private static void RegisterFonts()
+    {
+        foreach (var file in SwissQrBills.FontFiles)
+        {
+            var name = "MatBiz.Rendering.Resources.Fonts." + file;
+            using var resource = typeof(RenderingSetup).Assembly.GetManifestResourceStream(name)
+                ?? throw new InvalidOperationException($"The embedded font {name} is missing.");
+            var bytes = new MemoryStream();
+            resource.CopyTo(bytes);
+            bytes.Position = 0;
+            QuestPDF.Drawing.FontManager.RegisterFontWithCustomName(SwissQrBills.FontFamily, bytes);
         }
     }
 
@@ -53,6 +72,8 @@ public static class RenderingSetup
                 col.Item().Text("Aa \u20ac").SemiBold();
                 col.Item().Text("Aa \u20ac").Bold();
                 col.Item().Text("Aa \u20ac").Italic();
+                col.Item().Text("Aa\u00c4\u00e4 0123456789").FontFamily(SwissQrBills.FontFamily);
+                col.Item().Text("Aa\u00c4\u00e4 0123456789").FontFamily(SwissQrBills.FontFamily).Bold();
                 col.Item().Text(t =>
                 {
                     t.CurrentPageNumber();

@@ -98,8 +98,9 @@ Fertig, wenn:
 - [x] QR-Rechnung: Zahlteil mit Empfangsschein, Adresstyp S, QR-IBAN mit QR-Referenz aus der Belegnummer, IBAN mit Creditor Reference (RF);
       Entwürfe bekommen keinen Zahlteil; Daten, die die Prüfung nicht bestehen (IBAN außerhalb CH/LI, Anschrift ohne Ort), drucken den Beleg
       ohne Zahlteil statt mit einem falschen.
-- [ ] Offen in P-18: Ziffern der MWST-Abrechnung (amtliche Quelle nicht geöffnet), Schrift des Zahlteils (die Richtlinie verlangt Arial,
-      Frutiger, Helvetica oder Liberation Sans; gezeichnet wird mit der Schrift von QuestPDF), BESR-ID/Referenzpräfix in den Bankdaten, eBill,
+- [x] Empfangsschein und Zahlteil in Liberation Sans 2.1.5 (SIL OFL 1.1, eingebettet, `THIRD-PARTY-NOTICES.md`), Größen nach der Richtlinie;
+      der übrige Beleg bleibt in Lato.
+- [ ] Offen in P-18: Ziffern der MWST-Abrechnung (amtliche Quelle nicht geöffnet), BESR-ID/Referenzpräfix in den Bankdaten, eBill,
       de-CH in der Oberfläche, Zahlungen mit QR-Referenz (V-10, E-06), Prüfung im Validierungsportal von SIX.
 
 ## Quellen

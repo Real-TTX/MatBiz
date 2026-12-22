@@ -108,6 +108,16 @@ public static class SwissQrBills
 
     private const float Mm = 2.8346457f;
 
+    /// <summary>
+    /// The font of receipt and payment part: Liberation Sans, one of the four the guidelines allow (Arial, Frutiger, Helvetica, Liberation Sans),
+    /// registered once from the resources of this assembly under a name of its own (<see cref="RenderingSetup.Configure"/>), so a font of the
+    /// system never takes its place. The rest of the paper keeps Lato.
+    /// </summary>
+    public const string FontFamily = "MatBiz QR Liberation Sans";
+
+    /// <summary>The files of <see cref="FontFamily"/> among the embedded resources (<c>Resources/Fonts</c>, SIL OFL 1.1, THIRD-PARTY-NOTICES.md).</summary>
+    internal static readonly string[] FontFiles = ["LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf"];
+
     /// <summary>The bottom of a page: the receipt (62 mm) and the payment part (148 mm), 105 mm high, under a line to cut along.</summary>
     /// <exception cref="InvalidOperationException">The bill does not pass the check of the guidelines.</exception>
     internal static void Draw(IContainer container, PrintSwissQrBill bill, PrintLabels labels, DocFmt fmt)
@@ -130,7 +140,9 @@ public static class SwissQrBills
             : Payments.FormatQrReferenceNumber(clean.Reference);
         var account = Payments.FormatIban(clean.Account);
 
-        container.DefaultTextStyle(x => x.FontColor(Colors.Black).LineHeight(1.1f)).Column(col =>
+        // the sizes of the guidelines: titles 11 pt bold, headings 6 pt (receipt) and 8 pt (payment part) bold, values 8 pt and 10 pt, a line
+        // of space between the blocks; a block that would not fit (the longest names and addresses the check lets through) is scaled into its room
+        container.DefaultTextStyle(x => x.FontFamily(FontFamily).FontColor(Colors.Black).LineHeight(1.1f)).Column(col =>
         {
             col.Item().PaddingBottom(2 * Mm).AlignCenter().Text(labels.QrSeparate).FontSize(7);
             col.Item().Height(105 * Mm).BorderTop(0.6f).BorderColor(Colors.Black).Row(row =>
@@ -139,7 +151,7 @@ public static class SwissQrBills
                 row.ConstantItem(62 * Mm).BorderRight(0.6f).BorderColor(Colors.Black).Padding(5 * Mm).Column(r =>
                 {
                     r.Item().Text(labels.QrReceipt).Bold().FontSize(11);
-                    r.Item().PaddingTop(3 * Mm).Height(56 * Mm - 11 - 3 * Mm).Column(info =>
+                    r.Item().PaddingTop(3 * Mm).Height(56 * Mm - 11 - 3 * Mm).ScaleToFit().Column(info =>
                     {
                         Block(info, labels.QrAccount, [account, .. Lines(clean.Creditor)], 6, 8);
                         if (reference is not null)
@@ -162,7 +174,7 @@ public static class SwissQrBills
                         left.Item().PaddingTop(5 * Mm).Width(46 * Mm).Height(46 * Mm).Svg(svg).FitArea();
                         left.Item().PaddingTop(3 * Mm).Element(c => Amount(c, labels, clean.Currency, amount, 8, 10));
                     });
-                    p.RelativeItem().Column(right =>
+                    p.RelativeItem().ScaleToFit().Column(right =>
                     {
                         Block(right, labels.QrAccount, [account, .. Lines(clean.Creditor)], 8, 10);
                         if (reference is not null)
@@ -202,7 +214,7 @@ public static class SwissQrBills
             col.Item().Text(line).FontSize(valueSize);
         }
 
-        col.Item().Height(valueSize * 0.9f);
+        col.Item().Height(valueSize * 1.1f);
     }
 
     private static void Amount(IContainer container, PrintLabels labels, string currency, string? amount, float headingSize, float valueSize)

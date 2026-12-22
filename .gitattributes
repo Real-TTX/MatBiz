@@ -12,3 +12,4 @@
 *.mbbak binary
 *.woff2 binary
 *.dll binary
+*.ttf binary

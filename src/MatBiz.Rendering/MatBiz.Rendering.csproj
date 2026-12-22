@@ -32,6 +32,10 @@
     <None Include="README.md" Pack="true" PackagePath="\" />
     <!-- the fixed words of the paper in German and English (PrintLabels.For) -->
     <EmbeddedResource Include="Resources\*.json" WithCulture="false" LogicalName="MatBiz.Rendering.Resources.%(Filename)%(Extension)" />
+    <!-- Liberation Sans 2.1.5 (SIL OFL 1.1), the font the Swiss guideline allows for the QR-bill: inside the assembly, never from the system
+         (SwissQrBills.FontFamily); its licence travels with it into the NuGet package and every output and publish folder (THIRD-PARTY-NOTICES.md) -->
+    <EmbeddedResource Include="Resources\Fonts\*.ttf" LogicalName="MatBiz.Rendering.Resources.Fonts.%(Filename)%(Extension)" />
+    <None Update="Resources\Fonts\LiberationSans-LICENSE.txt" Link="licenses\LiberationSans-LICENSE.txt" Pack="true" PackagePath="licenses\" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

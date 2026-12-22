@@ -49,6 +49,8 @@ public sealed class SwissQrBillTests
     public void The_printed_qr_code_passes_the_check_of_the_guidelines()
     {
         var images = DocumentPdf.RenderImages(Invoice(Bill()), Samples.Stationery(), dpi: 200);
+        Samples.KeepPicture("x04-swiss-invoice-page1", images[0]);
+        Samples.KeepPicture("x04-swiss-invoice-page2-qrbill", images[1]);
 
         Assert.Equal(2, images.Count);
         var text = Read(images[1]);
@@ -116,6 +118,66 @@ public sealed class SwissQrBillTests
         var title = pdf.GetPage(2).GetWords().First(w => w.Text == "Zahlteil");
         Assert.InRange(title.BoundingBox.Top, 90 * Samples.Mm, 105 * Samples.Mm);
     }
+
+    [Fact]
+    public void Receipt_and_payment_part_are_set_in_liberation_sans_and_nothing_else_is()
+    {
+        using var swiss = PdfDocument.Open(DocumentPdf.Render(Invoice(Bill()), Samples.Stationery()));
+        var part = swiss.GetPage(2).Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value)).ToList();
+        Assert.NotEmpty(part);
+        Assert.All(part, l => Assert.Contains("LiberationSans", l.FontName ?? string.Empty, StringComparison.Ordinal));
+
+        // titles and headings bold, values regular
+        bool Bold(UglyToad.PdfPig.Content.Letter l) => (l.FontName ?? string.Empty).Contains("LiberationSans-Bold", StringComparison.Ordinal);
+        Assert.All(Word(swiss, 2, "Zahlteil"), l => Assert.True(Bold(l), l.FontName));
+        Assert.All(Word(swiss, 2, "Empfangsschein"), l => Assert.True(Bold(l), l.FontName));
+        Assert.All(Word(swiss, 2, "Rorschach"), l => Assert.False(Bold(l), l.FontName));
+
+        // the letter keeps Lato, and a German invoice has no Liberation Sans at all
+        Assert.DoesNotContain(swiss.GetPage(1).Letters, l => (l.FontName ?? string.Empty).Contains("Liberation", StringComparison.Ordinal));
+        var german = DocumentPdf.Render(Samples.Invoice(), Samples.Stationery());
+        using var read = PdfDocument.Open(german);
+        Assert.DoesNotContain(read.GetPages().SelectMany(p => p.Letters), l => (l.FontName ?? string.Empty).Contains("Liberation", StringComparison.Ordinal));
+        Assert.DoesNotContain("Liberation", System.Text.Encoding.Latin1.GetString(german), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_zugferd_with_a_payment_part_stays_pdf_a_3_with_every_font_embedded()
+    {
+        var pdfA = DocumentPdf.Render(Invoice(Bill()), Samples.Stationery(), pdfA: true);
+
+        // every font has its file in the PDF: Lato of the letter, Liberation Sans Regular and Bold of the payment part
+        var raw = System.Text.Encoding.Latin1.GetString(pdfA);
+        var descriptors = System.Text.RegularExpressions.Regex.Matches(raw, @"/Type\s*/FontDescriptor").Count;
+        var files = System.Text.RegularExpressions.Regex.Matches(raw, @"/FontFile[23]?\s+\d+\s+\d+\s+R").Count;
+        Assert.True(descriptors >= 3, $"{descriptors} font descriptors");
+        Assert.Equal(descriptors, files);
+        Assert.Contains("LiberationSans-Bold", raw, StringComparison.Ordinal);
+
+        // the ZUGFeRD made of it goes to veraPDF in the CI (EInvoiceSamples.KeepPdf), the check of PDF/A-3b that counts
+        var zugferd = MatBiz.Rendering.EInvoicing.EInvoiceWriter.Embed(pdfA, MatBiz.Rendering.EInvoicing.EInvoiceWriter.Xml(EInvoiceSamples.Standard(), MatBiz.Rendering.EInvoicing.EInvoiceProfile.ZugferdEn16931));
+        EInvoiceSamples.KeepPdf("x04-zugferd-qrbill", zugferd);
+        using var read = PdfDocument.Open(zugferd);
+        Assert.Equal(2, read.NumberOfPages);
+    }
+
+    [Fact]
+    public void The_longest_names_and_addresses_the_check_lets_through_still_fit()
+    {
+        // W is the widest letter; 70 for names and streets, 16 for house number and postal code, 35 for the town, 140 for the message
+        var widest = new QrBillAddress(new string('W', 70), new string('W', 70), new string('9', 16), new string('9', 16), new string('W', 35), "CH");
+        var bill = Bill() with { Creditor = widest, Debtor = widest, Message = new string('W', 140) };
+        Assert.Empty(SwissQrBills.Check(bill));
+
+        var images = DocumentPdf.RenderImages(Invoice(bill), Samples.Stationery(), dpi: 300);
+
+        Assert.Equal(2, images.Count);
+        Assert.Equal(new string('W', 70), QRBill.DecodeQrCodeText(Read(images[1])).Creditor.Name);
+    }
+
+    /// <summary>The letters of the first word <paramref name="text"/> on page <paramref name="page"/>.</summary>
+    private static IReadOnlyList<UglyToad.PdfPig.Content.Letter> Word(PdfDocument pdf, int page, string text) =>
+        [.. pdf.GetPage(page).GetWords().First(w => w.Text == text).Letters];
 
     [Fact]
     public void A_bill_that_breaks_the_guidelines_is_refused()
