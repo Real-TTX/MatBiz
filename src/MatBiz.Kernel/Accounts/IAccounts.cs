@@ -25,8 +25,14 @@ public interface IAccounts
     /// <exception cref="Contracts.BizException"><c>forbidden</c>.</exception>
     Task<AccountDto?> GetAsync(Guid appId, CancellationToken ct = default);
 
-    /// <summary>Creates an account without a password (only an administrator) and publishes <see cref="AccountEvents.Created"/>.</summary>
-    /// <exception cref="Contracts.BizException"><c>forbidden</c>, or a rule of the input at its field (<c>required</c>, <c>invalid</c>, <c>too_long</c>, <c>taken</c>).</exception>
+    /// <summary>
+    /// Creates an account without a password (only an administrator) and publishes <see cref="AccountEvents.Created"/>. With
+    /// <see cref="AccountInput.Invite"/> only when invitations can go out (<see cref="IAccountInvitations"/>, which then sends it).
+    /// </summary>
+    /// <exception cref="Contracts.BizException">
+    /// <c>forbidden</c>, <c>invite_unavailable</c> (at <c>Invite</c>), or a rule of the input at its field (<c>required</c>, <c>invalid</c>,
+    /// <c>too_long</c>, <c>taken</c>).
+    /// </exception>
     Task<AccountDto> CreateAsync(AccountInput input, CancellationToken ct = default);
 
     /// <summary>

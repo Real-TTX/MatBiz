@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Host.Pages.Account.ResetModel
+@{
+    Layout = "_LayoutAuth";
+    var link = Model.Link;
+    var title = link is null ? L["account.Reset.Broken"].Value : Model.IsInvitation ? L["account.Reset.Welcome", link.Name].Value : L["account.Reset.Title"].Value;
+    ViewData["Title"] = title;
+}
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1 id="reset-title">@title</h1>
+        @if (link is null)
+        {
+            <p class="mat-muted">@L["account.Reset.BrokenText"]</p>
+        }
+        else
+        {
+            <p class="mat-muted">@L[Model.IsInvitation ? "account.Reset.WelcomeSub" : "account.Reset.Sub", link.Email]</p>
+        }
+    </div>
+
+    @if (link is not null)
+    {
+        <form id="reset-form" class="mat-form" method="post" novalidate>
+            <partial name="_MatFormSummary" model="ViewData.ModelState" />
+            <input type="hidden" name="Token" value="@Model.Token" />
+            <input type="hidden" name="Email" value="@link.Email" autocomplete="username" />
+            <mat-field name="Password" kind="password" label="@L[Model.IsInvitation ? "account.Field.Password" : "account.Field.NewPassword"]" hint="@L["account.Field.PasswordHint"]" autocomplete="new-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
+            <mat-field name="PasswordRepeat" kind="password" label="@L["account.Field.PasswordRepeat"]" autocomplete="new-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("save")<span>@L["account.Reset.Submit"]</span></button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="mat-btn-row mat-btn-row--plain">
+            <a id="reset-forgot" class="mat-btn mat-btn--primary mat-btn--block" href="/Account/Forgot">@L["account.Reset.NewLink"]</a>
+        </div>
+    }
+
+    <div class="mat-btn-row mat-btn-row--plain">
+        <a class="mat-btn mat-btn--block" href="/Account/Login">@L["account.Forgot.Back"]</a>
+    </div>
+</div>

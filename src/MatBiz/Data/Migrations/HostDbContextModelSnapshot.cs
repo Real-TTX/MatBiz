@@ -124,6 +124,72 @@ namespace MatBiz.Host.Data.Migrations
                     b.ToTable("Account", "host");
                 });
 
+            modelBuilder.Entity("MatBiz.Host.Accounts.Models.AccountLink", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AccountId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "Purpose")
+                        .IsUnique()
+                        .HasFilter("\"UsedAt\" IS NULL");
+
+                    b.ToTable("AccountLink", "host");
+                });
+
             modelBuilder.Entity("MatBiz.Host.Accounts.Models.AccountPreference", b =>
                 {
                     b.Property<long>("Id")
@@ -839,6 +905,17 @@ namespace MatBiz.Host.Data.Migrations
                     b.HasIndex("ProcessedDate", "NextAttemptDate");
 
                     b.ToTable("OutboxMessage", "host");
+                });
+
+            modelBuilder.Entity("MatBiz.Host.Accounts.Models.AccountLink", b =>
+                {
+                    b.HasOne("MatBiz.Host.Accounts.Models.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("MatBiz.Host.Accounts.Models.AccountPreference", b =>

@@ -20,7 +20,7 @@ namespace MatBiz.Host.Pages.Account;
 /// </summary>
 [AllowAnonymous]
 [EnableRateLimiting(AccountServices.SignInLimit)]
-internal sealed class LoginModel(SignInService signIn, SetupService setup, TwoFactorTicket ticket, IBizHost host, MatPlatformSettings platform, ILogger<LoginModel> logger)
+internal sealed class LoginModel(SignInService signIn, SetupService setup, TwoFactorTicket ticket, IBizHost host, MatPlatformSettings platform, AccountMailService accountMail, ILogger<LoginModel> logger)
     : AccountPageModel
 {
     [BindProperty]
@@ -62,9 +62,13 @@ internal sealed class LoginModel(SignInService signIn, SetupService setup, TwoFa
     /// <summary>The address of the local form, with the same way back.</summary>
     public string LocalSignInUrl => WithReturn(SignInGate.LoginPath + "?local=1");
 
+    /// <summary>Whether "Forgot your password?" is offered (K-24): only with mail and the public address.</summary>
+    public bool CanReset { get; private set; }
+
     public async Task<IActionResult> OnGetAsync()
     {
         Prepare();
+        CanReset = await accountMail.IsAvailableAsync(Ct);
         if (await setup.IsNeededAsync(Ct))
         {
             return LocalRedirect("/Account/Setup");
@@ -99,6 +103,7 @@ internal sealed class LoginModel(SignInService signIn, SetupService setup, TwoFa
     {
         // a posted form is the local sign-in; on an error it shows the form again
         Prepare();
+        CanReset = await accountMail.IsAvailableAsync(Ct);
         Local = true;
         if (string.IsNullOrWhiteSpace(Email))
         {

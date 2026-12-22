@@ -32,6 +32,20 @@
                 <mat-field name="Email" kind="email" label="@L["rights.People.Field.Email"]" hint="@L["rights.People.Field.Email.Hint"]" value="@Model.Email" maxlength="254" autocomplete="off" inputmode="email" required msg-required="@L["rights.Error.EmailRequired"]" full />
             </div>
         </div>
+        @if (Model.OfferInvite)
+        {
+            @* K-24: an administrator invites a person who has no account yet *@
+            <div class="mat-card" id="person-invite">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["rights.People.InviteTitle"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <p class="mat-muted mat-field--full">@L["rights.People.InviteText"]</p>
+                    <mat-field name="Name" label="@L["rights.People.Field.Name"]" value="@Model.Name" maxlength="200" autocomplete="off" full />
+                    <div class="mat-btn-row mat-btn-row--plain mat-field--full">
+                        <button type="submit" id="person-invite-button" asp-page-handler="Invite" class="mat-btn mat-btn--secondary">@UiHtml.Icon("mail")<span>@L["rights.People.InviteButton"]</span></button>
+                    </div>
+                </div>
+            </div>
+        }
     }
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["rights.People.Roles"]</h2></div>

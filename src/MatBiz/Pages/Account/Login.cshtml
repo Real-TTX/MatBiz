@@ -49,6 +49,10 @@
                 <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("login")<span>@L["account.Login.Submit"]</span></button>
             </div>
         </form>
+        @if (Model.CanReset)
+        {
+            <p class="mat-muted"><a id="login-forgot" href="/Account/Forgot">@L["account.Login.Forgot"]</a></p>
+        }
     }
 
     @if (Model.IdentityEnabled)

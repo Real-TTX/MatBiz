@@ -152,5 +152,12 @@
   "rights.ApiKeys.Field.Expires.Hint": "Leave empty: it does not expire.",
   "rights.ApiKeys.Create": "Create the key",
   "rights.ApiKeys.CreatedOnce": "The key {0} is created. Copy it now: it is shown only this once.",
-  "rights.ApiKeys.Done": "Done"
+  "rights.ApiKeys.Done": "Done",
+
+  "rights.People.InviteTitle": "Invite a new person",
+  "rights.People.InviteText": "There is no account with this address yet. Invite the person: they get a link, choose their password and then work in this company with the chosen roles.",
+  "rights.People.Field.Name": "Name",
+  "rights.People.InviteButton": "Invite",
+  "rights.People.Invited": "{0} is invited. The link goes to {1}.",
+  "rights.People.InviteFailed": "The person is created, but the invitation did not go out: {0}"
 }

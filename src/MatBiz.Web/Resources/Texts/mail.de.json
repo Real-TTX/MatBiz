@@ -156,5 +156,11 @@
   "mail.Event.Failed": "Eine Mail ging nach allen Versuchen nicht hinaus.",
   "mail.Template.Test": "Testmail",
   "mail.Template.Test.Subject": "Testmail von {Company}",
-  "mail.Template.Test.Body": "Guten Tag,\n\ndies ist eine Testmail von MatBiz für {Company}. Wenn sie angekommen ist, ist der Mailversand richtig eingerichtet.\n\nMit freundlichen Grüßen\n{Company}"
+  "mail.Template.Test.Body": "Guten Tag,\n\ndies ist eine Testmail von MatBiz für {Company}. Wenn sie angekommen ist, ist der Mailversand richtig eingerichtet.\n\nMit freundlichen Grüßen\n{Company}",
+  "mail.Template.AccountReset": "Kennwort vergessen",
+  "mail.Template.AccountReset.Subject": "Dein neues Kennwort für MatBiz",
+  "mail.Template.AccountReset.Body": "Hallo {Name},\n\njemand hat für dein Konto bei MatBiz ein neues Kennwort angefordert. Mit diesem Link setzt du es (er gilt bis {ValidUntil} und nur einmal):\n\n{Link}\n\nWarst du das nicht? Dann musst du nichts tun: Dein Kennwort bleibt, wie es ist.\n\nViele Grüße\n{Company}",
+  "mail.Template.AccountInvitation": "Einladung zu MatBiz",
+  "mail.Template.AccountInvitation.Subject": "Einladung zu MatBiz von {Company}",
+  "mail.Template.AccountInvitation.Body": "Hallo {Name},\n\n{InvitedBy} hat dir ein Konto bei MatBiz für {Company} angelegt. Mit diesem Link wählst du dein Kennwort und bist gleich angemeldet (er gilt bis {ValidUntil} und nur einmal):\n\n{Link}\n\nViele Grüße\n{Company}"
 }

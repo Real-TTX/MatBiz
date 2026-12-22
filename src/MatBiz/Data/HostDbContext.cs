@@ -30,6 +30,8 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
 
     public DbSet<SecurityPolicy> SecurityPolicy => Set<SecurityPolicy>();
 
+    public DbSet<AccountLink> AccountLink => Set<AccountLink>();
+
     public DbSet<BackupTarget> BackupTarget => Set<BackupTarget>();
 
     public DbSet<BackupPlan> BackupPlan => Set<BackupPlan>();
@@ -84,6 +86,16 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
             e.Property(x => x.Key).HasMaxLength(Accounts.Models.AccountPreference.KeyLength);
             e.Property(x => x.Value).HasMaxLength(Accounts.Models.AccountPreference.ValueLength);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // K-24: the links of "Forgot your password?" and of invitations; one open link per account and purpose
+        modelBuilder.Entity<AccountLink>(e =>
+        {
+            e.Property(x => x.TokenHash).HasMaxLength(Accounts.Models.AccountLink.HashLength);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.HasIndex(x => new { x.AccountId, x.Purpose }).IsUnique().HasFilter("\"UsedAt\" IS NULL");
+            e.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // K-19: backup targets, plans and runs of the installation

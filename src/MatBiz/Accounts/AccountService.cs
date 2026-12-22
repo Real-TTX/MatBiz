@@ -24,7 +24,8 @@ internal sealed class AccountService(
     SignInService signIn,
     SessionCache cache,
     CompanyMemberService members,
-    IAuditLog audit) : IAccounts
+    IAuditLog audit,
+    IAccountInvitations invitations) : IAccounts
 {
     /// <summary>The kind of record of an account (audit log).</summary>
     public const string RecordType = "host.account";
@@ -112,7 +113,8 @@ internal sealed class AccountService(
                 a.IsActive,
                 a.Totp != null && a.Totp.IsConfirmed,
                 a.LockoutEndDate > now,
-                a.LastSignInDate))
+                a.LastSignInDate,
+                a.PasswordHash == null && db.AccountLink.Any(l => l.AccountId == a.Id && l.Purpose == AccountLinkPurpose.Invitation && l.UsedAt == null)))
             .ToListAsync(ct);
         return new PageResult<AccountListItemDto>(items, total, matching, page.Page, page.PageSize);
     }
@@ -130,6 +132,13 @@ internal sealed class AccountService(
         RequireAdmin();
         var account = new Account { Language = BizLanguages.Default, TimeZone = DefaultTimeZone };
         await ApplyAsync(account, input, ct);
+
+        // K-24: an account for an invitation only when the invitation can go out
+        if (input.Invite && !await invitations.IsAvailableAsync(ct))
+        {
+            throw new BizException("invite_unavailable", "account.Invite.Unavailable") { Field = "Invite" };
+        }
+
         await CreateRowAsync(account, ct);
         return await DtoAsync(account, ct);
     }
@@ -392,8 +401,11 @@ internal sealed class AccountService(
             companies = [.. (await members.ChoicesAsync(account.Id, isAdmin: false, ct)).Select(c => c.Id)];
         }
 
+        var invited = account.PasswordHash is null
+            && await db.AccountLink.AnyAsync(l => l.AccountId == account.Id && l.Purpose == AccountLinkPurpose.Invitation && l.UsedAt == null, ct);
         return new AccountDto
         {
+            IsInvited = invited,
             Id = account.AppId,
             PersonId = account.Id,
             Name = account.DisplayName,

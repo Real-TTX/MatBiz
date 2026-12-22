@@ -156,5 +156,11 @@
   "mail.Event.Failed": "A mail did not go out after every attempt.",
   "mail.Template.Test": "Test mail",
   "mail.Template.Test.Subject": "Test mail from {Company}",
-  "mail.Template.Test.Body": "Hello,\n\nthis is a test mail from MatBiz for {Company}. If it arrived, sending mail is set up correctly.\n\nKind regards\n{Company}"
+  "mail.Template.Test.Body": "Hello,\n\nthis is a test mail from MatBiz for {Company}. If it arrived, sending mail is set up correctly.\n\nKind regards\n{Company}",
+  "mail.Template.AccountReset": "Forgot your password",
+  "mail.Template.AccountReset.Subject": "Your new password for MatBiz",
+  "mail.Template.AccountReset.Body": "Hello {Name},\n\nsomebody asked for a new password of your account at MatBiz. This link sets it (it works until {ValidUntil} and only once):\n\n{Link}\n\nWas it not you? Then there is nothing to do: your password stays as it is.\n\nKind regards\n{Company}",
+  "mail.Template.AccountInvitation": "Invitation to MatBiz",
+  "mail.Template.AccountInvitation.Subject": "Invitation to MatBiz from {Company}",
+  "mail.Template.AccountInvitation.Body": "Hello {Name},\n\n{InvitedBy} created an account at MatBiz for you at {Company}. This link lets you choose your password and signs you in right away (it works until {ValidUntil} and only once):\n\n{Link}\n\nKind regards\n{Company}"
 }

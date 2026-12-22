@@ -25,7 +25,8 @@ internal sealed class EditModel(
     CompanyMemberService members,
     IBizHost host,
     IExternalSignIn external,
-    MatAccess access) : UiPageModel
+    MatAccess access,
+    IAccountInvitations invitations) : UiPageModel
 {
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -44,6 +45,13 @@ internal sealed class EditModel(
 
     [BindProperty]
     public string? Password { get; set; }
+
+    /// <summary>A new account gets an invitation by mail instead of a password (K-24).</summary>
+    [BindProperty]
+    public bool Invite { get; set; }
+
+    /// <summary>Whether invitations can go out (mail and the public address).</summary>
+    public bool CanInvite { get; private set; }
 
     /// <summary>The companies of the account, their ids joined by a comma (the picker posts them so).</summary>
     [BindProperty]
@@ -80,6 +88,7 @@ internal sealed class EditModel(
         }
 
         await LoadChoicesAsync();
+        Invite = Id is null && CanInvite;
         return Page();
     }
 
@@ -99,6 +108,7 @@ internal sealed class EditModel(
             Email = Email,
             Role = fixedRole ? stored!.Role : Enum.TryParse<AccountRole>(Role, out var role) ? role : (AccountRole)(-1),
             IsActive = IsActive,
+            Invite = Id is null && Invite,
         };
         var wanted = (Companies ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(c => Guid.TryParse(c, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
@@ -106,7 +116,7 @@ internal sealed class EditModel(
         try
         {
             saved = Id is { } id ? await accounts.SaveAsync(id, input, Revision, Ct) : await accounts.CreateAsync(input, Ct);
-            if (!string.IsNullOrEmpty(Password))
+            if (!input.Invite && !string.IsNullOrEmpty(Password))
             {
                 await accounts.SetPasswordAsync(saved.Id, Password, Ct);
             }
@@ -123,8 +133,48 @@ internal sealed class EditModel(
             return Page();
         }
 
+        // K-24: the invitation goes out after the companies are set (the mail comes from the company the person works in)
+        if (input.Invite)
+        {
+            if (await invitations.InviteAsync(saved.Id, Ct) is { } reason)
+            {
+                FlashError(Text.T("account.Invite.Failed", reason));
+                return LocalRedirect("/Settings/Users/Edit?id=" + saved.Id);
+            }
+
+            Flash(Text.T("account.Users.CreatedInvited", saved.Name, saved.Email));
+            return LocalRedirect("/Settings/Users");
+        }
+
         Flash(Text.T(Id is null ? "account.Users.Created" : "account.Users.Saved", saved.Name));
         return LocalRedirect("/Settings/Users");
+    }
+
+    /// <summary>Sends the invitation (again) to an account without a password (K-24).</summary>
+    public async Task<IActionResult> OnPostInviteAsync()
+    {
+        if (Id is not { } id)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            if (await invitations.InviteAsync(id, Ct) is { } reason)
+            {
+                FlashError(Text.T("account.Invite.Failed", reason));
+            }
+            else
+            {
+                Flash(Text.T("account.Users.InviteSent"));
+            }
+        }
+        catch (BizException ex)
+        {
+            FlashError(Text.T(ex.TextKey, [.. ex.Args]));
+        }
+
+        return LocalRedirect("/Settings/Users/Edit?id=" + id);
     }
 
     /// <summary>Lifts the lock of wrong passwords.</summary>
@@ -176,6 +226,7 @@ internal sealed class EditModel(
 
     private async Task LoadChoicesAsync()
     {
+        CanInvite = await invitations.IsAvailableAsync(Ct);
         var all = await companies.ListAsync(new CompanyQuery(Page: new PageQuery(1, PageQuery.MaxPageSize)), Ct);
         CompanyChoices = [.. all.Items.Select(c => new Choice(c.Id.ToString("D"), c.IsActive ? c.Name : Text.T("account.Users.InactiveCompany", c.Name)))];
     }

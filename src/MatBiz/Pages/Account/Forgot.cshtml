@@ -1,0 +1,32 @@
+@page
+@model MatBiz.Host.Pages.Account.ForgotModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["account.Forgot.Title"].Value;
+}
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        <img class="mat-brandmark" src="~/logo.svg" alt="" width="48" height="48" />
+        <h1>@L["account.Forgot.Title"]</h1>
+        <p class="mat-muted">@L["account.Forgot.Sub"]</p>
+    </div>
+
+    @if (Model.Sent)
+    {
+        <div id="forgot-sent" class="mat-alert mat-alert--success" role="status">@UiHtml.Icon("mail")<div class="mat-alert__body">@L["account.Forgot.Sent"]</div></div>
+    }
+    else
+    {
+        <form id="forgot-form" class="mat-form" method="post" novalidate>
+            <partial name="_MatFormSummary" model="ViewData.ModelState" />
+            <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" value="@Model.Email" autocomplete="username" inputmode="email" maxlength="254" required msg-required="@L["account.Error.EmailRequired"]" full />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@UiHtml.Icon("mail")<span>@L["account.Forgot.Submit"]</span></button>
+            </div>
+        </form>
+    }
+
+    <div class="mat-btn-row mat-btn-row--plain">
+        <a id="forgot-back" class="mat-btn mat-btn--block" href="/Account/Login">@L["account.Forgot.Back"]</a>
+    </div>
+</div>

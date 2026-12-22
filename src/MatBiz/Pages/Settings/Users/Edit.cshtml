@@ -33,7 +33,19 @@
                 <mat-field name="Role" kind="select" label="@L["account.Field.Role"]" hint="@L["account.Users.RoleHint"]" value="@Model.Role" options="roles" />
             }
             <mat-field name="IsActive" kind="switch" label="@L["account.Users.MaySignIn"]" value="@(Model.IsActive ? "true" : "false")" />
-            <mat-field name="Password" kind="password" label="@L[isNew ? "account.Field.Password" : "account.Field.NewPassword"]" hint="@L[isNew ? "account.Users.PasswordHintNew" : "account.Users.PasswordHint"]" autocomplete="new-password" full />
+            @if (isNew && Model.CanInvite)
+            {
+                @* K-24: the person chooses its password through the invitation *@
+                <mat-field name="Invite" kind="switch" label="@L["account.Users.Invite"]" hint="@L["account.Users.InviteHint"]" value="@(Model.Invite ? "true" : "false")" full />
+            }
+            else
+            {
+                <mat-field name="Password" kind="password" label="@L[isNew ? "account.Field.Password" : "account.Field.NewPassword"]" hint="@L[isNew ? "account.Users.PasswordHintNew" : "account.Users.PasswordHint"]" autocomplete="new-password" full />
+                @if (isNew)
+                {
+                    <p class="mat-hint mat-field--full" id="user-invite-unavailable">@L["account.Invite.Unavailable"]</p>
+                }
+            }
         </div>
     </div>
     <div class="mat-card">
@@ -63,6 +75,11 @@
         <div class="mat-card__head"><h2 class="mat-card__title">@L["account.Users.SignIn"]</h2></div>
         <div class="mat-card__body">
             <dl class="mat-kv">
+                @if (!account.HasPassword && account.IdentitySubject is null)
+                {
+                    <dt>@L["account.Field.Password"]</dt>
+                    <dd id="user-invite-state">@L[account.IsInvited ? "account.Users.Invited" : "account.Users.NoPassword"]</dd>
+                }
                 <dt>@L["account.Users.SecondStep"]</dt>
                 <dd>@L[account.HasSecondStep ? "account.Security.On" : "account.Security.Off"]</dd>
                 <dt>@L["account.Users.LastSignIn"]</dt>
@@ -72,6 +89,10 @@
             </dl>
             <form method="post" class="mat-btn-row">
                 <input type="hidden" name="Id" value="@Model.Id" />
+                @if (!account.HasPassword && account.IdentitySubject is null && account.IsActive && Model.CanInvite)
+                {
+                    <button type="submit" id="user-invite" asp-page-handler="Invite" class="mat-btn mat-btn--secondary">@UiHtml.Icon("mail")<span>@L[account.IsInvited ? "account.Users.InviteAgain" : "account.Users.InviteNow"]</span></button>
+                }
                 @if (account.LockedUntil is not null || account.FailedSignIns > 0)
                 {
                     <button type="submit" asp-page-handler="Unlock" class="mat-btn mat-btn--secondary">@UiHtml.Icon("lock")<span>@L["account.Users.Unlock"]</span></button>

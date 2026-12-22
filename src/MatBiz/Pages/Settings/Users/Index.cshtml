@@ -56,6 +56,10 @@
                             {
                                 <span class="mat-pill mat-pill--error">@L["account.Users.Locked"]</span>
                             }
+                            else if (account.IsInvited)
+                            {
+                                <a class="mat-pill mat-pill--info" href="/Settings/Users/Edit?id=@account.Id#user-sign-in" title="@L["account.Users.InviteAgain"]">@L["account.Users.Invited"]</a>
+                            }
                             else
                             {
                                 <span class="mat-pill mat-pill--ok">@L["account.Users.Active"]</span>

@@ -152,5 +152,12 @@
   "rights.ApiKeys.Field.Expires.Hint": "Leer lassen: er läuft nicht ab.",
   "rights.ApiKeys.Create": "Schlüssel anlegen",
   "rights.ApiKeys.CreatedOnce": "Der Schlüssel {0} ist angelegt. Kopiere ihn jetzt: Er wird nur dieses eine Mal gezeigt.",
-  "rights.ApiKeys.Done": "Fertig"
+  "rights.ApiKeys.Done": "Fertig",
+
+  "rights.People.InviteTitle": "Neue Person einladen",
+  "rights.People.InviteText": "Mit dieser Adresse gibt es noch kein Konto. Lade die Person ein: Sie bekommt einen Link, wählt ihr Kennwort und arbeitet dann mit den gewählten Rollen in dieser Firma.",
+  "rights.People.Field.Name": "Name",
+  "rights.People.InviteButton": "Einladen",
+  "rights.People.Invited": "{0} ist eingeladen. Der Link geht an {1}.",
+  "rights.People.InviteFailed": "Die Person ist angelegt, aber die Einladung ging nicht raus: {0}"
 }

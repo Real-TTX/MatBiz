@@ -8,6 +8,8 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Platform;
+using MatBiz.Kernel.Mail;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Rights;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +26,15 @@ internal static class AccountServices
 
     /// <summary>The tries of <see cref="SignInLimit"/> per minute.</summary>
     public const int SignInPerMinute = 30;
+
+    /// <summary>The placeholders of both templates of the links (K-24), with the values of the preview.</summary>
+    private static readonly (string Name, string Example)[] LinkPlaceholders =
+    [
+        ("Name", "Ida Muster"),
+        ("Link", "https://biz.example.com/Account/Reset?token=Beispiel"),
+        ("ValidUntil", "22.12.2026 14:30"),
+        ("Company", "Klangwerk HiFi GmbH"),
+    ];
 
     /// <summary>
     /// The host's database (<see cref="HostDbContext"/>, migrated after the kernel), the services behind <see cref="IAccounts"/> and
@@ -46,6 +57,19 @@ internal static class AccountServices
         services.TryAddScoped<AccountService>();
         services.TryAddScoped<IAccounts>(sp => sp.GetRequiredService<AccountService>());
         services.TryAddScoped<IPersonPreferences, PersonPreferences>();
+
+        // K-24: the links of "Forgot your password?" and of invitations, and their two templates in the kernel's manifest
+        services.TryAddScoped<AccountLinkService>();
+        services.TryAddScoped<AccountMailService>();
+        services.TryAddScoped<IAccountInvitations>(sp => sp.GetRequiredService<AccountMailService>());
+        services.DescribeKernel(kernel => kernel
+            .MailTemplate(AccountMailService.ResetTemplate, "mail.Template.AccountReset", LinkPlaceholders, "mail.Template.AccountReset.Subject", "mail.Template.AccountReset.Body")
+            .MailTemplate(
+                AccountMailService.InvitationTemplate,
+                "mail.Template.AccountInvitation",
+                [.. LinkPlaceholders, ("InvitedBy", "Matthias Schmoldt")],
+                "mail.Template.AccountInvitation.Subject",
+                "mail.Template.AccountInvitation.Body"));
 
         // K-04: MatIdentity decides the rights of a person with a subject (MatAccess), else the own roles do
         services.Replace(ServiceDescriptor.Scoped<IExternalAccess, MatBiz.Host.Platform.PlatformAccess>());

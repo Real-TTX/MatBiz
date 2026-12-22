@@ -50,6 +50,7 @@ public sealed record PersonDto(long Id, Guid AppId, string Name, string Email, b
 /// <param name="HasSecondStep">Whether it signs in with a second step (TOTP).</param>
 /// <param name="IsLocked">Whether wrong passwords locked it right now.</param>
 /// <param name="LastSignInDate">The last sign-in (UTC); null for never.</param>
+/// <param name="IsInvited">Whether it waits for its invitation: no password yet and an invitation that was not used (K-24).</param>
 public sealed record AccountListItemDto(
     Guid Id,
     long PersonId,
@@ -59,7 +60,8 @@ public sealed record AccountListItemDto(
     bool IsActive,
     bool HasSecondStep,
     bool IsLocked,
-    DateTime? LastSignInDate);
+    DateTime? LastSignInDate,
+    bool IsInvited = false);
 
 /// <summary>An account as an administrator sees it.</summary>
 public sealed record AccountDto
@@ -92,6 +94,9 @@ public sealed record AccountDto
 
     /// <summary>Whether it signs in with a second step.</summary>
     public bool HasSecondStep { get; init; }
+
+    /// <summary>Whether it waits for its invitation: no password yet and an invitation that was not used (K-24).</summary>
+    public bool IsInvited { get; init; }
 
     /// <summary>The wrong passwords in a row so far.</summary>
     public int FailedSignIns { get; init; }
@@ -130,6 +135,13 @@ public sealed record AccountInput
 
     /// <summary>The time zone; null keeps the one it has (<c>Europe/Berlin</c> for a new one).</summary>
     public string? TimeZone { get; init; }
+
+    /// <summary>
+    /// A new account for an invitation (K-24): it is made only when invitations can go out (mail and the public address), else
+    /// <c>invite_unavailable</c> at <c>Invite</c>. The invitation itself goes out with <c>IAccountInvitations.InviteAsync</c> once the companies
+    /// are set (<c>POST accounts</c> of the API does both).
+    /// </summary>
+    public bool Invite { get; init; }
 }
 
 /// <summary>What a person sets of its own account (<c>/Account/Profile</c>, <c>PUT account</c>).</summary>
@@ -192,6 +204,9 @@ public static class AccountEvents
 
     /// <summary>An account was switched off: <see cref="AccountEvent"/>.</summary>
     public const string Deactivated = "host.account.deactivated";
+
+    /// <summary>The invitation of an account was queued (K-24): <see cref="AccountEvent"/>.</summary>
+    public const string Invited = "host.account.invited";
 
     /// <summary>The version of the payload.</summary>
     public const int Version = 1;
