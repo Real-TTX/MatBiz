@@ -144,5 +144,5 @@ Schema `kernel`, Entität `internal`, Spalten aus ARCHITECTURE 5.1.
   `name_taken` ist in `ApiProblems` ein Konflikt (409).
 - **Kopfzeile:** Die Liste der Notizen hat keinen eigenen Knopf in `TopActions` mehr (SHELL-17: dort steht „Neu“ als Symbolknopf);
   „Neue Notiz“ steht unter dem Pager in `.mat-actions` (LIST-07) und fällt bei leerer Liste weg, weil der Leerzustand sie anbietet (LIST-11).
-- Contracts 0.19.0; Kern-Migration `SavedViews` (auf `ClientApi` von K-16).
+- Contracts 0.20.0; Kern-Migration `SavedViews` (auf `CompanyEditions` von K-06).
 
