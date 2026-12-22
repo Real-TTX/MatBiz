@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-05, K-04, K-05, K-09, K-19]
-status: offen
+status: in-arbeit
 ---
 
 # C-01 · Plattform-Manifest vollständig
