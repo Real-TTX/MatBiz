@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Filing;
 using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Modules;
 using MatBiz.Documents;
+using MatBiz.Documents.Business;
 using MatBiz.Kernel.Client;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Home;
@@ -100,6 +103,61 @@ public sealed class DocumentsTests(BizFactory app)
         // another content of the same size is a version
         using var other = await client.PostAsync(new Uri($"{Api}/{id}/versions", UriKind.Relative), Form("Police.txt", "Police 2027"));
         Assert.Equal(HttpStatusCode.Created, other.StatusCode);
+    }
+
+    [DatabaseFact]
+    public async Task Two_versions_at_once_end_in_a_conflict()
+    {
+        var company = await app.CreateCompanyAsync("Dokumente zugleich");
+        var actor = Person(company.Id, DocumentsModule.Read, DocumentsModule.Write);
+        var id = (await app.ClientAs(actor).UploadAsync("Vertrag.txt", "Version eins")).GetProperty("id").GetGuid();
+        Task<FiledDocumentDto> AddAsync(Stream content, string name) => app.AsAsync(actor, sp => sp.GetRequiredService<DocumentService>().AddVersionAsync(
+            id, new FileUpload(name, content.Length, content), null));
+
+        // while the first upload is still read, a second one is stored completely
+        using var second = new MemoryStream("Version zwei von Ben"u8.ToArray());
+        using var first = new InterruptedStream("Version zwei von Anna"u8.ToArray(), () => AddAsync(second, "Ben.txt"));
+        var refused = await Assert.ThrowsAsync<BizConflictException>(() => AddAsync(first, "Anna.txt"));
+
+        var stored = await app.AsAsync(actor, sp => sp.GetRequiredService<DocumentService>().GetAsync(id));
+        Assert.Equal(stored!.Revision, refused.CurrentRevision);
+        Assert.Equal((2, "Ben.txt"), (stored.CurrentVersion, stored.FileName));
+        Assert.Equal([2, 1], stored.Versions.Select(v => v.Number));
+    }
+
+    [DatabaseFact]
+    public async Task The_id_of_a_deleted_document_is_taken()
+    {
+        var company = await app.CreateCompanyAsync("Dokumente Id");
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        var id = Guid.NewGuid();
+        await client.UploadAsync("Police.txt", "Police 2026", ("id", id.ToString()));
+        using (var deleted = await client.SendJsonAsync(HttpMethod.Delete, $"{Api}/{id}", new { }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        using var again = await client.PostAsync(new Uri(Api, UriKind.Relative), Form("Police.txt", "Police 2027", ("id", id.ToString())));
+        Assert.Equal((HttpStatusCode.Conflict, "id_taken"), (again.StatusCode, (await ProblemAsync(again)).GetProperty("code").GetString()));
+    }
+
+    /// <summary>A file whose first read lets something else happen first.</summary>
+    private sealed class InterruptedStream(byte[] content, Func<Task> before) : MemoryStream(content)
+    {
+        private Func<Task>? _before = before;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _before, null) is { } run)
+            {
+                await run();
+            }
+
+            return await base.ReadAsync(buffer, cancellationToken);
+        }
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            await ReadAsync(buffer.AsMemory(offset, count), cancellationToken);
     }
 
     [DatabaseFact]

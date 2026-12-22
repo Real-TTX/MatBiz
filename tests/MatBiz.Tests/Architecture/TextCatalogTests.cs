@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Texts;
 
 namespace MatBiz.Tests.Architecture;
@@ -50,6 +52,30 @@ public sealed class TextCatalogTests
     {
         Assert.Contains(Entries, e => e is { File: "sample", Language: "de", Key: "sample.Title" });
         Assert.Contains(Entries, e => e is { File: "host", Language: "en", Key: "host.Shell.SkipToContent" });
+    }
+
+    /// <summary>The interface says "du"; "Sie" stands only on printed documents and in mails to customers, which are no part of these files.</summary>
+    [Theory]
+    [InlineData("staff")]
+    [InlineData("mail")]
+    public void The_german_texts_say_du(string file)
+    {
+        var formal = new Regex(@"\b(Sie sind|Legen Sie|Tragen Sie|Pr\u00fcfen Sie|tragen Sie|erfassen Sie|Damit Sie|Ihrem|Ihre Abwesenheit|Ihr Konto|Ihnen)\b");
+        var texts = Entries.Where(e => e.File == file && e.Language == "de").ToList();
+        Assert.NotEmpty(texts);
+        Expect.None([.. texts.Where(e => formal.IsMatch(e.Text)).Select(e => e.Key + ": " + e.Text)]);
+    }
+
+    /// <summary>The class of a tax rate has one name, on the page of an item as on the printed document.</summary>
+    [Fact]
+    public void The_zero_rate_has_one_name()
+    {
+        foreach (var language in BizLanguages.Codes)
+        {
+            Assert.Equal(TaxTexts.Get(TaxTexts.ClassName(TaxRateClasses.Zero), language), Text.In(language, "items.RateClass.zero"));
+        }
+
+        Assert.Equal("Nullsatz", Text.In("de", "items.RateClass.zero"));
     }
 
     // Keys made at run time ("sample.Kind." + kind) escape the search above; a family of them gets a [Theory] here with every value,

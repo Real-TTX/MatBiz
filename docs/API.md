@@ -65,6 +65,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
 | 404 | `not_found` | Den Weg oder den Datensatz gibt es nicht. |
 | 404 | `module_off` | Das Modul ist in dieser Firma aus. |
 | 409 | `conflict` | Die `revision` ist veraltet; `current` trägt den Stand. |
+| 409 | `id_taken` | Die gewählte `id` gehört schon einem Datensatz, den es nicht mehr gibt oder der nicht zu sehen ist: eine neue wählen. |
 | 409 | `idempotency_in_progress` | Die erste Anfrage mit diesem `Idempotency-Key` läuft noch. |
 | 413 | `too_large` | Der Körper ist zu groß. |
 | 422 | `invalid` (oder ein genauerer Code wie `required`, `too_long`) | Eine Regel sagt nein; `field` nennt das Feld. |
@@ -200,9 +201,11 @@ Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems`
   `PUT items/{id}/images/order` (`{ "order": [ids] }`, das erste ist das Hauptbild), `GET items/{id}/images/{imageId}/content`,
   `DELETE items/{id}/images/{imageId}`.
 - `GET items/{id}/variants`, `PUT items/{id}/variant-options` (`{ "options": [{ "name", "values" }] }`, höchstens 3 Merkmale mit 20 Werten),
-  `POST items/{id}/variants` (legt die fehlenden Kombinationen als eigene Artikel an und gibt sie zurück).
+  `POST items/{id}/variants` (legt die fehlenden Kombinationen als eigene Artikel an und gibt sie zurück). Ein Merkmal mit neuem Namen an
+  derselben Stelle und mit gemeinsamen Werten gilt als umbenannt: die vorhandenen Varianten behalten ihre Werte.
 - `GET/POST items/categories`, `PUT/DELETE items/categories/{id}`: Baum über `parentId`, Name je Ebene eindeutig (`409 name_taken`), nie
-  unter sich selbst (`422 below_itself`); Löschen behält die Artikel.
+  unter sich selbst (`422 below_itself`); Löschen behält die Artikel und hebt die Unterkategorien eine Ebene höher (`409 name_taken`, wenn es
+  dort eine mit demselben Namen gibt).
 - `GET items/{id}/line?quantity=&priceGroup=&day=&priceMode=Net|Gross`: was eine Belegposition übernimmt (Text, Einheit, Satzklasse, der
   passende Preis im verlangten Preismodus); dieselbe Antwort wie `IItemReader.LineAsync`.
 
@@ -215,7 +218,8 @@ Firmen und Personen in einem Stamm; ein Kontakt ist Kunde, Lieferant, beides ode
   `contacts.contacts`; `q` sucht in Name, Nummer, E-Mail, Ort und USt-IdNr.), `GET contacts/{id}` (`ContactDto`).
 - `POST contacts` (`ContactInput`; `number` leer nimmt die nächste aus dem Nummernkreis `contacts.contact`, eine eigene muss frei sein:
   `422 number_taken`), `PUT contacts/{id}` mit `revision`. Die Antwort nennt in `warnings` `duplicate_suspected`, wenn ein anderer Kontakt
-  dieselbe USt-IdNr. oder denselben Namen und dieselbe Postleitzahl hat; gespeichert wird trotzdem.
+  dieselbe USt-IdNr. oder denselben Namen und dieselbe Postleitzahl hat; gespeichert wird trotzdem. `group` und `priceGroup` sind Schlüssel der
+  Werteliste `contacts.group`, sonst `422 not_in_list`.
 - `DELETE contacts/{id}` mit `revision`: `204`, oder `200` mit dem gesperrten Kontakt (`status: Locked`), wenn ein Beleg in der
   Aufbewahrungsfrist ihn nennt (`IContactUsage`); ein gesperrter Kontakt antwortet auf Änderungen mit `422 locked`.
 - `GET/POST contacts/{id}/addresses`, `PUT/DELETE contacts/{id}/addresses/{addressId}` (Art `Billing`, `Shipping`, `Other`; die erste einer
@@ -231,7 +235,8 @@ Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `invalid`, `not_i
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit
 `staff.approve`); fremde Daten ohne Recht antworten `403`. Art und Notiz einer Abwesenheit (`kind`, `note`, `decisionNote`) stehen nur für
-die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die Art offener Anträge), sonst `null`.
+die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die Art offener Anträge), sonst `null`; ebenso `decidedBy` und
+`decidedDate`.
 
 - `GET staff/me` (Beschäftigte(r) des Kontos, Stempelstand, Zahlen des Jahres), `GET staff/clock`, `POST staff/clock/in`,
   `POST staff/clock/out` (`{ "breakMinutes": n }`, leer: Vorschlag bei `staff.autoBreak`). Stempeln braucht eine Person: ein Schlüssel
@@ -246,7 +251,8 @@ die Person selbst und `staff.read` in der Antwort (wer nur genehmigt, sieht die 
   `staff.manage`.
 - `GET staff/absences` (Liste, K-12: `status`, `kind` nur mit `staff.read`, `employee`), `POST staff/absences` (`employeeId` leer: die eigene
   Person), `GET staff/absences/{id}`, `POST staff/absences/{id}/decide` (`{ "approve": true, "note": "…" }`, `staff.approve`, nie der eigene
-  Antrag: `own_request`), `POST staff/absences/{id}/withdraw`. Codes: `no_working_day`, `overlap`, `not_enough_vacation`,
-  `already_decided`, `already_begun`. Welche Aktionen gehen, steht in `actions`.
+  Antrag: `own_request`), `POST staff/absences/{id}/withdraw`. Codes: `span_too_long` (höchstens 366
+  Kalendertage, Krankheit 550), `no_working_day`, `overlap`, `not_enough_vacation` (auch beim Genehmigen), `already_decided`, `already_begun`
+  (dann zieht nur noch `staff.manage` zurück). Welche Aktionen gehen, steht in `actions`.
 - `GET staff/calendar/{year}/{month}` (`staff.read`), `GET staff/holidays?year=`, `POST staff/holidays`, `DELETE staff/holidays/{id}`,
   `POST staff/holidays/copy` (`{ "from": 2026, "to": 2027 }`).

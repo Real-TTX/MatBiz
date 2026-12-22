@@ -147,3 +147,4 @@ Werteliste `documents.kind` mit den Werten aus `DocumentKind` (Generation 2): `c
   `Requires` führt, muss beim Abschalten in `ShellPageTests`/`VisibilityTests`/`HomeTests` die Reihenfolge beachten.
 - **Verträge:** `tests/contracts/openapi-v1.json` und `events.json` um das Modul ergänzt; `lists.json` prüft weiter nur die Liste des
   Beispielmoduls.
+- **Nachbesserung (R-03):** Werden zwei Versionen gleichzeitig hochgeladen, bekommt die zweite `409 conflict` (die Datei bleibt wie jede liegen).
