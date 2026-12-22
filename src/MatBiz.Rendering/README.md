@@ -20,3 +20,8 @@ Das Paket kennt kein MatBiz-Projekt, kein EF Core und kein ASP.NET, nur QuestPDF
 
 Im Container braucht der Zeichner `fontconfig`, eine Schrift mit allen deutschen Buchstaben (`fonts-dejavu-core`) und Lato als Systemschrift
 (Text in einem SVG-Logo setzt er nur in Systemschriften; `DocumentPdf.SvgForPdf` schreibt serifenlose Schriftlisten auf Lato um).
+
+Schweizer QR-Rechnung (X-04): `PrintDocument.SwissQrBill` (`PrintSwissQrBill`, Anschriften `QrBillAddress` immer strukturiert, Typ S) druckt
+Empfangsschein und Zahlteil (210 × 105 mm) am Fuß einer eigenen letzten Seite. Text des QR-Codes, Referenzen (`SwissQrBills.QrReference`,
+`CreditorReference`) und die Prüfung nach den Swiss Implementation Guidelines (`SwissQrBills.Check`) kommen aus `Codecrete.SwissQRBill.Core`
+(fest 3.5.1, MIT, ohne SkiaSharp); gezeichnet wird mit QuestPDF. `PrintTotals.Rounding` druckt „Rundung“ und „Zahlbetrag“ (CHF auf 0,05).

@@ -49,6 +49,15 @@ public sealed class SwissQrBillTests
     public void The_printed_qr_code_passes_the_check_of_the_guidelines()
     {
         var images = DocumentPdf.RenderImages(Invoice(Bill()), Samples.Stationery(), dpi: 200);
+        if (Environment.GetEnvironmentVariable("X04_PICTURES") is { Length: > 0 } dir)
+        {
+            for (var i = 0; i < images.Count; i++)
+            {
+                File.WriteAllBytes(Path.Combine(dir, $"x04-qrbill-page{i + 1}.png"), images[i]);
+            }
+
+            File.WriteAllBytes(Path.Combine(dir, "x04-qrbill-en-page2.png"), DocumentPdf.RenderImages(Invoice(Bill(Iban)) with { Language = "en-GB" }, Samples.Stationery(), dpi: 150)[1]);
+        }
 
         Assert.Equal(2, images.Count);
         var text = Read(images[1]);

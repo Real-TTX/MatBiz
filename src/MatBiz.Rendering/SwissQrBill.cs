@@ -120,7 +120,9 @@ public static class SwissQrBills
         }
 
         var clean = validation.CleanedBill;
+        clean.Format = data.Format;
         var svg = System.Text.Encoding.UTF8.GetString(QRBill.Generate(clean));
+
         // the amount as the guidelines write it in every language: a space between the thousands, a point before the cents (1 949.75)
         var amount = clean.Amount is { } a ? a.ToString("#,##0.00", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " ", StringComparison.Ordinal) : null;
         var reference = string.IsNullOrEmpty(clean.Reference) ? null

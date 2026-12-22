@@ -129,7 +129,7 @@ public sealed class CountryProfileTests
         Assert.Null(TaxProfiles.Find("LI"));
 
         // With keeps what belongs to the country.
-        var own = Ch.With(rates: [new TaxRate("CH", "standard", 9m, new DateOnly(2030, 1, 1), null)]);
+        var own = Ch.With(rates: [new TaxRate("CH", "zero", 0m, new DateOnly(2024, 1, 1), null)]);
         Assert.Equal((Ch.TaxNameKey, Ch.PaymentSlip, Ch.ServiceToConsumerAbroad, Ch.TextVariant, Ch.CashRounding),
             (own.TaxNameKey, own.PaymentSlip, own.ServiceToConsumerAbroad, own.TextVariant, own.CashRounding));
     }
