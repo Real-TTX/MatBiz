@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [K-10, K-12, K-15, K-16, V-03]
-status: offen
+status: in-arbeit
 ---
 
 # V-02 · Modul Artikel & Leistungen
