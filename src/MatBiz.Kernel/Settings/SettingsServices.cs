@@ -34,6 +34,7 @@ internal static class SettingsServices
 
         services.TryAddSingleton<ISecretProtector, SecretProtector>();
         services.TryAddSingleton<SettingsCache>();
+        services.AddDatabaseCache<SettingsCache>();
         services.TryAddScoped(sp => new SettingsStore(
             sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IModules>(), sp.GetRequiredService<SettingsCache>(),
             sp.GetRequiredService<ISecretProtector>(), sp.GetServices<SettingOverride>(), sp.GetService<IConfiguration>()));

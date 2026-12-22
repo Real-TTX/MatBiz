@@ -49,6 +49,8 @@ public sealed class BackupPageTests
         var folder = BackupKit.NewFolder();
         try
         {
+            // the page "Settings" leads there
+            Assert.Contains("href=\"/Settings/Backup\"", await admin.AssertPageAsync("/Settings"), StringComparison.Ordinal);
             foreach (var page in Pages.Where(p => !p.EndsWith("Confirm", StringComparison.Ordinal)))
             {
                 await admin.AssertPageAsync(page);

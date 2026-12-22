@@ -55,7 +55,7 @@ internal sealed record KernelPart(Action<ModuleBuilder> Describe);
 /// (<see cref="ModuleRules.Problems"/>) and read contracts without an empty implementation. The state per company is kept in memory and
 /// replaced after every switch (<see cref="Replace"/>); one process (one container) is the only writer.
 /// </summary>
-internal sealed class ModuleRegistry : IModules
+internal sealed class ModuleRegistry : IModules, Hosting.IDatabaseCache
 {
     private static readonly IReadOnlyDictionary<string, bool> NoRows = FrozenDictionary<string, bool>.Empty;
 
@@ -187,6 +187,9 @@ internal sealed class ModuleRegistry : IModules
     /// <summary>Replaces the state of <paramref name="companyId"/> after it was loaded or switched.</summary>
     internal void Replace(long companyId, IReadOnlyDictionary<string, bool> state) =>
         _states[companyId] = state.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>Forgets the state of every company (a restore replaced the database, K-19); <c>ModuleStartup.PrepareAsync</c> loads it again.</summary>
+    public void Clear() => _states.Clear();
 
     private bool IsOn(ModuleManifest module, IReadOnlyDictionary<string, bool> state, int depth)
     {

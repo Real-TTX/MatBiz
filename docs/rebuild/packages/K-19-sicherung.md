@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-02, K-03]
-status: in-arbeit
+status: fertig
 ---
 
 # K-19 · Sicherung und Wiederherstellung
@@ -107,21 +107,21 @@ DTOs in `src/MatBiz.Contracts/Backup/`.
 
 ## Fertig, wenn
 
-- [ ] `BackupTests` (Port aus Generation 2, 15 Tests): Zeitplan (`A_daily_plan_runs_at_its_time_in_the_clock_of_the_installation`,
+- [x] `BackupTests` (Port aus Generation 2, 15 Tests): Zeitplan (`A_daily_plan_runs_at_its_time_in_the_clock_of_the_installation`,
       `A_plan_follows_the_change_to_winter_time`, `A_monthly_plan_on_the_31st_runs_on_the_last_day_of_a_shorter_month` …), Aufbewahrung
       (`The_rules_add_up_the_newest_and_one_per_week_and_month` …), Namen und Verschlüsselung (`A_wrong_passphrase_is_refused`,
       `A_damaged_or_cut_off_backup_is_refused`).
-- [ ] `BackupIntegrationTests` (gegen PostgreSQL, Namen wie in MatBill): `A_plan_writes_to_its_target_and_removes_the_backups_it_no_longer_keeps`,
+- [x] `BackupIntegrationTests` (gegen PostgreSQL, Namen wie in MatBill): `A_plan_writes_to_its_target_and_removes_the_backups_it_no_longer_keeps`,
       `A_plan_that_is_due_runs_by_itself_and_is_planned_again`, `A_restore_brings_back_data_and_files_and_the_numbers_go_on`,
       `A_backup_from_a_newer_version_or_a_damaged_file_is_refused_and_changes_nothing`.
-- [ ] Neu: `Every_schema_in_the_database_is_in_the_backup` (ein Testmodul mit eigenem Schema kommt zurück, auch ausgeschaltet),
+- [x] Neu: `Every_schema_in_the_database_is_in_the_backup` (ein Testmodul mit eigenem Schema kommt zurück, auch ausgeschaltet),
       `A_restore_first_writes_a_safety_copy`, `Two_runs_never_overlap`, `The_key_ring_comes_back_and_secrets_stay_readable`.
-- [ ] `SmbBackupTests` gegen einen Samba-Server über `MATBIZ_TEST_SMB` (`host;share=…;user=…;password=…`), ohne die Variable übersprungen:
+- [x] `SmbBackupTests` gegen einen Samba-Server über `MATBIZ_TEST_SMB` (`host;share=…;user=…;password=…`), ohne die Variable übersprungen:
       schreiben, auflisten, lesen, löschen; ein falsches Kennwort wird in Worten gemeldet.
-- [ ] Kein Kennwort und kein Schlüsselsatz steht im Klartext in der Datenbank, im Audit, im Protokoll oder im Manifest (Test).
-- [ ] Seitentests: Ziel anlegen und prüfen, Plan anlegen, „Jetzt sichern", Datei herunterladen, hochladen, bestätigen, wiederherstellen;
+- [x] Kein Kennwort und kein Schlüsselsatz steht im Klartext in der Datenbank, im Audit, im Protokoll oder im Manifest (Test).
+- [x] Seitentests: Ziel anlegen und prüfen, Plan anlegen, „Jetzt sichern", Datei herunterladen, hochladen, bestätigen, wiederherstellen;
       ohne das Wort der Bestätigung passiert nichts; wer kein Verwalter ist, bekommt 403.
-- [ ] Alle Seiten sind bei 390 px bedienbar; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Alle Seiten sind bei 390 px bedienbar; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -135,3 +135,32 @@ DTOs in `src/MatBiz.Contracts/Backup/`.
   und fehlt, landet in `Notes`.
 - Getestet wird gegen das eigene PostgreSQL aus `MATBIZ_TEST_DB`. Jeder Test, der wiederherstellt, braucht eine eigene Datenbank
   (eine eigene `BizFactory` aus F-06, die je Fixture eine eigene Datenbank anlegt), sonst zieht er anderen Tests den Boden weg.
+
+### Umsetzung (22.12.2026)
+
+- **Wo:** alles im Host unter `src/MatBiz/Backup/` (Namensraum `MatBiz.Host.Backup`), die Entitäten in `Backup/Models/` im `HostDbContext`
+  (Host-Migration `Backup`). Die Architekturregel der Host-Daten nennt dafür `MatBiz.Host.Backup.Models` (mit ihr den Namensraum der Dienste,
+  die auch Npgsql für das binäre `COPY` brauchen); die Seiten unter `src/MatBiz/Pages/Settings/Backup/` kennen nur `IBackups`,
+  `IBackupTargets`, `IBackupPlans` und die DTOs aus `MatBiz.Contracts.Backup` (Contracts 0.13.0). Eintrag „Sicherung" auf `/Settings`
+  (Gruppe Technik, nur Verwalter).
+- **Archiv (Format 2):** `manifest.json`, `db/<schema>.<tabelle>.bin` (alle Tabellen aller Schemas außer denen von PostgreSQL, die Historien
+  der Migrationen eingeschlossen), `keys/`, `platform/` (`{data}/matplatform`), `files/` (`{data}/files`, ohne `.part`). Mit einem Präfix
+  der Schemas (`BizDataOptions.SchemaPrefix`) zählen nur die Schemas mit dem Präfix; das Manifest nennt sie ohne Präfix (`kernel`, `host`,
+  `sample`), damit ein Archiv auch in eine Installation mit anderem Präfix zurückgeht.
+- **Wiederherstellung:** Die Historien der Migrationen bleiben, wie die laufende Version sie hat (die Struktur kommt nicht aus dem Archiv,
+  nur die Daten); danach laufen `BizMigrator.MigrateAllAsync` und `ModuleStartup.PrepareAsync` wie beim Start. Eine Datenmigration einer
+  neueren Version läuft auf zurückgespielten älteren Daten also nicht noch einmal. Alle Zähler (Identity und Serial, auch `Seq` des
+  Änderungsprotokolls) folgen dem höchsten Wert. Danach sind alle Sitzungen gelöscht. Schlüssel werden nur ergänzt, `platform/` ersetzt;
+  dann sagt eine Notiz „neu starten" (der Schlüsselring wird beim Start gelesen).
+- **Neue Naht im Kern:** `IDatabaseCache` (`MatBiz.Kernel.Hosting`, `AddDatabaseCache<T>()`): jeder Zwischenspeicher von Datenbankzeilen
+  vergisst bei einer Wiederherstellung (heute `SettingsCache`, `EventParties`, `ModuleRegistry`, `RightsCache`, `SessionCache`). **Wer später einen
+  solchen Speicher anlegt (K-16 Geräte, …), meldet ihn so an.**
+- **Ziele:** `BackupTargetKind` kennt `MatCloud` schon; `BackupStoreFactory` baut Ordner und NAS selbst, jede andere Art über
+  `IBackupStoreProvider` (C-05). Ein lokales Ziel liegt außerhalb von `{data}` oder unter `{data}/backups` (relativ = darunter), nie in
+  `{data}/backups/safety`. SMBLibrary spricht nur Port 445: `Port` wird gespeichert, ein anderer Wert wird beim Verbinden in Worten abgelehnt;
+  die Seite zeigt das Feld deshalb nicht.
+- **Seiten:** „Prüfen" speichert das Ziel und prüft es. Die Wiederherstellung kann auch eine Sicherheitskopie wählen. Das Wort der
+  Bestätigung ist `WIEDERHERSTELLEN` (englisch `RESTORE`). Das Ergebnis steht in der Antwort selbst, denn danach ist niemand mehr angemeldet.
+- **Tests:** `tests/MatBiz.Tests/Backup/` (38 Tests; SMB gegen einen Wegwerf-Samba `dockurr/samba` auf Port 445), Ende zu Ende
+  `tests/e2e/flows/19-backup.mjs` (beide Ansichten grün). `tests/e2e/shots.mjs` beginnt auf `next` mit einem kaputten Rest
+  (`l === 'airy'`) und bricht ab; Bilder gibt es deshalb noch keine (nicht Teil dieses Pakets).

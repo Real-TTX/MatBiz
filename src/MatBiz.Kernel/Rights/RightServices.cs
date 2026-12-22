@@ -54,6 +54,7 @@ public static class RightServices
             .Event<ApiKeyEvent>(RightEvents.ApiKeyRevoked, RightEvents.Version, "rights.Event.ApiKeyRevoked"));
 
         services.TryAddSingleton<RightsCache>();
+        services.AddDatabaseCache<RightsCache>();
         services.TryAddScoped<IExternalAccess, NoExternalAccess>();
         services.TryAddScoped<IRightCatalog>(sp => new RightCatalog(sp.GetRequiredService<IModules>(), sp.GetRequiredService<IBizHost>()));
         services.TryAddScoped<IRightsResolver>(sp => new RightsResolver(

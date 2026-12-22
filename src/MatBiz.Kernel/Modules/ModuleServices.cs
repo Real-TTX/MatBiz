@@ -81,6 +81,7 @@ public static class ModuleServices
         services.TryAddSingleton(sp => new ModuleRegistry(
             sp.GetServices<ModuleManifest>(), sp.GetServices<KernelPart>(), sp.GetServices<ContractFallback>(), sp.GetRequiredService<IServiceScopeFactory>()));
         services.TryAddSingleton<IModules>(sp => sp.GetRequiredService<ModuleRegistry>());
+        services.AddDatabaseCache<ModuleRegistry>();
         services.TryAddScoped(sp => new ModuleSwitchService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ModuleRegistry>(), sp,
             sp.GetRequiredService<ILogger<ModuleSwitchService>>()));

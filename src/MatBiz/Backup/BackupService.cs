@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Backup;
 using MatBiz.Contracts.Lists;
-using MatBiz.Host.Accounts;
 using MatBiz.Host.Backup.Models;
 using MatBiz.Host.Data;
 using MatBiz.Kernel.Audit;
@@ -36,7 +35,7 @@ internal sealed class BackupService(
     BizDataOptions data,
     BizMigrator migrator,
     ModuleStartup modules,
-    SessionCache sessions,
+    IEnumerable<IDatabaseCache> caches,
     IAuditLog audit,
     ILogger<BackupService> logger) : IBackups
 {
@@ -583,13 +582,18 @@ internal sealed class BackupService(
 
             notes.AddRange(restored.Notes);
 
-            // as at the start: what is missing is migrated, every company's modules are prepared (and the register forgets the old state)
+            // every cache of the database forgets (settings, the state of the modules, sessions …); then, as at the start, what is missing is
+            // migrated and every company's modules are prepared
+            foreach (var cache in caches)
+            {
+                cache.Clear();
+            }
+
             await migrator.MigrateAllAsync(ct);
             await modules.PrepareAsync(ct);
 
             // every session ends: who was signed in before signs in again (also the sessions that came back with the backup)
             await db.AccountSession.ExecuteDeleteAsync(ct);
-            sessions.InvalidateAll();
 
             if (options.Files)
             {

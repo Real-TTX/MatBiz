@@ -1,6 +1,8 @@
+using MatBiz.Contracts.Settings;
 using MatBiz.Host.Accounts.Web;
 using MatBiz.Host.Platform;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Settings;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -71,6 +73,9 @@ internal static class BackupServices
         services.TryAddScoped<IBackupTargets, BackupTargetService>();
         services.TryAddScoped<IBackupPlans, BackupPlanService>();
         services.AddHostedService<BackupScheduler>();
+
+        // the entry of the page "Settings" (K-09): a page of the installation, for administrators only
+        services.AddSettingsEntry(new SettingsEntry("backup", "backup.Entry", "backup.Entry.Text", "archive", "/Settings/Backup", null, SettingsGroup.Technical, 50));
 
         // PostConfigure: AddRazorPages sets its conventions up after this
         services.PostConfigure<RazorPagesOptions>(o => o.Conventions.AddFolderApplicationModelConvention("/Settings/Backup", m => m.Filters.Add(new AdministratorsOnly())));

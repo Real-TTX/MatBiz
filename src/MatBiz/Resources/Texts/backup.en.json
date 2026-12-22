@@ -1,6 +1,8 @@
 {
   "backup.Settings": "Settings",
   "backup.Create": "Create",
+  "backup.Entry": "Backup",
+  "backup.Entry.Text": "Back up and restore the database, keys and files.",
   "backup.Save": "Save",
 
   "backup.Kind.Local": "Folder on the server",

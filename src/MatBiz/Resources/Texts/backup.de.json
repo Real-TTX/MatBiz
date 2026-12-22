@@ -1,6 +1,8 @@
 {
   "backup.Settings": "Einstellungen",
   "backup.Create": "Anlegen",
+  "backup.Entry": "Sicherung",
+  "backup.Entry.Text": "Datenbank, Schlüssel und Dateien sichern und wiederherstellen.",
   "backup.Save": "Speichern",
 
   "backup.Kind.Local": "Ordner auf dem Server",

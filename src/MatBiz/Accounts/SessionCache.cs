@@ -35,7 +35,7 @@ internal sealed record SessionSnapshot(
 /// page with many requests does not ask the database each time. Ending a session or changing an account calls <see cref="InvalidateUser"/>,
 /// which makes every cached answer for that person stale at once; a change of the rules calls <see cref="InvalidateAll"/>.
 /// </summary>
-internal sealed class SessionCache(TimeProvider clock, RightsCache rights)
+internal sealed class SessionCache(TimeProvider clock, RightsCache rights) : Kernel.Hosting.IDatabaseCache
 {
     /// <summary>How long an answer is kept.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(15);
@@ -61,6 +61,9 @@ internal sealed class SessionCache(TimeProvider clock, RightsCache rights)
         Interlocked.Increment(ref _all);
         rights.Clear();
     }
+
+    /// <summary>A restore replaced the database (K-19): every cached answer is stale.</summary>
+    public void Clear() => InvalidateAll();
 
     /// <summary>The cached answer for <paramref name="token"/>, when there is a fresh one.</summary>
     public bool TryGet(Guid token, out SessionSnapshot? snapshot)

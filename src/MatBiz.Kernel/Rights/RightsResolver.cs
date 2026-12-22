@@ -12,7 +12,7 @@ namespace MatBiz.Kernel.Rights;
 /// were on when it was made (a switch makes it stale by itself). Every change of roles, members and accounts calls <see cref="Clear"/> or
 /// <see cref="Forget"/>; an answer made while such a change happened is not kept.
 /// </summary>
-public sealed class RightsCache
+public sealed class RightsCache : IDatabaseCache
 {
     private const int Most = 20_000;
 

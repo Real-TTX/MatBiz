@@ -182,9 +182,18 @@ public sealed class BackupIntegrationTests
             Assert.NotNull(manifest["migrations"]![schema]);
         }
 
+        // afterwards the row goes and beta is switched on; the restore brings back the row and the state of the modules (the caches forget)
         await app.ScalarAsync("DELETE FROM beta.\"Thing\"");
+        await app.SwitchAsync(TestActors.Admin(company.Id), s => s.EnableAsync("beta", withRequirements: true));
+        Assert.True(app.Modules.IsOn("beta", company.Id));
+
         await app.RestoreAsync(backup);
+
         Assert.Equal("Aus dem ausgeschalteten Modul", await app.ScalarAsync("SELECT \"Title\" FROM beta.\"Thing\""));
+        Assert.False(app.Modules.IsOn("beta", company.Id));
+        Assert.Superset(
+            new HashSet<string> { "SettingsCache", "EventParties", "ModuleRegistry", "RightsCache", "SessionCache" },
+            app.Services.GetServices<IDatabaseCache>().Select(c => c.GetType().Name).ToHashSet());
     }
 
     [DatabaseFact]

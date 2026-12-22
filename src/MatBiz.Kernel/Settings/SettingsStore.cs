@@ -36,7 +36,7 @@ internal sealed record SettingOverride(string ModuleId, string Key, string Varia
 /// The values read per level and module, for the process (one container is the only writer): filled on first read, emptied for a level and a
 /// module when <see cref="SettingsService"/> saves there.
 /// </summary>
-internal sealed class SettingsCache
+internal sealed class SettingsCache : Hosting.IDatabaseCache
 {
     private readonly ConcurrentDictionary<(long? CompanyId, string ModuleId), StoredLevel> _levels = new();
 
@@ -46,6 +46,9 @@ internal sealed class SettingsCache
     public void Set(long? companyId, string moduleId, StoredLevel level) => _levels[(companyId, moduleId)] = level;
 
     public void Forget(long? companyId, string moduleId) => _levels.TryRemove((companyId, moduleId), out _);
+
+    /// <summary>Forgets every level (a restore replaced the database, K-19).</summary>
+    public void Clear() => _levels.Clear();
 }
 
 /// <summary>

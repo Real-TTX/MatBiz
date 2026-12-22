@@ -6,6 +6,7 @@ using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Rights;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -33,6 +34,7 @@ internal static class AccountServices
         services.AddBizDbContext<HostDbContext>();
 
         services.TryAddSingleton<SessionCache>();
+        services.AddDatabaseCache<SessionCache>();
         services.TryAddSingleton<SetupState>();
         services.TryAddSingleton<TotpSecrets>();
         services.TryAddSingleton<TwoFactorTicket>();

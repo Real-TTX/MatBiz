@@ -30,6 +30,7 @@ public static class EventServices
 
         services.TryAddSingleton<IEventTopology>(sp => new ModuleEventTopology(sp.GetRequiredService<IModules>(), sp.GetServices<BizContextType>(), sp.GetRequiredService<IServiceScopeFactory>()));
         services.TryAddSingleton<EventParties>();
+        services.AddDatabaseCache<EventParties>();
         services.TryAddScoped<IEventPublisher>(sp => new KernelEventPublisher(sp.GetRequiredService<KernelDbContext>()));
         services.TryAddScoped<IEventCatalog>(sp => new ModuleEventCatalog(sp.GetRequiredService<IEventTopology>(), sp.GetRequiredService<IBizHost>()));
         services.TryAddScoped(sp => new EventLogService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IEventTopology>(), sp));
