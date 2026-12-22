@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-07 · Ereignisse, Outbox-Zustellung, Webhooks
@@ -114,17 +114,17 @@ Schema `kernel`, Entitäten `internal` als `IEntityTypeConfiguration` in `src/Ma
 
 ## Fertig, wenn
 
-- [ ] `EventDispatchTests.An_event_reaches_its_handlers_once_and_is_marked_processed` (zwei Testmodule mit eigener Outbox, gegen PostgreSQL).
-- [ ] `A_failing_handler_is_retried_with_a_growing_pause_and_given_up_after_eight_attempts` (mit `FakeTimeProvider`); `Backoff` als reiner Test.
-- [ ] `A_retry_runs_only_the_handlers_that_have_not_succeeded` (prüft `EventReceipt`) und
+- [x] `EventDispatchTests.An_event_reaches_its_handlers_once_and_is_marked_processed` (zwei Testmodule mit eigener Outbox, gegen PostgreSQL).
+- [x] `A_failing_handler_is_retried_with_a_growing_pause_and_given_up_after_eight_attempts` (mit `FakeTimeProvider`); `Backoff` als reiner Test.
+- [x] `A_retry_runs_only_the_handlers_that_have_not_succeeded` (prüft `EventReceipt`) und
       `A_handler_of_a_module_that_is_off_does_not_run` (über eine Test-Umsetzung von `IEventTopology`).
-- [ ] `An_event_reaches_the_webhooks_of_its_company_only` ist übernommen (Generation 2: `…_of_its_tenant_only`); der Umschlag trägt `type`, `version`, `companyId`.
-- [ ] `A_webhook_signature_verifies_only_its_body_and_secret` ist übernommen (Domain-Tests); ein Test mit einem falschen Empfänger prüft
+- [x] `An_event_reaches_the_webhooks_of_its_company_only` ist übernommen (Generation 2: `…_of_its_tenant_only`); der Umschlag trägt `type`, `version`, `companyId`.
+- [x] `A_webhook_signature_verifies_only_its_body_and_secret` ist übernommen (Domain-Tests); ein Test mit einem falschen Empfänger prüft
       die Kopfzeilen, die Pausen und den Zustand `Failed` nach dem sechsten Versuch.
-- [ ] `The_event_catalogue_stays_backward_compatible` ist übernommen und vergleicht mit `tests/contracts/events.json`.
-- [ ] Das Geheimnis steht nie im Audit-Log, nie in einer API-Antwort außer direkt nach Anlegen oder Erneuern, nie im Klartext in der Datenbank.
-- [ ] Ende zu Ende (Rahmen aus F-06): Webhook anlegen, Geheimnis erscheint einmal, „Test senden" zeigt eine Zustellung; bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] `The_event_catalogue_stays_backward_compatible` ist übernommen und vergleicht mit `tests/contracts/events.json`.
+- [x] Das Geheimnis steht nie im Audit-Log, nie in einer API-Antwort außer direkt nach Anlegen oder Erneuern, nie im Klartext in der Datenbank.
+- [x] Ende zu Ende (Rahmen aus F-06): Webhook anlegen, Geheimnis erscheint einmal, „Test senden" zeigt eine Zustellung; bei 390 px bedienbar.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -141,3 +141,32 @@ Schema `kernel`, Entitäten `internal` als `IEntityTypeConfiguration` in `src/Ma
   Nachbar-Apps dort stehen; die Zeitgrenze von 10 Sekunden und keine Weiterleitungen (`AllowAutoRedirect = false`) begrenzen den Schaden.
 - Die Reihenfolge der Ereignisse gilt je Outbox, nicht über Module hinweg. Nutzlasten nennen Datensätze mit ihrer `AppId` und tragen,
   was ein Empfänger ohne Rückfrage braucht (Nummer, Name, Betrag), nie Geheimnisse.
+
+### Stand nach dem Bau (22.12.2026)
+
+- **Kern** (`src/MatBiz.Kernel/Events/`): `EventRecords.cs` (`WebhookSubscription` als `CompanyEntity`, `WebhookDelivery` als
+  `BizEntity, ICompanyOwned, INotAudited, INotInChangeLog`, `EventReceipt` ohne Firma), Migration `Events` (nach K-08/K-09 neu erzeugt),
+  `IEventTopology`/`ModuleEventTopology`, `EventDispatcher`, `WebhookSender`, `EventCleanup`, `EventCatalog`/`IEventCatalog`,
+  `IEventPublisher`, `EventLogService`, `WebhookService`, `EventParties`, `EventServices.AddEvents` (eine Zeile in `KernelServices`).
+- **Outboxen:** nicht nur die der Manifeste. `ModuleEventTopology` nimmt jede registrierte Datenbank in der Reihenfolge des Migrators: den
+  Kern (Quelle `kernel`), dann Datenbanken ohne Modul mit ihrem Schema als Quelle (heute `host` aus K-03 mit `host.account.*`), dann die
+  Module. Eine Quelle, die kein Modul ist, gilt immer als an. Die Ereignisse `host.account.*` stehen noch in keinem Manifest, also nicht im
+  Katalog (Webhooks „alle Ereignisse" bekommen sie trotzdem); das kann K-16 oder ein späteres Paket nachtragen.
+- **Ereignisse des Kerns im Manifest** (über `DescribeKernel`): zusätzlich zu K-05 `kernel.company.created/changed/deactivated` (K-02 hatte
+  sie veröffentlicht, aber nicht erklärt) und `kernel.webhook.test`. Texte `events.Event.*`.
+- **`personId`** im Umschlag kommt über `IAccounts.FindAsync` (K-03 war beim Abschluss schon in `next`); ohne Konto bleibt er `null`.
+- **Ein Ereignis ohne Firma** (Konten) geht an jeden Handler und an keinen Webhook.
+- **Webhook-Zustand:** Letzte Zustellung, Status und Fehler in Folge schreibt der Sender mit `ExecuteUpdate` (keine Revision, kein Audit,
+  kein Änderungsprotokoll), damit eine offene Bearbeitung nicht in einen Konflikt läuft. Sender und Aufräumen arbeiten Firma für Firma
+  (`RunAs`), der Firmenfilter bleibt an; nur der Soft-Delete-Filter wird beim Senden abgeschaltet (gelöschte Webhooks beenden ihre Zustellungen
+  als `Failed`).
+- **Geheimnis:** `ISecretProtector` von K-09 (Zweck `MatBiz.Secrets.v1`); `SecretProtected` ist `[NoAudit]`, die Felder der letzten
+  Zustellung auch. API: nur `POST webhooks` und `POST webhooks/{id}/secret` liefern es (`WebhookSecretDto`).
+- **Seiten:** `/Settings/Events`, `/Settings/Webhooks`, `/Settings/Webhooks/Edit` (Feld der Adresse heißt im Formular `Address`, weil `Url`
+  der Helfer der Seite ist). Ohne Firma 404, ohne Recht 403. Die Einträge in `/Settings` (K-09) nehmen jetzt `KernelRights.EventsRead` und
+  `KernelRights.WebhooksManage`.
+- **API:** `EventsApi.Map` ist nicht eingehängt (K-16); die Tests hängen sie über einen `IStartupFilter` ein (`EventsFactory`).
+- **Tests:** `tests/MatBiz.Tests/Events/` (`EventsFactory` mit den Testmodulen `alpha`/`beta` auf den Datenbanken der Modultests, einer
+  schaltbaren Test-Topologie und einem Empfänger im Speicher), `tests/MatBiz.Domain.Tests/Events/WebhookSignatureTests.cs`, Vertrag
+  `tests/contracts/events.json`. Ende zu Ende: `tests/e2e/flows/30-events.mjs` (1360 px hell und 390 px dunkel grün).
+- Versionen: `MatBiz.Contracts` 0.10.0 (`Events/`, `KernelRights.EventsRead/WebhooksManage`), `MatBiz.Domain` 0.4.0 (`Events/WebhookSignature`).
