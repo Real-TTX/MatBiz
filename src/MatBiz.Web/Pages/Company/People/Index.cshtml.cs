@@ -20,9 +20,6 @@ public sealed class IndexModel(IBizHost host, PeopleService people) : AccessPage
     [BindProperty(SupportsGet = true, Name = "q")]
     public string? Search { get; set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
-    public int PageNumber { get; set; } = 1;
-
     public PageResult<CompanyPersonListItemDto> People { get; private set; } = new([], 0, 0, 1, PageSize);
 
     public ToolbarModel Toolbar { get; private set; } = null!;
@@ -36,7 +33,7 @@ public sealed class IndexModel(IBizHost host, PeopleService people) : AccessPage
             return refused;
         }
 
-        People = await people.ListAsync(new PeopleQuery(Search, new PageQuery(PageNumber, PageSize)), ct);
+        People = await people.ListAsync(new PeopleQuery(Search, new PageQuery(ListQuery.Page(Request), PageSize)), ct);
         Toolbar = new ToolbarModel
         {
             Id = "people",

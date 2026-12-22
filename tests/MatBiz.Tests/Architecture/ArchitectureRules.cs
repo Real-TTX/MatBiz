@@ -13,6 +13,8 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace MatBiz.Tests.Architecture;
@@ -406,6 +408,27 @@ public static partial class ArchitectureRules
             .SelectMany(t => t.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).SelectMany(c => c.GetParameters()).Select(p => (Page: t, Parameter: p)))
             .Where(x => Unfold(x.Parameter.ParameterType).Any(t => IsDbContext(t) || LeakReason(t) is not null))
             .Select(x => $"{x.Page.FullName}: constructor takes {Show(x.Parameter.ParameterType)} {x.Parameter.Name}")];
+
+    /// <summary>
+    /// No <c>PageModel</c> of <paramref name="types"/> binds a property or a parameter of a handler to <c>page</c> without saying "from the query": Razor
+    /// Pages has a route value of that name (the path of the page), it wins over <c>?page=2</c>, and the page shows its first page for ever.
+    /// </summary>
+    public static IReadOnlyList<string> BoundToTheRouteValuePage(IEnumerable<Type> types)
+    {
+        const BindingFlags members = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        var pages = types.Where(t => t.IsClass && typeof(PageModel).IsAssignableFrom(t)).ToList();
+        var properties = pages.SelectMany(t => t.GetProperties(members))
+            .Where(p => p.GetCustomAttribute<BindPropertyAttribute>() is { } bound && IsPage(bound.Name ?? p.Name) && !SaysItsSource(p))
+            .Select(p => $"{p.DeclaringType!.FullName}.{p.Name}: bound to the route value page");
+        var parameters = pages.SelectMany(t => t.GetMethods(members).Where(m => m.Name.StartsWith("On", StringComparison.Ordinal)))
+            .SelectMany(m => m.GetParameters().Where(p => IsPage(p.Name) && !SaysItsSource(p)).Select(p => $"{m.DeclaringType!.FullName}.{m.Name}: {p.Name} bound to the route value page"));
+        return [.. properties, .. parameters];
+
+        static bool IsPage(string? name) => string.Equals(name, "page", StringComparison.OrdinalIgnoreCase);
+
+        static bool SaysItsSource(ICustomAttributeProvider member) =>
+            member.GetCustomAttributes(inherit: true).OfType<IBindingSourceMetadata>().Any(a => a.BindingSource == BindingSource.Query || a.BindingSource == BindingSource.Form);
+    }
 
     /// <summary>Every page (<c>.cshtml</c> beginning with <c>@page</c>) of <paramref name="projectFolder"/> lies under <c>Areas/&lt;id&gt;/Pages</c> or <c>Pages</c>.</summary>
     public static IReadOnlyList<string> PagesOutsideTheirFolders(string projectFolder) =>

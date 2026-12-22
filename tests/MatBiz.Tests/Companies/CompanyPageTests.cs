@@ -110,6 +110,26 @@ public sealed class CompanyPageTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_list_of_companies_shows_the_page_asked_for()
+    {
+        var tag = CompanyTests.Tag();
+        var company = await app.CreateCompanyAsync($"Seite {tag} 01");
+        for (var i = 2; i <= 26; i++)
+        {
+            await app.CreateCompanyAsync($"Seite {tag} {i:00}");
+        }
+
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+
+        var first = await client.AssertPageAsync($"/Settings/Companies?q={tag}");
+        Assert.Contains($"Seite {tag} 25", first, StringComparison.Ordinal);
+        Assert.DoesNotContain($"Seite {tag} 26", first, StringComparison.Ordinal);
+        var second = await client.AssertPageAsync($"/Settings/Companies?q={tag}&page=2");
+        Assert.Contains($"Seite {tag} 26", second, StringComparison.Ordinal);
+        Assert.DoesNotContain($"Seite {tag} 25", second, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task Switching_sets_the_cookie_and_the_next_page_shows_the_other_company()
     {
         var tag = CompanyTests.Tag();

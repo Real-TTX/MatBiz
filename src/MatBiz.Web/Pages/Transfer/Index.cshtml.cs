@@ -14,10 +14,6 @@ namespace MatBiz.Web.Pages.Transfer;
 /// </summary>
 public sealed class IndexModel(ITransfers transfers, IBizHost host) : UiPageModel
 {
-    /// <summary>The page of the imports.</summary>
-    [BindProperty(SupportsGet = true, Name = "page")]
-    public int PageNumber { get; set; } = 1;
-
     /// <summary>Whether the person may import.</summary>
     public bool CanImport { get; private set; }
 
@@ -42,7 +38,7 @@ public sealed class IndexModel(ITransfers transfers, IBizHost host) : UiPageMode
         CanExport = host.Actor.CompanyId is not null && host.Actor.Has(KernelRights.TransferExport);
         Targets = await transfers.TargetsAsync(ct);
         Sources = await transfers.SourcesAsync(ct);
-        Jobs = await transfers.JobsAsync(new ListRequest { Page = Math.Max(1, PageNumber) }, ct);
+        Jobs = await transfers.JobsAsync(new ListRequest { Page = ListQuery.Page(Request) }, ct);
         Pager = new PagerModel { Page = Jobs.Page, PageSize = Jobs.PageSize, Total = Jobs.Matching, Url = p => "/transfer?page=" + p };
     }
 

@@ -8,6 +8,10 @@ public sealed class PageTests
         Expect.None(ArchitectureRules.PageModelDependencies([Layers.Web, Layers.Host]));
 
     [Fact]
+    public void No_page_reads_its_page_number_from_the_route() =>
+        Expect.None(ArchitectureRules.BoundToTheRouteValuePage(ArchitectureRules.TypesOf([Layers.Web, Layers.Host])));
+
+    [Fact]
     public void Every_page_lives_under_Pages_or_an_area() =>
         Expect.None(ArchitectureRules.PagesOutsideTheirFolders(Repo.Web).Concat(ArchitectureRules.PagesOutsideTheirFolders(Repo.Host)));
 

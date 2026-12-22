@@ -40,6 +40,15 @@ public sealed class ArchitectureRulesTests
     }
 
     [Fact]
+    public void A_page_that_reads_its_page_number_from_the_route_is_reported() =>
+        Assert.Equal(
+            [
+                typeof(AlwaysFirstPage).FullName + ".Number: bound to the route value page",
+                typeof(AlwaysFirstPage).FullName + ".OnGetPreview: page bound to the route value page",
+            ],
+            ArchitectureRules.BoundToTheRouteValuePage([typeof(AlwaysFirstPage)]));
+
+    [Fact]
     public void Each_rule_reports_only_its_own_bad_types()
     {
         var bad = typeof(BadDbContext).Assembly.GetTypes()

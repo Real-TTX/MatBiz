@@ -4,6 +4,8 @@
 using MatBiz.Contracts.Sample;
 using MatBiz.Tests.Architecture.Bad.Data;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Tests.Architecture.Bad.Data
@@ -50,5 +52,19 @@ namespace MatBiz.Tests.Architecture.Bad.Pages
         public int Count(BadDbContext db) => db.Entities.Count();
 
         public Type Kind() => typeof(BadEntity);
+    }
+
+    /// <summary>A page that takes its page number from the route value <c>page</c>; what says "from the query" is right.</summary>
+    public sealed class AlwaysFirstPage : PageModel
+    {
+        [BindProperty(SupportsGet = true, Name = "page")]
+        public int Number { get; set; }
+
+        [FromQuery(Name = "page")]
+        public int Right { get; set; }
+
+        public void OnGetPreview(int? page) => Number = page ?? 1;
+
+        public void OnGetRight([FromQuery(Name = "page")] int? page) => Right = page ?? 1;
     }
 }

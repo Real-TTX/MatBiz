@@ -23,9 +23,6 @@ internal sealed class IndexModel(IAccounts accounts) : UiPageModel
     [BindProperty(SupportsGet = true, Name = "status")]
     public string? Status { get; set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
-    public int PageNumber { get; set; } = 1;
-
     public PageResult<AccountListItemDto> Accounts { get; private set; } = new([], 0, 0, 1, PageSize);
 
     public ToolbarModel Toolbar { get; private set; } = null!;
@@ -36,7 +33,7 @@ internal sealed class IndexModel(IAccounts accounts) : UiPageModel
     {
         var role = Role switch { "admin" => AccountRole.Admin, "user" => AccountRole.User, _ => (AccountRole?)null };
         var status = Status is "active" or "inactive" ? Status : null;
-        Accounts = await accounts.ListAsync(new AccountQuery(Search, role, status is null ? null : status == "active", new PageQuery(PageNumber, PageSize)), Ct);
+        Accounts = await accounts.ListAsync(new AccountQuery(Search, role, status is null ? null : status == "active", new PageQuery(ListQuery.Page(Request), PageSize)), Ct);
         Toolbar = new ToolbarModel
         {
             Id = "users",

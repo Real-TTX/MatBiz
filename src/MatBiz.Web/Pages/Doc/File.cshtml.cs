@@ -33,8 +33,14 @@ public sealed class FileModel(IDocumentOutput output) : PageModel
         }
     }
 
-    public async Task<IActionResult> OnGetPreviewAsync(Guid id, int? page, int? dpi, CancellationToken ct)
+    // from the query only: "page" is also a route value of every Razor page (its own path), and that one would win
+    public async Task<IActionResult> OnGetPreviewAsync(Guid id, [FromQuery(Name = "page")] int? page, int? dpi, CancellationToken ct)
     {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
         try
         {
             var preview = await output.PreviewAsync(id, page ?? 1, dpi ?? 110, ct);

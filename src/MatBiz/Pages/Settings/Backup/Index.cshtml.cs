@@ -16,9 +16,6 @@ internal sealed class IndexModel(IBackups backups, IBackupPlans plans, IBackupTa
 {
     public const int PageSize = 20;
 
-    [BindProperty(SupportsGet = true, Name = "page")]
-    public int PageNumber { get; set; } = 1;
-
     /// <summary>The scope of a download.</summary>
     [BindProperty]
     public string? Scope { get; set; } = nameof(BackupScope.DatabaseAndFiles);
@@ -87,7 +84,7 @@ internal sealed class IndexModel(IBackups backups, IBackupPlans plans, IBackupTa
         Status = await backups.StatusAsync(Ct);
         Plans = await plans.ListAsync(Ct);
         TargetCount = (await targets.ListAsync(Ct)).Count;
-        Runs = await backups.RunsAsync(new PageQuery(PageNumber, PageSize), Ct);
+        Runs = await backups.RunsAsync(new PageQuery(ListQuery.Page(Request), PageSize), Ct);
         Pager = new PagerModel { Page = Runs.Page, PageSize = Runs.PageSize, Total = Runs.Matching, Url = p => BackupView.Home + "?page=" + p };
     }
 }

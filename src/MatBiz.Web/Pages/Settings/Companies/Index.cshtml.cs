@@ -21,9 +21,6 @@ public sealed class IndexModel(IBizHost host, CompanyService companies) : UiPage
     [BindProperty(SupportsGet = true, Name = "status")]
     public string? Status { get; set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
-    public int PageNumber { get; set; } = 1;
-
     public PageResult<CompanyListItemDto> Companies { get; private set; } = new([], 0, 0, 1, PageSize);
 
     public ToolbarModel Toolbar { get; private set; } = null!;
@@ -39,7 +36,7 @@ public sealed class IndexModel(IBizHost host, CompanyService companies) : UiPage
 
         var status = Status is "active" or "inactive" ? Status : null;
         bool? active = status is null ? null : status == "active";
-        Companies = await companies.ListAsync(new CompanyQuery(Search, active, new PageQuery(PageNumber, PageSize)), ct);
+        Companies = await companies.ListAsync(new CompanyQuery(Search, active, new PageQuery(ListQuery.Page(Request), PageSize)), ct);
         Toolbar = new ToolbarModel
         {
             Id = "companies",

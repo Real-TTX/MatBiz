@@ -63,6 +63,30 @@ public sealed class DocumentOutputApiTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_page_handler_draws_the_page_asked_for()
+    {
+        var company = await app.CompanyAsync("Papier");
+        var issued = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, [.. Enumerable.Repeat((1m, 10m), 60)]));
+        var client = app.ClientAs(TestActors.Admin(company));
+
+        async Task<(HttpStatusCode Status, string? Pages, string Hash)> Page(string query)
+        {
+            using var answer = await client.GetAsync(new Uri($"/doc/File?handler=Preview&id={issued.Id}{query}", UriKind.Relative));
+            return (answer.StatusCode, answer.Headers.TryGetValues("X-Page-Count", out var count) ? count.Single() : null,
+                Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await answer.Content.ReadAsByteArrayAsync())));
+        }
+
+        var first = await Page("&page=1");
+        var second = await Page("&page=2");
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (first.Status, second.Status));
+        Assert.True(int.Parse(first.Pages!, System.Globalization.CultureInfo.InvariantCulture) >= 2);
+        Assert.NotEqual(first.Hash, second.Hash);
+        Assert.Equal(first.Hash, (await Page(string.Empty)).Hash);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Page("&page=99")).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Page("&page=zwei")).Status);
+    }
+
+    [DatabaseFact]
     public async Task A_switched_off_module_answers_404_and_without_the_right_403()
     {
         var company = await app.CompanyAsync("Papier");
