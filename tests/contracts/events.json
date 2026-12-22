@@ -1,5 +1,61 @@
 [
   {
+    "type": "kernel.apikey.created",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "rights.Event.ApiKeyCreated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "prefix",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rights",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.apikey.revoked",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "rights.Event.ApiKeyRevoked",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "prefix",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rights",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "kernel.company.changed",
     "version": 1,
     "moduleId": "kernel",
@@ -105,6 +161,80 @@
       {
         "name": "moduleId",
         "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.person.roles-changed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "rights.Event.PersonRolesChanged",
+    "fields": [
+      {
+        "name": "personId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "roles",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.role.deleted",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "rights.Event.RoleDeleted",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rights",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.role.saved",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "rights.Event.RoleSaved",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "rights",
+        "type": "array",
         "nullable": false
       }
     ]

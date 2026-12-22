@@ -38,6 +38,10 @@ public static class RightServices
         services.AddKernelRight(KernelRights.AuditRead, "rights.Kernel.AuditRead", RightLevel.Manager, "rights.Kernel.AuditRead.Hint");
         services.AddKernelRight(KernelRights.CompanyManage, "rights.Kernel.CompanyManage", RightLevel.Manager, "rights.Kernel.CompanyManage.Hint");
         services.AddKernelRight(KernelRights.ModulesManage, "rights.Kernel.ModulesManage", RightLevel.Manager, "rights.Kernel.ModulesManage.Hint");
+        services.AddKernelRight(KernelRights.NumbersManage, "rights.Kernel.NumbersManage", RightLevel.Manager, "rights.Kernel.NumbersManage.Hint");
+        services.AddKernelRight(KernelRights.SettingsManage, "rights.Kernel.SettingsManage", RightLevel.Manager, "rights.Kernel.SettingsManage.Hint");
+        services.AddKernelRight(KernelRights.EventsRead, "rights.Kernel.EventsRead", RightLevel.Manager, "rights.Kernel.EventsRead.Hint");
+        services.AddKernelRight(KernelRights.WebhooksManage, "rights.Kernel.WebhooksManage", RightLevel.Manager, "rights.Kernel.WebhooksManage.Hint");
         services.AddKernelRight(KernelRights.RolesManage, "rights.Kernel.RolesManage", RightLevel.Manager, "rights.Kernel.RolesManage.Hint");
         services.AddKernelRight(KernelRights.ApiKeysManage, "rights.Kernel.ApiKeysManage", RightLevel.Manager, "rights.Kernel.ApiKeysManage.Hint");
         services.DescribeKernel(b => b

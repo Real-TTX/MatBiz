@@ -5,12 +5,15 @@ using MatBiz.Kernel.Numbers;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
+using MatBiz.Web.Hosting;
+
 namespace MatBiz.Web.Pages.Settings.Numbers;
 
 /// <summary>
 /// The number ranges of the company (<c>/Settings/Numbers</c>): name, module, pattern and the number that comes next, every range of the kernel
 /// and of the modules that are on. Without a company 404, without <see cref="KernelRights.NumbersManage"/> 403.
 /// </summary>
+[RequireRight(KernelRights.NumbersManage)]
 public sealed class IndexModel(IBizHost host, NumberRangeService numbers) : UiPageModel
 {
     public IReadOnlyList<NumberRangeDto> Ranges { get; private set; } = [];

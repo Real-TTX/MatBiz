@@ -7,12 +7,16 @@ using MatBiz.Kernel.Texts;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
+using MatBiz.Contracts.Rights;
+using MatBiz.Web.Hosting;
+
 namespace MatBiz.Web.Pages.Settings.Webhooks;
 
 /// <summary>
 /// A webhook (<c>/Settings/Webhooks/Edit</c>): new (without id), change, a new secret, a test, delete, and its last deliveries. The secret is
 /// shown in the answer of the creation or the renewal only, never again.
 /// </summary>
+[RequireRight(KernelRights.WebhooksManage)]
 public sealed class EditModel(IBizHost host, WebhookService webhooks, IEventCatalog catalog) : UiPageModel
 {
     /// <summary>How many deliveries the page shows.</summary>

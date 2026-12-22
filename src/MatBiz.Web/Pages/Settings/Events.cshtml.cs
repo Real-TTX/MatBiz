@@ -8,6 +8,8 @@ using MatBiz.Kernel.Texts;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
+using MatBiz.Web.Hosting;
+
 namespace MatBiz.Web.Pages.Settings;
 
 /// <summary>
@@ -15,6 +17,7 @@ namespace MatBiz.Web.Pages.Settings;
 /// modules that are on with the fields and a sample of every payload, which receivers of webhooks build against. Without a company 404,
 /// without <see cref="KernelRights.EventsRead"/> 403.
 /// </summary>
+[RequireRight(KernelRights.EventsRead)]
 public sealed class EventsModel(IBizHost host, EventLogService log, IEventCatalog catalog) : UiPageModel
 {
     public EventSummaryDto Summary { get; private set; } = new(0, 0, 0);

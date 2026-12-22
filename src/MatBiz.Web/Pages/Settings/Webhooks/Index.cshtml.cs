@@ -5,9 +5,12 @@ using MatBiz.Kernel.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
+using MatBiz.Web.Hosting;
+
 namespace MatBiz.Web.Pages.Settings.Webhooks;
 
 /// <summary>The webhooks of the company (<c>/Settings/Webhooks</c>): a list, each with its own edit page. Without a company 404, without <see cref="KernelRights.WebhooksManage"/> 403.</summary>
+[RequireRight(KernelRights.WebhooksManage)]
 public sealed class IndexModel(IBizHost host, WebhookService webhooks) : UiPageModel
 {
     public IReadOnlyList<WebhookDto> Webhooks { get; private set; } = [];

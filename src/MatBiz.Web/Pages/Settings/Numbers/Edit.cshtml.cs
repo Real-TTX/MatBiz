@@ -6,6 +6,9 @@ using MatBiz.Kernel.Texts;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
+using MatBiz.Contracts.Rights;
+using MatBiz.Web.Hosting;
+
 namespace MatBiz.Web.Pages.Settings.Numbers;
 
 /// <summary>
@@ -13,6 +16,7 @@ namespace MatBiz.Web.Pages.Settings.Numbers;
 /// (<c>?handler=Example</c>, read by <c>numbers.js</c>), "go on at" and the way back to the default pattern. A pattern that counts in another
 /// period says so when it is saved and the page stays open for "go on at". Without a company 404, without the right 403.
 /// </summary>
+[RequireRight(KernelRights.NumbersManage)]
 public sealed class EditModel(IBizHost host, NumberRangeService numbers) : UiPageModel
 {
     [BindProperty(SupportsGet = true)]
