@@ -17,6 +17,7 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | `Rounding` | kaufmännisches Runden auf n Stellen (ab der Hälfte weg von null) |
 | `PriceMode` | Preise eines Belegs netto oder brutto |
 | `Tax.*` | Steuer-Engine: Länderprofil, Sätze mit Gültigkeit, Steuerfälle als Daten (Abschnitt „Tax") |
+| `Documents.*` | Belegrechnung (Abschnitt „Documents"): Positionsbetrag, Summen mit Belegrabatt, Skonto, Zustände und Übergänge einer Belegart, Hash eines festgeschriebenen Belegs |
 | `Companies.*` | Stammdaten einer Firma: `Slug` (Kürzel aus dem Namen), `Iban` (Prüfsumme modulo 97), `Bic` (Form), `SenderLine` (Absenderzeile), `LogoImage` (Art eines Logos an seinen ersten Bytes, SVG ohne Skript) |
 | `Transfer.*` | CSV wie Tabellenprogramme: `Csv` (Lesen mit `;`, `,` oder Tab, Anführungszeichen, Umbruch in der Zelle, UTF-8/UTF-16/Windows-1252, Zeile der Datei je Datensatz; Schreiben mit `;`, BOM, Zellen gegen Formeln entschärft, Zahlen bleiben Zahlen), `ImportValue` (Zahlen deutsch und international, Ja/Nein, Enums), `ColumnMatch.AutoMap` (Spalte zu Feld über Name, Bezeichnung, Alias) |
 
@@ -76,3 +77,23 @@ Kennzahlen der Voranmeldung, DATEV-Schlüssel, Wortlaut der Hinweise, Kategorie 
 § 13b, innergemeinschaftlicher Lieferung, Ausfuhr, nicht steuerbarer Leistung, OSS und § 25a, der Beginn des Satzes 19 % für
 `restaurant-food` (2024-01-01) und die Tabelle von `Suggest` sind Annahmen des Plans oder ungeprüftes Wissen. Jeder solche Wert nennt
 sein Feld in `ToCheck` (`TaxCase.ToCheck`, `TaxRate.ToCheck`); eine Steuerberatung prüft sie im Paket S-04 vor M3 und leert die Liste.
+
+## Documents
+
+Die Regeln des Belegkerns (V-04, Namensraum `MatBiz.Domain.Documents`); die Ablage liegt im Kern (`MatBiz.Kernel/Documents`).
+
+- **Position:** `DocumentMath.LineAmount(menge, preis, rabatt%)` = `Round(menge × preis × (100 − rabatt) / 100)`, netto oder brutto je
+  nach `PriceMode` des Belegs. Textpositionen haben keinen Betrag.
+- **Summen:** `DocumentMath.Totals(positionen, priceMode, rabatt, profil)` summiert je Gruppe aus Steuerfall und Satz, zieht den
+  Belegrabatt je Gruppe ab (Prozent: `Round(Summe × % / 100)`; Betrag: `Round(Betrag × Summe / Gesamtsumme)`, die Gruppe mit der größten
+  Summe bekommt den Rest) und rechnet dann `TaxMath.Breakdown` über die verminderten Summen. Netto, Steuer und Brutto sind die Summen der
+  Steuerzeilen. Je Beleg gilt nur eine Rabattform.
+- **Skonto und Fälligkeit:** `CashDiscount.Of(brutto, %, tage, belegdatum)` (`Amount`, `Payable`, `Until`); `DocumentMath.DueDate` ist
+  `InvoiceMath.DueDate` aus MatBill.Domain.
+- **Zustände:** `DocumentFlow` prüft Zustände (`DocumentState`, je eine `DocumentPhase`) und Übergänge (`DocumentTransition` mit
+  `DocumentEffect`): genau ein Zustand der Phase `Draft` (der Anfangszustand), jede Aktion eindeutig je Ausgangszustand, `Issue` nur von
+  `Draft` nach `Issued`, `Cancel` nur von `Issued` nach `Cancelled`, ohne Effekt bleibt die Phase. So stellt kein Weg zweimal aus.
+- **Hash:** `DocumentHash.Compute(inhalt)` = SHA-256 (64 Zeichen Hex) über eine feste Textform (`TextForm`, erste Zeile
+  `matbiz-document-1`): Felder in fester Reihenfolge, Beträge 2, Mengen 3, Preise 4, Prozente 2 Nachkommastellen, invariant, Datum ISO,
+  „nichts" als `~`. Momentaufnahmen und Felder (JSON) gehen in kanonischer Form ein (`CanonicalJson`: Schlüssel sortiert, Felder ohne Wert
+  weg, ohne Leerraum), damit die Schreibweise von `jsonb` nicht zählt.

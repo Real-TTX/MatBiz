@@ -1,0 +1,169 @@
+using System.Reflection;
+using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
+
+namespace MatBiz.Domain.Tests.Documents;
+
+public sealed class DocumentHashTests
+{
+    private static readonly string[] JsonProperties = ["Contact", "BillingAddress", "ShippingAddress", "Seller", "Fields", "Extensions"];
+
+    private static DocumentHashLine Line(int position) => new()
+    {
+        Line = Guid.Parse($"00000000-0000-0000-0000-00000000000{position}"),
+        Position = position,
+        Kind = DocumentLineKind.Item,
+        ItemAppId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+        ItemNumber = "A-100",
+        Name = "Plattenspieler",
+        Description = "mit Haube",
+        Quantity = 2m,
+        Unit = "Stk",
+        UnitPrice = 356m,
+        DiscountPercent = 0m,
+        Decision = new TaxDecision("taxable", "standard", 19m, TaxCategory.S, null, null, false),
+        Amount = 712m,
+        SourceLineAppId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+        Fields = """{"color":"black"}""",
+        Extensions = """{"serial":{"number":"S1"}}""",
+    };
+
+    private static DocumentHashContent Content() => new()
+    {
+        Company = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+        Document = Guid.Parse("44444444-4444-4444-4444-444444444444"),
+        TypeId = "invoicing.invoice",
+        Kind = DocumentKind.Regular,
+        Number = "RE-2026-0001",
+        NumberRange = "invoicing.invoice",
+        DocumentDate = new DateOnly(2026, 12, 11),
+        SupplyDate = new DateOnly(2026, 12, 10),
+        SupplyDateTo = new DateOnly(2026, 12, 12),
+        DueDate = new DateOnly(2026, 12, 25),
+        ValidUntil = new DateOnly(2027, 1, 10),
+        ContactAppId = Guid.Parse("55555555-5555-5555-5555-555555555555"),
+        Contact = """{"name":"Hafenkneipe","country":"DE","isBusiness":true}""",
+        BillingAddress = """{"street":"Kai 1","city":"Hamburg"}""",
+        ShippingAddress = """{"street":"Kai 2","city":"Hamburg"}""",
+        Seller = """{"name":"Klangwerk HiFi GmbH","vatId":"DE318204667"}""",
+        Currency = "EUR",
+        PriceMode = PriceMode.Net,
+        TaxCase = "taxable",
+        ExemptionReason = "none",
+        DiscountPercent = 5m,
+        DiscountAmount = 1m,
+        DiscountLabel = "Treue",
+        PaymentTermDays = 14,
+        CashDiscountPercent = 2m,
+        CashDiscountDays = 7,
+        Reference = "Ihre Anfrage",
+        Subject = "Angebot",
+        IntroText = "Hallo",
+        ClosingText = "Danke",
+        Language = "de",
+        Fields = """{"project":"P-1"}""",
+        CounterOf = Guid.Parse("66666666-6666-6666-6666-666666666666"),
+        Lines = [Line(1), Line(2)],
+        TaxLines = [new TaxLine("taxable", 19m, TaxCategory.S, 1424m, 270.56m, 1694.56m, 0m)],
+        LinesTotal = 1424m,
+        DiscountTotal = 0m,
+        NetTotal = 1424m,
+        TaxTotal = 270.56m,
+        GrossTotal = 1694.56m,
+    };
+
+    [Fact]
+    public void The_hash_is_stable_and_changes_with_every_field()
+    {
+        var hash = DocumentHash.Compute(Content());
+        Assert.Matches("^[0-9a-f]{64}$", hash);
+        Assert.Equal(hash, DocumentHash.Compute(Content()));
+
+        foreach (var property in typeof(DocumentHashContent).GetProperties())
+        {
+            if (property.Name == nameof(DocumentHashContent.Lines))
+            {
+                continue;
+            }
+
+            var changed = Clone(Content());
+            property.SetValue(changed, Other(property, property.GetValue(changed)));
+            Assert.True(hash != DocumentHash.Compute(changed), $"The hash ignores {property.Name}.");
+        }
+
+        foreach (var property in typeof(DocumentHashLine).GetProperties())
+        {
+            var line = Clone(Line(1));
+            property.SetValue(line, Other(property, property.GetValue(line)));
+            var changed = Content() with { Lines = [line, Line(2)] };
+            Assert.True(hash != DocumentHash.Compute(changed), $"The hash ignores the line's {property.Name}.");
+        }
+
+        foreach (var decision in new[]
+        {
+            Line(1).Decision! with { CaseKey = "exempt" }, Line(1).Decision! with { RateClass = "reduced" }, Line(1).Decision! with { Percent = 7m },
+            Line(1).Decision! with { Category = TaxCategory.Z }, Line(1).Decision! with { ExemptionCode = "VATEX" },
+            Line(1).Decision! with { NoteKey = "tax.note.export" }, Line(1).Decision! with { SelfAssessed = true },
+        })
+        {
+            var changed = Content() with { Lines = [Line(1) with { Decision = decision }, Line(2)] };
+            Assert.NotEqual(hash, DocumentHash.Compute(changed));
+        }
+
+        Assert.NotEqual(hash, DocumentHash.Compute(Content() with { Lines = [Line(1)] }));
+    }
+
+    [Fact]
+    public void The_json_of_a_snapshot_counts_by_its_content_not_its_form()
+    {
+        var hash = DocumentHash.Compute(Content());
+        var same = Content() with
+        {
+            // jsonb gives keys back in another order and with spaces; a field without a value is no field
+            Contact = """{ "isBusiness": true, "country": "DE", "name": "Hafenkneipe", "vatId": null }""",
+        };
+
+        Assert.Equal(hash, DocumentHash.Compute(same));
+        Assert.Equal("""{"a":1.50,"b":[100,"x"]}""", DocumentHash.CanonicalJson("""{ "b": [1e2, "x"], "c": null, "a": 1.50 }"""));
+        Assert.Null(DocumentHash.CanonicalJson("{}"));
+        Assert.Null(DocumentHash.CanonicalJson(" "));
+    }
+
+    [Fact]
+    public void A_value_never_spans_lines()
+    {
+        var a = DocumentHash.Compute(Content() with { Subject = "x\nnumber=RE-1", Number = null });
+        var b = DocumentHash.Compute(Content() with { Subject = "x", Number = "RE-1" });
+        Assert.NotEqual(a, b);
+        Assert.StartsWith(DocumentHash.Version + "\n", DocumentHash.TextForm(Content()), StringComparison.Ordinal);
+        Assert.NotEqual(DocumentHash.Compute(Content() with { Subject = null }), DocumentHash.Compute(Content() with { Subject = "~" }));
+    }
+
+    private static T Clone<T>(T record)
+        where T : class =>
+        (T)typeof(T).GetMethod("<Clone>$", BindingFlags.Public | BindingFlags.Instance)!.Invoke(record, null)!;
+
+    private static object? Other(PropertyInfo property, object? value)
+    {
+        if (JsonProperties.Contains(property.Name))
+        {
+            return """{"other":true}""";
+        }
+
+        var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        return value switch
+        {
+            string s => s + "x",
+            Guid => Guid.NewGuid(),
+            DateOnly d => d.AddDays(1),
+            decimal m => m + 0.01m,
+            int i => i + 1,
+            Enum e => Enum.GetValues(type).Cast<object>().First(v => !v.Equals(e)),
+            TaxDecision d => d with { Percent = 7m },
+            IReadOnlyList<TaxLine> lines => lines.Select(l => l with { Tax = l.Tax + 0.01m }).ToList(),
+            null when type == typeof(string) => "x",
+            null => throw new InvalidOperationException($"No other value for {property.Name}."),
+            _ => throw new InvalidOperationException($"No other value for {property.Name} ({property.PropertyType.Name})."),
+        };
+    }
+}
