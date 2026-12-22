@@ -412,7 +412,8 @@ public sealed class DocumentEditorTests(EditorFactory app)
         var line = new DocumentLineInput { Id = Guid.NewGuid(), ItemId = dealerOnly, Name = "Nur Handel", Quantity = 1m, UnitPrice = 12m };
         var input = new DocumentInput { ContactId = dealer, Lines = [line] };
         var followed = await app.EditorAsync(admin, e => e.FollowPricesAsync(Type, input, input with { ContactId = walkIn }));
-        Assert.Equal(([line.Id!.Value], 12m), (followed.Missing.ToList(), followed.Input.Lines[0].UnitPrice));
+        Assert.Equal([line.Id!.Value], followed.Missing);
+        Assert.Equal(12m, followed.Input.Lines[0].UnitPrice);
     }
 
     [DatabaseFact]

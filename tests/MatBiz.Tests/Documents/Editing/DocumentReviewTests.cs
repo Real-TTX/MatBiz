@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using MatBiz.Contracts.Documents;
+using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Sample;
@@ -65,7 +66,8 @@ public sealed class DocumentReviewTests(EditorFactory app, ITestOutputHelper out
                 new DocumentLineInput { Kind = DocumentLineKind.Text, Name = "Ein Text", Description = "Ein Absatz darunter." },
             ],
         }));
-        string Snapshot(DocumentDto d) => JsonSerializer.Serialize(d.Lines.Select(l => new { l.ItemId, l.ItemNumber, l.Name, l.Description, l.Quantity, l.UnitPrice, l.DiscountPercent, l.Extensions }));
+        string Snapshot(DocumentDto d) => JsonSerializer.Serialize(d.Lines.Select(l => new { l.ItemId, l.ItemNumber, l.Name, l.Description, Quantity = N(l.Quantity), UnitPrice = N(l.UnitPrice), DiscountPercent = N(l.DiscountPercent), Extensions = l.Extensions.OrderBy(e => e.Key, StringComparer.Ordinal).ToList() }));
+        static string N(decimal value) => value.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
         var before = Snapshot(draft);
 
         using var client = app.ClientAs(admin);

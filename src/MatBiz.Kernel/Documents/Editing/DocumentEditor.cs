@@ -410,8 +410,8 @@ internal sealed class DocumentEditor(
         }
 
         // the prices of a copy follow the other contact like those of a draft (lines get ids for the comparison and lose them again)
-        var original = (await documents.GetAsync(source, ct))!;
-        var numbered = input with { DocumentDate = original.DocumentDate, Lines = [.. input.Lines.Select(l => l with { Id = Guid.CreateVersion7() })] };
+        var from = (await documents.GetAsync(source, ct))!;
+        var numbered = input with { DocumentDate = from.DocumentDate, Lines = [.. input.Lines.Select(l => l with { Id = Guid.CreateVersion7() })] };
         var followed = await FollowPricesAsync(typeId, numbered, applied with { Lines = numbered.Lines }, ct);
         return followed.Input with { Lines = [.. followed.Input.Lines.Select(l => l with { Id = null })] };
     }
