@@ -151,6 +151,12 @@ Gelesen am 22.12.2026. „zu prüfen“ heißt: Feld steht in `ToCheck`, eine St
 - **Kern:** `PrintDocumentBuilder` nimmt `ITaxProfiles`: Wort der Steuer und Namen der Fälle aus dem Profil, Rundung, QR-Rechnung aus der
   Momentaufnahme `Seller` (nur ausgestellte, fällige Ausgangsbelege). `CompanyService`: leere Währung = Währung des Länderprofils. Demo:
   `CountryCompaniesDemo` (Order 11, ohne Mitglieder, ändert `DemoContext.CompanyId` nicht).
+- **E-Rechnung:** `EInvoiceTotals.Rounding` (BT-114), BT-115 = `Payable` wie auf dem Papier und im Zahlteil; `EInvoiceRules` prüft BR-CO-16 mit Rundung
+  (`EInvoiceRoundingTests`, die XML gehen in der CI durch den KoSIT-Validator; `CountryDocumentTests` liest die XML eines Schweizer ZUGFeRD).
+- **Skonto:** gerechnet auf den Zahlbetrag und in CHF auf 0,05 gerundet; Zahlteil und BT-115 tragen immer den vollen Zahlbetrag, Skonto bleibt
+  eine Bedingung (Papier, `#SKONTO#` im XML).
+- **Anmeldung:** `CompanyResolver`: ein Administrator, der Mitglied genau einer Firma ist, landet dort, auch wenn die Installation weitere hat
+  (vorher keine Firma, sobald die Demo-Firmen dazukamen; Flows 12-invite und 12-shell).
 - **Kontakte:** Steuerfälle eines Kontakts kommen aus dem Profil der Firma (`ContactService.TaxCasesAsync`, Prüfung beim Speichern) statt
   fest aus `TaxProfiles.Germany`.
 - **Contracts 0.35.0:** `DocumentTotalsDto.Rounding`, `Payable`.
