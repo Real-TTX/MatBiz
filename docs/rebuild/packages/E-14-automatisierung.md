@@ -138,3 +138,55 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 - Eine Regel sieht nur, was im Ereignis steht. Fehlt ein Feld (etwa die E-Mail des Kontakts), wird die Nutzlast im besitzenden Modul
   erweitert, nicht hier nachgeladen. Adressen von Webhooks werden wie in K-07 nur auf das Schema geprüft.
 - Entscheidung des Inhabers: Der Plan nimmt an, dass Regeln ohne Skriptsprache auskommen (Auslöser, Bedingungen, Aktionen als Daten).
+
+## Umsetzung (22.12.2026)
+
+- **Domain** (`src/MatBiz.Domain/Automation/`, Domain 0.9.0): `RuleTemplate.Render`/`Placeholders`, `RuleFields.Of(type, data, language)`
+  (ein Wörterbuch der Texte; je Feld dazu Zahl oder ja/nein für die Bedingungen) und `RuleCondition` mit `ConditionOperator`.
+  **Abweichung:** `RuleFields.Of` nimmt Typ und Nutzlast statt des Umschlags, weil die Domain die Verträge (`EventEnvelope`) nicht kennen
+  darf. Ein fehlendes Feld: nur `NotEquals` und `IsEmpty` gelten. Zahlen in Bedingungen mit Punkt oder Komma; eine Zahl in einem Textfeld
+  wird als Zahl verglichen.
+- **Naht im Kern** `src/MatBiz.Kernel/Automation/IAutomationAction.cs`: `Id`, `Module`, `LabelKey`, `HintKey`, `Group` (`Act` oder `Status`),
+  `Parameters` (`AutomationParameter` mit `ActionParameterKind`), `HasSecret`, `IsAvailableAsync`, `ValidateAsync`, `DescribeAsync` (Probelauf)
+  und `ExecuteAsync(AutomationContext)`; `services.AddAutomationAction<T>()` (auch mit Fabrik). Aktionen eines ausgeschalteten Moduls
+  werden weder angeboten noch ausgeführt. Ein Modul, das Statusübergänge beiträgt, registriert sie so; der Kern selbst kennt das Modul nicht.
+- **Modul** `src/Modules/MatBiz.Automation` (Erweiterung, Bereich Betrieb, Order 800): Rechte `automation.read`, `automation.manage`
+  (beide Stufe Verwaltung), Menü, „Neu“, Feature **`automation.rules`** (Abweichung: der Kern verlangt das Präfix mit Punkt), Einstellungen
+  `automation.maxRunsPerHour` (500) und `automation.keepRunsDays` (90), Ereignisse `automation.rule.failed`/`.paused`, `On<RuleRunner>("*")`,
+  Job `RunCleanup` (alle 6 Stunden, löscht erledigte und übersprungene Läufe; fehlgeschlagene bleiben), Demo `AutomationDemo` (die Vorlagen,
+  deren Ereignis da ist, als ausgeschaltete Regeln). **Symbol `activity`** statt `zap`: `zap` ist nicht im Sprite von MatUi.
+- **Daten** (Schema `automation`, Migration `Automation`): `Rule` (Bedingungen/Aktionen als `jsonb`; `SecretsProtected` ist ein
+  verschlüsseltes JSON „Schlüssel der Aktion → Geheimnis“, `[NoAudit]`; `RunCount`, `LastRunDate`, `LastError` schreibt der Lauf per
+  `ExecuteUpdate`, also ohne Revision, Audit und Änderungsprotokoll), `RuleRun` (eindeutig `RuleId`+`EventId`, hält zusätzlich den
+  **Umschlag** als `jsonb` für „Erneut ausführen“ und den Probelauf gegen ein echtes Ereignis), `RuleRunStep` (eindeutig Lauf+Position).
+  Läufe und Schritte sind `INotAudited`, `INotInChangeLog`.
+- **Lauf** (`RuleEngine`): je Regel eine Transaktion mit `pg_advisory_xact_lock(Regel, Ereignis)` – zwei gleichzeitige Zustellungen warten
+  aufeinander, die zweite findet den fertigen Lauf. Bedingungen → `Skipped`; Bremse (mehr als `maxRunsPerHour` nicht übersprungene Läufe in
+  der letzten Stunde) → Regel aus, `PausedReason` in der Sprache der Firma, Ereignis `automation.rule.paused` und ein Punkt
+  `automation.paused:<Regel>` mit `Permission = automation.manage`; Einschalten schließt ihn. Die Schritte laufen als System der Firma mit dem
+  Namen „Regel „…““ (Audit) und der Korrelation `automation:<Lauf>`; K-01 schreibt die Korrelation des Handelnden in jede Outbox-Zeile, und
+  der Dispatcher handelt mit der Korrelation der Zeile – so tragen auch Folgeereignisse anderer Handler sie weiter. Ereignisse mit Quelle
+  `automation`, Typ `automation.*` oder dieser Korrelation starten keine Regel. Scheitert ein Schritt: Lauf `Failed`, beim ersten Mal
+  `automation.rule.failed`, der Handler wirft (alle Regeln des Ereignisses laufen vorher), der Dispatcher wiederholt mit seinem Abstand
+  (15 s verdoppelt, 8 Versuche); danach bleibt „Erneut ausführen“.
+- **Schlüssel:** **Abweichung** `automation.rule:<Regel>:<Ereignis>:<Schritt>` statt `automation:<Regel>:<Ereignis>` – `ITodoSink` verlangt
+  das Präfix `<Modul>.`, und der Schritt hält zwei Aktionen derselben Art in einer Regel auseinander. Derselbe Schlüssel ist `DedupKey` der
+  Mail und `Idempotency-Key` des Webhooks.
+- **Aktionen:** `todo` (Titel/Text aus Vorlagen als Textschlüssel `automation.Todo.Rule[WithText]` mit Werten, Zuständig aus
+  `IPeopleReader`, fällig n Tage nach dem Ereignis in der Zeitzone der Firma, Knopf zum Datensatz über `IRecordLinks`), `mail`
+  (`IsAvailableAsync` = `IMail.StatusAsync().Available`), `webhook` (HTTP-Client `webhooks` des Kerns, Kopfzeilen wie K-07 und
+  `Idempotency-Key`, Geheimnis je Aktion), `todo.close` (Gruppe Status, `ITodoSink.ResolveAsync` mit einem Schlüssel aus einer Vorlage).
+  Der Datensatz eines Ereignisses: Typ ohne letzten Teil, Id aus `id` oder `appId` der Nutzlast, nur wenn die Datensatzart bekannt ist.
+- **Dienste:** `RuleService` (`ListAsync`, `FindAsync`, `SaveAsync` → **`RuleSavedDto`** mit den neuen Geheimnissen, `SetActiveAsync`,
+  `DeleteAsync`, `TriggersAsync`, `ActionsAsync`, `DryRunAsync`, zusätzlich `TemplatesAsync` und `RecentEventsAsync` für die Seite),
+  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.30.0), dazu `RuleSavedDto`,
+  `RuleSecretDto`, `RuleTemplateDto`, `RecentEventDto`, `ActionParameterDto`, `DryRunConditionDto`, `DryRunStepDto`.
+- **Seiten:** `/automation`, `/automation/Edit` (ohne eigenes Skript: Felder des Ereignisses und Parameter der Aktionen über
+  `data-show-if` von MatUi; zehn Zeilen Bedingungen höchstens, fünf Plätze für Aktionen; Vorlagen mit `?template=welcome|cancelled`;
+  Probelauf gegen Beispiel oder eines der letzten echten Ereignisse), `/automation/Runs` (Filter Regel/Zustand, `?id=` zeigt die Schritte).
+- **API** wie im Plan; `POST rules/dry-run?eventId=`. Beschrieben in `docs/API.md`.
+- **Tests:** `tests/MatBiz.Domain.Tests/Automation/` (`RuleTemplateTests`, `RuleConditionTests`), `tests/MatBiz.Tests/Rules/`
+  (`AutomationFactory`, `AutomationTests`, `AutomationApiTests`, `AutomationPageTests`; der Ordner heißt `Rules`, weil
+  `MatBiz.Tests.Automation` den Namensraum des Moduls verdecken würde). Ende zu Ende `tests/e2e/flows/65-automation.mjs`.
+- **Für später:** Statusübergänge von Belegen (`IDocuments.TransitionAsync`) als `IAutomationAction` im Kern oder je Modul; Nutzlasten,
+  die eine Regel braucht (etwa die E-Mail eines Kontakts), erweitert das besitzende Modul.

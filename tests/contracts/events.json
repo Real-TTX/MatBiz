@@ -1,5 +1,71 @@
 [
   {
+    "type": "automation.rule.failed",
+    "version": 1,
+    "moduleId": "automation",
+    "descriptionKey": "automation.Event.Failed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "runId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "eventId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "eventType",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "automation.rule.paused",
+    "version": 1,
+    "moduleId": "automation",
+    "descriptionKey": "automation.Event.Paused",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "runsPerHour",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "contacts.contact.created",
     "version": 1,
     "moduleId": "contacts",
