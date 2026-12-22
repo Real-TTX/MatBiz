@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-01]
-status: in-arbeit
+status: fertig
 ---
 
 # K-14 · Audit-Log und Verlauf am Datensatz
@@ -103,15 +103,15 @@ und `Delete` auf `AuditLog`; gelöscht wird in diesem Paket nichts (die Aufbewah
 
 ## Fertig, wenn
 
-- [ ] `AuditTests.A_change_is_audited_with_old_and_new_values` (anlegen, ändern, löschen an einer Testentität, gegen PostgreSQL); der
+- [x] `AuditTests.A_change_is_audited_with_old_and_new_values` (anlegen, ändern, löschen an einer Testentität, gegen PostgreSQL); der
       Audit-Teil von `A_delete_is_soft_audited_and_published` aus Generation 2 ist darin übernommen.
-- [ ] `A_property_marked_NoAudit_never_reaches_the_log` und `Values_longer_than_500_characters_are_cut`.
-- [ ] `A_change_that_is_rolled_back_leaves_no_entry` (Änderung und Eintrag liegen in einer Transaktion).
-- [ ] `The_history_of_a_record_includes_its_children` (Testentität mit `IAuditChild`).
-- [ ] `The_log_cannot_be_changed_or_deleted` und `Another_company_never_sees_the_entries`.
-- [ ] `/Settings/Audit` ohne `kernel.audit.read` antwortet 403; mit dem Recht sind Suche, Filter und Pager bedienbar, auch bei 390 px.
-- [ ] Die Partial `_History` zeigt für einen Testdatensatz „alt → neu" mit den Feldnamen aus dem Textkatalog.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] `A_property_marked_NoAudit_never_reaches_the_log` und `Values_longer_than_500_characters_are_cut`.
+- [x] `A_change_that_is_rolled_back_leaves_no_entry` (Änderung und Eintrag liegen in einer Transaktion).
+- [x] `The_history_of_a_record_includes_its_children` (Testentität mit `IAuditChild`).
+- [x] `The_log_cannot_be_changed_or_deleted` und `Another_company_never_sees_the_entries`.
+- [x] `/Settings/Audit` ohne `kernel.audit.read` antwortet 403; mit dem Recht sind Suche, Filter und Pager bedienbar, auch bei 390 px.
+- [x] Die Partial `_History` zeigt für einen Testdatensatz „alt → neu" mit den Feldnamen aus dem Textkatalog.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -125,3 +125,37 @@ und `Delete` auf `AuditLog`; gelöscht wird in diesem Paket nichts (die Aufbewah
   das Paket Senke, Dienst, Partial und Tests und vermerkt die fehlende Seite hier.
 - Belege werden nach dem Ausstellen nicht geändert (ARCHITECTURE 5.2); ihr Verlauf zeigt deshalb Aktionen (`issued`, `cancelled`,
   `sent`), die der Belegkern über `IAuditLog` oder als `AuditRecord` mit eigener Aktion schreibt.
+
+### Umsetzung (22.12.2026)
+
+- **`RecordRef.Id` ist jetzt eine `Guid`** (die `AppId`), nicht mehr `long`: F-02 hatte `long` angelegt, benutzt hat es niemand, und
+  K-13/K-15 rechnen ebenfalls mit der `AppId`. `MatBiz.Contracts` ist deshalb auf 0.3.0 gehoben (neue Typen unter `Audit/` und
+  `Rights/`, geänderter `RecordRef`).
+- `AuditRecord(Action, EntityType, RecordId, Root, Changes)` mit `AuditChange(Field, Old, New)`, dazu `CompanyId` als `init`-Eigenschaft
+  (die Firma des Datensatzes, bei einer Firma ihre eigene Id, `ChangeLogCompanyId`); die Senke nimmt sie, nicht die Firma des Akteurs.
+  `AuditRecord.NewValue(field)` für Tests. Ausgelassen werden zusätzlich **Fremdschlüssel** (innere Ids, die den Server nie verlassen;
+  den Bezug nennt `IAuditChild`) und bei `updated` Felder, deren Wert gleich blieb. Der Hauptdatensatz wird nach dem Stempeln aller
+  Einträge bestimmt: eine Position, die mit ihrem neuen Beleg gespeichert wird, nennt schon dessen neue `AppId`.
+- `IAuditChild.AuditRoot` liest typischerweise die Navigation zum Hauptdatensatz: wer eine Position allein ändert, lädt sie mit
+  (`Include`). `BizDbContext` ignoriert `RecordRef` im Modell, die Eigenschaft wird keine Spalte.
+- `IAuditChild`, `IAuditLog`, `AuditTrail` liegen in `MatBiz.Kernel.Audit` (kein Eintrag in den Ausnahmelisten der Architekturtests nötig).
+  Die Tabelle ist `kernel.AuditLog` (Migration `AuditLog`); `AuditLog` setzt das interne `IAppendOnly` um, `SaveChanges` jedes Kontexts
+  wirft `InvalidOperationException` bei Änderung oder Löschen. Ein Trigger in der Datenbank fehlt (Roh-SQL einer Migration nennt kein
+  Schema); `ExecuteUpdate`/`ExecuteDelete` gehen am Kontext vorbei.
+- `IAuditLog.WriteAsync` nimmt als Quelle das Modul aus der Art des Datensatzes (`sales.invoice` → `sales`), ohne Datensatz `kernel`.
+- `AuditTrail.SearchAsync` prüft `kernel.audit.read` selbst (`BizException` `forbidden`); `HistoryAsync`/`CountAsync` nicht (das Recht
+  des Datensatzes prüft die Seite des Moduls). Sichtbar ist nur die Firma des Akteurs; ein Verwalter ohne Firma sieht die Einträge der
+  ganzen Installation. `SourcesAsync` liefert die Module für den Filter, bis K-05 Namen hat. `AuditEntryDto` hat zusätzlich `CorrelationId`.
+- Feldnamen: Schlüssel `<modul>.fields.<art>.<Eigenschaft>`, `<art>` wie in der Datensatzart (`sample.fields.note.Title`).
+- Seite `/Settings/Audit`: Toolbar mit Suche (Person, Aktion, Art, Zusammenfassung, Korrelations-Id; eine Guid sucht Datensatz,
+  Hauptdatensatz oder Korrelation), Filter Modul, Art (`created`, `updated`, `deleted`, `other`) und Zeitraum (24 Stunden, 7, 30, 365 Tage),
+  Pager mit 50 Einträgen; „Was" ist auf dem Telefon der Titel der Karte. Ohne K-03 erreicht man die Seite im Browser nur mit
+  `kernel.audit.read`, also noch gar nicht; getestet über `ClientAs`, 1360 px und 390 px einmalig mit Playwrights Headless-Shell gegen
+  die Test-App über Kestrel geprüft (Suche, Filter-Dialog, Pager, Aufklappen, Verlauf passen und gehen). Ein Menüeintrag fehlt (K-11).
+- Partial `_History` (Modell `PageResult<AuditEntryDto>`) und `_AuditChanges` liegen in `src/MatBiz.Web/Pages/Shared`; das Beispielmodul
+  zeigt den Verlauf einer Notiz unter dem Formular (`/sample/Edit?id=…`).
+- `AuditApi.Map(RouteGroupBuilder)` ist nicht eingehängt (K-16); die Tests hängen es über einen `IStartupFilter` ein (`AuditFactory`).
+- Tests: `tests/MatBiz.Tests/Audit/AuditTests.cs` mit dem Testmodul `audittest` (`AuditFactory`, Tabellen per `CreateTablesAsync` ohne
+  Migration), dazu `An_entry_without_a_change_of_data_never_fails_the_caller`, `The_page_answers_403_without_the_right`,
+  `The_page_searches_filters_and_pages`, `The_history_shows_old_and_new_with_the_names_of_the_fields`, `Keys_built_at_run_time_exist`.
+  `DataFactory` der K-01-Tests behält seine aufzeichnende Senke.

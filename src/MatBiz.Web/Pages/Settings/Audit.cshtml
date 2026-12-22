@@ -30,10 +30,10 @@
                 {
                     <tr>
                         <td data-label="@L["audit.Column.Time"]">
-                            <div class="mat-table__name"><span>@UiDates.Stamp(entry.OccurredUtc.UtcDateTime)<small class="mat-mono">@entry.CorrelationId</small></span></div>
+                            <div class="mat-table__name"><span>@UiDates.Stamp(entry.OccurredUtc.UtcDateTime)<small class="mat-mono mat-hide-sm">@entry.CorrelationId</small></span></div>
                         </td>
                         <td data-label="@L["audit.Column.Who"]">@AuditView.Who(entry)</td>
-                        <td data-label="@L["audit.Column.What"]">
+                        <td class="mat-table__primary" data-label="@L["audit.Column.What"]">
                             <div class="mat-table__name">
                                 <span>
                                     <span class="mat-pill mat-pill--plain">@entry.Source</span>
