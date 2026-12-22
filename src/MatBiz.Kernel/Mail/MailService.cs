@@ -1,0 +1,514 @@
+using System.Text;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Mail;
+using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Rights;
+using MatBiz.Domain.Mail;
+using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Settings;
+using MatBiz.Kernel.Texts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using MimeKit;
+
+namespace MatBiz.Kernel.Mail;
+
+/// <summary>
+/// The mail service of the kernel (K-20) every module uses: a mail is queued (<see cref="QueueAsync"/>), sent by <see cref="MailSender"/> over
+/// the way that is set up (MatSMTP, the own server, later MatCloud), tried again after a failure and logged with its outcome. A mail belongs to
+/// the actor's company; <see cref="QueueAsync"/> saves in the kernel's own context, never in the transaction of the calling module.
+/// </summary>
+public interface IMail
+{
+    /// <summary>Whether mail can go out in the actor's company, over which way and from which address.</summary>
+    Task<MailStatusDto> StatusAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Builds the mail (sender name and address for answers from the company, its blind copy and signature) and queues it; with a
+    /// <see cref="MailRequest.DedupKey"/> that is already there the first mail comes back and nothing is queued.
+    /// </summary>
+    /// <exception cref="BizException">
+    /// <c>no_company</c>, <c>mail_not_configured</c>, <c>mail_no_recipient</c>, <c>mail_bad_address</c>, <c>mail_too_large</c> (more than 50
+    /// recipients, 20 attachments or 20 MB); at the subject <c>required</c>, <c>too_long</c>.
+    /// </exception>
+    Task<MailDeliveryDto> QueueAsync(MailRequest request, CancellationToken ct = default);
+
+    /// <summary>Sends a test mail to <paramref name="to"/> at once over the current way and logs it; the reason in words when it failed, else null.</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailManage"/>), <c>mail_bad_address</c>.</exception>
+    Task<string?> SendTestAsync(string to, CancellationToken ct = default);
+
+    /// <summary>Sends a failed mail again, at once (one attempt by hand).</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailManage"/>), <c>not_found</c>, <c>invalid</c> (not failed, or its content is gone).</exception>
+    Task<MailDeliveryDto> RetryAsync(Guid deliveryId, CancellationToken ct = default);
+
+    /// <summary>The log of the company, newest first.</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailRead"/>).</exception>
+    Task<PageResult<MailDeliveryDto>> ListAsync(MailLogQuery query, CancellationToken ct = default);
+
+    /// <summary>One mail of the log; null when there is none with this id in the company.</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailRead"/>).</exception>
+    Task<MailDeliveryDto?> GetAsync(Guid deliveryId, CancellationToken ct = default);
+
+    /// <summary>The mails of one record, newest first.</summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailRead"/>).</exception>
+    Task<IReadOnlyList<MailDeliveryDto>> ForRecordAsync(RecordRef record, CancellationToken ct = default);
+}
+
+/// <summary><see cref="IMail"/> over <c>kernel.MailDelivery</c> and <c>kernel.MailContent</c>; the sending itself for <see cref="MailSender"/>.</summary>
+public sealed class MailService : IMail
+{
+    /// <summary>The key of the kernel's template of the test mail.</summary>
+    public const string TestTemplate = "kernel.test";
+
+    /// <summary>How often a mail is tried automatically before it stays <see cref="MailDeliveryState.Failed"/>.</summary>
+    public const int MaxAttempts = 3;
+
+    /// <summary>The pauses after the first and the second failed attempt (port of MatBill: 10 minutes, an hour); the third failure gives up.</summary>
+    public static readonly IReadOnlyList<TimeSpan> Backoff = [TimeSpan.FromMinutes(10), TimeSpan.FromHours(1)];
+
+    /// <summary>How long the content of a failed mail is kept after its last attempt.</summary>
+    public static readonly TimeSpan ContentKept = TimeSpan.FromDays(30);
+
+    /// <summary>The sender address when the way names none (MatCloud puts its own).</summary>
+    public const string FallbackFrom = "matbiz@localhost";
+
+    private readonly IBizHost _host;
+    private readonly KernelDbContext _db;
+    private readonly IKernelSettings _settings;
+    private readonly IMailTemplates _templates;
+    private readonly PlatformSmtp _platform;
+    private readonly IReadOnlyList<IMailTransport> _transports;
+    private readonly ILogger<MailService> _logger;
+
+    // the context is internal, so the constructor is too: the kernel registers a factory
+    internal MailService(
+        IBizHost host, KernelDbContext db, IKernelSettings settings, IMailTemplates templates, PlatformSmtp platform, IEnumerable<IMailTransport> transports, ILogger<MailService> logger)
+    {
+        _host = host;
+        _db = db;
+        _settings = settings;
+        _templates = templates;
+        _platform = platform;
+        _transports = [.. transports];
+        _logger = logger;
+    }
+
+    /// <summary>The way mails go now in the actor's company (<see cref="MailWays.WayOf"/> over the registered transports).</summary>
+    public MailWay Way => MailWays.WayOf(
+        MailSettings.RouteOf(_settings.Get(MailSettings.Route)),
+        _platform.IsSet && Available(MailWay.MatSmtp),
+        Available(MailWay.Smtp),
+        Available(MailWay.MatCloud));
+
+    public Task<MailStatusDto> StatusAsync(CancellationToken ct = default)
+    {
+        var way = Way;
+        var transport = Transport(way);
+        return Task.FromResult(new MailStatusDto(transport is not null, transport is null ? MailWay.None : way, transport?.FromAddress, _platform.IsSet));
+    }
+
+    public async Task<MailDeliveryDto> QueueAsync(MailRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var companyId = _host.Actor.CompanyId ?? throw NoCompany();
+        if (request.DedupKey is { Length: > 0 } key && await FindByKeyAsync(key, ct) is { } existing)
+        {
+            return existing;
+        }
+
+        var (row, content) = await BuildAsync(companyId, request, ct);
+        if (Transport(Way) is null)
+        {
+            throw new BizException("mail_not_configured", "mail.Error.NotConfigured");
+        }
+
+        _db.Add(row);
+        _db.Add(content);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (row.DedupKey is { } dedup)
+        {
+            // the same key at the same time: the other one won
+            _db.ChangeTracker.Clear();
+            return await FindByKeyAsync(dedup, ct) ?? throw new InvalidOperationException("A mail with this key vanished.");
+        }
+
+        return await ToDtoAsync(row, ct);
+    }
+
+    public async Task<string?> SendTestAsync(string to, CancellationToken ct = default)
+    {
+        var companyId = Require(KernelRights.MailManage);
+        var language = _host.Actor.Language;
+        var company = await CompanyAsync(companyId, ct);
+        var text = await _templates.RenderAsync(TestTemplate, language, new Dictionary<string, string> { ["Company"] = company.Name }, ct);
+        var (row, content) = await BuildAsync(companyId, new MailRequest(to, null, text.Subject, text.Body, TemplateKey: TestTemplate, Language: language), ct);
+        row.Way = Way;
+        _db.Add(row);
+        _db.Add(content);
+        await _db.SaveChangesAsync(ct);
+
+        var error = await SendAsync(row, content, giveUp: true, language, ct);
+        await _db.SaveChangesAsync(ct);
+        return error;
+    }
+
+    public async Task<MailDeliveryDto> RetryAsync(Guid deliveryId, CancellationToken ct = default)
+    {
+        Require(KernelRights.MailManage);
+        var row = await _db.Set<MailDelivery>().FirstOrDefaultAsync(d => d.AppId == deliveryId, ct)
+                  ?? throw new BizException("not_found", "mail.Error.NotFound");
+        var content = await _db.Set<MailContent>().FirstOrDefaultAsync(c => c.MailDeliveryId == row.Id, ct);
+        if (row.State != MailDeliveryState.Failed || content is null)
+        {
+            throw new BizException("invalid", "mail.Error.CannotRetry");
+        }
+
+        await SendAsync(row, content, giveUp: true, null, ct);
+        await _db.SaveChangesAsync(ct);
+        return await ToDtoAsync(row, ct);
+    }
+
+    public async Task<PageResult<MailDeliveryDto>> ListAsync(MailLogQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        Require(KernelRights.MailRead);
+        var page = new PageQuery(query.Page, query.PageSize).Normalized();
+        var all = _db.Set<MailDelivery>().AsNoTracking();
+        var rows = all;
+        if (query.State is { } state)
+        {
+            rows = rows.Where(d => d.State == state);
+        }
+
+        if (query.Search?.Trim() is { Length: > 0 } search)
+        {
+            var lower = search.ToLowerInvariant();
+            rows = rows.Where(d => d.To.ToLower().Contains(lower) || d.Subject.ToLower().Contains(lower));
+        }
+
+        var total = await all.CountAsync(ct);
+        var matching = await rows.CountAsync(ct);
+        var items = await ProjectAsync(rows.OrderByDescending(d => d.Id).Skip(page.Skip).Take(page.PageSize), ct);
+        return new PageResult<MailDeliveryDto>(items, total, matching, page.Page, page.PageSize);
+    }
+
+    public async Task<MailDeliveryDto?> GetAsync(Guid deliveryId, CancellationToken ct = default)
+    {
+        Require(KernelRights.MailRead);
+        return (await ProjectAsync(_db.Set<MailDelivery>().AsNoTracking().Where(d => d.AppId == deliveryId), ct)).FirstOrDefault();
+    }
+
+    public async Task<IReadOnlyList<MailDeliveryDto>> ForRecordAsync(RecordRef record, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        Require(KernelRights.MailRead);
+        return await ProjectAsync(
+            _db.Set<MailDelivery>().AsNoTracking().Where(d => d.RecordType == record.Type && d.RecordId == record.Id).OrderByDescending(d => d.Id).Take(200),
+            ct);
+    }
+
+    /// <summary>
+    /// Sends up to <paramref name="limit"/> due mails of the actor's company (the background service runs it as the system of each company) and
+    /// removes the content of failed mails whose last attempt is older than 30 days; returns how many were tried.
+    /// </summary>
+    internal async Task<int> SendDueAsync(int limit, CancellationToken ct)
+    {
+        var now = _host.Clock.GetUtcNow().UtcDateTime;
+        var stale = now - ContentKept;
+        await _db.Set<MailContent>()
+            .Where(c => _db.Set<MailDelivery>().Any(d => d.Id == c.MailDeliveryId && d.State == MailDeliveryState.Failed && d.LastAttemptAt != null && d.LastAttemptAt < stale))
+            .ExecuteDeleteAsync(ct);
+
+        var due = await _db.Set<MailDelivery>()
+            .Where(d => d.State == MailDeliveryState.Pending && (d.NextAttemptAt == null || d.NextAttemptAt <= now))
+            .OrderBy(d => d.Id)
+            .Take(limit)
+            .ToListAsync(ct);
+        foreach (var row in due)
+        {
+            var content = await _db.Set<MailContent>().FirstOrDefaultAsync(c => c.MailDeliveryId == row.Id, ct);
+            await SendAsync(row, content, giveUp: false, null, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return due.Count;
+    }
+
+    /// <summary>Whether <paramref name="address"/> is one mailbox (<c>name@domain</c>).</summary>
+    public static bool IsAddress(string? address) =>
+        !string.IsNullOrWhiteSpace(address)
+        && MailboxAddress.TryParse(address.Trim(), out var mailbox)
+        && mailbox.Address.Contains('@', StringComparison.Ordinal)
+        && !mailbox.Address.StartsWith('@')
+        && !mailbox.Address.EndsWith('@');
+
+    /// <summary>One attempt of <paramref name="row"/> (the reason in <paramref name="language"/>, null: the company's): sent, or the reason in words and the next attempt (or failed for good); null when it went out.</summary>
+    private async Task<string?> SendAsync(MailDelivery row, MailContent? content, bool giveUp, string? language, CancellationToken ct)
+    {
+        var now = _host.Clock.GetUtcNow().UtcDateTime;
+        row.Attempts++;
+        row.LastAttemptAt = now;
+        var way = Way;
+        var transport = Transport(way);
+        string? error = null;
+        language ??= (await CompanyAsync(row.CompanyId, ct)).Language;
+        if (content is null)
+        {
+            error = Text.In(language, "mail.Error.ContentGone");
+        }
+        else if (transport is null)
+        {
+            error = Text.In(language, "mail.Error.NotConfigured");
+        }
+        else
+        {
+            row.Way = way;
+            try
+            {
+                var message = await MimeMessage.LoadAsync(new MemoryStream(content.Mime), ct);
+                if (message.From.Mailboxes.FirstOrDefault() is { } from && transport.FromAddress is { Length: > 0 } address && from.Address != address)
+                {
+                    // the way decides the address (MatSMTP may name its own), the name stays the company's
+                    message.From.Clear();
+                    message.From.Add(new MailboxAddress(from.Name, address));
+                }
+
+                await transport.SendAsync(message, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                error = MailErrors.Describe(ex, language);
+                _logger.LogWarning(ex, "Mail {Delivery} could not be sent over {Way}", row.AppId, way);
+            }
+        }
+
+        var record = row.RecordType is { } type && row.RecordId is { } id ? new RecordRef(type, id) : null;
+        var recipients = MailLimits.Split(row.To).Concat(MailLimits.Split(row.Cc)).ToList();
+        if (error is null)
+        {
+            row.State = MailDeliveryState.Sent;
+            row.SentAt = now;
+            row.NextAttemptAt = null;
+            row.Error = null;
+            _db.Remove(content!);
+            _db.Publish(MailEvents.Sent, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, recipients, row.Attempts, null));
+            return null;
+        }
+
+        row.Error = error.Length > MailErrors.Length ? error[..MailErrors.Length] : error;
+        if (giveUp || row.Attempts >= MaxAttempts || content is null)
+        {
+            row.State = MailDeliveryState.Failed;
+            row.NextAttemptAt = null;
+            _db.Publish(MailEvents.Failed, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, recipients, row.Attempts, row.Error));
+        }
+        else
+        {
+            row.State = MailDeliveryState.Pending;
+            row.NextAttemptAt = now + Backoff[Math.Min(row.Attempts - 1, Backoff.Count - 1)];
+        }
+
+        return row.Error;
+    }
+
+    /// <summary>The finished mail and its row, after checking recipients and limits.</summary>
+    private async Task<(MailDelivery Row, MailContent Content)> BuildAsync(long companyId, MailRequest request, CancellationToken ct)
+    {
+        var to = Addresses(request.To, "To");
+        if (to.Count == 0)
+        {
+            throw new BizException("mail_no_recipient", "mail.Error.NoRecipient") { Field = "To" };
+        }
+
+        var cc = Addresses(request.Cc, "Cc");
+        var bcc = Addresses(_settings.Get(MailSettings.Bcc), "Bcc");
+        var subject = (request.Subject ?? string.Empty).Trim();
+        if (subject.Length == 0)
+        {
+            throw new BizException("required", "mail.Error.SubjectRequired") { Field = "Subject" };
+        }
+
+        if (subject.Length > MailLimits.SubjectLength)
+        {
+            throw new BizException("too_long", "mail.Error.SubjectTooLong", MailLimits.SubjectLength) { Field = "Subject" };
+        }
+
+        var attachments = request.Attachments ?? [];
+        var recipients = to.Count + cc.Count + bcc.Count;
+        if (recipients > MailLimits.MaxRecipients)
+        {
+            throw new BizException("mail_too_large", "mail.Error.TooManyRecipients", MailLimits.MaxRecipients);
+        }
+
+        if (attachments.Count > MailLimits.MaxAttachments)
+        {
+            throw new BizException("mail_too_large", "mail.Error.TooManyAttachments", MailLimits.MaxAttachments);
+        }
+
+        var body = request.Body ?? string.Empty;
+        var bytes = Encoding.UTF8.GetByteCount(subject) + Encoding.UTF8.GetByteCount(body) + attachments.Sum(a => (long)(a.Content?.Length ?? 0));
+        if (!MailLimits.Fits(recipients, attachments.Count, bytes))
+        {
+            throw new BizException("mail_too_large", "mail.Error.TooLarge", MailLimits.MaxBytes / (1024 * 1024));
+        }
+
+        var company = await CompanyAsync(companyId, ct);
+        var fromName = Clean(_settings.Get(MailSettings.FromName)) ?? company.Name;
+        var replyTo = Clean(_settings.Get(MailSettings.ReplyTo)) ?? Clean(company.Email);
+        var from = Transport(Way)?.FromAddress is { Length: > 0 } address && IsAddress(address) ? address : FallbackFrom;
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(fromName, from));
+        if (replyTo is not null && IsAddress(replyTo))
+        {
+            message.ReplyTo.Add(MailboxAddress.Parse(replyTo));
+        }
+
+        message.To.AddRange(to);
+        message.Cc.AddRange(cc);
+        message.Bcc.AddRange(bcc);
+        message.Subject = subject;
+        message.Date = _host.Clock.GetUtcNow();
+        if (BizLanguages.IsSupported(request.Language))
+        {
+            message.Headers.Add(HeaderId.ContentLanguage, request.Language!.ToLowerInvariant());
+        }
+
+        var signature = Clean(_settings.Get(MailSettings.Signature));
+        var text = new TextPart("plain") { Text = signature is null ? body : body.TrimEnd() + "\n\n-- \n" + signature };
+        if (attachments.Count == 0)
+        {
+            message.Body = text;
+        }
+        else
+        {
+            var mixed = new Multipart("mixed") { text };
+            foreach (var attachment in attachments)
+            {
+                mixed.Add(new MimePart(ContentType.TryParse(attachment.ContentType ?? string.Empty, out var type) ? type : new ContentType("application", "octet-stream"))
+                {
+                    Content = new MimeContent(new MemoryStream(attachment.Content ?? [])),
+                    ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+                    ContentTransferEncoding = ContentEncoding.Base64,
+                    FileName = string.IsNullOrWhiteSpace(attachment.FileName) ? "attachment" : attachment.FileName.Trim(),
+                });
+            }
+
+            message.Body = mixed;
+        }
+
+        using var buffer = new MemoryStream();
+        await message.WriteToAsync(buffer, ct);
+        var mime = buffer.ToArray();
+        var dedup = request.DedupKey is { Length: > 0 } key ? key.Trim() : null;
+        if (dedup is { Length: > MailDelivery.KeyLength })
+        {
+            throw new BizException("too_long", "mail.Error.KeyTooLong", MailDelivery.KeyLength) { Field = "DedupKey" };
+        }
+
+        var row = new MailDelivery
+        {
+            TemplateKey = Clean(request.TemplateKey) is { } template ? template[..Math.Min(template.Length, MailTemplate.KeyLength)] : null,
+            RecordType = request.Record?.Type is { Length: > 0 and <= MailDelivery.RecordTypeLength } recordType ? recordType : null,
+            RecordId = request.Record?.Id,
+            To = string.Join(", ", to.Select(m => m.Address)),
+            Cc = cc.Count == 0 ? null : string.Join(", ", cc.Select(m => m.Address)),
+            Bcc = bcc.Count == 0 ? null : string.Join(", ", bcc.Select(m => m.Address)),
+            Subject = subject,
+            Way = Way,
+            State = MailDeliveryState.Pending,
+            DedupKey = dedup,
+            AttachmentNames = string.Join('\n', attachments.Select(a => string.IsNullOrWhiteSpace(a.FileName) ? "attachment" : a.FileName.Trim())),
+            Size = mime.LongLength,
+        };
+        return (row, new MailContent { Delivery = row, Mime = mime });
+    }
+
+    /// <summary>The mailboxes of a field; <c>mail_bad_address</c> for one that is none.</summary>
+    private static List<MailboxAddress> Addresses(string? field, string name)
+    {
+        var list = new List<MailboxAddress>();
+        foreach (var address in MailLimits.Split(field))
+        {
+            if (!IsAddress(address))
+            {
+                throw new BizException("mail_bad_address", "mail.Error.BadAddressOf", address) { Field = name };
+            }
+
+            var mailbox = MailboxAddress.Parse(address);
+            if (!list.Any(m => string.Equals(m.Address, mailbox.Address, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Add(mailbox);
+            }
+        }
+
+        return list;
+    }
+
+    private bool Available(MailWay way) => _transports.Any(t => t.Way == way && t.IsAvailable);
+
+    /// <summary>The transport of <paramref name="way"/> that is set up; a later registration wins.</summary>
+    private IMailTransport? Transport(MailWay way) => way == MailWay.None ? null : _transports.LastOrDefault(t => t.Way == way && t.IsAvailable);
+
+    private async Task<MailDeliveryDto?> FindByKeyAsync(string key, CancellationToken ct)
+    {
+        var trimmed = key.Trim();
+        return (await ProjectAsync(_db.Set<MailDelivery>().AsNoTracking().Where(d => d.DedupKey == trimmed), ct)).FirstOrDefault();
+    }
+
+    private async Task<(string Name, string? Email, string Language)> CompanyAsync(long companyId, CancellationToken ct)
+    {
+        var company = await _db.Set<Company>().AsNoTracking().Where(c => c.Id == companyId).Select(c => new { c.Name, c.Email, c.Language }).FirstOrDefaultAsync(ct);
+        return company is null ? (string.Empty, null, BizLanguages.Default) : (company.Name, company.Email, BizLanguages.Normalize(company.Language));
+    }
+
+    private async Task<MailDeliveryDto> ToDtoAsync(MailDelivery row, CancellationToken ct) =>
+        (await ProjectAsync(_db.Set<MailDelivery>().AsNoTracking().Where(d => d.Id == row.Id), ct)).Single();
+
+    private async Task<List<MailDeliveryDto>> ProjectAsync(IQueryable<MailDelivery> rows, CancellationToken ct)
+    {
+        var list = await rows
+            .Select(d => new { Row = d, HasContent = _db.Set<MailContent>().Any(c => c.MailDeliveryId == d.Id) })
+            .ToListAsync(ct);
+        return [.. list.Select(x => ToDto(x.Row, x.HasContent))];
+    }
+
+    private static MailDeliveryDto ToDto(MailDelivery d, bool hasContent) => new(
+        d.AppId,
+        d.TemplateKey,
+        d.RecordType is { } type && d.RecordId is { } id ? new RecordRef(type, id) : null,
+        d.To,
+        d.Cc,
+        d.Bcc,
+        d.Subject,
+        d.Way,
+        d.State,
+        d.Attempts,
+        Utc(d.NextAttemptAt),
+        Utc(d.LastAttemptAt),
+        Utc(d.SentAt),
+        d.Error,
+        [.. d.AttachmentNames.Split('\n', StringSplitOptions.RemoveEmptyEntries)],
+        d.Size,
+        d.State == MailDeliveryState.Failed && hasContent,
+        Utc(d.CreateDate)!.Value);
+
+    private static DateTimeOffset? Utc(DateTime? value) => value is { } v ? new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)) : null;
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private long Require(string right)
+    {
+        var actor = _host.Actor;
+        var company = actor.CompanyId ?? throw NoCompany();
+        return actor.Has(right) ? company : throw new BizException("forbidden", "mail.Error.Forbidden");
+    }
+
+    private static BizException NoCompany() => new("no_company", "kernel.Error.NoCompany");
+}

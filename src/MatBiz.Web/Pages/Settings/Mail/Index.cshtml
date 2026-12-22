@@ -1,0 +1,86 @@
+@page
+@model MatBiz.Web.Pages.Settings.Mail.IndexModel
+@using MatBiz.Contracts.Mail
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["mail.Title"].Value;
+    ViewData["PageSub"] = L["mail.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["mail.Settings"].Value, "/Settings"), (L["mail.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var view = Model.View;
+    var fixedByPlatform = view.Status.FixedByPlatform;
+}
+@section TopActions {
+    @if (view.Company is not null)
+    {
+        <a class="mat-btn mat-btn--secondary" href="/Settings/Mail/Templates">@L["mail.Templates.Title"]</a>
+    }
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Mail/Log">@L["mail.Log.Title"]</a>
+}
+<div class="mat-alert @(view.Status.Available ? "mat-alert--info" : "mat-alert--warning")" role="status" id="mail-way">
+    <div class="mat-alert__body">@Model.WaySentence</div>
+</div>
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (view.Server is { } server)
+{
+    <form class="mat-form" method="post" asp-page-handler="Server" novalidate id="mail-server">
+        <input type="hidden" name="ServerRevision" value="@Model.ServerRevision" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["mail.Server.Title"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-hint">@(fixedByPlatform ? L["mail.Error.Fixed"] : L["mail.Server.Hint"])</p>
+                <mat-field name="Route" kind="select" label="@L["mail.Field.Route"]" value="@Model.Route.ToString()" options="Model.Routes" hint="@L["mail.Field.Route.Hint"]" disabled="@fixedByPlatform" full />
+                <mat-field name="Host" label="@L["mail.Field.Host"]" value="@Model.Host" maxlength="253" placeholder="smtp.example.com" disabled="@fixedByPlatform" mono full />
+                <mat-field name="Port" kind="number" label="@L["mail.Field.Port"]" value="@Model.Port" min="1" max="65535" step="1" disabled="@fixedByPlatform" mono />
+                <mat-field name="Security" kind="select" label="@L["mail.Field.Security"]" value="@Model.Security.ToString()" options="MatBiz.Web.Pages.Settings.Mail.IndexModel.Securities" disabled="@fixedByPlatform" />
+                <mat-field name="UserName" label="@L["mail.Field.UserName"]" value="@Model.UserName" maxlength="200" autocomplete="off" disabled="@fixedByPlatform" full />
+                <mat-field name="Password" kind="password" label="@L["mail.Field.Password"]" autocomplete="new-password" hint="@(server.PasswordSet ? L["mail.Password.Set"].Value : null)" disabled="@fixedByPlatform" full />
+                @if (server.PasswordSet && !fixedByPlatform)
+                {
+                    <mat-field name="ClearPassword" kind="switch" label="@L["mail.Password.Remove"]" value="false" full />
+                }
+                <mat-field name="FromAddress" kind="email" label="@L["mail.Field.FromAddress"]" value="@Model.FromAddress" maxlength="254" placeholder="rechnung@example.com" disabled="@fixedByPlatform" full />
+            </div>
+        </div>
+        @if (!fixedByPlatform)
+        {
+            <mat-buttons save="@L["mail.Server.Save"].Value" />
+        }
+    </form>
+}
+@if (view.Company is { } company)
+{
+    <form class="mat-form" method="post" asp-page-handler="Company" novalidate id="mail-company">
+        <input type="hidden" name="CompanyRevision" value="@Model.CompanyRevision" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["mail.Company.Title"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-hint">@L["mail.Company.Hint"]</p>
+                <mat-field name="FromName" label="@L["mail.Field.FromName"]" value="@Model.FromName" maxlength="100" placeholder="@company.CompanyName" hint="@L["mail.Field.FromName.Hint", company.CompanyName]" full />
+                <mat-field name="ReplyTo" kind="email" label="@L["mail.Field.ReplyTo"]" value="@Model.ReplyTo" maxlength="254" placeholder="@company.CompanyEmail"
+                           hint="@(company.CompanyEmail is { } email ? L["mail.Field.ReplyTo.Hint", email].Value : L["mail.Field.ReplyTo.None"].Value)" full />
+                <mat-field name="Bcc" label="@L["mail.Field.Bcc"]" value="@Model.Bcc" maxlength="1000" hint="@L["mail.Field.Bcc.Hint"]" full />
+                <mat-field name="Signature" kind="textarea" label="@L["mail.Field.Signature"]" value="@Model.Signature" maxlength="2000" hint="@L["mail.Field.Signature.Hint"]" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["mail.Company.Save"].Value" />
+    </form>
+    <form class="mat-form" method="post" asp-page-handler="Test" novalidate id="mail-test">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["mail.Test.Title"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-hint">@L["mail.Test.Hint"]</p>
+                @if (Model.TestError is { } error)
+                {
+                    <div class="mat-alert mat-alert--danger" role="alert" id="mail-test-error">
+                        <div class="mat-alert__body">@error</div>
+                    </div>
+                }
+                <mat-field name="TestTo" kind="email" label="@L["mail.Test.To"]" value="@Model.TestTo" required maxlength="254" placeholder="name@example.com" full />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--secondary" id="mail-test-send">@L["mail.Test.Send"]</button>
+        </div>
+    </form>
+}

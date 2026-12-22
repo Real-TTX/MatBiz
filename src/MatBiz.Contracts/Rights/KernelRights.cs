@@ -35,4 +35,10 @@ public static class KernelRights
 
     /// <summary>Create and revoke the keys of other programs (<c>/Company/ApiKeys</c>; K-04).</summary>
     public const string ApiKeysManage = "kernel.apikeys.manage";
+
+    /// <summary>"Mail einrichten": the sender settings of the company and the mail templates, a test mail, sending again (<c>/Settings/Mail</c>); the server itself only administrators.</summary>
+    public const string MailManage = "kernel.mail.manage";
+
+    /// <summary>"Mail-Protokoll lesen": the log of the company's mails (<c>/Settings/Mail/Log</c>, <c>GET /api/apps/v1/mail/deliveries</c>).</summary>
+    public const string MailRead = "kernel.mail.read";
 }

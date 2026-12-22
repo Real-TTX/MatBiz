@@ -49,6 +49,8 @@ builder.Services.AddSingleton<ActorScope>();
 builder.Services.AddScoped<RequestCompany>();
 builder.Services.AddScoped<IBizHost, StandaloneBizHost>();
 
+// MatSMTP of the platform (MATSMTP_*): when it is set, every mail goes through it (K-20)
+builder.Services.AddSingleton(PlatformMail.From(builder.Configuration));
 builder.Services.AddMatBizKernel(builder.Configuration);
 builder.Services.AddMatBizWeb();
 

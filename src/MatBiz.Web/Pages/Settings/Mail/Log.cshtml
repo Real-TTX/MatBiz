@@ -1,0 +1,132 @@
+@page
+@model MatBiz.Web.Pages.Settings.Mail.LogModel
+@using MatBiz.Web.Pages.Settings.Mail
+@{
+    Layout = "_BizLayout";
+    var open = Model.Open;
+    ViewData["Title"] = open?.Subject ?? L["mail.Log.Title"].Value;
+    ViewData["PageSub"] = open is null ? L["mail.Log.Sub"].Value : open.To;
+    ViewData["Crumbs"] = open is null
+        ? new List<(string, string?)> { (L["mail.Settings"].Value, "/Settings"), (L["mail.Log.Title"].Value, null) }
+        : new List<(string, string?)> { (L["mail.Settings"].Value, "/Settings"), (L["mail.Log.Title"].Value, "/Settings/Mail/Log"), (open.Subject, null) };
+    ViewData["Width"] = open is null ? "wide" : "narrow";
+}
+@if (open is not null)
+{
+    <div class="mat-card" id="mail-entry">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title"><span class="mat-pill mat-pill--@LogModel.Tone(open.State)">@L["mail.State." + open.State]</span></h2>
+        </div>
+        <div class="mat-card__body">
+            @if (!string.IsNullOrEmpty(open.Error))
+            {
+                <div class="mat-alert mat-alert--danger" role="alert" id="mail-entry-error">
+                    <div class="mat-alert__body">@open.Error</div>
+                </div>
+            }
+            <dl class="mat-kv">
+                <dt>@L["mail.Log.Field.To"]</dt>
+                <dd>@open.To</dd>
+                @if (open.Cc is { } cc)
+                {
+                    <dt>@L["mail.Log.Field.Cc"]</dt>
+                    <dd>@cc</dd>
+                }
+                @if (open.Bcc is { } bcc)
+                {
+                    <dt>@L["mail.Log.Field.Bcc"]</dt>
+                    <dd>@bcc</dd>
+                }
+                <dt>@L["mail.Log.Column.Way"]</dt>
+                <dd>@L["mail.WayName." + open.Way]</dd>
+                @if (open.TemplateKey is { } template)
+                {
+                    <dt>@L["mail.Log.Field.Template"]</dt>
+                    <dd class="mat-mono">@template</dd>
+                }
+                @if (open.Record is { } record)
+                {
+                    <dt>@L["mail.Log.Field.Record"]</dt>
+                    <dd class="mat-mono">@record.Type · @record.Id</dd>
+                }
+                <dt>@L["mail.Log.Field.Attempts"]</dt>
+                <dd>@open.Attempts</dd>
+                <dt>@L["mail.Log.Field.Created"]</dt>
+                <dd>@UiDates.Stamp(open.CreatedUtc.UtcDateTime)</dd>
+                @if (open.LastAttemptUtc is { } last)
+                {
+                    <dt>@L["mail.Log.Field.Last"]</dt>
+                    <dd>@UiDates.Stamp(last.UtcDateTime)</dd>
+                }
+                @if (open.NextAttemptUtc is { } next)
+                {
+                    <dt>@L["mail.Log.Field.Next"]</dt>
+                    <dd>@UiDates.Stamp(next.UtcDateTime)</dd>
+                }
+                @if (open.SentUtc is { } sent)
+                {
+                    <dt>@L["mail.Log.Field.Sent"]</dt>
+                    <dd>@UiDates.Stamp(sent.UtcDateTime)</dd>
+                }
+                <dt>@L["mail.Log.Field.Attachments"]</dt>
+                <dd>@(open.AttachmentNames.Count == 0 ? L["mail.Log.NoAttachments"].Value : string.Join(", ", open.AttachmentNames))</dd>
+                <dt>@L["mail.Log.Field.Size"]</dt>
+                <dd>@LogModel.Size(open.Size)</dd>
+            </dl>
+        </div>
+    </div>
+    <form class="mat-form" method="post" asp-page-handler="Retry" novalidate>
+        <input type="hidden" name="Id" value="@open.Id" />
+        <div class="mat-btn-row mat-btn-row--form">
+            <a class="mat-btn mat-btn--secondary" href="/Settings/Mail/Log">@L["mail.Log.Back"]</a>
+            @if (open.CanRetry && Model.MayRetry)
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" id="mail-retry">@L["mail.Log.Retry"]</button>
+            }
+        </div>
+    </form>
+}
+else
+{
+    var empty = new EmptyStateModel("mail", L["mail.Log.Empty.Title"].Value, L["mail.Log.Empty.Text"].Value, false, ResetUrl: Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
+    <div class="mat-list" id="mail-log">
+        <partial name="_MatToolbar" model="Model.Toolbar" />
+        @if (Model.Mails.Count == 0)
+        {
+            <partial name="_MatEmpty" model="empty" />
+        }
+        else
+        {
+            <mat-table caption="@L["mail.Log.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["mail.Log.Column.To"]</th>
+                        <th scope="col">@L["mail.Log.Column.Way"]</th>
+                        <th scope="col">@L["mail.Log.Column.State"]</th>
+                        <th scope="col">@L["mail.Log.Column.Time"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Mails)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["mail.Log.Column.To"]">
+                                <div class="mat-table__name"><span><a href="/Settings/Mail/Log?id=@item.Id">@item.Subject</a><small>@item.To</small></span></div>
+                            </td>
+                            <td data-label="@L["mail.Log.Column.Way"]">@L["mail.WayName." + item.Way]</td>
+                            <td data-label="@L["mail.Log.Column.State"]">
+                                <span class="mat-pill mat-pill--@LogModel.Tone(item.State)">@L["mail.State." + item.State]</span>
+                                @if (item.Error is { } error)
+                                {
+                                    <small class="mat-muted">@error</small>
+                                }
+                            </td>
+                            <td data-label="@L["mail.Log.Column.Time"]">@UiDates.Stamp((item.SentUtc ?? item.LastAttemptUtc ?? item.CreatedUtc).UtcDateTime)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+        <partial name="_MatPager" model="Model.Pager" />
+    </div>
+}

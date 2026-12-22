@@ -32,6 +32,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.*" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.Abstractions" Version="10.*" />
+    <!-- the mail service (K-20): MimeKit builds the message, MailKit hands it to MatSMTP or the own SMTP server -->
+    <PackageReference Include="MailKit" Version="4.18.2" />
   </ItemGroup>
 
   <ItemGroup>

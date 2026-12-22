@@ -134,10 +134,20 @@ public abstract class SettingsFormPageModel(SettingsService settings) : UiPageMo
             return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        View = new SettingsFormView(await settings.FormAsync(ModuleId, level, ct), PageUrl, levels, posted);
+        View = new SettingsFormView(Only(await settings.FormAsync(ModuleId, level, ct)), PageUrl, levels, posted);
         Level = SettingsFormView.LevelName(level);
         return null;
     }
+
+    /// <summary>Whether the page draws <paramref name="definition"/>: all by default; a setting with a page of its own (the mail, K-20) is left out.</summary>
+    protected virtual bool Shows(SettingDefinition definition) => true;
+
+    private SettingsFormDto Only(SettingsFormDto form) => form with
+    {
+        Definitions = [.. form.Definitions.Where(Shows)],
+        Values = [.. form.Values.Where(v => form.Definitions.FirstOrDefault(d => d.Key == v.Key) is not { } d || Shows(d))],
+        Installation = [.. form.Installation.Where(v => form.Definitions.FirstOrDefault(d => d.Key == v.Key) is not { } d || Shows(d))],
+    };
 
     private IActionResult Refused(BizException ex) =>
         ex.Code == "forbidden" ? StatusCode(StatusCodes.Status403Forbidden) : NotFound();

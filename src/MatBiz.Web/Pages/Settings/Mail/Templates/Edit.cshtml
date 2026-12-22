@@ -1,0 +1,68 @@
+@page
+@model MatBiz.Web.Pages.Settings.Mail.Templates.EditModel
+@using MatBiz.Kernel.Texts
+@{
+    Layout = "_BizLayout";
+    var template = Model.Template;
+    ViewData["Title"] = template.Name;
+    ViewData["PageSub"] = L["mail.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)>
+    {
+        (L["mail.Settings"].Value, "/Settings"), (L["mail.Title"].Value, "/Settings/Mail"), (L["mail.Templates.Title"].Value, "/Settings/Mail/Templates"), (template.Name, null),
+    };
+    ViewData["Width"] = "narrow";
+    var unknown = Model.Unknown;
+}
+<mat-tabs label="@L["mail.Edit.Languages"]">
+    @foreach (var language in BizLanguages.Codes)
+    {
+        <mat-tab href="@Model.UrlOf(language)" active="@(language == template.Language)">@L["mail.Language." + language]</mat-tab>
+    }
+</mat-tabs>
+<p class="mat-hint" id="mail-template-state">@(template.Customized ? L["mail.Edit.Customized"] : L["mail.Edit.IsDefault"])</p>
+<form class="mat-form" method="post" novalidate id="mail-template">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Key" value="@template.Key" />
+    <input type="hidden" name="Language" value="@template.Language" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Subject" label="@L["mail.Edit.Subject"]" value="@Model.Subject" required maxlength="300" msg-required="@L["mail.Error.SubjectRequired"]" full />
+            <mat-field name="Body" kind="textarea" label="@L["mail.Edit.Body"]" value="@Model.Body" required rows="12" maxlength="20000" msg-required="@L["mail.Error.BodyRequired"]" full />
+            @if (unknown.Count > 0)
+            {
+                <div class="mat-alert mat-alert--warning" role="alert" id="mail-template-unknown">
+                    <div class="mat-alert__body">@L["mail.Edit.Unknown", string.Join(", ", unknown.Select(n => "{" + n + "}"))]</div>
+                </div>
+            }
+        </div>
+    </div>
+    <mat-buttons save="@L["mail.Edit.Save"].Value" back="/Settings/Mail/Templates">
+        <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Preview" formnovalidate id="mail-template-preview-button">@L["mail.Edit.ShowPreview"]</button>
+        @if (template.Customized)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Reset" formnovalidate data-confirm="@L["mail.Edit.ResetConfirm"]">@L["mail.Edit.Reset"]</button>
+        }
+    </mat-buttons>
+</form>
+<div class="mat-card" id="mail-template-placeholders">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["mail.Edit.Placeholders"]</h2></div>
+    <div class="mat-card__body">
+        <p class="mat-hint">@L["mail.Edit.Placeholders.Hint", "{" + (template.Placeholders.FirstOrDefault()?.Name ?? "Name") + "}"]</p>
+        <dl class="mat-kv">
+            @foreach (var placeholder in template.Placeholders)
+            {
+                <dt class="mat-mono">{@placeholder.Name}</dt>
+                <dd>@placeholder.Example</dd>
+            }
+        </dl>
+    </div>
+</div>
+<div class="mat-card" id="mail-template-preview">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["mail.Edit.Preview"]</h2></div>
+    <div class="mat-card__body">
+        <p class="mat-hint">@L["mail.Edit.Preview.Hint"]</p>
+        <p><strong id="mail-preview-subject">@Model.PreviewSubject</strong></p>
+        <pre class="mat-code" id="mail-preview-body"><code>@Model.PreviewBody</code></pre>
+    </div>
+</div>

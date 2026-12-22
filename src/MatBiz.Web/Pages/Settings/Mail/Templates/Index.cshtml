@@ -1,0 +1,46 @@
+@page
+@model MatBiz.Web.Pages.Settings.Mail.Templates.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["mail.Templates.Title"].Value;
+    ViewData["PageSub"] = L["mail.Templates.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["mail.Settings"].Value, "/Settings"), (L["mail.Title"].Value, "/Settings/Mail"), (L["mail.Templates.Title"].Value, null) };
+    var empty = new EmptyStateModel("template", L["mail.Templates.Empty.Title"].Value, L["mail.Templates.Empty.Text"].Value, false);
+}
+@if (Model.Templates.Count == 0)
+{
+    <partial name="_MatEmpty" model="empty" />
+}
+else
+{
+    <mat-table caption="@L["mail.Templates.Title"]" id="mail-templates">
+        <thead>
+            <tr>
+                <th scope="col">@L["mail.Templates.Column.Name"]</th>
+                <th scope="col">@L["mail.Templates.Column.Module"]</th>
+                <th scope="col">@L["mail.Templates.Column.State"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var template in Model.Templates)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["mail.Templates.Column.Name"]">
+                        <div class="mat-table__name"><span><a href="/Settings/Mail/Templates/Edit?key=@template.Key&amp;language=de">@template.Name</a><small class="mat-mono">@template.Key</small></span></div>
+                    </td>
+                    <td data-label="@L["mail.Templates.Column.Module"]"><span class="mat-pill mat-pill--plain">@template.Module</span></td>
+                    <td data-label="@L["mail.Templates.Column.State"]">
+                        @if (template.CustomizedLanguages.Count > 0)
+                        {
+                            <span class="mat-pill mat-pill--accent">@L["mail.Templates.Customized", string.Join(", ", template.CustomizedLanguages.Select(l => L["mail.Language." + l].Value))]</span>
+                        }
+                        else
+                        {
+                            <span class="mat-pill mat-pill--plain">@L["mail.Templates.Default"]</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}
