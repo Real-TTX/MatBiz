@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-08 · Nummernkreise
@@ -102,17 +102,17 @@ Schema `kernel`, Entitäten `internal` als `IEntityTypeConfiguration` in `src/Ma
 
 ## Fertig, wenn
 
-- [ ] `NumberTests.Twenty_numbers_taken_at_once_are_twenty_different_numbers_without_a_gap` (20 gleichzeitige Transaktionen, gegen PostgreSQL).
-- [ ] `A_transaction_that_fails_gives_its_number_back` (Nummer nehmen, zurückrollen, die nächste Vergabe liefert dieselbe Nummer).
-- [ ] `Taking_a_number_outside_a_transaction_is_refused`.
-- [ ] `The_counter_starts_again_with_the_year_or_the_month_of_the_pattern` und `Two_companies_count_on_their_own`.
-- [ ] `A_number_that_is_already_in_use_is_skipped` und `A_range_goes_back_only_over_numbers_nobody_carries` (Test-Umsetzung von `INumberUsage`).
-- [ ] `A_pattern_without_a_counter_or_with_an_unknown_placeholder_is_refused`; die vier Fehlertexte stehen deutsch und englisch im Katalog.
-- [ ] `PUT /api/apps/v1/numbers/{key}` ohne `kernel.numbers.manage` antwortet 403; mit altem `revision` antwortet es `409`.
-- [ ] `NumberEditionStepTests.An_edition_sets_a_pattern_only_where_the_company_has_none`: ein eigenes Muster bleibt, ein unbekannter
+- [x] `NumberTests.Twenty_numbers_taken_at_once_are_twenty_different_numbers_without_a_gap` (20 gleichzeitige Transaktionen, gegen PostgreSQL).
+- [x] `A_transaction_that_fails_gives_its_number_back` (Nummer nehmen, zurückrollen, die nächste Vergabe liefert dieselbe Nummer).
+- [x] `Taking_a_number_outside_a_transaction_is_refused`.
+- [x] `The_counter_starts_again_with_the_year_or_the_month_of_the_pattern` und `Two_companies_count_on_their_own`.
+- [x] `A_number_that_is_already_in_use_is_skipped` und `A_range_goes_back_only_over_numbers_nobody_carries` (Test-Umsetzung von `INumberUsage`).
+- [x] `A_pattern_without_a_counter_or_with_an_unknown_placeholder_is_refused`; die vier Fehlertexte stehen deutsch und englisch im Katalog.
+- [x] `PUT /api/apps/v1/numbers/{key}` ohne `kernel.numbers.manage` antwortet 403; mit altem `revision` antwortet es `409`.
+- [x] `NumberEditionStepTests.An_edition_sets_a_pattern_only_where_the_company_has_none`: ein eigenes Muster bleibt, ein unbekannter
       Kreis erscheint als `Unavailable`, ein ungültiges Muster wird nicht geschrieben, zweimal anwenden ändert nichts.
-- [ ] Die Seite zeigt beim Tippen des Musters ein Beispiel und ist bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Die Seite zeigt beim Tippen des Musters ein Beispiel und ist bei 390 px bedienbar.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -130,3 +130,47 @@ Schema `kernel`, Entitäten `internal` als `IEntityTypeConfiguration` in `src/Ma
   relevante Belege (Rechnung, Gutschrift/Korrektur, Lieferschein, wenn so eingestellt) nehmen die Nummer deshalb erst beim Ausstellen,
   lückenlos (im Entwurf `PeekAsync`). Angebote und Aufträge dürfen sie schon beim Anlegen nehmen (`NumberAt.Created` aus V-04, wie im
   Mockup 04: „AN-2026-0193, Entwurf"); dort ist eine Lücke unschädlich.
+
+### Umsetzung (22.12.2026)
+
+- **Daten** (`src/MatBiz.Kernel/Numbers/NumberRecords.cs`, eine Migration `NumberRanges` nach `ModuleState`): `NumberRange`
+  (`CompanyEntity`, auditiert, eindeutig je Firma und Kreis über einen gefilterten Index `UpdateState <> 0`; „Standard wiederherstellen"
+  löscht die Zeile weich, ein neues eigenes Muster legt eine neue an) und `NumberSequence` (ohne `BizEntity`, Primärschlüssel
+  `CompanyId`, `RangeKey`, `Period`; das Ziel von `ON CONFLICT`). Roh-SQL nennt das Schema mit dem Präfix des Hosts
+  (`BizDbContext.SchemaPrefix`).
+- **Vergabe:** `INumbers` (öffentlich) setzt der interne `NumberService` um. `NextAsync` prüft die offene Transaktion des übergebenen
+  Kontexts (sonst `InvalidOperationException`) und dass der Kontext in derselben Firma arbeitet; das Muster liest er über den Kontext
+  des Kerns (nur lesen). Eine nach 1000 übersprungenen Nummern immer noch belegte Nummer wird nicht zurückgegeben, sondern
+  `numbers_in_use` geworfen (MatBill gab sie zurück); die Transaktion des Aufrufers scheitert und gibt alle Zähler zurück.
+  `SetNextAsync` sperrt erst die Zählerzeile (Upsert, der den Wert behält), prüft dann rückwärts über `INumberUsage` und setzt sie in
+  derselben Transaktion: zwischen Prüfung und Setzen nimmt niemand eine Nummer.
+- **Architektur-Ausnahme:** `INumbers` steht in `DataTests.LeakingServiceExceptions`, weil `NextAsync` den Kontext des Aufrufers
+  (`BizDbContext`) nimmt; mehr Datentypen sind nicht öffentlich.
+- **Anmeldung:** `services.AddNumberRange(key, labelKey, pattern)` (Kern, über `DescribeKernel`), `services.AddNumberUsage<T>()`
+  (scoped, damit die Umsetzung den Kontext des Moduls im selben Aufruf liest). `NumberEditionStep` ist `internal` mit öffentlichem
+  Konstruktor und wird wie verlangt mit `services.AddEditionStep<NumberEditionStep>()` angemeldet.
+- **`NumberRangeService`:** wie im Paket; zusätzlich `SetNextAsync(key, next)` und `ExampleAsync(key, pattern, next)` (das Beispiel der
+  Seite, mit Problemtext und ob das Muster in einer anderen Periode zählt). `SaveAsync` und `ResetPatternAsync` nehmen wie bei K-02
+  optional die gesehene `revision`; hat die Firma kein eigenes Muster mehr, ist eine genannte Revision ein Konflikt. Ein Muster, das dem
+  Standard gleicht, legt ohne eigene Zeile keine an. Lesen darf jedes Mitglied (Liste, API `GET`), ändern nur mit
+  `kernel.numbers.manage`; „heute" ist das Datum in der Zeitzone des Handelnden. Die vier Problemschlüssel bildet
+  `NumberRangeService.ProblemKeys` ab (`ProblemOf(pattern)`), ein Test hält die Texte gleich mit `NumberPattern.Texts`.
+- **Branchen-Schritt:** Abschnitt `numbers` ist ein Objekt Kreis → Muster. Bekannt ist ein Kreis, den irgendein installiertes Modul
+  erklärt (nicht nur eingeschaltete: K-06 schaltet vor den Schritten ein). Ein ungültiges Muster erscheint wie ein unbekannter Kreis als
+  `Unavailable`; ein doppelt genannter Kreis wird einmal gesetzt.
+- **Seiten:** `/Settings/Numbers` (Tabelle mit `data-label`) und `/Settings/Numbers/Edit?key=…` (Muster, Beispiel für heute, Hinweis
+  auf die neue Periode, „Weiter bei", „Standard wiederherstellen"). Das Beispiel beim Tippen rechnet der Server (`?handler=Example`,
+  JSON), `src/MatBiz.Web/wwwroot/js/numbers.js` fragt nur (erste statische Datei von MatBiz.Web, unter `/_content/MatBiz.Web/`).
+  Ein Muster mit neuer Periode bleibt nach dem Speichern auf der Seite und sagt die nächste Nummer. Ohne Firma 404, ohne Recht 403.
+  Einmalig mit Playwrights Headless-Shell gegen die Test-App über Kestrel geprüft (1360 px hell, 390 px dunkel): kein waagrechtes
+  Scrollen, Beispiel folgt dem Tippen (auch Problemtext, Periodenhinweis, „Weiter bei"), Speichern im Bild, keine Konsolenfehler.
+  Menüeintrag fehlt (K-11).
+- **API:** `NumbersApi.Map` ist nicht eingehängt (K-16); die Tests hängen sie über einen `IStartupFilter` ein (`NumbersFactory`).
+  Fehler über `CompanyApi.Run` (403 `forbidden`, 404 `not_found`/`no_company`, 409 `conflict` mit `currentRevision`, sonst 400).
+- `MatBiz.Contracts` 0.8.0 (`Numbers/NumberRangeDtos.cs`: `NumberRangeDto`, `NumberRangeInput`, `NumberExampleDto`;
+  `KernelRights.NumbersManage`). Texte `numbers.de.json`/`numbers.en.json`.
+- **Tests** (`tests/MatBiz.Tests/Numbers`): Testmodul `tally` mit drei Kreisen (Jahr, Monat, ohne Periode) und `INumberUsage` für zwei,
+  dazu ein Kreis des Kerns; Nummern werden mit dem Kontext des Beispielmoduls genommen. Gleichzeitigkeit: 20 Transaktionen auf eigenen
+  Verbindungen starten gemeinsam (dazu 15, von denen jede dritte zurückrollt: die bestätigten sind lückenlos 1–10).
+- **Für V-04 und die Module:** Nummer mit `INumbers.NextAsync(db, range, date)` im eigenen `BeginTransactionAsync` nehmen und im selben
+  Commit speichern; im Entwurf `PeekAsync`. Ein Modul, dessen Nummern auch von Hand vergeben werden, meldet `INumberUsage` an.
