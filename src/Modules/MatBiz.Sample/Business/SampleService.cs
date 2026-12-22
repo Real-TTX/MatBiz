@@ -183,5 +183,5 @@ public sealed class SampleService
     /// <summary>The payload of the events of a note.</summary>
     /// <param name="Id">The note.</param>
     /// <param name="Title">Its title.</param>
-    private sealed record NoteEvent(Guid Id, string Title);
+    internal sealed record NoteEvent(Guid Id, string Title);
 }

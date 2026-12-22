@@ -6,13 +6,14 @@ using MatPlatform;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MatBiz.Tests.Platform;
 
 /// <summary>
 /// The app of the platform tests (C-01): <c>MAT_API_KEY</c> and a MatSMTP of the variables (<c>MATSMTP_HOST</c>, <c>MATSMTP_PASSWORD</c>), the extension module
 /// <see cref="PlatformTestModule"/> (off until a test switches it on, with two rights, an entry of the menu "New" and a value of its own) and a list widget
-/// <c>todos</c> with twelve rows (<see cref="TwelveTodos"/>, what K-17 brings later).
+/// <c>todos</c> with twelve rows (<see cref="TwelveTodos"/> in place of the one of K-17).
 /// </summary>
 public sealed class PlatformFactory : BizFactory
 {
@@ -26,6 +27,8 @@ public sealed class PlatformFactory : BizFactory
         : base(services =>
         {
             services.AddBizModule(new PlatformTestModule());
+            // the kernel's own widget (K-17) makes way for twelve rows of its own
+            services.RemoveAll<IPlatformListSource>();
             services.AddPlatformListSource<TwelveTodos>();
         })
     {

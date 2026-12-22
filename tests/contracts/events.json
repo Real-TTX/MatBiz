@@ -316,6 +316,198 @@
     ]
   },
   {
+    "type": "kernel.todo.changed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "todos.Event.Changed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "record",
+        "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "assigneePersonId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "closedBy",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "kernel.todo.created",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "todos.Event.Created",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "record",
+        "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "assigneePersonId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "closedBy",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "kernel.todo.done",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "todos.Event.Done",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "record",
+        "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "assigneePersonId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "closedBy",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "kernel.todo.removed",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "todos.Event.Removed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "record",
+        "type": "object",
+        "nullable": true
+      },
+      {
+        "name": "assigneePersonId",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "closedBy",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "kernel.webhook.test",
     "version": 1,
     "moduleId": "kernel",

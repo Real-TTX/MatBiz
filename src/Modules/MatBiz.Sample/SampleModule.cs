@@ -6,6 +6,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
+using MatBiz.Kernel.Todos;
 using MatBiz.Sample.Business;
 using MatBiz.Sample.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -72,6 +73,8 @@ public sealed class SampleModule : BizModule
         })
         .Setting(new SettingDefinition(ApiKey, "sample.Setting.ApiKey", SettingType.Secret) { HintKey = "sample.Setting.ApiKey.Hint", Group = "sample.Setting.Group.Service" })
         .Setting(new SettingDefinition(MaxNotes, "sample.Setting.MaxNotes", SettingType.Number) { Default = "100", Min = 1, Max = 10000, Scope = SettingScope.Global })
+        .Event<SampleService.NoteEvent>(SampleService.SavedEvent, 1, "sample.Event.Saved")
+        .Event<SampleService.NoteEvent>(SampleService.DeletedEvent, 1, "sample.Event.Deleted")
         .CustomFields(NoteType, "sample.Fields.Note")
         .RecordType(NoteType, "sample.Record.Note", "file-text", "/sample/Edit?id={id}", NotesRead)
         .RecordSource<NoteSource>()
@@ -82,5 +85,6 @@ public sealed class SampleModule : BizModule
         services.AddScoped(sp => new SampleService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<SampleDbContext>()));
         services.AddDemoData<SampleDemo>();
         services.AddList(SampleService.ListId, "/sample", (sp, ct) => sp.GetRequiredService<SampleService>().ListDefinitionAsync(ct));
+        services.AddTodoSource<SampleTodos>();
     }
 }

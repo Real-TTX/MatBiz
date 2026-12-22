@@ -1,0 +1,54 @@
+@model IReadOnlyList<MatBiz.Contracts.Todos.TodoDto>
+@using MatBiz.Contracts.Todos
+@using MatBiz.Web.Pages.Todos
+@*
+    The points of "Zu erledigen" as rows (K-17; the card "Zu erledigen" of "Heute", K-18): per point an icon in the tone of its severity, the title, the second line
+    and one button: the module's action (a link), else "Erledigt" (ticks it off through /Todos?handler=Close and comes back here). The page around it draws the
+    heading, the count and "Alle Aufgaben".
+*@
+@{
+    var back = Context.Request.Path.Value + Context.Request.QueryString.Value;
+}
+@if (Model.Count == 0)
+{
+    <p class="mat-muted" data-todo-empty>@L["todos.List.Empty"]</p>
+}
+else
+{
+    <ul class="mat-itemlist mat-itemlist--lines-inset" data-todo-list>
+        @foreach (var todo in Model)
+        {
+            var line = TodoPages.LineOf(todo);
+            <li class="@(todo.State == TodoState.Done ? "mat-item is-done" : "mat-item")" data-todo="@todo.Id">
+                <a class="mat-item__main" href="/Todos/Edit?id=@todo.Id">
+                    <span class="mat-item__lead"><span class="mat-item__tile mat-item__tile--@TodoPages.Tone(todo)">@UiHtml.Icon(todo.Icon)</span></span>
+                    <span class="mat-item__body">
+                        <span class="mat-item__title">@todo.Title</span>
+                        @if (line is not null)
+                        {
+                            <span class="mat-item__text">@line</span>
+                        }
+                    </span>
+                </a>
+                @if (todo.State == TodoState.Open)
+                {
+                    <div class="mat-item__aside">
+                        @if (todo.ActionHref is not null && todo.ActionTitle is not null)
+                        {
+                            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@todo.ActionHref">@todo.ActionTitle</a>
+                        }
+                        else
+                        {
+                            <form method="post" action="/Todos?handler=Close">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="Id" value="@todo.Id" />
+                                <input type="hidden" name="ReturnUrl" value="@back" />
+                                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-todo-close>@L["todos.Close"]</button>
+                            </form>
+                        }
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+}

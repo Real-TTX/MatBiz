@@ -52,5 +52,10 @@
   "sample.Lookup.Mood": "Stimmung",
   "sample.Mood.Good": "Gut",
   "sample.Mood.Calm": "Ruhig",
-  "sample.Mood.Busy": "Viel los"
+  "sample.Mood.Busy": "Viel los",
+  "sample.Event.Saved": "Eine Notiz wurde gespeichert.",
+  "sample.Event.Deleted": "Eine Notiz wurde gelöscht.",
+  "sample.Todo.Empty": "Notiz „{0}“ hat noch keinen Text",
+  "sample.Todo.Empty.Line": "Beispielmodul · Text ergänzen",
+  "sample.Todo.Fill": "Ausfüllen"
 }

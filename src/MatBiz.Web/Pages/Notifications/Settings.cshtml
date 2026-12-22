@@ -1,0 +1,40 @@
+@page
+@model MatBiz.Web.Pages.Notifications.SettingsModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["notifications.Settings.Title"].Value;
+    ViewData["PageSub"] = L["notifications.Settings.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["notifications.Title"].Value, "/Notifications"), (L["notifications.Settings.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/Notifications";
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" id="subscriptions" novalidate>
+    <div class="mat-alert mat-alert--info">
+        <div class="mat-alert__body">@L["notifications.Settings.Hint"]</div>
+    </div>
+    @if (Model.Events.Count == 0)
+    {
+        <p class="mat-muted">@L["notifications.Settings.None"]</p>
+    }
+    @foreach (var module in Model.Events.GroupBy(e => e.Module))
+    {
+        <div class="mat-card" data-module="@module.Key">
+            <div class="mat-card__head"><h2 class="mat-card__title">@module.First().ModuleName</h2></div>
+            <div class="mat-card__body">
+                @foreach (var e in module)
+                {
+                    var id = "sub-" + e.Type.Replace('.', '-');
+                    <label class="mat-switch" for="@id">
+                        <input type="checkbox" role="switch" id="@id" name="Types" value="@e.Type" checked="@e.Subscribed" />
+                        <span class="mat-switch__track"></span>
+                        <span class="mat-check__text"><span>@e.Description</span><small class="mat-muted mat-mono">@e.Type</small></span>
+                    </label>
+                }
+            </div>
+        </div>
+    }
+    <div class="mat-btn-row mat-btn-row--form">
+        <a class="mat-btn mat-btn--secondary" href="/Notifications">@L["notifications.Back"]</a>
+        <button type="submit" class="mat-btn mat-btn--primary" id="subscriptions-save">@L["notifications.Settings.Save"]</button>
+    </div>
+</form>

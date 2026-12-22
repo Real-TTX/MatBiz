@@ -1,0 +1,94 @@
+@page
+@model MatBiz.Web.Pages.Todos.EditModel
+@using MatBiz.Contracts.Todos
+@using MatBiz.Web.Pages.Todos
+@{
+    Layout = "_BizLayout";
+    var todo = Model.Todo;
+    var isNew = todo is null;
+    var title = isNew ? L["todos.New"].Value : todo!.Title;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["todos.Edit.Sub"].Value : todo!.IsOwn ? L["todos.Edit.SubOwn"].Value : L["todos.Edit.SubModule"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["todos.Title"].Value, "/Todos"), (title, null) };
+    ViewData["ActiveHref"] = "/Todos";
+    ViewData["Width"] = "narrow";
+}
+@if (todo is not null && !todo.IsOwn)
+{
+    <div class="mat-card" id="todo-module">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title"><span class="mat-pill mat-pill--@TodoPages.Tone(todo)">@L[todo.State == TodoState.Done ? "todos.State.Done" : "todos.State.Open"]</span></h2>
+        </div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                @if (todo.Line is { } line)
+                {
+                    <dt>@L["todos.Field.Line"]</dt>
+                    <dd>@line</dd>
+                }
+                @if (todo.DueDate is { } due)
+                {
+                    <dt>@L["todos.Field.Due"]</dt>
+                    <dd>@due.ToString("d")</dd>
+                }
+                @if (todo.AssigneeName is { } name)
+                {
+                    <dt>@L["todos.Field.Assignee"]</dt>
+                    <dd>@name</dd>
+                }
+                <dt>@L["todos.Field.Kind"]</dt>
+                <dd class="mat-mono">@todo.Kind</dd>
+            </dl>
+        </div>
+    </div>
+    <form method="post" asp-page="/Todos/Index" class="mat-btn-row mat-btn-row--form">
+        <input type="hidden" name="Id" value="@todo.Id" />
+        <input type="hidden" name="ReturnUrl" value="/Todos/Edit?id=@todo.Id" />
+        <a class="mat-btn mat-btn--secondary" href="/Todos">@L["todos.Back"]</a>
+        @if (todo.State == TodoState.Open)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page="/Todos/Index" asp-page-handler="Close" id="todo-close">@L["todos.Close"]</button>
+            @if (todo.ActionHref is not null && todo.ActionTitle is not null)
+            {
+                <a class="mat-btn mat-btn--primary" href="@todo.ActionHref">@todo.ActionTitle</a>
+            }
+        }
+        else
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page="/Todos/Index" asp-page-handler="Reopen" id="todo-reopen">@L["todos.Reopen"]</button>
+        }
+    </form>
+}
+else
+{
+    <form class="mat-form" method="post" id="todo-form" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mat-field name="Title" label="@L["todos.Field.Title"]" required value="@Model.Title" maxlength="200" msg-required="@L["todos.Error.TitleRequired"]" full />
+                <mat-field name="DueDate" kind="date" label="@L["todos.Field.Due"]" value="@Model.DueDate" />
+                <mat-field name="Assignee" kind="select" label="@L["todos.Field.Assignee"]" value="@Model.Assignee" options="Model.Members" />
+                <mat-field name="Note" kind="textarea" label="@L["todos.Field.Note"]" value="@Model.Note" maxlength="2000" full />
+            </div>
+        </div>
+        <mat-buttons save="@(isNew ? L["todos.Create"].Value : L["todos.Save"].Value)" back="/Todos"
+                     delete-handler="@(isNew ? null : "Delete")" delete-confirm="@L["todos.DeleteConfirm"]" />
+    </form>
+    @if (todo is not null)
+    {
+        <form method="post" asp-page="/Todos/Index" class="mat-btn-row" id="todo-state">
+            <input type="hidden" name="Id" value="@todo.Id" />
+            <input type="hidden" name="ReturnUrl" value="/Todos" />
+            @if (todo.State == TodoState.Open)
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page="/Todos/Index" asp-page-handler="Close" id="todo-close">@L["todos.Close"]</button>
+            }
+            else
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page="/Todos/Index" asp-page-handler="Reopen" id="todo-reopen">@L["todos.Reopen"]</button>
+            }
+        </form>
+    }
+}

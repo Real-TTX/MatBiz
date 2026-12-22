@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Pages.Notifications.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["notifications.Title"].Value;
+    ViewData["PageSub"] = Model.Unread == 0 ? L["notifications.Sub.AllRead"].Value : L["notifications.Sub.Unread", Model.Unread].Value;
+    ViewData["Width"] = "narrow";
+    var empty = new EmptyStateModel("bell", L["notifications.Empty.Title"].Value, L["notifications.Empty.Text"].Value, true, "/Notifications/Settings", L["notifications.Settings.Link"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/Notifications/Settings" id="notifications-settings">@L["notifications.Settings.Link"]</a>
+}
+<div class="mat-list" id="notifications">
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <ul class="mat-itemlist mat-itemlist--inset" id="notification-list">
+            @foreach (var n in Model.Items)
+            {
+                <li class="@(n.IsRead ? "mat-item mat-item--top" : "mat-item mat-item--top is-unread")" data-notification="@n.Id">
+                    <form method="post" asp-page-handler="Open" class="mat-item__row">
+                        <input type="hidden" name="Id" value="@n.Id" />
+                        <button type="submit" class="mat-item__main">
+                            @if (!n.IsRead)
+                            {
+                                <span class="mat-item__dot" aria-hidden="true"></span>
+                            }
+                            <span class="mat-item__lead"><span class="mat-item__tile@(n.IsRead ? string.Empty : " mat-item__tile--accent")">@UiHtml.Icon(n.Icon)</span></span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@n.Title</span>
+                                @if (n.Body is not null)
+                                {
+                                    <span class="mat-item__text">@n.Body</span>
+                                }
+                                <span class="mat-item__text">@UiDates.Stamp(n.CreatedUtc.UtcDateTime)@(n.IsRead ? string.Empty : " · " + L["notifications.New"].Value)</span>
+                            </span>
+                        </button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+    @if (Model.Unread > 0)
+    {
+        <form method="post" asp-page-handler="ReadAll" class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary" id="notifications-read-all">@L["notifications.ReadAll"]</button>
+        </form>
+    }
+</div>

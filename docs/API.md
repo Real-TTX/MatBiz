@@ -136,6 +136,7 @@ Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Sch
 Neben `me` und `changes`: `companies`, `company` (Stammdaten, Bankkonten, Logo), `account`/`accounts`, `rights`, `roles`, `people`,
 `modules` (schalten), `numbers`, `settings`, `fields`, `lookups`, `events`, `webhooks`, `audit`, `attachments`, `files`, `mail`, `search` und
 `records` (K-13: die Suche über alle Module, die Arten von Datensätzen, ein Datensatz in Kürze, Aktionen und Reiter anderer Module), `views`
-(gespeicherte Ansichten der Person, K-12). Ihre Formen
+(gespeicherte Ansichten der Person, K-12), `notifications` (nur die der Person; ein Schlüssel bekommt `422 no_person`), `todos` („Zu erledigen“:
+eigene Punkte mit `POST`, `PUT` mit `revision`, `DELETE`; jeder sichtbare Punkt mit `…/close` und `…/reopen`). Ihre Formen
 stehen in `/openapi/v1.json`. Ein Verwalter legt mit `POST accounts` und `"invite": true` ein Konto ohne Kennwort an und lädt es ein;
 `POST accounts/{id}/invite` sendet die Einladung erneut (K-24). Kennwörter gehen nie über die API.

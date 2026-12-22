@@ -4,6 +4,7 @@ using MatBiz.Host.Accounts.Web;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Notifications;
 using MatBiz.Kernel.Rights;
 using MatBiz.Kernel.Shell;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -56,6 +57,9 @@ public sealed class ShellModel
 
     /// <summary>Whether the page <c>/Search</c> exists (K-13): only then is the search field in the header bar.</summary>
     public bool HasSearch { get; init; }
+
+    /// <summary>The unread notifications of the person (K-17): the count of the bell; null without a bell (no person, no company, no page /Notifications).</summary>
+    public int? UnreadNotifications { get; init; }
 
     /// <summary>The initials of <see cref="UserName"/> for the avatar.</summary>
     public string Initials => InitialsOf(UserName);
@@ -164,6 +168,7 @@ public sealed class ShellFactory(
     CompanyMemberService members,
     PeopleService people,
     EditionService editions,
+    INotifications notifications,
     IMenuPages pages,
     IHttpContextAccessor accessor,
     ILogger<ShellFactory> logger)
@@ -203,6 +208,20 @@ public sealed class ShellFactory(
             }
         }
 
+        // the bell (K-17): the unread notifications of a person in a company, while the page /Notifications is there
+        int? unread = null;
+        if (actor.PersonId is not null && actor.CompanyId is not null && pages.Exists("/Notifications/Index"))
+        {
+            try
+            {
+                unread = await notifications.UnreadCountAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "The unread notifications of the shell could not be counted.");
+            }
+        }
+
         var hasUser = actor.PersonId is not null || session is not null;
         var role = actor.IsAdmin
             ? Kernel.Texts.Text.In(actor.Language, "host.Shell.Administrator")
@@ -220,6 +239,7 @@ public sealed class ShellFactory(
             HasUser = hasUser,
             Theme = session?.Theme is "light" or "dark" ? session.Theme : "system",
             HasSearch = pages.Exists("/Search/Index") || pages.Exists("/Search"),
+            UnreadNotifications = unread,
         };
     }
 }

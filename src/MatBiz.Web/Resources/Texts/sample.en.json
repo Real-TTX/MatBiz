@@ -52,5 +52,10 @@
   "sample.Lookup.Mood": "Mood",
   "sample.Mood.Good": "Good",
   "sample.Mood.Calm": "Calm",
-  "sample.Mood.Busy": "Busy"
+  "sample.Mood.Busy": "Busy",
+  "sample.Event.Saved": "A note was saved.",
+  "sample.Event.Deleted": "A note was deleted.",
+  "sample.Todo.Empty": "Note “{0}” has no text yet",
+  "sample.Todo.Empty.Line": "Sample module · add the text",
+  "sample.Todo.Fill": "Fill in"
 }

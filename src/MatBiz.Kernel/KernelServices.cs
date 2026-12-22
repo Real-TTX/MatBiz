@@ -46,6 +46,10 @@ public static class KernelServices
         // K-13: links to records of every module, the search, actions and tabs on records of other modules, extensions of lines
         Records.RecordServices.AddRecords(services);
 
+        // K-17: notifications from every event, "Zu erledigen" with its sources, the entry "Aufgaben"
+        Notifications.NotificationServices.AddNotifications(services, configuration);
+        Todos.TodoServices.AddTodos(services);
+
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 

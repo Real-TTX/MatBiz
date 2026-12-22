@@ -2,9 +2,10 @@
 @*
     The header bar (K-11): the burger (phones), the breadcrumb (the page's, else area and item of the menu), the search of the whole app (SHELL-20: a
     mat-search in a form role="search" to /Search, an icon button below 640 px; only while the page /Search exists, K-13; a search, no command palette,
-    so no Ctrl or Cmd key; its suggestions come from /Search?handler=Suggest), then the icons (mat-topbar__actions): the page's own (its section TopActions) and last the main action "New" (SHELL-17), an
-    icon button in the accent that opens a mat-menu with the entries the person may use; without one there is no button. The layout draws this twice:
-    the bar, and the popup of "New" (Popup) at the end of the page.
+    so no Ctrl or Cmd key; its suggestions come from /Search?handler=Suggest), then the icons (mat-topbar__actions): the page's own (its section TopActions),
+    the bell of K-17 (a ghost icon button to /Notifications with the count of the unread ones, only for a person in a company) and last the main action
+    "New" (SHELL-17), an icon button in the accent that opens a mat-menu with the entries the person may use; without one there is no button. The layout
+    draws this twice: the bar, and the popup of "New" (Popup) at the end of the page.
 *@
 @{
     var shell = Model.Shell;
@@ -43,6 +44,17 @@
         }
         <div class="mat-topbar__actions">
             @Model.Actions
+            @if (shell.UnreadNotifications is { } unread)
+            {
+                var bell = unread == 0 ? L["notifications.Bell"].Value : L["notifications.Bell.Unread", unread].Value;
+                <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/Notifications" id="notification-bell" aria-label="@bell" title="@bell">
+                    @UiHtml.Icon("bell")
+                    @if (unread > 0)
+                    {
+                        <span class="mat-topbar__badge" aria-hidden="true" data-unread="@unread">@(unread > 99 ? "99+" : unread.ToString(System.Globalization.CultureInfo.InvariantCulture))</span>
+                    }
+                </a>
+            }
             @if (shell.Creates.Count > 0)
             {
                 <button type="button" class="mat-btn mat-btn--primary mat-btn--icon" id="new-button" data-menu-toggle="new-menu" aria-haspopup="menu" aria-expanded="false" aria-label="@L["host.New.Label"]" title="@L["host.New.Label"]">@UiHtml.Icon("plus")</button>

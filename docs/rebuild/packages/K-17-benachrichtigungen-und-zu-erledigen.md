@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-07, K-11]
-status: offen
+status: in-arbeit
 ---
 
 # K-17 · Benachrichtigungen und „Zu erledigen"
@@ -140,3 +140,24 @@ DTOs in `src/MatBiz.Contracts/Notifications/` und `…/Todos/`; alle Dienste han
   bis dahin wird der `TodoRefresher` nicht ausgebaut.
 - Ob ein Punkt im Änderungsstrom für Clients erscheint, entscheidet K-16 (`IChangeRecords` für `kernel.todo`); ist K-16 zusammengeführt,
   wird die Umsetzung hier mitgeliefert.
+
+### Umsetzung (K-17)
+
+- **Lesen eines Moduls:** Eine Person darf ein Modul lesen, wenn sie Verwalter ist, das Modul in der Firma kein Recht erklärt oder sie eines
+  seiner Rechte hat (`NotificationRules.MayRead`); für den Kern heißt das: eines der Rechte `kernel.*`. Erklärt die Datensatzart des
+  Ereignisses (`RecordType(…)`) ein Recht, braucht der Empfänger auch das. Abonnieren lässt sich nur, was `IEventCatalog` für die Firma
+  zeigt (Kern und eingeschaltete Module) und die Person lesen darf; der Dispatcher prüft beim Zustellen dasselbe noch einmal.
+- **Zuweisung:** `assigned` kommt aus `kernel.todo.created` und `kernel.todo.changed` mit `assigneePersonId` (statt der Aufgaben aus
+  Generation 2), einmal je Punkt und Person.
+- **Zweite Zeile eines Punkts:** der Textschlüssel des Titels mit `.Line` dahinter, wenn der Katalog ihn hat, mit denselben Werten (`Args`
+  ist eine JSON-Liste von Texten für `{0}`, `{1}` …). Passen die Werte nicht zum Text, steht der Text ohne sie da.
+- **Sprung zum Datensatz:** `/Notifications?handler=Open` markiert gelesen und leitet auf `/Open/{type}/{id}` (K-13), sobald es die Seite
+  `/Open` gibt; bis dahin zurück zur Liste. Der Kern erklärt die Datensatzart `kernel.todo` mit `/Todos/Edit?id={id}`, damit `/Open`
+  auch Aufgaben findet. K-18 bekommt `ITodos` und die Partial `Pages/Shared/_TodoList.cshtml` (Modell `IReadOnlyList<TodoDto>`).
+- **Abweichungen:** zusätzlich `ITodos.GetAsync`/`DueCountAsync` (Zähler am Menü), `GET todos/{id}` und `POST todos` (eigene Punkte über
+  die API, mit wählbarer `id` wie `ApiRevision.CreateAsync`); `TodoInput.Revision` für `PUT`. Ein Schlüssel ohne Person bekommt bei
+  den Benachrichtigungen `422 no_person` (Generation 2: 400). Die Testquelle ist `SampleTodos` im Beispielmodul (Notiz ohne Text); dafür
+  erklärt das Beispielmodul seine Ereignisse `sample.note.saved` und `sample.note.deleted` jetzt im Manifest.
+- **Plattform (C-01):** Kachel `openTodos` (offene Punkte aller aktiven Firmen) und Liste `todos` (je Modul eine Zeile mit der Zahl, eigene
+  Punkte zusammen), nur Arten und Zahlen.
+- P-02 (Benachrichtigungen per Mail) kann auf `kernel.Notification` aufsetzen; der Dispatcher legt die Zeilen an, Mail gehört P-02.

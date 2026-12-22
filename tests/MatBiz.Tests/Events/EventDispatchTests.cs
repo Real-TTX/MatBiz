@@ -246,8 +246,10 @@ public sealed class EventDispatchTests(EventsFactory app)
 
     internal static string Tag() => Guid.NewGuid().ToString("N")[..8];
 
+    // the receipts of the test modules' handlers; the kernel's own (K-17's notifications, a handler of every event) are left out
     private Task<List<string>> ReceiptsAsync(Guid eventId) => app.AsAsync(TestActors.System(null), sp =>
-        sp.GetRequiredService<KernelDbContext>().Set<EventReceipt>().Where(r => r.EventId == eventId).OrderBy(r => r.Handler).Select(r => r.Handler).ToListAsync());
+        sp.GetRequiredService<KernelDbContext>().Set<EventReceipt>().Where(r => r.EventId == eventId && !r.Handler.StartsWith("kernel/"))
+            .OrderBy(r => r.Handler).Select(r => r.Handler).ToListAsync());
 
     private Task<bool> ExistsAsync(Guid eventId) => app.AsAsync(TestActors.System(null), sp =>
         sp.GetRequiredService<AlphaDbContext>().OutboxMessage.AnyAsync(m => m.EventId == eventId));

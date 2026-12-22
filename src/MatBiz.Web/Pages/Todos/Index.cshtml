@@ -1,0 +1,80 @@
+@page
+@model MatBiz.Web.Pages.Todos.IndexModel
+@using MatBiz.Contracts.Todos
+@using MatBiz.Web.Pages.Todos
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["todos.Title"].Value;
+    ViewData["PageSub"] = L["todos.Sub"].Value;
+    ViewData["Width"] = "wide";
+    var empty = new EmptyStateModel("list-checks", L["todos.Empty.Title"].Value, L["todos.Empty.Text"].Value, true, "/Todos/Edit", L["todos.New"].Value,
+        Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Todos/Edit" id="todo-new">@L["todos.New"]</a>
+}
+<div class="mat-list" id="todo-list">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["todos.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["todos.Column.Title"]</th>
+                    <th scope="col">@L["todos.Column.Due"]</th>
+                    <th scope="col">@L["todos.Column.Assignee"]</th>
+                    <th scope="col">@L["todos.Column.State"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["todos.Column.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var todo in Model.Items)
+                {
+                    var line = TodoPages.LineOf(todo);
+                    <tr data-todo="@todo.Id">
+                        <td class="mat-table__primary" data-label="@L["todos.Column.Title"]">
+                            <div class="mat-table__name">
+                                <span><a href="/Todos/Edit?id=@todo.Id">@todo.Title</a>@if (line is not null)
+                                    {
+                                        <small>@line</small>
+                                    }</span>
+                            </div>
+                        </td>
+                        <td data-label="@L["todos.Column.Due"]">
+                            @if (todo.DueDate is { } due)
+                            {
+                                <span class="@(todo.IsDue ? "mat-pill mat-pill--warn" : string.Empty)">@due.ToString("d")</span>
+                            }
+                        </td>
+                        <td data-label="@L["todos.Column.Assignee"]">@todo.AssigneeName</td>
+                        <td data-label="@L["todos.Column.State"]">
+                            <span class="mat-pill mat-pill--@TodoPages.Tone(todo)">@L[todo.State == TodoState.Done ? "todos.State.Done" : "todos.State.Open"]</span>
+                        </td>
+                        <td data-label="@L["todos.Column.Actions"]">
+                            <form method="post" class="mat-btn-row">
+                                <input type="hidden" name="Id" value="@todo.Id" />
+                                @if (todo.State == TodoState.Open)
+                                {
+                                    @if (todo.ActionHref is not null && todo.ActionTitle is not null)
+                                    {
+                                        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@todo.ActionHref">@todo.ActionTitle</a>
+                                    }
+                                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" asp-page-handler="Close" data-todo-close>@L["todos.Close"]</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="mat-btn mat-btn--ghost mat-btn--sm" asp-page-handler="Reopen" data-todo-reopen>@L["todos.Reopen"]</button>
+                                }
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+</div>
