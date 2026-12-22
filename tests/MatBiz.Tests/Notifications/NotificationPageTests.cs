@@ -27,7 +27,7 @@ public sealed class NotificationPageTests(BizFactory app)
         var berta = await app.ActorAsync(bertaAccount, company);
         var carl = await app.ActorAsync(await app.CreatePersonAsync(company.Id, "staff"), company);
         await app.NotificationsAsync(berta, n => n.SetSubscriptionsAsync([SampleService.SavedEvent]));
-        await app.SaveNoteAsync(carl, "Erste Notiz");
+        var firstNote = await app.SaveNoteAsync(carl, "Erste Notiz");
         await app.SaveNoteAsync(carl, "Zweite Notiz");
         await app.DispatchAsync();
 
@@ -54,13 +54,13 @@ public sealed class NotificationPageTests(BizFactory app)
         Assert.Contains("Notiz „A“ hat noch keinen Text", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Notiz „D“", html, StringComparison.Ordinal);
 
-        // open one: it is read, and with K-13's page /Open missing the list comes back
+        // open one: it is read, and the page of its record opens (K-13's links)
         var list = await browser.AssertPageAsync("/Notifications", "Benachrichtigungen");
         Assert.Contains("Erste Notiz", list, StringComparison.Ordinal);
         var first = (await app.NotificationsAsync(berta, n => n.ListAsync(new NotificationQuery()))).Items.First(n => n.Body == "Erste Notiz");
         using var open = await browser.PostFormAsync("/Notifications", new Dictionary<string, string> { ["Id"] = first.Id.ToString() }, "/Notifications?handler=Open");
         Assert.Equal(HttpStatusCode.Redirect, open.StatusCode);
-        Assert.Equal("/Notifications", open.Headers.Location?.OriginalString);
+        Assert.Equal("/sample/Edit?id=" + firstNote.Id, open.Headers.Location?.OriginalString);
         Assert.Contains("data-unread=\"1\"", await browser.TextAsync("/Notifications"), StringComparison.Ordinal);
 
         // all read: the bell has no count any more

@@ -1,7 +1,7 @@
 using MatBiz.Contracts.Notifications;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Notifications;
-using MatBiz.Kernel.Shell;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +12,7 @@ namespace MatBiz.Web.Pages.Notifications;
 /// The notifications of the signed-in person (<c>/Notifications</c>, K-17): unread first, one opens its record and is marked read
 /// (<c>?handler=Open</c>), "Alle als gelesen markieren". Every person of a company has it; without a company 404, without a person 403.
 /// </summary>
-public sealed class IndexModel(IBizHost host, INotifications notifications, IMenuPages pages) : UiPageModel
+public sealed class IndexModel(IBizHost host, INotifications notifications, IRecordLinks links) : UiPageModel
 {
     /// <summary>The notification to open.</summary>
     [BindProperty]
@@ -38,7 +38,7 @@ public sealed class IndexModel(IBizHost host, INotifications notifications, IMen
         return Page();
     }
 
-    /// <summary>Marks the notification read and goes to its record (K-13's <c>/Open</c>), or back to the list when it points nowhere.</summary>
+    /// <summary>Marks the notification read and goes to the page of its record (K-13's links), or back to the list when it points nowhere.</summary>
     public async Task<IActionResult> OnPostOpenAsync(CancellationToken ct)
     {
         if (NotificationPages.Refuse(this, host) is { } refused)
@@ -51,7 +51,7 @@ public sealed class IndexModel(IBizHost host, INotifications notifications, IMen
             return NotFound();
         }
 
-        return NotificationPages.HrefOf(notification, pages) is { } href ? LocalRedirect(href) : Redirect(NotificationPages.Href);
+        return NotificationPages.HrefOf(notification, links) is { } href && Url.IsLocalUrl(href) ? LocalRedirect(href) : Redirect(NotificationPages.Href);
     }
 
     public async Task<IActionResult> OnPostReadAllAsync(CancellationToken ct)
@@ -85,12 +85,7 @@ internal static class NotificationPages
         return actor.PersonId is null ? page.StatusCode(StatusCodes.Status403Forbidden) : null;
     }
 
-    /// <summary>
-    /// Where a notification leads: the page <c>/Open/{type}/{id}</c> of K-13, which finds the page of any record; null while that page is
-    /// not there or the notification is about no record.
-    /// </summary>
-    public static string? HrefOf(NotificationDto notification, IMenuPages pages) =>
-        notification.Record is { } record && pages.Exists("/Open")
-            ? "/Open/" + Uri.EscapeDataString(record.Type) + "/" + record.Id
-            : null;
+    /// <summary>Where a notification leads: the page of its record (K-13); null when it is about no record or the module of the record is off.</summary>
+    public static string? HrefOf(NotificationDto notification, IRecordLinks links) =>
+        notification.Record is { } record ? links.HrefOf(record) : null;
 }

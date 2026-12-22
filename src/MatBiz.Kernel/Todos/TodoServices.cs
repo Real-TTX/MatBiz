@@ -7,6 +7,7 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Platform;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -32,7 +33,8 @@ internal static class TodoServices
             .Event<TodoEvent>(TodoEvents.Changed, TodoEvents.Version, "todos.Event.Changed")
             .Event<TodoEvent>(TodoEvents.Done, TodoEvents.Version, "todos.Event.Done")
             .Event<TodoEvent>(TodoEvents.Removed, TodoEvents.Version, "todos.Event.Removed")
-            .RecordType(TodoService.RecordType, "todos.Record", "list-checks", "/Todos/Edit?id={id}"));
+            .RecordType(TodoService.RecordType, "todos.Record", "list-checks", "/Todos/Edit?id={id}")
+            .RecordSource<TodoRecordSource>());
 
         services.TryAddScoped(sp => new TodoService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IModules>(),

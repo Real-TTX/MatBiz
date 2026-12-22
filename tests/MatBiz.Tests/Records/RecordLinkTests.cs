@@ -33,10 +33,10 @@ public sealed class RecordLinkTests(RecordsFactory app)
             var sample = await links.FindAsync(new RecordRef(SampleModule.NoteType, note.Id));
             Assert.Equal(("Notiz am Anker", "Text", "/sample/Edit?id=" + note.Id.ToString("D")), (sample?.Title, sample?.Subtitle, sample?.Href));
 
-            // the kinds of the modules that are on, in their order and language
+            // the kinds of the kernel (a task of K-17) and of the modules that are on, in their order and language
             var types = links.Types();
-            Assert.Equal([FindOneModule.Type, FindTwoModule.Type, SampleModule.NoteType], types.Select(t => t.Type));
-            Assert.Equal(new RecordTypeDto(SampleModule.NoteType, "Notiz", "file-text", "sample"), types[2]);
+            Assert.Equal(["kernel.todo", FindOneModule.Type, FindTwoModule.Type, SampleModule.NoteType], types.Select(t => t.Type));
+            Assert.Equal(new RecordTypeDto(SampleModule.NoteType, "Notiz", "file-text", "sample"), types[3]);
             Assert.Null(links.TypeOf("nothing.here"));
             Assert.Null(links.HrefOf(new RecordRef("nothing.here", thing.Id)));
             Assert.Null(await links.FindAsync(new RecordRef("nothing.here", thing.Id)));

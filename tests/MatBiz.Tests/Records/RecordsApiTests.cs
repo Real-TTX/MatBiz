@@ -28,7 +28,8 @@ public sealed class RecordsApiTests(RecordsFactory app)
         Assert.Empty((await client.GetJsonAsync<SearchResultDto>("/api/apps/v1/search?q=p")).Groups);
 
         var types = await client.GetJsonAsync<List<RecordTypeDto>>("/api/apps/v1/records");
-        Assert.Equal([FindOneModule.Type, FindTwoModule.Type, SampleModule.NoteType], types.Select(t => t.Type));
+        // the kernel's kind of K-17 (a task) comes first
+        Assert.Equal(["kernel.todo", FindOneModule.Type, FindTwoModule.Type, SampleModule.NoteType], types.Select(t => t.Type));
 
         var parts = await client.GetJsonAsync<List<RecordSummaryDto>>("/api/apps/v1/records/findtwo.part?q=pol&max=5");
         Assert.Equal("Pollerkette", Assert.Single(parts).Title);
