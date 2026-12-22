@@ -16,6 +16,7 @@ internal sealed partial class DocumentService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync(appId, ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
         db.ExpectRevision(document, revision);
@@ -72,6 +73,20 @@ internal sealed partial class DocumentService
         }
 
         return ToDto(document, type, []);
+    }
+
+    /// <summary>
+    /// Locks the row of a document until the transaction ends. A transition asked for twice at once (a double click) waits here, then reads what
+    /// the first one made of the document and is refused by its revision, before it takes a number or draws the PDF.
+    /// </summary>
+    private async Task LockAsync(Guid appId, CancellationToken ct)
+    {
+#pragma warning disable EF1003 // the schema is no input
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM \"" + db.DatabaseSchema + "\".\"Document\" WHERE \"AppId\" = {0} AND \"CompanyId\" = {1} FOR UPDATE",
+            [appId, RequireCompany()],
+            ct);
+#pragma warning restore EF1003
     }
 
     /// <summary>

@@ -148,13 +148,20 @@ internal sealed class PdfIssueStep(KernelDbContext db, PrintDocumentBuilder buil
 
         db.Add(Artifact(context.Document.Id, DocumentArtifactKind.Pdf, DocumentFileNames.Of(model.Document, ".pdf"), DocumentOutput.PdfType, pdf));
         db.Add(Artifact(context.Document.Id, DocumentArtifactKind.PrintModel, DocumentFileNames.Of(model.Document, ".json"), "application/json", json));
-        if (model.Logo is { } logo
-            && !db.ChangeTracker.Entries<PrintAsset>().Any(e => e.Entity.Sha256 == logo.Sha256)
-            && !await db.Set<PrintAsset>().AsNoTracking().AnyAsync(a => a.Sha256 == logo.Sha256, ct))
+        if (model.Logo is { } logo && !await IsStoredAsync(logo.Sha256, ct))
         {
-            db.Add(new PrintAsset { Sha256 = logo.Sha256, ContentType = logo.ContentType, Content = logo.Content });
+            // the first document with this logo: another one issued at this moment waits here, then finds it stored
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"kernel.PrintAsset " + logo.Sha256}, 0))", ct);
+            if (!await IsStoredAsync(logo.Sha256, ct))
+            {
+                db.Add(new PrintAsset { Sha256 = logo.Sha256, ContentType = logo.ContentType, Content = logo.Content });
+            }
         }
     }
+
+    private async Task<bool> IsStoredAsync(string sha256, CancellationToken ct) =>
+        db.ChangeTracker.Entries<PrintAsset>().Any(e => e.Entity.Sha256 == sha256)
+        || await db.Set<PrintAsset>().AsNoTracking().AnyAsync(a => a.Sha256 == sha256, ct);
 
     private static DocumentArtifact Artifact(Guid document, DocumentArtifactKind kind, string fileName, string contentType, byte[] content) => new()
     {

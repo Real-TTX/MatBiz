@@ -61,6 +61,37 @@ public sealed class DocumentIssueTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task Issuing_one_draft_twice_at_once_is_a_conflict()
+    {
+        var company = await app.CompanyAsync();
+        var draft = await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 500m));
+
+        // a double click: both ask with the revision of the draft
+        app.Probe.IssueDelay = TimeSpan.FromMilliseconds(500);
+        var tries = new[] { app.IssueAsync(company, draft), app.IssueAsync(company, draft) };
+        try
+        {
+            await Task.WhenAll(tries);
+        }
+        catch (BizConflictException)
+        {
+            // looked at below
+        }
+        finally
+        {
+            app.Probe.IssueDelay = TimeSpan.Zero;
+        }
+
+        Assert.Equal("TN-0001", (await Assert.Single(tries, t => t.IsCompletedSuccessfully)).Number);
+        Assert.IsType<BizConflictException>(Assert.Single(tries, t => t.IsFaulted).Exception!.InnerException);
+        Assert.Equal(2, await app.AsAsync(TestActors.Admin(company), sp =>
+            sp.GetRequiredService<KernelDbContext>().Set<Kernel.Documents.Output.DocumentArtifact>().CountAsync(a => a.DocumentAppId == draft.Id)));
+
+        // no number is lost
+        Assert.Equal("TN-0002", (await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 500m)))).Number);
+    }
+
+    [DatabaseFact]
     public async Task An_issued_document_never_changes()
     {
         var company = await app.CompanyAsync();
