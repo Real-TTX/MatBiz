@@ -12,16 +12,11 @@ namespace MatBiz.Kernel.Settings;
 /// <summary>A stored value of a level as the cache keeps it: the stored text (a secret still encrypted) and the revision of its row.</summary>
 internal sealed record StoredSetting(string? Value, bool IsSecret, long Revision);
 
-/// <summary>The stored values of one level (a company or the installation) and one module, by key, and the revision of the level.</summary>
-internal sealed record StoredLevel(IReadOnlyDictionary<string, StoredSetting> Values, long Revision)
+/// <summary>The stored values of one level (a company or the installation) and one module, by key.</summary>
+internal sealed record StoredLevel(IReadOnlyDictionary<string, StoredSetting> Values)
 {
-    public static StoredLevel Of(IEnumerable<Setting> rows)
-    {
-        var list = rows.ToList();
-        return new StoredLevel(
-            list.ToFrozenDictionary(r => r.Key, r => new StoredSetting(r.Value, r.IsSecret, r.Revision), StringComparer.Ordinal),
-            list.Sum(r => r.Revision));
-    }
+    public static StoredLevel Of(IEnumerable<Setting> rows) =>
+        new(rows.ToFrozenDictionary(r => r.Key, r => new StoredSetting(r.Value, r.IsSecret, r.Revision), StringComparer.Ordinal));
 }
 
 /// <summary>
@@ -65,8 +60,14 @@ internal sealed class SettingsStore(KernelDbContext db, IModules modules, Settin
     /// <summary>The manifest of <paramref name="moduleId"/>: the kernel's or an installed module's; null for none.</summary>
     public ModuleManifest? Manifest(string? moduleId) => moduleId == KernelManifest.ModuleId ? modules.Kernel : modules.Find(moduleId);
 
-    /// <summary>The settings <paramref name="moduleId"/> declared, in order; none for an unknown module.</summary>
+    /// <summary>The settings <paramref name="moduleId"/> declared, in order (with what MatBiz remembers by itself); none for an unknown module.</summary>
     public IReadOnlyList<SettingDefinition> Definitions(string? moduleId) => Manifest(moduleId)?.Of<SettingDefinition>().ToList() ?? [];
+
+    /// <summary>The settings of <paramref name="moduleId"/> a person chooses: without what MatBiz remembers by itself (<see cref="SettingDefinition.IsState"/>).</summary>
+    public IReadOnlyList<SettingDefinition> Choices(string? moduleId) => [.. Definitions(moduleId).Where(d => !d.IsState)];
+
+    /// <summary>The keys of <paramref name="moduleId"/> MatBiz remembers by itself: they do not count for the revision of a level.</summary>
+    public IReadOnlySet<string> StateKeys(string moduleId) => Definitions(moduleId).Where(d => d.IsState).Select(d => d.Key).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The stored values of a level (<paramref name="companyId"/> null: the installation).</summary>
     public StoredLevel Level(long? companyId, string moduleId)

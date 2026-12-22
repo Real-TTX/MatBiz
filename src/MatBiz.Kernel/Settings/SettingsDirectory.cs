@@ -104,14 +104,14 @@ public sealed class SettingsDirectory
 
     private IEnumerable<SettingsEntry> ModuleEntries(long? companyId) =>
         _modules.On(companyId)
-            .Where(m => m.Of<SettingDefinition>().Any())
+            .Where(m => m.Of<SettingDefinition>().Any(d => !d.IsState))
             .Select(m => new SettingsEntry(
                 "module." + m.Id,
                 m.Module.NameKey,
                 m.Module.DescriptionKey,
                 m.Module.Icon,
                 "/Settings/Module?id=" + m.Id,
-                m.Of<SettingDefinition>().Any(d => d.Scope == SettingScope.Company) ? KernelRights.SettingsManage : null,
+                m.Of<SettingDefinition>().Any(d => d.Scope == SettingScope.Company && !d.IsState) ? KernelRights.SettingsManage : null,
                 SettingsGroup.Modules,
                 m.Module.Order));
 }

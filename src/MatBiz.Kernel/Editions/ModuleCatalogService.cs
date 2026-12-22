@@ -61,7 +61,7 @@ public sealed class ModuleCatalogService
     private ModuleCardDto Card(ModuleDto module, bool recommended)
     {
         var manifest = _modules.Find(module.Id)!;
-        var hasSettings = manifest.Of<SettingDefinition>().Any(d => d.Scope == SettingScope.Company);
+        var hasSettings = manifest.Of<SettingDefinition>().Any(d => d.Scope == SettingScope.Company && !d.IsState);
         return new ModuleCardDto(
             module.Id,
             module.Name,

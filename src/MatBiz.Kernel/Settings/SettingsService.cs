@@ -69,7 +69,7 @@ public sealed class SettingsService
         var list = new List<SettingsModuleDto>();
         foreach (var manifest in manifests)
         {
-            var definitions = manifest.Of<SettingDefinition>().ToList();
+            var definitions = _store.Choices(manifest.Id);
             if (definitions.Count == 0)
             {
                 continue;
@@ -89,7 +89,7 @@ public sealed class SettingsService
 
     /// <summary>The settings <paramref name="moduleId"/> declared (<c>kernel</c> for the kernel), in order; none for an unknown module.</summary>
     public Task<IReadOnlyList<SettingDefinition>> DefinitionsAsync(string moduleId, CancellationToken ct = default) =>
-        Task.FromResult(_store.Definitions(moduleId));
+        Task.FromResult(_store.Choices(moduleId));
 
     /// <summary>Whether the actor may change the settings of <paramref name="level"/> at all (not asking about a module).</summary>
     public bool MayChange(SettingScope level)
@@ -111,7 +111,8 @@ public sealed class SettingsService
         var installed = level == SettingScope.Company
             ? definitions.Select(d => Value(d, installation.Values.GetValueOrDefault(d.Key), withDefault: true)).ToList()
             : [];
-        return new SettingsFormDto(moduleId, level, definitions, values, installed, own.Revision);
+        var state = _store.StateKeys(moduleId);
+        return new SettingsFormDto(moduleId, level, definitions, values, installed, own.Values.Where(v => !state.Contains(v.Key)).Sum(v => v.Value.Revision));
     }
 
     /// <summary>
@@ -130,7 +131,9 @@ public sealed class SettingsService
         var clear = new HashSet<string>(input.Clear ?? [], StringComparer.Ordinal);
         var byKey = definitions.ToDictionary(d => d.Key, StringComparer.Ordinal);
 
-        var rows = await _store.RowsForChangeAsync(companyId, moduleId, ct);
+        // what MatBiz remembers by itself is no part of the form: a check of a connection meanwhile is no conflict for the one who saves
+        var state = _store.StateKeys(moduleId);
+        var rows = (await _store.RowsForChangeAsync(companyId, moduleId, ct)).Where(r => !state.Contains(r.Key)).ToList();
         var revision = rows.Sum(r => r.Revision);
         if (input.Revision is { } seen && seen != revision)
         {
@@ -269,7 +272,7 @@ public sealed class SettingsService
             throw new BizException(ModuleOff, "modules.Error.Off");
         }
 
-        var definitions = _store.Definitions(moduleId).Where(d => level == SettingScope.Global || d.Scope == SettingScope.Company).ToList();
+        var definitions = _store.Choices(moduleId).Where(d => level == SettingScope.Global || d.Scope == SettingScope.Company).ToList();
         return definitions.Count > 0 ? definitions : throw new BizException("not_found", "settings.Error.NoSettings");
     }
 

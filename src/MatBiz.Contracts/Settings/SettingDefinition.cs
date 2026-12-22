@@ -85,6 +85,12 @@ public sealed record SettingDefinition(string Key, string LabelKey, SettingType 
     /// <summary>Where the value lives.</summary>
     public SettingScope Scope { get; init; } = SettingScope.Company;
 
+    /// <summary>
+    /// What MatBiz remembers by itself (when a connection was checked last, C-04), no choice of a person: no form and no client shows it, no save
+    /// takes it and it does not count for the revision of its level. The code that owns it writes it; reading goes the usual way.
+    /// </summary>
+    public bool IsState { get; init; }
+
     /// <summary>The module that declared it (set by the manifest).</summary>
     public string ModuleId { get; init; } = string.Empty;
 }
