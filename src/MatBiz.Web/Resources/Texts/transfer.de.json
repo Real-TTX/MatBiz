@@ -60,6 +60,7 @@
   "transfer.Stat.Imported": "Importiert",
   "transfer.Stat.Failed": "Ausgelassen",
   "transfer.Run": "Importieren ({0})",
+  "transfer.Run.Final": "Ein Import lässt sich nicht zurücknehmen.",
   "transfer.Run.Hint": "Mit Fehlern: {0}. Diese Zeilen werden ausgelassen.",
   "transfer.Done.Text": "Importiert: {0}. Ausgelassen: {1}.",
   "transfer.Errors.Title": "Zeilen mit Fehlern",

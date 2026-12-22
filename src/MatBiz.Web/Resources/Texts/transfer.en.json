@@ -60,6 +60,7 @@
   "transfer.Stat.Imported": "Imported",
   "transfer.Stat.Failed": "Left out",
   "transfer.Run": "Import ({0})",
+  "transfer.Run.Final": "An import cannot be undone.",
   "transfer.Run.Hint": "With errors: {0}. These rows are left out.",
   "transfer.Done.Text": "Imported: {0}. Left out: {1}.",
   "transfer.Errors.Title": "Rows with errors",
