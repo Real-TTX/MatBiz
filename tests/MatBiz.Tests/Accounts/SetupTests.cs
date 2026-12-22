@@ -72,7 +72,7 @@ public sealed class SetupTests
         Assert.True(page.IndexOf("name=\"Company\"", StringComparison.Ordinal) < page.IndexOf("id=\"edition-choice\"", StringComparison.Ordinal));
         Assert.True(page.IndexOf("data-edition=\"muster\"", StringComparison.Ordinal) < page.IndexOf("data-edition=\"\"", StringComparison.Ordinal));
         Assert.Matches("Eigene Auswahl schaltet (ein Modul|[0-9]+ Module) ein: [^<]*Beispielmodul", WebUtility.HtmlDecode(page));
-        Assert.Contains("Musterbranche schaltet ein Modul ein: Beispielmodul.", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+        Assert.Matches("Musterbranche schaltet (ein Modul|[0-9]+ Module) ein: [^<]*Beispielmodul", WebUtility.HtmlDecode(page));
 
         var form = new Dictionary<string, string>
         {

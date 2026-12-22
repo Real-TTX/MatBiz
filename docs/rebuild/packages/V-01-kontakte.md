@@ -171,7 +171,7 @@ Schema `contacts`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1.
   `Contact`, `ContactAddress`, `ContactLink`, `ContactNote` (eine Migration `Contacts`). Die Spalte „`CompanyId`" von `ContactLink` heißt
   `OrganizationId`, weil `CompanyId` die Spalte der Firma (Mandant) jeder Tabelle ist; in DTOs und API heißt sie weiter `companyId`.
   Anschriften, Zuordnungen und Notizen sind `IAuditChild` und stehen im Verlauf des Kontakts (die Zuordnung in dem der Firma).
-- **Verträge (Contracts 0.26.0):** `MatBiz.Contracts/Contacts`: `IContactReader`, `IContactUsage`, die DTOs der Liste oben, dazu die Enums
+- **Verträge (Contracts 0.27.0):** `MatBiz.Contracts/Contacts`: `IContactReader`, `IContactUsage`, die DTOs der Liste oben, dazu die Enums
   `ContactKind`, `ContactStatus`, `ContactRole`, `AddressKind`, `NoteKind`, `ContactRemoval` und die Typen `ContactRef`, `ContactSnapshot`,
   `ContactAddressRef`, `ContactPersonRef`, `ContactMatch`. `ContactInput` und `AddressInput` tragen `Id` (vom Client gewählt) und `Revision`
   wie die API sie schickt. `NullContactReader` liegt in `MatBiz.Kernel/Contacts` und ist in `AddMatBizKernel` mit `AddContractFallback`
