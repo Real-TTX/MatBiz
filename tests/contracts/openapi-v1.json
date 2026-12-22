@@ -11362,13 +11362,22 @@
         ],
         "description": "How a condition compares a field of the event with its value."
       },
+      "DeliveryState": {
+        "enum": [
+          "Pending",
+          "Delivered",
+          "Failed"
+        ],
+        "description": "Where a delivery to a webhook stands."
+      },
       "DryRunConditionDto": {
         "required": [
           "field",
           "operator",
           "value",
           "actual",
-          "matches"
+          "matches",
+          "fieldLabel"
         ],
         "type": "object",
         "properties": {
@@ -11397,6 +11406,10 @@
           "matches": {
             "type": "boolean",
             "description": "Whether it held."
+          },
+          "fieldLabel": {
+            "type": "string",
+            "description": "The field in words."
           }
         },
         "description": "A condition of a dry run: what the field said and whether it held."
@@ -11493,29 +11506,6 @@
           }
         },
         "description": "A step of a dry run: what the action would do, in words."
-      },
-      "EventFieldDto": {
-        "required": [
-          "name",
-          "type",
-          "nullable"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "Its JSON name (camel case)."
-          },
-          "type": {
-            "type": "string",
-            "description": "\u0060string\u0060, \u0060integer\u0060, \u0060number\u0060, \u0060boolean\u0060, \u0060date-time\u0060, \u0060array\u0060 or \u0060object\u0060."
-          },
-          "nullable": {
-            "type": "boolean",
-            "description": "Whether it may be null."
-          }
-        },
-        "description": "A field of an event\u0027s payload as the contract describes it."
       },
       "PageResultOfRuleDto": {
         "required": [
@@ -11846,7 +11836,8 @@
           "finishedUtc",
           "error",
           "canRetry",
-          "steps"
+          "steps",
+          "eventLabel"
         ],
         "type": "object",
         "properties": {
@@ -11927,6 +11918,10 @@
               "$ref": "#/components/schemas/RuleRunStepDto"
             },
             "description": "Its steps (in the list of runs: empty)."
+          },
+          "eventLabel": {
+            "type": "string",
+            "description": "The event in words (\u0060Kontakte: Ein Kontakt wurde angelegt.\u0060); its type when its module is off."
           }
         },
         "description": "One run of a rule for one event."
@@ -11991,6 +11986,17 @@
             "type": "string",
             "description": "When it was last tried.",
             "format": "date-time"
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How the call of a webhook stands in the kernel\u0027s queue (sent later, tried again with growing pauses); null for another step.",
+                "$ref": "#/components/schemas/WebhookDeliveryDto"
+              }
+            ]
           }
         },
         "description": "One step of a run."
@@ -12081,7 +12087,7 @@
           "fields": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EventFieldDto"
+              "$ref": "#/components/schemas/TriggerFieldDto"
             },
             "description": "The fields of its payload (and \u0060type\u0060)."
           },
@@ -12091,9 +12097,126 @@
               "string"
             ],
             "description": "A sample payload as JSON."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The event in words: module and description (\u0060Kontakte: Ein Kontakt wurde angelegt.\u0060)."
           }
         },
         "description": "An event a rule can wait for: of the kernel or of a module that is on, never of the automation itself."
+      },
+      "TriggerFieldDto": {
+        "required": [
+          "name",
+          "label",
+          "type",
+          "nullable",
+          "simple"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name in the payload (\u0060isCustomer\u0060), written \u0060{isCustomer}\u0060 in a template."
+          },
+          "label": {
+            "type": "string",
+            "description": "The field in words (\u0060Kunde\u0060); its name when there are none."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type in the event contract (\u0060string\u0060, \u0060integer\u0060, \u0060number\u0060, \u0060boolean\u0060, \u0060date-time\u0060, \u0060array\u0060, \u0060object\u0060)."
+          },
+          "nullable": {
+            "type": "boolean",
+            "description": "Whether it may be null."
+          },
+          "simple": {
+            "type": "boolean",
+            "description": "Whether a condition and a template can use it (no list, no object)."
+          }
+        },
+        "description": "A field of the payload of a trigger, as a condition and a template use it."
+      },
+      "WebhookDeliveryDto": {
+        "required": [
+          "eventId",
+          "eventType",
+          "state",
+          "attempts",
+          "nextAttemptUtc",
+          "deliveredUtc",
+          "lastStatusCode",
+          "lastError",
+          "createdUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "The event (the header \u0060X-MatBiz-Delivery\u0060).",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string",
+            "description": "Its type."
+          },
+          "state": {
+            "description": "Where it stands.",
+            "$ref": "#/components/schemas/DeliveryState"
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often it was tried.",
+            "format": "int32"
+          },
+          "nextAttemptUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it is tried next (while pending).",
+            "format": "date-time"
+          },
+          "deliveredUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the receiver took it.",
+            "format": "date-time"
+          },
+          "lastStatusCode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The HTTP status of the last answer.",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong last."
+          },
+          "createdUtc": {
+            "type": "string",
+            "description": "When it was queued.",
+            "format": "date-time"
+          }
+        },
+        "description": "One event for one webhook."
       }
     }
   },
