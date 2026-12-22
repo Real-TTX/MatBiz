@@ -45,6 +45,9 @@ internal sealed class DocumentEditor(
     /// <summary>The key of the item's own price among the offers.</summary>
     internal const string ItemSource = "items";
 
+    /// <summary>The code of the item's refusal when a price cannot be converted on a day without a tax rate.</summary>
+    internal const string TaxRateMissing = "tax_rate_missing";
+
     private BizActor Actor => host.Actor;
 
     public async Task<DocumentInput> NewAsync(string typeId, DocumentDefaults? defaults = null, CancellationToken ct = default)
@@ -121,32 +124,20 @@ internal sealed class DocumentEditor(
             Language = snapshot.Language,
         };
 
+        // another contact brings its own terms (else the company's default), never the due date or the Leitweg-ID of the contact before; the same
+        // whether a contact was chosen directly or after the picker was cleared
         var list = await terms.ListAsync(ct);
-        if (snapshot.PaymentTermDays is { } days)
+        var term = snapshot.PaymentTermDays is { } days
+            ? list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault()
+            : list.FirstOrDefault(t => t.IsDefault);
+        return result with
         {
-            // the term of the company with these days (the default first) brings its cash discount; else none
-            var term = list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault();
-            result = result with
-            {
-                PaymentTermDays = days,
-                CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
-                CashDiscountDays = term?.CashDiscountDays ?? 0,
-            };
-        }
-        else if (input.ContactId is not null)
-        {
-            // another contact without terms of its own: the default of the company, not the terms of the contact before
-            var term = list.FirstOrDefault(t => t.IsDefault);
-            result = result with
-            {
-                PaymentTermDays = term?.NetDays ?? 0,
-                CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
-                CashDiscountDays = term?.CashDiscountDays ?? 0,
-                DueDate = null,
-            };
-        }
-
-        return result;
+            PaymentTermDays = snapshot.PaymentTermDays ?? term?.NetDays ?? 0,
+            CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
+            CashDiscountDays = term?.CashDiscountDays ?? 0,
+            DueDate = null,
+            BuyerReference = null,
+        };
     }
 
     public async Task<DocumentLineInput> ResolveLineAsync(string typeId, DocumentInput input, Guid itemId, decimal quantity, decimal? typed = null, CancellationToken ct = default)
@@ -154,7 +145,7 @@ internal sealed class DocumentEditor(
         ArgumentNullException.ThrowIfNull(input);
         Write(typeId);
         var group = await PriceGroupAsync(input, ct);
-        var (line, offer) = await PriceAsync(input, input.PriceMode, itemId, quantity, group, ct);
+        var (line, offer) = await PriceAsync(input, input.PriceMode, itemId, quantity, group, ct, strict: true);
         if (line is null)
         {
             throw new BizException("not_found", "doc.Error.ItemNotFound") { Field = nameof(LineRequest.ItemId) };
@@ -184,6 +175,13 @@ internal sealed class DocumentEditor(
         var lines = new List<DocumentLineInput>();
         foreach (var line in input.Lines ?? [])
         {
+            if (line.SourceLineId is not null)
+            {
+                // the price agreed in the document before (an order, a quote) stays; it is no price of the item
+                lines.Add(line with { PriceSource = null });
+                continue;
+            }
+
             if (line.Kind != DocumentLineKind.Item || line.ItemId is not { } item || (line.PriceSource is null && !recognise))
             {
                 lines.Add(line);
@@ -220,10 +218,24 @@ internal sealed class DocumentEditor(
         var old = (before.Lines ?? []).Where(l => l.Id is not null).GroupBy(l => l.Id!.Value).ToDictionary(g => g.Key, g => g.First());
         var lines = new List<DocumentLineInput>();
         var changed = new List<Guid>();
+        var missing = new List<Guid>();
         foreach (var line in after.Lines ?? [])
         {
+            if (line.SourceLineId is not null && line.Id is { } sourced && old.TryGetValue(sourced, out var agreed) && agreed.UnitPrice == line.UnitPrice)
+            {
+                // an agreed price stays through quantity, date and contact; only the price mode converts it
+                var converted = await ConvertAsync(line, before.PriceMode, after.PriceMode, after, ct);
+                lines.Add(converted);
+                if (converted.UnitPrice != line.UnitPrice)
+                {
+                    changed.Add(sourced);
+                }
+
+                continue;
+            }
+
             if (line.Kind != DocumentLineKind.Item || line.ItemId is not { } item || line.Id is not { } id || !old.TryGetValue(id, out var was)
-                || was.ItemId != item || was.UnitPrice != line.UnitPrice)
+                || was.ItemId != item || was.UnitPrice != line.UnitPrice || line.SourceLineId is not null)
             {
                 lines.Add(line);
                 continue;
@@ -238,7 +250,15 @@ internal sealed class DocumentEditor(
             }
 
             var (_, now) = await PriceAsync(after, after.PriceMode, item, line.Quantity, groupAfter, ct);
-            if (now is null || Rounding.Commercial(now.Price, 4) == Rounding.Commercial(line.UnitPrice, 4))
+            if (now is null)
+            {
+                // the item has no price under the new head (a price of the contact before): it stays, and the page says so
+                lines.Add(line);
+                missing.Add(id);
+                continue;
+            }
+
+            if (Rounding.Commercial(now.Price, 4) == Rounding.Commercial(line.UnitPrice, 4))
             {
                 lines.Add(line);
                 continue;
@@ -248,7 +268,7 @@ internal sealed class DocumentEditor(
             changed.Add(id);
         }
 
-        return new PricesFollowed(after with { Lines = lines }, changed);
+        return new PricesFollowed(after with { Lines = lines }, changed) { Missing = missing };
     }
 
     public async Task<DocumentDto> ChangeLineAsync(Guid documentId, long revision, LineChange change, CancellationToken ct = default)
@@ -299,6 +319,19 @@ internal sealed class DocumentEditor(
         foreach (var original in input.Lines ?? [])
         {
             var line = original.Id is { } id && id != Guid.Empty ? original : original with { Id = Guid.CreateVersion7() };
+            if (line.SourceLineId is not null && line.Kind == DocumentLineKind.Item && input.PriceMode != priceMode)
+            {
+                // an agreed price is converted with the rate of its class; without a rate it stays and is named
+                var converted = await ConvertAsync(line, input.PriceMode, priceMode, input, ct);
+                if (converted.UnitPrice == line.UnitPrice && line.UnitPrice != 0m)
+                {
+                    kept.Add(line.Id!.Value);
+                }
+
+                lines.Add(converted);
+                continue;
+            }
+
             if (line.Kind == DocumentLineKind.Item && line.ItemId is { } item && input.PriceMode != priceMode)
             {
                 // the item's price (marked, or equal to what the item gives in the old mode) is taken in the new mode; a missing item keeps the line
@@ -339,6 +372,7 @@ internal sealed class DocumentEditor(
             SupplyDate = null,
             SupplyDateTo = null,
             DueDate = null,
+            BuyerReference = original.BuyerReference == original.Contact?.BuyerReference ? null : original.BuyerReference,
             ValidUntil = original.ValidUntil is { } until ? today.AddDays(Math.Max(0, until.DayNumber - original.DocumentDate.DayNumber)) : null,
             Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null })],
         };
@@ -364,7 +398,45 @@ internal sealed class DocumentEditor(
             input = await NewAsync(typeId, defaults, ct);
         }
 
-        return prepare.ContactId is { } contact ? await ApplyContactAsync(typeId, input, contact, prepare.PersonId, ct) : input;
+        if (prepare.ContactId is not { } contact)
+        {
+            return input;
+        }
+
+        var applied = await ApplyContactAsync(typeId, input, contact, prepare.PersonId, ct);
+        if (prepare.CopyOf is not { } source)
+        {
+            return applied;
+        }
+
+        // the prices of a copy follow the other contact like those of a draft (lines get ids for the comparison and lose them again)
+        var original = (await documents.GetAsync(source, ct))!;
+        var numbered = input with { DocumentDate = original.DocumentDate, Lines = [.. input.Lines.Select(l => l with { Id = Guid.CreateVersion7() })] };
+        var followed = await FollowPricesAsync(typeId, numbered, applied with { Lines = numbered.Lines }, ct);
+        return followed.Input with { Lines = [.. followed.Input.Lines.Select(l => l with { Id = null })] };
+    }
+
+    /// <summary>
+    /// <paramref name="line"/> with its price converted from <paramref name="from"/> to <paramref name="to"/> with the rate of its class on the day of
+    /// <paramref name="input"/>; unchanged without a rate or when the modes are the same.
+    /// </summary>
+    private async Task<DocumentLineInput> ConvertAsync(DocumentLineInput line, PriceMode from, PriceMode to, DocumentInput input, CancellationToken ct)
+    {
+        if (from == to || line.Kind != DocumentLineKind.Item)
+        {
+            return line;
+        }
+
+        var profile = await taxes.ForCompanyAsync(ct);
+        var day = input.SupplyDate ?? input.DocumentDate ?? Today();
+        if (profile.Rate(line.RateClass ?? TaxRateClasses.Standard, day) is not { } rate)
+        {
+            return line;
+        }
+
+        var factor = 1m + (rate.Percent / 100m);
+        var price = to == PriceMode.Gross ? line.UnitPrice * factor : line.UnitPrice / factor;
+        return line with { UnitPrice = Rounding.Commercial(price, 4), PriceSource = null };
     }
 
     public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)
@@ -423,10 +495,20 @@ internal sealed class DocumentEditor(
     /// The item's line (null when the item is gone or the module is off) and the price that wins for it: the item's own (for everybody) and the offers of the price sources of the modules that are
     /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price.
     /// </summary>
-    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct)
+    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct, bool strict = false)
     {
         var day = input.DocumentDate ?? Today();
-        var line = await items.LineAsync(new ItemLineRequest(itemId, quantity, group, day, mode), ct);
+        ItemLine? line;
+        try
+        {
+            line = await items.LineAsync(new ItemLineRequest(itemId, quantity, group, day, mode), ct);
+        }
+        catch (BizException ex) when (!strict && ex.Code == TaxRateMissing)
+        {
+            // the price cannot be converted on that day: no price, the line keeps its own; the core names the missing rate
+            return (null, null);
+        }
+
         if (line is null)
         {
             return (null, null);

@@ -128,4 +128,8 @@ public sealed record LineChange(LineChangeKind Kind, Guid? LineId = null, Docume
 /// <summary>A document whose prices followed a change of its head (<c>IDocumentEditor.FollowPricesAsync</c>).</summary>
 /// <param name="Input">The document with the prices that fit now.</param>
 /// <param name="Changed">The lines whose price changed.</param>
-public sealed record PricesFollowed(DocumentInput Input, IReadOnlyList<Guid> Changed);
+public sealed record PricesFollowed(DocumentInput Input, IReadOnlyList<Guid> Changed)
+{
+    /// <summary>The lines whose price was the item's and that have none under the new head (a price of the contact before): they keep it; check them.</summary>
+    public IReadOnlyList<Guid> Missing { get; init; } = [];
+}

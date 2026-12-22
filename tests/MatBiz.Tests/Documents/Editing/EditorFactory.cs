@@ -127,6 +127,9 @@ public sealed class EditorProbe
 
     public ConcurrentDictionary<Guid, FakeItem> Items { get; } = new();
 
+    /// <summary>Whether the reader of items answers as if the module items were off (<see cref="FakeItemReader.Available"/>).</summary>
+    public bool ItemsOff { get; set; }
+
     /// <summary>Whether the reader of contacts answers as if the module contacts were off (<see cref="FakeContactReader.Available"/>).</summary>
     public bool ContactsOff { get; set; }
 
@@ -175,7 +178,7 @@ public sealed class FakeContactReader(EditorProbe probe) : IContactReader
 /// <summary>The items of <see cref="EditorProbe"/>: the lowest price that fits the quantity and the group (net; gross at 19 %).</summary>
 public sealed class FakeItemReader(EditorProbe probe, IBizHost host) : IItemReader
 {
-    public bool Available => true;
+    public bool Available => !probe.ItemsOff;
 
     public Task<ItemRef?> FindAsync(Guid appId, CancellationToken ct = default) =>
         Task.FromResult(probe.Items.TryGetValue(appId, out var i) ? Ref(appId, i) : null);
@@ -191,6 +194,13 @@ public sealed class FakeItemReader(EditorProbe probe, IBizHost host) : IItemRead
     public Task<ItemLine?> LineAsync(ItemLineRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // as the module items: a gross price cannot be converted on a day before the first rate (2021)
+        if (request.PriceMode == PriceMode.Gross && request.Day < new DateOnly(2021, 1, 1))
+        {
+            throw new Contracts.BizException("tax_rate_missing", "doc.Error.Number");
+        }
+
         if (!probe.Items.TryGetValue(request.ItemAppId, out var item))
         {
             return Task.FromResult<ItemLine?>(null);

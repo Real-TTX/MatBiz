@@ -377,6 +377,112 @@ public sealed class DocumentEditorTests(EditorFactory app)
         Assert.Equal([15m, 9.5m, 0m], same.Input.Lines.Select(l => l.UnitPrice));
     }
 
+    [DatabaseFact]
+    public async Task A_line_with_a_source_keeps_its_agreed_price()
+    {
+        // V-05-kernel-1: a partial invoice of an order at 13.00 for 10 pieces put the list price 15.00 in
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, dealer, foil) = Prices();
+        var line = new DocumentLineInput { Id = Guid.NewGuid(), ItemId = foil, SourceLineId = Guid.NewGuid(), Name = "Stretchfolie", Quantity = 10m, UnitPrice = 13m, RateClass = "standard" };
+        var input = new DocumentInput { ContactId = walkIn, DocumentDate = new DateOnly(2026, 12, 30), Lines = [line] };
+
+        var opened = await app.EditorAsync(admin, e => e.RepriceAsync(Type, input, recognise: true));
+        Assert.Null(opened.Lines[0].PriceSource);
+        var partial = await app.EditorAsync(admin, e => e.RepriceAsync(Type, input with { Lines = [line with { Quantity = 4m, PriceSource = string.Empty }] }));
+        Assert.Equal(13m, partial.Lines[0].UnitPrice);
+
+        var other = await app.EditorAsync(admin, e => e.FollowPricesAsync(Type, input, input with { ContactId = dealer, DocumentDate = new DateOnly(2027, 1, 4) }));
+        Assert.Equal((13m, 0), (other.Input.Lines[0].UnitPrice, other.Changed.Count));
+
+        // only the price mode converts it, with the rate of its class
+        var gross = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Type, input, PriceMode.Gross));
+        Assert.Equal(15.47m, gross.Input.Lines[0].UnitPrice);
+    }
+
+    [DatabaseFact]
+    public async Task A_price_that_is_only_the_contact_s_is_named_when_the_contact_changes()
+    {
+        // V-05-kernel-9: the dealer's 12.00 stayed with a walk-in customer without a word
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, dealer, _) = Prices();
+        var dealerOnly = Guid.NewGuid();
+        app.Probe.Items[dealerOnly] = new FakeItem("A-00510", "Nur Handel", "Stk", "standard", null, null, (1m, 12m, "haendler"));
+        var line = new DocumentLineInput { Id = Guid.NewGuid(), ItemId = dealerOnly, Name = "Nur Handel", Quantity = 1m, UnitPrice = 12m };
+        var input = new DocumentInput { ContactId = dealer, Lines = [line] };
+        var followed = await app.EditorAsync(admin, e => e.FollowPricesAsync(Type, input, input with { ContactId = walkIn }));
+        Assert.Equal(([line.Id!.Value], 12m), (followed.Missing.ToList(), followed.Input.Lines[0].UnitPrice));
+    }
+
+    [DatabaseFact]
+    public async Task A_copy_for_another_contact_takes_its_prices_and_not_the_leitweg_id()
+    {
+        // V-05-kernel-4, V-05-kernel-5: the dealer's prices and authority A's Leitweg-ID went to the copy for B
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, dealer, foil) = Prices();
+        app.Probe.Contacts[dealer] = app.Probe.Contacts[dealer] with { BuyerReference = "04011000-12345-03" };
+        app.Probe.Contacts[walkIn] = app.Probe.Contacts[walkIn] with { BuyerReference = "991-12345-67" };
+        var forDealer = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, new DocumentInput { EInvoiceFormat = EInvoiceFormat.XRechnung }, dealer));
+        var original = await app.DocsAsync(admin, d => d.CreateAsync(Type, forDealer with
+        {
+            Lines = [new DocumentLineInput { ItemId = foil, Name = "Stretchfolie", Quantity = 1m, UnitPrice = 12m, RateClass = "standard" }],
+        }));
+        Assert.Equal("04011000-12345-03", original.BuyerReference);
+
+        var copy = await app.EditorAsync(admin, e => e.PrepareAsync(Type, new PrepareInput(walkIn, null, original.Id)));
+        Assert.Equal(15m, copy.Lines.Single().UnitPrice);
+        var stored = await app.DocsAsync(admin, d => d.CreateAsync(Type, copy));
+        Assert.Equal("991-12345-67", stored.BuyerReference);
+    }
+
+    [DatabaseFact]
+    public async Task Another_contact_always_brings_its_terms_and_drops_the_due_date()
+    {
+        // V-05-logic-8: after a cleared picker the 60 days stayed; with terms of its own the due date of the contact before stayed
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, dealer, _) = Prices();
+        var cleared = new DocumentInput { PaymentTermDays = 60, CashDiscountPercent = 3m, CashDiscountDays = 10, DueDate = new DateOnly(2027, 1, 31) };
+        var plain = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, cleared, walkIn));
+        Assert.Equal((14, 0m, 0, (DateOnly?)null), (plain.PaymentTermDays, plain.CashDiscountPercent, plain.CashDiscountDays, plain.DueDate));
+        app.Probe.Contacts[dealer] = app.Probe.Contacts[dealer] with { PaymentTermDays = 30 };
+        var own = await app.EditorAsync(admin, e => e.ApplyContactAsync(Type, plain with { DueDate = new DateOnly(2027, 1, 31) }, dealer));
+        Assert.Equal((30, (DateOnly?)null), (own.PaymentTermDays, own.DueDate));
+    }
+
+    [DatabaseFact]
+    public async Task A_change_of_a_text_line_alone_raises_the_revision()
+    {
+        // V-05-kernel-10: a draft with only text lines kept its revision, so a second person overwrote the first
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var draft = await app.DocsAsync(admin, d => d.CreateAsync(Type, new DocumentInput { Lines = [new DocumentLineInput { Kind = DocumentLineKind.Text, Name = "A" }] }));
+        var text = draft.Lines.Single().Id;
+        var first = await app.EditorAsync(admin, e => e.ChangeLineAsync(draft.Id, draft.Revision, new LineChange(LineChangeKind.Change, text, new DocumentLineInput { Kind = DocumentLineKind.Text, Name = "B" })));
+        Assert.True(first.Revision > draft.Revision);
+        await Assert.ThrowsAsync<Contracts.BizConflictException>(() =>
+            app.EditorAsync(admin, e => e.ChangeLineAsync(draft.Id, draft.Revision, new LineChange(LineChangeKind.Change, text, new DocumentLineInput { Kind = DocumentLineKind.Text, Name = "C" }))));
+        Assert.Equal("B", (await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!.Lines.Single().Name);
+    }
+
+    [DatabaseFact]
+    public async Task A_day_without_a_tax_rate_is_no_price_and_no_error()
+    {
+        // V-05-kernel-7: the item refuses to convert a price on a day without a rate; the line keeps its own
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (walkIn, _, foil) = Prices();
+        var line = new DocumentLineInput { Id = Guid.NewGuid(), ItemId = foil, Name = "Stretchfolie", Quantity = 1m, UnitPrice = 17.85m, RateClass = "standard" };
+        var input = new DocumentInput { ContactId = walkIn, PriceMode = PriceMode.Gross, DocumentDate = new DateOnly(2026, 12, 1), Lines = [line] };
+        var old = input with { DocumentDate = new DateOnly(2020, 12, 1) };
+        var followed = await app.EditorAsync(admin, e => e.FollowPricesAsync(Type, input, old));
+        Assert.Equal(17.85m, followed.Input.Lines[0].UnitPrice);
+        Assert.Equal(17.85m, (await app.EditorAsync(admin, e => e.RepriceAsync(Type, old, recognise: true))).Lines[0].UnitPrice);
+        Assert.Equal(17.85m, (await app.EditorAsync(admin, e => e.FollowPricesAsync(Type, old, input))).Input.Lines[0].UnitPrice);
+    }
+
     /// <summary>A customer without a group, a dealer (group <c>haendler</c>) and the foil of generation 2's <c>PriceTiersTests</c>.</summary>
     private (Guid WalkIn, Guid Dealer, Guid Foil) Prices()
     {

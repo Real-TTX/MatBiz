@@ -181,6 +181,14 @@ internal sealed partial class DocumentService(
         RequireDraft(document);
         var inputProblems = await ApplyAsync(document, input, type, ct);
         var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
+
+        // a change of a line alone is a change of the document: its revision follows on purpose (an old revision of a page of a line is a conflict),
+        // not by chance through the formatting of jsonb (V-05)
+        if (db.ChangeTracker.Entries<DocumentLine>().Any(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            db.Entry(document).Property(nameof(BizEntity.UpdateDate)).IsModified = true;
+        }
+
         await db.SaveChangesAsync(ct);
         return ToDto(document, type, problems);
     }
