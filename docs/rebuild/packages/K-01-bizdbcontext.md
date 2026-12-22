@@ -174,3 +174,7 @@ des Mandanten.
 - Ohne Firma (bis K-02/K-03 im Browser immer) zeigt `/sample` den leeren Zustand und fragt die Datenbank nicht; Anlegen meldet
   `no_company`. Den Ablauf Anlegen/Ändern/Löschen zeigt `SampleTests.The_page_creates_changes_and_deletes_a_note` mit `ClientAs`.
 - `MatBiz.Contracts` ist auf 0.2.0 gehoben (neue Typen, `SampleNoteDto` mit `Guid Id`, `Body`, `Revision`).
+- **Gleichzeitig (R-03):** `LockAsync(record)` hält einen Datensatz, `LockAllAsync<T>()` eine Art von Datensätzen der Firma bis zum Ende der
+  Transaktion (für Regeln, die andere Zeilen lesen). Trifft ein Speichern auf einen eindeutigen Index, wird daraus `id_taken` (409, Feld `Id`:
+  die Id gehört schon einem, auch gelöschten, Datensatz) oder ein `BizConflictException`, wenn ein geänderter Datensatz derselben Speicherung
+  inzwischen eine andere Revision hat; sonst bleibt die `DbUpdateException`.

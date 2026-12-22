@@ -1,4 +1,5 @@
 using System.Net;
+using MatBiz.Contracts;
 using MatBiz.Contracts.Audit;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
@@ -150,7 +151,7 @@ public sealed class AuditTests(AuditFactory app) : IClassFixture<AuditFactory>
 
         // a save that fails (a second order with the same app id): nothing of it stays, the entry of the first neither
         var twin = Guid.NewGuid();
-        await Assert.ThrowsAsync<DbUpdateException>(() => app.OrdersAsync(a, async (db, _) =>
+        await Assert.ThrowsAsync<BizException>(() => app.OrdersAsync(a, async (db, _) =>
         {
             db.TestOrder.Add(new TestOrder { AppId = twin, Name = "Eins" });
             db.TestOrder.Add(new TestOrder { AppId = twin, Name = "Zwei" });

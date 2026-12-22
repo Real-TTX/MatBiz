@@ -32,7 +32,8 @@ public static class KernelServices
         services.TryAddScoped<BizDbDependencies>();
         services.TryAddScoped<IChangeLog, ChangeLogReader>();
         services.AddBizDbContext<KernelDbContext>(BizContextType.KernelOrder);
-        services.TryAddScoped(sp => new AuditTrail(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>()));
+        services.TryAddSingleton<AuditFields>();
+        services.TryAddScoped(sp => new AuditTrail(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<AuditFields>()));
         Companies.CompanyServices.AddCompanies(services);
         Files.FileServices.AddFiles(services);
         Numbers.NumberServices.AddNumbers(services);

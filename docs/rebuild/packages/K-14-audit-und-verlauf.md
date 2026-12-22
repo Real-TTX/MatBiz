@@ -159,3 +159,6 @@ und `Delete` auf `AuditLog`; gelöscht wird in diesem Paket nichts (die Aufbewah
   Migration), dazu `An_entry_without_a_change_of_data_never_fails_the_caller`, `The_page_answers_403_without_the_right`,
   `The_page_searches_filters_and_pages`, `The_history_shows_old_and_new_with_the_names_of_the_fields`, `Keys_built_at_run_time_exist`.
   `DataFactory` der K-01-Tests behält seine aufzeichnende Senke.
+- **Geschützte Felder (R-03):** `[AuditRight("…")]` an einer Eigenschaft: Der Wert steht im Protokoll, gelesen wird er nur mit diesem Recht;
+  `[NoAudit]` schreibt ihn nie und blendet ihn auch in älteren Einträgen aus. Beides prüft `AuditTrail` (`AuditFields`), also Seite, Reiter
+  „Verlauf“ und API gleich.

@@ -144,13 +144,14 @@ public sealed class BizDbContextTests(DataFactory app) : IClassFixture<DataFacto
         var second = Guid.NewGuid();
 
         // the second note is fine, the third takes the app id of the first: the unique index says no, and nothing of the save stays
-        await Assert.ThrowsAsync<DbUpdateException>(() => app.SampleAsync(a, async (db, _) =>
+        var taken = await Assert.ThrowsAsync<BizException>(() => app.SampleAsync(a, async (db, _) =>
         {
             db.Note.Add(new Note { AppId = second, Title = "Die zweite" });
             db.Note.Add(new Note { AppId = first.Id, Title = "Die dritte" });
             db.Publish(type, 1, new { second });
             return await db.SaveChangesAsync();
         }));
+        Assert.Equal(("id_taken", "Id"), (taken.Code, taken.Field));
 
         Assert.Single(await app.ChangeLinesAsync(first.Id));
         Assert.Empty(await app.ChangeLinesAsync(second));
@@ -206,6 +207,42 @@ public sealed class BizDbContextTests(DataFactory app) : IClassFixture<DataFacto
                 return ex;
             }
         }
+    }
+
+    [DatabaseFact]
+    public async Task A_lock_needs_a_transaction_and_reads_the_record_anew()
+    {
+        var a = TestActors.Admin(DataFactory.NewCompany());
+        var note = await SaveAsync(a, new SampleNoteInput(null, "Version 1", null));
+        await app.SampleAsync(a, async (db, _) =>
+        {
+            var row = await db.Note.SingleAsync(n => n.AppId == note.Id);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => db.LockAsync(row));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => db.LockAllAsync<Note>());
+            await SaveAsync(a, new SampleNoteInput(note.Id, "Version 2", null));
+
+            await using (var transaction = await db.Database.BeginTransactionAsync())
+            {
+                await db.LockAllAsync<Note>();
+                Assert.True(await db.LockAsync(row));
+                Assert.Equal(("Version 2", 2L), (row.Title, row.Revision));
+
+                // a refused save inside the caller's transaction leaves it usable
+                db.Note.Add(new Note { AppId = note.Id, Title = "Zwilling" });
+                Assert.Equal("id_taken", (await Assert.ThrowsAsync<BizException>(() => db.SaveChangesAsync())).Code);
+                Assert.Equal(1, await db.Note.CountAsync());
+                await transaction.RollbackAsync();
+            }
+
+            await app.AsAsync(a, async sp =>
+            {
+                await Service(sp).DeleteAsync(note.Id);
+                return true;
+            });
+            await using var last = await db.Database.BeginTransactionAsync();
+            Assert.False(await db.LockAsync(row));
+            return true;
+        });
     }
 
     [DatabaseFact]

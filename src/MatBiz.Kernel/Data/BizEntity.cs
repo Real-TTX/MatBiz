@@ -86,9 +86,24 @@ public interface INotInChangeLog;
 /// <summary>A row of a log of the kernel (<c>kernel.AuditLog</c>): a context adds it, but refuses to change or delete it.</summary>
 internal interface IAppendOnly;
 
-/// <summary>A property whose value never reaches the audit log (a secret, a hash, a large text).</summary>
+/// <summary>
+/// A property whose value never reaches the audit log (a secret, a hash, a large text, a health datum). A row written before the property was
+/// marked never shows it either.
+/// </summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class NoAuditAttribute : Attribute;
+
+/// <summary>
+/// A property whose values stand in the audit log, but show only to an actor with <see cref="Right"/> (the purchase price of an item): the
+/// history of the record and the log leave the field out for everyone else.
+/// </summary>
+/// <param name="right">The right that reads the property itself (<c>items.purchase_prices</c>).</param>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class AuditRightAttribute(string right) : Attribute
+{
+    /// <summary>The right that reads the property.</summary>
+    public string Right { get; } = right;
+}
 
 /// <summary>
 /// The name of a kind of record outside the database, when it is not the default (schema, a dot, the class name with a small first letter:

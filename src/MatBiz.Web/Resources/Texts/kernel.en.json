@@ -3,6 +3,7 @@
   "kernel.Error.Forbidden": "You lack the right to do this in this company.",
   "kernel.Error.WrongCompany": "This record belongs to another company.",
   "kernel.Error.Conflict": "Someone changed this in the meantime. Reload the page and try again.",
+  "kernel.Error.IdTaken": "This id is taken already.",
   "kernel.Module.Name": "Kernel",
   "kernel.Module.Description": "Companies, accounts, rights, modules and everything every module needs.",
   "kernel.Event.ModuleEnabled": "A module was switched on in the company.",

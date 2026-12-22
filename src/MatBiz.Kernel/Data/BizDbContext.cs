@@ -13,8 +13,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 
 namespace MatBiz.Kernel.Data;
@@ -303,6 +305,53 @@ public abstract class BizDbContext : DbContext
         }
     }
 
+    /// <summary>
+    /// Holds the row of <paramref name="record"/> until the running transaction ends and reads it anew: whoever decides by reading its children
+    /// (is there a default address, does the vacation fit) takes the row first, so a second one waits and then reads what the first one saved.
+    /// Call it before changing the record: what is not saved yet is lost.
+    /// </summary>
+    /// <typeparam name="TEntity">The kind of record.</typeparam>
+    /// <param name="record">The record, as read from this context.</param>
+    /// <param name="ct">The cancellation.</param>
+    /// <returns>False when the record was deleted in the meantime.</returns>
+    /// <exception cref="InvalidOperationException">There is no transaction: the row would be free again at once.</exception>
+    public async Task<bool> LockAsync<TEntity>(TEntity record, CancellationToken ct = default)
+        where TEntity : BizEntity
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var entry = Entry(record);
+        var type = entry.Metadata;
+        await using var command = LockCommand();
+        command.CommandText = $"SELECT 1 FROM {Quote(type.GetSchema() ?? DatabaseSchema)}.{Quote(type.GetTableName() ?? type.ClrType.Name)} WHERE \"Id\" = {Parameter(command, "id", 0, record.Id, DbType.Int64)} FOR NO KEY UPDATE";
+        await command.ExecuteScalarAsync(ct);
+        await entry.ReloadAsync(ct);
+        return entry.State != EntityState.Detached && record is not ISoftDeletable { UpdateState: UpdateState.Deleted };
+    }
+
+    /// <summary>
+    /// Lets the running transaction alone change what hangs together over many rows of <typeparamref name="TEntity"/> in the company (a tree: two
+    /// moves at once could close a circle); every other one that asks for the same waits until it ends. Reading is never held up.
+    /// </summary>
+    /// <typeparam name="TEntity">The kind of record.</typeparam>
+    /// <param name="ct">The cancellation.</param>
+    /// <exception cref="InvalidOperationException">There is no transaction: the lock would be free again at once.</exception>
+    public async Task LockAllAsync<TEntity>(CancellationToken ct = default)
+        where TEntity : BizEntity
+    {
+        await using var command = LockCommand();
+        var key = SchemaPrefix + RecordType(typeof(TEntity)) + ":" + CurrentCompanyId.ToString(CultureInfo.InvariantCulture);
+        command.CommandText = $"SELECT pg_advisory_xact_lock(hashtextextended({Parameter(command, "key", 0, key, DbType.String)}, 0))";
+        await command.ExecuteScalarAsync(ct);
+    }
+
+    private DbCommand LockCommand()
+    {
+        var transaction = Database.CurrentTransaction ?? throw new InvalidOperationException("A lock needs a transaction.");
+        var command = Database.GetDbConnection().CreateCommand();
+        command.Transaction = transaction.GetDbTransaction();
+        return command;
+    }
+
     // ------------------------------------------------------------------------------------------------------------- saving
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
@@ -340,6 +389,22 @@ public abstract class BizDbContext : DbContext
                 }
 
                 throw await ConflictAsync(ex, actor, cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
+            {
+                if (own is not null)
+                {
+                    await own.RollbackAsync(CancellationToken.None);
+                    await own.DisposeAsync();
+                    own = null;
+                }
+
+                if (await TakenAsync(unique, actor, cancellationToken) is { } known)
+                {
+                    throw known;
+                }
+
+                throw;
             }
 
             var connection = Database.GetDbConnection();
@@ -686,6 +751,40 @@ public abstract class BizDbContext : DbContext
             return ex;
         }
 
+        return await StoredConflictAsync(entry, actor, ct) ?? new BizConflictException((long)entry.Property(nameof(BizEntity.Revision)).OriginalValue!);
+    }
+
+    /// <summary>
+    /// What a value that must be unique but is there already means, when it is no rule of the module: the id a client chose for a new record
+    /// belongs to another one (<c>id_taken</c>; a deleted record keeps its id), or a changed record of this save has another revision by now
+    /// (<see cref="BizConflictException"/>: the other one saved its child, such as the next version, first). Else null, and the violation stays
+    /// what it is.
+    /// </summary>
+    private async Task<Exception?> TakenAsync(PostgresException unique, BizActor actor, CancellationToken ct)
+    {
+        var entries = ChangeTracker.Entries<BizEntity>().ToList();
+        if (entries.Any(e => e.State == EntityState.Added && IsAppIdIndex(e.Metadata, unique.ConstraintName)))
+        {
+            return new BizException("id_taken", "kernel.Error.IdTaken") { Field = "Id" };
+        }
+
+        foreach (var entry in entries.Where(e => e.State is EntityState.Modified or EntityState.Deleted))
+        {
+            if (await StoredConflictAsync(entry, actor, ct) is { } conflict)
+            {
+                return conflict;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsAppIdIndex(IEntityType type, string? constraint) =>
+        type.GetIndexes().Any(i => i.IsUnique && i.Properties is [{ Name: nameof(BizEntity.AppId) }] && i.GetDatabaseName() == constraint);
+
+    /// <summary>Why the row of <paramref name="entry"/> cannot be saved as it was read: gone, of another company, changed; null when it is as read.</summary>
+    private async Task<BizException?> StoredConflictAsync(EntityEntry entry, BizActor actor, CancellationToken ct)
+    {
         var owned = entry.Entity is ICompanyOwned;
         var schema = entry.Metadata.GetSchema() ?? DatabaseSchema;
         var table = entry.Metadata.GetTableName() ?? entry.Metadata.ClrType.Name;
@@ -706,7 +805,8 @@ public abstract class BizDbContext : DbContext
                 return WrongCompany();
             }
 
-            return new BizConflictException(reader.GetInt64(0));
+            var stored = reader.GetInt64(0);
+            return stored == (long)entry.Property(nameof(BizEntity.Revision)).OriginalValue! ? null : new BizConflictException(stored);
         }
         finally
         {

@@ -14,7 +14,8 @@ namespace MatBiz.Kernel.Audit;
 /// Reading the audit log of the actor's company: the page "Audit-Log" and its API (<see cref="SearchAsync"/>, with
 /// <see cref="KernelRights.AuditRead"/>) and the tab "Verlauf" of a record (<see cref="HistoryAsync"/>, with the right to read the record,
 /// which the module's page has checked). Another company's entries never show; an administrator without a company sees those of the whole
-/// installation (sign-ins before a company is chosen).
+/// installation (sign-ins before a company is chosen). A field whose right the actor lacks (<see cref="AuditRightAttribute"/>) is left out of
+/// every entry (<see cref="AuditFields"/>).
 /// </summary>
 public sealed class AuditTrail
 {
@@ -23,12 +24,14 @@ public sealed class AuditTrail
 
     private readonly IBizHost _host;
     private readonly KernelDbContext _db;
+    private readonly AuditFields _fields;
 
     // the context is internal, so the constructor is too: KernelServices registers a factory
-    internal AuditTrail(IBizHost host, KernelDbContext db)
+    internal AuditTrail(IBizHost host, KernelDbContext db, AuditFields fields)
     {
         _host = host;
         _db = db;
+        _fields = fields;
     }
 
     /// <summary>One page of the log of the company, newest first.</summary>
@@ -145,11 +148,10 @@ public sealed class AuditTrail
         var total = await all.CountAsync(ct);
         var count = ReferenceEquals(all, matching) ? total : await matching.CountAsync(ct);
         var rows = await matching.OrderByDescending(a => a.Id).Skip(q.Skip).Take(q.PageSize).ToListAsync(ct);
-        var language = _host.Actor.Language;
-        return new PageResult<AuditEntryDto>([.. rows.Select(r => ToDto(r, language))], total, count, q.Page, q.PageSize);
+        return new PageResult<AuditEntryDto>([.. rows.Select(r => ToDto(r, _host.Actor))], total, count, q.Page, q.PageSize);
     }
 
-    private static AuditEntryDto ToDto(AuditLog row, string language) => new(
+    private AuditEntryDto ToDto(AuditLog row, BizActor actor) => new(
         row.Id,
         new DateTimeOffset(DateTime.SpecifyKind(row.OccurredDate, DateTimeKind.Utc)),
         row.ActorName,
@@ -158,6 +160,8 @@ public sealed class AuditTrail
         row.RecordType is { } type && row.RecordId is { } id ? new RecordRef(type, id) : null,
         row.RootType is { } rootType && row.RootId is { } rootId ? new RecordRef(rootType, rootId) : null,
         row.Summary,
-        [.. AuditWriter.Deserialize(row.Changes).Select(c => new AuditChangeDto(c.Field, FieldLabel(row.RecordType, c.Field, language), c.Old, c.New))],
+        [.. AuditWriter.Deserialize(row.Changes)
+            .Where(c => _fields.Shows(row.RecordType, c.Field, actor))
+            .Select(c => new AuditChangeDto(c.Field, FieldLabel(row.RecordType, c.Field, actor.Language), c.Old, c.New))],
         row.CorrelationId);
 }

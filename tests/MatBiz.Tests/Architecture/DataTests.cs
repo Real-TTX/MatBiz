@@ -21,6 +21,7 @@ public sealed class DataTests
         "MatBiz.Kernel.Data.INotAudited",
         "MatBiz.Kernel.Data.INotInChangeLog",
         "MatBiz.Kernel.Data.NoAuditAttribute",
+        "MatBiz.Kernel.Data.AuditRightAttribute",
         "MatBiz.Kernel.Data.RecordTypeAttribute",
         "MatBiz.Kernel.Data.UpdateState",
 
