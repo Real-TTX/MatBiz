@@ -22,6 +22,8 @@
     <PackageProjectUrl>https://github.com/Real-TTX/MatBiz/tree/next/src/MatBiz.Contracts</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- the client (Client/MatBizClient) runs in trimmed apps: no reflection without a source-generated JSON context -->
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
   <ItemGroup>

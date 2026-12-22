@@ -1,6 +1,7 @@
 @model string
-@* The tabs of the own account: each one a page of its own (MatUi mat-tabs). The model is the active tab: Profile or Security. *@
+@* The tabs of the own account: each one a page of its own (MatUi mat-tabs). The model is the active tab: Profile, Security or Devices. *@
 <mat-tabs label="@L["account.Tabs.Label"]">
     <mat-tab href="/Account/Profile" icon="user" active="@(Model == "Profile")">@L["account.Profile.Title"]</mat-tab>
     <mat-tab href="/Account/Security" icon="shield" active="@(Model == "Security")">@L["account.Security.Title"]</mat-tab>
+    <mat-tab href="/Account/Devices" icon="plug" active="@(Model == "Devices")">@L["host.Devices.Title"]</mat-tab>
 </mat-tabs>

@@ -1,0 +1,47 @@
+@page
+@model MatBiz.Host.Pages.Account.Devices.LinkModel
+@{
+    ViewData["Title"] = L["host.Devices.Link.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["host.Devices.Title"].Value, "/Account/Devices"), (L["host.Devices.Link.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var request = Model.Device;
+}
+@if (request is not null)
+{
+    <form id="device-link-form" class="mat-form" method="post" novalidate>
+        <input type="hidden" name="Code" value="@request.UserCode" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@UiHtml.Icon("plug")<span>@L["host.Devices.Link.Question", request.DeviceName]</span></h2></div>
+            <div class="mat-card__body">
+                <p class="mat-mono" aria-label="@L["host.Devices.Link.Code"]" data-device-code>@request.UserCode</p>
+                <dl>
+                    <dt>@L["host.Devices.Column.Client"]</dt>
+                    <dd>@MatBiz.Host.Pages.Account.Devices.IndexModel.ClientName(request.Client)@(request.Platform.Length > 0 ? " · " + request.Platform : string.Empty)</dd>
+                    <dt>@L["host.Devices.Column.Device"]</dt>
+                    <dd>@request.DeviceName</dd>
+                </dl>
+                <p>@L["host.Devices.Link.Check"]</p>
+                <p class="mat-muted">@L["host.Devices.Link.Rights", Model.AccountName]</p>
+            </div>
+        </div>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Allow">@UiHtml.Icon("check")<span>@L["host.Devices.Link.Allow"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Deny">@UiHtml.Icon("x")<span>@L["host.Devices.Link.Deny"]</span></button>
+        </div>
+    </form>
+}
+else
+{
+    <form id="device-code-form" class="mat-form" method="get" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mat-field name="Code" label="@L["host.Devices.Link.Code"]" hint="@L["host.Devices.Link.CodeHint"]" value="@Model.Code" maxlength="12" autocomplete="off" required msg-required="@L["host.Devices.Link.CodeRequired"]" full />
+            </div>
+        </div>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("arrow-right")<span>@L["host.Devices.Link.Next"]</span></button>
+            <a class="mat-btn mat-btn--secondary" href="/Account/Devices">@L["host.Devices.Back"]</a>
+        </div>
+    </form>
+}

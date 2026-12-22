@@ -1,0 +1,16 @@
+{
+  "api.Error.Unauthorized": "Sign the device in: the key is missing, wrong or no longer valid.",
+  "api.Error.CompanyForbidden": "You may not work in this company.",
+  "api.Error.NotFound": "There is no such thing here.",
+  "api.Error.InvalidJson": "The body of the request is no valid JSON.",
+  "api.Error.TooLarge": "The request is too large (at most {0} MB).",
+  "api.Error.RateLimited": "Too many requests. Wait a minute and try again.",
+  "api.Error.Server": "An error happened on the server.",
+  "api.Error.Request": "This request does not fit this path.",
+  "api.Error.IdempotencyKey": "The Idempotency-Key may have at most {0} characters.",
+  "api.Error.IdempotencyMismatch": "This Idempotency-Key belonged to another request.",
+  "api.Error.IdempotencyInProgress": "The first request with this Idempotency-Key is still running.",
+  "api.Device.Pending": "Nobody has allowed the sign-in yet.",
+  "api.Device.Denied": "The sign-in was denied.",
+  "api.Device.Expired": "The sign-in has expired. Start it again."
+}

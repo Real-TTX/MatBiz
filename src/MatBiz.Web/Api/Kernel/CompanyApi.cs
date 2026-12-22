@@ -82,34 +82,16 @@ public static class CompanyApi
         return api;
     }
 
-    /// <summary>What a rule says, as problem details with its <c>code</c>: 403 forbidden, 404 not found or no company, 409 conflict (with the current revision), else 400.</summary>
+    /// <summary>What a rule says, in the one form of the client API (<see cref="ApiProblems"/>): its status, <c>code</c>, <c>field</c>; a conflict with the current revision.</summary>
     internal static async Task<IResult> Run(Func<Task<IResult>> action)
     {
         try
         {
             return await action();
         }
-        catch (BizConflictException ex)
-        {
-            return Results.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: ex.Code,
-                detail: Text.T(ex.TextKey),
-                extensions: new Dictionary<string, object?> { ["code"] = ex.Code, ["currentRevision"] = ex.CurrentRevision });
-        }
         catch (BizException ex)
         {
-            var status = ex.Code switch
-            {
-                "forbidden" => StatusCodes.Status403Forbidden,
-                "not_found" or "no_company" => StatusCodes.Status404NotFound,
-                _ => StatusCodes.Status400BadRequest,
-            };
-            return Results.Problem(
-                statusCode: status,
-                title: ex.Code,
-                detail: Text.T(ex.TextKey, [.. ex.Args]),
-                extensions: new Dictionary<string, object?> { ["code"] = ex.Code, ["field"] = ex.Field });
+            return ApiProblems.FromException(ex);
         }
     }
 }

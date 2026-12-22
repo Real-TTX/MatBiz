@@ -25,6 +25,8 @@
   <!-- The toolkit as a package (no copy in wwwroot): its files under /_content/MatUi/, its Razor helpers (MatUi.Razor). -->
   <ItemGroup>
     <PackageReference Include="MatUi" Version="$(MatUiVersion)" />
+    <!-- the OpenAPI document of the client API (/openapi/v1.json, K-16) -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
   </ItemGroup>
 
   <!-- The implicit usings of the web SDK (a Razor class library has only those of the base library). -->

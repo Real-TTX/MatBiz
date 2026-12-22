@@ -4,6 +4,8 @@ using System.Text.Unicode;
 using MatBiz.Host;
 using MatBiz.Host.Accounts;
 using MatBiz.Host.Backup;
+using MatBiz.Host.Devices;
+using MatBiz.Host.Devices.Web;
 using MatBiz.Host.Platform;
 using MatBiz.Host.Shell;
 using MatBiz.Kernel;
@@ -11,6 +13,7 @@ using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Api;
 using MatBiz.Web.Hosting;
 using MatPlatform;
 using Microsoft.AspNetCore.DataProtection;
@@ -59,6 +62,9 @@ builder.Services.AddMatBizAccounts();
 
 // Backup and restore of the installation (K-19): targets, plans, the scheduler, the pages under /Settings/Backup.
 builder.Services.AddMatBizBackup(builder.Configuration);
+
+// Devices of the client API (K-16): the sign-in of a device, its key mbz_… and the scheme that reads it (and the keys mbk_… of K-04)
+builder.Services.AddMatBizDevices();
 TextCatalog.AddSource(typeof(Program).Assembly);
 
 // The keys that protect cookies and secrets are in the volume: they survive a restart of the container.
@@ -142,7 +148,13 @@ app.UseRequestLocalization();
 
 // The company of the request (K-02): the cookie matbiz.company, checked against the memberships on every request.
 app.UseMiddleware<RequestCompanyMiddleware>();
+
+// a call of the client API that names a company its key may not work in answers 403 company_forbidden (K-16)
+app.UseMiddleware<ClientApiGate>();
 app.UseRouting();
+
+// the edge of the client API: every answer of /api/apps/v1 is JSON, nothing cached, bodies up to 4 MB (K-16)
+app.UseClientApi();
 app.UseRateLimiter();
 
 // a page or endpoint of a module that is off in the company of the request answers 404 (K-05); K-03 puts the sign-in before it
@@ -152,7 +164,9 @@ app.UseModuleGuard();
 app.UseRightGuard();
 
 app.MapMatPlatform();
-app.MapMatBizWeb();
+// the client API /api/apps/v1 (K-16): the sign-in of devices without a key, everything else behind the key; its OpenAPI document
+app.MapMatBizWeb(ClientApiGuard.Require, api => api.MapDeviceSignIn());
+app.MapOpenApi(ClientApiDocument.Path);
 app.MapRazorPages();
 
 await app.RunAsync();

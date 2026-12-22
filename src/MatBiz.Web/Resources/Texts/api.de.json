@@ -1,0 +1,16 @@
+{
+  "api.Error.Unauthorized": "Melde das Gerät an: Der Schlüssel fehlt, ist falsch oder gilt nicht mehr.",
+  "api.Error.CompanyForbidden": "In dieser Firma darfst du nicht arbeiten.",
+  "api.Error.NotFound": "Das gibt es hier nicht.",
+  "api.Error.InvalidJson": "Der Inhalt der Anfrage ist kein gültiges JSON.",
+  "api.Error.TooLarge": "Die Anfrage ist zu groß (höchstens {0} MB).",
+  "api.Error.RateLimited": "Zu viele Anfragen. Warte eine Minute und versuche es dann noch einmal.",
+  "api.Error.Server": "Auf dem Server ist ein Fehler passiert.",
+  "api.Error.Request": "Diese Anfrage passt nicht zu diesem Weg.",
+  "api.Error.IdempotencyKey": "Der Idempotency-Key darf höchstens {0} Zeichen lang sein.",
+  "api.Error.IdempotencyMismatch": "Dieser Idempotency-Key gehörte zu einer anderen Anfrage.",
+  "api.Error.IdempotencyInProgress": "Die erste Anfrage mit diesem Idempotency-Key läuft noch.",
+  "api.Device.Pending": "Noch hat niemand die Anmeldung erlaubt.",
+  "api.Device.Denied": "Die Anmeldung wurde abgelehnt.",
+  "api.Device.Expired": "Die Anmeldung ist abgelaufen. Starte sie neu."
+}

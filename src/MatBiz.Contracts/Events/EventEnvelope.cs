@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace MatBiz.Contracts.Events;
@@ -29,16 +30,19 @@ public sealed record EventEnvelope(
 {
     /// <summary>The payload as <typeparamref name="T"/> (read with <see cref="BizJson.Options"/>).</summary>
     /// <exception cref="JsonException">The payload does not fit <typeparamref name="T"/>.</exception>
+    [RequiresUnreferencedCode(BizJsonReflection.Reason)]
     public T DataAs<T>() =>
         Data.ValueKind is JsonValueKind.Undefined
             ? throw new JsonException($"The event {Type} has no payload.")
             : Data.Deserialize<T>(BizJson.Options) ?? throw new JsonException($"The payload of {Type} is null.");
 
     /// <summary>The envelope as JSON, as a webhook gets it: <c>id</c>, <c>type</c>, <c>version</c>, <c>occurredUtc</c>, <c>companyId</c> … <c>data</c>.</summary>
+    [RequiresUnreferencedCode(BizJsonReflection.Reason)]
     public string ToJson() => JsonSerializer.Serialize(this, BizJson.Options);
 
     /// <summary>Reads an envelope written by <see cref="ToJson"/>.</summary>
     /// <exception cref="JsonException">It is no envelope.</exception>
+    [RequiresUnreferencedCode(BizJsonReflection.Reason)]
     public static EventEnvelope FromJson(string json) =>
         JsonSerializer.Deserialize<EventEnvelope>(json, BizJson.Options) ?? throw new JsonException("The JSON is no event.");
 }

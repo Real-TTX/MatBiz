@@ -1,5 +1,6 @@
 using MatBiz.Host.Accounts.Models;
 using MatBiz.Host.Backup.Models;
+using MatBiz.Host.Devices.Models;
 using MatBiz.Kernel.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +8,7 @@ namespace MatBiz.Host.Data;
 
 /// <summary>
 /// The host's own database, schema <c>host</c> (K-03): accounts, sessions, the second step, preferences and the rules of the sign-in. K-19 adds the
-/// targets, plans and runs of the backup; later K-16 (devices) puts its tables here. Migrated by <c>BizMigrator</c> after the kernel; only the host's account services
+/// targets, plans and runs of the backup, K-16 the devices of the client API. Migrated by <c>BizMigrator</c> after the kernel; only the host's account services
 /// use it, never a page.
 /// </summary>
 internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, BizDbDependencies deps) : BizDbContext(options, deps)
@@ -34,6 +35,10 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
     public DbSet<BackupPlan> BackupPlan => Set<BackupPlan>();
 
     public DbSet<BackupRun> BackupRun => Set<BackupRun>();
+
+    public DbSet<DeviceCode> DeviceCode => Set<DeviceCode>();
+
+    public DbSet<Device> Device => Set<Device>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
@@ -108,6 +113,31 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
             e.Property(x => x.TargetName).HasMaxLength(Backup.Models.BackupTarget.NameLength);
             e.Property(x => x.FileName).HasMaxLength(Backup.Models.BackupTarget.PathLength);
             e.Property(x => x.Message).HasMaxLength(Backup.Models.BackupRun.MessageLength);
+        });
+
+        // K-16: the devices of the client API and their sign-ins
+        modelBuilder.Entity<DeviceCode>(e =>
+        {
+            e.HasIndex(x => x.DeviceCodeHash).IsUnique();
+            e.HasIndex(x => x.UserCode);
+            e.Property(x => x.DeviceCodeHash).HasMaxLength(64);
+            e.Property(x => x.UserCode).HasMaxLength(Devices.Models.DeviceCode.UserCodeLength);
+            e.Property(x => x.Client).HasMaxLength(Devices.Models.Device.ClientLength);
+            e.Property(x => x.DeviceName).HasMaxLength(Devices.Models.Device.NameLength);
+            e.Property(x => x.Platform).HasMaxLength(Devices.Models.Device.PlatformLength);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Device>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.AccountId, x.Client, x.DeviceName }).IsUnique();
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.Client).HasMaxLength(Devices.Models.Device.ClientLength);
+            e.Property(x => x.DeviceName).HasMaxLength(Devices.Models.Device.NameLength);
+            e.Property(x => x.Platform).HasMaxLength(Devices.Models.Device.PlatformLength);
+            e.Property(x => x.LastIpAddress).HasMaxLength(64);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

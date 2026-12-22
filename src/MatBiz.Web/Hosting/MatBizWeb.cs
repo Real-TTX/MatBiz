@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Api;
 using MatBiz.Web.Texts;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,7 +16,7 @@ namespace MatBiz.Web.Hosting;
 /// </summary>
 public static class MatBizWeb
 {
-    /// <summary>The group of the client API (K-16 replaces it with its own, with the check of the key).</summary>
+    /// <summary>The group of the client API (K-16, <see cref="ClientApi"/>).</summary>
     public const string ApiGroup = "/api/apps/v1";
 
     /// <summary>The services of the web layer: texts, the tags of the modules' pages and the APIs of the modules. The host registers its <c>IBizHost</c> (scoped) itself.</summary>
@@ -37,6 +39,12 @@ public static class MatBizWeb
             services.TryAddEnumerable(ServiceDescriptor.Singleton(typeof(IModuleApi), type));
         }
 
+        // K-16: the client API: its limits, enums as text (as MatBizJson reads them) and its OpenAPI document (/openapi/v1.json)
+        services.TryAddSingleton(new ClientApiLimits());
+        services.AddRateLimiter(ClientApi.AddRateLimits);
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.AddOpenApi(ClientApiDocument.Name, ClientApiDocument.Configure);
+
         return services;
     }
 
@@ -54,11 +62,16 @@ public static class MatBizWeb
         return app.UseMiddleware<RightGuard>();
     }
 
-    /// <summary>The APIs of the installed modules in <see cref="ApiGroup"/>.</summary>
-    public static IEndpointRouteBuilder MapMatBizWeb(this IEndpointRouteBuilder routes)
+    /// <summary>
+    /// The client API in <see cref="ApiGroup"/> (<see cref="ClientApi"/>, K-16): <paramref name="open"/> maps what needs no key (the host's sign-in of
+    /// devices), <paramref name="guard"/> is the host's check of the key in front of the kernel's and the modules' APIs.
+    /// </summary>
+    public static RouteGroupBuilder MapMatBizWeb(this IEndpointRouteBuilder routes, Func<RouteGroupBuilder, RouteGroupBuilder> guard, Action<RouteGroupBuilder>? open = null)
     {
         ArgumentNullException.ThrowIfNull(routes);
-        routes.MapGroup(ApiGroup).MapModuleApis();
-        return routes;
+        ArgumentNullException.ThrowIfNull(guard);
+        var api = routes.ClientGroup();
+        open?.Invoke(api);
+        return api.MapClientApi(guard);
     }
 }

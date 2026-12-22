@@ -51,6 +51,9 @@ public static class KernelServices
 
         // K-04: the rights of the kernel, roles per company, the resolver behind BizActor.Rights, persons and keys
         Rights.RightServices.AddRights(services);
+
+        // K-16: GET me, GET changes and the keys of Idempotency-Key of the client API
+        Client.ClientServices.AddClient(services);
         services.TryAddSingleton(sp => new BizMigrator(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetServices<BizContextType>(),

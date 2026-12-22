@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Files;
@@ -62,7 +63,7 @@ public static class FilesApi
             }
 
             return Results.Created($"attachments/{added.Id}", added);
-        }));
+        })).WithMetadata(new BodyLimit(KernelFileOptions.RequestLimitBytes));
 
         api.MapDelete("/attachments/{id:guid}", (Guid id, IAttachments attachments, CancellationToken ct) => Run(async () =>
         {
@@ -79,7 +80,7 @@ public static class FilesApi
         return api;
     }
 
-    /// <summary>What a rule says, as problem details with its <c>code</c> and <c>field</c>.</summary>
+    /// <summary>What a rule says, in the one form of the client API (<see cref="ApiProblems"/>): its status, <c>code</c>, <c>field</c>; a conflict with the current revision.</summary>
     internal static async Task<IResult> Run(Func<Task<IResult>> action)
     {
         try
@@ -88,27 +89,12 @@ public static class FilesApi
         }
         catch (BizException ex)
         {
-            var status = ex.Code switch
-            {
-                "forbidden" => StatusCodes.Status403Forbidden,
-                "not_found" or "no_company" => StatusCodes.Status404NotFound,
-                "too_large" => StatusCodes.Status413PayloadTooLarge,
-                _ => StatusCodes.Status400BadRequest,
-            };
-            return Results.Problem(
-                statusCode: status,
-                title: ex.Code,
-                detail: Text.T(ex.TextKey, [.. ex.Args]),
-                extensions: new Dictionary<string, object?> { ["code"] = ex.Code, ["field"] = ex.Field });
+            return ApiProblems.FromException(ex);
         }
     }
 
     private static RecordRef? Record(string? recordType, Guid? recordId) =>
         string.IsNullOrWhiteSpace(recordType) || recordId is not { } id || id == Guid.Empty ? null : new RecordRef(recordType.Trim(), id);
 
-    private static IResult NoRecord() => Results.Problem(
-        statusCode: StatusCodes.Status400BadRequest,
-        title: "invalid",
-        detail: Text.T("files.Error.NoRecord"),
-        extensions: new Dictionary<string, object?> { ["code"] = "invalid", ["field"] = "recordId" });
+    private static IResult NoRecord() => ApiProblems.Result(ApiCodes.Invalid, Text.T("files.Error.NoRecord"), "recordId");
 }

@@ -24,6 +24,9 @@ public sealed class LayerTests
         // with them their services in MatBiz.Host.Backup, which also read and write every schema with Npgsql (binary COPY, DatabaseArchive). The
         // pages under /Settings/Backup use only IBackups, IBackupTargets and IBackupPlans and the DTOs of MatBiz.Contracts.Backup.
         "MatBiz.Host.Backup.Models",
+        // K-16: the devices of the client API belong to a person, so to the host's accounts (schema host); with them their service in
+        // MatBiz.Host.Devices (DeviceService behind IDevices). The pages and the scheme of the key (Devices/Web) use the service only.
+        "MatBiz.Host.Devices.Models",
     ];
 
     [Fact]

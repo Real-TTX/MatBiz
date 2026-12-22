@@ -1,0 +1,50 @@
+@page
+@model MatBiz.Host.Pages.Account.Devices.IndexModel
+@{
+    ViewData["Title"] = L["host.Devices.Title"].Value;
+    ViewData["PageSub"] = L["host.Devices.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Profile.Title"].Value, "/Account/Profile"), (L["host.Devices.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    var empty = new EmptyStateModel("plug", L["host.Devices.Empty.Title"].Value, L["host.Devices.Empty.Text"].Value, true, "/Account/Devices/Link", L["host.Devices.EnterCode"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/Account/Devices/Link">@L["host.Devices.EnterCode"]</a>
+}
+<partial name="_AccountTabs" model="@("Devices")" />
+<div id="devices">
+    @if (Model.Devices.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["host.Devices.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["host.Devices.Column.Device"]</th>
+                    <th scope="col">@L["host.Devices.Column.Client"]</th>
+                    <th scope="col">@L["host.Devices.Column.Created"]</th>
+                    <th scope="col">@L["host.Devices.Column.LastUsed"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["host.Devices.Column.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var device in Model.Devices)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["host.Devices.Column.Device"]">@device.DeviceName</td>
+                        <td data-label="@L["host.Devices.Column.Client"]">@IndexModel.ClientName(device.Client)@(device.Platform.Length > 0 ? " · " + device.Platform : string.Empty)</td>
+                        <td data-label="@L["host.Devices.Column.Created"]">@UiDates.Stamp(device.CreatedAt.UtcDateTime)</td>
+                        <td data-label="@L["host.Devices.Column.LastUsed"]">@(device.LastUsedAt is { } used ? UiDates.Stamp(used.UtcDateTime) : L["host.Devices.Never"].Value)</td>
+                        <td data-label="">
+                            <form method="post" asp-page-handler="Disconnect" asp-route-id="@device.Id">
+                                <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" aria-label="@L["host.Devices.DisconnectNamed", device.DeviceName]"
+                                        data-confirm="@L["host.Devices.DisconnectConfirm", device.DeviceName]">@L["host.Devices.Disconnect"]</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>
