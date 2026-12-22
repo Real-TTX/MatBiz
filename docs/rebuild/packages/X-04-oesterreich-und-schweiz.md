@@ -65,14 +65,19 @@ Lohn, Buchhaltung nach UGB oder OR, Meldung an FinanzOnline oder die ESTV, Liech
 
 ## Österreich
 
-Stand nach X-04: Firma mit Land `AT` bekommt `TaxProfiles.Austria` (EUR), die Sätze 20/10/13 % und 4,9 % ab 1.7.2026, alle 14 Steuerfälle
+Stand nach X-04: Firma mit Land `AT` bekommt `TaxProfiles.Austria` (EUR), die Sätze 20/10/13 % ab 1.1.2022 und 4,9 % ab 1.7.2026, alle 14 Steuerfälle
 mit österreichischen Hinweisen und Kennzahlen der U 30, soweit sie in den amtlichen Erläuterungen stehen, die Kleinunternehmergrenze
 55.000 EUR brutto mit 10 % Toleranz, die Form der UID-Nummer (`ATU` und acht Ziffern), eine Beispielfirma „Alpenklang Handels GmbH“ in Wien.
 
 Fertig, wenn:
 
-- [x] Sätze mit Gültigkeit: `standard` 20 %, `reduced` 10 %, `reduced-second` 13 % ab 2021-01-01, `basic-food` 4,9 % ab 2026-07-01 (davor
-      `tax_rate_missing`), `restaurant-food` und `accommodation` 10 %; `zero` gibt es nicht (`tax_class_unknown`).
+- [x] Sätze mit Gültigkeit: `standard` 20 %, `reduced` 10 %, `reduced-second` 13 %, `restaurant-food` und `accommodation` 10 % ab
+      2022-01-01, `basic-food` 4,9 % ab 2026-07-01 (davor jeweils `tax_rate_missing`); `zero` gibt es nicht (`tax_class_unknown`). Das
+      Profil beginnt 2022, weil für den befristeten Satz von 5 % der Jahre 2020 und 2021 keine amtliche Quelle in den Notizen steht (Review
+      tax-7); ein älteres Lieferdatum sagt „kein Satz“ statt eines falschen.
+- [x] Über 10.000 EUR brutto an ein Unternehmen nennt die Rechnung die UID des Kunden (`TaxProfile.BuyerVatIdAbove`); fehlt sie, gibt es
+      einen Hinweis, der nicht sperrt. Die eigene UID ersetzt keine Steuernummer (`TaxNumberReplacesVatId = false`): sie steht im Fuß
+      als „UID-Nr.“, ohne sie gibt es einen Hinweis am Beleg und auf der Seite „Steuer“. Beides `ToCheck`.
 - [x] Jeder Fall hat Kategorie, Hinweis (wo § 11 einen verlangt), Voraussetzungen und `ToCheck`; `Suggest` und `Check` je Fall als Tabelle.
 - [x] Kleinunternehmergrenze 55.000 / 60.500 EUR, `Gross = true`, ab 2025-01-01.
 - [x] Eine Firma in Wien schreibt an einen Kunden in Graz (20 % und 4,9 %) und an einen in München (innergemeinschaftliche Lieferung mit
@@ -83,25 +88,39 @@ Fertig, wenn:
 ## Schweiz
 
 Stand nach X-04: Firma mit Land `CH` bekommt `TaxProfiles.Switzerland` (CHF, Rundung 0,05), die Sätze 8,1 / 2,6 / 3,8 % ab 2024-01-01, die
-Fälle ohne EU-Fälle und ohne OSS, „MWST“ als Wort der Steuer auf dem Papier, die Form der UID (`CHE` und neun Ziffern, `MWST`/`TVA`/`IVA`
+Fälle ohne EU-Fälle und ohne OSS, Liechtenstein als Inland, „MWST“ als Wort der Steuer auf dem Papier (Spalte, Steuerzeilen,
+„enthaltene MWST“), die Nummer als „MWST-Nr. CHE-123.456.789 MWST“ im Fuß, die Form der UID (`CHE` und neun Ziffern, `MWST`/`TVA`/`IVA`
 dahinter), die QR-Rechnung als eigene letzte Seite ausgestellter, fälliger Belege, eine Beispielfirma „Seeklang AG“ in Zürich mit QR-IBAN.
 
 Fertig, wenn:
 
 - [x] Sätze mit Gültigkeit: `standard` 8,1 %, `reduced` 2,6 %, `accommodation` 3,8 % ab 2024-01-01 (davor `tax_rate_missing`).
 - [x] Fälle `taxable`, `exempt`, `small-business`, `export`, `outside-scope`, `margin`, `input`, `input-reverse-charge` (Bezugsteuer),
-      `input-none`; ein EU-Fall gibt `tax_case_unknown`. `Suggest`: jedes andere Land ist Ausland (Ware → `export`, Leistung → `outside-scope`,
-      auch an Private: `TaxProfile.ServiceToConsumerAbroad`).
+      `input-none`; ein EU-Fall gibt `tax_case_unknown`. `Suggest`: Schweiz und Liechtenstein sind Inland (`TaxProfile.AlsoInland`, ESTV),
+      jedes andere Land ist Ausland (Ware → `export`, Leistung → `outside-scope`, auch an Private: `TaxProfile.ServiceToConsumerAbroad`).
+      Büsingen (DE) ist auch Inland, lässt sich am Land aber nicht erkennen: der Fall wird von Hand gewählt (P-18).
 - [x] Kleinunternehmen: 100.000 CHF (Art. 10 Abs. 2 lit. a MWSTG), wie das Jahr bemessen wird, ist zu prüfen (`ToCheck`).
 - [x] Zahlbetrag auf 0,05 gerundet (`DocumentTotals.Rounding`/`Payable`, `DocumentTotalsDto.Rounding`/`Payable`, Zeilen „Rundung“ und
       „Zahlbetrag“ im PDF); die Steuer bleibt ungerundet.
-- [x] QR-Rechnung: Zahlteil mit Empfangsschein, Adresstyp S, QR-IBAN mit QR-Referenz aus der Belegnummer, IBAN mit Creditor Reference (RF);
-      Entwürfe bekommen keinen Zahlteil; Daten, die die Prüfung nicht bestehen (IBAN außerhalb CH/LI, Anschrift ohne Ort), drucken den Beleg
-      ohne Zahlteil statt mit einem falschen.
+- [x] QR-Rechnung: Zahlteil mit Empfangsschein, Adresstyp S, QR-IBAN (nur mit CHF) mit QR-Referenz aus der Belegnummer, IBAN mit Creditor
+      Reference (RF); Zahlungsempfänger ist der Inhaber des Kontos; Entwürfe und Belege ohne Zahlbetrag bekommen keinen Zahlteil. Ist der Kunde
+      unvollständig, bleibt „Zahlbar durch“ ein leeres Feld mit Eckmarken. Geht der Zahlteil nicht (kein Konto aus CH/LI, QR-IBAN mit EUR,
+      Firma ohne PLZ/Ort), sagt ein Hinweis am Entwurf warum; der Beleg geht ohne Zahlteil statt mit einem falschen. Der Satz der
+      Zahlungsbedingungen nennt den Zahlteil; der Fuß nennt nie einen QR-IBAN, sondern das erste andere Konto oder keines. Lange Namen: der
+      Empfangsschein lässt die Straßen weg, der Zahlteil behält sie.
 - [x] Empfangsschein und Zahlteil in Liberation Sans 2.1.5 (SIL OFL 1.1, eingebettet, `THIRD-PARTY-NOTICES.md`), Größen nach der Richtlinie;
       der übrige Beleg bleibt in Lato.
 - [ ] Offen in P-18: Ziffern der MWST-Abrechnung (amtliche Quelle nicht geöffnet), BESR-ID/Referenzpräfix in den Bankdaten, eBill,
       de-CH in der Oberfläche, Zahlungen mit QR-Referenz (V-10, E-06), Prüfung im Validierungsportal von SIX.
+
+## Deutsche Firma
+
+Eine Firma in Deutschland bleibt wie auf `next`, mit EINER Ausnahme: ein Beleg in CHF wird für jede Firma auf 0,05 gerundet (die Rundung
+folgt der Währung des Belegs, `TaxProfiles.CashRoundingOf`). Die deutschen Tests laufen unverändert; `CountryDocumentTests.The_german_company_beside_them_stays_as_it_was`
+prüft es zusätzlich. Eine Firma, die heute „DE“ als Land neuer Kontakte gespeichert hat, behält es; ohne gespeicherten Wert gilt jetzt das
+Land der Firma (für eine deutsche Firma wieder „DE“). Eine Folge von tax-2 trifft auch Deutschland, aber
+nur falsche Daten: eine innergemeinschaftliche Lieferung an eine USt-IdNr. des eigenen Landes wird abgelehnt (`tax_buyer_vat_id_domestic`);
+vorher ging sie durch, wenn beim Kontakt ein anderes EU-Land stand.
 
 ## Quellen
 
@@ -109,17 +128,20 @@ Gelesen am 22.12.2026. „zu prüfen“ heißt: Feld steht in `ToCheck`, eine St
 
 | Wert | Quelle | Stand der Quelle |
 |---|---|---|
-| AT 20 %, 10 %, 13 % ab 1.1.2021 | RIS, UStG 1994 § 10 Abs. 1–3, Fassung 1.1.2021–30.6.2026 (BGBl. I Nr. 3/2021) und ab 1.7.2026; USP „Steuersätze und Steuerbefreiungen der Umsatzsteuer“ (BMF) | RIS 22.12.2026; USP aktualisiert 1.7.2026 |
+| AT 20 %, 10 %, 13 % (im Profil ab 1.1.2022) | RIS, UStG 1994 § 10 Abs. 1–3, Fassung 1.1.2021–30.6.2026 (BGBl. I Nr. 3/2021) und ab 1.7.2026; USP „Steuersätze und Steuerbefreiungen der Umsatzsteuer“ (BMF) | RIS 22.12.2026; USP aktualisiert 1.7.2026 |
 | AT 4,9 % ab 1.7.2026 (Anlage 3) | RIS, UStG 1994 § 10 Abs. 1a, Fassung ab 1.7.2026, BGBl. I Nr. 37/2026 | 22.12.2026 |
-| AT Speisen in der Gastronomie und Beherbergung 10 % | RIS § 10 Abs. 2; USP (Beherbergung unter 10 %) | wie oben; Beginn 2021 zu prüfen (befristete Sätze außerhalb § 10 nicht gelesen) |
+| AT Speisen in der Gastronomie und Beherbergung 10 % | RIS § 10 Abs. 2; USP (Beherbergung unter 10 %) | wie oben; im Profil ab 1.1.2022, der befristete Satz von 5 % (2020/2021) außerhalb § 10 ist nicht gelesen |
 | AT Kleinunternehmergrenze 55.000 EUR, Vorjahr und laufendes Jahr, 10 % Toleranz bis Jahresende | RIS, UStG 1994 § 6 Abs. 1 Z 27 (Fassung ab 1.1.2026, BGBl. I Nr. 98/2025); USP „Kleinunternehmerregelung ab 2025“ (brutto, seit 1.1.2025) | RIS 22.12.2026; USP 26.2.2025 |
 | AT Hinweis Steuerbefreiung; Hinweis „Steuerschuldnerschaft des Leistungsempfängers“ und UID des Empfängers | RIS, UStG 1994 § 11 Abs. 1 Z 3 lit. e, Abs. 1a | 22.12.2026; Wortlaut der Hinweise zu prüfen |
+| AT UID des Kunden bei mehr als 10.000 EUR Gesamtbetrag an ein Unternehmen (lit. b); UID des Lieferers (lit. i) | RIS, UStG 1994 § 11 Abs. 1 Z 3 lit. b und lit. i, Fassung ab 24.12.2025 | 22.12.2026; als Hinweis, nicht als Sperre, zu prüfen |
 | AT Ausfuhr § 6 Abs. 1 Z 1 iVm § 7; ig. Lieferung Art. 6 Abs. 1 iVm Art. 7 | RIS § 6; BMF Ausfüllhilfe U 1a-2025, Punkt 4 | U 1a Version 3.10.2025 |
 | AT KZ 011, 017, 019/020, 021, 037, 057/066, 060, 065, 070 | BMF Ausfüllhilfe U 1a-2025 (Punkte 1, 3, 4, 9–15, 19–30), U 30a-2026 (Version 20.8.2025) | zu prüfen |
 | AT KZ 124 (4,9 %), KZ 125 (ig. Erwerb 4,9 %) | BMF UVA-Struktur ab 7/2026 (24.4.2026), Dokumentenversion UVA ab 07/2026 (8.7.2026) | zu prüfen |
 | AT KZ 022/029/006 für 20/10/13 % | abgeleitet aus der Prüfformel des BMF (KZ006+007+022+029+037+052+124); die Zuordnung zum Satz steht in keiner geöffneten Quelle, das Formular U 30 war nicht abrufbar | zu prüfen |
 | AT KZ Kleinunternehmer | nicht erhoben (Punkt 10 der U 1a ohne Kennzahl im gelesenen Text) | leer, zu prüfen |
 | CH 8,1 %, 2,6 %, 3,8 % ab 1.1.2024 | ESTV „MWST-Steuersätze Schweiz“; MWSTG SR 641.20 Art. 25 (fedlex, Stand 1.1.2025) | ESTV aktualisiert 27.11.2026 |
+| CH Inland = Schweiz, Liechtenstein, Büsingen | ESTV „Versandhandel und Plattformbesteuerung“, Fußnote 1 (aktualisiert 27.11.2026) | 22.12.2026; Büsingen nicht abgebildet (P-18) |
+| CH Nummer im Register auf der Rechnung, die Steuernummer ersetzt sie nicht | MWSTG Art. 26 Abs. 2 lit. a nach dem Review; der Artikeltext auf fedlex war ohne JavaScript nicht abrufbar | zu prüfen |
 | CH Befreiung von der Steuerpflicht unter 100.000 CHF | MWSTG Art. 10 Abs. 2 lit. a (lit. c: 250.000 CHF für Vereine, nicht abgebildet) | Bemessung des Jahres zu prüfen |
 | CH Rechnungsinhalt (Satz und Steuerbetrag), Ausfuhr, Ort der Leistung, Margenbesteuerung, Bezugsteuer | MWSTG Art. 26 Abs. 2, Art. 23 Abs. 2 Ziff. 1, Art. 8 Abs. 1, Art. 24a, Art. 45 | Hinweistexte zu prüfen |
 | CH Ziffern der MWST-Abrechnung | nicht erhoben: die Formulare der ESTV antworteten mit 404 | leer, zu prüfen |
@@ -164,6 +186,40 @@ Gelesen am 22.12.2026. „zu prüfen“ heißt: Feld steht in `ToCheck`, eine St
 - **Nicht gebaut (Voraussetzungen fehlen):** ebInterface (V-08 läuft), Zahlungen (V-10), Auswertungen (W-05), DATEV (S-02), Seite „Steuer“
   (S-01), Editionen mit Steuerprofil (B-01 bis B-04), de-AT/de-CH im ganzen Textkatalog, RKSV (X-05). Siehe P-17 und P-18.
 - **Für spätere Pakete:** V-10 bucht gegen `Payable`, nicht `Gross`; der QR-Referenz eines Schweizer Belegs ist `SwissQrBills.QrReference(Nummer)`
-  (E-06 kann camt.054 daran zuordnen). Der Standardwert des Landes neuer Kontakte (`ContactsModule.DefaultCountry`) ist noch „DE“; eine
-  Firma in AT/CH setzt ihn in den Einstellungen. Die Namen der Steuerzeilen in `DocumentDto.Totals.TaxLines[].Label` sind noch die deutschen
+  (E-06 kann camt.054 daran zuordnen). Das Land neuer Kontakte ist ohne Einstellung das Land der Firma
+  (`ContactService.DefaultCountryAsync`). Die Namen der Steuerzeilen in `DocumentDto.Totals.TaxLines[].Label` sind noch die deutschen
   (`ToDto` kennt das Profil nicht); das Papier nimmt die des Landes.
+
+## Nachbesserung nach dem Review (22.12.2026)
+
+Das unabhängige Review fand 27 Punkte (zwei doppelt). Je Punkt der Test, der ihn festhält:
+
+| Punkt | Behoben | Test |
+|---|---|---|
+| tax-1 Liechtenstein | `TaxProfile.AlsoInland`/`IsInland` (CH: LI) in `Suggest` und `Check`; Büsingen in P-18 | `CountryProfileTests` (Zeilen CH/LI), `CountryDocumentTests` (Vaduz 8,1 %) |
+| tax-2 = companies-1 Land neuer Kontakte | `ContactService.DefaultCountryAsync`: Einstellung (ohne Vorgabe „DE“), sonst Land der Firma (Seite, API und Anschriften gehen alle über den Dienst; einen Import von Kontakten gibt es noch nicht); die Seite des Kontakts zeigt das Land der Firma nicht; `Check` lehnt `intra-eu-supply` mit einer UID des eigenen Landes ab | `A_contact_without_a_country_is_in_the_country_of_the_company`, `A_vat_id_of_the_own_country_is_no_intra_community_supply` |
+| tax-3 UID über 10.000 EUR | `BuyerVatIdAbove`, Tatsache „USt-IdNr. Kunde“ auf dem Papier, Hinweis ohne Sperre | `Austria_asks_for_the_vat_ids_without_blocking` |
+| tax-5 eigene UID | `TaxNumberReplacesVatId`, Fuß mit UID, Hinweis `tax_seller_vat_id_missing` ohne Sperre, Seite „Steuer“ | dito, `Swiss_paper…`, Zürich-Test (Fuß) |
+| tax-6 = companies-3, rounding-7 Namen | Satzklassen mit dem Namen des Landes in Formular und Ansicht; kein Schlüssel mehr sichtbar | `Every_case_and_class_of_every_profile_has_a_name_in_both_languages`, `A_stored_case_or_class…` |
+| tax-7 5 % | Profil AT ab 1.1.2022 | `CountryProfileTests` (2021-12-31 → `tax_rate_missing`) |
+| tax-8 MWST | `PrintDocument.TaxName`: Spalte, Steuerzeile, „enthaltene MWST“ | `Swiss_paper_says_mwst_everywhere_and_included_for_gross_prices` |
+| companies-2 Währung | neues Land bringt seine Währung, wenn die alte nur die Vorgabe war | `A_new_country_brings_its_currency_and_keeps_what_was_chosen` |
+| companies-4, -5 gespeicherter Fall/Satzklasse | gespeicherter Fall sperrt nichts und bleibt wählbar; Satzklasse neuer Artikel fällt auf `standard` | `A_stored_case_or_class_of_another_country_blocks_nothing` |
+| companies-6 Form der Nummer | `VatId.Format`: „CHE-123.456.789 MWST“ auf Papier und Seite; Fuß „MWST-Nr.“/„UID-Nr.“ | `A_number_is_printed_in_its_official_form`, Zürich-Test |
+| companies-7 Beispiele | Hinweis und Fehler nennen DE, ATU und CHE | `A_wrong_vat_id_names_the_forms_of_the_three_countries`; `CompanyPageTests` unverändert grün |
+| rounding-1, qrbill-3 Referenz | `SwissPayment` (eine Stelle für Papier, XML und Hinweis); BT-83 = Referenz des Zahlteils; Satz nennt den Zahlteil; Fuß ohne QR-IBAN | Zürich-Test (PaymentReference, Bedingungen, Fuß) |
+| rounding-2 Zahlungsart | 30 statt 58, wenn die Währung nicht EUR ist | Zürich-Test (TypeCode 30), `EInvoiceRoundingTests` (30 mit CHF, 58 mit EUR) |
+| rounding-4, -5 E-Rechnung | Grund = Name des Falls, wenn der Fall keinen Hinweis hat; keine VATEX-EU-Codes außerhalb der EU (außer O) | `A_swiss_company_without_vat_liability_issues_a_zugferd`, Export im Zürich-Test |
+| qrbill-1 lange Namen | Empfangsschein misst die Zeilen (Breiten von Liberation Sans) und lässt Straßen weg; Überschriften ≥ 6 pt | `The_long_addresses_of_real_customers_keep_the_receipt_on_its_page`, `Measured_lines…` |
+| qrbill-2 QR-IBAN nur CHF | `SwissQrBills.Check` | `A_bill_that_breaks_the_guidelines_is_refused`, `The_swiss_payment_part_follows…` |
+| qrbill-4 Inhaber | Zahlungsempfänger = Kontoinhaber, sonst Firmenname | `The_swiss_payment_part_follows…` |
+| qrbill-5 0,00 | kein Zahlteil ohne Zahlbetrag | dito |
+| qrbill-6 Kunde unvollständig | leeres Feld mit Eckmarken (52×20 mm, 65×25 mm) | dito, `A_bill_without_debtor_has_the_blank_fields…` |
+| qrbill-7 Land des Kunden | Anschrift ohne Land nimmt das Land des Kontakts | `The_swiss_payment_part_follows…` |
+| qrbill-8 5 mm | 5 mm unter dem Code | `A_bill_without_debtor_has_the_blank_fields_and_the_code_has_its_white_border` |
+| Hinweis statt stillem Weglassen | `qr_bill_account`, `qr_bill_qr_iban_chf`, `qr_bill_address`, `qr_bill_invalid` ohne Sperre | `The_swiss_payment_part_follows…` |
+
+Läufe am 22.12.2026 (unter der Sperre, lokal): Build ohne Warnung; Domain.Tests 438/438, Rendering.Tests 146/146; MatBiz.Tests mit Filter
+(Architecture, Contract, Documents, DemoTests, Contacts, Companies, Catalog, Migration, EInvoice, TestBase.DoorTests, Items, Wording) 262/262;
+Flows 20-settings, 30-stationery, 40-items, 50-contacts, 60-documents grün (301 Prüfungen), nach der letzten Änderung am Fuß noch einmal
+30-stationery und 60-documents (98 Prüfungen). KoSIT und veraPDF laufen nur in der CI.

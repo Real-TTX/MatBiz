@@ -28,8 +28,9 @@ fertiges Paket braucht, blieb liegen (X-04, Abschnitt „Österreich“, offener
 - Kennzahlen der U 30 ohne Lücke: KZ 000 neben den Satzfeldern, Kleinunternehmer, Bauleistungen (KZ 048/082), Schrott und UStBBKV
   (KZ 032/089), Erwerbe nach Satz (KZ 072/073/088); `TaxReportRule` kann bisher nur ein Basisfeld je Regel (S-01 entscheidet das Modell).
 - Zahlungen (V-10) und Auswertungen (W-05) in der Währung der Firma; Seite „Steuer“ (S-01) nach dem Profil; DATEV-Export entfällt.
-- Textkatalog de-AT, wo die Oberfläche vom deutschen Wort abweicht („UID-Nummer“, „Jänner“ nur wenn gewünscht), Standard-Land neuer Kontakte
-  aus dem Land der Firma statt `DE`.
+- Textkatalog de-AT, wo die Oberfläche vom deutschen Wort abweicht („UID-Nummer“, „Jänner“ nur wenn gewünscht).
+- Sätze vor 2022: den befristeten Satz von 5 % der Jahre 2020 und 2021 am Original lesen; bis dahin beginnt das Profil am 1.1.2022.
+- Die UID des Kunden über 10.000 EUR und die eigene UID sind Hinweise, keine Sperren; eine Steuerberatung entscheidet, ob sie sperren.
 - Steuerprofil als Feld der Editionen (B-01 bis B-04); RKSV mit X-05.
 - Prüfung aller `ToCheck` des Profils durch eine Steuerberatung in Österreich (wie S-04).
 
