@@ -30,9 +30,40 @@ public static class ListRunner
         ArgumentNullException.ThrowIfNull(select);
 
         var total = await all.CountAsync(ct);
+        var (query, narrowed) = Narrow(all, request, spec);
+        var matching = narrowed ? await query.CountAsync(ct) : total;
+        query = Sort(query, request, spec);
+
+        var pageSize = Math.Clamp(request.PageSize ?? spec.PageSize, 1, ListRequest.MaxPageSize);
+        var pages = Math.Max(1, (matching + pageSize - 1) / pageSize);
+        var page = Math.Clamp(request.Page, 1, pages);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).Select(select).ToListAsync(ct);
+        return new PageResult<TDto>(items, total, matching, page, pageSize);
+    }
+
+    /// <summary>
+    /// Every row of <paramref name="all"/> the request selects, without pages (an export, K-21): the search and the filters of
+    /// <paramref name="request"/>, its sort (the id breaks ties), each row made a DTO with <paramref name="select"/> in the database and read one by
+    /// one. Page and page size of the request do not count.
+    /// </summary>
+    public static IAsyncEnumerable<TDto> AllAsync<T, TDto>(
+        IQueryable<T> all,
+        ListRequest request,
+        ListSpec<T> spec,
+        Expression<Func<T, TDto>> select)
+    {
+        ArgumentNullException.ThrowIfNull(all);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(select);
+        return Sort(Narrow(all, request, spec).Query, request, spec).Select(select).AsAsyncEnumerable();
+    }
+
+    /// <summary>The search and the filters of <paramref name="request"/> that <paramref name="spec"/> offers; whether any applied.</summary>
+    private static (IQueryable<T> Query, bool Narrowed) Narrow<T>(IQueryable<T> all, ListRequest request, ListSpec<T> spec)
+    {
         var query = all;
         var narrowed = false;
-
         var search = request.Search?.Trim();
         if (!string.IsNullOrEmpty(search) && spec.Search is not null)
         {
@@ -49,18 +80,15 @@ public static class ListRunner
             }
         }
 
-        var matching = narrowed ? await query.CountAsync(ct) : total;
+        return (query, narrowed);
+    }
 
+    /// <summary>The sort of <paramref name="request"/> (an unknown one is the default one), the id as the last key.</summary>
+    private static IQueryable<T> Sort<T>(IQueryable<T> query, ListRequest request, ListSpec<T> spec)
+    {
         var sort = spec.Sorts.FirstOrDefault(s => s.Name == request.Sort) ?? spec.Sorts.FirstOrDefault(s => s.Name == spec.DefaultSort);
         var descending = request.Descending ?? (sort?.Name == spec.DefaultSort && spec.DefaultDescending);
-        var ordered = sort is null ? null : sort.Order(query, descending);
-        query = ThenById(ordered, query, descending);
-
-        var pageSize = Math.Clamp(request.PageSize ?? spec.PageSize, 1, ListRequest.MaxPageSize);
-        var pages = Math.Max(1, (matching + pageSize - 1) / pageSize);
-        var page = Math.Clamp(request.Page, 1, pages);
-        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).Select(select).ToListAsync(ct);
-        return new PageResult<TDto>(items, total, matching, page, pageSize);
+        return ThenById(sort?.Order(query, descending), query, descending);
     }
 
     /// <summary>The id as the last key of the order (when the row has one), so equal keys keep their place from page to page.</summary>

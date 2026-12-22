@@ -21,7 +21,8 @@ public sealed record ViewTab(string Label, string Href, bool Active, bool IsDefa
 /// <param name="Tabs">The tabs: "Alle" and the views.</param>
 /// <param name="SaveHref">The address of "Ansicht speichern".</param>
 /// <param name="ManageHref">The address of "Ansichten".</param>
-public sealed record ViewsModel(string Id, IReadOnlyList<ViewTab> Tabs, string SaveHref, string ManageHref);
+/// <param name="ExportHref">The address of "Exportieren" (K-21, <see cref="ListExport"/>); null when the list has no source the person may export.</param>
+public sealed record ViewsModel(string Id, IReadOnlyList<ViewTab> Tabs, string SaveHref, string ManageHref, string? ExportHref = null);
 
 /// <summary>Everything a list page draws (<see cref="ListViews.Page{T}"/>): views, toolbar, rows, empty state and pager.</summary>
 /// <typeparam name="T">The DTO of a row.</typeparam>
@@ -60,8 +61,11 @@ public sealed class ListPage<T>
 /// </summary>
 public static class ListViews
 {
-    /// <summary>The page of a list: views, toolbar and pager for <paramref name="state"/> and <paramref name="result"/> on the page <paramref name="action"/>.</summary>
-    public static ListPage<T> Page<T>(ListDefinitionDto definition, ListViewState state, PageResult<T> result, string action)
+    /// <summary>
+    /// The page of a list: views, toolbar and pager for <paramref name="state"/> and <paramref name="result"/> on the page <paramref name="action"/>;
+    /// <paramref name="exportHref"/> is the action "Exportieren" (<see cref="ListExport.HrefAsync"/>), null for none.
+    /// </summary>
+    public static ListPage<T> Page<T>(ListDefinitionDto definition, ListViewState state, PageResult<T> result, string action, string? exportHref = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(state);
@@ -72,7 +76,7 @@ public static class ListViews
             Definition = definition,
             Request = state.Request,
             Result = result,
-            Views = Views(definition, state, action),
+            Views = Views(definition, state, action) with { ExportHref = exportHref },
             Toolbar = toolbar,
             Pager = Pager(toolbar, result),
         };

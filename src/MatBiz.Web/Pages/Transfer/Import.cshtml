@@ -1,0 +1,78 @@
+@page
+@model MatBiz.Web.Pages.Transfer.ImportModel
+@{
+    Layout = "_BizLayout";
+    var target = Model.Target;
+    ViewData["Title"] = target is null ? L["transfer.Import.Choose"].Value : L["transfer.Import.Into", target.Label].Value;
+    ViewData["PageSub"] = L["transfer.Step1"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["transfer.Title"].Value, "/transfer"), (L["transfer.Import.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+@if (target is null)
+{
+    @if (Model.Targets.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@(new EmptyStateModel("upload", L["transfer.Import.Title"].Value, L["transfer.Import.None"].Value, true))" />
+    }
+    else
+    {
+        <div class="mat-card mat-card--flush">
+            <ul class="mat-itemlist" aria-label="@L["transfer.Import.Choose"]" id="import-targets">
+                @foreach (var t in Model.Targets)
+                {
+                    <li class="mat-item">
+                        <a class="mat-item__main" href="/transfer/import?type=@Uri.EscapeDataString(t.Type)">
+                            <span class="mat-item__lead">@UiHtml.Icon("upload")</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@t.Label</span>
+                                <span class="mat-item__text">@L["transfer.Import.Item", t.ModuleName, t.Fields.Count]</span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+}
+else
+{
+    <form class="mat-form" method="post" enctype="multipart/form-data" novalidate id="import-form">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="type" value="@target.Type" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mat-field name="file" kind="file" label="@L["transfer.Field.File"]" accept=".csv,.txt,.tsv" max-size="@(Model.Limits.MaxSizeMb + " MB")"
+                           hint="@L["transfer.Field.File.Hint", Model.Limits.MaxRows, Model.Limits.MaxSizeMb]" required full />
+            </div>
+        </div>
+        <mat-buttons save="@L["transfer.Upload"].Value" save-icon="upload" back="/transfer" />
+    </form>
+
+    <div class="mat-card mat-card--flush" id="import-fields">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title">@L["transfer.Fields.Title"]</h2>
+            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/transfer/import?type=@Uri.EscapeDataString(target.Type)&amp;handler=Template" download data-template>@UiHtml.Icon("download")<span>@L["transfer.Template"]</span></a>
+        </div>
+        <ul class="mat-itemlist" aria-label="@L["transfer.Fields.Title"]">
+            @foreach (var field in target.Fields)
+            {
+                <li class="mat-item" data-field="@field.Name">
+                    <div class="mat-item__main">
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@field.Label @if (field.Required) { <span class="mat-pill mat-pill--info">@L["transfer.Fields.Required"]</span> }</span>
+                            @if (!string.IsNullOrEmpty(field.Hint))
+                            {
+                                <span class="mat-item__text">@field.Hint</span>
+                            }
+                            @if (field.Aliases.Count > 0)
+                            {
+                                <span class="mat-item__text">@L["transfer.Fields.Aliases", string.Join(", ", field.Aliases)]</span>
+                            }
+                        </span>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+    <p class="mat-hint">@L["transfer.Fields.Hint"]</p>
+}

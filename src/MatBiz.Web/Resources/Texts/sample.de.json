@@ -35,6 +35,8 @@
   "sample.Module.Description": "Notizen als Vorlage für jedes Modul: Seite, Dienst und API.",
   "sample.Right.NotesRead": "Notizen lesen",
   "sample.Right.NotesWrite": "Notizen schreiben",
+  "sample.Right.NotesExport": "Notizen exportieren",
+  "sample.Import.Title.Hint": "Höchstens 200 Zeichen; eine Zeile ohne Titel wird ausgelassen.",
   "sample.Menu.Notes": "Notizen",
   "sample.Setting.Group.Mail": "Weiterleiten",
   "sample.Setting.Group.Service": "Dienst",

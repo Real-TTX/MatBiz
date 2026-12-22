@@ -7,6 +7,7 @@ using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Todos;
+using MatBiz.Kernel.Transfer;
 using MatBiz.Sample.Business;
 using MatBiz.Sample.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,9 @@ public sealed class SampleModule : BizModule
 
     /// <summary>The right to write notes.</summary>
     public const string NotesWrite = "sample.notes.write";
+
+    /// <summary>The right to export the notes as a CSV file (K-21).</summary>
+    public const string NotesExport = "sample.notes.export";
 
     /// <summary>The feature the client sees while the module is on.</summary>
     public const string NotesFeature = "sample.notes";
@@ -61,6 +65,7 @@ public sealed class SampleModule : BizModule
         .Database<SampleDbContext>()
         .Right(NotesRead, "sample.Right.NotesRead", RightLevel.Viewer)
         .Right(NotesWrite, "sample.Right.NotesWrite", RightLevel.Staff)
+        .Right(NotesExport, "sample.Right.NotesExport", RightLevel.Staff)
         .Menu(new MenuEntry("sample.Menu.Notes", "/sample", "file-text", NotesRead, Order: 10))
         .Create("sample.New", "/sample/Edit", "file-new", NotesWrite, order: 900)
         .Feature(NotesFeature)
@@ -78,6 +83,8 @@ public sealed class SampleModule : BizModule
         .CustomFields(NoteType, "sample.Fields.Note")
         .RecordType(NoteType, "sample.Record.Note", "file-text", "/sample/Edit?id={id}", NotesRead)
         .RecordSource<NoteSource>()
+        .ImportTarget<NoteImport>()
+        .ExportSource<NoteExport>()
         .Lookup("sample.mood", "sample.Lookup.Mood", new LookupSeed("good", "sample.Mood.Good"), new LookupSeed("calm", "sample.Mood.Calm"), new LookupSeed("busy", "sample.Mood.Busy"));
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)

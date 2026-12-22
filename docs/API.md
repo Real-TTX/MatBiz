@@ -140,3 +140,12 @@ Neben `me` und `changes`: `companies`, `company` (Stammdaten, Bankkonten, Logo),
 eigene Punkte mit `POST`, `PUT` mit `revision`, `DELETE`; jeder sichtbare Punkt mit `…/close` und `…/reopen`). Ihre Formen
 stehen in `/openapi/v1.json`. Ein Verwalter legt mit `POST accounts` und `"invite": true` ein Konto ohne Kennwort an und lädt es ein;
 `POST accounts/{id}/invite` sendet die Einladung erneut (K-24). Kennwörter gehen nie über die API.
+
+`transfer` (K-21): `GET transfer/targets` und `GET transfer/sources` nennen, was die Person importieren und exportieren darf (Recht
+`kernel.transfer.import` bzw. `kernel.transfer.export` und das Recht des Ziels oder der Quelle; ein Modul, das aus ist, fehlt).
+`POST transfer/imports/{type}` nimmt eine CSV-Datei (`multipart/form-data`, Feld `file`; `;`, `,` oder Tab, UTF-8 oder Windows-1252,
+höchstens `Transfer:MaxRows` Zeilen und `Transfer:MaxSizeMb` MB), ordnet die Spalten über ihre Überschriften zu und antwortet mit
+`ImportSummaryDto` (`rows`, `valid`, `invalid`, `imported`, `failed`, `errors` mit `line` der Datei, `field`, `message`); mit `dryRun=true`
+prüft sie nur und speichert nichts. Codes: `413 too_large`, `422 too_many_rows`, `not_csv`, `empty`, `required` (`field: mapping`).
+`GET transfer/exports/{type}` liefert die Quelle als CSV (Semikolon, UTF-8 mit BOM, `attachment`) und nimmt die Namen ihrer Liste mit
+(`q`, Filter, `sort`, `dir`), ohne Seitengrenze.

@@ -18,6 +18,7 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | `PriceMode` | Preise eines Belegs netto oder brutto |
 | `Tax.*` | Steuer-Engine: Länderprofil, Sätze mit Gültigkeit, Steuerfälle als Daten (Abschnitt „Tax") |
 | `Companies.*` | Stammdaten einer Firma: `Slug` (Kürzel aus dem Namen), `Iban` (Prüfsumme modulo 97), `Bic` (Form), `SenderLine` (Absenderzeile), `LogoImage` (Art eines Logos an seinen ersten Bytes, SVG ohne Skript) |
+| `Transfer.*` | CSV wie Tabellenprogramme: `Csv` (Lesen mit `;`, `,` oder Tab, Anführungszeichen, Umbruch in der Zelle, UTF-8/UTF-16/Windows-1252, Zeile der Datei je Datensatz; Schreiben mit `;`, BOM, Zellen gegen Formeln entschärft, Zahlen bleiben Zahlen), `ImportValue` (Zahlen deutsch und international, Ja/Nein, Enums), `ColumnMatch.AutoMap` (Spalte zu Feld über Name, Bezeichnung, Alias) |
 
 ## Tax
 

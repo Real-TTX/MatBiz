@@ -95,6 +95,9 @@ A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`
 (template: `Areas/sample/Pages/Index`); the API endpoint reads `ListRequests.Read(request, definition, pageSize: true)`.
+CSV import and export (K-21): an `IImportTarget` (rows through the module's service, `ImportRows.RunAsync`) and an `IExportSource` (rows through
+`ListRunner.AllAsync` with the list's request) in `Business/`, declared with `ImportTarget<T>()`/`ExportSource<T>()` in the manifest (template:
+`sample`'s `NoteTransfer.cs`); the list page passes `ListExport.HrefAsync(transfers, type, state.Request)` to `ListViews.Page` for "Exportieren".
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a

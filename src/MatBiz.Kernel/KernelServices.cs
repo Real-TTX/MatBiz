@@ -50,6 +50,9 @@ public static class KernelServices
         Notifications.NotificationServices.AddNotifications(services, configuration);
         Todos.TodoServices.AddTodos(services);
 
+        // K-21: import and export over the targets and sources of the modules
+        Transfer.TransferServices.AddTransfer(services, configuration);
+
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 

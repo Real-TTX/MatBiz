@@ -119,19 +119,7 @@ public sealed class SampleService
     /// <exception cref="BizException"><c>forbidden</c> (without <see cref="SampleModule.NotesWrite"/>), <c>required</c>, <c>too_long</c>, <c>not_found</c>, <c>no_company</c>, <c>conflict</c>.</exception>
     public async Task<SampleNoteDto> SaveAsync(SampleNoteInput input, long? revision, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(input);
-        _host.Actor.Demand(SampleModule.NotesWrite);
-        var title = input.Title?.Trim() ?? string.Empty;
-        if (title.Length == 0)
-        {
-            throw new BizException("required", "sample.Error.TitleRequired") { Field = nameof(SampleNoteInput.Title) };
-        }
-
-        if (title.Length > Note.TitleLength)
-        {
-            throw new BizException("too_long", "sample.Error.TitleTooLong", Note.TitleLength) { Field = nameof(SampleNoteInput.Title) };
-        }
-
+        var title = Check(input);
         Note note;
         if (input.Id is { } id)
         {
@@ -165,6 +153,56 @@ public sealed class SampleService
         _db.Note.Remove(note);
         _db.Publish(DeletedEvent, 1, new NoteEvent(note.AppId, note.Title));
         await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// The rules of <see cref="SaveAsync"/> without saving (the test run of an import, K-21): the right to write and the title.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>required</c>, <c>too_long</c>.</exception>
+    public Task ValidateAsync(SampleNoteInput input, CancellationToken ct = default)
+    {
+        Check(input);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Every note of the list (K-12) for <paramref name="request"/> without pages (an export, K-21): its search, filter and sort; none without a company.
+    /// </summary>
+    public async IAsyncEnumerable<SampleNoteDto> ExportAsync(ListRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_host.Actor.CompanyId is null)
+        {
+            yield break;
+        }
+
+        await foreach (var note in ListRunner.AllAsync(
+            _db.Note.AsNoTracking(),
+            request,
+            NoteList,
+            n => new SampleNoteDto(n.AppId, n.Title, n.Body, n.Revision) { Created = n.CreateDate, Updated = n.UpdateDate }).WithCancellation(ct))
+        {
+            yield return note;
+        }
+    }
+
+    /// <summary>The rules of a note: the right to write, a title of at most <see cref="Note.TitleLength"/> characters; the trimmed title.</summary>
+    private string Check(SampleNoteInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        _host.Actor.Demand(SampleModule.NotesWrite);
+        var title = input.Title?.Trim() ?? string.Empty;
+        if (title.Length == 0)
+        {
+            throw new BizException("required", "sample.Error.TitleRequired") { Field = nameof(SampleNoteInput.Title) };
+        }
+
+        if (title.Length > Note.TitleLength)
+        {
+            throw new BizException("too_long", "sample.Error.TitleTooLong", Note.TitleLength) { Field = nameof(SampleNoteInput.Title) };
+        }
+
+        return title;
     }
 
     private async Task<Note> FindAsync(Guid id, CancellationToken ct)

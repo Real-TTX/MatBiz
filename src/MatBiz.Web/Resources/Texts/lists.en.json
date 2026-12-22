@@ -10,6 +10,7 @@
   "lists.Views.Default": "Default",
   "lists.Views.Save": "Save view",
   "lists.Views.Manage": "Views",
+  "lists.Export": "Export",
   "lists.Views.Title": "Views",
   "lists.Views.Sub": "Your saved views: search, filters, sort and columns of a list under a name.",
   "lists.Views.Empty.Title": "No views yet",

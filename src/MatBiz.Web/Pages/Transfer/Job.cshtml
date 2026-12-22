@@ -1,0 +1,141 @@
+@page
+@model MatBiz.Web.Pages.Transfer.JobModel
+@using System.Globalization
+@using MatBiz.Contracts.Transfer
+@using MatBiz.Kernel.Transfer
+@{
+    Layout = "_BizLayout";
+    var job = Model.Job;
+    var done = job.Status is ImportJobStatus.Completed or ImportJobStatus.Failed;
+    ViewData["Title"] = job.FileName;
+    ViewData["PageSub"] = done ? L[TransferLabels.Status(job.Status)].Value
+        : job.Status == ImportJobStatus.Checked ? L["transfer.Step3", job.TargetLabel].Value
+        : L["transfer.Step2", job.TargetLabel].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["transfer.Title"].Value, "/transfer"), (job.FileName, null) };
+    ViewData["Width"] = "narrow";
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+
+@if (done)
+{
+    <div class="mat-alert @(job.Status == ImportJobStatus.Completed && job.Failed == 0 ? "mat-alert--success" : "mat-alert--warning")" id="job-done" role="status">
+        @UiHtml.Icon(job.Failed == 0 && job.Status == ImportJobStatus.Completed ? "check" : "alert")
+        <div class="mat-alert__body">@L["transfer.Done.Text", job.Imported, job.Failed]</div>
+    </div>
+}
+else if (Model.Target is null)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="job-target-gone">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["transfer.Error.TargetGone"]</div></div>
+}
+else if (!job.HasFile)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" id="job-file-gone">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["transfer.Error.FileGone"]</div></div>
+}
+
+@if (Model.CanCheck)
+{
+    <form class="mat-form" method="post" asp-page-handler="Check" novalidate id="job-mapping">
+        <input type="hidden" name="Id" value="@job.Id" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["transfer.Map.Title"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-hint">@L["transfer.Map.Text", job.Rows]</p>
+                @foreach (var field in Model.Target!.Fields)
+                {
+                    var selected = Model.Current.TryGetValue(field.Name, out var index) ? index.ToString(CultureInfo.InvariantCulture) : MatBiz.Web.Pages.Transfer.JobModel.NoColumn.ToString(CultureInfo.InvariantCulture);
+                    <mat-field name="@($"Map[{field.Name}]")" id="@($"map-{field.Name}")" kind="select" label="@field.Label" value="@selected" options="Model.Columns"
+                               hint="@field.Hint" required="@field.Required" full />
+                }
+            </div>
+        </div>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn @(job.Status == ImportJobStatus.Checked ? "mat-btn--secondary" : "mat-btn--primary")" id="job-check">@UiHtml.Icon("check")<span>@(job.Status == ImportJobStatus.Checked ? L["transfer.Check.Again"] : L["transfer.Check"])</span></button>
+            <a class="mat-btn mat-btn--ghost" href="/transfer">@UiHtml.Icon("back")<span>@L["transfer.Back"]</span></a>
+        </div>
+    </form>
+}
+
+@if (job.Status != ImportJobStatus.Uploaded)
+{
+    <div id="result" class="mat-stack">
+        <div class="mat-stats" id="job-stats">
+            <div class="mat-stat">
+                <span class="mat-stat__label">@L["transfer.Stat.Rows"]</span>
+                <span class="mat-stat__value" id="job-rows">@job.Rows</span>
+            </div>
+            @if (done)
+            {
+                <div class="mat-stat mat-stat--success">
+                    <span class="mat-stat__label">@L["transfer.Stat.Imported"]</span>
+                    <span class="mat-stat__value" id="job-imported">@job.Imported</span>
+                </div>
+                <div class="mat-stat @(job.Failed > 0 ? "mat-stat--warning" : null)">
+                    <span class="mat-stat__label">@L["transfer.Stat.Failed"]</span>
+                    <span class="mat-stat__value" id="job-failed">@job.Failed</span>
+                </div>
+            }
+            else
+            {
+                <div class="mat-stat mat-stat--success">
+                    <span class="mat-stat__label">@L["transfer.Stat.Valid"]</span>
+                    <span class="mat-stat__value" id="job-valid">@job.Valid</span>
+                </div>
+                <div class="mat-stat @(job.Invalid > 0 ? "mat-stat--warning" : null)">
+                    <span class="mat-stat__label">@L["transfer.Stat.Invalid"]</span>
+                    <span class="mat-stat__value" id="job-invalid">@job.Invalid</span>
+                </div>
+            }
+        </div>
+
+        @if (Model.CanRun)
+        {
+            <form method="post" asp-page-handler="Run" class="mat-btn-row" id="job-run-form">
+                <input type="hidden" name="Id" value="@job.Id" />
+                <button type="submit" class="mat-btn mat-btn--primary" id="job-run">@UiHtml.Icon("upload")<span>@L["transfer.Run", job.Valid]</span></button>
+            </form>
+            @if (job.Invalid > 0)
+            {
+                <p class="mat-hint">@L["transfer.Run.Hint", job.Invalid]</p>
+            }
+        }
+
+        @if (job.Errors.Count > 0)
+        {
+            <div id="job-errors">
+                <h2>@L["transfer.Errors.Title"]</h2>
+                @if (job.ErrorCount > job.Errors.Count)
+                {
+                    <p class="mat-hint">@L["transfer.Errors.First", job.Errors.Count, job.ErrorCount]</p>
+                }
+                <mat-table caption="@L["transfer.Errors.Title"]">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="mat-num">@L["transfer.Report.Line"]</th>
+                            <th scope="col">@L["transfer.Errors.Field"]</th>
+                            <th scope="col">@L["transfer.Report.Message"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var error in job.Errors)
+                        {
+                            <tr>
+                                <td class="mat-num mat-table__primary" data-label="@L["transfer.Report.Line"]">@error.Line</td>
+                                <td data-label="@L["transfer.Errors.Field"]">@Model.FieldLabel(error.Field)</td>
+                                <td data-label="@L["transfer.Report.Message"]">@error.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+                <div class="mat-btn-row">
+                    <a class="mat-btn mat-btn--secondary" href="/transfer/job?id=@job.Id.ToString("D")&amp;handler=Errors" download id="job-error-report">@UiHtml.Icon("download")<span>@L["transfer.Errors.Download"]</span></a>
+                </div>
+            </div>
+        }
+    </div>
+}
+@if (done)
+{
+    <div class="mat-btn-row">
+        <a class="mat-btn mat-btn--secondary" href="/transfer">@UiHtml.Icon("back")<span>@L["transfer.Back"]</span></a>
+    </div>
+}

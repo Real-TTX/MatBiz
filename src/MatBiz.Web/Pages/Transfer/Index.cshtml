@@ -1,0 +1,126 @@
+@page
+@model MatBiz.Web.Pages.Transfer.IndexModel
+@using MatBiz.Kernel.Transfer
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["transfer.Title"].Value;
+    ViewData["PageSub"] = L["transfer.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["transfer.Crumb.Settings"].Value, "/Settings"), (L["transfer.Title"].Value, null) };
+}
+<div class="mat-stack" id="transfer">
+    <div class="mat-card mat-card--flush" id="transfer-import">
+        <div class="mat-card__head"><h2 class="mat-card__title">@UiHtml.Icon("upload") @L["transfer.Import.Title"]</h2></div>
+        @if (!Model.CanImport)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["transfer.Import.NoRight"]</p></div>
+        }
+        else if (Model.Targets.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["transfer.Import.None"]</p></div>
+        }
+        else
+        {
+            <div class="mat-card__body"><p class="mat-hint">@L["transfer.Import.Text"]</p></div>
+            <ul class="mat-itemlist" aria-label="@L["transfer.Import.Title"]">
+                @foreach (var target in Model.Targets)
+                {
+                    <li class="mat-item" data-target="@target.Type">
+                        <a class="mat-item__main" href="/transfer/import?type=@Uri.EscapeDataString(target.Type)">
+                            <span class="mat-item__lead">@UiHtml.Icon("upload")</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@target.Label</span>
+                                <span class="mat-item__text">@L["transfer.Import.Item", target.ModuleName, target.Fields.Count]</span>
+                            </span>
+                        </a>
+                        <span class="mat-item__aside">
+                            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="/transfer/import?type=@Uri.EscapeDataString(target.Type)&amp;handler=Template" download data-template>@UiHtml.Icon("download")<span>@L["transfer.Template"]</span></a>
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="mat-card mat-card--flush" id="transfer-export">
+        <div class="mat-card__head"><h2 class="mat-card__title">@UiHtml.Icon("download") @L["transfer.Export.Title"]</h2></div>
+        @if (!Model.CanExport)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["transfer.Export.NoRight"]</p></div>
+        }
+        else if (Model.Sources.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["transfer.Export.None"]</p></div>
+        }
+        else
+        {
+            <div class="mat-card__body"><p class="mat-hint">@L["transfer.Export.Text"]</p></div>
+            <ul class="mat-itemlist" aria-label="@L["transfer.Export.Title"]">
+                @foreach (var source in Model.Sources)
+                {
+                    <li class="mat-item" data-source="@source.Type">
+                        <a class="mat-item__main" href="/transfer/export?type=@Uri.EscapeDataString(source.Type)" download>
+                            <span class="mat-item__lead">@UiHtml.Icon("download")</span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@source.Label</span>
+                                <span class="mat-item__text">@L["transfer.Export.Item", source.ModuleName, source.Columns.Count]</span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    @if (Model.CanImport)
+    {
+        <div id="transfer-jobs">
+            <h2>@L["transfer.Jobs.Title"]</h2>
+            @if (Model.Jobs.Items.Count == 0)
+            {
+                <partial name="_MatEmpty" model="@(new EmptyStateModel("upload", L["transfer.Jobs.Empty.Title"].Value, L["transfer.Jobs.Empty.Text"].Value, true))" />
+            }
+            else
+            {
+                <mat-table caption="@L["transfer.Jobs.Title"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["transfer.Jobs.File"]</th>
+                            <th scope="col" class="mat-num">@L["transfer.Jobs.Rows"]</th>
+                            <th scope="col" class="mat-num">@L["transfer.Jobs.Imported"]</th>
+                            <th scope="col" class="mat-num">@L["transfer.Jobs.Errors"]</th>
+                            <th scope="col">@L["transfer.Jobs.Status"]</th>
+                            <th scope="col">@L["transfer.Jobs.Created"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var job in Model.Jobs.Items)
+                        {
+                            var errors = job.Status is MatBiz.Contracts.Transfer.ImportJobStatus.Completed or MatBiz.Contracts.Transfer.ImportJobStatus.Failed ? job.Failed : job.Invalid;
+                            <tr>
+                                <td class="mat-table__primary" data-label="@L["transfer.Jobs.File"]">
+                                    <a href="@MatBiz.Web.Pages.Transfer.IndexModel.JobHref(job)">@job.FileName</a>
+                                    <div class="mat-muted">@job.TargetLabel</div>
+                                </td>
+                                <td class="mat-num" data-label="@L["transfer.Jobs.Rows"]">@job.Rows</td>
+                                <td class="mat-num" data-label="@L["transfer.Jobs.Imported"]">@job.Imported</td>
+                                <td class="mat-num" data-label="@L["transfer.Jobs.Errors"]">
+                                    @if (errors > 0)
+                                    {
+                                        <span class="mat-pill mat-pill--warn">@errors</span>
+                                    }
+                                    else
+                                    {
+                                        <span>0</span>
+                                    }
+                                </td>
+                                <td data-label="@L["transfer.Jobs.Status"]"><span class="@("mat-pill mat-pill--" + MatBiz.Web.Pages.Transfer.IndexModel.Tone(job.Status))">@L[TransferLabels.Status(job.Status)]</span></td>
+                                <td data-label="@L["transfer.Jobs.Created"]">@UiDates.Stamp(job.CreatedAt.UtcDateTime)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+                <partial name="_MatPager" model="Model.Pager" />
+            }
+        </div>
+    }
+</div>

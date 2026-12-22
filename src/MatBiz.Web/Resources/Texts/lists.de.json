@@ -10,6 +10,7 @@
   "lists.Views.Default": "Standard",
   "lists.Views.Save": "Ansicht speichern",
   "lists.Views.Manage": "Ansichten",
+  "lists.Export": "Exportieren",
   "lists.Views.Title": "Ansichten",
   "lists.Views.Sub": "Deine gespeicherten Ansichten: Suche, Filter, Sortierung und Spalten einer Liste unter einem Namen.",
   "lists.Views.Empty.Title": "Noch keine Ansichten",

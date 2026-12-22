@@ -16,4 +16,9 @@
     }
     <a class="mat-tab" href="@Model.SaveHref" data-view-save>@UiHtml.Icon("plus")<span>@L["lists.Views.Save"]</span></a>
     <a class="mat-tab" href="@Model.ManageHref" data-view-manage>@UiHtml.Icon("settings")<span>@L["lists.Views.Manage"]</span></a>
+    @if (Model.ExportHref is { } export)
+    {
+        @* K-21: the CSV of the list's source with the search, filters and sort shown now *@
+        <a class="mat-tab" href="@export" download data-list-export>@UiHtml.Icon("download")<span>@L["lists.Export"]</span></a>
+    }
 </nav>

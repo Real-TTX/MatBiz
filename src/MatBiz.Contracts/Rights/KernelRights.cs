@@ -41,4 +41,10 @@ public static class KernelRights
 
     /// <summary>"Mail-Protokoll lesen": the log of the company's mails (<c>/Settings/Mail/Log</c>, <c>GET /api/apps/v1/mail/deliveries</c>).</summary>
     public const string MailRead = "kernel.mail.read";
+
+    /// <summary>"Importieren": CSV files into the targets of the modules (<c>/transfer/import</c>, <c>POST /api/apps/v1/transfer/imports/{type}</c>; K-21), always with the right of the target.</summary>
+    public const string TransferImport = "kernel.transfer.import";
+
+    /// <summary>"Exportieren": the sources of the modules as CSV (<c>/transfer/export</c>, <c>GET /api/apps/v1/transfer/exports/{type}</c>; K-21), always with the right of the source.</summary>
+    public const string TransferExport = "kernel.transfer.export";
 }

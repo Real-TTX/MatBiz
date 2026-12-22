@@ -35,6 +35,8 @@
   "sample.Module.Description": "Notes as the template of every module: page, service and API.",
   "sample.Right.NotesRead": "Read notes",
   "sample.Right.NotesWrite": "Write notes",
+  "sample.Right.NotesExport": "Export notes",
+  "sample.Import.Title.Hint": "At most 200 characters; a row without a title is left out.",
   "sample.Menu.Notes": "Notes",
   "sample.Setting.Group.Mail": "Forwarding",
   "sample.Setting.Group.Service": "Service",
