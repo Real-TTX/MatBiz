@@ -1,0 +1,17 @@
+namespace MatBiz.Tests.Architecture;
+
+/// <summary>The pages: they call services, live in their folders and carry no inline style or script (the security header of F-05 forbids both).</summary>
+public sealed class PageTests
+{
+    [Fact]
+    public void Page_models_take_no_DbContext() =>
+        Expect.None(ArchitectureRules.PageModelDependencies([Layers.Web, Layers.Host]));
+
+    [Fact]
+    public void Every_page_lives_under_Pages_or_an_area() =>
+        Expect.None(ArchitectureRules.PagesOutsideTheirFolders(Repo.Web).Concat(ArchitectureRules.PagesOutsideTheirFolders(Repo.Host)));
+
+    [Fact]
+    public void No_page_has_an_inline_style_or_script() =>
+        Expect.None(ArchitectureRules.InlineStylesAndScripts([Repo.Web, Repo.Host]));
+}

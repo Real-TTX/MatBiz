@@ -29,6 +29,24 @@ The previous MatBiz lives on branch `gen2` (tag `gen2-final`). Read it with `git
 
 Pages and API call services only: no DbContext, no EF Core, no `IQueryable` outside a module's `Data/` and `Business/`.
 
+The rules, enforced by `tests/MatBiz.Tests/Architecture` (each one a function in `ArchitectureRules.cs` that names the type or `path:line`);
+an exception is a named entry in the list of that test, with a comment why:
+
+- `MatBiz.Domain` references only `System.*` and pure domain packages (`MatBill.Domain`); `MatBiz.Contracts` only the domain.
+- The kernel and the modules know no web: no ASP.NET Core but `Microsoft.AspNetCore.DataProtection.Abstractions`, no `MatBiz.Web`, no
+  host, no `HttpContext`, `IHttpContextAccessor`, `HttpRequest` or `HttpResponse` in their code.
+- `MatBiz.Web` and the host use no EF Core, no Npgsql and no type of a `*.Data` or `*.Models` namespace.
+- `InternalsVisibleTo` in the kernel and the modules names test projects only.
+- No module references another module; the kernel references no module.
+- A module has `Models/`, `Data/` and `Business/` and no pages; every `Areas/<id>` and `Api/<id>` of `MatBiz.Web` belongs to a module
+  and has `<id>.de.json` and `<id>.en.json`.
+- DbContexts, migrations and entities are internal; services take and return no `IQueryable`, `Expression`, EF Core or data types.
+- Services take `IBizHost` and what comes from MatBiz, `System.*`, `Microsoft.Extensions.*` or data protection, never the request.
+- Page models take no DbContext; a page lives under `Pages/` or `Areas/<id>/Pages/`; no `style` attribute, no inline `<script>`.
+- Every text exists in German and English with the same placeholders, in one file, its key starting with the file's name; every key the
+  code uses (`L["…"]`, `Text.T`, `Text.In`, `"<file>.<Part>…"`) is in the catalogue; no umlaut or ß in a literal of `.cs` code.
+- MatBiz starts without any platform variable (`MAT_*`, `MATIDENTITY_*`, `MATSMTP_*`) and on an empty data folder.
+
 ## Commands
 
 - Build: `dotnet build MatBiz.slnx` (warnings are errors). MatBill.Domain comes from GitHub Packages: set `NUGET_AUTH_TOKEN` to a token
