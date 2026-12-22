@@ -10,10 +10,12 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Platform;
 using MatBiz.Kernel.Settings;
+using MatBiz.Kernel.Texts;
 using MatBiz.Kernel.Todos;
 using MatBiz.Tests.Contacts;
 using MatBiz.Tests.Items;
 using MatBiz.Tests.Support;
+using MatBiz.Web.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Companies;
@@ -70,6 +72,13 @@ public sealed class CompanyDayTests
 
     /// <summary>The zone is part of the company's master data (<c>/Company</c>); a second one in the settings would only contradict it.</summary>
     [Fact]
-    public void The_settings_have_no_time_zone_beside_the_one_of_the_company() =>
+    public void The_settings_have_no_time_zone_beside_the_one_of_the_company()
+    {
         Assert.DoesNotContain(KernelSettings.Definitions, d => d.Key.Contains("timeZone", StringComparison.OrdinalIgnoreCase));
+
+        // and no text of the settings promises one
+        var texts = TextCatalog.Entries(typeof(MatBizWeb).Assembly).Where(e => e.File == "settings").ToList();
+        Assert.NotEmpty(texts);
+        Assert.DoesNotContain(texts, e => e.Text.Contains("Zeitzone", StringComparison.OrdinalIgnoreCase) || e.Text.Contains("time zone", StringComparison.OrdinalIgnoreCase));
+    }
 }
