@@ -21,7 +21,24 @@
         "wide" => "mat-page mat-page--wide",
         _ => "mat-page",
     };
-    var actions = IsSectionDefined("TopActions") ? await RenderSectionAsync("TopActions") : null;
+    // RenderSectionAsync writes the section where it is called and returns nothing: the page's icons are caught in a buffer of their own, so the
+    // header bar draws them (before, they landed above the frame)
+    Microsoft.AspNetCore.Html.IHtmlContent? actions = null;
+    if (IsSectionDefined("TopActions"))
+    {
+        using var buffer = new System.IO.StringWriter();
+        PushWriter(buffer);
+        try
+        {
+            await RenderSectionAsync("TopActions");
+        }
+        finally
+        {
+            PopWriter();
+        }
+
+        actions = new Microsoft.AspNetCore.Html.HtmlString(buffer.ToString());
+    }
     var tagline = !shell.HasSwitcher && shell.Company is { } company ? company.Name : L["host.Shell.Tagline"].Value;
 }
 <!DOCTYPE html>

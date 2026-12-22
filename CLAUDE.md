@@ -89,6 +89,10 @@ found at the start, switched per company; K-05), one line in `MatBiz.slnx`, page
 `<Name>Demo : IDemoData`. Its menu comes from the manifest (`Menu(…)` in the module's `Area`, `Create(…)` for "New", counts as
 `services.AddMenuBadge<T>()`; K-11); the frame (`src/MatBiz/Pages/Shared/_Layout.cshtml` with `ShellFactory`) draws it, nobody edits a menu.
 
+A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
+`EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a
+section of it registers an `IEditionStep` (`services.AddEditionStep<T>()`).
+
 ## Gotchas
 
 - Write files with the editor tools, not heredocs: backslashes, `$`, backticks and apostrophes get mangled by the shell of the tool.

@@ -27,6 +27,10 @@ public sealed class EditionPageTests(EditionsFactory app)
         Assert.Contains("id=\"core-count\">3 von 3 an", html, StringComparison.Ordinal);
         Assert.Contains("id=\"extensions-count\">0 von 3 an", html, StringComparison.Ordinal);
         Assert.Contains("id=\"menu-preview\"", html, StringComparison.Ordinal);
+
+        // the button of the menu's preview stands in the header bar, not above the frame
+        Assert.Matches("<div class=\"mat-topbar__actions\">\\s*<button type=\"button\" class=\"mat-btn mat-btn--secondary\" id=\"menu-preview-open\"", html);
+        Assert.True(html.IndexOf("id=\"menu-preview-open\"", StringComparison.Ordinal) > html.IndexOf("<body", StringComparison.Ordinal));
         Assert.Contains("href=\"/Settings/Module?id=shop\"", html, StringComparison.Ordinal);
 
         // the filter of the extensions: only those that are on

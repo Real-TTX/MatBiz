@@ -150,3 +150,35 @@ Schema `kernel`, Entität `internal` als `IEntityTypeConfiguration` in `src/MatB
 - Eine Branche ist nie ein `if` im Code. Braucht sie ein Verhalten, das sich nicht als Modul, Einstellung, Feld oder Begriff
   ausdrücken lässt, fehlt ein Modul oder eine Einstellung; das wird ein Vorschlag, kein Sonderfall hier. Begriffe ersetzen nur Texte
   der Oberfläche: Schlüssel der API, Namen von Rechten und Ereignissen bleiben in jeder Branche gleich.
+
+## Stand nach K-06
+
+- **Format:** Kopf `id`, `version`, `icon` (Vorgabe `layers`), `order` (Vorgabe 100), `sample`; die Abschnitte wie oben. `menu.areaOrder`
+  nennt die Bereiche mit ihren englischen Namen `sales`, `goods`, `finance`, `operations`. `lookups`: Liste →
+  `{ "label": {de, en}, "values": [ { "key", "label": {de, en} } ] }` (`label` der Liste nur für `custom.*`). `fields`: Liste von
+  `{ "record", "key", "type" (Name aus CustomFieldType, keine Reference), "label", "lookup", "section", "required" }`. `settings`:
+  `"<modul>.<schlüssel>": Text | Zahl | true/false`, nur Einstellungen der Ebene Firma, keine Geheimnisse. Werte und Felder entstehen in der
+  Sprache der Firma (`Company.Language`). Ein Name der Datei ist ihre Id; die Prüfung steht in `EditionRules.Problems`.
+- **Entwicklung:** `src/MatBiz.Kernel/Editions/Development/muster.json` („Musterbranche“) gibt es nur mit `Modules:Sample` (wie das
+  Beispielmodul); E2E `tests/e2e/flows/13-modules.mjs` wendet sie auf Klangwerk an und nimmt sie am Ende mit „Eigene Auswahl“ zurück.
+- **Begriffe:** `TextCatalog.UseOverlay(ITextOverlay)` (neu, F-02-Naht) legt die Begriffe der Firma über den Katalog; `Text.T`, `Text.In`
+  und `L` fragen zuerst dort (`TextCatalog.FindInCatalog`/`Has` fragen ohne). Gesetzt wird das je Anfrage (`app.UseEditionTerms()` nach
+  `RequestCompanyMiddleware`) und bei jedem `IBizHost.RunAs` über die neue Naht `IActorScopeListener` in `ActorScope`. Ein Host ohne
+  `ActorScope` (MatCloud später) muss beides selbst tun. Ein Begriff kann auch einen Bereich umbenennen (`kernel.Area.Operations`).
+- **Branche je Firma:** `EditionState` (Singleton, `IDatabaseCache`) hält Firma → Branche im Speicher, wie `ModuleRegistry`.
+  `IMenuAreas` ist jetzt `EditionMenuAreas` (scoped, `services.Replace`).
+- **Anwenden:** Wer anwenden darf (`kernel.modules.manage`), bekommt für die Dauer des Anwendens auch die Rechte für Wertelisten,
+  Felder, Einstellungen und Nummern (die Schritte rufen deren Dienste). Ein Schritt, der scheitert, landet als `EditionProblemDto` im
+  Ergebnis; Module scheitern einzeln. Zeile `CompanyEdition` und Audit `edition.applied` (Zusammenfassung `<id> <version>`, als der
+  Handelnde, beim Systemakteur „System“); zweimal anwenden schreibt die Zeile nicht neu. „Eigene Auswahl“ ist `ClearAsync` (auch
+  `ApplyAsync(null)`), Zeile mit leerer `EditionId`.
+- **Für spätere Pakete:** K-22 ruft `EditionService.ApplyAsync(id)` bzw. `ClearAsync()` als `BizActor.System(companyId)` und nimmt den
+  Code `edition_unknown` (Feld `edition`); `EditionCatalog.All` liefert die Karten. K-18 (`home`), V-07 (`templates`), S-01 (`tax`)
+  melden ihren Schritt mit `AddEditionStep<T>` an; bis dahin zeigt die Vorschau „wird noch nicht angewendet“. Für `sample` gibt es keinen
+  Schritt: Die Seeder der Branchen (B-01 bis B-04) wenden ihre Branche selbst an. Die Tests bringen eigene Branchen über die interne
+  `EditionSource` und ihre Namen über `tests/MatBiz.Tests/Resources/Texts` (`EditionsFactory`).
+- **Seite:** Schalter = Formular mit `mat-switch`, `wwwroot/js/modules.js` sendet es bei Änderung, ohne Skript ein Knopf unter
+  `noscript` (Vorschlag für MatUi: ein Schalter als Sendeknopf). Fehlen Voraussetzungen, fragt die Seite über `?ask=<id>` nach. Filter
+  der Erweiterungen als `mat-seg` mit Links (`?filter=recommended|on`). Die zweite Zeile unter der Firma („Branche: …“) setzt
+  `ShellFactory` für eine angemeldete Sitzung; bei „Eigene Auswahl“ bleibt sie leer.
+- **API:** `EditionsApi` hat zusätzlich `GET editions/current` (204 ohne Wahl); unbekannte Branche 404 `edition_unknown`.
