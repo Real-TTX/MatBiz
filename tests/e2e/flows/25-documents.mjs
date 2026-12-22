@@ -68,6 +68,8 @@ export default async function documents({ page, base, view, check, shot, noOverf
       await page.fill('#line-form [name="Line.Quantity"]', '12');
       await page.waitForFunction(() => document.querySelector('[data-doc-line-amount]')?.textContent.includes('1.068'));
       check((await page.textContent('[data-doc-line-amount]'))?.includes('1.068,00'), 'the amount of line 1 comes from the server (12 × 89,00)');
+      const rate = await page.evaluate(() => document.querySelector('#line-form [name="Line.RateClass"]').closest('.mat-picker').querySelector('.mat-picker__trigger').textContent);
+      check(rate?.includes('19'), `the rate on screen is the rate posted (${rate?.trim()})`);
       check(await noOverflow(page), `the page of a line fits ${view.width} px`);
       await top(page, '#line-form');
       await shot('documents-line');
@@ -115,6 +117,12 @@ export default async function documents({ page, base, view, check, shot, noOverf
   }
 
   await pictures(page, shot, 'documents-editor');
+
+  // the title of a line saves the head first: the discount typed above is still there when the person comes back
+  await go(`${rows}:first-child [data-doc-line-link]`);
+  check(new URL(page.url()).pathname === '/sample/Notes/Line', 'the title of a line opens its page');
+  await go('#line-form [data-line-back]');
+  check(await page.inputValue('#doc-form [name="Input.Discount"]') === '5', 'the discount typed before opening a line is stored');
 
   // save: the draft opens again with its lines and the discount
   await go('#doc-form .mat-btn-row--form button[type="submit"]:not([formaction])');
