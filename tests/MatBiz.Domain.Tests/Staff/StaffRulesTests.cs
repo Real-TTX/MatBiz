@@ -34,6 +34,36 @@ public sealed class StaffRulesTests
     }
 
     [Fact]
+    public void The_hours_that_passed_when_the_clocks_are_changed()
+    {
+        // October: an hour comes twice; March: an hour is missing
+        Assert.Equal(6m, StaffRules.Hours(new TimeOnly(1, 0), new TimeOnly(6, 0), 0, 60));
+        Assert.Equal(0.33m, StaffRules.Hours(new TimeOnly(2, 50), new TimeOnly(2, 10), 0, 60));
+        Assert.Equal(3.5m, StaffRules.Hours(new TimeOnly(1, 0), new TimeOnly(6, 0), 30, -60));
+        Assert.Equal(0, StaffRules.Minutes(new TimeOnly(9, 0), new TimeOnly(8, 0)));
+    }
+
+    [Fact]
+    public void Working_days_reach_the_last_day_of_the_calendar() =>
+        Assert.Equal(1, StaffRules.WorkingDays(DateOnly.MaxValue, DateOnly.MaxValue));
+
+    [Fact]
+    public void A_holiday_entered_after_an_absence_does_not_lower_the_target_twice()
+    {
+        var monday = new DateOnly(2026, 11, 2);
+        AbsenceSpan[] vacation = [new(AbsenceKind.Vacation, AbsenceStatus.Approved, monday, monday.AddDays(4), 5)];
+
+        // fifteen working days, one of them a holiday, four of the others vacation: ten days of eight hours
+        Assert.Equal(80m, Target(StaffRules.DefaultWorkdays, [new DateOnly(2026, 11, 5)]));
+
+        // from now on Monday to Thursday, ten hours a day: twelve working days, four of them vacation
+        Assert.Equal(80m, Target([DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], []));
+
+        decimal Target(IReadOnlyList<DayOfWeek> workdays, DateOnly[] holidays) =>
+            StaffRules.YearSummary(2026, new DateOnly(2026, 11, 20), 30, 40m, workdays, monday, null, holidays, vacation, 0).TargetHours;
+    }
+
+    [Fact]
     public void The_weekly_pattern_reads_and_writes_as_text()
     {
         Assert.True(StaffRules.TryParseWorkdays("fri, mon,Tue", out var days));

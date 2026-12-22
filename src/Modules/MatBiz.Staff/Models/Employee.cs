@@ -61,7 +61,7 @@ internal sealed class Employee : CompanyEntity, IHasCustomValues
 
 /// <summary>
 /// A piece of working time (table <c>staff.WorkSession</c>): when somebody came, when they went, how long the break was. Its changes stand in the
-/// history of its employee (K-14) with the old and the new value.
+/// history of its employee (K-14) with the old and the new value, but the note: it can say why somebody was away.
 /// </summary>
 internal sealed class WorkSession : CompanyEntity, IAuditChild
 {
@@ -81,14 +81,22 @@ internal sealed class WorkSession : CompanyEntity, IAuditChild
 
     public int BreakMinutes { get; set; }
 
+    /// <summary>
+    /// By how much the clocks were put back between <see cref="Start"/> and <see cref="End"/>, both local times: 60 in the night of October, -60
+    /// in the one of March, else 0.
+    /// </summary>
+    [NoAudit]
+    public int ClockShiftMinutes { get; set; }
+
+    [NoAudit]
     public string? Note { get; set; }
 
     public RecordRef AuditRoot => new(StaffNames.EmployeeType, Employee.AppId);
 }
 
 /// <summary>
-/// An absence over whole days (table <c>staff.Absence</c>, record type <c>staff.absence</c>). The kind can be a health datum; the note never goes to
-/// the audit log.
+/// An absence over whole days (table <c>staff.Absence</c>, record type <c>staff.absence</c>). The kind can be a health datum: neither it nor a note
+/// goes to the audit log, and what gives it away (sick leave is approved the moment it is reported) shows there only with <c>staff.read</c>.
 /// </summary>
 internal sealed class Absence : CompanyEntity
 {
@@ -99,6 +107,7 @@ internal sealed class Absence : CompanyEntity
 
     public Employee Employee { get; set; } = null!;
 
+    [NoAudit]
     public AbsenceKind Kind { get; set; }
 
     public DateOnly FromDate { get; set; }
@@ -108,6 +117,7 @@ internal sealed class Absence : CompanyEntity
     /// <summary>The working days in the span when it was asked for.</summary>
     public decimal Days { get; set; }
 
+    [AuditRight(StaffModule.Read)]
     public AbsenceStatus Status { get; set; }
 
     /// <summary>The note of the request (and the word of the decision after it).</summary>
@@ -122,6 +132,7 @@ internal sealed class Absence : CompanyEntity
     public long? DecidedById { get; set; }
 
     /// <summary>When it was decided (UTC).</summary>
+    [AuditRight(StaffModule.Read)]
     public DateTime? DecidedDate { get; set; }
 }
 

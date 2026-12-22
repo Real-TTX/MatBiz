@@ -27,7 +27,7 @@ internal sealed class StaffTile(StaffDbContext db) : ITile
     {
         ArgumentNullException.ThrowIfNull(context);
         var today = context.Today;
-        var figures = await db.Absence
+        var figures = await db.Absence.OfCurrentEmployees()
             .GroupBy(a => 1)
             .Select(g => new
             {
@@ -65,7 +65,7 @@ internal sealed class StaffApprovalBadge(IBizHost host, StaffDbContext db) : IMe
             return null;
         }
 
-        var open = await db.Absence.CountAsync(a => a.Status == AbsenceStatus.Requested, ct);
+        var open = await db.Absence.OfCurrentEmployees().CountAsync(a => a.Status == AbsenceStatus.Requested, ct);
         return open == 0 ? null : MenuBadge.Count(open, MenuBadgeTone.Warn, Kernel.Texts.Text.In(host.Actor.Language, "staff.Badge.Open", open));
     }
 }

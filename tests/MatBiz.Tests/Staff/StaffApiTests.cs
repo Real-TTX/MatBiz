@@ -69,6 +69,26 @@ public sealed class StaffApiTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_id_of_a_deleted_employee_is_taken()
+    {
+        var company = await app.CompanyAsync("Personal Id");
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        var id = Guid.NewGuid();
+        using (var created = await client.PostJsonAsync($"{Api}/employees", new { id, lastName = "Einmal" }))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
+
+        using (var deleted = await client.DeleteAsync(new Uri($"{Api}/employees/{id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        using var again = await client.PostJsonAsync($"{Api}/employees", new { id, lastName = "Noch einmal" });
+        await Client.ClientKit.ProblemAsync(again, HttpStatusCode.Conflict, "id_taken");
+    }
+
+    [DatabaseFact]
     public async Task A_key_without_a_person_cannot_clock_in()
     {
         var company = await app.CompanyAsync("Personal Schluessel");

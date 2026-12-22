@@ -4,6 +4,7 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.People;
 using MatBiz.Contracts.Staff;
 using MatBiz.Domain.Staff;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Numbers;
@@ -219,16 +220,29 @@ public sealed class EmployeeService
         return await ToDtoAsync(employee, ct);
     }
 
-    /// <summary>Deletes an employee softly: the row, its times and absences stay (the account is free for another employee).</summary>
+    /// <summary>
+    /// Deletes an employee softly: the row, its times and absences stay (the account is free for another employee). Requests that still wait are
+    /// withdrawn (<see cref="StaffModule.AbsenceDecidedEvent"/>): nobody could decide them any more.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>conflict</c>.</exception>
     public async Task DeleteAsync(Guid id, long? revision = null, CancellationToken ct = default)
     {
         _scope.RequireCompany();
         _scope.Actor.Demand(StaffModule.Manage);
         var employee = await _scope.EmployeeAsync(id, ct);
+        await using var transaction = await _scope.Db.Database.BeginTransactionAsync(ct);
+        await _scope.LockAsync(employee, ct);
         _scope.Db.ExpectRevision(employee, revision);
-        _scope.Db.Employee.Remove(employee);
+        foreach (var request in await _scope.Db.Absence.Where(a => a.EmployeeId == employee.Id && a.Status == AbsenceStatus.Requested).ToListAsync(ct))
+        {
+            request.Status = AbsenceStatus.Withdrawn;
+            _scope.Db.Publish(StaffModule.AbsenceDecidedEvent, 1, AbsenceService.Payload(request));
+        }
+
+        // the state itself, not Remove: EF would cut the requests off from an employee it takes for gone
+        employee.UpdateState = UpdateState.Deleted;
         await _scope.Db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     /// <summary>The figures of an employee in <paramref name="year"/>: one's own, or anybody's with <see cref="StaffModule.Read"/>.</summary>
@@ -272,15 +286,15 @@ public sealed class EmployeeService
         var first = new DateOnly(year, 1, 1);
         var last = new DateOnly(year, 12, 31);
         var ids = employees.Select(e => e.Id).ToList();
-        var now = await _scope.NowAsync(ct);
-        var today = DateOnly.FromDateTime(now);
+        var clock = await _scope.ClockAsync(ct);
+        var today = clock.Today;
         var absences = await _scope.Db.Absence.AsNoTracking()
             .Where(a => ids.Contains(a.EmployeeId) && a.FromDate <= last && a.ToDate >= first)
             .Select(a => new { a.EmployeeId, Span = new AbsenceSpan(a.Kind, a.Status, a.FromDate, a.ToDate, a.Days) })
             .ToListAsync(ct);
         var sessions = await _scope.Db.WorkSession.AsNoTracking()
             .Where(s => ids.Contains(s.EmployeeId) && s.WorkDate >= first && s.WorkDate <= last && s.WorkDate <= today)
-            .Select(s => new { s.EmployeeId, s.WorkDate, s.Start, s.End, s.BreakMinutes })
+            .Select(s => new { s.EmployeeId, s.WorkDate, s.Start, s.End, s.BreakMinutes, s.ClockShiftMinutes, s.CreateDate })
             .ToListAsync(ct);
 
         // a span across the turn of the year needs the holidays of the next or the last year too
@@ -289,7 +303,11 @@ public sealed class EmployeeService
         foreach (var employee in employees)
         {
             var worked = sessions.Where(s => s.EmployeeId == employee.Id)
-                .Sum(s => StaffRules.Hours(s.Start, s.End ?? (s.WorkDate < today ? WorkTimeService.EndOfDay : TimeOnly.FromDateTime(now)), s.BreakMinutes));
+                .Sum(s =>
+                {
+                    var (end, shift) = clock.EndOf(s.WorkDate, s.End, s.ClockShiftMinutes, s.CreateDate);
+                    return StaffRules.Hours(s.Start, end, s.BreakMinutes, shift);
+                });
             var figures = StaffRules.YearSummary(
                 year,
                 today,

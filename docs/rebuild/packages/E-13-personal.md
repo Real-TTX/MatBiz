@@ -182,3 +182,10 @@ Schema `staff`, Pflichtspalten aus ARCHITECTURE 5.1; das Konto ist die `PersonId
   (Geschäftsführung) gehört dem Testkonto `admin@example.com`, Mia Schröder (Mo–Do, genehmigter Urlaub), Tim Krause (offener Antrag),
   Aylin Demir (Krankheit letzte Woche), Feiertage mit festem Datum des Jahres. Lena Brandt (RoleDemo) bleibt ohne Beschäftigten: der Ablauf
   `tests/e2e/flows/70-staff.mjs` legt sie an.
+- **Nachbesserung (R-03), Regeln:** Eine Abwesenheit dauert höchstens 366 Kalendertage, Krankheit 550 (`span_too_long`, Feld `ToDate`).
+  Eine begonnene Abwesenheit zieht nur noch `staff.manage` zurück. Genehmigen prüft den Anspruch noch einmal, Ablehnen geht immer. Wer gelöscht
+  wird, dessen offene Anträge gelten als zurückgezogen.
+- **Nachbesserung (R-03), Zahlen:** Das Soll zählt die Tage einer Abwesenheit mit den Feiertagen und dem Wochenmuster von heute, wie jeden anderen
+  Tag. `WorkSession.ClockShiftMinutes` (Migration `ClockShift`) hält die Zeitumstellung: Es zählen die Stunden, die wirklich vergangen sind.
+- **Nachbesserung (R-03), Sichtbarkeit:** Im Protokoll fehlen Art der Abwesenheit und Notiz der Arbeitszeit ganz, Status und Zeitpunkt der
+  Entscheidung stehen dort nur mit `staff.read`; wer nur genehmigt, sieht auch `decidedBy` und `decidedDate` nicht (sie verrieten die Krankheit).

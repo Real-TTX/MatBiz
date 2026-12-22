@@ -13,12 +13,13 @@ namespace MatBiz.Staff.Business;
 /// The working time (E-13, port of generation 2's <c>ClockInAsync</c>, <c>ClockOutAsync</c> and <c>AddSessionAsync</c>): clocking in and out for
 /// the account that acts (at most one open piece per person, held by a unique index; a piece forgotten from an earlier day ends at 23:59; without a
 /// break the default break when the setting <c>staff.autoBreak</c> is on), entering one's own times afterwards, correcting anybody's with
-/// <see cref="StaffModule.Manage"/>. Every change stands with its old and new values in the history of the employee (K-14).
+/// <see cref="StaffModule.Manage"/>. The hours are those that really passed, also when the clocks were changed in between
+/// (<see cref="StaffClock"/>). Every change stands with its old and new values in the history of the employee (K-14).
 /// </summary>
 public sealed class WorkTimeService
 {
     /// <summary>Where a piece of working time forgotten from an earlier day ends.</summary>
-    public static readonly TimeOnly EndOfDay = new(23, 59);
+    public static readonly TimeOnly EndOfDay = StaffClock.EndOfDay;
 
     private readonly StaffScope _scope;
     private readonly ISettingValues _settings;
@@ -46,8 +47,8 @@ public sealed class WorkTimeService
             return new ClockStateDto(me.AppId, me.FullName, false, null, null, null, 0);
         }
 
-        var (end, _) = await EndOfAsync(open, ct);
-        return new ClockStateDto(me.AppId, me.FullName, true, open.AppId, open.WorkDate, open.Start, SuggestedBreak(open.Start, end));
+        var (end, shift) = EndOf(open, await _scope.ClockAsync(ct));
+        return new ClockStateDto(me.AppId, me.FullName, true, open.AppId, open.WorkDate, open.Start, SuggestedBreak(StaffRules.Minutes(open.Start, end, shift)));
     }
 
     /// <summary>Clocks the account that acts in, to the minute. A piece left open on an earlier day is ended at 23:59 first.</summary>
@@ -58,8 +59,8 @@ public sealed class WorkTimeService
     public async Task<ClockStateDto> ClockInAsync(CancellationToken ct = default)
     {
         var me = await ClockerAsync(ct);
-        var now = await _scope.NowAsync(ct);
-        var today = DateOnly.FromDateTime(now);
+        var clock = await _scope.ClockAsync(ct);
+        var today = clock.Today;
         if (me.ExitDate is { } exit && exit < today)
         {
             throw new BizException("not_employed", "staff.Error.NotEmployed");
@@ -75,11 +76,11 @@ public sealed class WorkTimeService
 
             // the forgotten piece ends first, in a save of its own: the unique index of the open piece holds after every statement
             open.Employee = me;
-            Close(open, EndOfDay, null);
+            Close(open, clock, null);
             await Db.SaveChangesAsync(ct);
         }
 
-        Db.WorkSession.Add(new WorkSession { EmployeeId = me.Id, Employee = me, WorkDate = today, Start = Minute(now) });
+        Db.WorkSession.Add(new WorkSession { EmployeeId = me.Id, Employee = me, WorkDate = today, Start = clock.Minute });
         try
         {
             await Db.SaveChangesAsync(ct);
@@ -109,10 +110,10 @@ public sealed class WorkTimeService
         var open = await Db.WorkSession.FirstOrDefaultAsync(s => s.EmployeeId == me.Id && s.End == null, ct)
                    ?? throw new BizException("not_in", "staff.Error.NotIn");
         open.Employee = me;
-        var (end, _) = await EndOfAsync(open, ct);
-        Close(open, end, breakMinutes);
+        var clock = await _scope.ClockAsync(ct);
+        Close(open, clock, breakMinutes);
         await Db.SaveChangesAsync(ct);
-        return ToDto(open, end);
+        return ToDto(open, clock);
     }
 
     /// <summary>The pieces of working time of an employee from <paramref name="from"/> to <paramref name="to"/>: one's own, anybody's with <see cref="StaffModule.Read"/>.</summary>
@@ -121,7 +122,7 @@ public sealed class WorkTimeService
     {
         var employee = await _scope.EmployeeAsync(employeeId, ct);
         _scope.DemandSee(employee);
-        var now = await _scope.NowAsync(ct);
+        var clock = await _scope.ClockAsync(ct);
         var sessions = await Db.WorkSession.AsNoTracking()
             .Where(s => s.EmployeeId == employee.Id && s.WorkDate >= from && s.WorkDate <= to)
             .OrderBy(s => s.WorkDate).ThenBy(s => s.Start).ThenBy(s => s.Id)
@@ -131,7 +132,7 @@ public sealed class WorkTimeService
             session.Employee = employee;
         }
 
-        return [.. sessions.Select(s => ToDto(s, OpenEnd(s, now)))];
+        return [.. sessions.Select(s => ToDto(s, clock))];
     }
 
     /// <summary>One piece of working time; null when there is none.</summary>
@@ -150,7 +151,7 @@ public sealed class WorkTimeService
         }
 
         _scope.DemandSee(session.Employee);
-        return ToDto(session, OpenEnd(session, await _scope.NowAsync(ct)));
+        return ToDto(session, await _scope.ClockAsync(ct));
     }
 
     /// <summary>
@@ -175,7 +176,7 @@ public sealed class WorkTimeService
         await ApplyAsync(session, input, ct);
         Db.WorkSession.Add(session);
         await Db.SaveChangesAsync(ct);
-        return ToDto(session, session.End!.Value);
+        return ToDto(session, await _scope.ClockAsync(ct));
     }
 
     /// <summary>Corrects a piece of working time (one's own with <see cref="StaffModule.Self"/>, anybody's with <see cref="StaffModule.Manage"/>); an open one ends with it.</summary>
@@ -196,7 +197,7 @@ public sealed class WorkTimeService
             throw AlreadyIn();
         }
 
-        return ToDto(session, session.End!.Value);
+        return ToDto(session, await _scope.ClockAsync(ct));
     }
 
     /// <summary>Removes a piece of working time softly (one's own with <see cref="StaffModule.Self"/>, anybody's with <see cref="StaffModule.Manage"/>).</summary>
@@ -234,19 +235,23 @@ public sealed class WorkTimeService
 
     private async Task ApplyAsync(WorkSession session, WorkSessionInput input, CancellationToken ct)
     {
-        if (input.End <= input.Start)
+        // times that stay as they are keep what clocking in and out knew about them: only then can the end lie before the start (02:50 to 02:10
+        // in the night the clocks are put back)
+        var (start, end) = (Minute(input.Start), Minute(input.End));
+        var kept = session.WorkDate == input.WorkDate && session.Start == start && session.End == end;
+        if (!kept && input.End <= input.Start)
         {
             throw new BizException("end_before_start", "staff.Error.EndBeforeStart") { Field = nameof(WorkSessionInput.End) };
         }
 
-        var now = await _scope.NowAsync(ct);
-        var today = DateOnly.FromDateTime(now);
-        if (input.WorkDate > today || (input.WorkDate == today && input.End > Minute(now)))
+        var clock = await _scope.ClockAsync(ct);
+        if (input.WorkDate > clock.Today || (input.WorkDate == clock.Today && input.End > clock.Minute))
         {
             throw new BizException("in_future", "staff.Error.InFuture") { Field = nameof(WorkSessionInput.WorkDate) };
         }
 
-        var minutes = (int)(input.End - input.Start).TotalMinutes;
+        var shift = kept ? session.ClockShiftMinutes : clock.ShiftBetween(input.WorkDate, start, end);
+        var minutes = StaffRules.Minutes(start, end, shift);
         if (input.BreakMinutes is { } given && (given < 0 || given > minutes))
         {
             throw new BizException("out_of_range", "staff.Error.BreakTooLong") { Field = nameof(WorkSessionInput.BreakMinutes) };
@@ -254,46 +259,36 @@ public sealed class WorkTimeService
 
         var note = StaffScope.Text(input.Note, WorkSession.NoteLength, nameof(WorkSessionInput.Note));
         session.WorkDate = input.WorkDate;
-        session.Start = Minute(input.Start);
-        session.End = Minute(input.End);
-        session.BreakMinutes = input.BreakMinutes ?? SuggestedBreak(session.Start, session.End.Value);
+        session.Start = start;
+        session.End = end;
+        session.ClockShiftMinutes = shift;
+        session.BreakMinutes = input.BreakMinutes ?? SuggestedBreak(minutes);
         session.Note = note;
     }
 
-    /// <summary>Ends <paramref name="session"/> at <paramref name="end"/> with the break given or the suggested one.</summary>
-    private void Close(WorkSession session, TimeOnly end, int? breakMinutes)
+    /// <summary>Ends <paramref name="session"/> now (one of an earlier day at 23:59) with the break given or the suggested one.</summary>
+    private void Close(WorkSession session, StaffClock clock, int? breakMinutes)
     {
-        if (end < session.Start)
-        {
-            end = session.Start;
-        }
-
-        var minutes = (int)(end - session.Start).TotalMinutes;
-        session.End = end;
-        session.BreakMinutes = Math.Clamp(breakMinutes ?? SuggestedBreak(session.Start, end), 0, Math.Max(0, minutes));
+        var (end, shift) = EndOf(session, clock);
+        var minutes = StaffRules.Minutes(session.Start, end, shift);
+        (session.End, session.ClockShiftMinutes) = minutes > 0 ? (end, shift) : (session.Start, 0);
+        session.BreakMinutes = Math.Clamp(breakMinutes ?? SuggestedBreak(minutes), 0, (int)minutes);
     }
 
     /// <summary>The break taken when none is given: the default break with <c>staff.autoBreak</c>, else none.</summary>
-    private int SuggestedBreak(TimeOnly start, TimeOnly end) =>
-        _settings.GetBool(StaffModule.AutoBreak) && end > start ? StaffRules.DefaultBreak((end - start).TotalMinutes) : 0;
+    private int SuggestedBreak(double minutes) =>
+        _settings.GetBool(StaffModule.AutoBreak) ? StaffRules.DefaultBreak(minutes) : 0;
 
-    /// <summary>Where an open piece ends now: now on its day, 23:59 on an earlier day.</summary>
-    private async Task<(TimeOnly End, DateOnly Today)> EndOfAsync(WorkSession open, CancellationToken ct)
-    {
-        var now = await _scope.NowAsync(ct);
-        var today = DateOnly.FromDateTime(now);
-        return (open.WorkDate < today ? EndOfDay : Minute(now), today);
-    }
-
-    private static TimeOnly OpenEnd(WorkSession session, DateTime now) =>
-        session.End ?? (session.WorkDate < DateOnly.FromDateTime(now) ? EndOfDay : Minute(now));
-
-    private static TimeOnly Minute(DateTime moment) => new(moment.Hour, moment.Minute);
+    private static (TimeOnly End, int ClockShiftMinutes) EndOf(WorkSession s, StaffClock clock) =>
+        clock.EndOf(s.WorkDate, s.End, s.ClockShiftMinutes, s.CreateDate);
 
     private static TimeOnly Minute(TimeOnly time) => new(time.Hour, time.Minute);
 
     private static BizException AlreadyIn() => new("already_in", "staff.Error.AlreadyIn");
 
-    private static WorkSessionDto ToDto(WorkSession s, TimeOnly end) =>
-        new(s.AppId, s.Employee.AppId, s.WorkDate, s.Start, s.End, s.BreakMinutes, StaffRules.Hours(s.Start, end, s.BreakMinutes), s.Note, s.Revision);
+    private static WorkSessionDto ToDto(WorkSession s, StaffClock clock)
+    {
+        var (end, shift) = EndOf(s, clock);
+        return new(s.AppId, s.Employee.AppId, s.WorkDate, s.Start, s.End, s.BreakMinutes, StaffRules.Hours(s.Start, end, s.BreakMinutes, shift), s.Note, s.Revision);
+    }
 }

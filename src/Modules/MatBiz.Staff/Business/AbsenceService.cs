@@ -169,8 +169,8 @@ public sealed class AbsenceService
     /// (sick leave: <see cref="StaffModule.AbsenceDecidedEvent"/>).
     /// </summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_company</c>, <c>no_person</c>, <c>no_employee</c>, <c>not_found</c>, <c>end_before_start</c>, <c>no_working_day</c>,
-    /// <c>overlap</c>, <c>not_enough_vacation</c>, <c>too_long</c>.
+    /// <c>forbidden</c>, <c>no_company</c>, <c>no_person</c>, <c>no_employee</c>, <c>not_found</c>, <c>end_before_start</c>, <c>span_too_long</c>,
+    /// <c>no_working_day</c>, <c>overlap</c>, <c>not_enough_vacation</c>, <c>too_long</c>.
     /// </exception>
     public async Task<AbsenceDto> RequestAsync(Guid? employeeId, AbsenceInput input, CancellationToken ct = default)
     {
@@ -187,7 +187,18 @@ public sealed class AbsenceService
             throw new BizException("end_before_start", "staff.Error.ToBeforeFrom") { Field = nameof(AbsenceInput.ToDate) };
         }
 
+        // a mistyped year would block every later request of the person
+        var longest = input.Kind == AbsenceKind.Sick ? StaffRules.MaxSickDays : StaffRules.MaxAbsenceDays;
+        if (input.ToDate.DayNumber - input.FromDate.DayNumber >= longest)
+        {
+            throw new BizException("span_too_long", "staff.Error.SpanTooLong", longest) { Field = nameof(AbsenceInput.ToDate) };
+        }
+
         var note = StaffScope.Text(input.Note, Absence.NoteLength, nameof(AbsenceInput.Note));
+
+        // one request per person at a time: a second one waits here and then finds the first
+        await using var tx = await Db.Database.BeginTransactionAsync(ct);
+        await _scope.LockAsync(employee, ct);
         var workdays = StaffScope.Workdays(employee);
         var holidays = await _scope.HolidaysAsync(new DateOnly(input.FromDate.Year, 1, 1), new DateOnly(input.ToDate.Year, 12, 31), ct);
         var days = StaffRules.WorkingDays(input.FromDate, input.ToDate, workdays, holidays);
@@ -206,7 +217,7 @@ public sealed class AbsenceService
 
         if (input.Kind == AbsenceKind.Vacation)
         {
-            await CheckVacationAsync(employee, input.FromDate, input.ToDate, days, workdays, holidays, ct);
+            await CheckVacationAsync(employee, input.FromDate, input.ToDate, days, workdays, holidays, null, ct);
         }
 
         var sick = input.Kind == AbsenceKind.Sick;
@@ -226,12 +237,14 @@ public sealed class AbsenceService
         Db.Absence.Add(absence);
         Db.Publish(sick ? StaffModule.AbsenceDecidedEvent : StaffModule.AbsenceRequestedEvent, 1, Payload(absence));
         await Db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return (await ShapeAsync([Project(absence)], ct))[0];
     }
 
     /// <summary>
     /// Approves or rejects a request (<see cref="StaffModule.Approve"/>; never one's own, an administrator's neither) and publishes
-    /// <see cref="StaffModule.AbsenceDecidedEvent"/>. An approved vacation is checked against what is free once more.
+    /// <see cref="StaffModule.AbsenceDecidedEvent"/>. An approved vacation is checked against what is free once more (the entitlement may be lower
+    /// than when it was asked for); rejecting is always possible.
     /// </summary>
     /// <exception cref="BizException">
     /// <c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>own_request</c>, <c>already_decided</c>, <c>not_enough_vacation</c>, <c>too_long</c>.
@@ -246,24 +259,35 @@ public sealed class AbsenceService
             throw new BizException("own_request", "staff.Error.OwnRequest");
         }
 
+        var word = StaffScope.Text(note, Absence.NoteLength, "note");
+        await using var tx = await Db.Database.BeginTransactionAsync(ct);
+        await _scope.LockAsync(absence.Employee, ct);
+        await Db.Entry(absence).ReloadAsync(ct);
         if (absence.Status != AbsenceStatus.Requested)
         {
             throw new BizException("already_decided", "staff.Error.AlreadyDecided");
         }
 
-        var word = StaffScope.Text(note, Absence.NoteLength, "note");
+        if (approve && absence.Kind == AbsenceKind.Vacation)
+        {
+            var holidays = await _scope.HolidaysAsync(new DateOnly(absence.FromDate.Year, 1, 1), new DateOnly(absence.ToDate.Year, 12, 31), ct);
+            await CheckVacationAsync(absence.Employee, absence.FromDate, absence.ToDate, absence.Days, StaffScope.Workdays(absence.Employee), holidays, absence, ct);
+        }
+
         absence.Status = approve ? AbsenceStatus.Approved : AbsenceStatus.Rejected;
         absence.DecidedById = _scope.Actor.PersonId;
         absence.DecidedDate = _scope.Host.Clock.GetUtcNow().UtcDateTime;
         absence.DecisionNote = word;
         Db.Publish(StaffModule.AbsenceDecidedEvent, 1, Payload(absence));
         await Db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return (await ShapeAsync([Project(absence)], ct))[0];
     }
 
     /// <summary>
     /// Withdraws an absence: one's own with <see cref="StaffModule.Self"/>, anybody's with <see cref="StaffModule.Manage"/>; a request at any time, an
-    /// approved absence until its first day. Publishes <see cref="StaffModule.AbsenceDecidedEvent"/> with the status <c>Withdrawn</c>.
+    /// approved absence until its first day, with <see cref="StaffModule.Manage"/> also after it (a sick leave reported by mistake). Publishes
+    /// <see cref="StaffModule.AbsenceDecidedEvent"/> with the status <c>Withdrawn</c>.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>already_begun</c>, <c>not_withdrawable</c>.</exception>
     public async Task<AbsenceDto> WithdrawAsync(Guid id, CancellationToken ct = default)
@@ -276,7 +300,7 @@ public sealed class AbsenceService
         {
             case AbsenceStatus.Requested:
                 break;
-            case AbsenceStatus.Approved when absence.FromDate > today:
+            case AbsenceStatus.Approved when absence.FromDate > today || _scope.Actor.Has(StaffModule.Manage):
                 break;
             case AbsenceStatus.Approved:
                 throw new BizException("already_begun", "staff.Error.AlreadyBegun");
@@ -337,7 +361,11 @@ public sealed class AbsenceService
 
     /// <summary>How many requests wait for a decision (the menu's badge, the tile).</summary>
     public async Task<int> OpenCountAsync(CancellationToken ct = default) =>
-        _scope.Actor.CompanyId is null || !_scope.Actor.Has(StaffModule.Approve) ? 0 : await Db.Absence.CountAsync(a => a.Status == AbsenceStatus.Requested, ct);
+        _scope.Actor.CompanyId is null || !_scope.Actor.Has(StaffModule.Approve) ? 0 : await Db.Absence.OfCurrentEmployees().CountAsync(a => a.Status == AbsenceStatus.Requested, ct);
+
+    /// <summary>What became of an absence (for the module's handler, as the system); null when it or its employee is gone.</summary>
+    internal async Task<AbsenceStatus?> StatusOfAsync(Guid id, CancellationToken ct) =>
+        await Db.Absence.AsNoTracking().OfCurrentEmployees().Where(a => a.AppId == id).Select(a => (AbsenceStatus?)a.Status).FirstOrDefaultAsync(ct);
 
     /// <summary>Who decided an absence (for the module's handler, as the system): the person; null for nobody, the system or sick leave.</summary>
     internal async Task<long?> DecidedByAsync(Guid id, CancellationToken ct) =>
@@ -350,16 +378,19 @@ public sealed class AbsenceService
     // ------------------------------------------------------------------------------------------------------------- the rules
 
     /// <summary>
-    /// Vacation fits into what is free in each year it touches: the entitlement of the year minus what is approved and requested there.
+    /// Vacation fits into what is free in each year it touches: the entitlement of the year minus what is approved and requested there, without
+    /// <paramref name="decided"/>, the request that is decided now (null for a new one).
     /// </summary>
-    private async Task CheckVacationAsync(Employee employee, DateOnly from, DateOnly to, int days, IReadOnlyList<DayOfWeek> workdays, HashSet<DateOnly> holidays, CancellationToken ct)
+    private async Task CheckVacationAsync(
+        Employee employee, DateOnly from, DateOnly to, decimal days, IReadOnlyList<DayOfWeek> workdays, HashSet<DateOnly> holidays, Absence? decided, CancellationToken ct)
     {
+        var except = decided?.Id ?? 0;
         for (var year = from.Year; year <= to.Year; year++)
         {
             var first = new DateOnly(year, 1, 1);
             var last = new DateOnly(year, 12, 31);
             var spans = await Db.Absence.AsNoTracking()
-                .Where(a => a.EmployeeId == employee.Id && a.Kind == AbsenceKind.Vacation && (a.Status == AbsenceStatus.Approved || a.Status == AbsenceStatus.Requested)
+                .Where(a => a.EmployeeId == employee.Id && a.Id != except && a.Kind == AbsenceKind.Vacation && (a.Status == AbsenceStatus.Approved || a.Status == AbsenceStatus.Requested)
                             && a.FromDate <= last && a.ToDate >= first)
                 .Select(a => new AbsenceSpan(a.Kind, a.Status, a.FromDate, a.ToDate, a.Days))
                 .ToListAsync(ct);
@@ -368,7 +399,7 @@ public sealed class AbsenceService
             var wanted = from.Year == to.Year ? days : StaffRules.DaysWithin(new AbsenceSpan(AbsenceKind.Vacation, AbsenceStatus.Requested, from, to, days), first, last, workdays, holidays);
             if (wanted > free)
             {
-                throw new BizException("not_enough_vacation", "staff.Error.NotEnoughVacation", Math.Max(0, free), year) { Field = nameof(AbsenceInput.ToDate) };
+                throw new BizException("not_enough_vacation", "staff.Error.NotEnoughVacation", Math.Max(0, free), year) { Field = decided is null ? nameof(AbsenceInput.ToDate) : null };
             }
         }
     }
@@ -381,7 +412,7 @@ public sealed class AbsenceService
             return null;
         }
 
-        var absences = Db.Absence.AsNoTracking();
+        var absences = Db.Absence.AsNoTracking().OfCurrentEmployees();
         if (_scope.Actor.Has(StaffModule.Read) || _scope.Actor.Has(StaffModule.Approve))
         {
             return absences;
@@ -454,7 +485,8 @@ public sealed class AbsenceService
 
     /// <summary>
     /// What the one who acts may know of <paramref name="rows"/>: the kind and the notes for the person and <see cref="StaffModule.Read"/> (an
-    /// approver the kind of an open request); the name of the one who decided; the actions allowed now.
+    /// approver the kind of an open request); the name of the one who decided and when, for the same (sick leave is the one kind nobody decides);
+    /// the actions allowed now.
     /// </summary>
     private async Task<IReadOnlyList<AbsenceDto>> ShapeAsync(IReadOnlyList<AbsenceDto> rows, CancellationToken ct)
     {
@@ -482,7 +514,9 @@ public sealed class AbsenceService
                 actions.Add(RejectAction);
             }
 
-            if ((row.Status == AbsenceStatus.Requested || (row.Status == AbsenceStatus.Approved && row.FromDate > today)) && (isOwn || actor.Has(StaffModule.Manage)))
+            if (actor.Has(StaffModule.Manage)
+                    ? row.Status is AbsenceStatus.Requested or AbsenceStatus.Approved
+                    : isOwn && (row.Status == AbsenceStatus.Requested || (row.Status == AbsenceStatus.Approved && row.FromDate > today)))
             {
                 actions.Add(WithdrawAction);
             }
@@ -492,7 +526,8 @@ public sealed class AbsenceService
                 Kind = kindVisible ? row.Kind : null,
                 Note = details ? row.Note : null,
                 DecisionNote = details ? row.DecisionNote : null,
-                DecidedBy = row.DecidedBy is { } by ? names.GetValueOrDefault(by) : null,
+                DecidedBy = details && row.DecidedBy is { } by ? names.GetValueOrDefault(by) : null,
+                DecidedDate = details ? row.DecidedDate : null,
                 Actions = actions,
             });
         }

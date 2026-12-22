@@ -200,10 +200,10 @@ public sealed record AbsenceDto(
     string? Note,
     long Revision)
 {
-    /// <summary>Who decided (the name); null for nobody yet or sick leave.</summary>
+    /// <summary>Who decided (the name); null for nobody yet, for sick leave or when the one who asks may not know the kind.</summary>
     public string? DecidedBy { get; init; }
 
-    /// <summary>When it was decided (UTC).</summary>
+    /// <summary>When it was decided (UTC); null for nobody yet or when the one who asks may not know the kind.</summary>
     public DateTime? DecidedDate { get; init; }
 
     /// <summary>The word of the one who decided; null for none or when the one who asks may not know it.</summary>

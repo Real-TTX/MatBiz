@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Staff;
 using MatBiz.Contracts.Todos;
 using MatBiz.Domain.Staff;
@@ -84,5 +85,33 @@ public sealed class StaffEventTests(BizFactory app)
         Assert.Contains("02.11.2026", notification.Body ?? notification.Title, StringComparison.Ordinal);
         Assert.Empty((await app.NotificationsAsync(bossActor, n => n.ListAsync(new Contracts.Notifications.NotificationQuery()))).Items);
         _ = boss;
+    }
+
+    [DatabaseFact]
+    public async Task A_late_request_event_raises_no_point()
+    {
+        var company = await app.CompanyAsync("Personal Reihenfolge");
+        var (person, actor) = await app.PersonAsync(company);
+        await app.EmployeeAsync(company, "Reihenfolge", person.PersonId);
+        var monday = new DateOnly(2026, 11, 2);
+        var request = await app.AsAsync(actor, sp => sp.GetRequiredService<AbsenceService>().RequestAsync(
+            null, new AbsenceInput { Kind = AbsenceKind.Vacation, FromDate = monday, ToDate = monday }));
+        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<AbsenceService>().DecideAsync(request.Id, approve: true));
+
+        // the delivery of the request failed and is tried again after the one of the decision
+        var events = (await EventsAsync(app, company.Id)).Where(e => e.Type.StartsWith("staff.absence.", StringComparison.Ordinal)).ToList();
+        Assert.Equal([StaffModule.AbsenceRequestedEvent, StaffModule.AbsenceDecidedEvent], events.Select(e => e.Type));
+        foreach (var (type, payload) in Enumerable.Reverse(events))
+        {
+            await app.AsAsync(TestActors.System(company.Id), async sp =>
+            {
+                var handler = new StaffAbsenceHandler(sp.GetRequiredService<ITodoSink>(), sp.GetRequiredService<AbsenceService>());
+                await handler.HandleAsync(new EventEnvelope(Guid.CreateVersion7(), type, 1, app.Clock.GetUtcNow().UtcDateTime, null, null, "staff", null, payload), default);
+                return true;
+            });
+        }
+
+        var open = await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(TodoState.Open)));
+        Assert.DoesNotContain(open.Items, t => t.Key == StaffAbsenceHandler.RequestKey(request.Id));
     }
 }

@@ -74,6 +74,12 @@ public static class StaffRules
     /// <summary>The most vacation days of a year.</summary>
     public const int MaxVacationDays = 60;
 
+    /// <summary>The most calendar days of one absence: a year. A longer one is a mistyped date.</summary>
+    public const int MaxAbsenceDays = 366;
+
+    /// <summary>The most calendar days of one sick leave: a year and a half.</summary>
+    public const int MaxSickDays = 550;
+
     // the short names of the days in the stored text, Monday first
     private static readonly (DayOfWeek Day, string Name)[] DayNames =
     [
@@ -82,17 +88,28 @@ public static class StaffRules
     ];
 
     /// <summary>The hours from <paramref name="start"/> to <paramref name="end"/> without the break: never negative, two decimals.</summary>
-    public static decimal Hours(TimeOnly start, TimeOnly end, int breakMinutes)
-    {
-        var minutes = (end - start).TotalMinutes;
-        if (end < start)
-        {
-            minutes = 0;
-        }
+    public static decimal Hours(TimeOnly start, TimeOnly end, int breakMinutes) => Hours(start, end, breakMinutes, 0);
 
-        minutes -= Math.Max(0, breakMinutes);
+    /// <summary>
+    /// The hours from <paramref name="start"/> to <paramref name="end"/> without the break, when the clocks were changed in between: never negative,
+    /// two decimals.
+    /// </summary>
+    /// <param name="start">The local time of the start.</param>
+    /// <param name="end">The local time of the end.</param>
+    /// <param name="breakMinutes">The break.</param>
+    /// <param name="clockShiftMinutes">By how much the clocks were put back in between: 60 in autumn, -60 in spring, else 0.</param>
+    public static decimal Hours(TimeOnly start, TimeOnly end, int breakMinutes, int clockShiftMinutes)
+    {
+        var minutes = Minutes(start, end, clockShiftMinutes) - Math.Max(0, breakMinutes);
         return Math.Round((decimal)Math.Max(0, minutes) / 60m, 2, MidpointRounding.AwayFromZero);
     }
+
+    /// <summary>
+    /// The minutes that passed from <paramref name="start"/> to <paramref name="end"/> of one day, <paramref name="clockShiftMinutes"/> as in
+    /// <see cref="Hours(TimeOnly, TimeOnly, int, int)"/>; never negative.
+    /// </summary>
+    public static double Minutes(TimeOnly start, TimeOnly end, int clockShiftMinutes = 0) =>
+        Math.Max(0, (end.ToTimeSpan() - start.ToTimeSpan()).TotalMinutes + clockShiftMinutes);
 
     /// <summary>
     /// The break suggested after <paramref name="minutes"/> of work (generation 2's <c>LegalBreak</c>): 45 minutes above nine hours, 30 above
@@ -108,8 +125,9 @@ public static class StaffRules
     {
         var pattern = workdays ?? DefaultWorkdays;
         var days = 0;
-        for (var d = from; d <= to; d = d.AddDays(1))
+        for (var number = from.DayNumber; number <= to.DayNumber; number++)
         {
+            var d = DateOnly.FromDayNumber(number);
             if (pattern.Contains(d.DayOfWeek) && (holidays is null || !holidays.Contains(d)))
             {
                 days++;
@@ -177,7 +195,8 @@ public static class StaffRules
     /// The figures of a person in <paramref name="year"/>: vacation taken (approved) and requested and the sick days of the year (a span across the
     /// turn of the year counts with its days in it); the target hours from the entry (or the first of January) to <paramref name="today"/> (or the
     /// exit, or the thirty-first of December), working days by the pattern without holidays and without approved absences, each worth the weekly
-    /// hours divided by the days of the pattern; the hours worked as given.
+    /// hours divided by the days of the pattern; the hours worked as given. The target counts the days of an absence as it counts every other day,
+    /// with today's holidays and pattern: a holiday entered after the vacation was approved is free once, not twice.
     /// </summary>
     /// <param name="year">The year.</param>
     /// <param name="today">Today, in the company's time zone.</param>
@@ -223,11 +242,11 @@ public static class StaffRules
             until = x;
         }
 
-        decimal target = 0;
+        var target = 0m;
         if (until >= start && workdays.Count > 0)
         {
             var days = WorkingDays(start, until, workdays, holidays)
-                       - list.Where(a => a.Status == AbsenceStatus.Approved).Sum(a => DaysWithin(a, start, until, workdays, holidays));
+                       - list.Where(a => a.Status == AbsenceStatus.Approved).Sum(a => WorkingDays(a.From > start ? a.From : start, a.To < until ? a.To : until, workdays, holidays));
             target = Math.Round(Math.Max(0, days) * weeklyHours / workdays.Count, 2, MidpointRounding.AwayFromZero);
         }
 

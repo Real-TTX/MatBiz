@@ -16,7 +16,8 @@ namespace MatBiz.Staff.Business;
 /// The module's hints (K-17), from its own events as the system of the company: a new request becomes a point of "Zu erledigen" for everybody
 /// with <see cref="StaffModule.Approve"/>; the decision resolves it and tells the person through a point given to them (the notification
 /// <c>assigned</c> of K-17, the kernel's one way to tell one person), which is resolved at once. The texts name who and when, never the kind.
-/// Delivered at least once: a point has a stable key, a second delivery changes nothing.
+/// Delivered at least once and not always in order: a point has a stable key, a second delivery changes nothing, and a request that is decided by
+/// the time its event comes raises none.
 /// </summary>
 internal sealed class StaffAbsenceHandler(ITodoSink todos, AbsenceService absences) : IEventHandler
 {
@@ -48,8 +49,13 @@ internal sealed class StaffAbsenceHandler(ITodoSink todos, AbsenceService absenc
 
         string[] args = [payload.Name, Day(payload.FromDate), Day(payload.ToDate), payload.Days.ToString("0.#", CultureInfo.GetCultureInfo("de-DE"))];
         var record = new RecordRef(StaffModule.AbsenceType, payload.Id);
-        if (envelope.Type == StaffModule.AbsenceRequestedEvent && payload.Status == AbsenceStatus.Requested)
+        if (envelope.Type == StaffModule.AbsenceRequestedEvent)
         {
+            if (payload.Status != AbsenceStatus.Requested || await absences.StatusOfAsync(payload.Id, ct) != AbsenceStatus.Requested)
+            {
+                return;
+            }
+
             await todos.RaiseAsync(
                 new TodoSignal(RequestKey(payload.Id), ModuleIds.Staff, RequestKind, "staff.Todo.Request")
                 {

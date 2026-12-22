@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Domain.Staff;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Staff.Data;
@@ -64,8 +65,11 @@ internal sealed class StaffScope
         return _timeZone;
     }
 
+    /// <summary>The clock of the company.</summary>
+    public async Task<StaffClock> ClockAsync(CancellationToken ct) => new(Host.Clock.GetUtcNow(), HomeClock.Zone(await TimeZoneAsync(ct)));
+
     /// <summary>Now in the company's time zone.</summary>
-    public async Task<DateTime> NowAsync(CancellationToken ct) => HomeClock.Local(Host.Clock.GetUtcNow(), await TimeZoneAsync(ct));
+    public async Task<DateTime> NowAsync(CancellationToken ct) => (await ClockAsync(ct)).Now;
 
     /// <summary>Today in the company's time zone.</summary>
     public async Task<DateOnly> TodayAsync(CancellationToken ct) => DateOnly.FromDateTime(await NowAsync(ct));
@@ -123,6 +127,16 @@ internal sealed class StaffScope
                ?? throw new BizException("not_found", "staff.Error.EmployeeNotFound");
     }
 
+    /// <summary>Holds <paramref name="employee"/> until the running transaction ends, read anew (<c>BizDbContext.LockAsync</c>).</summary>
+    /// <exception cref="BizException"><c>not_found</c>: deleted in the meantime.</exception>
+    public async Task LockAsync(Employee employee, CancellationToken ct)
+    {
+        if (!await Db.LockAsync(employee, ct))
+        {
+            throw new BizException("not_found", "staff.Error.EmployeeNotFound");
+        }
+    }
+
     /// <summary>The employee with <paramref name="id"/>, or the one of the actor without an id.</summary>
     /// <exception cref="BizException"><c>no_company</c>, <c>not_found</c>, <c>no_person</c>, <c>no_employee</c>.</exception>
     public async Task<Employee> EmployeeOrMeAsync(Guid? id, CancellationToken ct)
@@ -160,4 +174,14 @@ internal sealed class StaffScope
             ? throw new BizException("too_long", "staff.Error.TooLong", max) { Field = field }
             : clean;
     }
+}
+
+/// <summary>What the queries of the module share.</summary>
+internal static class StaffQueries
+{
+    /// <summary>
+    /// The absences of employees who still exist: a deleted employee leaves theirs behind, and only a query that names the employee leaves them out
+    /// (a count alone would not).
+    /// </summary>
+    public static IQueryable<Absence> OfCurrentEmployees(this IQueryable<Absence> absences) => absences.Where(a => a.Employee.UpdateState != UpdateState.Deleted);
 }

@@ -346,6 +346,9 @@ namespace MatBiz.Staff.Data.Migrations
                     b.Property<int>("BreakMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ClockShiftMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<long>("CompanyId")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");

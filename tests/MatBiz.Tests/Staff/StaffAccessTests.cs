@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
+using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Staff;
 using MatBiz.Domain.Staff;
+using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Data;
 using MatBiz.Staff;
 using MatBiz.Staff.Business;
 using MatBiz.Tests.Support;
@@ -63,6 +66,22 @@ public sealed class StaffAccessTests(BizFactory app)
         var approved = await app.ClientAs(approver).GetJsonAsync<JsonElement>($"{Api}/absences/{benSick.Id}");
         Assert.Equal(JsonValueKind.Null, approved.GetProperty("kind").ValueKind);
         Assert.Equal(JsonValueKind.Null, approved.GetProperty("note").ValueKind);
+
+        // nor does a missing decider give the sick leave away: a vacation somebody approved looks the same
+        var vacation = await app.AsAsync(annaActor, sp => sp.GetRequiredService<AbsenceService>().RequestAsync(
+            null, new AbsenceInput { Kind = AbsenceKind.Vacation, FromDate = monday, ToDate = monday }));
+        var (_, bossActor) = await app.PersonAsync(company, "manager");
+        await app.AsAsync(bossActor, sp => sp.GetRequiredService<AbsenceService>().DecideAsync(vacation.Id, approve: true));
+        var vacationSeen = await app.ClientAs(approver).GetJsonAsync<JsonElement>($"{Api}/absences/{vacation.Id}");
+        Assert.Equal("Approved", vacationSeen.GetProperty("status").GetString());
+        foreach (var field in new[] { "kind", "decidedBy", "decidedDate" })
+        {
+            Assert.Equal(approved.GetProperty(field).ValueKind, vacationSeen.GetProperty(field).ValueKind);
+        }
+
+        var mine = await anna1.GetJsonAsync<JsonElement>($"{Api}/absences/{vacation.Id}");
+        Assert.Equal((JsonValueKind.String, JsonValueKind.String), (mine.GetProperty("decidedBy").ValueKind, mine.GetProperty("decidedDate").ValueKind));
+        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<AbsenceService>().WithdrawAsync(vacation.Id));
         var listed = (await app.ClientAs(approver).GetJsonAsync<JsonElement>($"{Api}/absences")).GetProperty("items");
         Assert.All(listed.EnumerateArray(), a => Assert.Equal(JsonValueKind.Null, a.GetProperty("kind").ValueKind));
         Assert.DoesNotContain("Grippe", listed.GetRawText(), StringComparison.Ordinal);
@@ -81,6 +100,50 @@ public sealed class StaffAccessTests(BizFactory app)
             .LoadAsync(new MatBiz.Kernel.Home.TileContext(MatBiz.Contracts.Home.HomePeriod.Month, monday, monday, monday), default));
         Assert.Equal(1m, tile!.Kpi!.RawValue);
         Assert.DoesNotContain("Krank", System.Text.Json.JsonSerializer.Serialize(tile), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_audit_log_names_no_sickness_and_no_note()
+    {
+        var company = await app.CompanyAsync("Personal Protokoll");
+        var (person, actor) = await app.PersonAsync(company);
+        var employee = await app.EmployeeAsync(company, "Protokoll", person.PersonId);
+        var today = await app.AsAsync(actor, sp => sp.GetRequiredService<EmployeeService>().TodayAsync());
+        var monday = new DateOnly(2026, 11, 2);
+        var sick = await app.AsAsync(actor, sp => sp.GetRequiredService<AbsenceService>().RequestAsync(null, new AbsenceInput { Kind = AbsenceKind.Sick, FromDate = monday, ToDate = monday }));
+        await app.AsAsync(actor, sp => sp.GetRequiredService<WorkTimeService>().AddSessionAsync(
+            new WorkSessionInput { WorkDate = today.AddDays(-1), Start = new TimeOnly(8, 0), End = new TimeOnly(12, 0), Note = "Arzttermin" }));
+
+        // a row written before the kind was protected still holds it: reading leaves it out
+        await app.AsAsync(TestActors.System(company.Id), async sp =>
+        {
+            var kernel = sp.GetRequiredService<KernelDbContext>();
+            kernel.Add(new AuditLog
+            {
+                OccurredDate = app.Clock.GetUtcNow().UtcDateTime, CompanyId = company.Id, Source = "staff", Action = "created", RecordType = StaffModule.AbsenceType, RecordId = sick.Id,
+                RootType = StaffModule.EmployeeType, RootId = employee.Id, Changes = """[{"field":"Kind","old":null,"new":"Sick"},{"field":"Days","old":null,"new":"1"}]""",
+            });
+            return await kernel.SaveChangesAsync();
+        });
+
+        var auditor = app.ClientAs(TestActors.Person(company.Id, KernelRights.AuditRead));
+        foreach (var url in new[] { "/api/apps/v1/audit?source=staff", $"/api/apps/v1/audit/records/{StaffModule.EmployeeType}/{employee.Id}" })
+        {
+            var log = (await auditor.GetJsonAsync<JsonElement>(url)).GetRawText();
+            Assert.Contains("WorkDate", log, StringComparison.Ordinal);
+            Assert.DoesNotContain("Sick", log, StringComparison.Ordinal);
+            Assert.DoesNotContain("Kind", log, StringComparison.Ordinal);
+            Assert.DoesNotContain("Arzttermin", log, StringComparison.Ordinal);
+
+            // sick leave is approved the moment it is reported: the status would say it too
+            Assert.DoesNotContain("Approved", log, StringComparison.Ordinal);
+        }
+
+        // who may read the absences sees the status in the log, the kind there nobody
+        var reader = app.ClientAs(TestActors.Person(company.Id, KernelRights.AuditRead, StaffModule.Read));
+        var whole = (await reader.GetJsonAsync<JsonElement>("/api/apps/v1/audit?source=staff")).GetRawText();
+        Assert.Contains("Approved", whole, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sick", whole, StringComparison.Ordinal);
     }
 
     [DatabaseFact]
