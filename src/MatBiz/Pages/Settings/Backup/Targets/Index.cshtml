@@ -1,0 +1,38 @@
+@page
+@using MatBiz.Host.Pages.Settings.Backup
+@model MatBiz.Host.Pages.Settings.Backup.Targets.IndexModel
+@{
+    ViewData["Title"] = L["backup.Targets.Title"].Value;
+    ViewData["PageSub"] = L["backup.Targets.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Targets.Title"].Value, null) };
+    var empty = new EmptyStateModel("server", L["backup.Targets.Empty.Title"].Value, L["backup.Targets.Empty.Text"].Value, true, "/Settings/Backup/Targets/Edit", L["backup.Targets.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Settings/Backup/Targets/Edit">@L["backup.Targets.New"]</a>
+}
+@if (Model.Targets.Count == 0)
+{
+    <partial name="_MatEmpty" model="empty" />
+}
+else
+{
+    <mat-table caption="@L["backup.Targets.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["backup.Field.Name"]</th>
+                <th scope="col">@L["backup.Field.Kind"]</th>
+                <th scope="col">@L["backup.Targets.Where"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var target in Model.Targets)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["backup.Field.Name"]"><a href="/Settings/Backup/Targets/Edit?id=@target.Id">@target.Name</a></td>
+                    <td data-label="@L["backup.Field.Kind"]">@BackupView.Kind(target.Kind)</td>
+                    <td class="mat-mono" data-label="@L["backup.Targets.Where"]">@BackupView.Where(target)</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}

@@ -1,0 +1,109 @@
+@page
+@model MatBiz.Host.Pages.Settings.Backup.Restore.IndexModel
+@{
+    ViewData["Title"] = L["backup.Restore.Title"].Value;
+    ViewData["PageSub"] = L["backup.Restore.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Restore.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+<div class="mat-stack">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+
+    <form id="restore-upload" class="mat-form" method="post" asp-page-handler="Upload" enctype="multipart/form-data" novalidate>
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Restore.Upload"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <mat-field name="file" kind="file" label="@L["backup.Restore.File"]" hint="@L["backup.Restore.FileHint"]" accept=".mbbackup,.enc,.zip" full />
+                <mat-field name="passphrase" id="upload-passphrase" kind="password" label="@L["backup.Field.Passphrase"]" hint="@L["backup.Restore.PassphraseHint"]" autocomplete="off" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["backup.Restore.Next"].Value" save-icon="upload" />
+    </form>
+
+    <div class="mat-card" id="restore-targets">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Restore.FromTarget"]</h2></div>
+        <div class="mat-card__body mat-form">
+            @if (Model.Targets.Count == 0)
+            {
+                <p class="mat-muted">@L["backup.Restore.NoTargets"]</p>
+            }
+            else
+            {
+                <form method="get" class="mat-form">
+                    <mat-field name="TargetId" id="restore-target" kind="select" label="@L["backup.Field.Target"]" value="@Model.TargetId?.ToString("D")" options="Model.Targets" full />
+                    <div class="mat-btn-row mat-btn-row--plain"><button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("search")<span>@L["backup.Restore.Show"]</span></button></div>
+                </form>
+            }
+            @if (Model.ListError is not null)
+            {
+                <div class="mat-alert mat-alert--danger" role="status"><div class="mat-alert__body">@Model.ListError</div></div>
+            }
+            else if (Model.TargetId is not null && Model.Files.Count == 0)
+            {
+                <p class="mat-muted">@L["backup.Restore.NoBackups"]</p>
+            }
+        </div>
+        @if (Model.Files.Count > 0)
+        {
+            <mat-table caption="@L["backup.Restore.FromTarget"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["backup.Restore.FileName"]</th>
+                        <th scope="col">@L["backup.Index.Size"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["backup.Restore.Choose"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var file in Model.Files)
+                    {
+                        <tr>
+                            <td class="mat-table__primary mat-mono" data-label="@L["backup.Restore.FileName"]">@file.Name<br /><span class="mat-hint">@UiDates.Stamp(file.CreatedUtc)</span></td>
+                            <td data-label="@L["backup.Index.Size"]">@UiHtml.Bytes(file.Size)</td>
+                            <td data-label="@L["backup.Restore.Choose"]">
+                                <form method="post" asp-page-handler="Fetch" class="mat-form">
+                                    <input type="hidden" name="targetId" value="@Model.TargetId" />
+                                    <input type="hidden" name="name" value="@file.Name" />
+                                    @if (file.Encrypted)
+                                    {
+                                        <mat-field name="passphrase" id="@("pass-" + file.Name)" kind="password" label="@L["backup.Field.Passphrase"]" autocomplete="off" />
+                                    }
+                                    <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("restore")<span>@L["backup.Restore.Choose"]</span></button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+
+    @if (Model.SafetyCopies.Count > 0)
+    {
+        <div class="mat-card" id="restore-safety">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Restore.Safety"]</h2></div>
+            <div class="mat-card__body"><p class="mat-muted">@L["backup.Restore.SafetyText"]</p></div>
+            <mat-table caption="@L["backup.Restore.Safety"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["backup.Restore.FileName"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["backup.Restore.Choose"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var file in Model.SafetyCopies)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["backup.Restore.FileName"]">@UiDates.Stamp(file.CreatedUtc)<br /><span class="mat-hint mat-mono">@file.Name</span></td>
+                            <td data-label="@L["backup.Restore.Choose"]">
+                                <form method="post" asp-page-handler="Safety">
+                                    <input type="hidden" name="name" value="@file.Name" />
+                                    <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("restore")<span>@L["backup.Restore.Choose"]</span></button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    }
+</div>

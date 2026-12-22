@@ -1,0 +1,368 @@
+using System.Security.Cryptography;
+using System.Text;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Backup;
+using MatBiz.Host.Backup;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Tests.Modules;
+using MatBiz.Tests.Support;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace MatBiz.Tests.Backup;
+
+/// <summary>
+/// Backup and restore against PostgreSQL (the names as in MatBill's <c>BackupIntegrationTests</c>, and what K-19 adds). Every test that restores
+/// has an app and a database of its own: a restore replaces everything.
+/// </summary>
+public sealed class BackupIntegrationTests
+{
+    [DatabaseFact]
+    public async Task A_plan_writes_to_its_target_and_removes_the_backups_it_no_longer_keeps()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            var target = await app.LocalTargetAsync(folder);
+            var plan = await app.PlanAsync(target, new BackupPlanInput { Name = "Stündlich", Retention = new BackupRetentionRules(2, 0, 0, 0) });
+
+            var names = new List<string>();
+            for (var i = 0; i < 3; i++)
+            {
+                var run = await app.RunAsync(plan);
+                Assert.Equal(BackupRunStatus.Ok, run.Status);
+                Assert.True(run.Size > 0);
+                names.Add(run.FileName!);
+                app.Clock.Advance(TimeSpan.FromHours(1));
+            }
+
+            // the newest two stay, the oldest is gone; the third run says so
+            var files = Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+            Assert.Equal(names.Skip(1).Order(StringComparer.Ordinal), files);
+            var runs = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().RunsAsync(new Contracts.Lists.PageQuery()));
+            Assert.Equal(3, runs.Total);
+            Assert.NotNull(runs.Items[0].Message);
+            Assert.Equal(plan.Id, runs.Items[0].PlanId);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_plan_that_is_due_runs_by_itself_and_is_planned_again()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            // the clock starts on Monday 2026-06-15, 10:00 in Berlin: the plan runs at 02:30 in Berlin, that is 00:30 UTC
+            var target = await app.LocalTargetAsync(folder);
+            var plan = await app.PlanAsync(target, new BackupPlanInput { Name = "Nachts", Timing = BackupTiming.Default with { TimeOfDay = new TimeOnly(2, 30) } });
+            Assert.Equal(new DateTime(2026, 6, 16, 0, 30, 0, DateTimeKind.Utc), plan.NextRunAt);
+
+            // not due yet: nothing happens
+            await RunDueAsync(app);
+            Assert.Empty(Directory.Exists(folder) ? Directory.GetFiles(folder) : []);
+
+            app.Clock.SetUtcNow(new DateTimeOffset(2026, 6, 16, 0, 31, 0, TimeSpan.Zero));
+            await RunDueAsync(app);
+
+            var file = Assert.Single(Directory.GetFiles(folder));
+            Assert.StartsWith("matbiz-nachts-20260616-003100", Path.GetFileName(file), StringComparison.Ordinal);
+            var status = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StatusAsync());
+            Assert.False(status.LastOk!.Manual);
+            Assert.Equal(new DateTime(2026, 6, 17, 0, 30, 0, DateTimeKind.Utc), status.NextRun);
+
+            // a second look in the same minute does not run it again
+            await RunDueAsync(app);
+            Assert.Single(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_restore_brings_back_data_and_files_and_the_numbers_go_on()
+    {
+        await using var app = new BizFactory();
+        var before = await app.CreateCompanyAsync("Vorher GmbH");
+        var stored = Path.Combine(app.DataDirectory, "files", before.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "2026", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.GetDirectoryName(stored)!);
+        await File.WriteAllTextAsync(stored, "Rechnung 1");
+        var backup = await app.DownloadAsync();
+
+        // afterwards: a company more, the file gone
+        var after = await app.CreateCompanyAsync("Nachher GmbH");
+        File.Delete(stored);
+
+        var result = await app.RestoreAsync(backup);
+
+        Assert.Equal(1, await app.CompaniesAsync("Vorher GmbH"));
+        Assert.Equal(0, await app.CompaniesAsync("Nachher GmbH"));
+        Assert.Equal("Rechnung 1", await File.ReadAllTextAsync(stored));
+        Assert.Equal(1, result.Files);
+        Assert.True(result.Tables > 10);
+        Assert.True(result.Rows > 0);
+
+        // the numbers go on after the highest restored one: a new company takes a new key, no key is used twice
+        var next = await app.CreateCompanyAsync("Danach GmbH");
+        Assert.True(next.Id > before.Id);
+        Assert.Equal(after.Id, next.Id);
+        Assert.Equal(1, await app.CompaniesAsync("Danach GmbH"));
+    }
+
+    [DatabaseFact]
+    public async Task A_backup_from_a_newer_version_or_a_damaged_file_is_refused_and_changes_nothing()
+    {
+        await using var app = new BizFactory();
+        await app.CreateCompanyAsync("Bleibt GmbH");
+        var backup = await app.DownloadAsync(BackupScope.Database);
+        await app.CreateCompanyAsync("Bleibt auch GmbH");
+
+        var newer = BackupKit.WithManifest(backup, m => m["migrations"]!["kernel"] = "99991231235959_Future");
+        Assert.Equal(BackupErrors.NewerVersion, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(newer))).Code);
+
+        var newerFormat = BackupKit.WithManifest(backup, m => m["format"] = 3);
+        Assert.Equal(BackupErrors.NewerVersion, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(newerFormat))).Code);
+
+        // generation 2 wrote format 1: refused
+        var older = BackupKit.WithManifest(backup, m => m["format"] = 1);
+        Assert.Equal(BackupErrors.Invalid, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(older))).Code);
+
+        Assert.Equal(BackupErrors.Invalid, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(RandomNumberGenerator.GetBytes(4000)))).Code);
+        Assert.Equal(BackupErrors.Invalid, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(backup[..(backup.Length / 2)]))).Code);
+
+        var encrypted = await app.DownloadAsync(BackupScope.Database, "Richtig-1");
+        Assert.Equal(BackupErrors.WrongPassphrase, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(encrypted, "Falsch-1"))).Code);
+        Assert.Equal(BackupErrors.WrongPassphrase, (await Assert.ThrowsAsync<BizException>(() => app.StageAsync(encrypted))).Code);
+
+        // a table of the backup whose column this version does not have: nothing changes (one transaction)
+        var unknownColumn = BackupKit.WithManifest(backup, m =>
+        {
+            var company = m["tables"]!.AsArray().First(t => (string?)t!["schema"] == "kernel" && (string?)t["name"] == "Company")!;
+            company["columns"]!.AsArray().Add("Gone");
+        });
+        var refused = await Assert.ThrowsAsync<BizException>(() => app.RestoreAsync(unknownColumn));
+        Assert.Equal(BackupErrors.Invalid, refused.Code);
+
+        Assert.Equal(1, await app.CompaniesAsync("Bleibt GmbH"));
+        Assert.Equal(1, await app.CompaniesAsync("Bleibt auch GmbH"));
+        Assert.Equal(0, await app.CountAsync("SELECT count(*) FROM host.\"BackupRun\""));
+    }
+
+    [DatabaseFact]
+    public async Task Every_schema_in_the_database_is_in_the_backup()
+    {
+        // beta has a schema of its own and is off in every company
+        await using var app = ModuleFactory.With(new AlphaModule(), new BetaModule());
+        var company = await app.CreateCompanyAsync("Schemas GmbH");
+        Assert.False(app.Modules.IsOn("beta", company.Id));
+        await app.AsAsync(TestActors.System(company.Id), async sp =>
+        {
+            var beta = sp.GetRequiredService<BetaDbContext>();
+            beta.Thing.Add(new Thing { Title = "Aus dem ausgeschalteten Modul", Body = "b" });
+            await beta.SaveChangesAsync();
+        });
+
+        var backup = await app.DownloadAsync(BackupScope.Database);
+        var manifest = BackupKit.Manifest(backup);
+        var inBackup = manifest["tables"]!.AsArray().Select(t => $"{t!["schema"]}.{t["name"]}").ToHashSet(StringComparer.Ordinal);
+        var inDatabase = (await app.TablesAsync()).Select(t => $"{t.Schema}.{t.Table}").ToList();
+        Assert.All(inDatabase, t => Assert.Contains(t, inBackup));
+        Assert.Contains("beta.Thing", inBackup);
+        Assert.Contains("sample.__EFMigrationsHistory", inBackup);
+        foreach (var schema in new[] { "kernel", "host", "alpha", "beta", "sample" })
+        {
+            Assert.NotNull(manifest["migrations"]![schema]);
+        }
+
+        await app.ScalarAsync("DELETE FROM beta.\"Thing\"");
+        await app.RestoreAsync(backup);
+        Assert.Equal("Aus dem ausgeschalteten Modul", await app.ScalarAsync("SELECT \"Title\" FROM beta.\"Thing\""));
+    }
+
+    [DatabaseFact]
+    public async Task A_restore_first_writes_a_safety_copy()
+    {
+        await using var app = new BizFactory();
+        var backup = await app.DownloadAsync(BackupScope.Database);
+        await app.CreateCompanyAsync("Nur in der Sicherheitskopie GmbH");
+
+        var result = await app.RestoreAsync(backup);
+
+        Assert.NotNull(result.SafetyCopy);
+        var copy = Path.Combine(app.DataDirectory, "backups", "safety", result.SafetyCopy!);
+        Assert.True(File.Exists(copy));
+        Assert.Equal(0, await app.CompaniesAsync("Nur in der Sicherheitskopie GmbH"));
+
+        // the safety copy takes the restore back
+        var copies = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().SafetyCopiesAsync());
+        Assert.Equal(result.SafetyCopy, Assert.Single(copies).Name);
+        var staged = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StageSafetyCopyAsync(result.SafetyCopy!));
+        await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().RestoreAsync(staged.Token, new RestoreOptions()));
+        Assert.Equal(1, await app.CompaniesAsync("Nur in der Sicherheitskopie GmbH"));
+    }
+
+    [DatabaseFact]
+    public async Task Two_runs_never_overlap()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            var target = await app.LocalTargetAsync(folder);
+            var plan = await app.PlanAsync(target);
+            var staged = await app.StageAsync(await app.DownloadAsync(BackupScope.Database));
+            app.Clock.Advance(TimeSpan.FromDays(2));
+
+            // while a run (or a restore) holds the gate, nothing else starts: not by hand, not by plan, not a restore
+            using (app.Services.GetRequiredService<BackupLock>().TryEnter())
+            {
+                Assert.Equal(BackupErrors.Busy, (await Assert.ThrowsAsync<BizException>(() => app.RunAsync(plan))).Code);
+                Assert.Equal(BackupErrors.Busy, (await Assert.ThrowsAsync<BizException>(() => app.DownloadAsync())).Code);
+                Assert.Equal(BackupErrors.Busy, (await Assert.ThrowsAsync<BizException>(() =>
+                    app.AdminAsync(sp => sp.GetRequiredService<IBackups>().RestoreAsync(staged.Token, new RestoreOptions())))).Code);
+                await RunDueAsync(app);
+                Assert.True((await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StatusAsync())).IsBusy);
+            }
+
+            Assert.False(Directory.Exists(folder) && Directory.GetFiles(folder).Length > 0);
+            Assert.Equal(0, await app.CountAsync("SELECT count(*) FROM host.\"BackupRun\""));
+
+            // two at the same moment: one runs, the other is refused
+            var both = await Task.WhenAll(TryRunAsync(app, plan), TryRunAsync(app, plan));
+            Assert.Contains(BackupErrors.Busy, both);
+            Assert.Contains("ok", both);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_key_ring_comes_back_and_secrets_stay_readable()
+    {
+        const string password = "Nas-Kennwort-7319";
+        byte[] backup;
+        string[] keysOfA;
+        await using (var a = new BizFactory())
+        {
+            await a.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().SaveAsync(
+                null, new BackupTargetInput { Name = "NAS", Kind = BackupTargetKind.Smb, Host = "nas.invalid", Share = "Sicherung", UserName = "u", Password = password }, null));
+            backup = await a.DownloadAsync(BackupScope.Database, "Schluessel-Satz");
+            keysOfA = [.. Directory.GetFiles(Path.Combine(a.DataDirectory, "keys")).Select(Path.GetFileName)!];
+        }
+
+        // another installation with a key ring of its own
+        await using var b = new BizFactory();
+        await b.EnsureAdministratorAsync();
+        var result = await b.RestoreAsync(backup, "Schluessel-Satz");
+        Assert.Contains(MatBiz.Kernel.Texts.Text.T("backup.Restore.Restart"), result.Notes);
+
+        var keysOfB = Directory.GetFiles(Path.Combine(b.DataDirectory, "keys")).Select(Path.GetFileName).ToList();
+        Assert.All(keysOfA, k => Assert.Contains(k, keysOfB));
+
+        // after a restart (a key ring read from the folder) the password stored by A can be read in B
+        var stored = (string)(await b.ScalarAsync("SELECT \"PasswordProtected\" FROM host.\"BackupTarget\""))!;
+        Assert.DoesNotContain(password, stored, StringComparison.Ordinal);
+        var restarted = DataProtectionProvider.Create(new DirectoryInfo(Path.Combine(b.DataDirectory, "keys")), o => o.SetApplicationName("MatBiz"));
+        Assert.Equal(password, restarted.CreateProtector(BackupSecrets.TargetPurpose).Unprotect(stored));
+    }
+
+    [DatabaseFact]
+    public async Task No_password_or_passphrase_is_stored_or_written_in_the_clear()
+    {
+        const string password = "Pw-Klartext-4711";
+        const string passphrase = "Satz-Klartext-0815";
+        var log = new CapturedLog();
+        await using var app = BizFactory.With(services => services.AddSingleton<ILoggerProvider>(log));
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            await app.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().SaveAsync(
+                null, new BackupTargetInput { Name = "NAS", Kind = BackupTargetKind.Smb, Host = "nas.invalid", Share = "Sicherung", UserName = "u", Password = password }, null));
+            var target = await app.LocalTargetAsync(folder);
+            var plan = await app.PlanAsync(target, new BackupPlanInput { Name = "Geheim", Passphrase = passphrase });
+            Assert.True(plan.Encrypted);
+            Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
+
+            // a run that fails is logged: its message carries no secret either
+            var nas = (await app.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().ListAsync())).Single(t => t.Name == "NAS");
+            var failing = await app.PlanAsync(nas, new BackupPlanInput { Name = "Auf das NAS", Passphrase = passphrase });
+            Assert.Equal(BackupRunStatus.Failed, (await app.RunAsync(failing)).Status);
+            await app.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().CheckAsync(nas.Id));
+
+            var plain = await app.DownloadAsync(BackupScope.Database);
+            var rows = await app.EveryRowAsync();
+
+            string[] secrets = [password, passphrase];
+            foreach (var secret in secrets)
+            {
+                Assert.DoesNotContain(rows, r => r.Contains(secret, StringComparison.Ordinal));
+                Assert.DoesNotContain(log.Lines, l => l.Contains(secret, StringComparison.Ordinal));
+
+                // the archive holds the database (binary COPY), the manifest and the key ring: none of them the secret in the clear
+                Assert.False(Contains(plain, Encoding.UTF8.GetBytes(secret)), secret + " in the backup");
+                Assert.DoesNotContain(secret, BackupKit.Manifest(plain).ToJsonString(), StringComparison.Ordinal);
+            }
+
+            Assert.Contains(rows, r => r.StartsWith("kernel.AuditLog", StringComparison.Ordinal) && r.Contains("BackupTarget", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static Task RunDueAsync(BizFactory app) =>
+        app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<IBackups>().RunDueAsync());
+
+    private static async Task<string> TryRunAsync(BizFactory app, BackupPlanDto plan)
+    {
+        await Task.Yield();
+        try
+        {
+            return (await app.RunAsync(plan)).Status == BackupRunStatus.Ok ? "ok" : "failed";
+        }
+        catch (BizException ex)
+        {
+            return ex.Code;
+        }
+    }
+
+    /// <summary>Whether <paramref name="haystack"/> holds <paramref name="needle"/>; the zip is stored compressed, so its entries are read too.</summary>
+    private static bool Contains(byte[] haystack, byte[] needle)
+    {
+        if (haystack.AsSpan().IndexOf(needle) >= 0)
+        {
+            return true;
+        }
+
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(haystack), System.IO.Compression.ZipArchiveMode.Read);
+        foreach (var entry in zip.Entries)
+        {
+            using var memory = new MemoryStream();
+            using (var stream = entry.Open())
+            {
+                stream.CopyTo(memory);
+            }
+
+            if (memory.ToArray().AsSpan().IndexOf(needle) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

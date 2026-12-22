@@ -1,12 +1,13 @@
 using MatBiz.Host.Accounts.Models;
+using MatBiz.Host.Backup.Models;
 using MatBiz.Kernel.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Host.Data;
 
 /// <summary>
-/// The host's own database, schema <c>host</c> (K-03): accounts, sessions, the second step, preferences and the rules of the sign-in. Later
-/// K-16 (devices) and K-19 (backup) put their tables here. Migrated by <c>BizMigrator</c> after the kernel; only the host's account services
+/// The host's own database, schema <c>host</c> (K-03): accounts, sessions, the second step, preferences and the rules of the sign-in. K-19 adds the
+/// targets, plans and runs of the backup; later K-16 (devices) puts its tables here. Migrated by <c>BizMigrator</c> after the kernel; only the host's account services
 /// use it, never a page.
 /// </summary>
 internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, BizDbDependencies deps) : BizDbContext(options, deps)
@@ -27,6 +28,12 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
     public DbSet<AccountPreference> AccountPreference => Set<AccountPreference>();
 
     public DbSet<SecurityPolicy> SecurityPolicy => Set<SecurityPolicy>();
+
+    public DbSet<BackupTarget> BackupTarget => Set<BackupTarget>();
+
+    public DbSet<BackupPlan> BackupPlan => Set<BackupPlan>();
+
+    public DbSet<BackupRun> BackupRun => Set<BackupRun>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,6 +73,35 @@ internal sealed class HostDbContext(DbContextOptions<HostDbContext> options, Biz
             e.Property(x => x.Key).HasMaxLength(Accounts.Models.AccountPreference.KeyLength);
             e.Property(x => x.Value).HasMaxLength(Accounts.Models.AccountPreference.ValueLength);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // K-19: backup targets, plans and runs of the installation
+        modelBuilder.Entity<BackupTarget>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.Path).HasMaxLength(Backup.Models.BackupTarget.PathLength);
+            e.Property(x => x.Host).HasMaxLength(Backup.Models.BackupTarget.HostLength);
+            e.Property(x => x.Share).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.Domain).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.UserName).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.PasswordProtected).HasMaxLength(4000);
+        });
+
+        modelBuilder.Entity<BackupPlan>(e =>
+        {
+            e.Ignore(x => x.Timing);
+            e.Property(x => x.Name).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.PassphraseProtected).HasMaxLength(4000);
+            e.HasOne(x => x.Target).WithMany().HasForeignKey(x => x.TargetId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BackupRun>(e =>
+        {
+            e.HasIndex(x => x.StartedAt);
+            e.Property(x => x.PlanName).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.TargetName).HasMaxLength(Backup.Models.BackupTarget.NameLength);
+            e.Property(x => x.FileName).HasMaxLength(Backup.Models.BackupTarget.PathLength);
+            e.Property(x => x.Message).HasMaxLength(Backup.Models.BackupRun.MessageLength);
         });
     }
 }

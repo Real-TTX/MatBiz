@@ -1,0 +1,84 @@
+@page
+@using MatBiz.Contracts.Backup
+@using MatBiz.Host.Pages.Settings.Backup
+@model MatBiz.Host.Pages.Settings.Backup.Restore.ConfirmModel
+@{
+    ViewData["Title"] = L["backup.Confirm.Title"].Value;
+    ViewData["PageSub"] = L["backup.Confirm.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Restore.Title"].Value, "/Settings/Backup/Restore"), (L["backup.Confirm.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Result is { } result)
+{
+    <div class="mat-stack" id="restore-result">
+        <div class="mat-alert mat-alert--success" role="status">
+            <div class="mat-alert__body">
+                <strong>@L["backup.Confirm.Done"]</strong>
+                @L["backup.Confirm.DoneText", UiHtml.Number(result.Tables), UiHtml.Number(result.Rows), UiHtml.Number(result.Files)]
+            </div>
+        </div>
+        @if (result.SafetyCopy is not null)
+        {
+            <p class="mat-muted">@L["backup.Confirm.SafetyCopy"] <span class="mat-mono">@result.SafetyCopy</span></p>
+        }
+        @foreach (var note in result.Notes)
+        {
+            <div class="mat-alert mat-alert--warning"><div class="mat-alert__body">@note</div></div>
+        }
+        <p>@L["backup.Confirm.SignInAgain"]</p>
+        <div class="mat-btn-row mat-btn-row--plain">
+            <a class="mat-btn mat-btn--primary" href="/Account/Login">@UiHtml.Icon("login")<span>@L["backup.Confirm.SignIn"]</span></a>
+        </div>
+    </div>
+}
+else if (Model.Manifest is { } m)
+{
+    <form id="restore-form" class="mat-form" method="post" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Token" value="@Model.Token" />
+        <div class="mat-card" id="restore-manifest">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Confirm.ThisBackup"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["backup.Confirm.Created"]</dt>
+                    <dd>@UiDates.Stamp(m.CreatedUtc)</dd>
+                    <dt>@L["backup.Confirm.Version"]</dt>
+                    <dd class="mat-mono">@m.AppVersion</dd>
+                    <dt>@L["backup.Field.Scope"]</dt>
+                    <dd>@BackupView.Scope(m.Scope)</dd>
+                    <dt>@L["backup.Confirm.Tables"]</dt>
+                    <dd>@L["backup.Confirm.TablesValue", UiHtml.Number(m.Tables.Count), UiHtml.Number(m.Tables.Sum(t => t.Rows))]</dd>
+                    <dt>@L["backup.Confirm.Files"]</dt>
+                    <dd>@(m.Files.Count == 0 ? L["backup.Confirm.NoFiles"].Value : L["backup.Confirm.FilesValue", UiHtml.Number(m.Files.Count), UiHtml.Bytes(m.Files.Sum(f => f.Size))].Value)</dd>
+                    <dt>@L["backup.Confirm.Keys"]</dt>
+                    <dd>@L[m.HasKeys ? "backup.Confirm.Included" : "backup.Confirm.NotIncluded"]</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Confirm.WhatComesBack"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-muted mat-field--full">@L["backup.Confirm.DatabaseAlways"]</p>
+                @if (m.Files.Count > 0)
+                {
+                    <mat-field name="Files" kind="switch" label="@L["backup.Confirm.RestoreFiles"]" value="@(Model.Files ? "true" : "false")" full />
+                }
+                @if (m.HasKeys || m.HasPlatform)
+                {
+                    <mat-field name="Settings" kind="switch" label="@L["backup.Confirm.RestoreSettings"]" value="@(Model.Settings ? "true" : "false")" full />
+                }
+            </div>
+        </div>
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Confirm.Confirm"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <div class="mat-alert mat-alert--warning mat-field--full" role="status"><div class="mat-alert__body">@L["backup.Confirm.Warning"]</div></div>
+                <mat-field name="Confirmation" label="@L["backup.Confirm.TypeWord", MatBiz.Host.Pages.Settings.Backup.Restore.ConfirmModel.Word]" value="@Model.Confirmation" autocomplete="off" required msg-required="@L["backup.Restore.WrongWord", MatBiz.Host.Pages.Settings.Backup.Restore.ConfirmModel.Word]" full />
+            </div>
+        </div>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--danger" id="restore-submit">@UiHtml.Icon("restore")<span>@L["backup.Confirm.Submit"]</span></button>
+            <button type="submit" formnovalidate asp-page-handler="Cancel" class="mat-btn mat-btn--secondary">@UiHtml.Icon("back")<span>@L["backup.Confirm.Cancel"]</span></button>
+        </div>
+    </form>
+}

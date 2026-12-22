@@ -23,7 +23,8 @@
 
   <!--
     The host's own database (K-03, schema host: accounts, sessions; later devices and backup): HostDbContext in Data/ and the entities in
-    Accounts/Models/ need EF Core. The architecture test allows exactly these namespaces and the accounts' services (LayerTests.HostDataExceptions).
+    Accounts/Models/ and Backup/Models/ need EF Core, the backup (K-19) also Npgsql. The architecture test allows exactly these namespaces and their
+    services (LayerTests.HostDataExceptions).
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.*" />
@@ -33,6 +34,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
     <!-- the QR code of the second step, drawn as SVG -->
     <PackageReference Include="QRCoder" Version="1.*" />
+    <!-- K-19: backups to a share of a NAS over SMB 2/3, without a mount (port of generation 2) -->
+    <PackageReference Include="SMBLibrary" Version="1.5.7.1" />
   </ItemGroup>
 
   <ItemGroup>

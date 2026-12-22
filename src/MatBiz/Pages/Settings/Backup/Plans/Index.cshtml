@@ -1,0 +1,48 @@
+@page
+@using MatBiz.Host.Pages.Settings.Backup
+@model MatBiz.Host.Pages.Settings.Backup.Plans.IndexModel
+@{
+    ViewData["Title"] = L["backup.Plans.Title"].Value;
+    ViewData["PageSub"] = L["backup.Plans.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Plans.Title"].Value, null) };
+    var empty = new EmptyStateModel("calendar", L["backup.Plans.Empty.Title"].Value, L["backup.Plans.Empty.Text"].Value, true, "/Settings/Backup/Plans/Edit", L["backup.Plans.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Settings/Backup/Plans/Edit">@L["backup.Plans.New"]</a>
+}
+@if (Model.Plans.Count == 0)
+{
+    <partial name="_MatEmpty" model="empty" />
+}
+else
+{
+    <mat-table caption="@L["backup.Plans.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["backup.Field.Name"]</th>
+                <th scope="col">@L["backup.Field.Target"]</th>
+                <th scope="col">@L["backup.Field.Scope"]</th>
+                <th scope="col">@L["backup.Field.Schedule"]</th>
+                <th scope="col">@L["backup.Index.NextRun"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var plan in Model.Plans)
+            {
+                <tr>
+                    <td class="mat-table__primary" data-label="@L["backup.Field.Name"]">
+                        <a href="/Settings/Backup/Plans/Edit?id=@plan.Id">@plan.Name</a>
+                        @if (plan.Encrypted)
+                        {
+                            <span class="mat-pill mat-pill--accent">@L["backup.Plans.Encrypted"]</span>
+                        }
+                    </td>
+                    <td data-label="@L["backup.Field.Target"]">@plan.TargetName</td>
+                    <td data-label="@L["backup.Field.Scope"]">@BackupView.Scope(plan.Scope)</td>
+                    <td data-label="@L["backup.Field.Schedule"]">@(plan.IsEnabled ? BackupView.Describe(plan.Timing) : L["backup.Plans.Off"].Value)</td>
+                    <td data-label="@L["backup.Index.NextRun"]">@(plan.NextRunAt is null ? "–" : UiDates.Stamp(plan.NextRunAt))</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}

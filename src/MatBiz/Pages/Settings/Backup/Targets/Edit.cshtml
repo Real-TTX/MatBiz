@@ -1,0 +1,38 @@
+@page
+@model MatBiz.Host.Pages.Settings.Backup.Targets.EditModel
+@{
+    var isNew = Model.Id is null;
+    var title = isNew ? L["backup.Targets.New"].Value : Model.Target?.Name ?? L["backup.Targets.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["backup.Targets.EditSub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Targets.Title"].Value, "/Settings/Backup/Targets"), (title, null) };
+    ViewData["Width"] = "narrow";
+    var hasPassword = Model.Target?.HasPassword == true;
+}
+@if (Model.Check is { } check)
+{
+    <div class="mat-alert @(check.Ok ? "mat-alert--success" : "mat-alert--danger")" role="status" id="target-check">
+        <div class="mat-alert__body">@check.Message</div>
+    </div>
+}
+<form id="target-form" class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["backup.Field.Name"]" hint="@L["backup.Targets.NameHint"]" value="@Model.Name" maxlength="200" required msg-required="@L["backup.Error.NameRequired"]" full />
+            <mat-field name="Kind" kind="select" label="@L["backup.Field.Kind"]" value="@Model.Kind" options="Model.Kinds" full />
+            <mat-field name="Host" label="@L["backup.Field.Host"]" hint="@L["backup.Targets.HostHint"]" value="@Model.Host" maxlength="253" autocomplete="off" show-if="#Kind" show-value="Smb" />
+            <mat-field name="Share" label="@L["backup.Field.Share"]" hint="@L["backup.Targets.ShareHint"]" value="@Model.Share" maxlength="200" autocomplete="off" show-if="#Kind" show-value="Smb" />
+            <mat-field name="Path" label="@L["backup.Field.Path"]" hint="@L["backup.Targets.PathHint"]" value="@Model.Path" maxlength="1000" autocomplete="off" mono full />
+            <mat-field name="Domain" label="@L["backup.Field.Domain"]" value="@Model.Domain" maxlength="200" autocomplete="off" show-if="#Kind" show-value="Smb" />
+            <mat-field name="UserName" label="@L["backup.Field.UserName"]" value="@Model.UserName" maxlength="200" autocomplete="off" show-if="#Kind" show-value="Smb" />
+            <mat-field name="Password" kind="password" label="@L["backup.Field.Password"]" hint="@L[hasPassword ? "backup.Targets.PasswordKeep" : "backup.Targets.PasswordHint"]" autocomplete="new-password" show-if="#Kind" show-value="Smb" />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["backup.Create"].Value : L["backup.Save"].Value)" back="/Settings/Backup/Targets" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["backup.Targets.DeleteConfirm"]">
+        <button type="submit" asp-page-handler="Check" class="mat-btn mat-btn--secondary" id="target-check-button">@UiHtml.Icon("activity")<span>@L["backup.Targets.Check"]</span></button>
+    </mat-buttons>
+</form>

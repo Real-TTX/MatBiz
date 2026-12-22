@@ -19,6 +19,11 @@ public sealed class LayerTests
         // K-03: the entities of the accounts; with them their services in MatBiz.Host.Accounts (AccountService, SignInService …), the host's
         // business part. Pages, the shell and the platform's copy still use no data.
         "MatBiz.Host.Accounts.Models",
+
+        // K-19: the targets, plans and runs of the backup live in the host's database (a backup belongs to the installation, not to a company);
+        // with them their services in MatBiz.Host.Backup, which also read and write every schema with Npgsql (binary COPY, DatabaseArchive). The
+        // pages under /Settings/Backup use only IBackups, IBackupTargets and IBackupPlans and the DTOs of MatBiz.Contracts.Backup.
+        "MatBiz.Host.Backup.Models",
     ];
 
     [Fact]

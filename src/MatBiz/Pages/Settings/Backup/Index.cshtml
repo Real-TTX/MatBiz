@@ -1,0 +1,139 @@
+@page
+@using MatBiz.Contracts.Backup
+@using MatBiz.Host.Pages.Settings.Backup
+@model MatBiz.Host.Pages.Settings.Backup.IndexModel
+@{
+    ViewData["Title"] = L["backup.Index.Title"].Value;
+    ViewData["PageSub"] = L["backup.Index.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, null) };
+    var status = Model.Status;
+    var runs = Model.Runs.Items;
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Targets">@UiHtml.Icon("server")<span>@L["backup.Targets.Title"]</span></a>
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Plans">@UiHtml.Icon("calendar")<span>@L["backup.Plans.Title"]</span></a>
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Restore">@UiHtml.Icon("upload")<span>@L["backup.Restore.Title"]</span></a>
+}
+<div class="mat-stack">
+    @if (status.IsBusy)
+    {
+        <div class="mat-alert mat-alert--info" role="status" id="backup-busy"><div class="mat-alert__body">@L["backup.Index.Busy"]</div></div>
+    }
+    @if (Model.TargetCount == 0 || !Model.Plans.Any(p => p.IsEnabled))
+    {
+        <div class="mat-alert mat-alert--warning" role="status" id="backup-nothing">
+            <div class="mat-alert__body">
+                <strong>@L["backup.Index.Nothing"]</strong>
+                @if (Model.TargetCount == 0)
+                {
+                    <a href="/Settings/Backup/Targets/Edit">@L["backup.Index.FirstTarget"]</a>
+                }
+                else
+                {
+                    <a href="/Settings/Backup/Plans/Edit">@L["backup.Index.FirstPlan"]</a>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="mat-stats" id="backup-state">
+        <div class="mat-stat@(status.LastOk is null ? string.Empty : " mat-stat--success")">
+            <span class="mat-stat__label">@L["backup.Index.LastOk"]</span>
+            <span class="mat-stat__value">@(status.LastOk is null ? L["backup.Index.Never"].Value : UiDates.Short(status.LastOk.StartedAt))</span>
+        </div>
+        <div class="mat-stat@(status.LastFailed is null ? string.Empty : " mat-stat--danger")">
+            <span class="mat-stat__label">@L["backup.Index.LastFailed"]</span>
+            <span class="mat-stat__value">@(status.LastFailed is null ? L["backup.Index.None"].Value : UiDates.Short(status.LastFailed.StartedAt))</span>
+        </div>
+        <div class="mat-stat">
+            <span class="mat-stat__label">@L["backup.Index.NextRun"]</span>
+            <span class="mat-stat__value">@(status.NextRun is null ? L["backup.Index.None"].Value : UiDates.Short(status.NextRun.Value))</span>
+        </div>
+    </div>
+
+    @if (Model.Plans.Count > 0)
+    {
+        <div class="mat-card" id="backup-plans">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Plans.Title"]</h2></div>
+            <mat-table caption="@L["backup.Plans.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["backup.Field.Name"]</th>
+                        <th scope="col">@L["backup.Field.Schedule"]</th>
+                        <th scope="col">@L["backup.Index.NextRun"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["backup.Index.RunNow"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var plan in Model.Plans)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["backup.Field.Name"]"><a href="/Settings/Backup/Plans/Edit?id=@plan.Id">@plan.Name</a></td>
+                            <td data-label="@L["backup.Field.Schedule"]">@(plan.IsEnabled ? BackupView.Describe(plan.Timing) : L["backup.Plans.Off"].Value)</td>
+                            <td data-label="@L["backup.Index.NextRun"]">@(plan.NextRunAt is null ? "–" : UiDates.Stamp(plan.NextRunAt))</td>
+                            <td data-label="@L["backup.Index.RunNow"]">
+                                <form method="post" asp-page-handler="Run">
+                                    <input type="hidden" name="planId" value="@plan.Id" />
+                                    <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("play")<span>@L["backup.Index.RunNow"]</span></button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    }
+
+    <div class="mat-card" id="backup-runs">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Index.Runs"]</h2></div>
+        @if (runs.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["backup.Index.NoRuns"]</p></div>
+        }
+        else
+        {
+            <mat-table caption="@L["backup.Index.Runs"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["backup.Index.Started"]</th>
+                        <th scope="col">@L["backup.Index.Plan"]</th>
+                        <th scope="col">@L["backup.Index.Target"]</th>
+                        <th scope="col">@L["backup.Index.Size"]</th>
+                        <th scope="col">@L["backup.Index.State"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var run in runs)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["backup.Index.Started"]">@UiDates.Stamp(run.StartedAt)</td>
+                            <td data-label="@L["backup.Index.Plan"]">@(run.PlanName ?? L["backup.Index.ByHand"].Value)</td>
+                            <td data-label="@L["backup.Index.Target"]">@run.TargetName</td>
+                            <td data-label="@L["backup.Index.Size"]">@(run.Status == BackupRunStatus.Ok ? UiHtml.Bytes(run.Size) : "–")</td>
+                            <td data-label="@L["backup.Index.State"]">
+                                <span class="mat-pill @(run.Status switch { BackupRunStatus.Ok => "mat-pill--ok", BackupRunStatus.Failed => "mat-pill--error", _ => "mat-pill--busy" })">@BackupView.Status(run.Status)</span>
+                                @if (!string.IsNullOrEmpty(run.Message))
+                                {
+                                    <span class="mat-hint">@run.Message</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+            <partial name="_MatPager" model="Model.Pager" />
+        }
+    </div>
+
+    <form id="backup-download" class="mat-form" method="post" asp-page-handler="Download" novalidate>
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Download.Title"]</h2></div>
+            <div class="mat-card__body mat-form">
+                <p class="mat-muted">@L["backup.Download.Text"]</p>
+                <mat-field name="Scope" kind="select" label="@L["backup.Field.Scope"]" value="@Model.Scope" options="BackupView.Scopes()" />
+                <mat-field name="Passphrase" kind="password" label="@L["backup.Download.Passphrase"]" hint="@L["backup.Download.PassphraseHint"]" autocomplete="new-password" />
+            </div>
+        </div>
+        <mat-buttons save="@L["backup.Download.Submit"].Value" save-icon="download" />
+    </form>
+</div>

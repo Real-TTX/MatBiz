@@ -1,0 +1,177 @@
+using MatBiz.Contracts.Backup;
+
+namespace MatBiz.Host.Backup;
+
+/// <summary>A backup file at a target, as far as a store and the retention rules need to know.</summary>
+/// <param name="Name">The file name.</param>
+/// <param name="CreatedUtc">When it was written (UTC).</param>
+/// <param name="Size">The size in bytes.</param>
+public sealed record BackupFileInfo(string Name, DateTime CreatedUtc, long Size);
+
+/// <summary>
+/// Which backups of a plan are kept (port of generation 2). The rules add up: the newest N are kept, and the newest of each of the last D days,
+/// W weeks and M months. Everything else can go. A rule that is 0 keeps nothing; with all rules 0 nothing is deleted (a plan without a rule
+/// must not eat its own history).
+/// </summary>
+public static class BackupRetention
+{
+    public static IReadOnlyList<BackupFileInfo> ToDelete(IEnumerable<BackupFileInfo> files, int keepLast, int keepDaily, int keepWeekly, int keepMonthly, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(zone);
+        var all = files.OrderByDescending(f => f.CreatedUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal).ToList();
+        if (keepLast <= 0 && keepDaily <= 0 && keepWeekly <= 0 && keepMonthly <= 0)
+        {
+            return [];
+        }
+
+        var keep = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var f in all.Take(Math.Max(0, keepLast)))
+        {
+            keep.Add(f.Name);
+        }
+
+        KeepNewestPer(all, keep, keepDaily, f => Local(f, zone).Date);
+        KeepNewestPer(all, keep, keepWeekly, f => StartOfWeek(Local(f, zone).Date));
+        KeepNewestPer(all, keep, keepMonthly, f => new DateTime(Local(f, zone).Year, Local(f, zone).Month, 1, 0, 0, 0, DateTimeKind.Unspecified));
+        return [.. all.Where(f => !keep.Contains(f.Name))];
+    }
+
+    /// <summary>The same with the rules of a plan.</summary>
+    public static IReadOnlyList<BackupFileInfo> ToDelete(IEnumerable<BackupFileInfo> files, BackupRetentionRules rules, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return ToDelete(files, rules.KeepLast, rules.KeepDaily, rules.KeepWeekly, rules.KeepMonthly, zone);
+    }
+
+    private static void KeepNewestPer(List<BackupFileInfo> newestFirst, HashSet<string> keep, int count, Func<BackupFileInfo, DateTime> period)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        var seen = new HashSet<DateTime>();
+        foreach (var f in newestFirst)
+        {
+            var p = period(f);
+            if (seen.Count >= count && !seen.Contains(p))
+            {
+                break;
+            }
+
+            if (seen.Add(p))
+            {
+                keep.Add(f.Name);
+            }
+        }
+    }
+
+    private static DateTime Local(BackupFileInfo f, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(f.CreatedUtc, DateTimeKind.Utc), zone);
+
+    private static DateTime StartOfWeek(DateTime date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+}
+
+/// <summary>When a backup plan runs next (port of generation 2). The times of a plan are the clock of the installation (its time zone), the answer is UTC.</summary>
+public static class BackupSchedule
+{
+    /// <summary>The first run after <paramref name="afterUtc"/>.</summary>
+    public static DateTime Next(BackupTiming timing, DateTime afterUtc, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(timing);
+        ArgumentNullException.ThrowIfNull(zone);
+        var after = DateTime.SpecifyKind(afterUtc, DateTimeKind.Utc);
+        if (timing.Kind == BackupScheduleKind.Hourly)
+        {
+            return after.AddHours(Math.Clamp(timing.IntervalHours, 1, 168));
+        }
+
+        var local = TimeZoneInfo.ConvertTimeFromUtc(after, zone);
+        var date = DateOnly.FromDateTime(local);
+        for (var i = 0; i < 400; i++)
+        {
+            var day = date.AddDays(i);
+            if (!Matches(timing, day))
+            {
+                continue;
+            }
+
+            var candidate = ToUtc(day, timing.TimeOfDay, zone);
+            if (candidate > after)
+            {
+                return candidate;
+            }
+        }
+
+        return after.AddDays(1);
+    }
+
+    private static bool Matches(BackupTiming timing, DateOnly day) => timing.Kind switch
+    {
+        BackupScheduleKind.Daily => true,
+        BackupScheduleKind.Weekly => day.DayOfWeek == timing.DayOfWeek,
+
+        // "the 31st" in a month with 30 days means the last day of that month
+        BackupScheduleKind.Monthly => day.Day == Math.Min(Math.Clamp(timing.DayOfMonth, 1, 31), DateTime.DaysInMonth(day.Year, day.Month)),
+        _ => false,
+    };
+
+    /// <summary>A time that does not exist (the hour that is skipped when the clocks go forward) runs an hour later.</summary>
+    private static DateTime ToUtc(DateOnly day, TimeOnly time, TimeZoneInfo zone)
+    {
+        var local = day.ToDateTime(time, DateTimeKind.Unspecified);
+        if (zone.IsInvalidTime(local))
+        {
+            local = local.AddHours(1);
+        }
+
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+}
+
+/// <summary>File names of backups: <c>matbiz-{name}-{yyyyMMdd-HHmmss}.mbbackup</c>, <c>.mbbackup.enc</c> when the file is encrypted.</summary>
+public static class BackupNames
+{
+    public const string Extension = ".mbbackup";
+
+    public const string EncryptedExtension = ".mbbackup.enc";
+
+    private const string Prefix = "matbiz-";
+
+    /// <summary>Whether <paramref name="name"/> is the name of a backup (and only a name: no folder in it).</summary>
+    public static bool IsBackup(string? name) =>
+        name is not null
+        && name.StartsWith(Prefix, StringComparison.Ordinal)
+        && (name.EndsWith(Extension, StringComparison.Ordinal) || name.EndsWith(EncryptedExtension, StringComparison.Ordinal))
+        && name.IndexOfAny(['/', '\\', ':']) < 0
+        && !name.Contains("..", StringComparison.Ordinal);
+
+    public static bool IsEncrypted(string name) => name is not null && name.EndsWith(EncryptedExtension, StringComparison.Ordinal);
+
+    /// <summary>The name of a backup of <paramref name="label"/> (a plan's name, as a slug) at <paramref name="utc"/>.</summary>
+    public static string Make(string label, DateTime utc, bool encrypted)
+    {
+        var slug = new string([.. (label ?? string.Empty).ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')]).Trim('-');
+        while (slug.Contains("--", StringComparison.Ordinal))
+        {
+            slug = slug.Replace("--", "-", StringComparison.Ordinal);
+        }
+
+        slug = slug.Length == 0 ? "backup" : slug.Length > 40 ? slug[..40].TrimEnd('-') : slug;
+        return Prefix + slug + "-" + utc.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + (encrypted ? EncryptedExtension : Extension);
+    }
+
+    /// <summary>The label of a name made by <see cref="Make"/>, for the files of one plan; null when the name does not follow the pattern.</summary>
+    public static string? LabelOf(string name)
+    {
+        if (!IsBackup(name))
+        {
+            return null;
+        }
+
+        var core = name[Prefix.Length..];
+        core = core.EndsWith(EncryptedExtension, StringComparison.Ordinal) ? core[..^EncryptedExtension.Length] : core[..^Extension.Length];
+        var cut = core.Length - "yyyyMMdd-HHmmss".Length - 1;
+        return cut > 0 ? core[..cut] : null;
+    }
+}

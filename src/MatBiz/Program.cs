@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using MatBiz.Host;
 using MatBiz.Host.Accounts;
+using MatBiz.Host.Backup;
 using MatBiz.Host.Platform;
 using MatBiz.Host.Shell;
 using MatBiz.Kernel;
@@ -53,6 +54,9 @@ builder.Services.AddMatBizWeb();
 
 // Accounts, sessions, the second step and the first start (K-03): the host's database (schema host), the session cookie, the gate of every page.
 builder.Services.AddMatBizAccounts();
+
+// Backup and restore of the installation (K-19): targets, plans, the scheduler, the pages under /Settings/Backup.
+builder.Services.AddMatBizBackup(builder.Configuration);
 TextCatalog.AddSource(typeof(Program).Assembly);
 
 // The keys that protect cookies and secrets are in the volume: they survive a restart of the container.
