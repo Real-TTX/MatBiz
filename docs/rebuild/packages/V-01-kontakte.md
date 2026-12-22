@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [K-10, K-12, K-13, K-16]
-status: offen
+status: in-arbeit
 ---
 
 # V-01 · Modul Kontakte
