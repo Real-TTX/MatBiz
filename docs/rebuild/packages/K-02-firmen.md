@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-01]
-status: offen
+status: in-arbeit
 ---
 
 # K-02 · Firmen und ihre Stammdaten
