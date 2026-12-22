@@ -6,7 +6,7 @@
     var title = list?.Label ?? L["fields.Values.NewList"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = list is null ? L["fields.Lookups.Title"].Value : (list.IsOwn ? L["fields.Lookups.Own"].Value : L[list.ModuleId + ".Module.Name"].Value);
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (L["fields.Lookups.Title"].Value, "/Settings/Lookups"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, "/Settings"), (L["fields.Lookups.Title"].Value, "/Settings/Lookups"), (title, null) };
     ViewData["Width"] = "narrow";
 }
 @section TopActions {

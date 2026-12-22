@@ -9,7 +9,7 @@
     ViewData["PageSub"] = Model.List.Label;
     ViewData["Crumbs"] = new List<(string, string?)>
     {
-        (L["fields.Settings"].Value, null), (L["fields.Lookups.Title"].Value, "/Settings/Lookups"), (Model.List.Label, back), (title, null),
+        (L["fields.Settings"].Value, "/Settings"), (L["fields.Lookups.Title"].Value, "/Settings/Lookups"), (Model.List.Label, back), (title, null),
     };
     ViewData["Width"] = "narrow";
 }

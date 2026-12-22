@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-05]
-status: in-arbeit
+status: fertig
 ---
 
 # K-10 · Eigene Felder und Wertelisten
@@ -112,18 +112,18 @@ Module legen auf ihre Spalte `CustomValues` einen GIN-Index (`jsonb_path_ops`), 
 
 ## Fertig, wenn
 
-- [ ] `Keys_come_from_labels` ist übernommen (`gross-und-aussenhandel`).
-- [ ] `CustomFieldRulesTests` (ohne Datenbank): je Art ein gültiger und ein ungültiger Wert; `A_field_that_is_not_sent_keeps_its_value`,
+- [x] `Keys_come_from_labels` ist übernommen (`gross-und-aussenhandel`).
+- [x] `CustomFieldRulesTests` (ohne Datenbank): je Art ein gültiger und ein ungültiger Wert; `A_field_that_is_not_sent_keeps_its_value`,
       `A_new_required_field_must_be_filled`, `A_choice_outside_the_list_is_refused`, `A_reference_is_stored_with_its_app_id_and_label`.
-- [ ] `Custom_fields_are_checked_and_kept` und `Other_modules_carry_custom_fields_too` sind übernommen, gegen das Beispielmodul aus F-02
+- [x] `Custom_fields_are_checked_and_kept` und `Other_modules_carry_custom_fields_too` sind übernommen, gegen das Beispielmodul aus F-02
       oder eine Testentität mit `CustomValues` (die Module Kontakte und Lieferanten gibt es hier noch nicht).
-- [ ] `A_list_starts_with_the_values_of_its_module_once` (zwei gleichzeitige erste Zugriffe legen die Werte einmal an) und
+- [x] `A_list_starts_with_the_values_of_its_module_once` (zwei gleichzeitige erste Zugriffe legen die Werte einmal an) und
       `A_value_in_use_is_switched_off_not_deleted`.
-- [ ] `A_filter_on_a_choice_and_on_yes_no_works_in_the_database` (auch „Nein" ohne Wert) über `CustomFieldQuery.Apply`.
-- [ ] `EnsureAsync` zweimal aufgerufen legt nichts doppelt an und überschreibt keine Änderung der Firma.
-- [ ] `Another_company_sees_neither_fields_nor_values`; die Art eines Feldes lässt sich über Seite und API nicht ändern (`409` oder Fehler am Feld).
-- [ ] Ende zu Ende (Rahmen aus F-06): eigene Liste anlegen, Werte ordnen, Auswahlfeld für die Testdatensatzart anlegen; bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] `A_filter_on_a_choice_and_on_yes_no_works_in_the_database` (auch „Nein" ohne Wert) über `CustomFieldQuery.Apply`.
+- [x] `EnsureAsync` zweimal aufgerufen legt nichts doppelt an und überschreibt keine Änderung der Firma.
+- [x] `Another_company_sees_neither_fields_nor_values`; die Art eines Feldes lässt sich über Seite und API nicht ändern (`409` oder Fehler am Feld).
+- [x] Ende zu Ende (Rahmen aus F-06): eigene Liste anlegen, Werte ordnen, Auswahlfeld für die Testdatensatzart anlegen; bei 390 px bedienbar.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -134,3 +134,42 @@ Module legen auf ihre Spalte `CustomValues` einen GIN-Index (`jsonb_path_ops`), 
   wandert nach `MatBiz.Web`; der Kern bleibt frei von `HttpContext`.
 - Ein Verweis zeigt auf eine Datensatzart eines anderen Moduls. Ist dieses Modul aus, bleibt die Bezeichnung sichtbar, der Link entfällt.
 - Der Schlüssel eines Feldes ist Teil der API (`customFields.<schlüssel>`) und der Ereignisse. Deshalb ist er nach dem Anlegen fest.
+
+### Umsetzung (22.12.2026)
+
+- **Manifest:** `FieldManifest.CustomFields(type, labelKey)` und `FieldManifest.Lookup(key, labelKey, params LookupSeed[])` in
+  `src/MatBiz.Kernel/Fields/FieldDefinitions.cs` über `ModuleBuilder.Add<T>`; sie prüfen das Präfix des Moduls und die Schlüssel der
+  Startwerte selbst (Ausnahme beim Beschreiben). `LookupSeed(Key, LabelKey, Color)`: die Bezeichnung ist ein Textschlüssel und wird beim
+  ersten Lesen in der Sprache der Firma (`Company.Language`, ohne Firmenzeile `de`) angelegt. Das Beispielmodul erklärt `sample.note` und
+  die Liste `sample.mood`, damit der Durchlauf von Ende zu Ende eine Datensatzart hat (die Spalte `CustomValues` hat es nicht).
+- **Daten:** eine Kernmigration `CustomFields` (Tabellen `LookupEntry`, `LookupList`, `CustomField`, `Type` als Text), nach K-07/K-08/K-09 neu
+  erzeugt. Alle drei stehen im Änderungsprotokoll und im Audit (Feldnamen ohne eigene Texte).
+- **Dienste:** `LookupService : ILookups` (dazu `KeyOf`, `KeyPattern`, `ExistsAsync`), `CustomFieldService` (dazu `FindAsync(recordType, key)`
+  für die API) und `ICustomFields` (intern `CustomFields`). Abweichungen von der Liste oben: `SaveValueAsync(list, LookupValueInput)` legt
+  an, wenn `Key` null ist (Schlüssel aus der Bezeichnung, `key_taken` bei Gleichstand), sonst ändert es; `SaveAsync(CustomFieldInput,
+  revision)` nimmt die Revision optional (`conflict`); `EnsureAsync(list, values, listLabel)` legt eine fehlende eigene Liste mit
+  `listLabel` an. Ein abgeschalteter Wert ist für einen Datensatz, der ihn schon hat, weiter gültig, als neue Wahl nicht.
+- **Regeln:** `CustomFieldRules.Validate(fields, input, previousJson, lists)` ist rein; Fehler sind `CustomFieldError(TextKey, Args)` in
+  `CustomFieldResult.Errors`. Zahlen nehmen `1234.5`, `1234,5`, `1.234,5` und `1,234.5`. Ein Verweis speichert `{"id": "<AppId>", "label"}`;
+  ohne mitgeschickte Bezeichnung bleibt die alte, wenn die Id gleich ist (ein Formular schickt nur die Id).
+- **Modul-Seite:** `IHasCustomValues` und `CustomValuesModel.HasCustomValues()` (jsonb, GIN `jsonb_path_ops`) sowie
+  `CustomFieldQuery.Apply(query, column, filter, chosen)` und die Variante mit allen Filtern und `chosen` je Name. Beide Klassen stehen mit
+  Begründung in den Ausnahmen von `Services_return_no_queryable_and_no_entities`. Wie ein Modul es benutzt, zeigt
+  `tests/MatBiz.Tests/Fields/FieldsFactory.cs` (`ThingService`): prüfen, `Json` speichern, `CustomFieldJson.Element` herausgeben,
+  `CustomFieldJson.Read` annehmen, Fehler als `cf.<schlüssel>`.
+- **Verweise:** Die Adresse eines Verweises kommt bis K-13 aus `RecordTypeDefinition.HrefTemplate` der eingeschalteten Module (ist das Modul
+  aus, fehlt der Link, die Bezeichnung bleibt); K-13 ersetzt das in `CustomFields.Href` durch `IRecordLinks`. Der Picker im Partial fragt
+  `/api/apps/v1/records?type=…` (K-13 liefert die Antwort).
+- **Web:** Partials `_CustomFields` (Modell `CustomFieldFormDto`, ein Kasten je Abschnitt, ohne Abschnitt zuletzt unter „Weitere Angaben“,
+  Namen `cf.<schlüssel>`) und `_CustomValues` (Modell `IReadOnlyList<CustomFieldDisplayDto>`), `CustomFieldForm.Read(IFormCollection)` und
+  `CustomFieldForm.AddErrors(ModelState, errors, text)`. Seiten `/Settings/Fields` (Datensatzarten, mit `?type=` die Felder mit Suche),
+  `/Settings/Fields/Edit`, `/Settings/Lookups` (mit Suche), `/Settings/Lookups/List` (ohne `list`: neue eigene Liste; eigene Listen
+  umbenennen; Werte als `mat-itemlist` mit `data-reorder`, jede Zeile trägt ihren Schlüssel als verstecktes Feld, „Reihenfolge speichern“
+  schickt die Reihenfolge, so braucht es kein eigenes Skript) und `/Settings/Lookups/Edit`. Basis `SettingsPageModel` (404 ohne Firma,
+  403 ohne Recht). Die Einträge in `/Settings` (K-09) nutzen jetzt `KernelRights.FieldsManage`/`LookupsManage`.
+- **API:** `FieldsApi.Map` (nicht eingehängt, K-16; die Tests hängen sie über einen `IStartupFilter` ein). `type_fixed` und `key_taken`
+  antworten `409`. `CustomFieldType` geht als Name über JSON (`"Select"`).
+- `MatBiz.Contracts` 0.11.0 (`Fields/`, `KernelRights.FieldsManage`, `KernelRights.LookupsManage`).
+- **Tests:** `tests/MatBiz.Tests/Fields/` (`CustomFieldRulesTests` ohne Datenbank, `FieldsTests`, `FieldPagesTests` mit den Partials über
+  die View-Engine); zwei Testmodule `fieldstest`/`fieldsother` mit Tabellen per `CreateTablesAsync`. Ende zu Ende: `tests/e2e/flows/30-fields.mjs`
+  (Liste anlegen, drei Werte, „Defekt“ per Tastatur nach oben, Auswahlfeld für `sample.note`), 1360 px hell und 390 px dunkel grün.

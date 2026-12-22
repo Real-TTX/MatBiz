@@ -7,13 +7,13 @@
     {
         ViewData["Title"] = target.Label;
         ViewData["PageSub"] = title;
-        ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (title, "/Settings/Fields"), (target.Label, null) };
+        ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, "/Settings"), (title, "/Settings/Fields"), (target.Label, null) };
     }
     else
     {
         ViewData["Title"] = title;
         ViewData["PageSub"] = L["fields.Targets.Sub"].Value;
-        ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, null), (title, null) };
+        ViewData["Crumbs"] = new List<(string, string?)> { (L["fields.Settings"].Value, "/Settings"), (title, null) };
     }
 }
 @section TopActions {
