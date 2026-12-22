@@ -1,0 +1,2990 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "MatBiz API",
+    "description": "Client-API von MatBiz (docs/API.md). Anmeldung: Authorization: Bearer mbz_… (Gerät) oder mbk_… (API-Schlüssel); Firma: X-MatBiz-Company.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost/"
+    }
+  ],
+  "paths": {
+    "/api/apps/v1/device/start": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "device.start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceStartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceStartDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/device/poll": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "device.poll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePollInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceTokenDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/device": {
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "device.disconnect",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/account": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getAccount",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/accounts": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getAccounts",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AccountRole"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/accounts/{id}": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/accounts/{id}/activate": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postAccountsByIdActivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/accounts/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postAccountsByIdDeactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/audit": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getAudit",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/audit/records/{type}/{id}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getAuditRecordsByTypeById",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/changes": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.changes",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/companies": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getCompanies",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/company": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getCompany",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putCompany",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/company/bank-accounts": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getCompanyBankAccounts",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postCompanyBankAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/company/bank-accounts/{id}": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putCompanyBankAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteCompanyBankAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/company/logo": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getCompanyLogo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putCompanyLogo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteCompanyLogo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/events": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getEvents",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/webhooks": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getWebhooks",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postWebhooks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/webhooks/{id}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getWebhooksById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putWebhooksById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteWebhooksById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/webhooks/{id}/secret": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postWebhooksByIdSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/webhooks/{id}/test": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postWebhooksByIdTest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/webhooks/{id}/deliveries": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getWebhooksByIdDeliveries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/lookups": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getLookups",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/lookups/{list}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getLookupsByList",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postLookupsByList",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupValueInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/lookups/{list}/{key}": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putLookupsByListByKey",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupValueInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/fields": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getFields",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/fields/{recordType}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getFieldsByRecordType",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postFieldsByRecordType",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomFieldInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/fields/{recordType}/{key}": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putFieldsByRecordTypeByKey",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomFieldInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/attachments": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getAttachments",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postAttachments",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/attachments/{id}": {
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteAttachmentsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/files/{id}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getFilesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/files/{id}/content": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getFilesByIdContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/mail": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getMail",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/mail/deliveries": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getMailDeliveries",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MailDeliveryState"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/mail/deliveries/{id}/retry": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postMailDeliveriesByIdRetry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/me": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/modules": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getModules",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/modules/{id}/enable": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postModulesByIdEnable",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ModuleEnableInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/modules/{id}/disable": {
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postModulesByIdDisable",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/numbers": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getNumbers",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/numbers/{key}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getNumbersByKey",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putNumbersByKey",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberRangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/rights": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getRights",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/roles": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getRoles",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.postRoles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/roles/{id}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getRolesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putRolesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.deleteRolesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/roles/{id}/rights": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putRolesByIdRights",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRightsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/people": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getPeople",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/people/{personId}/roles": {
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putPeopleByPersonIdRoles",
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonRolesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/settings": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getSettings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/settings/{module}": {
+      "get": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.getSettingsByModule",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "kernel"
+        ],
+        "operationId": "kernel.putSettingsByModule",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/AccountRole"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language; null keeps the one it has (`de` for a new one)."
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The time zone; null keeps the one it has (`Europe/Berlin` for a new one)."
+          }
+        },
+        "description": "What an administrator sets of an account. A password never comes this way (the API never takes one)."
+      },
+      "AccountRole": {
+        "enum": [
+          "User",
+          "Admin",
+          null
+        ]
+      },
+      "BankAccountInput": {
+        "required": [
+          "id",
+          "label",
+          "bankName",
+          "iban",
+          "bic",
+          "accountHolder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The account to change; null for a new one.",
+            "format": "uuid"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name in lists."
+          },
+          "bankName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bank."
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IBAN in any form (required, valid check digits, unique in the company)."
+          },
+          "bic": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The BIC (8 or 11 characters) or nothing."
+          },
+          "accountHolder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The holder when it is not the company."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Make it the default: every other account stops being one. The first account is the default anyway.",
+            "default": false
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The order; null puts a new account last and keeps the place of an existing one.",
+            "format": "int32"
+          }
+        },
+        "description": "What a page or a client sends to save a bank account."
+      },
+      "ChangeEntryDto": {
+        "required": [
+          "module",
+          "type",
+          "id",
+          "revision",
+          "deleted",
+          "changedAt",
+          "record"
+        ],
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "description": "The module of the record (`kernel` for the kernel's)."
+          },
+          "type": {
+            "type": "string",
+            "description": "The kind of record (`contacts.contact`)."
+          },
+          "id": {
+            "type": "string",
+            "description": "The record's id.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision after the change.",
+            "format": "int64"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Whether it is gone."
+          },
+          "changedAt": {
+            "type": "string",
+            "description": "When it changed (UTC).",
+            "format": "date-time"
+          },
+          "record": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The record as its module's `GET` answers it; missing when it is deleted, and when the kind has no reader (the client then asks the module).",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "One changed record of ChangesDto."
+      },
+      "ChangesDto": {
+        "required": [
+          "cursor",
+          "hasMore",
+          "full",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "The cursor of the next call (opaque, for this company)."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether more changes are ready now."
+          },
+          "full": {
+            "type": "boolean",
+            "description": "The answer starts from the beginning."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeEntryDto"
+            },
+            "description": "The changes, oldest first."
+          }
+        },
+        "description": "The answer of `GET changes`: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
+      },
+      "CompanyInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name (required, at most 200 characters)."
+          },
+          "nameLine2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The short name: lower case letters, digits, dashes, at most 60 characters, unique."
+          },
+          "manager": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 3166-1, two letters."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "website": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The VAT id in any form (`de 318 204 667`); stored normalized."
+          },
+          "register": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smallBusiness": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 4217, three letters."
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`de` or `en`."
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An IANA time zone."
+          }
+        },
+        "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \"from the\r\nname\" for a new company and \"as it is\" for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (`DE`, `EUR`, `de`, `Europe/Berlin`)."
+      },
+      "CustomFieldInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The field to change; null for a new one.",
+            "format": "uuid"
+          },
+          "recordType": {
+            "type": "string",
+            "description": "The kind of record."
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of a new field; null takes it from the label. Ignored for a change."
+          },
+          "label": {
+            "type": "string",
+            "description": "The label."
+          },
+          "type": {
+            "description": "The kind; a change to another kind is refused (`type_fixed`).",
+            "$ref": "#/components/schemas/CustomFieldType"
+          },
+          "section": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "lookupKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value list of a choice (CustomFieldType.Select, CustomFieldType.MultiSelect)."
+          },
+          "referenceType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The kind of record of a CustomFieldType.Reference."
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "description": "A new custom field, or a change of one (the key and the kind stay as they were)."
+      },
+      "CustomFieldType": {
+        "enum": [
+          "Text",
+          "LongText",
+          "Number",
+          "Date",
+          "Bool",
+          "Select",
+          "MultiSelect",
+          "Reference"
+        ],
+        "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (`Select`)."
+      },
+      "DevicePollInput": {
+        "required": [
+          "deviceCode"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The secret of string DeviceStartDto.DeviceCode."
+          }
+        },
+        "description": "The body of `POST device/poll`."
+      },
+      "DeviceStartDto": {
+        "required": [
+          "deviceCode",
+          "userCode",
+          "verificationUrl",
+          "interval",
+          "expiresIn"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceCode": {
+            "type": "string",
+            "description": "The secret the device polls with; only its hash is kept."
+          },
+          "userCode": {
+            "type": "string",
+            "description": "The code the person compares in the browser (`WXYZ-1234`)."
+          },
+          "verificationUrl": {
+            "type": "string",
+            "description": "The page the person opens, with the code."
+          },
+          "interval": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Seconds between two polls.",
+            "format": "int32"
+          },
+          "expiresIn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Seconds the code is valid.",
+            "format": "int32"
+          }
+        },
+        "description": "What a device gets when it starts its sign-in (RFC 8628 in short, the shape of MatDo and MatKit)."
+      },
+      "DeviceStartInput": {
+        "required": [
+          "client",
+          "deviceName"
+        ],
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Which program asks (DeviceClients), at most 40 characters."
+          },
+          "deviceName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the computer or phone (`ANNA-PC`), at most 120 characters."
+          },
+          "platform": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The system (`windows`, `macos`, `ios`), at most 20 characters; optional."
+          }
+        },
+        "description": "The body of `POST device/start`."
+      },
+      "DeviceTokenDto": {
+        "required": [
+          "token",
+          "accountName"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The key of the device (`mbz_…`) for `Authorization: Bearer`."
+          },
+          "accountName": {
+            "type": "string",
+            "description": "The name of the person the device works for."
+          }
+        },
+        "description": "The answer of `POST device/poll` once the person allowed the device: the key, given out exactly once."
+      },
+      "JsonElement": {},
+      "LookupValueInput": {
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value to change; null for a new one, whose key comes from the label and never changes."
+          },
+          "label": {
+            "type": "string",
+            "description": "The label."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether it is offered.",
+            "default": true
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A colour (`#rgb` or `#rrggbb`); null for none."
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The place in the list; null keeps it (a new value goes to the end).",
+            "format": "int32"
+          }
+        },
+        "description": "A new value of a list, or a change of one."
+      },
+      "MailDeliveryState": {
+        "enum": [
+          "Pending",
+          "Sent",
+          "Failed",
+          null
+        ]
+      },
+      "MeCompanyChoiceDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The company's id (the value of `X-MatBiz-Company`).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name."
+          }
+        },
+        "description": "A company the key may work in."
+      },
+      "MeCompanyDto": {
+        "required": [
+          "id",
+          "name",
+          "country",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The company's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name."
+          },
+          "country": {
+            "type": "string",
+            "description": "The country (ISO 3166, `DE`)."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency (ISO 4217, `EUR`)."
+          }
+        },
+        "description": "The company of the request."
+      },
+      "MeDeviceDto": {
+        "required": [
+          "id",
+          "client",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The device's id.",
+            "format": "uuid"
+          },
+          "client": {
+            "type": "string",
+            "description": "The program."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the device."
+          }
+        },
+        "description": "The device of MeDto."
+      },
+      "MeDto": {
+        "required": [
+          "person",
+          "device",
+          "server",
+          "companies",
+          "company",
+          "rights",
+          "modules",
+          "features"
+        ],
+        "type": "object",
+        "properties": {
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The person; null for a key of another program.",
+                "$ref": "#/components/schemas/MePersonDto"
+              }
+            ]
+          },
+          "device": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The device of the key; null for a key of another program.",
+                "$ref": "#/components/schemas/MeDeviceDto"
+              }
+            ]
+          },
+          "server": {
+            "description": "The server.",
+            "$ref": "#/components/schemas/MeServerDto"
+          },
+          "companies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeCompanyChoiceDto"
+            },
+            "description": "The companies the key may work in."
+          },
+          "company": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The company of the request; null when there is none (several and none chosen yet).",
+                "$ref": "#/components/schemas/MeCompanyDto"
+              }
+            ]
+          },
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The rights in that company (`module.right`)."
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeModuleDto"
+            },
+            "description": "The modules that are on there and that the person may use."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The features of those modules."
+          }
+        },
+        "description": "The answer of `GET me`: who the key belongs to, the company of the request and what the client may show there. IReadOnlyList&lt;string&gt; MeDto.Rights,\r\nIReadOnlyList&lt;MeModuleDto&gt; MeDto.Modules and IReadOnlyList&lt;string&gt; MeDto.Features hold for the company of the request; a module that is off, or one the person has no right\r\nin, is not there."
+      },
+      "MeModuleDto": {
+        "required": [
+          "id",
+          "name",
+          "area",
+          "icon",
+          "order"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id (the segment of its API)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name in the person's language."
+          },
+          "area": {
+            "type": "string",
+            "description": "The area of the menu (`sales`, `goods`, `finance`, `operations`)."
+          },
+          "icon": {
+            "type": "string",
+            "description": "An icon of the MatUi sprite."
+          },
+          "order": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place among the modules.",
+            "format": "int32"
+          }
+        },
+        "description": "A module of MeDto."
+      },
+      "MePersonDto": {
+        "required": [
+          "id",
+          "name",
+          "email",
+          "language",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The account's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name."
+          },
+          "email": {
+            "type": "string",
+            "description": "The address."
+          },
+          "language": {
+            "type": "string",
+            "description": "The language of the account (`de`, `en`)."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA zone."
+          }
+        },
+        "description": "The person of MeDto."
+      },
+      "MeServerDto": {
+        "required": [
+          "name",
+          "version",
+          "time"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The product (`MatBiz`)."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the server."
+          },
+          "time": {
+            "type": "string",
+            "description": "The server's clock (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "The server of MeDto."
+      },
+      "ModuleEnableInput": {
+        "required": [
+          "withRequirements"
+        ],
+        "type": "object",
+        "properties": {
+          "withRequirements": {
+            "type": "boolean",
+            "description": "Switch on what the module requires and is off, too."
+          }
+        },
+        "description": "The body of `POST modules/{id}/enable`."
+      },
+      "NumberRangeInput": {
+        "required": [
+          "pattern"
+        ],
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The pattern (`RE-{YYYY}-{NNNN}`); null keeps the one the company counts with."
+          },
+          "next": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The counter the range goes on at in the period of today; null leaves the counter as it is.",
+            "format": "int64"
+          }
+        },
+        "description": "A change of a number range (`PUT /api/apps/v1/numbers/{key}`)."
+      },
+      "PersonRolesInput": {
+        "required": [
+          "roleIds"
+        ],
+        "type": "object",
+        "properties": {
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The roles (empty: none)."
+          }
+        },
+        "description": "The roles a person shall have in the company from now on."
+      },
+      "ProfileInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`de` or `en`."
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An IANA zone (`Europe/Berlin`)."
+          },
+          "theme": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "AccountThemes; null keeps the one it has."
+          }
+        },
+        "description": "What a person sets of its own account (`/Account/Profile`, `PUT account`)."
+      },
+      "RoleInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The role to change; null for a new one.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key; empty makes one from the name (new roles only; a default role keeps its key)."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name (required, at most 100 characters)."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for (at most 500 characters)."
+          }
+        },
+        "description": "What is saved of a role (its rights: RoleRightsInput)."
+      },
+      "RoleRightsInput": {
+        "required": [
+          "rights"
+        ],
+        "type": "object",
+        "properties": {
+          "rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys."
+          }
+        },
+        "description": "The rights a role shall have from now on (of the catalogue of the company; rights of modules that are off stay as they are)."
+      },
+      "SettingsInput": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The values by key."
+          },
+          "clear": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The secrets to remove."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the caller saw (long SettingsFormDto.Revision); null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary&lt;string, string?&gt;? SettingsInput.Values stays as it is; an empty value means \"the value of the\r\ninstallation\" on the level of a company and \"the default\" on the level of the installation; an empty secret keeps what it had."
+      },
+      "WebhookInput": {
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The webhook to change; null for a new one.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name (required, at most 100 characters)."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An absolute `http` or `https` address."
+          },
+          "eventTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The types it gets (each one known to the catalogue); null or empty for every type."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it gets events.",
+            "default": true
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the caller saw; null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "What a webhook is to be: new without Guid? WebhookInput.Id."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "kernel"
+    },
+    {
+      "name": "sample"
+    }
+  ]
+}

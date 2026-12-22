@@ -37,13 +37,17 @@ an exception is a named entry in the list of that test, with a comment why:
   host, no `HttpContext`, `IHttpContextAccessor`, `HttpRequest` or `HttpResponse` in their code.
 - `MatBiz.Web` and the host use no EF Core, no Npgsql and no type of a `*.Data` or `*.Models` namespace; the one exception is the
   host's own data (K-03: `MatBiz.Host.Data`, `MatBiz.Host.Accounts.Models` and the account services in `MatBiz.Host.Accounts`;
-  K-19: `MatBiz.Host.Backup.Models` and the backup services in `MatBiz.Host.Backup`, which read and write every schema with Npgsql).
+  K-19: `MatBiz.Host.Backup.Models` and the backup services in `MatBiz.Host.Backup`, which read and write every schema with Npgsql;
+  K-16: `MatBiz.Host.Devices.Models` and `DeviceService` in `MatBiz.Host.Devices`).
 - `InternalsVisibleTo` in the kernel and the modules names test projects only.
 - No module references another module; the kernel references no module.
 - A module has `Models/`, `Data/` and `Business/` and no pages; every `Areas/<id>` and `Api/<id>` of `MatBiz.Web` belongs to a module
   and has `<id>.de.json` and `<id>.en.json`.
 - DbContexts, migrations and entities are internal; services take and return no `IQueryable`, `Expression`, EF Core or data types.
 - Services take `IBizHost` and what comes from MatBiz, `System.*`, `Microsoft.Extensions.*` or data protection, never the request.
+- No `HttpContext` below the API and the pages: in `MatBiz.Web` and the host only the edge (`Api/`, `Pages/`, `Hosting/`, the host's
+  `Platform/`, `Shell/`, `Accounts/Web/`, `Devices/Web/` …) meets the request; every endpoint under `/api/apps/v1/<id>` belongs to that module,
+  every other one to `Api/Kernel` (K-16, `ClientApiRuleTests`).
 - Page models take no DbContext; a page lives under `Pages/` or `Areas/<id>/Pages/`; no `style` attribute, no inline `<script>`.
 - Every text exists in German and English with the same placeholders, in one file, its key starting with the file's name; every key the
   code uses (`L["…"]`, `Text.T`, `Text.In`, `"<file>.<Part>…"`) is in the catalogue; no umlaut or ß in a literal of `.cs` code.

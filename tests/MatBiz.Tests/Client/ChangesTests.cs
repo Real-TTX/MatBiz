@@ -50,11 +50,13 @@ public sealed class ChangesTests(ClientFactory app)
         var ids = await app.AddThingsAsync(admin, 2500);
         var client = app.ClientAs(admin);
 
+        // a page holds 2000 lines: the company's own records and then the things
+        var page = (await client.JsonAsync(ClientKit.Api + "changes")).Deserialize<ChangesDto>(PageKit.Json)!;
+        Assert.Equal(2000, page.Changes.Count);
         var first = await ChangesAsync(client, null);
-        Assert.Equal(2000, first.Changes.Count);
         Assert.True(first.HasMore);
         var second = await ChangesAsync(client, first.Cursor);
-        Assert.Equal(500, second.Changes.Count);
+        Assert.Equal(2500, first.Changes.Count + second.Changes.Count);
         Assert.False(second.HasMore);
         Assert.False(second.Full);
 
@@ -151,9 +153,13 @@ public sealed class ChangesTests(ClientFactory app)
         Assert.DoesNotContain(off.Changes, c => c.Id == beta[0]);
     }
 
+    // the kernel's own records (the company, its roles, the state of its modules) are in the stream too; these tests look at the things
+    private static ChangesDto Things(ChangesDto changes) =>
+        changes with { Changes = [.. changes.Changes.Where(c => c.Module is "alpha" or "beta")] };
+
     private static async Task<ChangesDto> ChangesAsync(HttpClient client, string? cursor)
     {
         var json = await client.JsonAsync(ClientKit.Api + "changes" + (cursor is null ? string.Empty : "?since=" + Uri.EscapeDataString(cursor)));
-        return json.Deserialize<ChangesDto>(PageKit.Json)!;
+        return Things(json.Deserialize<ChangesDto>(PageKit.Json)!);
     }
 }

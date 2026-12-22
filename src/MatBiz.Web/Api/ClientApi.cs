@@ -28,7 +28,7 @@ public sealed class ClientApiLimits
 /// <summary>
 /// The one door for clients and other programs (K-16, ARCHITECTURE 5.5): <c>/api/apps/v1</c>. <see cref="ClientGroup"/> makes the group,
 /// <see cref="MapClientApi"/> mounts the kernel's APIs (every class of <c>Api/Kernel</c> with <c>Map(RouteGroupBuilder)</c>), then the modules'
-/// (<see cref="ModuleApis.MapModuleApis"/>), then a JSON 404 for every other path; <see cref="UseClientApi"/> puts the edge into the pipeline
+/// (<see cref="ModuleApis.MapModuleApis"/>); a path that is not there answers a JSON 404 from the edge (a wrong method keeps its 405); <see cref="UseClientApi"/> puts the edge into the pipeline
 /// that keeps every answer of the group JSON. The browser's cookie never counts here: who calls says the key (the host's scheme).
 /// </summary>
 public static class ClientApi
@@ -49,7 +49,7 @@ public static class ClientApi
     /// <summary>
     /// Mounts the client API into <paramref name="api"/> (<see cref="ClientGroup"/>): behind <paramref name="guard"/> (the host's check of the
     /// key: the standalone MatBiz its scheme <c>MatBizDevice</c>, later MatCloud its devices) and the rate limit of the key, with
-    /// <c>Idempotency-Key</c> for every change, the kernel's APIs, then the modules', then <c>/{**rest}</c> as a JSON 404.
+    /// <c>Idempotency-Key</c> for every change, the kernel's APIs, then the modules'. A path that is not there needs no catch-all: the edge (<see cref="UseClientApi"/>) answers it as a JSON 404, and a wrong method keeps its 405.
     /// </summary>
     public static RouteGroupBuilder MapClientApi(this RouteGroupBuilder api, Func<RouteGroupBuilder, RouteGroupBuilder> guard)
     {
@@ -66,10 +66,6 @@ public static class ClientApi
         }
 
         signedIn.MapModuleApis();
-
-        api.Map("/{**rest}", () => ApiProblems.Result(ApiCodes.NotFound, Text.T("api.Error.NotFound")))
-            .WithName("notFound")
-            .ExcludeFromDescription();
         return api;
     }
 

@@ -24,6 +24,14 @@ public sealed class ContractTests(BizFactory app)
         using var client = app.ApiClient();
         var json = await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative));
         var current = JsonNode.Parse(json)!;
+
+        // the sample module is a module of development and tests only: its tag shows how a module looks, but it is not part of the contract
+        Assert.Equal("sample", current["paths"]?["/api/apps/v1/sample/notes"]?["get"]?["tags"]?[0]?.GetValue<string>());
+        foreach (var sample in current["paths"]!.AsObject().Select(p => p.Key).Where(p => p.StartsWith("/api/apps/v1/sample/", StringComparison.Ordinal)).ToList())
+        {
+            current["paths"]!.AsObject().Remove(sample);
+        }
+
         var path = Path.Combine(SourceTree.Root, "tests", "contracts", "openapi-v1.json");
         if (Update || !File.Exists(path))
         {
@@ -75,7 +83,6 @@ public sealed class ContractTests(BizFactory app)
         Assert.NotNull(current["paths"]?["/api/apps/v1/device/start"]?["post"]);
         Assert.NotNull(current["paths"]?["/api/apps/v1/device/poll"]?["post"]);
         Assert.NotNull(current["paths"]?["/api/apps/v1/files/{id}"]?["get"]);
-        Assert.Equal("sample", current["paths"]?["/api/apps/v1/sample/notes"]?["get"]?["tags"]?[0]?.GetValue<string>());
         Assert.NotNull(current["components"]?["schemas"]?["MeDto"]?["properties"]?["features"]);
         Assert.NotNull(current["components"]?["schemas"]?["ChangesDto"]?["properties"]?["cursor"]);
         Assert.DoesNotContain(current["paths"]!.AsObject(), p => !p.Key.StartsWith("/api/apps/v1/", StringComparison.Ordinal));

@@ -281,12 +281,14 @@ public sealed class AuditTests(AuditFactory app) : IClassFixture<AuditFactory>
         var company = AuditFactory.NewCompany();
         foreach (var actor in new[] { TestActors.Nobody, TestActors.Person(company), TestActors.Person(company, "kernel.other") })
         {
-            // nobody is led to the sign-in first (K-03); a page of a person without the right answers 403
+            // nobody is led to the sign-in first (K-03) and gets 401 from the client API (K-16); a person without the right gets 403
             using var page = await app.ClientAs(actor).GetAsync(new Uri("/Settings/Audit", UriKind.Relative));
             using var api = await app.ClientAs(actor).GetAsync(new Uri("/api/apps/v1/audit", UriKind.Relative));
             using var history = await app.ClientAs(actor).GetAsync(new Uri($"/api/apps/v1/audit/records/{OrderType}/{Guid.NewGuid()}", UriKind.Relative));
             Assert.Equal(
-                (actor.PersonId is null ? HttpStatusCode.Redirect : HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden),
+                actor.PersonId is null
+                    ? (HttpStatusCode.Redirect, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized)
+                    : (HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden),
                 (page.StatusCode, api.StatusCode, history.StatusCode));
         }
 

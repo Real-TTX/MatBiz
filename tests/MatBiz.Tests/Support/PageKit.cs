@@ -13,7 +13,7 @@ namespace MatBiz.Tests.Support;
 public static partial class PageKit
 {
     /// <summary>The JSON of the API: names in camel case, as ASP.NET Core writes them.</summary>
-    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web);
+    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenField();
