@@ -34,17 +34,19 @@ export default async function items({ page, base, view, check, shot, noOverflow,
   await submit();
   check(new URL(page.url()).pathname === '/items/Categories', `saving a category opens the categories (${page.url()})`);
   check((await page.textContent('main'))?.includes(category), 'the new category is in the list');
+  const categoryHref = await page.locator('main a[href^="/items?category="]', { hasText: category }).getAttribute('href');
+  const categoryValue = new URL(categoryHref, base).searchParams.get('category');
 
   // an item through its form: number from the range, the category chosen
   await open('/items/Edit', 'the form of an item');
   check((await look(page)) === 'airy', '/items/Edit has data-look="airy"');
   await page.fill('main input[name="Name"]', name);
   await page.fill('main input[name="SalesPrice"]', '68');
-  const categoryValue = await page.locator('main select[name="CategoryId"] option', { hasText: category }).getAttribute('value');
+  // the toolkit's picker posts its input, the panel only fills it
   await page.evaluate(([value]) => {
-    const select = document.querySelector('main select[name="CategoryId"]');
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const input = document.querySelector('main [name="CategoryId"]');
+    input.value = value;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
   }, [categoryValue]);
   await shot('items-edit');
   await submit();
