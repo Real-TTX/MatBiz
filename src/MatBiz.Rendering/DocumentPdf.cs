@@ -90,6 +90,12 @@ public static class DocumentPdf
         .WithSettings(pdfA ? new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_3B } : new DocumentSettings());
     }
 
+    /// <summary>The most a value of a fact takes of the column beside the address (76 mm); a longer one wraps, and the label keeps its room.</summary>
+    private const float FactWidth = 55;
+
+    /// <summary>The most a signature takes of the line beside the closing text (170 mm); a longer one wraps.</summary>
+    private const float SignatureWidth = 80;
+
     private static void TitleAndFacts(ColumnDescriptor col, PrintDocument doc)
     {
         col.Item().Text(doc.Title.Length == 0 ? " " : doc.Title).FontSize(20).Bold();
@@ -99,7 +105,7 @@ public static class DocumentPdf
             col.Item().PaddingVertical(1.5f).Row(r =>
             {
                 r.RelativeItem().Text(fact.Label).FontColor(LetterFrame.Muted);
-                r.AutoItem().AlignRight().Text(fact.Value).SemiBold();
+                r.AutoItem().MaxWidth(FactWidth, Unit.Millimetre).AlignRight().Text(fact.Value).SemiBold();
             });
         }
     }
@@ -121,7 +127,7 @@ public static class DocumentPdf
             return columns;
         }
 
-        columns.Add(new(1.9f, doc.PricesGross ? labels.UnitPriceGross : labels.UnitPriceNet, true, l => fmt.Money(l.UnitPrice, doc.Currency)));
+        columns.Add(new(1.9f, doc.PricesGross ? labels.UnitPriceGross : labels.UnitPriceNet, true, l => fmt.Price(l.UnitPrice, doc.Currency)));
         if (items.Any(l => l.DiscountPercent != 0m))
         {
             columns.Add(new(1.1f, labels.Discount, true, l => l.DiscountPercent == 0m ? string.Empty : fmt.Percent(l.DiscountPercent) + " %"));
@@ -336,7 +342,7 @@ public static class DocumentPdf
             row.RelativeItem().Text((doc.ClosingText ?? string.Empty).Trim());
             if (!string.IsNullOrWhiteSpace(stationery.Signature))
             {
-                row.AutoItem().AlignBottom().Text(stationery.Signature).Italic().FontSize(16).FontColor(accent);
+                row.AutoItem().MaxWidth(SignatureWidth, Unit.Millimetre).AlignBottom().Text(stationery.Signature).Italic().FontSize(16).FontColor(accent);
             }
         });
     }

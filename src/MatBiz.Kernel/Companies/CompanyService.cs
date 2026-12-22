@@ -310,8 +310,8 @@ public sealed partial class CompanyService
     }
 
     /// <summary>
-    /// Sets the logo of the actor's company: at most 1 MB, a PNG, a JPEG or an SVG recognised by its bytes (never by a file name), an SVG
-    /// without a script or an <c>on…=</c> attribute.
+    /// Sets the logo of the actor's company: at most 1 MB and 4000 pixels a side, a PNG, a JPEG or an SVG recognised by its bytes (never by a file
+    /// name), an SVG without a script or an <c>on…=</c> attribute. One the paper cannot draw is refused here: no issue shall fail at it.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, at the field <c>Logo</c>: <c>required</c>, <c>too_large</c>, <c>not_an_image</c>, <c>unsafe_svg</c>.</exception>
     public async Task<CompanyLogoDto> SetLogoAsync(byte[] content, CancellationToken ct = default)
@@ -325,6 +325,9 @@ public sealed partial class CompanyService
                 throw new BizException("required", "company.Error.LogoRequired") { Field = LogoField };
             case LogoVerdict.TooLarge:
                 throw new BizException("too_large", "company.Error.LogoTooLarge", LogoImage.MaxBytes / 1024 / 1024) { Field = LogoField };
+            case LogoVerdict.TooManyPixels:
+                throw new BizException("too_large", "company.Error.LogoPixels", LogoImage.MaxSide) { Field = LogoField };
+            case LogoVerdict.Image when !Rendering.LetterFrame.CanDraw(new Rendering.LogoImage(content, info.ContentType == LogoImage.Svg)):
             case LogoVerdict.NotAnImage:
                 throw new BizException("not_an_image", "company.Error.LogoNotImage") { Field = LogoField };
             case LogoVerdict.UnsafeSvg:

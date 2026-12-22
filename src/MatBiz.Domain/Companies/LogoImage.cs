@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -10,7 +11,7 @@ public enum LogoVerdict
     /// <summary>A PNG, a JPEG or a harmless SVG.</summary>
     Image = 0,
 
-    /// <summary>Neither a PNG, a JPEG nor an SVG.</summary>
+    /// <summary>Neither a PNG, a JPEG nor an SVG, or one that does not say its size (an SVG: a picture inside it).</summary>
     NotAnImage = 1,
 
     /// <summary>An SVG that carries a script, an event attribute, a foreign object, an entity or a <c>javascript:</c> link.</summary>
@@ -21,6 +22,9 @@ public enum LogoVerdict
 
     /// <summary>No bytes at all.</summary>
     Empty = 4,
+
+    /// <summary>More than <see cref="LogoImage.MaxSide"/> pixels wide or high (an SVG: a picture inside it).</summary>
+    TooManyPixels = 5,
 }
 
 /// <summary>What a logo is: its verdict, its type and, where the bytes tell, its size in pixels.</summary>
@@ -32,12 +36,16 @@ public sealed record LogoInfo(LogoVerdict Verdict, string? ContentType, int? Wid
 
 /// <summary>
 /// The logo of a company: at most <see cref="MaxBytes"/>, a PNG, a JPEG or an SVG, recognised by its first bytes and never by a file name
-/// (port of <c>BrandingService.Sniff</c> of MatBill). An SVG with a script or an <c>on…=</c> attribute is refused.
+/// (port of <c>BrandingService.Sniff</c> of MatBill). An SVG with a script or an <c>on…=</c> attribute is refused, and so is a picture of more than
+/// <see cref="MaxSide"/> pixels a side: drawing takes the memory of every pixel, however small the file is.
 /// </summary>
 public static partial class LogoImage
 {
     /// <summary>The largest logo: 1 MB.</summary>
     public const int MaxBytes = 1024 * 1024;
+
+    /// <summary>The most pixels a PNG or a JPEG has in a row and in a column.</summary>
+    public const int MaxSide = 4000;
 
     /// <summary>The type of a PNG.</summary>
     public const string Png = "image/png";
@@ -59,6 +67,9 @@ public static partial class LogoImage
     [GeneratedRegex(@"\s(?<name>width|height|viewbox)\s*=\s*[""'](?<value>[^""']*)[""']", RegexOptions.CultureInvariant)]
     private static partial Regex SvgAttribute();
 
+    [GeneratedRegex(@"data:image/(?<type>[^,""'<>]*),(?<data>[^""'()<>]*)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex DataImage();
+
     /// <summary>The type of <paramref name="bytes"/>: <see cref="Png"/>, <see cref="Jpeg"/>, <see cref="Svg"/> (a harmless one), else null.</summary>
     public static string? Sniff(ReadOnlySpan<byte> bytes) => Inspect(bytes).ContentType;
 
@@ -75,17 +86,9 @@ public static partial class LogoImage
             return new LogoInfo(LogoVerdict.TooLarge, null, null, null);
         }
 
-        if (bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+        if (Raster(bytes) is { } raster)
         {
-            // IHDR: width and height as big-endian integers at bytes 16 to 23
-            var (w, h) = bytes.Length >= 24 ? (BigEndian(bytes[16..20]), BigEndian(bytes[20..24])) : ((int?)null, (int?)null);
-            return new LogoInfo(LogoVerdict.Image, Png, w, h);
-        }
-
-        if (bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-        {
-            var (w, h) = JpegSize(bytes);
-            return new LogoInfo(LogoVerdict.Image, Jpeg, w, h);
+            return raster;
         }
 
         var text = Encoding.UTF8.GetString(bytes[..Math.Min(bytes.Length, SvgHead)]).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
@@ -104,8 +107,67 @@ public static partial class LogoImage
             return new LogoInfo(LogoVerdict.UnsafeSvg, null, null, null);
         }
 
+        if (PicturesInside(Encoding.UTF8.GetString(bytes)) is not LogoVerdict.Image and var inside)
+        {
+            return new LogoInfo(inside, null, null, null);
+        }
+
         var (sw, sh) = SvgSize(lower);
         return new LogoInfo(LogoVerdict.Image, Svg, sw, sh);
+    }
+
+    /// <summary>A PNG or a JPEG with its size; null for bytes that are neither.</summary>
+    private static LogoInfo? Raster(ReadOnlySpan<byte> bytes)
+    {
+        string type;
+        (int? Width, int? Height) size;
+        if (bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+        {
+            // IHDR: width and height as big-endian integers at bytes 16 to 23
+            type = Png;
+            size = bytes.Length >= 24 ? (BigEndian(bytes[16..20]), BigEndian(bytes[20..24])) : (null, null);
+        }
+        else if (bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+        {
+            type = Jpeg;
+            size = JpegSize(bytes);
+        }
+        else
+        {
+            return null;
+        }
+
+        return size switch
+        {
+            (null, _) or (_, null) => new LogoInfo(LogoVerdict.NotAnImage, null, null, null),
+            ( > MaxSide, _) or (_, > MaxSide) => new LogoInfo(LogoVerdict.TooManyPixels, null, null, null),
+            _ => new LogoInfo(LogoVerdict.Image, type, size.Width, size.Height),
+        };
+    }
+
+    /// <summary>The pictures an SVG carries (<c>data:image/…</c>): each a PNG or a JPEG within <see cref="MaxSide"/>, together no more pixels than one of that size.</summary>
+    private static LogoVerdict PicturesInside(string svg)
+    {
+        var pixels = 0L;
+        foreach (Match picture in DataImage().Matches(WebUtility.HtmlDecode(svg)))
+        {
+            var data = picture.Groups["data"].Value;
+            var bytes = new byte[data.Length];
+            if (!picture.Groups["type"].Value.Contains("base64", StringComparison.OrdinalIgnoreCase)
+                || !Convert.TryFromBase64String(data, bytes, out var length)
+                || Raster(bytes.AsSpan(0, length)) is not { } raster)
+            {
+                return LogoVerdict.NotAnImage;
+            }
+
+            pixels += (long)(raster.Width ?? 0) * (raster.Height ?? 0);
+            if (raster.Verdict != LogoVerdict.Image || pixels > (long)MaxSide * MaxSide)
+            {
+                return raster.Verdict == LogoVerdict.NotAnImage ? LogoVerdict.NotAnImage : LogoVerdict.TooManyPixels;
+            }
+        }
+
+        return LogoVerdict.Image;
     }
 
     private static int? BigEndian(ReadOnlySpan<byte> four)

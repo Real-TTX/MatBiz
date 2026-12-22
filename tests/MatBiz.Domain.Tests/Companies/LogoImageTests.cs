@@ -79,6 +79,34 @@ public sealed class LogoImageTests
         Assert.Equal(LogoVerdict.NotAnImage, LogoImage.Inspect(Encoding.UTF8.GetBytes(text)).Verdict);
 
     [Fact]
+    public void A_picture_says_its_size_and_has_no_more_than_4000_pixels_a_side()
+    {
+        Assert.Equal((LogoVerdict.Image, 4000, 4000), Of(LogoImage.Inspect(Png(4000, 4000))));
+        Assert.Equal((LogoVerdict.TooManyPixels, null, null), Of(LogoImage.Inspect(Png(4001, 40))));
+        Assert.Equal((LogoVerdict.TooManyPixels, null, null), Of(LogoImage.Inspect(Png(40, 16000))));
+        Assert.Equal((LogoVerdict.NotAnImage, null, null), Of(LogoImage.Inspect(Png()[..20])));
+        Assert.Equal((LogoVerdict.NotAnImage, null, null), Of(LogoImage.Inspect(Png(0, 40))));
+        Assert.Equal((LogoVerdict.NotAnImage, null, null), Of(LogoImage.Inspect(Jpeg()[..8])));
+
+        static (LogoVerdict, int?, int?) Of(LogoInfo info) => (info.Verdict, info.Width, info.Height);
+    }
+
+    [Fact]
+    public void The_pictures_inside_an_svg_keep_the_same_limits()
+    {
+        Assert.Equal(LogoVerdict.Image, Inside("data:image/png;base64," + Convert.ToBase64String(Png(4000, 4000))));
+        Assert.Equal(LogoVerdict.Image, Inside("data:image/jpeg;base64," + Convert.ToBase64String(Jpeg()).Insert(10, "\n  ")));
+        Assert.Equal(LogoVerdict.TooManyPixels, Inside("data:image/png;base64," + Convert.ToBase64String(Png(16000, 16000))));
+        Assert.Equal(LogoVerdict.TooManyPixels, Inside("&#100;ata:image/png;base64," + Convert.ToBase64String(Png(16000, 16000))));
+        Assert.Equal(LogoVerdict.TooManyPixels, Inside([.. Enumerable.Repeat("data:image/png;base64," + Convert.ToBase64String(Png(3000, 3000)), 2)]));
+        Assert.Equal(LogoVerdict.NotAnImage, Inside("data:image/webp;base64,UklGRhIAAABXRUJQ"));
+        Assert.Equal(LogoVerdict.NotAnImage, Inside("data:image/svg+xml,%3Csvg/%3E"));
+
+        static LogoVerdict Inside(params string[] links) => LogoImage.Inspect(Encoding.UTF8.GetBytes(
+            "<svg viewBox=\"0 0 30 10\">" + string.Concat(links.Select(l => $"<image width=\"10\" height=\"10\" xlink:href=\"{l}\"/>")) + "</svg>")).Verdict;
+    }
+
+    [Fact]
     public void The_name_of_a_file_plays_no_part_only_the_bytes_and_their_size()
     {
         Assert.Equal(LogoVerdict.Empty, LogoImage.Inspect([]).Verdict);

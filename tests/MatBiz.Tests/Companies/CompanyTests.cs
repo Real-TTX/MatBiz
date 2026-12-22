@@ -243,6 +243,55 @@ public sealed class CompanyTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_logo_that_cannot_be_decoded_is_refused()
+    {
+        var company = await app.CreateCompanyAsync("Logo " + Tag());
+        var manager = TestActors.Person(company.Id, KernelRights.CompanyManage);
+        Task<CompanyLogoDto> Set(byte[] bytes) => app.AsAsync(manager, sp => Companies(sp).SetLogoAsync(bytes));
+
+        // a PNG with its signature and its size, but no picture; a signature and noise; SVGs that are none, and one without a size
+        Assert.Equal(("not_an_image", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set(Png(120, 40)[..33]))));
+        Assert.Equal(("not_an_image", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set([.. Png(120, 40)[..8], .. Enumerable.Range(0, 40).Select(i => (byte)(i * 37))]))));
+        foreach (var svg in new[]
+                 {
+                     "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect></svg>",
+                     "<html><body><svg viewBox=\"0 0 3 1\"><rect width=\"1\" height=\"1\"/></svg></body></html>",
+                     "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>",
+                 })
+        {
+            Assert.Equal(("not_an_image", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set(Encoding.UTF8.GetBytes(svg)))));
+        }
+
+        Assert.Null(await app.AsAsync(manager, sp => Companies(sp).LogoAsync()));
+    }
+
+    [DatabaseFact]
+    public async Task A_logo_with_too_many_pixels_or_without_a_size_is_refused()
+    {
+        var company = await app.CreateCompanyAsync("Logo " + Tag());
+        var manager = TestActors.Person(company.Id, KernelRights.CompanyManage);
+        Task<CompanyLogoDto> Set(byte[] bytes) => app.AsAsync(manager, sp => Companies(sp).SetLogoAsync(bytes));
+
+        // a few kilobytes that fill hundreds of megabytes of memory when they are drawn
+        var huge = Png(16000, 16000);
+        Assert.InRange(huge.Length, 1, 100_000);
+        Assert.Equal(("too_large", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set(huge))));
+        Assert.Equal(("too_large", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set(Png(4001, 10)))));
+
+        // the same picture inside an SVG
+        var wrapped = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 300 100\"><image width=\"100\" height=\"100\" xlink:href=\"data:image/png;base64,"
+            + Convert.ToBase64String(huge, Base64FormattingOptions.InsertLineBreaks) + "\"/></svg>";
+        Assert.Equal(("too_large", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set(Encoding.UTF8.GetBytes(wrapped)))));
+
+        // the signature alone says no size
+        Assert.Equal(("not_an_image", "Logo"), Of(await Assert.ThrowsAnyAsync<BizException>(() => Set([.. Png(1, 1)[..8], 0]))));
+        Assert.Null(await app.AsAsync(manager, sp => Companies(sp).LogoAsync()));
+
+        Assert.Equal((4000, 400), await Size(Png(4000, 400)));
+        async Task<(int?, int?)> Size(byte[] bytes) => await Set(bytes) is var logo ? (logo.Width, logo.Height) : default;
+    }
+
+    [DatabaseFact]
     public async Task Changing_needs_the_right_and_creating_an_administrator()
     {
         var company = await app.CreateCompanyAsync("Rechte " + Tag());
@@ -330,14 +379,8 @@ public sealed class CompanyTests(BizFactory app)
 
     internal static (string Code, string? Field) Of(BizException ex) => (ex.Code, ex.Field);
 
-    /// <summary>The head of a PNG of <paramref name="width"/> × <paramref name="height"/> pixels.</summary>
-    internal static byte[] Png(int width, int height) =>
-    [
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
-        (byte)(width >> 24), (byte)(width >> 16), (byte)(width >> 8), (byte)width,
-        (byte)(height >> 24), (byte)(height >> 16), (byte)(height >> 8), (byte)height,
-        8, 6, 0, 0, 0,
-    ];
+    /// <summary>A PNG of <paramref name="width"/> × <paramref name="height"/> pixels.</summary>
+    internal static byte[] Png(int width, int height) => TestImages.Png(width, height);
 
     private Task<List<OutboxMessage>> EventsAsync(TestCompany company) =>
         app.AsAsync(TestActors.System(company.Id), async sp =>

@@ -154,6 +154,8 @@ Schema `kernel`, alle Entitäten `internal`.
   `<script`, `on…=`, `<foreignObject`, `<!ENTITY` oder `javascript:` abgelehnt, auch hinter den ersten 64 KB).
   **Abweichung:** `VatId` gab es schon (V-03, `MatBiz.Domain.Tax.VatId` mit `Normalize`); `LooksValid` (für `DE` genau neun
   Ziffern) steht dort statt in einer zweiten Klasse `Companies.VatId`, die Tests in `Tax/VatIdTests`.
+- **Logo, Grenzen (R-02):** höchstens 4000 Pixel je Seite, auch für Bilder in einem SVG (`LogoImage.MaxSide`, `too_large`); ein Bild ohne
+  lesbare Größe und jedes, das der Zeichner nicht lesen kann (`LetterFrame.CanDraw`), lehnt das Hochladen mit `not_an_image` ab.
 - **Die IBAN der Beispielfirma war falsch** (`DE12 2005 0550 1234 5678 90` hat keine gültige Prüfziffer): jetzt
   `DE34 2005 0550 1234 5678 90` in `DemoContext`, `DemoTests`, F-06 und dem Mockup 03.
 - **Daten:** `Company` (`BizEntity`, `ISoftDeletable`, `ChangeLogCompanyId => Id`), `CompanyBankAccount`, `CompanyLogo`

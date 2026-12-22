@@ -45,4 +45,22 @@ public sealed class WindowTests
         Assert.InRange(FromTop(city!.BoundingBox.Bottom), 50, 90);
         Assert.True(words.First(w => w.Text.Contains("Studio", StringComparison.Ordinal)).BoundingBox.Left / mm >= 20 - 0.5);
     }
+
+    [Theory]
+    [InlineData(80)]
+    [InlineData(200)]
+    public void A_long_name_of_the_company_keeps_the_address_in_the_window(int length)
+    {
+        var name = string.Concat(Enumerable.Repeat("Nordlicht Gestaltung und Fotografie ", 6))[..length].Trim();
+        var stationery = Samples.Stationery() with { CompanyLines = [name, name], SenderLine = name + " · Weg 1 · 12345 Stadt" };
+        using var document = PdfDocument.Open(DocumentPdf.Render(Samples.Invoice(), stationery));
+        var page = document.GetPage(1);
+        var words = page.GetWords().ToList();
+        double FromTop(double y) => (page.Height - y) / Samples.Mm;
+
+        var recipient = words.FirstOrDefault(w => w.Text == "Studio");
+        Assert.True(recipient is not null, "No recipient on page 1: " + string.Join(" ", words.Select(w => w.Text)));
+        Assert.InRange(FromTop(recipient!.BoundingBox.Top), 50, 70);
+        Assert.InRange(FromTop(words.First(w => w.Text == "Mannheim").BoundingBox.Bottom), 50, 90);
+    }
 }

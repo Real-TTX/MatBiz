@@ -127,12 +127,14 @@
   "company.Error.Bic": "A BIC has 8 or 11 characters.",
   "company.Error.LogoRequired": "Please choose a file.",
   "company.Error.LogoTooLarge": "The logo has at most {0} MB.",
-  "company.Error.LogoNotImage": "This is no PNG, JPEG or SVG.",
+  "company.Error.LogoPixels": "The logo is at most {0} pixels wide and high.",
+  "company.Error.LogoNotImage": "This logo cannot be read. Upload a PNG, JPEG or SVG.",
   "company.Error.LogoUnsafe": "This SVG contains a script. Please upload an SVG without one.",
   "company.Tabs.Stationery": "Stationery",
   "company.Stationery.Look": "Look of the documents",
   "company.Stationery.Footer": "Footer",
-  "company.Stationery.FooterHint": "Up to four columns. Placeholders: {0}. A line whose placeholders are all empty is left out. Leave everything empty to make the footer from the master data.",
+  "company.Stationery.FooterHint": "Leave empty for the footer from the master data.",
+  "company.Stationery.Placeholders": "Placeholders",
   "company.Stationery.Sample": "Sample",
   "company.Stationery.SampleAlt": "Sample invoice on the saved stationery",
   "company.Stationery.SampleText": "This is how an invoice looks on the saved stationery. The logo is set on the tab \"Logo\".",
@@ -157,5 +159,6 @@
   "company.Field.FooterColumn": "Column {0}",
   "company.Error.Choice": "Please choose one of the values offered.",
   "company.Error.Color": "This is no colour. Give it as # and six hex digits, for example #8b5e3c.",
-  "company.Error.FooterColumns": "The footer has at most {0} columns."
+  "company.Error.FooterColumns": "The footer has at most {0} columns.",
+  "company.Error.FooterLines": "A column of the footer has at most {0} lines."
 }

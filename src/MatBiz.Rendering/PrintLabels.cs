@@ -63,6 +63,9 @@ public sealed record PrintLabels
     /// <summary>Payment terms when the document is due at once (no <c>{Days}</c>).</summary>
     public string TermsImmediately { get; init; } = string.Empty;
 
+    /// <summary>Payment terms with a due date of its own, whatever the days say: <c>{DueDate}</c>.</summary>
+    public string TermsDate { get; init; } = string.Empty;
+
     /// <summary>The line of the cash discount: <c>{Until}</c>, <c>{Percent}</c>, <c>{Amount}</c>, <c>{Payable}</c>.</summary>
     public string CashDiscount { get; init; } = string.Empty;
 

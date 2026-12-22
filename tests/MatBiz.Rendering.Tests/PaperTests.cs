@@ -123,6 +123,94 @@ public sealed class PaperTests
         Assert.True(large.Length > small.Length);
     }
 
+    [Fact]
+    public void A_long_fact_and_a_long_signature_wrap()
+    {
+        var word = new string('W', 60);
+        var doc = Samples.Invoice() with
+        {
+            Facts =
+            [
+                new PrintFact("Rechnungsnummer", "wird beim Ausstellen vergeben"),
+                new PrintFact("Ihre Referenz", "Bestellung 4711 vom 12.11.2026, Abteilung Einkauf Nord, Herr Müller"),
+                new PrintFact("Lange Bezeichnung eines eigenen Felds", string.Join(' ', Enumerable.Repeat("Projekt Neubau", 14))),
+                new PrintFact("Leitweg-ID", new string('W', 200)),
+                new PrintFact("Notiz", string.Join(' ', Enumerable.Repeat("ein langer Text", 400))),
+            ],
+            Totals = new PrintTotals { LinesTotal = -9_999_999_999_999_999.99m, Net = -9_999_999_999_999_999.99m, Gross = -9_999_999_999_999_999.99m },
+            Currency = "CHF",
+        };
+        foreach (var design in DocumentDesigns.All)
+        {
+            var text = Samples.Text(DocumentPdf.Render(doc, Samples.Stationery(design: design) with { Signature = word }));
+            Assert.Contains("Bestellung", text, StringComparison.Ordinal);
+            Assert.Contains("Müller", text, StringComparison.Ordinal);
+            Assert.Contains("Mit freundlichen", text, StringComparison.Ordinal);
+            Assert.Contains("Seite 2", text, StringComparison.Ordinal);
+        }
+
+        // what a draft shows for its number stays on one line
+        Assert.Contains("wird beim Ausstellen vergeben", Samples.Text(DocumentPdf.Render(doc with { Facts = [doc.Facts[0]] }, Samples.Stationery())), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_unit_price_keeps_its_four_places()
+    {
+        var doc = Samples.Invoice([Samples.Item(1, "Schraube", 1000, 0.0045m), Samples.Item(2, "Druck", 1000, 0.035m), Samples.Item(3, "Webdesign", 1, 1200m)]);
+        var text = Samples.Text(DocumentPdf.Render(doc, Samples.Stationery()));
+        Assert.Contains("0,0045 €", text, StringComparison.Ordinal);
+        Assert.Contains("4,50 €", text, StringComparison.Ordinal);
+        Assert.Contains("0,035 €", text, StringComparison.Ordinal);
+        Assert.Contains("35,00 €", text, StringComparison.Ordinal);
+        Assert.Contains("1.200,00 €", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(" 0,00 €", text, StringComparison.Ordinal);
+        Assert.Contains("0.0045 €", Samples.Text(DocumentPdf.Render(doc with { Language = "en-GB" }, Samples.Stationery())), StringComparison.Ordinal);
+    }
+
+    /// <summary>Files a check by the first bytes takes for a logo: a PNG without a picture, an SVG that is not well-formed, a web page, SVGs without a size.</summary>
+    public static TheoryData<string, bool> BrokenLogos() => new()
+    {
+        { "\u0089PNG\r\n\u001a\n and then nothing a picture is made of", false },
+        { "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect></svg>", true },
+        { "<!doctype html><html><body><svg viewBox=\"0 0 3 1\"><rect width=\"1\" height=\"1\"/></svg></body></html>", true },
+        { "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>", true },
+        { "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"0\" viewBox=\"0 0 0 0\"><rect width=\"10\" height=\"10\"/></svg>", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenLogos))]
+    public void A_logo_that_cannot_be_drawn_leaves_the_name_as_the_head(string content, bool isSvg)
+    {
+        var logo = new LogoImage(isSvg ? System.Text.Encoding.UTF8.GetBytes(content) : System.Text.Encoding.Latin1.GetBytes(content), isSvg);
+        var pdf = DocumentPdf.Render(Samples.Invoice(), Samples.Stationery(logo: logo));
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        var head = string.Concat(document.GetPage(1).Letters.Where(l => l.PointSize is > 21 and < 23).Select(l => l.Value));
+        Assert.Equal("Nordlicht Design", head);
+
+        // and everything under it is there
+        Assert.Contains("Gesamtbetrag", Samples.Text(pdf), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 100\"><rect width=\"100\" height=\"50\"/></svg>")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"60mm\" height=\"20mm\"><rect width=\"100\" height=\"50\"/></svg>")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100%\" viewBox=\"0,0,300,100\"><rect width=\"100\" height=\"50\"/></svg>")]
+    [InlineData("\uFEFF\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 100\"><rect width=\"100\" height=\"50\"/></svg>")]
+    public void A_logo_that_can_be_drawn_is_the_head(string svg)
+    {
+        var text = Samples.Text(DocumentPdf.Render(Samples.Invoice(), Samples.Stationery(logo: new LogoImage(System.Text.Encoding.UTF8.GetBytes(svg), true)) with { FooterColumns = [] }));
+        Assert.DoesNotContain("Nordlicht Design Erika", text, StringComparison.Ordinal);
+        Assert.Contains("Gesamtbetrag", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_largest_footer_the_stationery_takes_can_be_drawn()
+    {
+        var column = Enumerable.Range(0, 12).Select(_ => new string('m', 82)).ToList();
+        var text = Samples.Text(DocumentPdf.Render(Samples.Invoice(), Samples.Stationery() with { FooterColumns = [column, column, column, column] }));
+        Assert.Contains("Gesamtbetrag", text, StringComparison.Ordinal);
+    }
+
     /// <summary>The letters drawn larger than 40 pt, sorted.</summary>
     private static string StampLetters(byte[] pdf)
     {

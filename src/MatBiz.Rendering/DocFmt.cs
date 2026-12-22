@@ -57,8 +57,13 @@ public sealed class DocFmt
             Culture);
 
     /// <summary>Money with two places and its currency (<c>1.234,50 €</c>; other currencies by their code).</summary>
-    public string Money(decimal amount, string? currency = "EUR") =>
-        amount.ToString("N2", Culture) + " " + (string.IsNullOrEmpty(currency) || currency == "EUR" ? "\u20ac" : currency);
+    public string Money(decimal amount, string? currency = "EUR") => WithCurrency(amount.ToString("N2", Culture), currency);
+
+    /// <summary>The price of one unit: two places, up to four when it has them (<c>1.200,00 €</c>, <c>0,0045 €</c>).</summary>
+    public string Price(decimal amount, string? currency = "EUR") => WithCurrency(amount.ToString("#,##0.00##", Culture), currency);
+
+    private static string WithCurrency(string amount, string? currency) =>
+        amount + " " + (string.IsNullOrEmpty(currency) || currency == "EUR" ? "\u20ac" : currency);
 
     /// <summary>A quantity without trailing zeros (<c>2</c>, <c>1,5</c>, <c>1.000</c>).</summary>
     public string Quantity(decimal value) => value.ToString("#,0.###", Culture);

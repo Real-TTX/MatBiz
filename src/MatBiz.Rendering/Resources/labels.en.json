@@ -21,6 +21,7 @@
   "TermsTitle": "Payment terms",
   "TermsDue": "Please transfer the amount within {Days} days, by {DueDate}, to the account below.",
   "TermsImmediately": "Please transfer the amount immediately to the account below.",
+  "TermsDate": "Please transfer the amount by {DueDate} to the account below.",
   "CashDiscount": "If paid by {Until}, you may deduct {Percent} % cash discount ({Amount}) and pay {Payable}.",
   "FooterAddress": "{Name}\n{NameLine2}\n{Street}\n{PostalCode} {City}\n{Manager}",
   "FooterContact": "Phone {Phone}\n{Email}\n{Website}",

@@ -127,12 +127,14 @@
   "company.Error.Bic": "Eine BIC hat 8 oder 11 Zeichen.",
   "company.Error.LogoRequired": "Bitte eine Datei wählen.",
   "company.Error.LogoTooLarge": "Das Logo hat höchstens {0} MB.",
-  "company.Error.LogoNotImage": "Das ist kein PNG, JPEG oder SVG.",
+  "company.Error.LogoPixels": "Das Logo ist höchstens {0} Pixel breit und hoch.",
+  "company.Error.LogoNotImage": "Dieses Logo lässt sich nicht lesen. Lade ein PNG, JPEG oder SVG hoch.",
   "company.Error.LogoUnsafe": "Dieses SVG enthält ein Skript. Bitte ein SVG ohne Skript hochladen.",
   "company.Tabs.Stationery": "Briefpapier",
   "company.Stationery.Look": "Aussehen der Belege",
   "company.Stationery.Footer": "Fußzeile",
-  "company.Stationery.FooterHint": "Bis zu vier Spalten. Platzhalter: {0}. Eine Zeile, deren Platzhalter alle leer sind, fällt weg. Bleibt alles leer, entsteht der Fuß aus den Stammdaten.",
+  "company.Stationery.FooterHint": "Leer lassen für den Fuß aus den Stammdaten.",
+  "company.Stationery.Placeholders": "Platzhalter",
   "company.Stationery.Sample": "Muster",
   "company.Stationery.SampleAlt": "Musterrechnung im gespeicherten Briefpapier",
   "company.Stationery.SampleText": "So sieht eine Rechnung mit dem gespeicherten Briefpapier aus. Das Logo stellst du im Reiter „Logo“ ein.",
@@ -157,5 +159,6 @@
   "company.Field.FooterColumn": "Spalte {0}",
   "company.Error.Choice": "Bitte einen der angebotenen Werte wählen.",
   "company.Error.Color": "Das ist keine Farbe. Gib sie als # und sechs Hex-Ziffern an, zum Beispiel #8b5e3c.",
-  "company.Error.FooterColumns": "Die Fußzeile hat höchstens {0} Spalten."
+  "company.Error.FooterColumns": "Die Fußzeile hat höchstens {0} Spalten.",
+  "company.Error.FooterLines": "Eine Spalte der Fußzeile hat höchstens {0} Zeilen."
 }

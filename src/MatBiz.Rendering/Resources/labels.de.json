@@ -21,6 +21,7 @@
   "TermsTitle": "Zahlungsbedingungen",
   "TermsDue": "Bitte überweisen Sie den Betrag innerhalb von {Days} Tagen bis zum {DueDate} auf das unten angegebene Konto.",
   "TermsImmediately": "Bitte überweisen Sie den Betrag sofort auf das unten angegebene Konto.",
+  "TermsDate": "Bitte überweisen Sie den Betrag bis zum {DueDate} auf das unten angegebene Konto.",
   "CashDiscount": "Bei Zahlung bis zum {Until} gewähren wir {Percent} % Skonto ({Amount}); zu zahlen sind dann {Payable}.",
   "FooterAddress": "{Name}\n{NameLine2}\n{Street}\n{PostalCode} {City}\n{Manager}",
   "FooterContact": "Tel. {Phone}\n{Email}\n{Website}",
