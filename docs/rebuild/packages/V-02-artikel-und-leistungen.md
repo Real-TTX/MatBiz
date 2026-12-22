@@ -205,3 +205,7 @@ Schema `items`, Entitäten `internal`, Spalten aus ARCHITECTURE 5.1; Preise `num
 - **Tests:** Die Kerntests lassen die Module des Produkts über `ProductModules` (V-13) aus; `items` wird dort von selbst gefunden.
   `NumberTests` zählt die Nummernkreise jetzt ohne die des Produkts, `NotificationKit.DispatchAsync` stellt zu, bis nichts mehr fällig
   ist (mit mehr Kernmodulen lagen mehr als zwei Durchgänge à 50 Ereignisse in der gemeinsamen Datenbank).
+- **Nachbesserung (R-03):** Der Einkaufspreis steht im Verlauf nur mit `items.purchase_prices`. Ein umbenanntes Merkmal nimmt seine Werte in den
+  vorhandenen Varianten mit (selbe Stelle, gemeinsame Werte), statt sie ein zweites Mal zu erzeugen; Varianten erben die eigenen Felder ihres
+  Hauptartikels. Eine Kategorie lässt sich nicht löschen, solange ihre Unterkategorie eine Ebene höher denselben Namen träfe (`409 name_taken`):
+  umbenennen soll der Mensch, nicht das Programm. Umgerechnet wird einmal gerundet.

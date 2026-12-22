@@ -65,6 +65,9 @@ public sealed class CategoryService
             throw ItemService.Error("too_long", "items.Error.TooLong", nameof(CategoryInput.Description), ItemCategory.DescriptionLength);
         }
 
+        // one change of the tree at a time: two moves at once could put two categories below each other, two saves take the same name
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockAllAsync<ItemCategory>(ct);
         ItemCategory category;
         if (input.Id is { } id && !create)
         {
@@ -107,30 +110,46 @@ public sealed class CategoryService
         category.ParentId = parentId;
         category.SortOrder = input.SortOrder;
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return (await GetAsync(category.AppId, ct))!;
     }
 
-    /// <summary>Deletes a category softly: its items stay without a category, its subcategories move up to its parent.</summary>
-    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>.</exception>
+    /// <summary>
+    /// Deletes a category softly: its items stay without a category, its subcategories move up to its parent. When one of them has the name of
+    /// a category there, nothing is deleted.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>name_taken</c>.</exception>
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         _context.Demand(ItemsModule.Delete);
         _ = _context.Company;
         var db = _context.Db;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockAllAsync<ItemCategory>(ct);
         var category = await db.ItemCategory.FirstOrDefaultAsync(c => c.AppId == id, ct) ?? throw new BizException("not_found", "items.Error.CategoryNotFound");
+        var children = await db.ItemCategory.Where(c => c.ParentId == category.Id).ToListAsync(ct);
+        var names = children.Select(c => c.Name).ToList();
+        if (await db.ItemCategory.Where(c => c.ParentId == category.ParentId && c.Id != category.Id && names.Contains(c.Name)).Select(c => c.Name).FirstOrDefaultAsync(ct) is { } taken)
+        {
+            throw new BizException("name_taken", "items.Error.CategoryChildTaken", taken);
+        }
+
         foreach (var item in await db.Item.Where(i => i.CategoryId == category.Id).ToListAsync(ct))
         {
             item.CategoryId = null;
             await new ItemService(_context).PublishChangedAsync(item, ct);
         }
 
-        foreach (var child in await db.ItemCategory.Where(c => c.ParentId == category.Id).ToListAsync(ct))
+        // first the category, then its children: one of them may have its name
+        db.ItemCategory.Remove(category);
+        await db.SaveChangesAsync(ct);
+        foreach (var child in children)
         {
             child.ParentId = category.ParentId;
         }
 
-        db.ItemCategory.Remove(category);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 }
 
@@ -140,7 +159,10 @@ internal sealed record CategoryRow(long Id, Guid AppId, long? ParentId, string N
 /// <summary>The order of a tree of categories and what lies below each.</summary>
 internal static class CategoryTree
 {
-    /// <summary>The categories in the order of the tree with their depth; one whose parent is gone counts as a root.</summary>
+    /// <summary>
+    /// The categories in the order of the tree with their depth; one whose parent is gone counts as a root, and so does the first of a circle (no
+    /// category is ever left out, so a wrong tree can be put right).
+    /// </summary>
     public static IReadOnlyList<(CategoryRow Row, int Depth)> Order(IReadOnlyList<CategoryRow> rows)
     {
         var ids = rows.Select(r => r.Id).ToHashSet();
@@ -160,6 +182,15 @@ internal static class CategoryTree
         }
 
         Add(null, 0);
+        foreach (var row in rows.OrderBy(r => r.SortOrder).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (seen.Add(row.Id))
+            {
+                result.Add((row, 0));
+                Add(row.Id, 1);
+            }
+        }
+
         return result;
     }
 

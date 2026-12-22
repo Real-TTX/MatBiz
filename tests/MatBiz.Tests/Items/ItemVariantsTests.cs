@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Items;
+using MatBiz.Items;
+using MatBiz.Kernel.Fields;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Items;
 
@@ -77,5 +81,63 @@ public sealed class ItemVariantsTests(ItemsFactory app)
         }
 
         Assert.Equal("Arbeitsshirt", (await client.GetJsonAsync<ItemDto>($"{Api}/{shirt.Id}")).Name);
+    }
+
+    [DatabaseFact]
+    public async Task Renaming_an_attribute_makes_no_second_variants()
+    {
+        var (_, admin) = await app.CompanyAsync("Umbenannt");
+        var client = app.ClientAs(admin);
+        var shirt = await ItemsFactory.PostAsync(client, new { name = "Hemd", salesPrice = 29.90m });
+        await SetAsync(client, shirt.Id, new { name = "Grösse", values = new[] { "S", "M", "L" } });
+        Assert.Equal(3, (await GenerateAsync(client, shirt.Id)).Count);
+
+        await SetAsync(client, shirt.Id, new { name = "Größe", values = new[] { "S", "M", "L" } });
+        Assert.Empty(await GenerateAsync(client, shirt.Id));
+        Assert.Equal(3, (await client.GetJsonAsync<ItemDto>($"{Api}/{shirt.Id}")).VariantCount);
+        var listed = await client.GetJsonAsync<List<ItemListItem>>($"{Api}/{shirt.Id}/variants");
+        Assert.Equal(["L", "M", "S"], listed.Select(v => v.Variant).Order());
+        Assert.Equal(["Größe"], (await client.GetJsonAsync<ItemDto>($"{Api}/{listed[0].Id}")).VariantValues.Keys);
+
+        // two attributes change their places: each variant keeps its values
+        await SetAsync(client, shirt.Id, new { name = "Größe", values = new[] { "S", "M", "L" } }, new { name = "Farbe", values = new[] { "Grau" } });
+        Assert.Equal(3, (await GenerateAsync(client, shirt.Id)).Count);
+        await SetAsync(client, shirt.Id, new { name = "Farbe", values = new[] { "Grau" } }, new { name = "Größe", values = new[] { "S", "M", "L" } });
+        Assert.Empty(await GenerateAsync(client, shirt.Id));
+    }
+
+    [DatabaseFact]
+    public async Task Variants_take_the_custom_values_of_their_main_item()
+    {
+        var (_, admin) = await app.CompanyAsync("Pflichtfeld");
+        await app.AsAsync(admin, sp => sp.GetRequiredService<CustomFieldService>().SaveAsync(new CustomFieldInput
+        {
+            RecordType = ItemsModule.ItemType, Key = "lagerort", Label = "Lagerort", Type = CustomFieldType.Text, Required = true,
+        }));
+        var client = app.ClientAs(admin);
+        var shirt = await ItemsFactory.PostAsync(client, new { name = "Jacke", salesPrice = 59m, customFields = new { lagerort = "Regal 4" } });
+        await SetAsync(client, shirt.Id, new { name = "Größe", values = new[] { "S", "M" } });
+
+        var variants = await GenerateAsync(client, shirt.Id);
+
+        Assert.Equal(2, variants.Count);
+        foreach (var variant in variants)
+        {
+            var stored = await client.GetJsonAsync<System.Text.Json.JsonElement>($"{Api}/{variant.Id}");
+            Assert.Equal("Regal 4", stored.GetProperty("customFields").GetProperty("lagerort").GetString());
+        }
+    }
+
+    private static async Task SetAsync(HttpClient client, Guid item, params object[] options)
+    {
+        using var set = await client.PutAsJsonAsync(new Uri($"{Api}/{item}/variant-options", UriKind.Relative), new { options });
+        Assert.True(set.StatusCode == HttpStatusCode.OK, $"PUT variant-options answered {(int)set.StatusCode}: {await set.Content.ReadAsStringAsync()}");
+    }
+
+    private static async Task<List<ItemDto>> GenerateAsync(HttpClient client, Guid item)
+    {
+        using var made = await client.PostAsync(new Uri($"{Api}/{item}/variants", UriKind.Relative), null);
+        Assert.True(made.IsSuccessStatusCode, $"POST variants answered {(int)made.StatusCode}: {await made.Content.ReadAsStringAsync()}");
+        return (await made.Content.ReadFromJsonAsync<List<ItemDto>>(PageKit.Json))!;
     }
 }

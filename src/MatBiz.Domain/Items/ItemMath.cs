@@ -14,8 +14,8 @@ public static class ItemMath
 
     /// <summary>
     /// <paramref name="price"/> from <paramref name="from"/> into <paramref name="to"/> at <paramref name="percent"/> through <see cref="TaxMath"/>:
-    /// net to gross adds the tax (<c>10.00</c> at 19 % → <c>11.90</c>), gross to net takes it out (<c>119.00</c> → <c>100.00</c>), each to the
-    /// cent. The same mode leaves the price as it is.
+    /// net to gross adds the tax (<c>10.00</c> at 19 % → <c>11.90</c>), gross to net takes it out (<c>119.00</c> → <c>100.00</c>), each rounded
+    /// to the cent once, at the end (<c>1.0270</c> → <c>1.22</c>). The same mode leaves the price as it is.
     /// </summary>
     public static decimal Convert(decimal price, PriceMode from, PriceMode to, decimal percent)
     {
@@ -24,6 +24,6 @@ public static class ItemMath
             return price;
         }
 
-        return to == PriceMode.Gross ? TaxMath.Round(price) + TaxMath.Tax(price, percent) : TaxMath.NetOfGross(price, percent);
+        return to == PriceMode.Gross ? TaxMath.Round(price * (100m + percent) / 100m) : TaxMath.NetOfGross(price, percent);
     }
 }

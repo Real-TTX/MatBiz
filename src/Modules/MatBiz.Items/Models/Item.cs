@@ -48,7 +48,8 @@ internal sealed class Item : CompanyEntity, IHasCustomValues
 
     public PriceMode PriceMode { get; set; } = PriceMode.Net;
 
-    /// <summary>The net purchase price: only whoever has <c>items.purchase_prices</c> sees and changes it.</summary>
+    /// <summary>The net purchase price: only whoever has <c>items.purchase_prices</c> sees and changes it, in the history too.</summary>
+    [AuditRight(ItemsModule.PurchasePrices)]
     public decimal? PurchasePrice { get; set; }
 
     /// <summary>The rate class of the tax engine (<c>TaxRateClasses</c>).</summary>

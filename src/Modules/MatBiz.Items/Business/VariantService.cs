@@ -64,7 +64,10 @@ public sealed class VariantService
         })];
     }
 
-    /// <summary>Sets the attributes of a main item (names and values only; existing variants keep theirs).</summary>
+    /// <summary>
+    /// Sets the attributes of a main item. Existing variants keep their values; an attribute that only got another name (<see cref="Renames"/>)
+    /// gets it in them too, so they stay the variants of their combinations.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>is_variant</c>, <c>invalid</c> (field <c>Options</c>).</exception>
     public async Task<ItemDto> SetOptionsAsync(Guid itemId, VariantOptionsInput input, CancellationToken ct = default)
     {
@@ -102,13 +105,61 @@ public sealed class VariantService
             throw ItemService.Error("invalid", "items.Error.VariantCombinations", nameof(VariantOptionsInput.Options), MaxCombinations);
         }
 
+        var renames = Renames(VariantJson.Options(item.VariantOptions), clean);
+        if (renames.Count > 0)
+        {
+            foreach (var variant in await _context.Db.Item.Where(i => i.ParentId == item.Id && i.VariantValues != null).ToListAsync(ct))
+            {
+                var values = VariantJson.Values(variant.VariantValues);
+                if (values.Keys.Any(renames.ContainsKey))
+                {
+                    var renamed = values.Where(v => !renames.ContainsKey(v.Key)).ToDictionary(StringComparer.Ordinal);
+                    foreach (var (old, name) in renames.Where(r => values.ContainsKey(r.Key)))
+                    {
+                        renamed[name] = values[old];
+                    }
+
+                    variant.VariantValues = JsonSerializer.Serialize(renamed, VariantJson.Json);
+                    await _items.PublishChangedAsync(variant, ct);
+                }
+            }
+        }
+
         item.VariantOptions = clean.Count == 0 ? null : JsonSerializer.Serialize(clean, VariantJson.Json);
         await _items.PublishChangedAsync(item, ct);
         await _context.Db.SaveChangesAsync(ct);
         return (await _items.GetAsync(itemId, ct))!;
     }
 
-    /// <summary>Creates the variants that are missing for the combinations of the attributes; returns those it made.</summary>
+    /// <summary>
+    /// The attributes that only got another name, old to new: written in other capitals, or gone while the new name stands at its place and has
+    /// at least one of its values (<c>Grösse</c> S, M, L becomes <c>Größe</c> S, M, L, XL).
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> Renames(IReadOnlyList<VariantOption> before, IReadOnlyList<VariantOption> after)
+    {
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < before.Count; i++)
+        {
+            var old = before[i];
+            if (after.FirstOrDefault(o => Same(o.Name, old.Name)) is { } kept)
+            {
+                if (kept.Name != old.Name)
+                {
+                    renames[old.Name] = kept.Name;
+                }
+            }
+            else if (i < after.Count && !before.Any(o => Same(o.Name, after[i].Name)) && after[i].Values.Intersect(old.Values, StringComparer.OrdinalIgnoreCase).Any())
+            {
+                renames[old.Name] = after[i].Name;
+            }
+        }
+
+        return renames;
+
+        static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Creates the variants that are missing for the combinations of the attributes, all or none; returns those it made.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>is_variant</c>, <c>no_options</c>.</exception>
     public async Task<IReadOnlyList<ItemDto>> GenerateAsync(Guid itemId, CancellationToken ct = default)
     {
@@ -125,6 +176,9 @@ public sealed class VariantService
             throw new BizException("no_options", "items.Error.NoOptions");
         }
 
+        // one at a time per main item: a second click finds the combinations the first one made
+        await using var tx = await _context.Db.Database.BeginTransactionAsync(ct);
+        await _context.Db.LockAsync(parent, ct);
         var existing = (await _context.Db.Item.AsNoTracking().Where(i => i.ParentId == parent.Id).Select(i => i.VariantValues).ToListAsync(ct))
             .Select(v => Key(VariantJson.Values(v), options)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var made = new List<ItemDto>();
@@ -165,11 +219,12 @@ public sealed class VariantService
             made.Add(await _items.CreateAsync(input, parent, JsonSerializer.Serialize(combination, VariantJson.Json), ct));
         }
 
+        await tx.CommitAsync(ct);
         return made;
     }
 
     private static string Key(IReadOnlyDictionary<string, string> values, IReadOnlyList<VariantOption> options) =>
-        string.Join("\u001f", options.Select(o => values.GetValueOrDefault(o.Name) ?? string.Empty));
+        string.Join("\u001f", options.Select(o => VariantJson.Value(values, o.Name) ?? string.Empty));
 
     private static IEnumerable<Dictionary<string, string>> Combinations(IReadOnlyList<VariantOption> options)
     {
@@ -194,7 +249,11 @@ internal static class VariantJson
     public static IReadOnlyDictionary<string, string> Values(string? json) =>
         string.IsNullOrEmpty(json) ? new Dictionary<string, string>() : JsonSerializer.Deserialize<Dictionary<string, string>>(json, Json) ?? [];
 
+    /// <summary>The value of an attribute, its name in any capitals; null when the variant has none.</summary>
+    public static string? Value(IReadOnlyDictionary<string, string> values, string name) =>
+        values.GetValueOrDefault(name) ?? values.FirstOrDefault(v => string.Equals(v.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
+
     /// <summary>The values of a variant as text, in the order of the attributes of its main item (<c>M / Rot</c>).</summary>
     public static string Label(IReadOnlyDictionary<string, string> values, IReadOnlyList<VariantOption> options) =>
-        string.Join(" / ", options.Count == 0 ? values.Values : options.Select(o => values.GetValueOrDefault(o.Name)).OfType<string>());
+        string.Join(" / ", options.Count == 0 ? values.Values : options.Select(o => Value(values, o.Name)).OfType<string>());
 }

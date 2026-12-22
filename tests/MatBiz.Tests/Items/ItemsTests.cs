@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MatBiz.Contracts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
 using MatBiz.Items;
@@ -190,6 +191,97 @@ public sealed class ItemsTests(ItemsFactory app)
         // the event carries no price
         var payload = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemsDbContext>().OutboxMessage.Where(m => m.CompanyId == company.Id).Select(m => m.Payload).FirstAsync());
         Assert.DoesNotContain("rice", payload, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Deleting_a_category_whose_child_has_a_taken_name_says_so()
+    {
+        var (_, admin) = await app.CompanyAsync("Kategorien Namen");
+        var client = app.ClientAs(admin);
+        Task<CategoryDto> CategoryAsync(string name, Guid? parentId = null) => client.PostJsonAsync<object, CategoryDto>($"{Api}/categories", new { name, parentId });
+        await CategoryAsync("Kabel");
+        var extras = await CategoryAsync("Zubehör");
+        var below = await CategoryAsync("Kabel", extras.Id);
+        using (var refused = await client.DeleteAsync(new Uri($"{Api}/categories/{extras.Id}", UriKind.Relative)))
+        {
+            var problem = await refused.ProblemAsync(HttpStatusCode.Conflict, "name_taken");
+            Assert.Contains("Kabel", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        }
+
+        var tree = await client.GetJsonAsync<List<CategoryDto>>($"{Api}/categories");
+        Assert.Equal(["Kabel", "Kabel", "Zubehör"], tree.Select(c => c.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(extras.Id, tree.Single(c => c.Id == below.Id).ParentId);
+
+        // the name that goes with the category is free for its child
+        using (var renamed = await client.PutAsJsonAsync(new Uri($"{Api}/categories/{below.Id}", UriKind.Relative), new { name = "Zubehör", parentId = extras.Id }))
+        {
+            Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        }
+
+        using (var gone = await client.DeleteAsync(new Uri($"{Api}/categories/{extras.Id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, gone.StatusCode);
+        }
+
+        tree = await client.GetJsonAsync<List<CategoryDto>>($"{Api}/categories");
+        Assert.Null(tree.Single(c => c.Id == below.Id).ParentId);
+        Assert.Equal(2, tree.Count);
+    }
+
+    [Fact]
+    public void A_circle_of_categories_still_shows_every_one()
+    {
+        CategoryRow[] rows = [new(1, Guid.NewGuid(), 2, "A", 0), new(2, Guid.NewGuid(), 1, "B", 0), new(3, Guid.NewGuid(), 1, "C", 0)];
+        Assert.Equal([("A", 0), ("B", 1), ("C", 1)], CategoryTree.Order(rows).Select(r => (r.Row.Name, r.Depth)));
+    }
+
+    [DatabaseFact]
+    public async Task Two_moves_at_once_make_no_circle_of_categories()
+    {
+        var (_, admin) = await app.CompanyAsync("Kategorien Kreis");
+        for (var round = 0; round < 5; round++)
+        {
+            var name = round;
+            var a = await SaveAsync(new CategoryInput(null, "A" + name));
+            var b = await SaveAsync(new CategoryInput(null, "B" + name));
+
+            var results = await Task.WhenAll(
+                CodeOfAsync(() => SaveAsync(new CategoryInput(a.Id, "A" + name, ParentId: b.Id))),
+                CodeOfAsync(() => SaveAsync(new CategoryInput(b.Id, "B" + name, ParentId: a.Id))));
+
+            Assert.Equal(["below_itself", null], results.OrderByDescending(r => r, StringComparer.Ordinal));
+        }
+
+        Task<CategoryDto> SaveAsync(CategoryInput input) => app.AsAsync(admin, sp => sp.GetRequiredService<CategoryService>().SaveAsync(input));
+
+        static async Task<string?> CodeOfAsync(Func<Task> action)
+        {
+            try
+            {
+                await action();
+                return null;
+            }
+            catch (BizException ex)
+            {
+                return ex.Code;
+            }
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_id_of_a_deleted_item_is_taken()
+    {
+        var (_, admin) = await app.CompanyAsync("Artikel Id");
+        var client = app.ClientAs(admin);
+        var id = Guid.NewGuid();
+        await ItemsFactory.PostAsync(client, new { id, name = "Einmal" });
+        using (var deleted = await client.DeleteAsync(new Uri($"{Api}/{id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        using var again = await client.PostAsJsonAsync(new Uri(Api, UriKind.Relative), new { id, name = "Noch einmal" });
+        await again.ProblemAsync(HttpStatusCode.Conflict, "id_taken");
     }
 
     [DatabaseFact]

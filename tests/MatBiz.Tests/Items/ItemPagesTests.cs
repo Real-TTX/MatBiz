@@ -1,8 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Rights;
+using MatBiz.Items;
 using MatBiz.Items.Business;
+using MatBiz.Kernel.Audit;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,6 +80,64 @@ public sealed class ItemPagesTests(ItemsFactory app)
         Assert.Equal(Png, await picture.Content.ReadAsByteArrayAsync());
         var forOthers = await app.AsAsync(admin, sp => sp.GetRequiredService<IItemReader>().ImagesAsync(item.Id));
         Assert.Equal(a.Id, forOthers[0].Id);
+    }
+
+    [DatabaseFact]
+    public async Task Two_first_pictures_at_once_leave_one_main_one()
+    {
+        var (_, admin) = await app.CompanyAsync("Bilder gleichzeitig");
+        for (var round = 0; round < 10; round++)
+        {
+            var item = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Name = "Tonarm " + round }));
+            Task<ItemImageDto> AddAsync(string name) => app.AsAsync(admin, sp => sp.GetRequiredService<ItemImageService>().AddAsync(item.Id, Upload(name), null));
+
+            await Task.WhenAll(AddAsync("a.png"), AddAsync("b.png"));
+
+            var images = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemImageService>().ListAsync(item.Id));
+            Assert.Equal(2, images.Count);
+            Assert.Single(images, i => i.IsMain);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_history_shows_no_purchase_price_without_the_right()
+    {
+        var (company, admin) = await app.CompanyAsync("Verlauf");
+        var client = app.ClientAs(admin);
+        var amp = await ItemsFactory.PostAsync(client, new { name = "Endstufe", salesPrice = 68m, purchasePrice = 31.37m });
+        using (var changed = await client.PutAsJsonAsync(
+                   new Uri($"/api/apps/v1/items/{amp.Id}", UriKind.Relative), new { name = "Endstufe E1", salesPrice = 68m, purchasePrice = 28.53m, revision = amp.Revision }))
+        {
+            Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        }
+
+        var page = "/items/Details?id=" + amp.Id;
+        var record = new RecordRef(ItemsModule.ItemType, amp.Id);
+        var api = $"/api/apps/v1/audit/records/{ItemsModule.ItemType}/{amp.Id}";
+        foreach (var rights in new string[][] { [ItemsModule.Read], [ItemsModule.Read, KernelRights.AuditRead] })
+        {
+            var viewer = TestActors.Person(company.Id, rights);
+            var seen = await app.ClientAs(viewer).AssertPageAsync(page);
+            Assert.DoesNotContain("31,37", seen, StringComparison.Ordinal);
+            Assert.DoesNotContain("31.37", seen, StringComparison.Ordinal);
+            Assert.DoesNotContain("28.53", seen, StringComparison.Ordinal);
+            Assert.DoesNotContain("PurchasePrice", seen, StringComparison.Ordinal);
+            var history = await app.AsAsync(viewer, sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(record));
+            Assert.Contains(history.Items, e => e.Changes.Any(c => c.Field == "Name" && c.New == "Endstufe E1"));
+            Assert.DoesNotContain(history.Items, e => e.Changes.Any(c => c.Field == "PurchasePrice"));
+        }
+
+        var auditor = await app.ClientAs(TestActors.Person(company.Id, KernelRights.AuditRead)).GetJsonAsync<System.Text.Json.JsonElement>(api);
+        Assert.Contains("Endstufe E1", auditor.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("PurchasePrice", auditor.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("28.53", auditor.GetRawText(), StringComparison.Ordinal);
+
+        // with the right to purchase prices the history has both of them
+        var buyer = TestActors.Person(company.Id, ItemsModule.Read, ItemsModule.PurchasePrices);
+        var whole = await app.AsAsync(buyer, sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(record));
+        var price = Assert.Single(whole.Items.SelectMany(e => e.Changes), c => c is { Field: "PurchasePrice", Old: not null });
+        Assert.StartsWith("31.37", price.Old, StringComparison.Ordinal);
+        Assert.StartsWith("28.53", price.New, StringComparison.Ordinal);
     }
 
     [DatabaseFact]

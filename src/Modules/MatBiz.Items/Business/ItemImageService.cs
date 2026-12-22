@@ -69,12 +69,6 @@ public sealed class ItemImageService
         var items = new ItemService(_context);
         var item = await items.FindAsync(itemId, ct);
         var db = _context.Db;
-        var existing = await db.ItemImage.Where(i => i.ItemId == item.Id).Select(i => i.SortOrder).ToListAsync(ct);
-        if (existing.Count >= MaxCount)
-        {
-            throw ItemService.Error("too_many", "items.Error.TooManyImages", FileField, MaxCount);
-        }
-
         if (upload.Content is null || upload.Length == 0)
         {
             throw ItemService.Error("empty", "items.Error.ImageEmpty", FileField);
@@ -114,6 +108,16 @@ public sealed class ItemImageService
         var stem = Path.GetFileNameWithoutExtension(name);
         name = (stem.Length == 0 ? "bild" : stem) + "." + type.Extension;
         buffer.Position = 0;
+
+        // one at a time per item: of two first pictures at once only one becomes the main picture
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockAsync(item, ct);
+        var existing = await db.ItemImage.Where(i => i.ItemId == item.Id).Select(i => i.SortOrder).ToListAsync(ct);
+        if (existing.Count >= MaxCount)
+        {
+            throw ItemService.Error("too_many", "items.Error.TooManyImages", FileField, MaxCount);
+        }
+
         var file = await _context.Files.SaveAsync(new FileUpload(name, buffer.Length, buffer), Purpose, ct);
 
         var alt = ItemService.Clean(altText);
@@ -133,6 +137,7 @@ public sealed class ItemImageService
         db.ItemImage.Add(image);
         await items.PublishChangedAsync(item, ct);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return Dto(image);
     }
 
@@ -144,6 +149,8 @@ public sealed class ItemImageService
         _context.Demand(ItemsModule.Write);
         var items = new ItemService(_context);
         var item = await items.FindAsync(itemId, ct);
+        await using var tx = await _context.Db.Database.BeginTransactionAsync(ct);
+        await _context.Db.LockAsync(item, ct);
         var all = await _context.Db.ItemImage.Where(i => i.ItemId == item.Id).ToListAsync(ct);
         var position = order.Distinct().Select((id, index) => (id, index)).ToDictionary(x => x.id, x => x.index);
         var sorted = all.OrderBy(i => position.TryGetValue(i.AppId, out var p) ? p : int.MaxValue).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).ToList();
@@ -152,6 +159,7 @@ public sealed class ItemImageService
         {
             await items.PublishChangedAsync(item, ct);
             await _context.Db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
 
         return [.. sorted.Select(Dto)];
@@ -166,12 +174,15 @@ public sealed class ItemImageService
         var db = _context.Db;
         var image = await db.ItemImage.FirstOrDefaultAsync(i => i.AppId == imageId, ct) ?? throw new BizException("not_found", "items.Error.ImageNotFound");
         var item = await db.Item.FirstAsync(i => i.Id == image.ItemId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockAsync(item, ct);
         var rest = (await db.ItemImage.Where(i => i.ItemId == image.ItemId && i.Id != image.Id).ToListAsync(ct))
             .OrderBy(i => i.SortOrder).ThenBy(i => i.Id).ToList();
         db.ItemImage.Remove(image);
         Renumber(rest);
         await new ItemService(_context).PublishChangedAsync(item, ct);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     /// <summary>The bytes of a picture of the company (with the right to read items); null when there is none.</summary>

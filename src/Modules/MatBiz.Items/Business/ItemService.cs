@@ -256,12 +256,15 @@ public sealed partial class ItemService
             VariantValues = variantValues,
         };
         await ApplyAsync(item, input, isNew: true, ct);
-        var custom = await _context.CustomFields.ValidateAsync(ItemsModule.ItemType, CustomInput(input), null, ct);
+
+        // a variant starts with the custom values of its main item, like every other value it takes from there
+        var custom = await _context.CustomFields.ValidateAsync(ItemsModule.ItemType, CustomInput(input), parent?.CustomValues, ct);
         ThrowCustom(custom);
         item.CustomValues = custom.Json;
 
+        // the variants of one call are made in one transaction (VariantService): it is the caller's then
         var db = _context.Db;
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var typed = Clean(input.Number);
         if (typed is null)
         {
@@ -276,7 +279,11 @@ public sealed partial class ItemService
         db.Item.Add(item);
         db.Publish(ItemsModule.CreatedEvent, 1, Event(item, parent?.AppId));
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null)
+        {
+            await tx.CommitAsync(ct);
+        }
+
         return (await GetAsync(item.AppId, ct))!;
     }
 
