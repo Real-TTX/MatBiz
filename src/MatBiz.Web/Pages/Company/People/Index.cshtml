@@ -1,0 +1,66 @@
+@page
+@model MatBiz.Web.Pages.Company.People.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rights.Title"].Value;
+    ViewData["PageSub"] = L["rights.People.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.People"].Value, null) };
+    var rows = Model.People.Items;
+    var empty = Model.Toolbar.AnyActive
+        ? new EmptyStateModel("search", L["rights.People.NoMatch.Title"].Value, L["rights.People.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["rights.People.Reset"].Value)
+        : new EmptyStateModel("users", L["rights.People.Empty.Title"].Value, L["rights.People.Empty.Text"].Value, true, "/Company/People/Edit", L["rights.People.Add"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Company/People/Edit">@L["rights.People.Add"]</a>
+}
+<partial name="_AccessTabs" model="@("People")" />
+<div class="mat-list" id="people">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (rows.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["rights.People.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["rights.People.Column.Name"]</th>
+                    <th scope="col">@L["rights.People.Column.Email"]</th>
+                    <th scope="col">@L["rights.People.Column.Roles"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var person in rows)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["rights.People.Column.Name"]"><a href="/Company/People/Edit?id=@person.PersonId">@person.Name</a></td>
+                        <td data-label="@L["rights.People.Column.Email"]">@person.Email</td>
+                        <td data-label="@L["rights.People.Column.Roles"]">
+                            @if (person.IsAdmin)
+                            {
+                                <span class="mat-pill mat-pill--accent">@L["rights.People.Admin"]</span>
+                            }
+                            @if (person.IsDecidedElsewhere)
+                            {
+                                <span class="mat-pill mat-pill--info">@L["rights.People.Decided"]</span>
+                            }
+                            else
+                            {
+                                @foreach (var role in person.Roles)
+                                {
+                                    <span class="mat-pill mat-pill--plain">@role.Name</span>
+                                }
+                            }
+                            @if (!person.IsActive)
+                            {
+                                <span class="mat-pill mat-pill--warn">@L["rights.People.Inactive"]</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        <partial name="_MatPager" model="Model.Pager" />
+    }
+</div>

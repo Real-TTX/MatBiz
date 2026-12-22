@@ -29,4 +29,10 @@ public static class KernelRights
 
     /// <summary>Keep the value lists of the company: add, rename, reorder, switch off (<c>/Settings/Lookups</c>, <c>POST/PUT /api/apps/v1/lookups/…</c>).</summary>
     public const string LookupsManage = "kernel.lookups.manage";
+
+    /// <summary>Manage the roles, the matrix of rights and the persons of the company (<c>/Company/People</c>, <c>/Company/Roles</c>, <c>/Company/Rights</c>; K-04).</summary>
+    public const string RolesManage = "kernel.roles.manage";
+
+    /// <summary>Create and revoke the keys of other programs (<c>/Company/ApiKeys</c>; K-04).</summary>
+    public const string ApiKeysManage = "kernel.apikeys.manage";
 }

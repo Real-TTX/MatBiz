@@ -17,6 +17,9 @@ namespace MatBiz.Sample;
 [DevelopmentModule]
 public sealed class SampleModule : BizModule
 {
+    /// <summary>The right to read the notes (every default role).</summary>
+    public const string NotesRead = "sample.notes.read";
+
     /// <summary>The right to write notes.</summary>
     public const string NotesWrite = "sample.notes.write";
 
@@ -53,8 +56,9 @@ public sealed class SampleModule : BizModule
 
     public override void Describe(ModuleBuilder module) => module
         .Database<SampleDbContext>()
+        .Right(NotesRead, "sample.Right.NotesRead", RightLevel.Viewer)
         .Right(NotesWrite, "sample.Right.NotesWrite", RightLevel.Staff)
-        .Menu(new MenuEntry("sample.Menu.Notes", "/sample", "file-text", Order: 10))
+        .Menu(new MenuEntry("sample.Menu.Notes", "/sample", "file-text", NotesRead, Order: 10))
         .Feature(NotesFeature)
         .Setting(new SettingDefinition(Forward, "sample.Setting.Forward", SettingType.Bool) { Default = "false", Group = "sample.Setting.Group.Mail" })
         .Setting(new SettingDefinition(ForwardTo, "sample.Setting.ForwardTo", SettingType.Email) { Required = true, ShowIf = Forward, Max = 200, Group = "sample.Setting.Group.Mail" })

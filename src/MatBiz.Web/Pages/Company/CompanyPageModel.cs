@@ -3,6 +3,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,9 @@ namespace MatBiz.Web.Pages.Company;
 /// <summary>
 /// The base of the pages of the company's master data (<c>/Company…</c>): they need a company and <see cref="KernelRights.CompanyManage"/>
 /// (without a company 404, without the right 403) and show the company of the one who acts.
+/// The guard (K-04) checks the right before the page runs; the page checks it once more for a host without the guard.
 /// </summary>
+[RequireRight(KernelRights.CompanyManage)]
 public abstract class CompanyPageModel(IBizHost host, ICompanyReader reader) : UiPageModel
 {
     /// <summary>The company of the actor, read for this request.</summary>

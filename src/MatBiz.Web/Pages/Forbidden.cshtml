@@ -1,0 +1,11 @@
+@page
+@model MatBiz.Web.Pages.ForbiddenModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rights.Forbidden.Title"].Value;
+    ViewData["Width"] = "narrow";
+    var empty = new EmptyStateModel("lock", L["rights.Forbidden.Title"].Value, L["rights.Forbidden.Text"].Value, false, "/", L["rights.Forbidden.Back"].Value);
+}
+<div id="forbidden">
+    <partial name="_MatEmpty" model="empty" />
+</div>

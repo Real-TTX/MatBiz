@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Modules;
+using MatBiz.Sample;
 using MatBiz.Sample.Business;
 using MatBiz.Web.Hosting;
 
@@ -13,9 +14,9 @@ public sealed class SampleApi : IModuleApi
     public void Map(RouteGroupBuilder module)
     {
         ArgumentNullException.ThrowIfNull(module);
-        module.MapGet("/notes", async (SampleService notes, CancellationToken ct) => Results.Ok(await notes.ListAsync(ct)));
+        module.MapGet("/notes", async (SampleService notes, CancellationToken ct) => Results.Ok(await notes.ListAsync(ct))).RequireRight(SampleModule.NotesRead);
         module.MapGet(
             "/notes/{id:guid}",
-            async (Guid id, SampleService notes, CancellationToken ct) => await notes.GetAsync(id, ct) is { } note ? Results.Ok(note) : Results.NotFound());
+            async (Guid id, SampleService notes, CancellationToken ct) => await notes.GetAsync(id, ct) is { } note ? Results.Ok(note) : Results.NotFound()).RequireRight(SampleModule.NotesRead);
     }
 }

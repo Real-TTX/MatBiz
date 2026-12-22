@@ -107,6 +107,9 @@ if (settings.Database.EnsureOnStart)
     // the modules of every company: a core module that came with an update is prepared in every active company (K-05)
     await app.Services.GetRequiredService<ModuleStartup>().PrepareAsync();
 
+    // the default roles of every company that lacks them (K-04)
+    await app.Services.GetRequiredService<MatBiz.Kernel.Rights.RoleStartup>().PrepareAsync();
+
     // a start without a screen: the first administrator from MATBIZ_ADMIN_EMAIL / MATBIZ_ADMIN_PASSWORD while there is no account
     await app.Services.SeedAdministratorAsync(app.Configuration, app.Logger);
 }
@@ -132,6 +135,9 @@ app.UseRateLimiter();
 
 // a page or endpoint of a module that is off in the company of the request answers 404 (K-05); K-03 puts the sign-in before it
 app.UseModuleGuard();
+
+// a page or endpoint that names a right answers 403 without it, nobody goes to the sign-in (K-04)
+app.UseRightGuard();
 
 app.MapMatPlatform();
 app.MapMatBizWeb();

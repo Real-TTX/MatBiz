@@ -69,7 +69,8 @@ public sealed class CompanyMemberService
         var companyId = await CompanyForMembersAsync(companyAppId, ct);
         var wanted = personIds.ToHashSet();
         var current = await _db.Set<CompanyMember>().Where(m => m.CompanyId == companyId).ToListAsync(ct);
-        _db.RemoveRange(current.Where(m => !wanted.Contains(m.PersonId)));
+        var removed = current.Where(m => !wanted.Contains(m.PersonId)).ToList();
+        _db.RemoveRange(removed);
         var added = wanted.Where(p => current.All(m => m.PersonId != p)).Order().ToList();
         foreach (var personId in added)
         {
@@ -77,6 +78,11 @@ public sealed class CompanyMemberService
         }
 
         await _db.SaveChangesAsync(ct);
+        foreach (var member in removed)
+        {
+            await LeftAsync(companyId, member.PersonId, ct);
+        }
+
         foreach (var personId in added)
         {
             await JoinedAsync(companyId, personId, ct);
@@ -101,7 +107,8 @@ public sealed class CompanyMemberService
         }
 
         var current = await _db.Set<CompanyMember>().Where(m => m.PersonId == personId).ToListAsync(ct);
-        _db.RemoveRange(current.Where(m => !wanted.Contains(m.CompanyId)));
+        var removed = current.Where(m => !wanted.Contains(m.CompanyId)).ToList();
+        _db.RemoveRange(removed);
         var added = wanted.Where(c => current.All(m => m.CompanyId != c)).Order().ToList();
         foreach (var companyId in added)
         {
@@ -109,6 +116,11 @@ public sealed class CompanyMemberService
         }
 
         await _db.SaveChangesAsync(ct);
+        foreach (var member in removed)
+        {
+            await LeftAsync(member.CompanyId, personId, ct);
+        }
+
         foreach (var companyId in added)
         {
             await JoinedAsync(companyId, personId, ct);
@@ -159,6 +171,58 @@ public sealed class CompanyMemberService
         await _db.SaveChangesAsync(ct);
         await JoinedAsync(company.Id, personId, ct);
         return new CompanyChoiceDto(company.AppId, company.Name, company.Slug, company.Id == _host.Actor.CompanyId);
+    }
+
+    /// <summary>
+    /// Makes <paramref name="personId"/> a member of the actor's company and runs every <see cref="ICompanyMemberStep"/> (for the persons of a
+    /// company, K-04, whose service checks the right); false when it is one already.
+    /// </summary>
+    internal async Task<bool> AddToCurrentAsync(long personId, CancellationToken ct)
+    {
+        var companyId = _host.Actor.CompanyId ?? throw CompanyService.NoCompany();
+        if (await _db.Set<CompanyMember>().AnyAsync(m => m.CompanyId == companyId && m.PersonId == personId, ct))
+        {
+            return false;
+        }
+
+        _db.Add(new CompanyMember { CompanyId = companyId, PersonId = personId });
+        await _db.SaveChangesAsync(ct);
+        await JoinedAsync(companyId, personId, ct);
+        return true;
+    }
+
+    /// <summary>Ends the membership of <paramref name="personId"/> in the actor's company and runs <see cref="ICompanyMemberStep.LeftAsync"/>; false when there was none.</summary>
+    internal async Task<bool> RemoveFromCurrentAsync(long personId, CancellationToken ct)
+    {
+        var companyId = _host.Actor.CompanyId ?? throw CompanyService.NoCompany();
+        var member = await _db.Set<CompanyMember>().FirstOrDefaultAsync(m => m.CompanyId == companyId && m.PersonId == personId, ct);
+        if (member is null)
+        {
+            return false;
+        }
+
+        _db.Remove(member);
+        await _db.SaveChangesAsync(ct);
+        await LeftAsync(companyId, personId, ct);
+        return true;
+    }
+
+    /// <summary>The members of the actor's company (their persons).</summary>
+    internal async Task<IReadOnlyList<long>> CurrentMembersAsync(CancellationToken ct)
+    {
+        var companyId = _host.Actor.CompanyId ?? -1;
+        return await _db.Set<CompanyMember>().AsNoTracking().Where(m => m.CompanyId == companyId).Select(m => m.PersonId).ToListAsync(ct);
+    }
+
+    private async Task LeftAsync(long companyId, long personId, CancellationToken ct)
+    {
+        foreach (var step in _steps.OrderBy(s => s.Order))
+        {
+            using (_host.RunAs(_host.Actor with { CompanyId = companyId }))
+            {
+                await step.LeftAsync(companyId, personId, ct);
+            }
+        }
     }
 
     private async Task JoinedAsync(long companyId, long personId, CancellationToken ct)

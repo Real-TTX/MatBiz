@@ -61,10 +61,11 @@ public sealed class SampleService
     /// <param name="input">What to save.</param>
     /// <param name="revision">The revision the caller saw; another one stored now is a <see cref="BizConflictException"/>. Null checks nothing.</param>
     /// <param name="ct">The cancellation.</param>
-    /// <exception cref="BizException"><c>required</c>, <c>too_long</c>, <c>not_found</c>, <c>no_company</c>, <c>conflict</c>.</exception>
+    /// <exception cref="BizException"><c>forbidden</c> (without <see cref="SampleModule.NotesWrite"/>), <c>required</c>, <c>too_long</c>, <c>not_found</c>, <c>no_company</c>, <c>conflict</c>.</exception>
     public async Task<SampleNoteDto> SaveAsync(SampleNoteInput input, long? revision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
+        _host.Actor.Demand(SampleModule.NotesWrite);
         var title = input.Title?.Trim() ?? string.Empty;
         if (title.Length == 0)
         {
@@ -100,9 +101,10 @@ public sealed class SampleService
     /// <param name="id">The note.</param>
     /// <param name="revision">The revision the caller saw; null checks nothing.</param>
     /// <param name="ct">The cancellation.</param>
-    /// <exception cref="BizException"><c>not_found</c>, <c>no_company</c>, <c>conflict</c>.</exception>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>, <c>no_company</c>, <c>conflict</c>.</exception>
     public async Task DeleteAsync(Guid id, long? revision = null, CancellationToken ct = default)
     {
+        _host.Actor.Demand(SampleModule.NotesWrite);
         var note = await FindAsync(id, ct);
         _db.ExpectRevision(note, revision);
         _db.Note.Remove(note);

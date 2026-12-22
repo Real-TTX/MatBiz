@@ -5,13 +5,16 @@ using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sample;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Texts;
+using MatBiz.Sample;
 using MatBiz.Sample.Business;
+using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Web.Areas.Sample.Pages;
 
 /// <summary>A note of the sample module: new (without id), change, delete. The page asks the service and shows what the rules say.</summary>
+[RequireRight(SampleModule.NotesRead)]
 public sealed class EditModel(SampleService notes, AuditTrail audit) : UiPageModel
 {
     /// <summary>The history of the note (the tab "Verlauf" of K-14); null for a new one.</summary>

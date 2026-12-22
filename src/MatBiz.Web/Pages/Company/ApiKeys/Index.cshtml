@@ -1,0 +1,71 @@
+@page
+@model MatBiz.Web.Pages.Company.ApiKeys.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rights.Title"].Value;
+    ViewData["PageSub"] = L["rights.ApiKeys.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.ApiKeys"].Value, null) };
+    var empty = new EmptyStateModel("plug", L["rights.ApiKeys.Empty.Title"].Value, L["rights.ApiKeys.Empty.Text"].Value, true, "/Company/ApiKeys/Create", L["rights.ApiKeys.New"].Value);
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Company/ApiKeys/Create">@L["rights.ApiKeys.New"]</a>
+}
+<partial name="_AccessTabs" model="@("ApiKeys")" />
+<div id="api-keys">
+    @if (Model.Keys.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["rights.ApiKeys.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["rights.ApiKeys.Column.Name"]</th>
+                    <th scope="col">@L["rights.ApiKeys.Column.Prefix"]</th>
+                    <th scope="col">@L["rights.ApiKeys.Column.Rights"]</th>
+                    <th scope="col">@L["rights.ApiKeys.Column.LastUsed"]</th>
+                    <th scope="col">@L["rights.ApiKeys.Column.Status"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["rights.ApiKeys.Column.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var key in Model.Keys)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["rights.ApiKeys.Column.Name"]">@key.Name</td>
+                        <td class="mat-mono" data-label="@L["rights.ApiKeys.Column.Prefix"]">@key.Prefix…</td>
+                        <td data-label="@L["rights.ApiKeys.Column.Rights"]"><small class="mat-mono">@string.Join(", ", key.Rights)</small></td>
+                        <td data-label="@L["rights.ApiKeys.Column.LastUsed"]">@(key.LastUsedDate is null ? L["rights.ApiKeys.Never"].Value : UiDates.Stamp(key.LastUsedDate))</td>
+                        <td data-label="@L["rights.ApiKeys.Column.Status"]">
+                            @if (key.RevokedDate is not null)
+                            {
+                                <span class="mat-pill mat-pill--error">@L["rights.ApiKeys.StatusRevoked"]</span>
+                            }
+                            else if (!key.IsActive)
+                            {
+                                <span class="mat-pill mat-pill--warn">@L["rights.ApiKeys.StatusExpired"]</span>
+                            }
+                            else
+                            {
+                                <span class="mat-pill mat-pill--ok">@L["rights.ApiKeys.StatusActive"]</span>
+                                @if (key.ExpiresDate is not null)
+                                {
+                                    <small class="mat-muted">@L["rights.ApiKeys.Until", UiDates.Stamp(key.ExpiresDate)]</small>
+                                }
+                            }
+                        </td>
+                        <td data-label="">
+                            @if (key.RevokedDate is null)
+                            {
+                                <form method="post" asp-page-handler="Revoke" asp-route-id="@key.Id">
+                                    <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" data-confirm="@L["rights.ApiKeys.RevokeConfirm", key.Name]">@L["rights.ApiKeys.Revoke"]</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

@@ -26,6 +26,9 @@ public interface ICompanyMemberStep
 
     /// <summary>The person <paramref name="personId"/> became a member of <paramref name="companyId"/>.</summary>
     Task JoinedAsync(long companyId, long personId, CancellationToken ct);
+
+    /// <summary>The person <paramref name="personId"/> is no member of <paramref name="companyId"/> any more (K-04: it loses its roles there).</summary>
+    Task LeftAsync(long companyId, long personId, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>The company a call works in, as <see cref="CompanyResolver"/> found it: the number the actor carries and the id outside the database.</summary>

@@ -1,0 +1,8 @@
+@model string
+@* The tabs of access in a company (K-04): each one a page of its own. The model is the active tab: People, Roles, Rights or ApiKeys. *@
+<mat-tabs label="@L["rights.Tabs.Label"]">
+    <mat-tab href="/Company/People" icon="users" active="@(Model == "People")">@L["rights.Tabs.People"]</mat-tab>
+    <mat-tab href="/Company/Roles" icon="shield" active="@(Model == "Roles")">@L["rights.Tabs.Roles"]</mat-tab>
+    <mat-tab href="/Company/Rights" icon="key" active="@(Model == "Rights")">@L["rights.Tabs.Rights"]</mat-tab>
+    <mat-tab href="/Company/ApiKeys" icon="plug" active="@(Model == "ApiKeys")">@L["rights.Tabs.ApiKeys"]</mat-tab>
+</mat-tabs>

@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Pages.Company.Roles.IndexModel
+@using MatBiz.Web.Pages.Company
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rights.Title"].Value;
+    ViewData["PageSub"] = L["rights.Roles.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.Roles"].Value, null) };
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="/Company/Roles/Edit">@L["rights.Roles.New"]</a>
+}
+<partial name="_AccessTabs" model="@("Roles")" />
+<div id="roles">
+<mat-table caption="@L["rights.Roles.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["rights.Roles.Column.Name"]</th>
+            <th scope="col">@L["rights.Roles.Column.Kind"]</th>
+            <th scope="col">@L["rights.Roles.Column.Rights"]</th>
+            <th scope="col">@L["rights.Roles.Column.Members"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var role in Model.Roles)
+        {
+            <tr>
+                <td class="mat-table__primary" data-label="@L["rights.Roles.Column.Name"]"><a href="/Company/Roles/Edit?id=@role.Id">@role.Name</a></td>
+                <td data-label="@L["rights.Roles.Column.Kind"]">
+                    @if (role.IsStandard && role.Level is { } level)
+                    {
+                        <span class="mat-pill mat-pill--accent">@L["rights.Roles.Standard", AccessPageModel.LevelName(level)]</span>
+                    }
+                    else
+                    {
+                        <span class="mat-pill mat-pill--plain">@L["rights.Roles.Own"]</span>
+                    }
+                </td>
+                <td data-label="@L["rights.Roles.Column.Rights"]">@role.Rights.Count</td>
+                <td data-label="@L["rights.Roles.Column.Members"]">@role.MemberCount</td>
+            </tr>
+        }
+    </tbody>
+</mat-table>
+</div>

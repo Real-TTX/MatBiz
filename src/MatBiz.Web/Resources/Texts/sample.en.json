@@ -23,6 +23,7 @@
   "sample.fields.note.Title": "Title",
   "sample.Module.Name": "Sample module",
   "sample.Module.Description": "Notes as the template of every module: page, service and API.",
+  "sample.Right.NotesRead": "Read notes",
   "sample.Right.NotesWrite": "Write notes",
   "sample.Menu.Notes": "Notes",
   "sample.Setting.Group.Mail": "Forwarding",

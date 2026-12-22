@@ -1,3 +1,8 @@
 /* MatBiz: the accent of the app over MatUi (the package, never a copy). It is light, so text on it is dark and links use a darker shade.
    Until MatDesign's registry (matui.apps.css) carries this accent for matbiz (C-09), this one line overrides the old one. No other colour here. */
 [data-app="matbiz"] { --mat-app-accent: #17b0a7; --mat-app-on-accent: #0b1020; --mat-app-accent-text: #0a7570; }
+
+/* K-04: a part of a page only for narrow screens, the counterpart of MatUi's .mat-hide-sm (same 720 px): the matrix of rights shows one role
+   per section there. No colour. */
+.biz-only-sm { display: none !important; }
+@media (max-width: 720px) { .biz-only-sm { display: block !important; } }

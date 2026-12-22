@@ -58,6 +58,19 @@ public sealed record BizActor(
 
     /// <summary>Whether the actor may do what <paramref name="right"/> names: always for an administrator, else when it is in <see cref="Rights"/>.</summary>
     public bool Has(string right) => IsAdmin || Rights.Contains(right);
+
+    /// <summary>Stops a service when the actor may not do what <paramref name="right"/> names (K-04): the one check of every writing service.</summary>
+    /// <exception cref="Contracts.BizException"><c>forbidden</c>.</exception>
+    public void Demand(string right)
+    {
+        if (!Has(right))
+        {
+            throw new Contracts.BizException(ForbiddenCode, "kernel.Error.Forbidden");
+        }
+    }
+
+    /// <summary>The code of <see cref="Demand"/>'s answer.</summary>
+    public const string ForbiddenCode = "forbidden";
 }
 
 /// <summary>

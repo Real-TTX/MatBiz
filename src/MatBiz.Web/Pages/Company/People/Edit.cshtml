@@ -1,0 +1,91 @@
+@page
+@model MatBiz.Web.Pages.Company.People.EditModel
+@{
+    Layout = "_BizLayout";
+    var person = Model.Person;
+    var title = person?.Name ?? L["rights.People.Add"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = person?.Email ?? L["rights.People.AddSub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.People"].Value, "/Company/People"), (title, null) };
+    ViewData["Width"] = "narrow";
+    var fixedRights = person?.IsDecidedElsewhere == true;
+}
+@if (fixedRights)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="person-decided">
+        <div class="mat-alert__body">@person!.DecidedText</div>
+    </div>
+}
+@if (person?.IsAdmin == true)
+{
+    <div class="mat-alert mat-alert--info" role="status">
+        <div class="mat-alert__body">@L["rights.People.AdminHint"]</div>
+    </div>
+}
+<form id="person-form" class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (person is null)
+    {
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mat-field name="Email" kind="email" label="@L["rights.People.Field.Email"]" hint="@L["rights.People.Field.Email.Hint"]" value="@Model.Email" maxlength="254" autocomplete="off" inputmode="email" required msg-required="@L["rights.Error.EmailRequired"]" full />
+            </div>
+        </div>
+    }
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["rights.People.Roles"]</h2></div>
+        <div class="mat-card__body">
+            <div class="mat-checks" role="group" aria-label="@L["rights.People.Roles"]">
+                @foreach (var role in Model.Roles)
+                {
+                    <label class="mat-check">
+                        <input type="checkbox" name="Role" value="@role.Id" checked="@Model.Checked.Contains(role.Id)" disabled="@fixedRights" />
+                        <span class="mat-check__text"><strong>@role.Name</strong>@if (!string.IsNullOrEmpty(role.Description)) {<br /><small class="mat-muted">@role.Description</small>}</span>
+                    </label>
+                }
+            </div>
+        </div>
+    </div>
+    @if (fixedRights)
+    {
+        <div class="mat-btn-row"><a class="mat-btn mat-btn--secondary" href="/Company/People">@L["rights.Back"]</a></div>
+    }
+    else
+    {
+        <mat-buttons save="@(person is null ? L["rights.People.AddButton"].Value : L["rights.Save"].Value)" back="/Company/People" />
+    }
+</form>
+
+@if (person is not null)
+{
+    <div class="mat-card" id="person-rights">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["rights.People.Rights"]</h2></div>
+        <div class="mat-card__body">
+            @if (person.Rights.Count == 0)
+            {
+                <p class="mat-muted">@L["rights.People.NoRights"]</p>
+            }
+            else
+            {
+                <dl class="mat-kv">
+                    @foreach (var group in Model.Groups)
+                    {
+                        var mine = group.Rights.Where(r => person.Rights.Contains(r.Key)).ToList();
+                        if (mine.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        <dt>@group.ModuleName</dt>
+                        <dd>@string.Join(", ", mine.Select(r => r.Label))</dd>
+                    }
+                </dl>
+            }
+        </div>
+    </div>
+    <form method="post" class="mat-btn-row">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <button type="submit" asp-page-handler="Remove" class="mat-btn mat-btn--danger" data-confirm="@L["rights.People.RemoveConfirm", person.Name]">@UiHtml.Icon("trash")<span>@L["rights.People.Remove"]</span></button>
+    </form>
+}

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MatBiz.Kernel.Rights;
 
 namespace MatBiz.Host.Accounts;
 
@@ -34,7 +35,7 @@ internal sealed record SessionSnapshot(
 /// page with many requests does not ask the database each time. Ending a session or changing an account calls <see cref="InvalidateUser"/>,
 /// which makes every cached answer for that person stale at once; a change of the rules calls <see cref="InvalidateAll"/>.
 /// </summary>
-internal sealed class SessionCache(TimeProvider clock)
+internal sealed class SessionCache(TimeProvider clock, RightsCache rights)
 {
     /// <summary>How long an answer is kept.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(15);
@@ -46,10 +47,20 @@ internal sealed class SessionCache(TimeProvider clock)
     private long _all;
 
     /// <summary>Every cached answer about <paramref name="personId"/> is stale.</summary>
-    public void InvalidateUser(long personId) => _epochs.AddOrUpdate(personId, 1, (_, old) => old + 1);
+    public void InvalidateUser(long personId)
+    {
+        _epochs.AddOrUpdate(personId, 1, (_, old) => old + 1);
+
+        // K-04: a change of the account (administrator, active, subject) changes its rights too
+        rights.Forget(personId);
+    }
 
     /// <summary>Every cached answer is stale (the rules of the sign-in changed, a restore).</summary>
-    public void InvalidateAll() => Interlocked.Increment(ref _all);
+    public void InvalidateAll()
+    {
+        Interlocked.Increment(ref _all);
+        rights.Clear();
+    }
 
     /// <summary>The cached answer for <paramref name="token"/>, when there is a fresh one.</summary>
     public bool TryGet(Guid token, out SessionSnapshot? snapshot)

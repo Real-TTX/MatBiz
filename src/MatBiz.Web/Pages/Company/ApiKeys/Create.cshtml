@@ -1,0 +1,50 @@
+@page
+@model MatBiz.Web.Pages.Company.ApiKeys.CreateModel
+@{
+    Layout = "_BizLayout";
+    var title = L["rights.ApiKeys.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["rights.ApiKeys.CreateSub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.ApiKeys"].Value, "/Company/ApiKeys"), (title, null) };
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Created is { } created)
+{
+    <div class="mat-alert mat-alert--success" role="status" id="api-key-created">
+        <div class="mat-alert__body">
+            <p>@L["rights.ApiKeys.CreatedOnce", created.Key.Name]</p>
+            <p><code class="mat-mono" id="api-key-secret">@created.Secret</code></p>
+        </div>
+    </div>
+    <div class="mat-btn-row"><a class="mat-btn mat-btn--primary" href="/Company/ApiKeys">@L["rights.ApiKeys.Done"]</a></div>
+}
+else
+{
+    <form id="api-key-form" class="mat-form" method="post" novalidate>
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mat-field name="Name" label="@L["rights.ApiKeys.Field.Name"]" hint="@L["rights.ApiKeys.Field.Name.Hint"]" required value="@Model.Name" maxlength="100" msg-required="@L["rights.Error.NameRequired"]" full />
+                <mat-field name="Expires" kind="date" label="@L["rights.ApiKeys.Field.Expires"]" hint="@L["rights.ApiKeys.Field.Expires.Hint"]" value="@Model.Expires" />
+            </div>
+        </div>
+        @foreach (var group in Model.Groups)
+        {
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@group.ModuleName</h2></div>
+                <div class="mat-card__body">
+                    <div class="mat-checks" role="group" aria-label="@group.ModuleName">
+                        @foreach (var right in group.Rights)
+                        {
+                            <label class="mat-check">
+                                <input type="checkbox" name="Right" value="@right.Key" checked="@Model.Checked.Contains(right.Key)" />
+                                <span class="mat-check__text"><strong>@right.Label</strong><br /><small class="mat-muted mat-mono">@right.Key</small></span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        <mat-buttons save="@L["rights.ApiKeys.Create"].Value" back="/Company/ApiKeys" />
+    </form>
+}

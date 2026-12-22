@@ -4,6 +4,7 @@ using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Hosting;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -14,6 +15,7 @@ namespace MatBiz.Web.Pages.Settings;
 /// The audit log of the company (<c>/Settings/Audit</c>): who changed what when. Search by person, action, record and correlation id; filter by
 /// module, kind and period; newest first, 50 a page; the changed fields unfold under an entry. Only with <see cref="KernelRights.AuditRead"/>.
 /// </summary>
+[RequireRight(KernelRights.AuditRead)]
 public sealed class AuditModel(AuditTrail trail, IBizHost host) : PageModel
 {
     /// <summary>The periods of the filter and how far back each goes.</summary>

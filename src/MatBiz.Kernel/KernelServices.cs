@@ -47,8 +47,8 @@ public static class KernelServices
             services.AddBizModule(module, configuration);
         }
 
-        // K-03: no rights until K-04 registers its resolver (before this call, or replacing it)
-        services.TryAddSingleton<Accounts.IRightsResolver, Accounts.NoRightsResolver>();
+        // K-04: the rights of the kernel, roles per company, the resolver behind BizActor.Rights, persons and keys
+        Rights.RightServices.AddRights(services);
         services.TryAddSingleton(sp => new BizMigrator(
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetServices<BizContextType>(),

@@ -6,6 +6,7 @@ using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Rights;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -40,6 +41,9 @@ internal static class AccountServices
         services.TryAddScoped<AccountService>();
         services.TryAddScoped<IAccounts>(sp => sp.GetRequiredService<AccountService>());
         services.TryAddScoped<IPersonPreferences, PersonPreferences>();
+
+        // K-04: MatIdentity decides the rights of a person with a subject (MatAccess), else the own roles do
+        services.Replace(ServiceDescriptor.Scoped<IExternalAccess, MatBiz.Host.Platform.PlatformAccess>());
         services.TryAddScoped<TwoFactorService>();
         services.TryAddScoped<SetupService>();
         services.TryAddScoped<SecurityPolicyService>();

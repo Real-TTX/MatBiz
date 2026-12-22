@@ -1,0 +1,117 @@
+@page
+@model MatBiz.Web.Pages.Company.RightsModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["rights.Title"].Value;
+    ViewData["PageSub"] = L["rights.Matrix.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.Rights"].Value, null) };
+    var roles = Model.Matrix.Roles;
+}
+<partial name="_AccessTabs" model="@("Rights")" />
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+
+@* wide: one table per module, a column per role *@
+<form id="rights-form" class="mat-form mat-hide-sm" method="post" novalidate>
+    @foreach (var role in roles)
+    {
+        <input type="hidden" name="Revision" value="@(role.Id + "|" + role.Revision)" />
+    }
+    @foreach (var group in Model.Matrix.Groups)
+    {
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@group.ModuleName</h2></div>
+            <div class="mat-table-wrap">
+                <table class="mat-table">
+                    <caption class="mat-sr-only">@L["rights.Matrix.Caption", group.ModuleName]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["rights.Matrix.Right"]</th>
+                            @foreach (var role in roles)
+                            {
+                                <th scope="col">@role.Name</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in group.Rows)
+                        {
+                            <tr>
+                                <td data-label="@L["rights.Matrix.Right"]">
+                                    <strong>@row.Right.Label</strong><br /><small class="mat-muted mat-mono">@row.Right.Key</small>
+                                </td>
+                                @for (var i = 0; i < roles.Count; i++)
+                                {
+                                    var role = roles[i];
+                                    var cell = row.Cells[i];
+                                    <td data-label="@role.Name">
+                                        <label class="mat-check">
+                                            <input type="checkbox" name="Grant" value="@(role.Id + "|" + row.Right.Key)" checked="@cell.Granted" />
+                                            <span class="mat-sr-only">@L["rights.Matrix.CellLabel", role.Name, row.Right.Label]</span>
+                                            @if (!cell.IsDefault)
+                                            {
+                                                <span class="mat-pill mat-pill--warn">@L["rights.Matrix.Changed"]</span>
+                                            }
+                                        </label>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("save")<span>@L["rights.Save"]</span></button>
+        @foreach (var role in roles.Where(r => r.IsStandard))
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Reset&amp;role=@role.Id" formnovalidate data-confirm="@L["rights.Matrix.ResetConfirm", role.Name]">@UiHtml.Icon("undo")<span>@L["rights.Matrix.ResetRole", role.Name]</span></button>
+        }
+    </div>
+</form>
+
+@* narrow: one section per role, the rights of each module below it *@
+<form id="rights-form-narrow" class="mat-form biz-only-sm" method="post" novalidate>
+    @foreach (var role in roles)
+    {
+        <input type="hidden" name="Revision" value="@(role.Id + "|" + role.Revision)" />
+    }
+    @for (var i = 0; i < roles.Count; i++)
+    {
+        var role = roles[i];
+        <section class="mat-card" aria-label="@role.Name">
+            <div class="mat-card__head"><h2 class="mat-card__title">@role.Name</h2></div>
+            <div class="mat-card__body">
+                @foreach (var group in Model.Matrix.Groups)
+                {
+                    <h3 class="mat-muted">@group.ModuleName</h3>
+                    <div class="mat-checks" role="group" aria-label="@(role.Name + ": " + group.ModuleName)">
+                        @foreach (var row in group.Rows)
+                        {
+                            var cell = row.Cells[i];
+                            <label class="mat-check">
+                                <input type="checkbox" name="Grant" value="@(role.Id + "|" + row.Right.Key)" checked="@cell.Granted" />
+                                <span class="mat-check__text">
+                                    @row.Right.Label
+                                    @if (!cell.IsDefault)
+                                    {
+                                        <span class="mat-pill mat-pill--warn">@L["rights.Matrix.Changed"]</span>
+                                    }
+                                </span>
+                            </label>
+                        }
+                    </div>
+                }
+                @if (role.IsStandard)
+                {
+                    <div class="mat-btn-row">
+                        <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=Reset&amp;role=@role.Id" formnovalidate data-confirm="@L["rights.Matrix.ResetConfirm", role.Name]">@UiHtml.Icon("undo")<span>@L["rights.Matrix.Reset"]</span></button>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("save")<span>@L["rights.Save"]</span></button>
+    </div>
+</form>

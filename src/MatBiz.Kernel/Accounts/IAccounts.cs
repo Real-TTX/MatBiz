@@ -79,18 +79,10 @@ public interface IPersonPreferences
 
 /// <summary>
 /// Which rights a person has in a company (ARCHITECTURE 5.4). The host asks once per request and puts the answer into <c>BizActor.Rights</c>.
-/// K-03 brings an empty one (<see cref="NoRightsResolver"/>); K-04 the real one with roles per company.
+/// The kernel's one (K-04, <c>RightsResolver</c>) takes the roles per company, the catalogue and MatIdentity (<c>IExternalAccess</c>).
 /// </summary>
 public interface IRightsResolver
 {
     /// <summary>The rights of <paramref name="personId"/> in <paramref name="companyId"/> (<c>module.right</c>).</summary>
     Task<IReadOnlySet<string>> ResolveAsync(long personId, long? companyId, bool isAdmin, CancellationToken ct = default);
-}
-
-/// <summary>The resolver until K-04: no rights (an administrator has every right by <c>BizActor.IsAdmin</c> anyway).</summary>
-public sealed class NoRightsResolver : IRightsResolver
-{
-    private static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
-
-    public Task<IReadOnlySet<string>> ResolveAsync(long personId, long? companyId, bool isAdmin, CancellationToken ct = default) => Task.FromResult(None);
 }

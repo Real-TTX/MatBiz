@@ -23,6 +23,7 @@ public static class MatBizWeb
         ArgumentNullException.ThrowIfNull(services);
 
         TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
+        services.TryAddSingleton(new RightGuardOptions());
         services.AddSingleton<IStringLocalizerFactory, CatalogLocalizerFactory>();
         services.AddSingleton(typeof(IStringLocalizer<>), typeof(CatalogLocalizer<>));
 
@@ -44,6 +45,13 @@ public static class MatBizWeb
     {
         ArgumentNullException.ThrowIfNull(app);
         return app.UseMiddleware<ModuleGuard>();
+    }
+
+    /// <summary>The check of rights (<see cref="RightGuard"/>, K-04): after the lock of the modules, before the endpoints.</summary>
+    public static IApplicationBuilder UseRightGuard(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<RightGuard>();
     }
 
     /// <summary>The APIs of the installed modules in <see cref="ApiGroup"/>.</summary>

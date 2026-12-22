@@ -1,0 +1,75 @@
+@page
+@model MatBiz.Web.Pages.Company.Roles.EditModel
+@{
+    Layout = "_BizLayout";
+    var role = Model.Role;
+    var isNew = Model.Id is null;
+    var title = role?.Name ?? L["rights.Roles.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["rights.Roles.SubNew"].Value : L["rights.Roles.SubEdit"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.Roles"].Value, "/Company/Roles"), (title, null) };
+    ViewData["Width"] = "narrow";
+    var deletable = role is { IsStandard: false, MemberCount: 0 };
+}
+<form id="role-form" class="mat-form" method="post" novalidate>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="Name" label="@L["rights.Roles.Field.Name"]" required value="@Model.Name" maxlength="100" msg-required="@L["rights.Error.NameRequired"]" full />
+            @if (isNew)
+            {
+                <mat-field name="Key" label="@L["rights.Roles.Field.Key"]" hint="@L["rights.Roles.Field.Key.Hint"]" value="@Model.Key" maxlength="60" mono full />
+            }
+            <mat-field name="Description" kind="textarea" label="@L["rights.Roles.Field.Description"]" value="@Model.Description" maxlength="500" full />
+        </div>
+    </div>
+    <mat-buttons save="@(isNew ? L["rights.Roles.Create"].Value : L["rights.Save"].Value)" back="/Company/Roles" delete-handler="@(deletable ? "Delete" : null)"
+                 delete-confirm="@L["rights.Roles.DeleteConfirm"]" />
+</form>
+
+@if (role is not null)
+{
+    <form id="role-rights" class="mat-form" method="post" asp-page-handler="Rights" novalidate>
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        @foreach (var group in Model.Groups)
+        {
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@group.ModuleName</h2></div>
+                <div class="mat-card__body">
+                    <div class="mat-checks" role="group" aria-label="@group.ModuleName">
+                        @foreach (var right in group.Rights)
+                        {
+                            var granted = Model.Checked.Contains(right.Key);
+                            var standard = role.Level is { } level && right.Level <= level;
+                            <label class="mat-check">
+                                <input type="checkbox" name="Right" value="@right.Key" checked="@granted" />
+                                <span class="mat-check__text">
+                                    <strong>@right.Label</strong>
+                                    @if (role.IsStandard && granted != standard)
+                                    {
+                                        <span class="mat-pill mat-pill--warn">@L["rights.Matrix.Changed"]</span>
+                                    }
+                                    <br /><small class="mat-muted mat-mono">@right.Key</small>
+                                    @if (right.Hint is { Length: > 0 } hint)
+                                    {
+                                        <br /><small class="mat-muted">@hint</small>
+                                    }
+                                </span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("save")<span>@L["rights.Roles.SaveRights"]</span></button>
+            @if (role.IsStandard)
+            {
+                <button type="submit" asp-page-handler="Reset" class="mat-btn mat-btn--secondary" formnovalidate data-confirm="@L["rights.Matrix.ResetConfirm", role.Name]">@UiHtml.Icon("undo")<span>@L["rights.Matrix.Reset"]</span></button>
+            }
+        </div>
+    </form>
+}
