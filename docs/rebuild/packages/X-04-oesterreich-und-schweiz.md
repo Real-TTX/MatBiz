@@ -191,7 +191,7 @@ Gelesen am 22.12.2026. „zu prüfen“ heißt: Feld steht in `ToCheck`, eine St
   (vorher keine Firma, sobald die Demo-Firmen dazukamen; Flows 12-invite und 12-shell).
 - **Kontakte:** Steuerfälle eines Kontakts kommen aus dem Profil der Firma (`ContactService.TaxCasesAsync`, Prüfung beim Speichern) statt
   fest aus `TaxProfiles.Germany`.
-- **Contracts 0.35.0:** `DocumentTotalsDto.Rounding`, `Payable`.
+- **Contracts 0.37.0:** `DocumentTotalsDto.Rounding`, `Payable`.
 - **Nicht gebaut (Voraussetzungen fehlen):** ebInterface (V-08 läuft), Zahlungen (V-10), Auswertungen (W-05), DATEV (S-02), Seite „Steuer“
   (S-01), Editionen mit Steuerprofil (B-01 bis B-04), de-AT/de-CH im ganzen Textkatalog, RKSV (X-05). Siehe P-17 und P-18.
 - **Für spätere Pakete:** V-10 bucht gegen `Payable`, nicht `Gross`; der QR-Referenz eines Schweizer Belegs ist `SwissQrBills.QrReference(Nummer)`
