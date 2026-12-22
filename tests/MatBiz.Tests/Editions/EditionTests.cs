@@ -1,12 +1,14 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Editions;
 using MatBiz.Contracts.Fields;
+using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Fields;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
@@ -114,18 +116,29 @@ public sealed class EditionTests(EditionsFactory app)
         var preview = await app.EditionsAsync(EditionActors.Member(company), e => e.PreviewAsync("probe"));
 
         Assert.Equal(
-            ["nothere", "nothere.list", "nothere.thing:x", "nothere.key"],
+            ["nothere", "nothere.list", "nothere.thing:x", "nothere.key", "nothere.tile"],
             preview.Changes.Where(c => c.Kind == EditionChangeKind.Unavailable).Select(c => c.Key));
 
-        // a section without a step (the home page comes with K-18) is "not applied yet"
-        var home = preview.Sections.Single(s => s.Section == "home");
-        Assert.False(home.IsApplied);
-        Assert.Empty(home.Changes);
+        // a section without a step (the tax profile comes with S-01) is "not applied yet"
+        var tax = preview.Sections.Single(s => s.Section == "tax");
+        Assert.False(tax.IsApplied);
+        Assert.Empty(tax.Changes);
         Assert.True(preview.Sections.Single(s => s.Section == "numbers").IsApplied);
+
+        // the home page (K-18): the tile of the shop is set, the one of a module that is not there is left out
+        var home = preview.Sections.Single(s => s.Section == "home");
+        Assert.True(home.IsApplied);
+        Assert.Equal([(EditionChangeKind.Set, "shop.tile"), (EditionChangeKind.Unavailable, "nothere.tile")], home.Changes.Select(c => (c.Kind, c.Key)));
 
         var result = await app.EditionsAsync(EditionActors.Manager(company), e => e.ApplyAsync("probe"));
         Assert.True(result.Succeeded, string.Join(" ", result.Problems.Select(p => p.Message)));
         Assert.DoesNotContain(result.Changes, c => c.Key.StartsWith("nothere", StringComparison.Ordinal));
+        var layout = await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<IHomeLayout>().GetAsync());
+        Assert.Equal([new HomeTileSetting("shop.tile", 10)], layout);
+
+        // a layout of its own stays: applying again skips the section
+        var again = await app.EditionsAsync(EditionActors.Member(company), e => e.PreviewAsync("probe"));
+        Assert.Equal(EditionChangeKind.Skip, again.Changes.Single(c => c.Key == "shop.tile").Kind);
     }
 
     [DatabaseFact]

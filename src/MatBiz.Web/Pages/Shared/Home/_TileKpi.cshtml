@@ -1,0 +1,48 @@
+@model MatBiz.Contracts.Home.TileDto
+@using MatBiz.Web.Pages.Shared.Home
+@*
+    A key figure of "Heute" (K-18): mat-stat in the body of a card (not straight in the card, so the grid stacks the tiles on a phone): label with
+    icon, the value, then the line below with the change, the note and an optional pill. The value links to the tile's address. A tile that could not
+    be loaded is drawn the same way, with a dash and its sentence.
+*@
+@{
+    var kpi = Model.Kpi ?? new MatBiz.Contracts.Home.KpiTile("\u2013");
+}
+<section class="@HomeView.CardClass(Model)" data-tile="@Model.Id" data-tile-kind="kpi" data-tile-failed="@(Model.Failed ? "true" : null)" aria-labelledby="tile-title-@Model.Id">
+    <div class="mat-card__body">
+        <div class="mat-stat">
+            <h2 class="mat-stat__label" id="tile-title-@Model.Id">
+                @if (Model.Icon is not null)
+                {
+                    @UiHtml.Icon(Model.Icon)
+                }
+                @Model.Title
+            </h2>
+            @if (Model.Href is not null)
+            {
+                <a class="mat-stat__value" href="@Model.Href">@kpi.Value</a>
+            }
+            else
+            {
+                <span class="mat-stat__value">@kpi.Value</span>
+            }
+            @if (kpi.Delta is not null || kpi.Note is not null || kpi.Pill is not null)
+            {
+                <p class="mat-row mat-small">
+                    @if (kpi.Pill is not null)
+                    {
+                        <span class="@HomeView.PillClass(kpi.PillTone)">@kpi.Pill</span>
+                    }
+                    @if (kpi.Delta is not null)
+                    {
+                        <span class="@HomeView.DeltaClass(kpi.DeltaTone)">@kpi.Delta</span>
+                    }
+                    @if (kpi.Note is not null)
+                    {
+                        <span class="mat-muted">@kpi.Note</span>
+                    }
+                </p>
+            }
+        </div>
+    </div>
+</section>

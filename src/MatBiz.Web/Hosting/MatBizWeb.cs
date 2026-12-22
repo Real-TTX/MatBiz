@@ -27,6 +27,12 @@ public static class MatBizWeb
 
         TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
         services.TryAddSingleton(new RightGuardOptions());
+
+        // K-18: how "Heute" draws its charts (mat-chart once MatUi has it; configuration Home:MatChart)
+        services.TryAddSingleton(sp => new Pages.Shared.Home.HomeViewOptions
+        {
+            MatChart = bool.TryParse(sp.GetService<Microsoft.Extensions.Configuration.IConfiguration>()?["Home:MatChart"], out var chart) && chart,
+        });
         services.AddSingleton<IStringLocalizerFactory, CatalogLocalizerFactory>();
         services.AddSingleton(typeof(IStringLocalizer<>), typeof(CatalogLocalizer<>));
 

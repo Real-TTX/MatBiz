@@ -53,6 +53,9 @@ public static class KernelServices
         // K-21: import and export over the targets and sources of the modules
         Transfer.TransferServices.AddTransfer(services, configuration);
 
+        // K-18: "Heute" with the tiles of the modules, the layout per company and the section "home" of an industry
+        Home.HomeServices.AddHome(services);
+
         ModuleServices.AddModuleRegister(services);
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 

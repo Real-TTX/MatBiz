@@ -59,5 +59,9 @@
   "sample.Event.Deleted": "A note was deleted.",
   "sample.Todo.Empty": "Note “{0}” has no text yet",
   "sample.Todo.Empty.Line": "Sample module · add the text",
-  "sample.Todo.Fill": "Fill in"
+  "sample.Todo.Fill": "Fill in",
+  "sample.Tile.Notes": "New notes",
+  "sample.Tile.Notes.Note": "created in the period",
+  "sample.Tile.Latest": "Latest changed notes",
+  "sample.Tile.Latest.All": "All notes"
 }

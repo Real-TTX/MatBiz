@@ -1,0 +1,84 @@
+@model MatBiz.Contracts.Home.TileDto
+@using MatBiz.Web.Pages.Shared.Home
+@inject HomeViewOptions Options
+@*
+    A chart of "Heute" (K-18). With MatUi's mat-chart (U-01; HomeViewOptions.MatChart): a figure with one table (category per row, a column per
+    series, data-label and data-value in every cell), which matui.js draws. Without it the same series as a table with a mat-meter per value; a
+    comparison (the year before) is its second column. No SVG and no CSS of our own.
+*@
+@{
+    var chart = Model.Chart!;
+    var max = HomeView.MaxOf(chart);
+    var categoryHead = L["home.Chart.Category"].Value;
+}
+<section class="@HomeView.CardClass(Model)" data-tile="@Model.Id" data-tile-kind="chart" aria-labelledby="tile-title-@Model.Id">
+    <partial name="~/Pages/Shared/Home/_TileHead.cshtml" model="Model" />
+    @if (Options.MatChart)
+    {
+        <div class="mat-card__body">
+            <figure class="mat-chart" data-chart="@HomeView.ChartType(chart)">
+                <figcaption class="mat-chart__title mat-sr-only">@Model.Title</figcaption>
+                <table class="mat-table mat-chart__data">
+                    <thead>
+                        <tr>
+                            <th scope="col">@categoryHead</th>
+                            @foreach (var series in chart.Series)
+                            {
+                                <th scope="col" data-comparison="@(series.IsComparison ? "true" : null)">@series.Name</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < chart.Labels.Count; i++)
+                        {
+                            <tr data-partial="@(chart.Partial == i ? "true" : null)">
+                                <th scope="row">@chart.Labels[i]</th>
+                                @foreach (var series in chart.Series)
+                                {
+                                    <td data-label="@series.Name" data-value="@HomeView.Invariant(HomeView.ValueAt(series, i))">@HomeView.TextAt(series, i)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </figure>
+        </div>
+    }
+    else
+    {
+        <div class="mat-table-wrap" data-chart-table>
+            <table class="mat-table mat-table--compact">
+                <caption class="mat-sr-only">@Model.Title</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@categoryHead</th>
+                        @foreach (var series in chart.Series)
+                        {
+                            <th scope="col" data-comparison="@(series.IsComparison ? "true" : null)">@series.Name</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < chart.Labels.Count; i++)
+                    {
+                        <tr data-partial="@(chart.Partial == i ? "true" : null)">
+                            <th scope="row" data-label="@categoryHead">@chart.Labels[i]</th>
+                            @foreach (var series in chart.Series)
+                            {
+                                var value = HomeView.ValueAt(series, i);
+                                <td data-label="@series.Name" data-value="@HomeView.Invariant(value)">
+                                    <div class="mat-stack mat-stack--sm">
+                                        <span class="mat-num">@HomeView.TextAt(series, i)</span>
+                                        <div class="mat-meter mat-meter--sm" role="presentation">
+                                            <div class="mat-meter__fill" data-value="@HomeView.Percent(Math.Abs(value), max)"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

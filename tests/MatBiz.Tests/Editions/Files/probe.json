@@ -33,5 +33,6 @@
   ],
   "settings": { "shop.mode": "gross", "shop.days": 30, "nothere.key": "x" },
   "numbers": { "shop.receipt": "BON-{NNNN}" },
-  "home": ["shop.tile"]
+  "home": ["shop.tile", "nothere.tile"],
+  "tax": { "profile": "standard" }
 }

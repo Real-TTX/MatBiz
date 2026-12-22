@@ -48,7 +48,7 @@ public sealed class EditionFileTests
         Assert.Equal("Kassenbons", file.Term("numbers.Title", "de"));
         Assert.Equal("Receipts", file.Term("numbers.Title", "en"));
         Assert.Equal([ModuleArea.Finance, ModuleArea.Sales, ModuleArea.Goods, ModuleArea.Operations], file.AreaOrder);
-        Assert.Equal(["modules", "terms", "menu", "lookups", "fields", "settings", "numbers", "home"], file.Sections.Select(s => s.Key));
+        Assert.Equal(["modules", "terms", "menu", "lookups", "fields", "settings", "numbers", "home", "tax"], file.Sections.Select(s => s.Key));
     }
 
     [Theory]

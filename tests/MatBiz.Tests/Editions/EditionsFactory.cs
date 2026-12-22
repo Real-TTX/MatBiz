@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Fields;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
@@ -120,7 +122,8 @@ public sealed class ShopModule : EditionTestModule
             Options = [new SettingOption("net", "sample.Setting.Layout.Cards"), new SettingOption("gross", "sample.Setting.Layout.Table")],
         })
         .Setting(new SettingDefinition("shop.days", "sample.Setting.MaxNotes", SettingType.Number) { Default = "14", Min = 1, Max = 90 })
-        .NumberRange("shop.receipt", "numbers.Column.Name", "B-{NNNN}");
+        .NumberRange("shop.receipt", "numbers.Column.Name", "B-{NNNN}")
+        .Tile<ShopTile>();
 }
 
 /// <summary>An extension in Finance.</summary>
@@ -186,4 +189,19 @@ public static class EditionActors
 
     /// <summary>A member without rights.</summary>
     public static BizActor Member(long company, string language = "de") => TestActors.Person(company) with { Language = language };
+}
+
+/// <summary>The tile of the shop on "Heute" (<c>shop.tile</c>), which the industry <c>probe</c> puts first (K-18).</summary>
+public sealed class ShopTile : ITile
+{
+    public string Id => "shop.tile";
+
+    public string? Permission => null;
+
+    public TileSize Size => TileSize.Small;
+
+    public int Order => 500;
+
+    public Task<TileDto?> LoadAsync(TileContext context, CancellationToken ct) =>
+        Task.FromResult<TileDto?>(new TileDto(Id, TileKind.Kpi, "Laden") { Kpi = new KpiTile("1") });
 }

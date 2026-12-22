@@ -1,0 +1,43 @@
+@model MatBiz.Contracts.Home.TileDto
+@using MatBiz.Web.Pages.Shared.Home
+@*
+    Rows with a meter of "Heute" (K-18, e.g. "Unter Meldebestand"): per row the title and the second line, the value as text and a mat-meter
+    (filled by matui.js from data-value, no inline style), coloured by its tone.
+*@
+@{
+    var meter = Model.Meter!;
+}
+<section class="@HomeView.CardClass(Model)" data-tile="@Model.Id" data-tile-kind="meter" aria-labelledby="tile-title-@Model.Id">
+    <partial name="~/Pages/Shared/Home/_TileHead.cshtml" model="Model" />
+    <div class="mat-card__body">
+        @if (meter.Rows.Count == 0)
+        {
+            <p class="mat-muted" data-tile-empty>@L["home.List.Empty"]</p>
+        }
+        else
+        {
+            <ul class="mat-itemlist mat-itemlist--lines-inset">
+                @foreach (var row in meter.Rows.Take(5))
+                {
+                    <li class="mat-item" data-meter-row>
+                        <div class="mat-item__main">
+                            <div class="mat-item__body">
+                                <span class="mat-item__title">@row.Title</span>
+                                @if (row.Sub is not null)
+                                {
+                                    <span class="mat-item__text">@row.Sub</span>
+                                }
+                                <div class="mat-meter mat-meter--sm" role="meter" aria-label="@row.Title" aria-valuemin="0" aria-valuemax="@HomeView.Invariant(row.Max)" aria-valuenow="@HomeView.Invariant(row.Value)" aria-valuetext="@row.Text">
+                                    <div class="mat-meter__fill" data-value="@HomeView.Percent(row.Value, row.Max)" data-tone="@HomeView.Tone(row.Tone)"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mat-item__aside">
+                            <span class="mat-num">@row.Text</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</section>

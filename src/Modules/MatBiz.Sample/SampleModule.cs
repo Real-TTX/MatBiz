@@ -2,6 +2,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Fields;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
@@ -85,6 +86,8 @@ public sealed class SampleModule : BizModule
         .RecordSource<NoteSource>()
         .ImportTarget<NoteImport>()
         .ExportSource<NoteExport>()
+        .Tile<SampleNotesTile>()
+        .Tile<SampleLatestTile>()
         .Lookup("sample.mood", "sample.Lookup.Mood", new LookupSeed("good", "sample.Mood.Good"), new LookupSeed("calm", "sample.Mood.Calm"), new LookupSeed("busy", "sample.Mood.Busy"));
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
@@ -93,5 +96,7 @@ public sealed class SampleModule : BizModule
         services.AddDemoData<SampleDemo>();
         services.AddList(SampleService.ListId, "/sample", (sp, ct) => sp.GetRequiredService<SampleService>().ListDefinitionAsync(ct));
         services.AddTodoSource<SampleTodos>();
+        services.AddScoped(sp => new SampleNotesTile(sp.GetRequiredService<SampleDbContext>()));
+        services.AddScoped(sp => new SampleLatestTile(sp.GetRequiredService<SampleDbContext>()));
     }
 }

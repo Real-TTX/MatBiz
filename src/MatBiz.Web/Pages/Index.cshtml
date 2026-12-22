@@ -1,0 +1,74 @@
+@page
+@model MatBiz.Web.Pages.IndexModel
+@using MatBiz.Contracts.Home
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["home.Title"].Value;
+    ViewData["OwnHead"] = true;
+    var home = Model.Home;
+    var due = home.DueCount switch
+    {
+        0 => L["home.Due.None"].Value,
+        1 => L["home.Due.One"].Value,
+        _ => L["home.Due.Many", home.DueCount].Value,
+    };
+}
+@*
+    "Heute" (K-18): the head with the greeting, the date and the due points, the switch of the period as links (mat-seg, the choice as a tint),
+    then the tiles in the grid of four (a wide one takes two columns; on a phone every tile the whole width), one partial per kind in
+    Pages/Shared/Home. Without a tile and without a point the empty state.
+*@
+<div class="mat-page__head mat-flex-wrap" id="home-head">
+    <div class="mat-page__title mat-flex-grow">
+        <h1 id="home-greeting">@home.Greeting</h1>
+        <p class="mat-page__sub" id="home-sub"><span id="home-date">@home.Date</span> · <span id="home-due" data-due="@home.DueCount">@due</span></p>
+    </div>
+    <nav class="mat-seg" aria-label="@L["home.Period.Label"]" id="home-period">
+        @foreach (var period in HomePeriods.All)
+        {
+            var name = HomePeriods.NameOf(period);
+            var on = period == home.Period;
+            <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@MatBiz.Web.Pages.IndexModel.HrefOf(period)" aria-current="@(on ? "page" : null)" data-period="@name">@L["home.Period." + period]</a>
+        }
+    </nav>
+</div>
+
+@if (home.Tiles.Count == 0)
+{
+    <div class="mat-card">
+        <div class="mat-empty" id="home-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon("dashboard")</span>
+            <div class="mat-empty__title">@L["home.Empty.Title"]</div>
+            @if (!Model.HasCompany)
+            {
+                <p>@L["home.Empty.NoCompany"]</p>
+            }
+            else if (Model.MayManageModules)
+            {
+                <p>@L["home.Empty.Text"]</p>
+                <a class="mat-btn mat-btn--secondary" href="/Settings/Modules" id="home-empty-modules">@L["home.Empty.Modules"]</a>
+            }
+            else
+            {
+                <p>@L["home.Empty.Ask"]</p>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="mat-grid mat-grid--4" id="home-tiles" data-period="@HomePeriods.NameOf(home.Period)">
+        @foreach (var tile in home.Tiles)
+        {
+            if (tile.Kind == TileKind.Todos)
+            {
+                <partial name="~/Pages/Shared/Home/_TileTodos.cshtml" model="new HomeTodoCard(tile, home.Todos)" />
+            }
+            else
+            {
+                <partial name="@HomeView.PartialOf(tile)" model="tile" />
+            }
+        }
+    </div>
+}

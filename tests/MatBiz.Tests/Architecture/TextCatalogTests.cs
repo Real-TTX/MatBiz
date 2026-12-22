@@ -49,7 +49,7 @@ public sealed class TextCatalogTests
     public void The_texts_are_found()
     {
         Assert.Contains(Entries, e => e is { File: "sample", Language: "de", Key: "sample.Title" });
-        Assert.Contains(Entries, e => e is { File: "host", Language: "en", Key: "host.Index.Sentence" });
+        Assert.Contains(Entries, e => e is { File: "host", Language: "en", Key: "host.Shell.SkipToContent" });
     }
 
     // Keys made at run time ("sample.Kind." + kind) escape the search above; a family of them gets a [Theory] here with every value,

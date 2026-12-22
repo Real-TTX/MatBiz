@@ -1,0 +1,12 @@
+@model MatBiz.Web.Pages.Shared.Home.HomeTodoCard
+@using MatBiz.Web.Pages.Shared.Home
+@*
+    The card "Zu erledigen" of "Heute" (K-18, the kernel's tile kernel.todos): the head with the count of the open points and "Alle Aufgaben", then
+    the first five points through K-17's _TodoList ("Erledigt" ticks a point off and comes back here).
+*@
+<section class="@HomeView.CardClass(Model.Tile)" data-tile="@Model.Tile.Id" data-tile-kind="todos" id="home-todos" aria-labelledby="tile-title-@Model.Tile.Id">
+    <partial name="~/Pages/Shared/Home/_TileHead.cshtml" model="Model.Tile" />
+    <div class="mat-card__body">
+        <partial name="_TodoList" model="Model.Todos" />
+    </div>
+</section>

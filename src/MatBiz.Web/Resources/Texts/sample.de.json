@@ -59,5 +59,9 @@
   "sample.Event.Deleted": "Eine Notiz wurde gelöscht.",
   "sample.Todo.Empty": "Notiz „{0}“ hat noch keinen Text",
   "sample.Todo.Empty.Line": "Beispielmodul · Text ergänzen",
-  "sample.Todo.Fill": "Ausfüllen"
+  "sample.Todo.Fill": "Ausfüllen",
+  "sample.Tile.Notes": "Neue Notizen",
+  "sample.Tile.Notes.Note": "im Zeitraum angelegt",
+  "sample.Tile.Latest": "Zuletzt geänderte Notizen",
+  "sample.Tile.Latest.All": "Alle Notizen"
 }

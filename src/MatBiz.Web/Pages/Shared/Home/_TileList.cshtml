@@ -1,0 +1,71 @@
+@model MatBiz.Contracts.Home.TileDto
+@using MatBiz.Web.Pages.Shared.Home
+@*
+    A short list of "Heute" (K-18): a compact mat-table straight in the card (the card is its frame), at most five rows, every cell with data-label
+    (on a phone a row becomes a card), amounts right-aligned, a state as a pill in the last column; the link "more" in the head.
+*@
+@{
+    var list = Model.List!;
+    var hasPill = list.Rows.Any(r => r.Pill is not null);
+    var stateHead = L["home.List.State"].Value;
+}
+<section class="@HomeView.CardClass(Model)" data-tile="@Model.Id" data-tile-kind="list" aria-labelledby="tile-title-@Model.Id">
+    <partial name="~/Pages/Shared/Home/_TileHead.cshtml" model="Model" />
+    @if (list.Rows.Count == 0)
+    {
+        <div class="mat-card__body">
+            <p class="mat-muted" data-tile-empty>@L["home.List.Empty"]</p>
+        </div>
+    }
+    else
+    {
+        <div class="mat-table-wrap">
+            <table class="mat-table mat-table--compact">
+                <caption class="mat-sr-only">@Model.Title</caption>
+                <thead>
+                    <tr>
+                        @foreach (var column in list.Columns)
+                        {
+                            <th scope="col" class="@(column.IsNumber ? "mat-num" : null)">@column.Title</th>
+                        }
+                        @if (hasPill)
+                        {
+                            <th scope="col">@stateHead</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in list.Rows.Take(5))
+                    {
+                        <tr>
+                            @for (var i = 0; i < list.Columns.Count; i++)
+                            {
+                                var column = list.Columns[i];
+                                var text = i < row.Cells.Count ? row.Cells[i] : string.Empty;
+                                <td data-label="@column.Title" class="@(i == 0 ? "mat-table__primary" : null) @(column.IsNumber ? "mat-num" : null)">
+                                    @if (i == 0 && row.Href is not null)
+                                    {
+                                        <a href="@row.Href">@text</a>
+                                    }
+                                    else
+                                    {
+                                        @text
+                                    }
+                                </td>
+                            }
+                            @if (hasPill)
+                            {
+                                <td data-label="@stateHead">
+                                    @if (row.Pill is not null)
+                                    {
+                                        <span class="@HomeView.PillClass(row.PillTone)">@row.Pill</span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

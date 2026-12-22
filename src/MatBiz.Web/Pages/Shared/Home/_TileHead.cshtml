@@ -1,0 +1,28 @@
+@model MatBiz.Contracts.Home.TileDto
+@*
+    The head of a wide tile of "Heute" (K-18): icon, title (a link when there is no text for "more"), an optional count and the link "more" at the end.
+*@
+<div class="mat-card__head">
+    @if (Model.Icon is not null)
+    {
+        @UiHtml.Icon(Model.Icon)
+    }
+    <h2 class="mat-card__title mat-flex-grow" id="tile-title-@Model.Id">
+        @if (Model.Href is not null && Model.MoreText is null)
+        {
+            <a href="@Model.Href">@Model.Title</a>
+        }
+        else
+        {
+            @Model.Title
+        }
+    </h2>
+    @if (Model.Todos is { } todos)
+    {
+        <span class="mat-pill mat-pill--plain" data-todo-count="@todos.Open" aria-label="@L["home.Todos.Count", todos.Open]">@todos.Open</span>
+    }
+    @if (Model.Href is not null && Model.MoreText is not null)
+    {
+        <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@Model.Href" data-tile-more>@Model.MoreText</a>
+    }
+</div>
