@@ -13,7 +13,7 @@ namespace MatBiz.Tests.Support;
 /// The test door, only in this project: stands in front of the host's <see cref="IBizHost"/> and, for a request that carries
 /// <see cref="Header"/> with a value <see cref="BizFactory.ClientAs"/> handed out, answers with that client's actor. An actor of
 /// <see cref="IBizHost.RunAs"/> still wins, everything else goes to the host. An actor made without a company (<see cref="TestActors.Member"/>)
-/// gets the company the host resolved for the request, as a signed-in person will with K-03. The product has no such door
+/// gets the company the host resolved for the request, as a signed-in person does (K-03). The product has no such door
 /// (<c>DoorTests.The_product_has_no_test_door</c>).
 /// </summary>
 internal sealed class TestBizHost(IBizHost inner, IHttpContextAccessor accessor, ActorScope scope, ConcurrentDictionary<string, BizActor> actors) : IBizHost, ICompanyResolvingHost

@@ -35,7 +35,8 @@ an exception is a named entry in the list of that test, with a comment why:
 - `MatBiz.Domain` references only `System.*` and pure domain packages (`MatBill.Domain`); `MatBiz.Contracts` only the domain.
 - The kernel and the modules know no web: no ASP.NET Core but `Microsoft.AspNetCore.DataProtection.Abstractions`, no `MatBiz.Web`, no
   host, no `HttpContext`, `IHttpContextAccessor`, `HttpRequest` or `HttpResponse` in their code.
-- `MatBiz.Web` and the host use no EF Core, no Npgsql and no type of a `*.Data` or `*.Models` namespace.
+- `MatBiz.Web` and the host use no EF Core, no Npgsql and no type of a `*.Data` or `*.Models` namespace; the one exception is the
+  host's own data (K-03: `MatBiz.Host.Data`, `MatBiz.Host.Accounts.Models` and the account services in `MatBiz.Host.Accounts`).
 - `InternalsVisibleTo` in the kernel and the modules names test projects only.
 - No module references another module; the kernel references no module.
 - A module has `Models/`, `Data/` and `Business/` and no pages; every `Areas/<id>` and `Api/<id>` of `MatBiz.Web` belongs to a module
@@ -57,7 +58,7 @@ an exception is a named entry in the list of that test, with a comment why:
   fixture and run takes a database of its own in it. No machine name, address or password goes into the repository.
 - Tests: `dotnet test MatBiz.slnx` with `MATBIZ_TEST_DB` set; without it the `[DatabaseFact]` tests are skipped. Never two test runs at
   the same time. Server tests use `BizFactory` (`tests/MatBiz.Tests/Support`): `[Collection(AppCollection.Name)]`, `AsAsync(actor, …)`,
-  `ClientAs(actor)` with `TestActors`, `Clock` (a `FakeTimeProvider`; no test reads the wall clock), `PageKit` for pages and JSON.
+  `ClientAs(actor)` with `TestActors` (the test door beside the real sign-in; `CreateAccountAsync` and `LoginAsync(email)` for a real session), `Clock` (a `FakeTimeProvider`; no test reads the wall clock), `PageKit` for pages and JSON.
 - End to end: `node tests/e2e/serve.mjs` (with `MATBIZ_TEST_DB`; once `cd tests/e2e && npm install`) starts the app natively on a free
   port with a database of its own, makes the demo data, runs every flow in 1360 px light and 390 px dark, then ends the process tree and
   drops the database. Against a running app: `node tests/e2e/run.mjs http://localhost:2501`.

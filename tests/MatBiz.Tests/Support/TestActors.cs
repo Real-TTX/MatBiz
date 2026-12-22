@@ -4,7 +4,7 @@ namespace MatBiz.Tests.Support;
 
 /// <summary>
 /// Ready actors for <see cref="BizFactory.AsAsync{T}"/> and <see cref="BizFactory.ClientAs"/>. <c>companyId</c> is a number the test chooses
-/// or the key of a company made with <see cref="BizFactory.CreateCompanyAsync"/>; there are no accounts yet (K-03).
+/// or the key of a company made with <see cref="BizFactory.CreateCompanyAsync"/>; they are no accounts (a real one: BizFactory.CreateAccountAsync, K-03).
 /// </summary>
 public static class TestActors
 {
@@ -24,7 +24,7 @@ public static class TestActors
 
     /// <summary>
     /// A person (<paramref name="personId"/>) without a fixed company: through <see cref="BizFactory.ClientAs"/> each request works in the company
-    /// the host resolves for it (membership, the cookie <c>matbiz.company</c>), as a signed-in person will with K-03.
+    /// the host resolves for it (membership, the cookie <c>matbiz.company</c>), as a signed-in person does (K-03).
     /// </summary>
     public static BizActor Member(long personId, params string[] rights) =>
         Make(personId, "Test Member " + personId, null, rights, isAdmin: false);

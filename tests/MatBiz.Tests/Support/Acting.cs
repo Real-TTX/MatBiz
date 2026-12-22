@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MatBiz.Tests.Support;
 
 /// <summary>
-/// Pages as someone before K-03 brings the sign-in: the app's <see cref="IBizHost"/> with a fixed actor (the standalone host for everything else).
+/// Pages as someone without a database and without a sign-in: the app's <see cref="IBizHost"/> with a fixed actor (the standalone host for everything else).
 /// F-06 brings the full door (<c>ClientAs</c>); this is the small one for the shell's own tests.
 /// </summary>
 public static class Acting

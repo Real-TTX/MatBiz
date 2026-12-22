@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-01, K-02, F-05, F-06]
-status: in-arbeit
+status: fertig
 ---
 
 # K-03 · Konten, Sitzungen, TOTP, Ersteinrichtung

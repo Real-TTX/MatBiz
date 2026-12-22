@@ -107,7 +107,7 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>
-    /// A browser (cookies kept) whose requests run as <paramref name="actor"/>: until K-03 brings sign-in, the test door looks the actor up by
+    /// A browser (cookies kept) whose requests run as <paramref name="actor"/>: beside the real sign-in (LoginAsync), the test door looks the actor up by
     /// a random value in the header <see cref="TestBizHost.Header"/>.
     /// </summary>
     public HttpClient ClientAs(BizActor actor, bool followRedirects = false)
