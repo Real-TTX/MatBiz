@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-11]
-status: offen
+status: in-arbeit
 ---
 
 # K-23 · PWA: Manifest und Service Worker
