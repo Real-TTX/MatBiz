@@ -244,7 +244,7 @@ das Zeilen hinzufügt.
   `TopActions`; das Land des freien Kontakts ist eine Auswahl (`PlaceChoices`). Am Telefon lässt die Karte einer Position leere Zellen weg
   (`mat-table__primary`); Menge, Einzelpreis und Rabatt stehen auf der Positionsseite gleich ausgerichtet.
 - **Zweite Prüfung (22.12., 23 Befunde):** Ein vereinbarter Preis (Position mit `SourceLineId`) bleibt bei Menge, Datum und Kontakt, nur der
-  Preismodus rechnet ihn mit dem Satz seiner Klasse um; ein Preis, den der Artikel für den neuen Kontakt nicht hat, wird genannt (`PricesFollowed.Missing`).
+  Preismodus rechnet ihn um (seit der Prüfung der Reparaturen mit der Entscheidung des Kerns, siehe unten); ein Preis, den der Artikel für den neuen Kontakt nicht hat, wird genannt (`PricesFollowed.Missing`).
   Der Titel einer Position ist ein Knopf, der den Kopf erst speichert (`OpenLine`); jeder andere Weg aus der Seite fragt bei ungespeicherten
   Änderungen der Browser (`beforeunload` in `documents.js`). Die Positionsseite überlagert nur, was sie zeichnet (`Line.Drawn`): Artikel bei
   ausgeschalteten Artikeln, Daten ausgeschalteter Erweiterungen und die Beschreibung einer Textzeile bleiben; Formularfelder schreiben alle Stellen.
@@ -254,6 +254,19 @@ das Zeilen hinzufügt.
   Seite zeigte (`ShownGross`), sonst kommt das Formular mit Hinweis zurück. Ein Tag ohne Steuersatz ist kein Preis und kein Fehler. Eine Änderung
   nur an Positionen hebt die Revision (`DocumentService.UpdateAsync`). Gemessen: `Calculate` mit 300 Positionen und anderem Kontakt 100 ms mit dem
   Test-Leser der Artikel; mit dem echten Artikelmodul nicht gemessen.
+- **Prüfung der Reparaturen (22.12., 10 Befunde):** Ein vereinbarter Preis gilt nur, solange die Position den Artikel ihrer Quellposition hat; das
+  entscheidet der Editor an den gespeicherten Belegen der Kette (`ChainAsync`), nicht die Seite. Umgerechnet wird er mit dem Prozentsatz, den der
+  Kern für die Position entscheidet (`CalculateAsync`: Steuerfall, Klasse, Tag, Land des Partners; 0 % und Steuerschuldnerschaft lassen ihn stehen,
+  ohne Entscheidung bleibt er und wird genannt); eine Funktion für Preismodus und Folgen des Kopfs. Ein neuer Beleg, unter seinem Schlüssel noch
+  einmal gepostet: der unveränderte Entwurf nimmt den zweiten Post auf; ein inzwischen geänderter bleibt, das Formular kommt wie getippt mit Hinweis,
+  Link und neuem Schlüssel zurück; ein gelöschter oder festgeschriebener Schlüssel wird ersetzt; zwei Posts gleichzeitig ergeben einen Entwurf.
+  Der erste Kontakt eines Belegs füllt nur, was unberührt ist (Bedingungen der Firma, keine Fälligkeit, keine Leitweg-ID getippt). Der Titel einer
+  Position speichert nur, wenn sich der Kopf dem Wert nach geändert hat; ein Konflikt auf der Positionsseite lässt das Getippte neben der Meldung
+  stehen, das nächste Speichern übernimmt es. „Ungespeichert" heißt in `documents.js`: jede Änderung nach dem Start, auch in einer Auswahl, nur
+  nicht, was das Skript selbst schreibt; eine Seite aus einem Post, der nichts gespeichert hat, beginnt ungespeichert (`data-doc-unsaved`). Der
+  Titel einer Position sieht aus wie der Link einer Liste (`.biz-link` in `app.css`, bis MatUi einen solchen Knopf hat: P-16).
+  **Bekannte Grenze:** Als Web-App auf iPhone und iPad installiert zeigt der Browser beim Verlassen keine Frage (`beforeunload` gibt es dort nicht);
+  dafür ist nichts gebaut.
 - **Ohne Skript:** Kontakt und Artikel sind Auswahlfelder mit Quelle; ohne Skript nehmen „Kontakt übernehmen"/„Artikel übernehmen" auch eine Nummer
   oder einen Namen. Die Momentaufnahme des Kontakts reist in versteckten Feldern; ohne `IContactReader.Available` sind Name, Anschrift, USt-IdNr.
   freie Felder, alles andere reist versteckt mit.

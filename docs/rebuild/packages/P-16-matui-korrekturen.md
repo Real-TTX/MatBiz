@@ -68,6 +68,15 @@ Reiter, Meldungen und Felder
   aktiven Reiter in die Mitte schieben und den Rand ausblenden, an dem es weitergeht.
 - **Meldung nach dem Speichern** (Handy): `.mat-toasts` liegt unter der Kopfleiste und verdeckt den Titel der Seite. Lösung: die Kopfleiste
   überdecken oder die Seite nach unten schieben.
+- **Knopf, der wie ein Link aussieht** (fehlt): Der Titel einer Belegzeile ist ein Knopf (er speichert erst den Kopf), soll aber aussehen wie der
+  Link einer Liste: Farbe `--mat-accent-text`, ohne Rand und Innenabstand, bündig mit dem Text darunter, auf dem Handy der Titel der Karte.
+  `mat-btn--ghost` ist grau und eingerückt, eine Klasse `mat-link` gibt es nicht. Lösung: `mat-link` für `a` und `button` gleich, auf dem Handy
+  in `mat-table__primary` wie dessen Link (Farbe des Titels, die Karte als Fläche). MatBiz hat bis dahin drei Zeilen in `app.css` (`.biz-link`,
+  V-05); sie gehen, sobald MatUi das kann.
+- **Auswahlfeld mit X** (`.mat-picker__clear`, Handy): Der Text der Auswahl (ein Artikel mit Nummer) läuft unter das X. `.mat-picker__value`
+  hält mit `padding-right` Platz frei, schneidet aber erst am Rand des Innenabstands ab, und die Auslassungspunkte greifen in einem Flex-Kasten
+  nicht auf den Text der Kinder. Lösung: `margin-right` statt `padding-right` (oder die Kinder mit `min-width: 0`, `overflow: hidden`,
+  `text-overflow: ellipsis`).
 - **Dateifeld** (`mat-field kind="file"`): Es schreibt immer `data-paste`; bei einer Sicherung steht dann „ein Bild lässt sich auch einfügen".
   Lösung: nur, wenn `accept` Bilder zulässt oder fehlt; dazu ein Text statt der Liste der Endungen. MatBiz schreibt das eine Feld von Hand
   (`Backup/Restore/Index.cshtml`).
