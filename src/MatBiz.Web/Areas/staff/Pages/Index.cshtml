@@ -1,0 +1,188 @@
+@page
+@model MatBiz.Web.Areas.Staff.Pages.IndexModel
+@using MatBiz.Staff.Business
+@using MatBiz.Web.Areas.Staff
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["staff.MyTime.Title"].Value;
+    ViewData["PageSub"] = Model.Me is { } me ? L["staff.MyTime.Sub", me.Name, me.PersonnelNumber].Value : L["staff.MyTime.SubNone"].Value;
+    var week = Model.Monday;
+    var total = Model.Sessions.Sum(s => s.Hours);
+}
+@section TopActions {
+    @if (Model.Me is not null)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@StaffPaths.Absence()" id="staff-request">@UiHtml.Icon("calendar")<span>@L["staff.Absence.New"]</span></a>
+    }
+}
+@if (Model.Me is null)
+{
+    <div class="mat-card" id="staff-none">
+        <div class="mat-card__body">
+            <partial name="_MatEmpty" model="@(new MatUi.Razor.EmptyStateModel("users", L["staff.MyTime.None.Title"].Value, L["staff.MyTime.None.Text"].Value, true, Model.CanRead ? StaffPaths.Employees : null, Model.CanRead ? L["staff.Menu.Employees"].Value : null))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="mat-cols">
+        <div class="mat-col-12 mat-col-lg-5 mat-stack">
+            <div class="mat-card" id="staff-clock">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Clock.Title"]</h2></div>
+                <div class="mat-card__body mat-stack">
+                    @if (Model.Clock.ClockedIn)
+                    {
+                        <p data-clock="in"><span class="mat-pill mat-pill--ok">@L["staff.Clock.In"]</span> @L["staff.Clock.Since", StaffPaths.Time(Model.Clock.Since), StaffPaths.Day(Model.Clock.WorkDate)]</p>
+                        <form class="mat-form" method="post" asp-page-handler="ClockOut" novalidate id="staff-clock-out">
+                            <input type="hidden" name="Week" value="@StaffPaths.DateValue(Model.Week)" />
+                            <mat-field name="BreakMinutes" kind="number" label="@L["staff.Field.Break"]" value="@Model.BreakMinutes" min="0" max="600"
+                                       hint="@L["staff.Clock.BreakHint", Model.Clock.SuggestedBreak]" />
+                            <mat-buttons save="@L["staff.Clock.Out"].Value" save-icon="logout" />
+                        </form>
+                    }
+                    else
+                    {
+                        <p data-clock="out"><span class="mat-pill mat-pill--plain">@L["staff.Clock.Out.State"]</span></p>
+                        <form method="post" asp-page-handler="ClockIn" id="staff-clock-in">
+                            <input type="hidden" name="Week" value="@StaffPaths.DateValue(Model.Week)" />
+                            <mat-buttons save="@L["staff.Clock.InAction"].Value" save-icon="login" />
+                        </form>
+                    }
+                </div>
+            </div>
+            @if (Model.Year is { } year)
+            {
+                <div class="mat-card" id="staff-year">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Year.Title", year.Year]</h2></div>
+                    <div class="mat-card__body">
+                        <dl class="mat-kv">
+                            <dt>@L["staff.Year.Left"]</dt>
+                            <dd data-fact="left">@StaffPaths.Days(year.VacationLeft) / @year.Entitlement</dd>
+                            <dt>@L["staff.Year.Taken"]</dt>
+                            <dd data-fact="taken">@StaffPaths.Days(year.VacationTaken)</dd>
+                            <dt>@L["staff.Year.Requested"]</dt>
+                            <dd data-fact="requested">@StaffPaths.Days(year.VacationRequested)</dd>
+                            <dt>@L["staff.Year.Sick"]</dt>
+                            <dd data-fact="sick">@StaffPaths.Days(year.SickDays)</dd>
+                            <dt>@L["staff.Year.Balance"]</dt>
+                            <dd data-fact="balance">@StaffPaths.Hours(year.Balance, sign: true) h</dd>
+                        </dl>
+                    </div>
+                </div>
+            }
+            @if (Model.ProjectsOn)
+            {
+                <p class="mat-muted" id="staff-projects">@L["staff.MyTime.Projects"] <a href="/projects">@L["staff.MyTime.ProjectsLink"]</a></p>
+            }
+        </div>
+        <div class="mat-col-12 mat-col-lg-7 mat-stack">
+            <div class="mat-card" id="staff-week">
+                <div class="mat-card__head">
+                    <h2 class="mat-card__title">@L["staff.Week.Title", StaffPaths.Day(week), StaffPaths.Day(week.AddDays(6))]</h2>
+                    <div class="mat-btn-row">
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.MyTime + "?week=" + StaffPaths.DateValue(week.AddDays(-7)))" aria-label="@L["staff.Week.Previous"]" title="@L["staff.Week.Previous"]" id="staff-week-prev">@UiHtml.Icon("chevron-left")</a>
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.MyTime + "?week=" + StaffPaths.DateValue(week.AddDays(7)))" aria-label="@L["staff.Week.Next"]" title="@L["staff.Week.Next"]" id="staff-week-next">@UiHtml.Icon("chevron-right")</a>
+                    </div>
+                </div>
+                <div class="mat-card__body">
+                    @if (Model.Sessions.Count == 0)
+                    {
+                        <p class="mat-muted">@L["staff.Week.Empty"]</p>
+                    }
+                    else
+                    {
+                        <mat-table caption="@L["staff.Week.Caption"]">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["staff.Column.Day"]</th>
+                                    <th scope="col">@L["staff.Column.Time"]</th>
+                                    <th scope="col" class="mat-num">@L["staff.Field.Break"]</th>
+                                    <th scope="col" class="mat-num">@L["staff.Column.Hours"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in Model.Sessions)
+                                {
+                                    <tr data-session="@s.Id">
+                                        <td class="mat-table__primary" data-label="@L["staff.Column.Day"]">@StaffPaths.DayLong(s.WorkDate)</td>
+                                        <td data-label="@L["staff.Column.Time"]">@StaffPaths.Time(s.Start) &ndash; @(s.End is null ? L["staff.Clock.Open"].Value : StaffPaths.Time(s.End))</td>
+                                        <td class="mat-num" data-label="@L["staff.Field.Break"]">@s.BreakMinutes min</td>
+                                        <td class="mat-num" data-label="@L["staff.Column.Hours"]">@StaffPaths.Hours(s.Hours)</td>
+                                    </tr>
+                                }
+                                <tr>
+                                    <td class="mat-table__primary" data-label="@L["staff.Week.Total"]"><strong>@L["staff.Week.Total"]</strong></td>
+                                    <td data-label=""></td>
+                                    <td data-label=""></td>
+                                    <td class="mat-num" data-label="@L["staff.Column.Hours"]" data-fact="week-total"><strong>@StaffPaths.Hours(total)</strong></td>
+                                </tr>
+                            </tbody>
+                        </mat-table>
+                    }
+                </div>
+            </div>
+            <form class="mat-form" method="post" asp-page-handler="Add" novalidate id="staff-add">
+                <partial name="_MatFormSummary" model="ViewData.ModelState" />
+                <input type="hidden" name="Week" value="@StaffPaths.DateValue(Model.Week)" />
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Session.Add"]</h2></div>
+                    <div class="mat-card__body mat-form">
+                        <mat-field name="WorkDate" kind="date" label="@L["staff.Field.WorkDate"]" value="@StaffPaths.DateValue(Model.WorkDate)" max="@StaffPaths.DateValue(Model.Today)" required />
+                        <mat-field name="Start" kind="time" label="@L["staff.Field.Start"]" value="@StaffPaths.TimeValue(Model.Start)" required />
+                        <mat-field name="End" kind="time" label="@L["staff.Field.End"]" value="@StaffPaths.TimeValue(Model.End)" required />
+                        <mat-field name="SessionBreak" kind="number" label="@L["staff.Field.Break"]" value="@Model.SessionBreak" min="0" max="600" hint="@L["staff.Field.Break.Hint"]" />
+                        <mat-field name="Note" label="@L["staff.Field.Note"]" value="@Model.Note" maxlength="300" autocomplete="off" full />
+                    </div>
+                </div>
+                <mat-buttons save="@L["staff.Session.Save"].Value" />
+            </form>
+            <div class="mat-card" id="staff-absences">
+                <div class="mat-card__head">
+                    <h2 class="mat-card__title">@L["staff.MyTime.Absences"]</h2>
+                    <a class="mat-btn mat-btn--ghost" href="@StaffPaths.Absence()">@UiHtml.Icon("plus")<span>@L["staff.Absence.New"]</span></a>
+                </div>
+                <div class="mat-card__body">
+                    @if (Model.Absences.Count == 0)
+                    {
+                        <p class="mat-muted">@L["staff.MyTime.NoAbsences"]</p>
+                    }
+                    else
+                    {
+                        <mat-table caption="@L["staff.MyTime.Absences"]">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@L["staff.Column.Kind"]</th>
+                                    <th scope="col">@L["staff.Column.Period"]</th>
+                                    <th scope="col" class="mat-num">@L["staff.Column.Days"]</th>
+                                    <th scope="col">@L["staff.Column.Status"]</th>
+                                    <th scope="col"><span class="mat-sr-only">@L["staff.Absence.Withdraw"]</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in Model.Absences)
+                                {
+                                    <tr data-absence="@a.Id">
+                                        <td class="mat-table__primary" data-label="@L["staff.Column.Kind"]"><a href="@StaffPaths.Absence(a.Id)">@L[StaffPaths.KindKey(a.Kind)]</a></td>
+                                        <td data-label="@L["staff.Column.Period"]">@StaffPaths.Span(a.FromDate, a.ToDate)</td>
+                                        <td class="mat-num" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
+                                        <td data-label="@L["staff.Column.Status"]"><span class="mat-pill @StaffPaths.StatusTone(a.Status)" data-status="@a.Status">@L[StaffPaths.StatusKey(a.Status)]</span></td>
+                                        <td data-label="">
+                                            @if (a.Actions.Contains(AbsenceService.WithdrawAction))
+                                            {
+                                                <form method="post" asp-page-handler="Withdraw">
+                                                    <input type="hidden" name="absence" value="@a.Id" />
+                                                    <input type="hidden" name="Week" value="@StaffPaths.DateValue(Model.Week)" />
+                                                    <button type="submit" class="mat-btn mat-btn--ghost" data-withdraw="@a.Id">@L["staff.Absence.Withdraw"]</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </mat-table>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}

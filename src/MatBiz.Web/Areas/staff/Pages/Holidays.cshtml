@@ -1,0 +1,82 @@
+@page
+@model MatBiz.Web.Areas.Staff.Pages.HolidaysModel
+@using MatBiz.Web.Areas.Staff
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["staff.Holidays.Title"].Value;
+    ViewData["PageSub"] = L["staff.Holidays.Sub"].Value;
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7 mat-stack">
+        <div class="mat-card" id="staff-holidays">
+            <div class="mat-card__head">
+                <h2 class="mat-card__title">@L["staff.Holidays.Of", Model.Shown]</h2>
+                <div class="mat-btn-row">
+                    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Holidays + "?year=" + (Model.Shown - 1))" aria-label="@L["staff.Year.Previous"]" title="@L["staff.Year.Previous"]" id="staff-holidays-prev">@UiHtml.Icon("chevron-left")</a>
+                    <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Holidays + "?year=" + (Model.Shown + 1))" aria-label="@L["staff.Year.Next"]" title="@L["staff.Year.Next"]" id="staff-holidays-next">@UiHtml.Icon("chevron-right")</a>
+                </div>
+            </div>
+            <div class="mat-card__body">
+                @if (Model.Holidays.Count == 0)
+                {
+                    <p class="mat-muted">@L["staff.Holidays.Empty"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["staff.Holidays.Of", Model.Shown]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["staff.Column.Date"]</th>
+                                <th scope="col">@L["staff.Column.Name"]</th>
+                                <th scope="col"><span class="mat-sr-only">@L["staff.Holiday.Remove"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in Model.Holidays)
+                            {
+                                <tr data-holiday="@h.Id">
+                                    <td data-label="@L["staff.Column.Date"]">@StaffPaths.DayLong(h.Date)</td>
+                                    <td class="mat-table__primary" data-label="@L["staff.Column.Name"]">@h.Name</td>
+                                    <td data-label="">
+                                        @if (Model.CanManage)
+                                        {
+                                            <form method="post" asp-page-handler="Remove">
+                                                <input type="hidden" name="holiday" value="@h.Id" />
+                                                <input type="hidden" name="Year" value="@Model.Shown" />
+                                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon" aria-label="@L["staff.Holiday.RemoveOne", h.Name]" title="@L["staff.Holiday.RemoveOne", h.Name]">@UiHtml.Icon("trash")</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+    </div>
+    @if (Model.CanManage)
+    {
+        <div class="mat-col-12 mat-col-lg-5 mat-stack">
+            <form class="mat-form" method="post" asp-page-handler="Add" novalidate id="staff-holiday-add">
+                <partial name="_MatFormSummary" model="ViewData.ModelState" />
+                <input type="hidden" name="Year" value="@Model.Shown" />
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Holiday.Add"]</h2></div>
+                    <div class="mat-card__body mat-form">
+                        <mat-field name="Date" kind="date" label="@L["staff.Column.Date"]" value="@StaffPaths.DateValue(Model.Date)" required />
+                        <mat-field name="Name" label="@L["staff.Column.Name"]" value="@Model.Name" maxlength="100" required msg-required="@L["staff.Error.HolidayNameRequired"]" autocomplete="off" />
+                    </div>
+                </div>
+                <mat-buttons save="@L["staff.Holiday.Add"].Value" save-icon="plus" />
+            </form>
+            <form method="post" asp-page-handler="Copy" id="staff-holiday-copy" class="mat-card">
+                <input type="hidden" name="Year" value="@Model.Shown" />
+                <div class="mat-card__body mat-stack">
+                    <p class="mat-muted">@L["staff.Holiday.CopyText", Model.Shown - 1, Model.Shown]</p>
+                    <div class="mat-btn-row"><button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("copy")<span>@L["staff.Holiday.Copy", Model.Shown - 1]</span></button></div>
+                </div>
+            </form>
+        </div>
+    }
+</div>

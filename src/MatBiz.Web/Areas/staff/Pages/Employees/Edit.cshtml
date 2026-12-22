@@ -1,0 +1,59 @@
+@page
+@model MatBiz.Web.Areas.Staff.Pages.Employees.EditModel
+@using MatBiz.Web.Areas.Staff
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Id is null;
+    var title = isNew ? L["staff.Employee.New"].Value : (string.IsNullOrEmpty(Model.Shown) ? L["staff.Employee.Edit"].Value : Model.Shown);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = isNew ? L["staff.Employee.NewSub"].Value : L["staff.Employee.EditSub", Model.Number ?? string.Empty].Value;
+    ViewData["Crumbs"] = isNew
+        ? new List<(string, string?)> { (L["staff.Employees.Title"].Value, StaffPaths.Employees), (title, null) }
+        : new List<(string, string?)> { (L["staff.Employees.Title"].Value, StaffPaths.Employees), (title, StaffPaths.Details(Model.Id!.Value)), (L["staff.Employee.Edit"].Value, null) };
+    ViewData["ActiveHref"] = StaffPaths.Employees;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="staff-employee-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (!isNew)
+    {
+        <input type="hidden" name="Id" value="@Model.Id" />
+    }
+    <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Employee.Person"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="FirstName" label="@L["staff.Field.FirstName"]" value="@Model.FirstName" maxlength="100" autocomplete="off" />
+            <mat-field name="LastName" label="@L["staff.Field.LastName"]" required value="@Model.LastName" maxlength="100" msg-required="@L["staff.Error.LastNameRequired"]" autocomplete="off" />
+            <mat-field name="Email" kind="email" label="@L["staff.Field.Email"]" value="@Model.Email" maxlength="200" autocomplete="off" />
+            <mat-field name="Position" label="@L["staff.Field.Position"]" value="@Model.Position" maxlength="100" autocomplete="off" />
+            <mat-field name="Department" label="@L["staff.Field.Department"]" value="@Model.Department" maxlength="100" autocomplete="off" />
+            <mat-field name="Person" kind="select" label="@L["staff.Field.Account"]" value="@Model.Person" options="Model.Persons" hint="@L["staff.Field.Account.Hint"]" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Employee.Contract"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mat-field name="EntryDate" kind="date" label="@L["staff.Field.Entry"]" value="@StaffPaths.DateValue(Model.EntryDate)" />
+            <mat-field name="ExitDate" kind="date" label="@L["staff.Field.Exit"]" value="@StaffPaths.DateValue(Model.ExitDate)" />
+            <mat-field name="WeeklyHours" kind="number" label="@L["staff.Field.WeeklyHours"]" value="@Model.WeeklyHours?.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="60" step="0.25" hint="@L["staff.Field.WeeklyHours.Hint"]" />
+            <mat-field name="VacationDays" kind="number" label="@L["staff.Field.VacationDays"]" value="@Model.VacationDays" min="0" max="60" hint="@L["staff.Field.VacationDays.Hint"]" />
+            <fieldset class="mat-field mat-field--full" id="Workdays">
+                <legend class="mat-label">@L["staff.Field.Workdays"]</legend>
+                <div class="mat-checks mat-checks--inline" role="group" aria-label="@L["staff.Field.Workdays"]">
+                    @foreach (var day in StaffPaths.Week)
+                    {
+                        <label class="mat-check">
+                            <input type="checkbox" name="Workdays" value="@day.Name" checked="@Model.Workdays.Contains(day.Name)" />
+                            <span class="mat-check__text">@L[day.Key]</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+        </div>
+    </div>
+    <partial name="_CustomFields" model="Model.Custom" />
+    <mat-buttons save="@L["staff.Save"].Value" back="@(isNew ? StaffPaths.Employees : StaffPaths.Details(Model.Id!.Value))" delete-handler="@(isNew ? null : "Delete")"
+                 delete-confirm="@L["staff.Employee.DeleteConfirm"]" />
+</form>

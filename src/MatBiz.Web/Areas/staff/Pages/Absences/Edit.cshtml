@@ -1,0 +1,96 @@
+@page
+@model MatBiz.Web.Areas.Staff.Pages.Absences.EditModel
+@using MatBiz.Staff.Business
+@using MatBiz.Web.Areas.Staff
+@{
+    Layout = "_BizLayout";
+    var a = Model.Absence;
+    var title = a is null ? L["staff.Absence.New"].Value : L["staff.Absence.Title", a.EmployeeName].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = a is null ? L["staff.Absence.NewSub"].Value : StaffPaths.Span(a.FromDate, a.ToDate);
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["staff.Absences.Title"].Value, StaffPaths.Absences), (title, null) };
+    ViewData["ActiveHref"] = StaffPaths.Absences;
+    ViewData["Width"] = "narrow";
+}
+@if (a is not null)
+{
+    <div class="mat-card" id="staff-absence">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Absence.Facts"]</h2></div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>@L["staff.Column.Employee"]</dt>
+                <dd data-fact="employee">@a.EmployeeName</dd>
+                <dt>@L["staff.Column.Kind"]</dt>
+                <dd data-fact="kind">@L[StaffPaths.KindKey(a.Kind)]</dd>
+                <dt>@L["staff.Column.Period"]</dt>
+                <dd data-fact="period">@StaffPaths.Span(a.FromDate, a.ToDate)</dd>
+                <dt>@L["staff.Column.Days"]</dt>
+                <dd data-fact="days">@StaffPaths.Days(a.Days)</dd>
+                <dt>@L["staff.Column.Status"]</dt>
+                <dd data-fact="status"><span class="mat-pill @StaffPaths.StatusTone(a.Status)" data-status="@a.Status">@L[StaffPaths.StatusKey(a.Status)]</span></dd>
+                @if (!string.IsNullOrEmpty(a.Note))
+                {
+                    <dt>@L["staff.Field.Note"]</dt>
+                    <dd data-fact="note">@a.Note</dd>
+                }
+                @if (a.DecidedDate is { } decided && a.DecidedBy is { } by)
+                {
+                    <dt>@L["staff.Absence.DecidedBy"]</dt>
+                    <dd data-fact="decided">@by · @UiDates.Stamp(decided)</dd>
+                }
+                @if (!string.IsNullOrEmpty(a.DecisionNote))
+                {
+                    <dt>@L["staff.Field.Decision"]</dt>
+                    <dd data-fact="decision">@a.DecisionNote</dd>
+                }
+            </dl>
+        </div>
+    </div>
+    @if (a.Actions.Contains(AbsenceService.ApproveAction))
+    {
+        <form class="mat-form" method="post" asp-page-handler="Decide" novalidate id="staff-decide">
+            <input type="hidden" name="Id" value="@a.Id" />
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Absence.Decide"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mat-field name="Decision" label="@L["staff.Field.Decision"]" value="@Model.Decision" maxlength="300" autocomplete="off" full hint="@L["staff.Field.Decision.Hint"]" />
+                </div>
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" name="approve" value="true" class="mat-btn mat-btn--primary" id="staff-approve">@UiHtml.Icon("check")<span>@L["staff.Absence.Approve"]</span></button>
+                <button type="submit" name="approve" value="false" class="mat-btn mat-btn--secondary" id="staff-reject">@UiHtml.Icon("x")<span>@L["staff.Absence.Reject"]</span></button>
+            </div>
+        </form>
+    }
+    @if (a.Actions.Contains(AbsenceService.WithdrawAction))
+    {
+        <form method="post" asp-page-handler="Withdraw" id="staff-withdraw" class="mat-btn-row">
+            <input type="hidden" name="Id" value="@a.Id" />
+            <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("undo")<span>@L["staff.Absence.Withdraw"]</span></button>
+        </form>
+    }
+    <div class="mat-btn-row"><a class="mat-btn mat-btn--ghost" href="@StaffPaths.MyTime">@L["staff.Menu.MyTime"]</a></div>
+}
+else
+{
+    <form class="mat-form" method="post" novalidate id="staff-absence-form">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                @if (Model.Employees.Count > 0)
+                {
+                    <mat-field name="Employee" kind="select" label="@L["staff.Column.Employee"]" value="@Model.Employee?.ToString("D")" options="Model.Employees" full />
+                }
+                else if (Model.Me is { } me)
+                {
+                    <p class="mat-muted mat-field--full">@L["staff.Absence.For", me.Name]</p>
+                }
+                <mat-field name="Kind" kind="select" label="@L["staff.Column.Kind"]" value="@Model.Kind.ToString()" options="Model.Kinds" hint="@L["staff.Field.Kind.Hint"]" />
+                <mat-field name="FromDate" kind="date" label="@L["staff.Field.From"]" value="@StaffPaths.DateValue(Model.FromDate)" required />
+                <mat-field name="ToDate" kind="date" label="@L["staff.Field.To"]" value="@StaffPaths.DateValue(Model.ToDate)" required />
+                <mat-field name="Note" label="@L["staff.Field.Note"]" value="@Model.Note" maxlength="300" autocomplete="off" full />
+            </div>
+        </div>
+        <mat-buttons save="@L["staff.Absence.Send"].Value" back="@StaffPaths.MyTime" />
+    </form>
+}

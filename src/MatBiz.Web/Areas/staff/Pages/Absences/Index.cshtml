@@ -1,0 +1,211 @@
+@page
+@model MatBiz.Web.Areas.Staff.Pages.Absences.IndexModel
+@using System.Globalization
+@using MatBiz.Contracts.Staff
+@using MatBiz.Domain.Staff
+@using MatBiz.Staff.Business
+@using MatBiz.Web.Areas.Staff
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["staff.Absences.Title"].Value;
+    ViewData["PageSub"] = L["staff.Absences.Sub"].Value;
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--primary" href="@StaffPaths.Absence()" id="staff-absence-new">@UiHtml.Icon("plus")<span>@L["staff.Absence.New"]</span></a>
+}
+@if (Model.CanRead)
+{
+    <mat-tabs label="@L["staff.Absences.Views"]">
+        <mat-tab href="@StaffPaths.Absences" icon="list" active="@(Model.Shown == "requests")">@L["staff.Absences.View.Requests"]</mat-tab>
+        <mat-tab href="@(StaffPaths.Absences + "?view=calendar")" icon="calendar" active="@(Model.Shown == "calendar")">@L["staff.Absences.View.Calendar"]</mat-tab>
+        <mat-tab href="@(StaffPaths.Absences + "?view=year")" icon="bar-chart" active="@(Model.Shown == "year")">@L["staff.Absences.View.Year"]</mat-tab>
+    </mat-tabs>
+}
+@if (Model.Shown == "calendar" && Model.Calendar is { } cal)
+{
+    var first = new DateOnly(cal.Year, cal.Month, 1);
+    var holidays = cal.Holidays.Select(h => h.Date).ToHashSet();
+    var title = first.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+    <div class="mat-card" id="staff-calendar">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title">@title</h2>
+            <div class="mat-btn-row">
+                <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Absences + "?view=calendar&month=" + first.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture))" aria-label="@L["staff.Month.Previous"]" title="@L["staff.Month.Previous"]" id="staff-calendar-prev">@UiHtml.Icon("chevron-left")</a>
+                <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Absences + "?view=calendar&month=" + first.AddMonths(1).ToString("yyyy-MM", CultureInfo.InvariantCulture))" aria-label="@L["staff.Month.Next"]" title="@L["staff.Month.Next"]" id="staff-calendar-next">@UiHtml.Icon("chevron-right")</a>
+            </div>
+        </div>
+        @if (cal.Rows.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["staff.Employees.Empty.Title"]</p></div>
+        }
+        else
+        {
+            <div class="mat-table-wrap" data-table-scroll>
+                <table class="mat-table mat-table--compact mat-table--bordered">
+                    <caption>@L["staff.Calendar.Caption", title]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["staff.Column.Employee"]</th>
+                            @foreach (var day in cal.Days)
+                            {
+                                <th scope="col" class="mat-num @(day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || holidays.Contains(day) ? "mat-muted" : null)" title="@StaffPaths.DayLong(day)">@day.Day</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in cal.Rows)
+                        {
+                            var cells = row.Cells.ToDictionary(c => c.Date);
+                            <tr data-employee="@row.EmployeeId">
+                                <td class="mat-table__primary" data-label="@L["staff.Column.Employee"]">@row.Name</td>
+                                @foreach (var day in cal.Days)
+                                {
+                                    if (cells.TryGetValue(day, out var cell))
+                                    {
+                                        <td class="mat-num" data-label="@StaffPaths.DayLong(day)" data-day="@day.Day">
+                                            <a href="@StaffPaths.Absence(cell.AbsenceId)" class="mat-pill @(cell.Status == AbsenceStatus.Requested ? "mat-pill--warn" : "mat-pill--info")" title="@L[StaffPaths.KindKey(cell.Kind)] · @L[StaffPaths.StatusKey(cell.Status)]">@L[StaffPaths.KindKey(cell.Kind) + ".Short"]</a>
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td class="mat-hide-sm" data-label=""></td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="mat-card__body">
+                <p class="mat-muted" id="staff-calendar-legend">@L["staff.Calendar.Legend"]</p>
+                @if (cal.Holidays.Count > 0)
+                {
+                    <p class="mat-muted">@L["staff.Calendar.Holidays", string.Join(", ", cal.Holidays.Select(h => StaffPaths.Day(h.Date) + " " + h.Name))]</p>
+                }
+            </div>
+        }
+    </div>
+}
+else if (Model.Shown == "year")
+{
+    <div class="mat-card" id="staff-years">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title">@L["staff.Year.Title", Model.ShownYear]</h2>
+            <div class="mat-btn-row">
+                <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Absences + "?view=year&year=" + (Model.ShownYear - 1))" aria-label="@L["staff.Year.Previous"]" title="@L["staff.Year.Previous"]">@UiHtml.Icon("chevron-left")</a>
+                <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@(StaffPaths.Absences + "?view=year&year=" + (Model.ShownYear + 1))" aria-label="@L["staff.Year.Next"]" title="@L["staff.Year.Next"]">@UiHtml.Icon("chevron-right")</a>
+            </div>
+        </div>
+        <div class="mat-card__body">
+            @if (Model.Years.Count == 0)
+            {
+                <p class="mat-muted">@L["staff.Employees.Empty.Title"]</p>
+            }
+            else
+            {
+                <mat-table caption="@L["staff.Year.Title", Model.ShownYear]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["staff.Column.Employee"]</th>
+                            <th scope="col" class="mat-num">@L["staff.Year.Entitlement"]</th>
+                            <th scope="col" class="mat-num">@L["staff.Year.Taken"]</th>
+                            <th scope="col" class="mat-num">@L["staff.Year.Requested"]</th>
+                            <th scope="col" class="mat-num">@L["staff.Year.Left"]</th>
+                            <th scope="col" class="mat-num">@L["staff.Year.Sick"]</th>
+                            <th scope="col" class="mat-num">@L["staff.Year.Balance"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var y in Model.Years)
+                        {
+                            <tr data-employee="@y.EmployeeId">
+                                <td class="mat-table__primary" data-label="@L["staff.Column.Employee"]"><a href="@(StaffPaths.Details(y.EmployeeId, "year") + "&year=" + y.Year)">@y.EmployeeName</a></td>
+                                <td class="mat-num" data-label="@L["staff.Year.Entitlement"]">@y.Entitlement</td>
+                                <td class="mat-num" data-label="@L["staff.Year.Taken"]" data-fact="taken">@StaffPaths.Days(y.VacationTaken)</td>
+                                <td class="mat-num" data-label="@L["staff.Year.Requested"]" data-fact="requested">@StaffPaths.Days(y.VacationRequested)</td>
+                                <td class="mat-num" data-label="@L["staff.Year.Left"]" data-fact="left">@StaffPaths.Days(y.VacationLeft)</td>
+                                <td class="mat-num" data-label="@L["staff.Year.Sick"]" data-fact="sick">@StaffPaths.Days(y.SickDays)</td>
+                                <td class="mat-num" data-label="@L["staff.Year.Balance"]" data-fact="balance">@StaffPaths.Hours(y.Balance, sign: true)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            }
+        </div>
+    </div>
+}
+else
+{
+    @if (Model.CanApprove)
+    {
+        <div class="mat-card" id="staff-open">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["staff.Absences.Open"]</h2></div>
+            <div class="mat-card__body">
+                @if (Model.Open.Count == 0)
+                {
+                    <p class="mat-muted">@L["staff.Absences.OpenNone"]</p>
+                }
+                else
+                {
+                    <mat-table caption="@L["staff.Absences.Open"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["staff.Column.Employee"]</th>
+                                <th scope="col">@L["staff.Column.Kind"]</th>
+                                <th scope="col">@L["staff.Column.Period"]</th>
+                                <th scope="col" class="mat-num">@L["staff.Column.Days"]</th>
+                                <th scope="col"><span class="mat-sr-only">@L["staff.Absence.Decide"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.Open)
+                            {
+                                <tr data-request="@a.Id">
+                                    <td class="mat-table__primary" data-label="@L["staff.Column.Employee"]"><a href="@StaffPaths.Absence(a.Id)">@a.EmployeeName</a></td>
+                                    <td data-label="@L["staff.Column.Kind"]">@L[StaffPaths.KindKey(a.Kind)]</td>
+                                    <td data-label="@L["staff.Column.Period"]">@StaffPaths.Span(a.FromDate, a.ToDate)</td>
+                                    <td class="mat-num" data-label="@L["staff.Column.Days"]">@StaffPaths.Days(a.Days)</td>
+                                    <td data-label="">
+                                        <form method="post" asp-page-handler="Decide" class="mat-btn-row">
+                                            <input type="hidden" name="absence" value="@a.Id" />
+                                            <button type="submit" name="approve" value="true" class="mat-btn mat-btn--primary" data-approve="@a.Id">@L["staff.Absence.Approve"]</button>
+                                            <button type="submit" name="approve" value="false" class="mat-btn mat-btn--secondary" data-reject="@a.Id">@L["staff.Absence.Reject"]</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                }
+            </div>
+        </div>
+    }
+    @if (Model.List is { } list)
+    {
+        var table = BizTable.Of(
+            list,
+            [
+                BizTable.Column<AbsenceDto>("employee", @<text><a href="@StaffPaths.Absence(item.Id)" data-absence="@item.Id">@item.EmployeeName</a></text>),
+                BizTable.Column<AbsenceDto>("kind", @<text>@L[StaffPaths.KindKey(item.Kind)]</text>),
+                BizTable.Column<AbsenceDto>("from", @<text>@StaffPaths.Day(item.FromDate)</text>),
+                BizTable.Column<AbsenceDto>("to", @<text>@StaffPaths.Day(item.ToDate)</text>, hideOnPhone: true),
+                BizTable.Column<AbsenceDto>("days", @<text>@StaffPaths.Days(item.Days)</text>, hideOnPhone: true),
+                BizTable.Column<AbsenceDto>("status", @<text><span class="mat-pill @StaffPaths.StatusTone(item.Status)" data-status="@item.Status">@L[StaffPaths.StatusKey(item.Status)]</span></text>),
+            ],
+            a => [new RowAction("open", L["staff.Absence.Open"].Value, StaffPaths.Absence(a.Id))]);
+        <div class="mat-list" id="staff-absences-list">
+            <partial name="_BizViews" model="list.Views" />
+            <partial name="_MatToolbar" model="list.Toolbar" />
+            @if (list.Result.Items.Count == 0)
+            {
+                <partial name="_MatEmpty" model="@list.Empty("calendar", L["staff.Absences.Empty.Title"].Value, L["staff.Absences.Empty.Text"].Value, StaffPaths.Absence(), L["staff.Absence.New"].Value)" />
+            }
+            else
+            {
+                <partial name="_BizTable" model="table" />
+            }
+            <partial name="_MatPager" model="list.Pager" />
+        </div>
+    }
+}

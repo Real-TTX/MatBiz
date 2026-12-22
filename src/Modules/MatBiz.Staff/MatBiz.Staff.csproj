@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The extension "Personal" (id "staff", E-13): employees, working time, absences, holidays and the figures of a year; no payroll. Kernel,
+       EF Core and the tests' access come from src/Modules/Directory.Build.props. -->
+
+</Project>
