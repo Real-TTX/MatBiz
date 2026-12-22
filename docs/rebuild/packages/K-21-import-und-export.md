@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-12]
-status: in-arbeit
+status: fertig
 ---
 
 # K-21 · Import und Export
@@ -156,4 +156,4 @@ DTOs in `src/MatBiz.Contracts/Transfer/`.
   eigenes Testmodul `transfertest` (`tests/MatBiz.Tests/Transfer/TransferFactory.cs`).
 - **Seiten** sind Kernseiten unter `src/MatBiz.Web/Pages/Transfer` (Eintrag „Import & Export“ unter Einstellungen › Daten, Recht
   `kernel.transfer.import`); Downloads (Export, Vorlage, Fehlerliste) antworten nie mit HTML (`FileDownload`), `sw.js` bleibt unverändert.
-- Contracts 0.23.0, Domain 0.6.0 (`Transfer/Csv`, `ImportValue`, `ColumnMatch`); Kern-Migration `ImportJobs` (auf `SavedViews`).
+- Contracts 0.24.0, Domain 0.6.0 (`Transfer/Csv`, `ImportValue`, `ColumnMatch`); Kern-Migration `ImportJobs` (auf der von K-17).
