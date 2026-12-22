@@ -2,5 +2,7 @@
   "editions.probe.Name": "Probe",
   "editions.probe.Text": "The industry of the tests",
   "editions.second.Name": "Second",
-  "editions.second.Text": "A second industry of the tests"
+  "editions.second.Text": "A second industry of the tests",
+  "editions.werkstatt.Name": "Workshop",
+  "editions.werkstatt.Text": "The industry of the creation tests: beta with alpha"
 }

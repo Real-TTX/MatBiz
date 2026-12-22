@@ -40,15 +40,7 @@ public sealed class SwitchModel(IBizHost host, CompanyResolver resolver, Company
             return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        Response.Cookies.Append(CompanyResolver.CookieName, company.AppId.ToString("D"), new CookieOptions
-        {
-            HttpOnly = true,
-            IsEssential = true,
-            SameSite = SameSiteMode.Lax,
-            Secure = Request.IsHttps,
-            Path = "/",
-            MaxAge = CookieAge,
-        });
+        Remember(Response, company.AppId, Request.IsHttps);
 
         if (actor.PersonId is { } personId)
         {
@@ -56,5 +48,20 @@ public sealed class SwitchModel(IBizHost host, CompanyResolver resolver, Company
         }
 
         return Back(ReturnUrl, "/");
+    }
+
+    /// <summary>Keeps <paramref name="companyId"/> as the company of this browser (checked again on every request).</summary>
+    public static void Remember(HttpResponse response, Guid companyId, bool isHttps)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        response.Cookies.Append(CompanyResolver.CookieName, companyId.ToString("D"), new CookieOptions
+        {
+            HttpOnly = true,
+            IsEssential = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = isHttps,
+            Path = "/",
+            MaxAge = CookieAge,
+        });
     }
 }

@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-03, K-06]
-status: offen
+status: in-arbeit
 ---
 
 # K-22 · Branche bei der Einrichtung wählen
@@ -105,3 +105,31 @@ beim Anlegen, auch für „Eigene Auswahl".
   vorher (`Actor.IsAdmin`); `EditionService` darf für den System-Akteur `kernel.modules.manage` nicht verlangen (K-06 sagt das zu).
 - Firma anlegen und Branche anwenden sind zwei Transaktionen, weil `OnEnabledAsync` der Module eigene Kontexte nutzt. Ein halber Stand
   ist kein Fehler der Daten: Die Seite „Module" zeigt ihn, und Anwenden lässt sich wiederholen (K-06: zweimal anwenden ändert nichts).
+
+## Stand nach K-22
+
+- **Neue Firma:** `ModuleDefaults.RunAsync` (der Schritt beim Anlegen) schreibt je installiertem Modul eine Zeile `IsEnabled = false` und
+  ruft kein `OnEnabledAsync`; `PrepareAsync` (Durchgang beim Start, Modul mit einem Update) ist unverändert. Eine Firma, die nur
+  `CompanyService.CreateAsync` anlegt, hat also kein Modul an.
+- **Anlegen mit Branche:** `CompanyCreationService` (`src/MatBiz.Kernel/Editions/`): `Check(editionId)` (wirft `edition_unknown` am Feld
+  `edition`), `CreateAsync(CompanyInput, editionId, ct)` → `CompanyCreatedDto(CompanyId, Edition)`, `ChoicesAsync(ct)` →
+  `EditionChoiceDto(Id, Name, Text, Icon, ModuleCount, Modules)` (zusätzlich `Modules`: die Namen für den Satz der Vorschau; zuletzt
+  „Eigene Auswahl“ mit leerer Id). Anwenden läuft in einem eigenen Scope als `BizActor.System(firma)` mit der Sprache des Aufrufers über
+  `EditionService.ApplyAsync` (leer = `ClearAsync`); eine Ausnahme dort wird zu einem `EditionProblemDto`, die Firma bleibt.
+- **Vorschau:** rechnet `ChoicesAsync` ohne Firma aus Datei und Register (`modules.on` mit Voraussetzungen, nur installierte; „Eigene
+  Auswahl“: die Kernmodule), weil `EditionService.PreviewAsync` eine Firma braucht. Für eine neue Firma ist das dasselbe.
+- **Seiten:** Teilansicht `Pages/Shared/_EditionChoice.cshtml` mit `EditionChoiceView` (MatBiz.Web), von `/Account/Setup` (Host) und
+  `/Settings/Companies/Edit` (nur beim Anlegen) benutzt; Feld `Edition`. Karten als `mat-choices`/`mat-choice` (MatUis Radiokarte, wählt
+  ohne Skript und zeigt die Wahl per `:has(input:checked)`), nicht `mat-gallery`/`mat-tile`, das keine Radiowahl kennt. Den Satz unter der
+  Wahl zeichnet der Server für die gewählte Karte; `wwwroot/js/edition-choice.js` zeigt nach einem Klick den der neuen Wahl.
+- **Halber Stand:** Setup meldet an und führt auf `/Settings/Modules` (Flash „account.Setup.EditionProblems“); „Firma anlegen“ setzt das
+  Firmen-Cookie auf die neue Firma (`SwitchModel.Remember`, neu herausgezogen) und führt ebenso dorthin (Flash
+  „editions.Choice.Problems“). Ohne Problem bleibt „Firma anlegen“ wie bisher (zurück zur Liste, kein Wechsel).
+- **Demo und Tests:** `CompanyDemo` legt Klangwerk mit „Eigene Auswahl“ an (Klangwerk hat damit eine Zeile `CompanyEdition` mit leerer Id).
+  `BizFactory.CreateCompanyAsync(name, edition, params members)` als Überladung neben `CreateCompanyAsync(name, params members)` (= „Eigene
+  Auswahl“), weil ein Standardwert vor `params long[]` die bestehenden Aufrufe mit Mitgliedern bräche. Testbranche `werkstatt` in
+  `CreationFactory` (`tests/MatBiz.Tests/Editions/CreationTests.cs`).
+- **E2E:** `tests/e2e/flows/14-edition-setup.mjs`. Die Ersteinrichtung braucht eine leere Installation: Mit `MATBIZ_TEST_DB` (unter
+  `serve.mjs`) startet der Flow einen zweiten MatBiz aus demselben Build auf einer eigenen Datenbank (Log `artifacts/setup.log`), schaut
+  die Seite bei 1360 px an, richtet bei 390 px mit „Eigene Auswahl“ ein und räumt danach auf; ohne die Variable lässt er diesen Teil aus.
+  Danach legt er als Testkonto eine Firma mit der Musterbranche an, wechselt hinein, prüft das Menü und wechselt zurück zu Klangwerk.

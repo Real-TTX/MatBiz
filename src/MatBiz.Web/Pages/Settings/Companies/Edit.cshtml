@@ -9,6 +9,9 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["company.Settings"].Value, null), (L["company.List.Title"].Value, "/Settings/Companies"), (title, null) };
     ViewData["Width"] = "narrow";
 }
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/edition-choice.js" asp-append-version="true"></script>
+}
 @if (!isNew && !Model.IsActive)
 {
     <div class="mat-alert mat-alert--info" role="status">
@@ -30,6 +33,14 @@
             <mat-field name="Country" label="@L["company.Field.Country"]" hint="@L["company.Field.Country.Hint"]" value="@Model.Country" maxlength="2" mono />
         </div>
     </div>
+    @if (isNew)
+    {
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <partial name="_EditionChoice" model="Model.EditionChoice" />
+            </div>
+        </div>
+    }
     <mat-buttons save="@(isNew ? L["company.Create"].Value : L["company.Save"].Value)" back="/Settings/Companies">
         @if (!isNew)
         {

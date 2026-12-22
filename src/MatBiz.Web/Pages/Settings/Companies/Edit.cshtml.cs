@@ -1,8 +1,11 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Editions;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Pages.Shared;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,10 +13,15 @@ namespace MatBiz.Web.Pages.Settings.Companies;
 
 /// <summary>
 /// A company of the installation (<c>/Settings/Companies/Edit</c>), only for an administrator: create one (without id), change its name,
-/// short name and address, take it out of use and back. The rest of its master data is edited under <c>/Company</c> while working in it.
+/// short name and address, take it out of use and back. A new company gets the industry chosen here (K-22: its modules, "own choice" all
+/// core modules); when that is not applied in full, the page "Module" says what is missing. The industry of an existing company changes on
+/// <c>/Settings/Modules</c>. The rest of its master data is edited under <c>/Company</c> while working in it.
 /// </summary>
-public sealed class EditModel(IBizHost host, CompanyService companies) : UiPageModel
+public sealed class EditModel(IBizHost host, CompanyService companies, CompanyCreationService creation) : UiPageModel
 {
+    /// <summary>Where a new company goes whose industry was not applied in full.</summary>
+    public const string ModulesPath = "/Settings/Modules";
+
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
 
@@ -38,12 +46,22 @@ public sealed class EditModel(IBizHost host, CompanyService companies) : UiPageM
     [BindProperty]
     public long? Revision { get; set; }
 
+    /// <summary>The industry of a new company; empty for "own choice".</summary>
+    [BindProperty]
+    public string? Edition { get; set; }
+
     /// <summary>The name the company had when the form was shown (the heading).</summary>
     [BindProperty]
     public string? Shown { get; set; }
 
     /// <summary>Whether the company is in use (shown, not posted).</summary>
     public bool IsActive { get; private set; } = true;
+
+    /// <summary>The industries to choose from (only for a new company).</summary>
+    public IReadOnlyList<EditionChoiceDto> Choices { get; private set; } = [];
+
+    /// <summary>The choice as the partial <c>_EditionChoice</c> draws it.</summary>
+    public EditionChoiceView EditionChoice => new(Choices, Edition);
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -55,6 +73,7 @@ public sealed class EditModel(IBizHost host, CompanyService companies) : UiPageM
         if (Id is not { } id)
         {
             Country = CompanyDefaults.Country;
+            Choices = await creation.ChoicesAsync(ct);
             return Page();
         }
 
@@ -91,12 +110,25 @@ public sealed class EditModel(IBizHost host, CompanyService companies) : UiPageM
             }
             else
             {
-                await companies.CreateAsync(new CompanyInput { Name = Name, Slug = Slug, Street = Street, PostalCode = PostalCode, City = City, Country = Country }, ct);
+                var created = await creation.CreateAsync(
+                    new CompanyInput { Name = Name, Slug = Slug, Street = Street, PostalCode = PostalCode, City = City, Country = Country }, Edition, ct);
+                if (!created.Edition.Succeeded)
+                {
+                    // the company stays: working in it now, the page "Module" shows the half state and applies again
+                    FlashError(Text.T("editions.Choice.Problems", string.Join(" ", created.Edition.Problems.Select(p => p.Message))));
+                    MatBiz.Web.Pages.Company.SwitchModel.Remember(Response, created.CompanyId, Request.IsHttps);
+                    return Redirect(ModulesPath);
+                }
             }
         }
         catch (BizException ex)
         {
             AddError(ex.Field, Text.T(ex.TextKey, [.. ex.Args]));
+            if (Id is null)
+            {
+                Choices = await creation.ChoicesAsync(ct);
+            }
+
             return Page();
         }
 

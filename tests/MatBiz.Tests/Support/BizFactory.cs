@@ -5,6 +5,7 @@ using MatBiz.Host.Accounts;
 using MatBiz.Host.Accounts.Web;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Rights;
 using Microsoft.AspNetCore.Hosting;
@@ -124,21 +125,29 @@ public class BizFactory : WebApplicationFactory<Program>, IAsyncLifetime
     // ------------------------------------------------------------------------------------------------------------- companies
 
     /// <summary>
-    /// Creates a company named <paramref name="name"/> through <see cref="CompanyService"/> as the system (with every setup step) and
-    /// returns its key for <see cref="TestActors"/> and its id; <paramref name="members"/> become its members.
+    /// Creates a company named <paramref name="name"/> with "own choice" (every core module on; K-22) and returns its key for
+    /// <see cref="TestActors"/> and its id; <paramref name="members"/> become its members.
     /// </summary>
-    public async Task<TestCompany> CreateCompanyAsync(string name, params long[] members)
+    public Task<TestCompany> CreateCompanyAsync(string name, params long[] members) => CreateCompanyAsync(name, string.Empty, members);
+
+    /// <summary>
+    /// Creates a company named <paramref name="name"/> through <see cref="CompanyCreationService"/> as the system (with every setup step) with
+    /// the industry <paramref name="edition"/> (empty: "own choice", every core module) and returns its key for <see cref="TestActors"/> and its
+    /// id; <paramref name="members"/> become its members.
+    /// </summary>
+    public async Task<TestCompany> CreateCompanyAsync(string name, string edition, params long[] members)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return await AsAsync(TestActors.System(null), async sp =>
         {
             var companies = sp.GetRequiredService<CompanyService>();
-            var company = await companies.CreateAsync(new CompanyInput { Name = name });
+            var created = await sp.GetRequiredService<CompanyCreationService>().CreateAsync(new CompanyInput { Name = name }, edition);
             if (members.Length > 0)
             {
-                await sp.GetRequiredService<CompanyMemberService>().SetMembersAsync(company.Id, members);
+                await sp.GetRequiredService<CompanyMemberService>().SetMembersAsync(created.CompanyId, members);
             }
 
+            var company = await companies.GetAsync(created.CompanyId) ?? throw new InvalidOperationException("The company is gone.");
             var id = await companies.IdOfAsync(company.Id) ?? throw new InvalidOperationException("The company is gone.");
             return new TestCompany(id, company.Id, company.Slug);
         });

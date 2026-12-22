@@ -41,6 +41,7 @@
   "account.Setup.CompanyHint": "The first company. Add more later under Settings.",
   "account.Setup.EmailHint": "You sign in with it.",
   "account.Setup.Submit": "Set up",
+  "account.Setup.EditionProblems": "MatBiz is set up, but not everything of the industry could be switched on: {0} You can catch up on it here.",
 
   "account.Profile.Title": "My account",
   "account.Profile.Sub": "Your name, your language and your theme.",

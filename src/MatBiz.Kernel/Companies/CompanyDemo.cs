@@ -1,16 +1,18 @@
 using MatBiz.Contracts.Companies;
 using MatBiz.Domain.Companies;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 
 namespace MatBiz.Kernel.Companies;
 
 /// <summary>
 /// The sample company of the demo: „Klangwerk HiFi GmbH" with the master data of <see cref="DemoContext.Klangwerk"/> and its bank account,
-/// through <see cref="CompanyService"/>. It runs first (<see cref="Order"/> 10) and sets <see cref="DemoContext.CompanyId"/>, so every later
+/// through <see cref="CompanyCreationService"/> with "own choice" (every core module; the seeders of the industries apply theirs later).
+/// It runs first (<see cref="Order"/> 10) and sets <see cref="DemoContext.CompanyId"/>, so every later
 /// seeder works in it. It finds the company by its slug and adds only what is missing.
 /// </summary>
-public sealed class CompanyDemo(CompanyService companies, IBizHost host) : IDemoData
+public sealed class CompanyDemo(CompanyService companies, CompanyCreationService creation, IBizHost host) : IDemoData
 {
     /// <summary>The key under which the company's key and id are remembered.</summary>
     public const string CompanyKey = "company.klangwerk";
@@ -25,7 +27,7 @@ public sealed class CompanyDemo(CompanyService companies, IBizHost host) : IDemo
         var k = DemoContext.Klangwerk;
         var slug = Slug.From(k.Name);
         var found = (await companies.ListAsync(new CompanyQuery(Search: slug), ct)).Items.FirstOrDefault(c => c.Slug == slug);
-        var appId = found?.Id ?? (await companies.CreateAsync(
+        var appId = found?.Id ?? (await creation.CreateAsync(
             new CompanyInput
             {
                 Name = k.Name,
@@ -48,7 +50,8 @@ public sealed class CompanyDemo(CompanyService companies, IBizHost host) : IDemo
                 Language = "de",
                 TimeZone = k.TimeZone,
             },
-            ct)).Id;
+            editionId: null,
+            ct)).CompanyId;
 
         var id = await companies.IdOfAsync(appId, ct) ?? throw new InvalidOperationException("The sample company is gone.");
         context.CompanyId = id;

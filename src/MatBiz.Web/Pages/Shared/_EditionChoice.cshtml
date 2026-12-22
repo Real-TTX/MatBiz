@@ -1,0 +1,33 @@
+@model MatBiz.Web.Pages.Shared.EditionChoiceView
+@using MatBiz.Web.Pages.Shared
+@*
+    The industry of a new company (K-22): a radio group of cards, no script needed to choose; the sentence under it says what the chosen one
+    switches on (the server draws the chosen one, edition-choice.js shows the one of a card clicked since).
+*@
+<fieldset class="mat-field mat-fieldset mat-stack mat-stack--sm" id="edition-choice" data-edition-choice aria-describedby="edition-choice-hint edition-preview">
+    <legend class="mat-legend">@L["editions.Choice.Title"]</legend>
+    <p class="mat-hint" id="edition-choice-hint">@L["editions.Choice.Hint"]</p>
+    <div class="mat-choices">
+        @foreach (var choice in Model.Choices)
+        {
+            var id = EditionChoiceView.InputId(choice);
+            <label class="mat-choice" for="@id" data-edition="@choice.Id">
+                <input type="radio" id="@id" name="@Model.Name" value="@choice.Id" checked="@Model.IsSelected(choice)" />
+                <span class="mat-choice__text">
+                    <span class="mat-row mat-row--nowrap">
+                        <span class="mat-item__tile@(choice.IsOwnChoice ? "" : " mat-item__tile--accent")">@UiHtml.Icon(choice.Icon)</span>
+                        <strong>@choice.Name</strong>
+                    </span>
+                    <small>@choice.Text</small>
+                    <small data-edition-count>@EditionChoiceView.CountText(choice)</small>
+                </span>
+            </label>
+        }
+    </div>
+    <p class="mat-hint" id="edition-preview" aria-live="polite">
+        @foreach (var choice in Model.Choices)
+        {
+            <span data-edition-preview="@choice.Id" hidden="@(!Model.IsSelected(choice))">@EditionChoiceView.Sentence(choice)</span>
+        }
+    </p>
+</fieldset>

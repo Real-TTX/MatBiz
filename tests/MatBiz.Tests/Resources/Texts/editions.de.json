@@ -2,5 +2,7 @@
   "editions.probe.Name": "Probe",
   "editions.probe.Text": "Die Branche der Tests",
   "editions.second.Name": "Zweite",
-  "editions.second.Text": "Eine zweite Branche der Tests"
+  "editions.second.Text": "Eine zweite Branche der Tests",
+  "editions.werkstatt.Name": "Werkstatt",
+  "editions.werkstatt.Text": "Die Branche der Anlege-Tests: beta mit alpha"
 }

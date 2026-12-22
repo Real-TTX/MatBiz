@@ -41,6 +41,7 @@
   "account.Setup.CompanyHint": "Die erste Firma. Weitere legst du später unter Einstellungen an.",
   "account.Setup.EmailHint": "Damit meldest du dich an.",
   "account.Setup.Submit": "Einrichten",
+  "account.Setup.EditionProblems": "MatBiz ist eingerichtet, aber nicht alles aus der Branche ließ sich einschalten: {0} Hier kannst du es nachholen.",
 
   "account.Profile.Title": "Mein Konto",
   "account.Profile.Sub": "Dein Name, deine Sprache und deine Darstellung.",

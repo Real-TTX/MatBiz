@@ -1,4 +1,5 @@
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Hosting;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Kernel.Editions;
 
-/// <summary>The registration of the industries (K-06).</summary>
+/// <summary>The registration of the industries (K-06) and of creating a company with its industry (K-22).</summary>
 internal static class EditionServices
 {
     /// <summary>
@@ -51,6 +52,13 @@ internal static class EditionServices
             sp.GetServices<IEditionStep>(),
             sp.GetRequiredService<IAuditLog>(),
             sp.GetRequiredService<ILogger<EditionService>>()));
+        services.TryAddScoped(sp => new CompanyCreationService(
+            sp.GetRequiredService<IBizHost>(),
+            sp.GetRequiredService<CompanyService>(),
+            sp.GetRequiredService<EditionCatalog>(),
+            sp.GetRequiredService<IModules>(),
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<ILogger<CompanyCreationService>>()));
         services.TryAddScoped(sp => new ModuleCatalogService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IModules>(), sp.GetRequiredService<ModuleSwitchService>(),
             sp.GetRequiredService<EditionState>(), sp.GetRequiredService<EditionCatalog>()));

@@ -13,6 +13,7 @@
     <form id="setup-form" class="mat-form" method="post" novalidate>
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <mat-field name="Company" label="@L["account.Field.Company"]" hint="@L["account.Setup.CompanyHint"]" value="@Model.Company" autocomplete="organization" maxlength="200" required msg-required="@L["account.Error.CompanyRequired"]" full />
+        <partial name="_EditionChoice" model="Model.EditionChoice" />
         <mat-field name="Name" label="@L["account.Field.Name"]" value="@Model.Name" autocomplete="name" maxlength="200" required msg-required="@L["account.Error.NameRequired"]" full />
         <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" hint="@L["account.Setup.EmailHint"]" value="@Model.Email" autocomplete="username" inputmode="email" maxlength="254" required msg-required="@L["account.Error.EmailRequired"]" full />
         <mat-field name="Password" kind="password" label="@L["account.Field.Password"]" hint="@L["account.Field.PasswordHint"]" autocomplete="new-password" required msg-required="@L["account.Error.PasswordRequired"]" full />
@@ -22,3 +23,6 @@
         </div>
     </form>
 </div>
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/edition-choice.js" asp-append-version="true"></script>
+}

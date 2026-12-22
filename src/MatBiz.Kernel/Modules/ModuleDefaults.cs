@@ -9,10 +9,10 @@ using Microsoft.Extensions.Logging;
 namespace MatBiz.Kernel.Modules;
 
 /// <summary>
-/// The modules of a company before anybody switched: for a new company (<see cref="ICompanySetupStep"/>) a row for every core module and its
-/// <see cref="IBizModule.OnEnabledAsync"/>; at the start (<see cref="ModuleStartup"/>) the same for every core module an active company has no
-/// row for yet (one that came with an update). A failing <c>OnEnabledAsync</c> leaves that module off and is logged; the company stays.
-/// K-22 changes this so that a new company gets its modules from the edition chosen when it is created.
+/// The modules of a company before anybody switched. A new company (<see cref="ICompanySetupStep"/>) gets a row for every installed module,
+/// all off, and no <see cref="IBizModule.OnEnabledAsync"/>: its modules come from the industry chosen when it is created (K-22,
+/// <c>CompanyCreationService</c>). At the start (<see cref="ModuleStartup"/>) every core module an active company has no row for yet (one that
+/// came with an update) is written on and gets its <c>OnEnabledAsync</c>; a failing one leaves that module off and is logged; the company stays.
 /// </summary>
 public sealed class ModuleDefaults : ICompanySetupStep
 {
@@ -35,8 +35,31 @@ public sealed class ModuleDefaults : ICompanySetupStep
     /// <summary>After the default roles (K-04): a module's <c>OnEnabledAsync</c> may need them.</summary>
     public int Order => 500;
 
-    /// <summary>Prepares the modules of the new company <paramref name="companyId"/> (acting in it).</summary>
-    public Task RunAsync(long companyId, CancellationToken ct) => PrepareAsync(companyId, ct);
+    /// <summary>
+    /// Writes every installed module off for the new company <paramref name="companyId"/> (acting in it), so that no core module is on before
+    /// its industry is applied, and keeps that state in the register. Runs no <c>OnEnabledAsync</c>.
+    /// </summary>
+    public async Task RunAsync(long companyId, CancellationToken ct)
+    {
+        Same(companyId);
+        var rows = await _db.Set<ModuleState>().ToListAsync(ct);
+        var known = rows.Select(r => r.ModuleId).ToHashSet(StringComparer.Ordinal);
+        var added = false;
+        foreach (var module in _modules.All.Where(m => !known.Contains(m.Id)))
+        {
+            var row = new ModuleState { ModuleId = module.Id, IsEnabled = false };
+            _db.Add(row);
+            rows.Add(row);
+            added = true;
+        }
+
+        if (added)
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+
+        _modules.Replace(companyId, ModuleSwitchService.State(rows));
+    }
 
     /// <summary>
     /// Writes a row for every core module <paramref name="companyId"/> has none for and runs its <c>OnEnabledAsync</c>, then keeps the

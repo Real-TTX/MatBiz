@@ -1,11 +1,13 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Accounts;
 using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Editions;
 using MatBiz.Host.Accounts.Models;
 using MatBiz.Host.Accounts.Security;
 using MatBiz.Host.Data;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +27,15 @@ internal sealed record SetupInput
     public string? Password { get; init; }
 
     public string? PasswordRepeat { get; init; }
+
+    /// <summary>The industry of the first company (K-22); null or empty for "own choice", every core module.</summary>
+    public string? EditionId { get; init; }
 }
+
+/// <summary>What the setup made.</summary>
+/// <param name="PersonId">The first administrator.</param>
+/// <param name="Edition">What applying the industry to the first company did; its problems name what could not be switched on.</param>
+internal sealed record SetupResult(long PersonId, EditionResultDto Edition);
 
 /// <summary>Whether the first administrator exists: asked until the answer is yes, then never again (one per process).</summary>
 internal sealed class SetupState
@@ -39,7 +49,7 @@ internal sealed class SetupState
 
 /// <summary>
 /// The first start (port of generation 2's setup): while there is no administrator every page leads to <c>/Account/Setup</c>, which makes the first
-/// company, the first administrator and its membership in one go. Without a screen (after MatDo) <see cref="SeedAdministratorAsync"/> makes the
+/// company with its industry (K-22), the first administrator and its membership in one go. Without a screen (after MatDo) <see cref="SeedAdministratorAsync"/> makes the
 /// administrator from the variables at the start.
 /// </summary>
 internal sealed class SetupService(
@@ -47,7 +57,7 @@ internal sealed class SetupService(
     IBizHost host,
     SetupState state,
     AccountService accounts,
-    CompanyService companies,
+    CompanyCreationService creation,
     CompanyMemberService members)
 {
     /// <summary>The variable with the address of the administrator of a start without a screen.</summary>
@@ -76,9 +86,12 @@ internal sealed class SetupService(
         return true;
     }
 
-    /// <summary>Makes the first company, the first administrator and its membership as the system; returns the administrator's person id.</summary>
+    /// <summary>
+    /// Makes the first company with its industry, the first administrator and its membership as the system. When applying the industry fails
+    /// in part the rest stays done; the result names the problems.
+    /// </summary>
     /// <exception cref="BizException"><c>setup_done</c>, or a rule of the input at its field.</exception>
-    public async Task<long> RunAsync(SetupInput input, CancellationToken ct = default)
+    public async Task<SetupResult> RunAsync(SetupInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (!await IsNeededAsync(ct))
@@ -107,23 +120,26 @@ internal sealed class SetupService(
             throw new BizException("mismatch", "account.Error.PasswordMismatch") { Field = nameof(SetupInput.PasswordRepeat) };
         }
 
+        // the industry before anything is made: an unknown one makes neither account nor company
+        creation.Check(input.EditionId);
+
         using (host.RunAs(BizActor.System(companyId: null)))
         {
             // the account first: its rules (address, name) speak before a company is made
             var admin = await accounts.CreateWithPasswordAsync(new AccountInput { Name = input.Name, Email = input.Email, Role = AccountRole.Admin }, input.Password!, ct);
-            CompanyDto made;
+            CompanyCreatedDto made;
             try
             {
-                made = await companies.CreateAsync(new CompanyInput { Name = company }, ct);
+                made = await creation.CreateAsync(new CompanyInput { Name = company }, input.EditionId, ct);
             }
             catch (BizException ex) when (ex.Field == nameof(CompanyInput.Name))
             {
                 throw new BizException(ex.Code, ex.TextKey, [.. ex.Args]) { Field = nameof(SetupInput.Company) };
             }
 
-            await members.SetCompaniesAsync(admin.PersonId, [made.Id], ct);
+            await members.SetCompaniesAsync(admin.PersonId, [made.CompanyId], ct);
             state.MarkDone();
-            return admin.PersonId;
+            return new SetupResult(admin.PersonId, made.Edition);
         }
     }
 
