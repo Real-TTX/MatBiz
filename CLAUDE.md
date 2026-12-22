@@ -31,7 +31,7 @@ Pages and API call services only: no DbContext, no EF Core, no `IQueryable` outs
 
 ## Commands
 
-- Build: `dotnet build MatBiz.slnx` (warnings are errors). MatBill.Domain comes from GitHub Packages: set `NUGET_AUTH_TOKEN` to a token
+- Build: `dotnet build MatBiz.slnx` (warnings are errors). MatBill.Domain and MatUi come from GitHub Packages: set `NUGET_AUTH_TOKEN` to a token
   with `read:packages` (`gh auth refresh -s read:packages`, then `gh auth token`) unless it is already in the NuGet cache.
 - Tests: `dotnet test MatBiz.slnx` with `MATBIZ_TEST_DB` set to a PostgreSQL that is not Docker Desktop on the development PC, e.g. a
   throwaway container on `ve-docker-2` (`Host=ve-docker-2;Port=<port>;Username=postgres;Password=…`); without it the `[DatabaseFact]`
@@ -48,7 +48,13 @@ A new module: folder `src/Modules/MatBiz.<Name>`, one line in `MatBiz.slnx`, pag
 
 - Write files with the editor tools, not heredocs: backslashes, `$`, backticks and apostrophes get mangled by the shell of the tool.
 - A form whose page binds `Id` with `SupportsGet` needs a hidden `Id` field (an `asp-page-handler` action does not keep query values).
-- `<partial>` needs `@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers` in every area's `_ViewImports`.
+- `src/MatBiz.Web/_ViewImports.cshtml` (MatUi's helpers, the tag helpers, `L`) holds for every page there, the areas included: an area
+  needs no copy. MatBiz.Web has no `_ViewStart`; every page says `Layout = "_BizLayout";` (inside the host's layout, `IBizHost.Layout`).
+- Shell: MatUi comes from its NuGet package (`/_content/MatUi/`, `UiAssets`), never as a copy; the accent is the one line in
+  `src/MatBiz/wwwroot/css/app.css` and `AppPlatform.Accent`. The content security policy forbids inline script and inline style.
+- `src/MatBiz/MatPlatform/` is a copy of MatDesign's MatPlatform (`tools/matplatform-copy.js` from a worktree of MatDesign `origin/dev`);
+  never edit it, a test checks the hashes in `matplatform.version`. MatPlatform's tag helpers live in the host, so a page of MatBiz.Web
+  draws them through a host partial (`<partial name="_Connections" />`).
 - `section` is a Razor keyword.
 - `jsonb` columns cannot be searched with `Contains` in LINQ.
 - Playwright only with its own headless shell (`%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*`), never Edge or Chrome on

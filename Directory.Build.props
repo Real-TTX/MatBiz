@@ -18,6 +18,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- The toolkit MatUi (NuGet package from GitHub Packages, source "matthix" in nuget.config): CSS, script, sprite, Razor helpers. -->
+  <PropertyGroup>
+    <MatUiVersion>0.18.1</MatUiVersion>
+  </PropertyGroup>
+
   <!-- ============================================================= -->
   <!--  Versioning (single source of truth: Major/Minor below)        -->
   <!--                                                                 -->

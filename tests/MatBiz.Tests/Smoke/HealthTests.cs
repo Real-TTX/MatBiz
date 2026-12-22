@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using MatBiz.Host;
 using MatBiz.Tests.Support;
+using MatPlatform;
 
 namespace MatBiz.Tests.Smoke;
 
@@ -16,8 +17,9 @@ public sealed class HealthTests
         using var response = await app.CreateClient().GetAsync(new Uri("/api/health", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var answer = await response.Content.ReadFromJsonAsync<HealthCheck.HealthAnswer>();
+        var answer = await response.Content.ReadFromJsonAsync<MatHealth>();
         Assert.Equal("ok", answer?.Status);
+        Assert.Equal("matbiz", answer?.App);
         Assert.Equal(AppInfo.Version, answer?.Version);
         Assert.False(string.IsNullOrWhiteSpace(answer?.Version));
     }
@@ -43,7 +45,7 @@ public sealed class HealthTests
         using var response = await app.CreateClient().GetAsync(new Uri("/api/health", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        var answer = await response.Content.ReadFromJsonAsync<HealthCheck.HealthAnswer>();
+        var answer = await response.Content.ReadFromJsonAsync<MatHealth>();
         Assert.Equal("down", answer?.Status);
     }
 

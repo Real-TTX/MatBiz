@@ -1,0 +1,10 @@
+@page
+@model MatBiz.Web.Pages.Settings.ConnectionsModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["connections.Title"].Value;
+    ViewData["PageSub"] = L["connections.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["connections.Settings"].Value, null), (L["connections.Title"].Value, null) };
+}
+@* the Connections area of MatPlatform, the same in every Mat app: the host draws it (its partial _Connections holds <mat-connections />) *@
+<partial name="_Connections" />

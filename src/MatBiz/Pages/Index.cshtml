@@ -1,16 +1,10 @@
 @page
 @{
-    // no layout until F-05 brings MatUi and the shell
-    Layout = null;
+    ViewData["Title"] = L["host.Index.Title"].Value;
 }
-<!DOCTYPE html>
-<html lang="@MatBiz.Kernel.Texts.BizLanguages.Current">
-<head>
-  <meta charset="utf-8">
-  <title>MatBiz</title>
-</head>
-<body>
-  <p>@L["host.Index.Sentence"]</p>
-  <p>@L["host.Index.Version", AppInfo.Version]</p>
-</body>
-</html>
+<div class="mat-card">
+    <div class="mat-card__body">
+        <p>@L["host.Index.Sentence"]</p>
+        <p>@L["host.Index.Version", AppInfo.Version]</p>
+    </div>
+</div>

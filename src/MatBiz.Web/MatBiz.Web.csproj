@@ -22,6 +22,11 @@
     <ProjectReference Include="..\Modules\**\*.csproj" />
   </ItemGroup>
 
+  <!-- The toolkit as a package (no copy in wwwroot): its files under /_content/MatUi/, its Razor helpers (MatUi.Razor). -->
+  <ItemGroup>
+    <PackageReference Include="MatUi" Version="$(MatUiVersion)" />
+  </ItemGroup>
+
   <!-- The implicit usings of the web SDK (a Razor class library has only those of the base library). -->
   <ItemGroup>
     <Using Include="Microsoft.AspNetCore.Builder" />

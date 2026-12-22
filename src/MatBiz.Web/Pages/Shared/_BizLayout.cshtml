@@ -1,0 +1,16 @@
+@inject MatBiz.Kernel.Hosting.IBizHost Host
+@*
+    The layout of every page of MatBiz.Web: it sits inside the layout of whoever hosts MatBiz (IBizHost.Layout: "_Layout" of the standalone MatBiz, later
+    MatCloud's). MatBiz.Web has no _ViewStart (a host's own one at the same path would hide it): every page says Layout = "_BizLayout"; itself.
+    The page's ViewData (Title, PageSub, Crumbs, Width, OwnHead) and its sections go through to the host's layout.
+*@
+@{
+    Layout = Host.Layout;
+}
+@RenderBody()
+@section TopActions {
+    @await RenderSectionAsync("TopActions", required: false)
+}
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

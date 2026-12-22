@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-02]
-status: offen
+status: fertig
 ---
 
 # F-05 · MatUi als Paket, Shell-Layout, MatPlatform 2.7.0

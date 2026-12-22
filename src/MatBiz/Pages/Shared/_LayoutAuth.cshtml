@@ -1,0 +1,34 @@
+@inject Assets Toolkit
+@inject ShellRoot Root
+@{
+    // A page without the menu (sign-in, first setup; K-03): a centred card on the plain page background (MatUi mat-auth). The page draws its card
+    // (mat-auth__card) itself; ViewData["Title"] names it.
+    var title = ViewData["Title"] as string ?? "MatBiz";
+}
+<!DOCTYPE html>
+<html @Root.Attributes()>
+<head>
+    <partial name="_Head" model="title" />
+</head>
+<body>
+    <a class="mat-skip" href="#main">@L["host.Shell.SkipToContent"]</a>
+    @Html.Raw(Toolkit.Sprite)
+
+    <main class="mat-auth" id="main">
+        @RenderBody()
+    </main>
+
+    @if (TempData["Flash"] is string flash)
+    {
+        <div data-toast="@flash" data-tone="success" hidden></div>
+    }
+
+    @if (TempData["FlashError"] is string flashError)
+    {
+        <div data-toast="@flashError" data-tone="danger" hidden></div>
+    }
+
+    <script src="@UiAssets.Script" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

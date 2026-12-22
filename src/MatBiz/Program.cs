@@ -1,13 +1,18 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using MatBiz.Host;
 using MatBiz.Host.Platform;
+using MatBiz.Host.Shell;
 using MatBiz.Kernel;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Hosting;
+using MatPlatform;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.WebEncoders;
 
 // The image checks itself (HEALTHCHECK in the Dockerfile): it needs no curl.
 if (args.Contains("--healthcheck"))
@@ -62,6 +67,24 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
+// Razor writes letters such as ä as they are, not as &#xE4;.
+builder.Services.Configure<WebEncoderOptions>(o => o.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
+
+// MatUi from its package: its files under /_content/MatUi/ also when started without a launch profile (dotnet run --no-launch-profile); a
+// published app has them in wwwroot and no manifest, so this changes nothing there.
+builder.WebHost.UseStaticWebAssets();
+builder.Services.AddSingleton<Assets>();
+builder.Services.AddSingleton<ShellRoot>();
+
+// The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2) from the copy of MatPlatform: /api, /api/health, /api/state, /api/connections with
+// MAT_API_KEY (or later a token of MatIdentity), the Connections area for administrators, MAT_FRAME_ANCESTORS. AppPlatform describes MatBiz.
+builder.AddMatPlatform<AppPlatform>(AppPlatform.Describe, o =>
+{
+    o.DataDirectory = settings.DataDirectory;
+    o.DefaultLanguage = BizLanguages.Default;
+    o.ConnectionsAccess = http => Task.FromResult(http.RequestServices.GetRequiredService<IBizHost>().Actor.IsAdmin);
+});
+
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
@@ -72,11 +95,14 @@ if (settings.Database.EnsureOnStart)
     await BizDatabase.EnsureDatabaseAsync(settings.Database, app.Logger);
 }
 
+app.UseMiddleware<SecurityHeaders>();
 app.UseForwardedHeaders();
+app.UseStaticFiles();
 app.UseRequestLocalization();
 app.UseRouting();
+app.UseRateLimiter();
 
-app.MapHealth();
+app.MapMatPlatform();
 app.MapMatBizWeb();
 app.MapRazorPages();
 

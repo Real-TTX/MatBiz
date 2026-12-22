@@ -1,5 +1,10 @@
+@* The imports of the host's pages and layouts: MatUi's helpers, MatPlatform's tag helpers (<mat-connections />) and the texts as L. *@
 @using MatBiz.Host
+@using MatBiz.Host.Shell
 @using MatBiz.Web.Texts
+@using MatUi.Razor
 @using Microsoft.Extensions.Localization
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@addTagHelper *, MatUi
+@addTagHelper *, MatBiz
 @inject IStringLocalizer<SharedResource> L

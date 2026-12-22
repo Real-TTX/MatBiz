@@ -1,0 +1,112 @@
+@inject Assets Toolkit
+@inject ShellRoot Root
+@{
+    // The shell of MatBiz (MatUi's skeleton: mat-app, mat-nav, mat-topbar, mat-page). A page fills in ViewData: Title, PageSub (one line under the title),
+    // Crumbs (the breadcrumb: a list of (Text, Url?), the last one is the page), Width ("narrow" or "wide"), OwnHead (the page draws its own head).
+    // The pages of MatBiz.Web come here through their _BizLayout (IBizHost.Layout).
+    var title = ViewData["Title"] as string ?? "MatBiz";
+    var sub = ViewData["PageSub"] as string;
+    var crumbs = ViewData["Crumbs"] as IReadOnlyList<(string Text, string? Url)> ?? [];
+    var width = ViewData["Width"] as string;
+    var ownHead = ViewData["OwnHead"] is true;
+    var pageClass = width switch
+    {
+        "narrow" => "mat-page mat-page--narrow",
+        "wide" => "mat-page mat-page--wide",
+        _ => "mat-page",
+    };
+}
+<!DOCTYPE html>
+<html @Root.Attributes()>
+<head>
+    <partial name="_Head" model="title" />
+</head>
+<body>
+    <a class="mat-skip" href="#main">@L["host.Shell.SkipToContent"]</a>
+    @Html.Raw(Toolkit.Sprite)
+
+    <div class="mat-app">
+        <aside class="mat-nav" id="mat-nav">
+            <div class="mat-nav__brand">
+                <a href="/" aria-label="@L["host.Shell.HomeLabel"]">
+                    <img class="mat-brandmark" src="~/logo.svg" alt="" width="38" height="38" />
+                    <span>
+                        <span class="mat-nav__name">MatBiz</span>
+                        <span class="mat-nav__tagline">@L["host.Shell.Tagline"]</span>
+                    </span>
+                </a>
+                <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-nav__close" data-nav-close aria-label="@L["host.Shell.CloseMenu"]">@UiHtml.Icon("x")</button>
+            </div>
+
+            <partial name="_Menu" />
+
+            <div class="mat-nav__foot">
+                <div class="mat-nav__version">MatBiz @AppInfo.Version</div>
+            </div>
+        </aside>
+
+        <div class="mat-main">
+            <header class="mat-topbar">
+                <button type="button" class="mat-burger" data-nav-toggle aria-label="@L["host.Shell.OpenMenu"]" aria-controls="mat-nav" aria-expanded="false">@UiHtml.Icon("menu")</button>
+                <nav class="mat-crumbs" aria-label="@L["host.Shell.Breadcrumb"]">
+                    <ol>
+                        @if (crumbs.Count == 0)
+                        {
+                            <li aria-current="page">@title</li>
+                        }
+                        else
+                        {
+                            @for (var i = 0; i < crumbs.Count; i++)
+                            {
+                                var crumb = crumbs[i];
+                                if (i == crumbs.Count - 1 || crumb.Url is null)
+                                {
+                                    <li aria-current="@(i == crumbs.Count - 1 ? "page" : null)">@crumb.Text</li>
+                                }
+                                else
+                                {
+                                    <li><a href="@crumb.Url">@crumb.Text</a></li>
+                                }
+                            }
+                        }
+                    </ol>
+                </nav>
+                <div class="mat-topbar__actions">
+                    @await RenderSectionAsync("TopActions", required: false)
+                </div>
+            </header>
+
+            <main class="@pageClass" id="main">
+                @if (!ownHead)
+                {
+                    <div class="mat-page__head">
+                        <div class="mat-page__title">
+                            <h1>@title</h1>
+                            @if (!string.IsNullOrEmpty(sub))
+                            {
+                                <p class="mat-page__sub">@sub</p>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    @* after a save the page redirects and shows what was done as a toast *@
+    @if (TempData["Flash"] is string flash)
+    {
+        <div data-toast="@flash" data-tone="success" hidden></div>
+    }
+
+    @if (TempData["FlashError"] is string flashError)
+    {
+        <div data-toast="@flashError" data-tone="danger" hidden></div>
+    }
+
+    <script src="@UiAssets.Script" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

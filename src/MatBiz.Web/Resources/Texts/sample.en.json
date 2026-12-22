@@ -1,5 +1,10 @@
 {
   "sample.Title": "Sample notes",
+  "sample.Sub": "The notes of the sample module, from the same service as the API.",
+  "sample.Column.Title": "Title",
+  "sample.Column.Text": "Text",
+  "sample.Empty.Title": "No notes yet",
+  "sample.Empty.Text": "The sample module has no notes.",
   "sample.Note.First.Title": "First note",
   "sample.Note.First.Text": "This note comes from the service of the sample module.",
   "sample.Note.Second.Title": "Second note",
