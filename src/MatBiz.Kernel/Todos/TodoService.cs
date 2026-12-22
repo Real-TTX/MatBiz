@@ -255,6 +255,13 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
         return (await ToDtosAsync(rows, ct)).ToDictionary(d => d.Id, d => (object)d);
     }
 
+    /// <summary>
+    /// Whether the person <paramref name="personId"/> with <paramref name="rights"/> sees the point <paramref name="id"/> in the actor's company
+    /// (the notifications ask it before they tell a subscriber about a point).
+    /// </summary>
+    internal Task<bool> SeesAsync(Guid id, long personId, IReadOnlySet<string> rights, bool isAdmin, CancellationToken ct) =>
+        Visible(host.Actor with { PersonId = personId, Rights = rights, IsAdmin = isAdmin }).AnyAsync(t => t.AppId == id, ct);
+
     // ------------------------------------------------------------------------------------------------------------- rules
 
     /// <summary>The text of <paramref name="key"/> with <paramref name="args"/>; the text without them when they do not fit its placeholders.</summary>

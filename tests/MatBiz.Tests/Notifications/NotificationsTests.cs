@@ -234,6 +234,23 @@ public sealed class NotificationsTests(BizFactory app)
         Assert.Equal(["Alt und ungelesen", "Nach 29 Tagen", "Nach 31 Tagen"], bodies);
     }
 
+    [DatabaseFact]
+    public async Task A_subscriber_is_told_only_about_tasks_they_see()
+    {
+        var company = await app.CreateCompanyAsync("Benachrichtigungen H " + NotificationKit.Tag());
+        var maria = await app.ActorAsync(await app.CreatePersonAsync(company.Id, "manager"), company);
+        var carl = await app.ActorAsync(await app.CreatePersonAsync(company.Id, "staff"), company);
+        Assert.Equal([TodoEvents.Created], await app.NotificationsAsync(maria, n => n.SetSubscriptionsAsync([TodoEvents.Created])));
+
+        // Carl's own task is his: Maria does not see it and is not told; one given to her she sees
+        await app.AsAsync(carl, sp => sp.GetRequiredService<ITodos>().CreateAsync(new TodoInput("Nur für Carl")));
+        var given = await app.AsAsync(carl, sp => sp.GetRequiredService<ITodos>().CreateAsync(new TodoInput("Für Maria", AssigneePersonId: maria.PersonId)));
+        await app.DispatchAsync();
+
+        var told = Assert.Single((await app.NotificationsAsync(maria, n => n.ListAsync(new NotificationQuery()))).Items);
+        Assert.Equal((new RecordRef(TodoService.RecordType, given.Id), NotificationReasons.Assigned), (told.Record, told.Reason));
+    }
+
     [Fact]
     public void The_options_read_their_section_and_stay_within_a_year()
     {

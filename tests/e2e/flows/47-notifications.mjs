@@ -1,7 +1,7 @@
-// Notifications and "Aufgaben" (K-17): the test account subscribes to "Eine Aufgabe wurde angelegt", Lena Brandt (RoleDemo) writes a task in a
-// browser of her own, the app's own dispatcher tells the test account within seconds: the bell counts it, the list shows it, opening it marks
-// it read. Then the test account writes an own task and ticks it off. Every page in 1360 px and 390 px. Rights, sources, the clean-up and the
-// API are checked by the server tests (MatBiz.Tests.Notifications).
+// Notifications and "Aufgaben" (K-17): the test account subscribes to "Eine Notiz wurde gespeichert" (the sample module), Lena Brandt (RoleDemo)
+// writes a note in a browser of her own, the app's own dispatcher tells the test account within seconds: the bell counts it, the list shows it,
+// opening it leads to the note and marks it read. Then the test account writes an own task and ticks it off. Every page in 1360 px and
+// 390 px. Rights, sources, the clean-up and the API are checked by the server tests (MatBiz.Tests.Notifications).
 
 /** The README pictures of this flow (shots.mjs). */
 export const shots = [
@@ -28,17 +28,17 @@ export default async function notifications({ page, base, view, check, shot, noO
     check((await look(page)) === 'airy', `${path} has data-look="airy"`);
   }
 
-  // subscribe to "Eine Aufgabe wurde angelegt"
+  // subscribe to "Eine Notiz wurde gespeichert"
   await page.goto(base + '/Notifications/Settings', { waitUntil: 'networkidle' });
-  const created = page.locator('main #sub-kernel-todo-created');
-  check(await created.count() === 1, 'the settings offer the event kernel.todo.created');
+  const created = page.locator('main #sub-sample-note-saved');
+  check(await created.count() === 1, 'the settings offer the event sample.note.saved');
   if (!(await created.isChecked())) {
-    await page.locator('main label[for="sub-kernel-todo-created"]').click();
+    await page.locator('main label[for="sub-sample-note-saved"]').click();
   }
   await submit(page, page.locator('main #subscriptions-save'));
-  check(await page.locator('main #sub-kernel-todo-created').isChecked(), 'the subscription is saved');
+  check(await page.locator('main #sub-sample-note-saved').isChecked(), 'the subscription is saved');
 
-  // Lena writes a task in a browser of her own
+  // Lena writes a note in a browser of her own
   const title = `E2E Lena ${view.width}`;
   const browser = page.context().browser();
   const her = await browser.newContext({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile, hasTouch: view.isMobile, locale: 'de-DE', colorScheme: view.colorScheme });
@@ -48,10 +48,11 @@ export default async function notifications({ page, base, view, check, shot, noO
     await lenaPage.fill('#login-form input[name="Email"]', lena.email);
     await lenaPage.fill('#login-form input[name="Password"]', lena.password);
     await Promise.all([lenaPage.waitForNavigation({ waitUntil: 'networkidle' }), lenaPage.click('#login-form button[type="submit"]')]);
-    await lenaPage.goto(base + '/Todos/Edit', { waitUntil: 'networkidle' });
+    await lenaPage.goto(base + '/sample/Edit', { waitUntil: 'networkidle' });
     await lenaPage.fill('main input[name="Title"]', title);
-    await submit(lenaPage, lenaPage.locator('main #todo-form button[type="submit"]').first());
-    check(new URL(lenaPage.url()).pathname === '/Todos', `Lena's task is saved (${lenaPage.url()})`);
+    await lenaPage.fill('main textarea[name="Body"]', 'Ende zu Ende');
+    await submit(lenaPage, lenaPage.locator('main form.mat-form button[type="submit"]').first());
+    check(new URL(lenaPage.url()).pathname === '/sample', `Lena's note is saved (${lenaPage.url()})`);
   } finally {
     await her.close();
   }
@@ -68,8 +69,9 @@ export default async function notifications({ page, base, view, check, shot, noO
   check(await noOverflow(page), `the notifications fit ${view.width} px`);
   await shot('notifications');
 
-  // open it: it is read
+  // open it: the note opens, and the notification is read
   await submit(page, row.locator('button.mat-item__main'));
+  check(new URL(page.url()).pathname === '/sample/Edit', `the notification opens the note (${page.url()})`);
   await page.goto(base + '/Notifications', { waitUntil: 'networkidle' });
   const readRow = page.locator('main #notification-list li', { hasText: title });
   check(await readRow.count() === 1 && !(await readRow.first().getAttribute('class'))?.includes('is-unread'), 'the opened notification is read');

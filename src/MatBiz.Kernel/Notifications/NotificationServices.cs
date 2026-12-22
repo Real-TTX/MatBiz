@@ -52,6 +52,6 @@ internal static class NotificationServices
         services.TryAddScoped(sp => new NotificationDispatcher(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IEventCatalog>(), sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<IAccounts>(), sp.GetRequiredService<IPeopleReader>(), sp.GetRequiredService<IRightsResolver>(),
-            sp.GetRequiredService<NotificationOptions>()));
+            sp.GetRequiredService<Todos.TodoService>(), sp.GetRequiredService<NotificationOptions>()));
     }
 }

@@ -19,7 +19,8 @@ namespace MatBiz.Kernel.Notifications;
 /// with an <c>assigneePersonId</c>; once per point and person). Nobody is told about what they did themselves, nobody about a module they may
 /// not read, nobody about an event of a module that is off in the company, and an event delivered twice tells nobody twice. The title is the
 /// event's description in the catalogue (a text key, read in each person's language), the second line the <c>name</c>, <c>title</c> or
-/// <c>number</c> of the payload. Afterwards the read notifications of the persons told that are older than <see cref="NotificationOptions.KeepDays"/> go.
+/// <c>number</c> of the payload. A subscriber is told about a task (<c>kernel.todo</c>)
+/// only when it sees that task. Afterwards the read notifications of the persons told that are older than <see cref="NotificationOptions.KeepDays"/> go.
 /// </summary>
 internal sealed class NotificationDispatcher(
     IBizHost host,
@@ -29,6 +30,7 @@ internal sealed class NotificationDispatcher(
     IAccounts accounts,
     IPeopleReader people,
     IRightsResolver rights,
+    Todos.TodoService todos,
     NotificationOptions options) : IEventHandler
 {
     /// <summary>The title of a notification about a point given to the person.</summary>
@@ -98,7 +100,8 @@ internal sealed class NotificationDispatcher(
             {
                 var granted = await rights.ResolveAsync(account, company, person.IsAdmin, ct);
                 if (!NotificationRules.MayRead(definition.ModuleId, granted, person.IsAdmin, catalogue)
-                    || (kind?.Right is { } right && !person.IsAdmin && !granted.Contains(right)))
+                    || (kind?.Right is { } right && !person.IsAdmin && !granted.Contains(right))
+                    || (recordType == Todos.TodoService.RecordType && recordId is { } todo && !await todos.SeesAsync(todo, account, granted, person.IsAdmin, ct)))
                 {
                     continue;
                 }

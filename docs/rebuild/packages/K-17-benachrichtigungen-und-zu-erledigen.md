@@ -146,7 +146,9 @@ DTOs in `src/MatBiz.Contracts/Notifications/` und `…/Todos/`; alle Dienste han
 - **Lesen eines Moduls:** Eine Person darf ein Modul lesen, wenn sie Verwalter ist, das Modul in der Firma kein Recht erklärt oder sie eines
   seiner Rechte hat (`NotificationRules.MayRead`); für den Kern heißt das: eines der Rechte `kernel.*`. Erklärt die Datensatzart des
   Ereignisses (`RecordType(…)`) ein Recht, braucht der Empfänger auch das. Abonnieren lässt sich nur, was `IEventCatalog` für die Firma
-  zeigt (Kern und eingeschaltete Module) und die Person lesen darf; der Dispatcher prüft beim Zustellen dasselbe noch einmal.
+  zeigt (Kern und eingeschaltete Module) und die Person lesen darf; der Dispatcher prüft beim Zustellen dasselbe noch einmal. Über eine
+  Aufgabe (`kernel.todo.*`) hört ein Abonnent nur, wenn er sie sieht (`TodoService.SeesAsync`); die Ereignisse des Kerns abonnieren also nur
+  Personen mit einem Recht `kernel.*` (Verwaltung), alle anderen erfahren von Aufgaben über die Zuweisung.
 - **Zuweisung:** `assigned` kommt aus `kernel.todo.created` und `kernel.todo.changed` mit `assigneePersonId` (statt der Aufgaben aus
   Generation 2), einmal je Punkt und Person.
 - **Zweite Zeile eines Punkts:** der Textschlüssel des Titels mit `.Line` dahinter, wenn der Katalog ihn hat, mit denselben Werten (`Args`
