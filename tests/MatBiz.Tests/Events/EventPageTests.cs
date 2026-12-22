@@ -55,7 +55,6 @@ public sealed partial class EventPageTests(EventsFactory app)
     [Fact]
     public void Keys_built_at_run_time_exist()
     {
-        TextCatalog.AddSource(typeof(Web.Hosting.MatBizWeb).Assembly);
         foreach (var state in Enum.GetValues<DeliveryState>())
         {
             foreach (var language in BizLanguages.Codes)

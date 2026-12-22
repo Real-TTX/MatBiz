@@ -96,7 +96,6 @@ public sealed class EventCatalogTests
     /// <summary>The events of the kernel and of the modules of the product (no development module), from the register as the app builds it.</summary>
     private static IReadOnlyList<EventDefinition> ProductEvents()
     {
-        TextCatalog.AddSource(typeof(Web.Hosting.MatBizWeb).Assembly);
         var services = new ServiceCollection().AddLogging();
         services.AddMatBizKernel(new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();

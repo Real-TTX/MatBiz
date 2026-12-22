@@ -320,7 +320,6 @@ public sealed class MenuTests
 
         public MenuKit(string[] on, IMenuAreas? areas = null, IMenuPages? pages = null, IMenuBadge[]? badges = null, KernelMenuEntry[]? more = null)
         {
-            TextCatalog.AddSource(typeof(Web.Hosting.MatBizWeb).Assembly);
             _modules = new FixedModules([new MoneyModule(), new StockModule(), new ShopModule()], on);
             _areas = areas ?? new FixedMenuAreas();
             _pages = pages ?? new EveryMenuPage();

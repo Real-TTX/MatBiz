@@ -19,7 +19,6 @@ public sealed class PlaceTests : IDisposable
     public PlaceTests(BizFactory app)
     {
         _app = app;
-        TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de");
     }
 

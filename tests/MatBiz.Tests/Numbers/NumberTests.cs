@@ -206,7 +206,6 @@ public sealed class NumberTests(NumbersFactory app)
     [Fact]
     public void The_four_problems_of_a_pattern_say_what_NumberPattern_says_in_both_languages()
     {
-        TextCatalog.AddSource(typeof(NumbersApi).Assembly);
         Assert.Equal(NumberPattern.Texts.Keys.Order(StringComparer.Ordinal), NumberRangeService.ProblemKeys.Keys.Order(StringComparer.Ordinal));
         foreach (var (problem, key) in NumberRangeService.ProblemKeys)
         {

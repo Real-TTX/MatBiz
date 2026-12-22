@@ -59,7 +59,6 @@ public sealed class SettingsTests
     [Fact]
     public void Every_error_and_group_has_a_text()
     {
-        MatBiz.Kernel.Texts.TextCatalog.AddSource(typeof(MatBiz.Web.Hosting.MatBizWeb).Assembly);
         string[] keys =
         [
             SettingRules.Required, SettingRules.NotBool, SettingRules.NotOption, SettingRules.NotUrl, SettingRules.NotEmail, SettingRules.NotNumber,

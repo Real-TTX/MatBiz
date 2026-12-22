@@ -50,7 +50,6 @@ public sealed class MailPageTests(MailFactory app)
     [Fact]
     public void Keys_built_at_run_time_exist()
     {
-        TextCatalog.AddSource(typeof(Web.Hosting.MatBizWeb).Assembly);
         var keys = Enum.GetNames<MailDeliveryState>().Select(s => "mail.State." + s)
             .Concat(Enum.GetNames<MailWay>().Select(w => "mail.WayName." + w))
             .Concat(Enum.GetNames<MailRoute>().Select(r => "mail.Route." + r))

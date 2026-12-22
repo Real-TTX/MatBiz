@@ -10,7 +10,6 @@ public sealed class EditionFileTests
 {
     static EditionFileTests()
     {
-        TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
         TextCatalog.AddSource(typeof(EditionsFactory).Assembly);
     }
 

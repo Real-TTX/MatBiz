@@ -208,7 +208,6 @@ public sealed class BackupPageTests
     [InlineData(typeof(DayOfWeek), "backup.Day.")]
     public void Keys_built_at_run_time_exist(Type values, string prefix)
     {
-        TextCatalog.AddSource(typeof(Program).Assembly);
         foreach (var name in Enum.GetNames(values))
         {
             foreach (var language in BizLanguages.Codes)

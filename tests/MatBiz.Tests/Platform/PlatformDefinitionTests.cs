@@ -86,8 +86,7 @@ public sealed class PlatformDefinitionTests
     [Fact]
     public void The_texts_follow_the_language()
     {
-        // the texts of the pages (the entry of the sample module), also when no app ran before in this process
-        MatBiz.Kernel.Texts.TextCatalog.AddSource(typeof(MatBiz.Web.Hosting.MatBizWeb).Assembly);
+        // the texts of the pages (the entry of the sample module) come from Support/TextSources, also when no app ran before in this process
         var de = MatPlatformBuilder.Build(o => AppPlatform.Describe(o, Full()), "de");
         var en = MatPlatformBuilder.Build(o => AppPlatform.Describe(o, Full()), "en");
 

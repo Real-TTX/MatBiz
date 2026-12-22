@@ -8,8 +8,6 @@ namespace MatBiz.Tests.Home;
 /// <summary>The time of "Heute" (K-18) as pure functions: the days of each period, the boundaries in the company's zone, the greeting after the hour.</summary>
 public sealed class HomePeriodTests
 {
-    static HomePeriodTests() => TextCatalog.AddSource(typeof(MatBizWeb).Assembly);
-
     [Theory]
     [InlineData(HomePeriod.Week, "2026-12-22", "2026-12-21", "2026-12-27")] // a Tuesday
     [InlineData(HomePeriod.Week, "2026-12-21", "2026-12-21", "2026-12-27")] // a Monday is the first day
