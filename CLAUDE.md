@@ -11,7 +11,7 @@ text catalogue in German and English; code and comments English, docs German.
 - `node docs/rebuild/plan.mjs` shows what can start now; `--check` validates the whole plan.
 - One package per branch `wp/<id>-<short-name>`, in its own worktree off `next`. Do only what the package file
   (`docs/rebuild/packages/<id>-*.md`) lists under "Umfang"; everything under "Nicht im Umfang" belongs to another package.
-- Keep `status:` in the head of the package file current (`offen`, `in Arbeit`, `blockiert`, `fertig`).
+- Keep `status:` in the head of the package file current (`offen`, `in-arbeit`, `blockiert`, `fertig`).
 
 ## Generation 2
 
