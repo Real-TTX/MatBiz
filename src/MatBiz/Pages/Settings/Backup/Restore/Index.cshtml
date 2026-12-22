@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = L["backup.Restore.Title"].Value;
     ViewData["PageSub"] = L["backup.Restore.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Restore.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, "/Settings"), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Restore.Title"].Value, null) };
     ViewData["Width"] = "narrow";
 }
 <div class="mat-stack">
@@ -13,11 +13,18 @@
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Restore.Upload"]</h2></div>
             <div class="mat-card__body mat-form">
-                <mat-field name="file" kind="file" label="@L["backup.Restore.File"]" hint="@L["backup.Restore.FileHint"]" accept=".mbbackup,.enc,.zip" full />
+                @* not mat-field: its file field always offers to paste a picture (P-16) *@
+                <div class="mat-field mat-field--full">
+                    <label class="mat-label" for="file">@L["backup.Restore.File"]</label>
+                    <div class="mat-upload" data-upload>
+                        <input class="mat-upload__input" type="file" id="file" name="file" accept=".mbbackup,.enc,.zip" aria-describedby="file-error" />
+                    </div>
+                    <span class="mat-error" id="file-error"></span>
+                </div>
                 <mat-field name="passphrase" id="upload-passphrase" kind="password" label="@L["backup.Field.Passphrase"]" hint="@L["backup.Restore.PassphraseHint"]" autocomplete="off" full />
+                <div class="mat-btn-row mat-btn-row--plain"><button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("arrow-right")<span>@L["backup.Restore.Next"]</span></button></div>
             </div>
         </div>
-        <mat-buttons save="@L["backup.Restore.Next"].Value" save-icon="upload" />
     </form>
 
     <div class="mat-card" id="restore-targets">
@@ -59,7 +66,7 @@
                         <tr>
                             <td class="mat-table__primary mat-mono" data-label="@L["backup.Restore.FileName"]">@file.Name<br /><span class="mat-hint">@UiDates.Stamp(file.CreatedUtc)</span></td>
                             <td data-label="@L["backup.Index.Size"]">@UiHtml.Bytes(file.Size)</td>
-                            <td data-label="@L["backup.Restore.Choose"]">
+                            <td class="mat-table__cell-actions" data-label="@L["backup.Restore.Choose"]">
                                 <form method="post" asp-page-handler="Fetch" class="mat-form">
                                     <input type="hidden" name="targetId" value="@Model.TargetId" />
                                     <input type="hidden" name="name" value="@file.Name" />
@@ -94,7 +101,7 @@
                     {
                         <tr>
                             <td class="mat-table__primary" data-label="@L["backup.Restore.FileName"]">@UiDates.Stamp(file.CreatedUtc)<br /><span class="mat-hint mat-mono">@file.Name</span></td>
-                            <td data-label="@L["backup.Restore.Choose"]">
+                            <td class="mat-table__cell-actions" data-label="@L["backup.Restore.Choose"]">
                                 <form method="post" asp-page-handler="Safety">
                                     <input type="hidden" name="name" value="@file.Name" />
                                     <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("restore")<span>@L["backup.Restore.Choose"]</span></button>

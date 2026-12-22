@@ -18,6 +18,7 @@
     <a class="mat-btn mat-btn--secondary" href="/Settings/Mail/Log">@L["mail.Log.Title"]</a>
 }
 <div class="mat-alert @(view.Status.Available ? "mat-alert--info" : "mat-alert--warning")" role="status" id="mail-way">
+    @UiHtml.Icon(view.Status.Available ? "info" : "alert")
     <div class="mat-alert__body">@Model.WaySentence</div>
 </div>
 <partial name="_MatFormSummary" model="ViewData.ModelState" />
@@ -73,6 +74,7 @@
                 @if (Model.TestError is { } error)
                 {
                     <div class="mat-alert mat-alert--danger" role="alert" id="mail-test-error">
+                        @UiHtml.Icon("alert")
                         <div class="mat-alert__body">@error</div>
                     </div>
                 }

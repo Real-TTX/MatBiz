@@ -32,6 +32,7 @@
   "host.Theme.Light": "Hell",
   "host.Theme.Dark": "Dunkel",
   "host.Devices.Title": "Verbundene Geräte",
+  "host.Devices.Tab": "Geräte",
   "host.Devices.Sub": "Programme auf deinen Computern und Telefonen, die in deinem Namen mit MatBiz arbeiten.",
   "host.Devices.UnknownDevice": "Unbekanntes Gerät",
   "host.Devices.RevokedAudit": "Gerät {0} von {1} getrennt.",

@@ -4,7 +4,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["rights.Title"].Value;
     ViewData["PageSub"] = L["rights.People.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.People"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.People"].Value, null) };
     var rows = Model.People.Items;
     var empty = Model.Toolbar.AnyActive
         ? new EmptyStateModel("search", L["rights.People.NoMatch.Title"].Value, L["rights.People.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["rights.People.Reset"].Value)

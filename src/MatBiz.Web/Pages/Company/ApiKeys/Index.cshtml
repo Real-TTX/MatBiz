@@ -4,11 +4,15 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["rights.Title"].Value;
     ViewData["PageSub"] = L["rights.ApiKeys.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.ApiKeys"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.ApiKeys"].Value, null) };
     var empty = new EmptyStateModel("plug", L["rights.ApiKeys.Empty.Title"].Value, L["rights.ApiKeys.Empty.Text"].Value, true, "/Company/ApiKeys/Create", L["rights.ApiKeys.New"].Value);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--primary" href="/Company/ApiKeys/Create">@L["rights.ApiKeys.New"]</a>
+    @* the empty list offers the same button itself *@
+    @if (Model.Keys.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Company/ApiKeys/Create">@L["rights.ApiKeys.New"]</a>
+    }
 }
 <partial name="_AccessTabs" model="@("ApiKeys")" />
 <div id="api-keys">

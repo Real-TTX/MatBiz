@@ -10,7 +10,8 @@
     ViewData["Width"] = "narrow";
 }
 @section TopActions {
-    @if (Model.List is { } shown)
+    @* a list without values offers the same button itself *@
+    @if (Model.List is { Values.Count: > 0 } shown)
     {
         <a class="mat-btn mat-btn--primary" href="/Settings/Lookups/Edit?list=@Uri.EscapeDataString(shown.Key)">@L["fields.Values.NewValue"]</a>
     }
@@ -43,7 +44,7 @@
                 <partial name="_MatFormSummary" model="ViewData.ModelState" />
             }
             <input type="hidden" name="list" value="@list.Key" />
-            <div class="mat-card mat-card--flush">
+            <div class="mat-card mat-card--flush mat-overflow-hidden">
                 <div class="mat-card__head"><h2 class="mat-card__title">@L["fields.Values.Title"]</h2></div>
                 <ul class="mat-itemlist" data-itemlist data-reorder aria-label="@L["fields.Values.Title"]">
                     @foreach (var value in list.Values)
@@ -52,7 +53,6 @@
                             <a class="mat-item__main" href="/Settings/Lookups/Edit?list=@Uri.EscapeDataString(list.Key)&amp;key=@Uri.EscapeDataString(value.Key)">
                                 <span class="mat-item__body">
                                     <span class="mat-item__title">@value.Label</span>
-                                    <span class="mat-item__text mat-mono">@value.Key</span>
                                 </span>
                                 @if (!value.Active)
                                 {
@@ -68,7 +68,13 @@
                 </ul>
             </div>
             <p class="mat-hint">@L["fields.Values.Order.Hint"]</p>
-            <mat-buttons save="@L["fields.Values.Order"].Value" back="/Settings/Lookups" />
+            <div class="mat-actions">
+                <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("save")<span>@L["fields.Values.Order"]</span></button>
+                @if (!list.IsOwn)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="/Settings/Lookups">@UiHtml.Icon("back")<span>@UiTexts.Get("Buttons.Back")</span></a>
+                }
+            </div>
         </form>
     }
 }

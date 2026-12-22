@@ -134,7 +134,6 @@
   "backup.Restore.Sub": "Bring a backup back: upload it or choose it at a target.",
   "backup.Restore.Upload": "Upload a file",
   "backup.Restore.File": "Backup",
-  "backup.Restore.FileHint": "A file .mbbackup or .mbbackup.enc.",
   "backup.Restore.ChooseFile": "Please choose the file of the backup.",
   "backup.Restore.PassphraseHint": "Only for an encrypted backup.",
   "backup.Restore.Next": "Next",

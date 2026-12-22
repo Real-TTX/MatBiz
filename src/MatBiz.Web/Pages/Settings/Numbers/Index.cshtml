@@ -4,7 +4,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["numbers.Title"].Value;
     ViewData["PageSub"] = L["numbers.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["numbers.Settings"].Value, null), (L["numbers.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["numbers.Settings"].Value, "/Settings"), (L["numbers.Title"].Value, null) };
 }
 <div class="mat-list">
     @if (Model.Ranges.Count == 0)

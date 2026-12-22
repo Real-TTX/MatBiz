@@ -29,7 +29,7 @@
                 @if (todo.DueDate is { } due)
                 {
                     <dt>@L["todos.Field.Due"]</dt>
-                    <dd>@due.ToString("d")</dd>
+                    <dd>@due.ToString("d", MatBiz.Kernel.Home.HomeClock.CultureOf(MatBiz.Kernel.Texts.BizLanguages.Current))</dd>
                 }
                 @if (todo.AssigneeName is { } name)
                 {

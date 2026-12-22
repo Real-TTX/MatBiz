@@ -5,7 +5,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["rights.Title"].Value;
     ViewData["PageSub"] = L["rights.Roles.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.Roles"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.Roles"].Value, null) };
 }
 @section TopActions {
     <a class="mat-btn mat-btn--primary" href="/Company/Roles/Edit">@L["rights.Roles.New"]</a>

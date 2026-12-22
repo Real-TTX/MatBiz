@@ -21,6 +21,7 @@
             @if (!string.IsNullOrEmpty(open.Error))
             {
                 <div class="mat-alert mat-alert--danger" role="alert" id="mail-entry-error">
+                    @UiHtml.Icon("alert")
                     <div class="mat-alert__body">@open.Error</div>
                 </div>
             }
@@ -118,7 +119,7 @@ else
                                 <span class="mat-pill mat-pill--@LogModel.Tone(item.State)">@L["mail.State." + item.State]</span>
                                 @if (item.Error is { } error)
                                 {
-                                    <small class="mat-muted">@error</small>
+                                    <small class="mat-muted mat-d-block mat-mt-1">@error</small>
                                 }
                             </td>
                             <td data-label="@L["mail.Log.Column.Time"]">@UiDates.Stamp((item.SentUtc ?? item.LastAttemptUtc ?? item.CreatedUtc).UtcDateTime)</td>

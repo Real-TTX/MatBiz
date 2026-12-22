@@ -24,7 +24,7 @@
                             <span class="mat-item__title">@L[entry.TitleKey]</span>
                             @if (entry.DescriptionKey is { } description)
                             {
-                                <span class="mat-item__text">@L[description]</span>
+                                <span class="mat-item__text mat-item__text--clamp">@L[description]</span>
                             }
                         </span>
                         <span class="mat-item__end">@UiHtml.Icon("chevron-right")</span>

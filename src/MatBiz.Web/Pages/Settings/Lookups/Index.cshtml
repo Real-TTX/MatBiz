@@ -10,7 +10,11 @@
         : new EmptyStateModel("list", L["fields.Lookups.Empty.Title"].Value, L["fields.Lookups.Empty.Text"].Value, true, "/Settings/Lookups/List", L["fields.Lookups.New"].Value);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--primary" href="/Settings/Lookups/List">@L["fields.Lookups.New"]</a>
+    @* the empty list offers the same button itself *@
+    @if (Model.Lists.Count > 0 || Model.Toolbar.AnyActive)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Settings/Lookups/List">@L["fields.Lookups.New"]</a>
+    }
 }
 <div class="mat-list">
     <partial name="_MatToolbar" model="Model.Toolbar" />

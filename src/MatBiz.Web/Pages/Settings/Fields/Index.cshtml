@@ -17,7 +17,8 @@
     }
 }
 @section TopActions {
-    @if (Model.Target is { } shown)
+    @* the empty list offers the same button itself *@
+    @if (Model.Target is { } shown && (Model.Fields.Count > 0 || Model.Toolbar.AnyActive))
     {
         <a class="mat-btn mat-btn--primary" href="/Settings/Fields/Edit?type=@Uri.EscapeDataString(shown.Type)">@L["fields.List.New"]</a>
     }

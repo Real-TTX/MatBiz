@@ -6,7 +6,7 @@
     var title = isNew ? L["backup.Plans.New"].Value : Model.Plan?.Name ?? L["backup.Plans.New"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = L["backup.Plans.EditSub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Plans.Title"].Value, "/Settings/Backup/Plans"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, "/Settings"), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Plans.Title"].Value, "/Settings/Backup/Plans"), (title, null) };
     ViewData["Width"] = "narrow";
     var encrypted = Model.Plan?.Encrypted == true;
     string N(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);

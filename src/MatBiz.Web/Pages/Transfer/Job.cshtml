@@ -50,7 +50,7 @@ else if (!job.HasFile)
         </div>
         <div class="mat-btn-row">
             <button type="submit" class="mat-btn @(job.Status == ImportJobStatus.Checked ? "mat-btn--secondary" : "mat-btn--primary")" id="job-check">@UiHtml.Icon("check")<span>@(job.Status == ImportJobStatus.Checked ? L["transfer.Check.Again"] : L["transfer.Check"])</span></button>
-            <a class="mat-btn mat-btn--ghost" href="/transfer">@UiHtml.Icon("back")<span>@L["transfer.Back"]</span></a>
+            <a class="mat-btn mat-btn--secondary" href="/transfer">@UiHtml.Icon("back")<span>@L["transfer.Back"]</span></a>
         </div>
     </form>
 }
@@ -101,16 +101,18 @@ else if (!job.HasFile)
 
         @if (job.Errors.Count > 0)
         {
-            <div id="job-errors">
-                <h2>@L["transfer.Errors.Title"]</h2>
-                @if (job.ErrorCount > job.Errors.Count)
-                {
-                    <p class="mat-hint">@L["transfer.Errors.First", job.Errors.Count, job.ErrorCount]</p>
-                }
+            <section class="mat-section" id="job-errors" aria-labelledby="job-errors-title">
+                <div class="mat-section__head">
+                    <h2 id="job-errors-title">@L["transfer.Errors.Title"]</h2>
+                    @if (job.ErrorCount > job.Errors.Count)
+                    {
+                        <p class="mat-section__lead">@L["transfer.Errors.First", job.Errors.Count, job.ErrorCount]</p>
+                    }
+                </div>
                 <mat-table caption="@L["transfer.Errors.Title"]">
                     <thead>
                         <tr>
-                            <th scope="col" class="mat-num">@L["transfer.Report.Line"]</th>
+                            <th scope="col">@L["transfer.Report.Line"]</th>
                             <th scope="col">@L["transfer.Errors.Field"]</th>
                             <th scope="col">@L["transfer.Report.Message"]</th>
                         </tr>
@@ -119,23 +121,27 @@ else if (!job.HasFile)
                         @foreach (var error in job.Errors)
                         {
                             <tr>
-                                <td class="mat-num mat-table__primary" data-label="@L["transfer.Report.Line"]">@error.Line</td>
+                                <td class="mat-table__primary mat-table__keep-label" data-label="@L["transfer.Report.Line"]">@error.Line</td>
                                 <td data-label="@L["transfer.Errors.Field"]">@Model.FieldLabel(error.Field)</td>
                                 <td data-label="@L["transfer.Report.Message"]">@error.Message</td>
                             </tr>
                         }
                     </tbody>
                 </mat-table>
-                <div class="mat-btn-row">
-                    <a class="mat-btn mat-btn--secondary" href="/transfer/job?id=@job.Id.ToString("D")&amp;handler=Errors" download id="job-error-report">@UiHtml.Icon("download")<span>@L["transfer.Errors.Download"]</span></a>
-                </div>
-            </div>
+            </section>
         }
     </div>
 }
-@if (done)
+@if (done || job.Errors.Count > 0)
 {
     <div class="mat-btn-row">
-        <a class="mat-btn mat-btn--secondary" href="/transfer">@UiHtml.Icon("back")<span>@L["transfer.Back"]</span></a>
+        @if (job.Errors.Count > 0)
+        {
+            <a class="mat-btn mat-btn--secondary" href="/transfer/job?id=@job.Id.ToString("D")&amp;handler=Errors" download id="job-error-report">@UiHtml.Icon("download")<span>@L["transfer.Errors.Download"]</span></a>
+        }
+        @if (done)
+        {
+            <a class="mat-btn mat-btn--secondary" href="/transfer">@UiHtml.Icon("back")<span>@L["transfer.Back"]</span></a>
+        }
     </div>
 }

@@ -73,7 +73,6 @@ public sealed class JobModel(ITransfers transfers) : UiPageModel
         try
         {
             var job = await transfers.RunAsync(Id, ct);
-            Flash(Text.T("transfer.Run.Done", job.Imported, job.Failed));
             return Redirect(IndexModel.JobHref(job) + "#result");
         }
         catch (BizException ex) when (ex.Code is not ("forbidden" or "no_company" or "not_found"))

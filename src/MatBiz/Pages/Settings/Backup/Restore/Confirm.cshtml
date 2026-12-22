@@ -5,7 +5,7 @@
 @{
     ViewData["Title"] = L["backup.Confirm.Title"].Value;
     ViewData["PageSub"] = L["backup.Confirm.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Restore.Title"].Value, "/Settings/Backup/Restore"), (L["backup.Confirm.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, "/Settings"), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Restore.Title"].Value, "/Settings/Backup/Restore"), (L["backup.Confirm.Title"].Value, null) };
     ViewData["Width"] = "narrow";
 }
 @if (Model.Result is { } result)

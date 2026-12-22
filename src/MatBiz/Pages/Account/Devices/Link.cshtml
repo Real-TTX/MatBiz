@@ -11,12 +11,13 @@
     <form id="device-link-form" class="mat-form" method="post" novalidate>
         <input type="hidden" name="Code" value="@request.UserCode" />
         <div class="mat-card">
-            <div class="mat-card__head"><h2 class="mat-card__title">@UiHtml.Icon("plug")<span>@L["host.Devices.Link.Question", request.DeviceName]</span></h2></div>
-            <div class="mat-card__body">
-                <p class="mat-mono" aria-label="@L["host.Devices.Link.Code"]" data-device-code>@request.UserCode</p>
-                <dl>
+            <div class="mat-card__head">@UiHtml.Icon("plug")<h2 class="mat-card__title">@L["host.Devices.Link.Question", request.DeviceName]</h2></div>
+            <div class="mat-card__body mat-stack">
+                <dl class="mat-kv">
+                    <dt>@L["host.Devices.Link.Code"]</dt>
+                    <dd class="mat-mono mat-fs-xl mat-fw-strong" data-device-code>@request.UserCode</dd>
                     <dt>@L["host.Devices.Column.Client"]</dt>
-                    <dd>@MatBiz.Host.Pages.Account.Devices.IndexModel.ClientName(request.Client)@(request.Platform.Length > 0 ? " · " + request.Platform : string.Empty)</dd>
+                    <dd>@MatBiz.Host.Pages.Account.Devices.IndexModel.ProgramName(request.Client, request.Platform)</dd>
                     <dt>@L["host.Devices.Column.Device"]</dt>
                     <dd>@request.DeviceName</dd>
                 </dl>
@@ -41,7 +42,7 @@ else
         </div>
         <div class="mat-btn-row">
             <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("arrow-right")<span>@L["host.Devices.Link.Next"]</span></button>
-            <a class="mat-btn mat-btn--secondary" href="/Account/Devices">@L["host.Devices.Back"]</a>
+            <a class="mat-btn mat-btn--secondary" href="/Account/Devices">@UiHtml.Icon("back")<span>@L["host.Devices.Back"]</span></a>
         </div>
     </form>
 }

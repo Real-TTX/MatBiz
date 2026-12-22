@@ -8,7 +8,17 @@
     var empty = new EmptyStateModel("bell", L["notifications.Empty.Title"].Value, L["notifications.Empty.Text"].Value, true, "/Notifications/Settings", L["notifications.Settings.Link"].Value);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--secondary" href="/Notifications/Settings" id="notifications-settings">@L["notifications.Settings.Link"]</a>
+    @* without a notification the empty state offers the subscriptions itself *@
+    @if (Model.Items.Count > 0)
+    {
+        <form method="post" asp-page-handler="ReadAll" class="mat-actions">
+            @if (Model.Unread > 0)
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" id="notifications-read-all">@UiHtml.Icon("check")<span>@L["notifications.ReadAll"]</span></button>
+            }
+            <a class="mat-btn mat-btn--secondary" href="/Notifications/Settings" id="notifications-settings">@UiHtml.Icon("settings")<span>@L["notifications.Settings.Link"]</span></a>
+        </form>
+    }
 }
 <div class="mat-list" id="notifications">
     @if (Model.Items.Count == 0)
@@ -44,10 +54,4 @@
         </ul>
     }
     <partial name="_MatPager" model="Model.Pager" />
-    @if (Model.Unread > 0)
-    {
-        <form method="post" asp-page-handler="ReadAll" class="mat-btn-row">
-            <button type="submit" class="mat-btn mat-btn--primary" id="notifications-read-all">@L["notifications.ReadAll"]</button>
-        </form>
-    }
 </div>

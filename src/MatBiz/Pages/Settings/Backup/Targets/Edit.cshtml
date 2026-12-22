@@ -5,7 +5,7 @@
     var title = isNew ? L["backup.Targets.New"].Value : Model.Target?.Name ?? L["backup.Targets.New"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = L["backup.Targets.EditSub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Targets.Title"].Value, "/Settings/Backup/Targets"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, "/Settings"), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Targets.Title"].Value, "/Settings/Backup/Targets"), (title, null) };
     ViewData["Width"] = "narrow";
     var hasPassword = Model.Target?.HasPassword == true;
 }

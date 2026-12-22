@@ -25,7 +25,7 @@
             <mat-field name="IsDefault" kind="switch" label="@L["lists.Views.IsDefault"]" value="@(Model.IsDefault ? "true" : "false")" hint="@L["lists.Views.IsDefault.Hint"]" full />
         </div>
     </div>
-    <div class="mat-card mat-card--flush">
+    <div class="mat-card mat-card--flush mat-overflow-hidden">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["lists.Views.Columns"]</h2></div>
         <ul class="mat-itemlist" data-itemlist data-reorder aria-label="@L["lists.Views.Columns"]" id="view-columns">
             @foreach (var (column, chosen) in Model.ColumnChoices)
@@ -65,8 +65,8 @@
     @if (Model.Keeps.Count > 0)
     {
         <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["lists.Views.Keeps"]</h2></div>
             <div class="mat-card__body">
-                <h2 class="mat-card__title">@L["lists.Views.Keeps"]</h2>
                 <ul class="mat-itemlist mat-itemlist--compact" aria-label="@L["lists.Views.Keeps"]">
                     @foreach (var (label, value) in Model.Keeps)
                     {

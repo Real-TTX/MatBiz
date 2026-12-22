@@ -4,7 +4,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["rights.Title"].Value;
     ViewData["PageSub"] = L["rights.Matrix.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.Rights"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.Rights"].Value, null) };
     var roles = Model.Matrix.Roles;
 }
 <partial name="_AccessTabs" model="@("Rights")" />
@@ -36,14 +36,12 @@
                         @foreach (var row in group.Rows)
                         {
                             <tr>
-                                <td data-label="@L["rights.Matrix.Right"]">
-                                    <strong>@row.Right.Label</strong><br /><small class="mat-muted mat-mono">@row.Right.Key</small>
-                                </td>
+                                <td class="mat-table__primary" data-label="@L["rights.Matrix.Right"]" title="@row.Right.Key">@row.Right.Label</td>
                                 @for (var i = 0; i < roles.Count; i++)
                                 {
                                     var role = roles[i];
                                     var cell = row.Cells[i];
-                                    <td data-label="@role.Name">
+                                    <td class="mat-table__keep-label" data-label="@role.Name">
                                         <label class="mat-check">
                                             <input type="checkbox" name="Grant" value="@(role.Id + "|" + row.Right.Key)" checked="@cell.Granted" />
                                             <span class="mat-sr-only">@L["rights.Matrix.CellLabel", role.Name, row.Right.Label]</span>

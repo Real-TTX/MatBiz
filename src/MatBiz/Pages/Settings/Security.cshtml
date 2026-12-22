@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = L["account.Policy.Title"].Value;
     ViewData["PageSub"] = L["account.Policy.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, null), (L["account.Policy.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, "/Settings"), (L["account.Policy.Title"].Value, null) };
     ViewData["Width"] = "narrow";
     var policies = new List<Choice>
     {

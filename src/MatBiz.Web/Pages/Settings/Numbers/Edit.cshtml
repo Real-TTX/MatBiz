@@ -5,7 +5,7 @@
     var range = Model.Range;
     ViewData["Title"] = range.Label;
     ViewData["PageSub"] = L["numbers.Edit.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["numbers.Settings"].Value, null), (L["numbers.Title"].Value, "/Settings/Numbers"), (range.Label, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["numbers.Settings"].Value, "/Settings"), (L["numbers.Title"].Value, "/Settings/Numbers"), (range.Label, null) };
     ViewData["Width"] = "narrow";
     var exampleUrl = "/Settings/Numbers/Edit?handler=Example&key=" + Uri.EscapeDataString(range.Key);
 }

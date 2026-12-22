@@ -10,7 +10,11 @@
     var empty = new EmptyStateModel("currency", L["company.Bank.Empty.Title"].Value, L["company.Bank.Empty.Text"].Value, true, "/Company/Bank/Edit", L["company.Bank.New"].Value);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--primary" href="/Company/Bank/Edit">@L["company.Bank.New"]</a>
+    @* the empty list offers the same button itself *@
+    @if (accounts.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Company/Bank/Edit">@L["company.Bank.New"]</a>
+    }
 }
 <partial name="_CompanyTabs" model="@("Bank")" />
 @if (accounts.Count == 0)

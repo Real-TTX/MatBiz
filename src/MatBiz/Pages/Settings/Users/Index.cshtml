@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = L["account.Users.Title"].Value;
     ViewData["PageSub"] = L["account.Users.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, null), (L["account.Users.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, "/Settings"), (L["account.Users.Title"].Value, null) };
     var rows = Model.Accounts.Items;
     var empty = new EmptyStateModel("search", L["account.Users.NoMatch.Title"].Value, L["account.Users.NoMatch.Text"].Value, false, Model.Toolbar.UrlReset(), L["account.Users.Reset"].Value);
 }

@@ -177,7 +177,7 @@ public sealed class EditModel(SavedViewService views, ListCatalog lists) : UiPag
 
         if (definition.Sorts.FirstOrDefault(s => s.Name == ListAddress.SortOf(request, definition)) is { } sort)
         {
-            var direction = Text.T(ListAddress.DescendingOf(request, definition) ? "lists.Descending" : "lists.Ascending");
+            var direction = Text.T(ListAddress.DescendingOf(request, definition) ? "lists.Views.Keeps.Descending" : "lists.Views.Keeps.Ascending");
             keeps.Add((Text.T("lists.Views.Keeps.Sort"), Text.T("lists.Views.Keeps.SortValue", sort.Label, direction)));
         }
 

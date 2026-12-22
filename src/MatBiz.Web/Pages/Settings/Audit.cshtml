@@ -5,7 +5,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["audit.Title"].Value;
     ViewData["PageSub"] = L["audit.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["audit.Settings"].Value, null), (L["audit.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["audit.Settings"].Value, "/Settings"), (L["audit.Title"].Value, null) };
     ViewData["Width"] = "wide";
     var empty = new EmptyStateModel("history", L["audit.Empty.Title"].Value, L["audit.Empty.Text"].Value, false, ResetUrl: Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
 }

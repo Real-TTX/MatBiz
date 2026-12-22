@@ -4,11 +4,15 @@
 @{
     ViewData["Title"] = L["backup.Plans.Title"].Value;
     ViewData["PageSub"] = L["backup.Plans.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Plans.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, "/Settings"), (L["backup.Index.Title"].Value, "/Settings/Backup"), (L["backup.Plans.Title"].Value, null) };
     var empty = new EmptyStateModel("calendar", L["backup.Plans.Empty.Title"].Value, L["backup.Plans.Empty.Text"].Value, true, "/Settings/Backup/Plans/Edit", L["backup.Plans.New"].Value);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--primary" href="/Settings/Backup/Plans/Edit">@L["backup.Plans.New"]</a>
+    @* the empty list offers the same button itself *@
+    @if (Model.Plans.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Settings/Backup/Plans/Edit">@L["backup.Plans.New"]</a>
+    }
 }
 @if (Model.Plans.Count == 0)
 {

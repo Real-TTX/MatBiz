@@ -5,14 +5,14 @@
 @{
     ViewData["Title"] = L["backup.Index.Title"].Value;
     ViewData["PageSub"] = L["backup.Index.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, null), (L["backup.Index.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["backup.Settings"].Value, "/Settings"), (L["backup.Index.Title"].Value, null) };
     var status = Model.Status;
     var runs = Model.Runs.Items;
 }
 @section TopActions {
     <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Targets">@UiHtml.Icon("server")<span>@L["backup.Targets.Title"]</span></a>
     <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Plans">@UiHtml.Icon("calendar")<span>@L["backup.Plans.Title"]</span></a>
-    <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Restore">@UiHtml.Icon("upload")<span>@L["backup.Restore.Title"]</span></a>
+    <a class="mat-btn mat-btn--secondary" href="/Settings/Backup/Restore">@UiHtml.Icon("restore")<span>@L["backup.Restore.Title"]</span></a>
 }
 <div class="mat-stack">
     @if (status.IsBusy)
@@ -70,8 +70,8 @@
                         <tr>
                             <td class="mat-table__primary" data-label="@L["backup.Field.Name"]"><a href="/Settings/Backup/Plans/Edit?id=@plan.Id">@plan.Name</a></td>
                             <td data-label="@L["backup.Field.Schedule"]">@(plan.IsEnabled ? BackupView.Describe(plan.Timing) : L["backup.Plans.Off"].Value)</td>
-                            <td data-label="@L["backup.Index.NextRun"]">@(plan.NextRunAt is null ? "–" : UiDates.Stamp(plan.NextRunAt))</td>
-                            <td data-label="@L["backup.Index.RunNow"]">
+                            <td class="mat-table__keep-label" data-label="@L["backup.Index.NextRun"]">@(plan.NextRunAt is null ? "–" : UiDates.Stamp(plan.NextRunAt))</td>
+                            <td class="mat-table__cell-actions" data-label="@L["backup.Index.RunNow"]">
                                 <form method="post" asp-page-handler="Run">
                                     <input type="hidden" name="planId" value="@plan.Id" />
                                     <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("play")<span>@L["backup.Index.RunNow"]</span></button>
@@ -114,7 +114,7 @@
                                 <span class="mat-pill @(run.Status switch { BackupRunStatus.Ok => "mat-pill--ok", BackupRunStatus.Failed => "mat-pill--error", _ => "mat-pill--busy" })">@BackupView.Status(run.Status)</span>
                                 @if (!string.IsNullOrEmpty(run.Message))
                                 {
-                                    <span class="mat-hint">@run.Message</span>
+                                    <small class="mat-muted mat-d-block mat-mt-1">@run.Message</small>
                                 }
                             </td>
                         </tr>

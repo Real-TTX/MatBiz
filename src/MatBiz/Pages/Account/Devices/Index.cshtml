@@ -8,7 +8,11 @@
     var empty = new EmptyStateModel("plug", L["host.Devices.Empty.Title"].Value, L["host.Devices.Empty.Text"].Value, true, "/Account/Devices/Link", L["host.Devices.EnterCode"].Value);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--secondary" href="/Account/Devices/Link">@L["host.Devices.EnterCode"]</a>
+    @* without a device the empty state offers the same button *@
+    @if (Model.Devices.Count > 0)
+    {
+        <a class="mat-btn mat-btn--secondary" href="/Account/Devices/Link">@L["host.Devices.EnterCode"]</a>
+    }
 }
 <partial name="_AccountTabs" model="@("Devices")" />
 <div id="devices">
@@ -33,10 +37,10 @@
                 {
                     <tr>
                         <td class="mat-table__primary" data-label="@L["host.Devices.Column.Device"]">@device.DeviceName</td>
-                        <td data-label="@L["host.Devices.Column.Client"]">@MatBiz.Host.Pages.Account.Devices.IndexModel.ClientName(device.Client)@(device.Platform.Length > 0 ? " · " + device.Platform : string.Empty)</td>
-                        <td data-label="@L["host.Devices.Column.Created"]">@UiDates.Stamp(device.CreatedAt.UtcDateTime)</td>
-                        <td data-label="@L["host.Devices.Column.LastUsed"]">@(device.LastUsedAt is { } used ? UiDates.Stamp(used.UtcDateTime) : L["host.Devices.Never"].Value)</td>
-                        <td data-label="">
+                        <td data-label="@L["host.Devices.Column.Client"]">@MatBiz.Host.Pages.Account.Devices.IndexModel.ProgramName(device.Client, device.Platform)</td>
+                        <td class="mat-text-nowrap mat-table__keep-label" data-label="@L["host.Devices.Column.Created"]">@UiDates.Stamp(device.CreatedAt.UtcDateTime)</td>
+                        <td class="mat-text-nowrap mat-table__keep-label" data-label="@L["host.Devices.Column.LastUsed"]">@(device.LastUsedAt is { } used ? UiDates.Stamp(used.UtcDateTime) : L["host.Devices.Never"].Value)</td>
+                        <td class="mat-table__cell-actions" data-label="@L["host.Devices.Column.Actions"]">
                             <form method="post" asp-page-handler="Disconnect" asp-route-id="@device.Id">
                                 <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" aria-label="@L["host.Devices.DisconnectNamed", device.DeviceName]"
                                         data-confirm="@L["host.Devices.DisconnectConfirm", device.DeviceName]">@L["host.Devices.Disconnect"]</button>

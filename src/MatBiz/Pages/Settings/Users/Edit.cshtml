@@ -5,7 +5,7 @@
     var title = isNew ? L["account.Users.New"].Value : Model.Account?.Name ?? L["account.Users.New"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = isNew ? L["account.Users.SubNew"].Value : Model.Account?.Email;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, null), (L["account.Users.Title"].Value, "/Settings/Users"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["account.Settings"].Value, "/Settings"), (L["account.Users.Title"].Value, "/Settings/Users"), (title, null) };
     ViewData["Width"] = "narrow";
     var roles = new List<Choice> { new("User", L["account.Role.User"].Value), new("Admin", L["account.Role.Admin"].Value) };
 }

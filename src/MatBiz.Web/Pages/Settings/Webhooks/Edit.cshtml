@@ -6,7 +6,7 @@
     var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["events.Webhooks.New"].Value : Model.Shown ?? string.Empty;
     ViewData["Title"] = title;
     ViewData["PageSub"] = L["events.Webhooks.Edit.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, null), (L["events.Webhooks.Title"].Value, "/Settings/Webhooks"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, "/Settings"), (L["events.Webhooks.Title"].Value, "/Settings/Webhooks"), (title, null) };
     ViewData["Width"] = "narrow";
     var events = Model.Events;
 }

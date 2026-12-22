@@ -4,7 +4,7 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["events.Title"].Value;
     ViewData["PageSub"] = L["events.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, null), (L["events.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, "/Settings"), (L["events.Title"].Value, null) };
     ViewData["Width"] = "wide";
 }
 @section TopActions {
@@ -96,14 +96,14 @@
                                 {
                                     <tr>
                                         <td class="mat-table__primary mat-mono" data-label="@L["events.Catalogue.Column.Field"]">@field.Name</td>
-                                        <td class="mat-mono" data-label="@L["events.Catalogue.Column.Type"]">@field.Type</td>
-                                        <td data-label="@L["events.Catalogue.Column.Nullable"]">@(field.Nullable ? L["events.Catalogue.Yes"].Value : L["events.Catalogue.No"].Value)</td>
+                                        <td class="mat-mono mat-table__keep-label" data-label="@L["events.Catalogue.Column.Type"]">@field.Type</td>
+                                        <td class="mat-table__keep-label" data-label="@L["events.Catalogue.Column.Nullable"]">@(field.Nullable ? L["events.Catalogue.Yes"].Value : L["events.Catalogue.No"].Value)</td>
                                     </tr>
                                 }
                             </tbody>
                         </mat-table>
                     }
-                    <p class="mat-muted">@L["events.Catalogue.Sample"]</p>
+                    <p class="mat-muted mat-mt-4">@L["events.Catalogue.Sample"]</p>
                     <pre class="mat-code"><code>@MatBiz.Web.Pages.Settings.EventsModel.Sample(contract)</code></pre>
                 </div>
             </details>

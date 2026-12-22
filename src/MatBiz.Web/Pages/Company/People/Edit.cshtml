@@ -6,7 +6,7 @@
     var title = person?.Name ?? L["rights.People.Add"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = person?.Email ?? L["rights.People.AddSub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.People"].Value, "/Company/People"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.People"].Value, "/Company/People"), (title, null) };
     ViewData["Width"] = "narrow";
     var fixedRights = person?.IsDecidedElsewhere == true;
 }

@@ -5,7 +5,7 @@
     var title = L["rights.ApiKeys.New"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = L["rights.ApiKeys.CreateSub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.ApiKeys"].Value, "/Company/ApiKeys"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.ApiKeys"].Value, "/Company/ApiKeys"), (title, null) };
     ViewData["Width"] = "narrow";
 }
 @if (Model.Created is { } created)

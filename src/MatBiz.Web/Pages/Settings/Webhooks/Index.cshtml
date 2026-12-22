@@ -4,12 +4,16 @@
     Layout = "_BizLayout";
     ViewData["Title"] = L["events.Webhooks.Title"].Value;
     ViewData["PageSub"] = L["events.Webhooks.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, null), (L["events.Webhooks.Title"].Value, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["events.Settings"].Value, "/Settings"), (L["events.Webhooks.Title"].Value, null) };
     var empty = new EmptyStateModel("plug", L["events.Webhooks.Empty.Title"].Value, L["events.Webhooks.Empty.Text"].Value, true, "/Settings/Webhooks/Edit", L["events.Webhooks.New"].Value);
 }
 @section TopActions {
     <a class="mat-btn mat-btn--secondary" href="/Settings/Events">@L["events.Title"]</a>
-    <a class="mat-btn mat-btn--primary" href="/Settings/Webhooks/Edit">@L["events.Webhooks.New"]</a>
+    @* the empty list offers the same button itself *@
+    @if (Model.Webhooks.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/Settings/Webhooks/Edit">@L["events.Webhooks.New"]</a>
+    }
 }
 @if (Model.Webhooks.Count == 0)
 {

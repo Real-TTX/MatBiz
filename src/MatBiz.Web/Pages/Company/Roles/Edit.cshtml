@@ -7,7 +7,7 @@
     var title = role?.Name ?? L["rights.Roles.New"].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = isNew ? L["rights.Roles.SubNew"].Value : L["rights.Roles.SubEdit"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, null), (L["rights.Tabs.Roles"].Value, "/Company/Roles"), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["rights.Title"].Value, "/Company/People"), (L["rights.Tabs.Roles"].Value, "/Company/Roles"), (title, null) };
     ViewData["Width"] = "narrow";
     var deletable = role is { IsStandard: false, MemberCount: 0 };
 }
