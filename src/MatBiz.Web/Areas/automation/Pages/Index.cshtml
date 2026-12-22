@@ -10,10 +10,14 @@
         Model.Toolbar.AnyActive ? Model.Toolbar.UrlReset() : null);
 }
 @section TopActions {
-    <a class="mat-btn mat-btn--secondary" href="/automation/Runs" id="rules-runs">@L["automation.Runs.Title"]</a>
-    @if (Model.CanManage)
+    @* an empty list offers its button itself (CLAUDE.md "Page actions") *@
+    @if (Model.Items.Count > 0)
     {
-        <a class="mat-btn mat-btn--primary" href="/automation/Edit" id="rules-new">@L["automation.New"]</a>
+        <a class="mat-btn mat-btn--secondary" href="/automation/Runs" id="rules-runs">@L["automation.Runs.Title"]</a>
+        @if (Model.CanManage)
+        {
+            <a class="mat-btn mat-btn--primary" href="/automation/Edit" id="rules-new">@L["automation.New"]</a>
+        }
     }
 }
 <div class="mat-list" id="rules">

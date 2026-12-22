@@ -18,6 +18,9 @@ public sealed class AutomationPageTests(AutomationFactory app)
         var client = app.ClientAs(TestActors.Admin(company.Id));
         var empty = await client.AssertPageAsync("/automation", "Automatisierung");
         Assert.Contains("Noch keine Regeln", empty, StringComparison.Ordinal);
+
+        // the empty list offers its button itself: nothing beside the title
+        Assert.DoesNotContain("id=\"rules-new\"", empty, StringComparison.Ordinal);
         var form = await client.AssertPageAsync("/automation/Edit");
         Assert.Contains("data-trigger-fields=\"sample.note.saved\"", form, StringComparison.Ordinal);
         Assert.Contains("data-action=\"webhook\"", form, StringComparison.Ordinal);
@@ -87,6 +90,7 @@ public sealed class AutomationPageTests(AutomationFactory app)
         await app.DeliverAsync();
         var list = await client.AssertPageAsync("/automation");
         Assert.Contains("Notizen anrufen", list, StringComparison.Ordinal);
+        Assert.Contains("id=\"rules-new\"", list, StringComparison.Ordinal);
         var runs = await client.AssertPageAsync("/automation/Runs");
         Assert.Contains("data-run-status=\"Failed\"", runs, StringComparison.Ordinal);
         Assert.Contains("Beispielmodul: Eine Notiz wurde gespeichert.", runs, StringComparison.Ordinal);
