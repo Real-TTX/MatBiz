@@ -1,11 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Modules;
+using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Sample;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Documents.Editing;
 
@@ -221,5 +226,37 @@ public sealed class DocumentPageTests(EditorFactory app)
         Assert.Equal(stored!.Totals with { TaxLines = [] }, calculated.Totals with { TaxLines = [] });
         Assert.Equal(stored.Totals.TaxLines, calculated.Totals.TaxLines);
         Assert.Equal(stored.Lines.Select(l => l.Amount), calculated.Lines.Select(l => l.Amount));
+    }
+
+    [DatabaseFact]
+    public async Task The_address_names_a_country_only_when_it_is_not_the_one_of_the_company()
+    {
+        // X-04: a company in Vienna reads its own customers without a country and those in Germany with one
+        var company = await app.CompanyAsync("Wien");
+        var admin = TestActors.Admin(company);
+        await app.AsAsync(admin, async sp =>
+        {
+            var current = await sp.GetRequiredService<ICompanyReader>().CurrentAsync();
+            await sp.GetRequiredService<CompanyService>().SaveAsync(current.Id, current.ToInput() with { Country = "AT", VatId = "ATU12345678" }, current.Revision);
+        });
+
+        using var client = app.ClientAs(admin);
+        foreach (var (country, city, shown) in new[] { ("AT", "1070 Wien", "1070 Wien"), ("DE", "20457 Hamburg", "20457 Hamburg (DE)") })
+        {
+            var contact = Guid.NewGuid();
+            var parts = city.Split(' ');
+            var address = new ContactAddressRef(null, null, "Hafenkneipe", null, "Kai 1", "20457", "Hamburg", "DE", true);
+            app.Probe.Contacts[contact] = new ContactSnapshot(contact, "K-1", "Studio", null, null, null, null, true, null, null, null, null, 30, null, null, address, address);
+            var draft = await app.DocsAsync(admin, d => d.CreateAsync(SampleModule.DocumentNote, new DocumentInput
+            {
+                ContactId = contact,
+                Contact = new DocumentPartyDto { Name = "Studio", Country = country, IsBusiness = true },
+                BillingAddress = new DocumentAddressDto { Name = "Studio", Street = "Gasse 1", PostalCode = parts[0], City = parts[1], Country = country },
+                Lines = [new DocumentLineInput { Name = "Beratung", Quantity = 1m, UnitPrice = 100m, RateClass = TaxRateClasses.Standard }],
+            }));
+            var html = await RawAsync(client, Edit + "?id=" + draft.Id);
+            Assert.Contains(shown, html, StringComparison.Ordinal);
+            Assert.DoesNotContain("(AT)", html, StringComparison.Ordinal);
+        }
     }
 }

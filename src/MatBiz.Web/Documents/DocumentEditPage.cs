@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Items;
@@ -1037,7 +1038,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             var city = string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s)));
             if (city.Length > 0)
             {
-                lines.Add(string.IsNullOrEmpty(a.Country) || a.Country == "DE" ? city : city + " (" + a.Country + ")");
+                // the country only when it is another one than the company's own
+                var home = (await Service<ICompanyReader>().CurrentAsync(ct)).Country;
+                lines.Add(string.IsNullOrWhiteSpace(a.Country) || Eq(a.Country, home) ? city : city + " (" + a.Country + ")");
             }
         }
 
