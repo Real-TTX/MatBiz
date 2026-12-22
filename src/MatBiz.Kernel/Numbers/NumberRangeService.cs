@@ -2,6 +2,7 @@ using MatBill.Domain.Billing;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Numbers;
 using MatBiz.Contracts.Rights;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -25,14 +26,16 @@ public sealed class NumberRangeService
     private readonly KernelDbContext _db;
     private readonly NumberService _numbers;
     private readonly IModules _modules;
+    private readonly ICompanyClock _clock;
 
     // the context and the number service are internal, so the constructor is too: NumberServices registers a factory
-    internal NumberRangeService(IBizHost host, KernelDbContext db, NumberService numbers, IModules modules)
+    internal NumberRangeService(IBizHost host, KernelDbContext db, NumberService numbers, IModules modules, ICompanyClock clock)
     {
         _host = host;
         _db = db;
         _numbers = numbers;
         _modules = modules;
+        _clock = clock;
     }
 
     /// <summary>
@@ -57,7 +60,7 @@ public sealed class NumberRangeService
     {
         var company = _numbers.RequireCompany();
         var own = await OwnPatternsAsync(ct);
-        var today = Today();
+        var today = await _clock.TodayAsync(ct);
         var list = new List<NumberRangeDto>();
         foreach (var definition in _numbers.Definitions(company))
         {
@@ -78,7 +81,7 @@ public sealed class NumberRangeService
         }
 
         var row = await _db.Set<NumberRange>().AsNoTracking().FirstOrDefaultAsync(r => r.RangeKey == key, ct);
-        return await DtoAsync(definition, row, Today(), ct);
+        return await DtoAsync(definition, row, await _clock.TodayAsync(ct), ct);
     }
 
     /// <summary>
@@ -127,7 +130,7 @@ public sealed class NumberRangeService
             await _db.SaveChangesAsync(ct);
             if (input.Next is { } next)
             {
-                await _numbers.SetNextAsync(definition.Key, pattern, Today(), next, ct);
+                await _numbers.SetNextAsync(definition.Key, pattern, await _clock.TodayAsync(ct), next, ct);
             }
 
             await tx.CommitAsync(ct);
@@ -156,7 +159,7 @@ public sealed class NumberRangeService
     public async Task<NumberRangeDto> SetNextAsync(string key, long next, CancellationToken ct = default)
     {
         var definition = RequireManage(key);
-        await _numbers.SetNextAsync(definition.Key, await _numbers.PatternAsync(definition, ct), Today(), next, ct);
+        await _numbers.SetNextAsync(definition.Key, await _numbers.PatternAsync(definition, ct), await _clock.TodayAsync(ct), next, ct);
         return (await GetAsync(definition.Key, ct))!;
     }
 
@@ -175,22 +178,13 @@ public sealed class NumberRangeService
             return new NumberExampleDto(null, Text.In(_host.Actor.Language, problem), false);
         }
 
-        var today = Today();
+        var today = await _clock.TodayAsync(ct);
         var current = await _numbers.PatternAsync(definition, ct);
         var newPeriod = NumberPattern.PeriodKey(text!, today) != NumberPattern.PeriodKey(current, today);
         var example = next is { } counter and > 0
             ? NumberPattern.Format(text!, today, counter)
             : await _numbers.FirstFreeAsync(definition.Key, text!, today, await _numbers.NextCounterAsync(definition.Key, text!, today, ct), ct);
         return new NumberExampleDto(example, null, newPeriod);
-    }
-
-    /// <summary>Today in the actor's time zone: the date the next number of a page is shown and continued for.</summary>
-    internal DateOnly Today()
-    {
-        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(_host.Actor.TimeZone, out var found)
-            ? found
-            : TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_host.Clock.GetUtcNow(), zone).DateTime);
     }
 
     private NumberRangeDefinition RequireManage(string key)

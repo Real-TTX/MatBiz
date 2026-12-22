@@ -24,21 +24,21 @@ public sealed class SettingsStoreTests(SettingsFactory app)
 
         // nothing stored: the default of the definition
         Assert.Equal("cards", await LayoutAsync(firstManager));
-        Assert.Equal("Europe/Berlin", await KernelAsync(secondManager, KernelSettings.TimeZone));
+        Assert.Equal("Nord", await KernelAsync(secondManager, SettingsFactory.Region));
 
         // the installation's value holds in every company
         await app.SaveAsync(admin, ModuleIds.Sample, SettingScope.Global, new() { [SampleModule.Layout] = "table" });
-        await app.SaveAsync(admin, "kernel", SettingScope.Global, new() { [KernelSettings.TimeZone] = "Europe/London" });
+        await app.SaveAsync(admin, "kernel", SettingScope.Global, new() { [SettingsFactory.Region] = "Mitte" });
         Assert.Equal("table", await LayoutAsync(firstManager));
         Assert.Equal("table", await LayoutAsync(secondManager));
 
         // the company's own value wins in that company only; the other one is filtered out by the service, not by a query filter
         await app.SaveAsync(firstManager, ModuleIds.Sample, SettingScope.Company, new() { [SampleModule.Layout] = "cards" });
-        await app.SaveAsync(firstManager, "kernel", SettingScope.Company, new() { [KernelSettings.TimeZone] = "America/New_York" });
+        await app.SaveAsync(firstManager, "kernel", SettingScope.Company, new() { [SettingsFactory.Region] = "West" });
         Assert.Equal("cards", await LayoutAsync(firstManager));
         Assert.Equal("table", await LayoutAsync(secondManager));
-        Assert.Equal("America/New_York", await KernelAsync(firstManager, KernelSettings.TimeZone));
-        Assert.Equal("Europe/London", await KernelAsync(secondManager, KernelSettings.TimeZone));
+        Assert.Equal("West", await KernelAsync(firstManager, SettingsFactory.Region));
+        Assert.Equal("Mitte", await KernelAsync(secondManager, SettingsFactory.Region));
         Assert.Equal("cards", await app.AsAsync(firstManager, sp => sp.GetRequiredService<SettingsService>().ResolveAsync(ModuleIds.Sample, SampleModule.Layout)));
 
         var secondForm = await app.AsAsync(secondManager, sp => sp.GetRequiredService<SettingsService>().FormAsync(ModuleIds.Sample, SettingScope.Company));
@@ -51,10 +51,10 @@ public sealed class SettingsStoreTests(SettingsFactory app)
         await app.SaveAsync(firstManager, ModuleIds.Sample, SettingScope.Company, new() { [SampleModule.Layout] = string.Empty });
         Assert.Equal("table", await LayoutAsync(firstManager));
         await app.SaveAsync(admin, ModuleIds.Sample, SettingScope.Global, new() { [SampleModule.Layout] = null });
-        await app.SaveAsync(admin, "kernel", SettingScope.Global, new() { [KernelSettings.TimeZone] = null });
+        await app.SaveAsync(admin, "kernel", SettingScope.Global, new() { [SettingsFactory.Region] = null });
         Assert.Equal("cards", await LayoutAsync(secondManager));
-        Assert.Equal("Europe/Berlin", await KernelAsync(secondManager, KernelSettings.TimeZone));
-        Assert.Equal("America/New_York", await KernelAsync(firstManager, KernelSettings.TimeZone));
+        Assert.Equal("Nord", await KernelAsync(secondManager, SettingsFactory.Region));
+        Assert.Equal("West", await KernelAsync(firstManager, SettingsFactory.Region));
     }
 
     [DatabaseFact]
@@ -137,13 +137,13 @@ public sealed class SettingsStoreTests(SettingsFactory app)
         {
             var sample = sp.GetRequiredService<IModuleSettings<SampleModule>>();
             Assert.Equal([SampleModule.Forward, SampleModule.ForwardTo, SampleModule.Layout, SampleModule.ApiKey, SampleModule.MaxNotes], sample.Keys);
-            Assert.Throws<ArgumentException>(() => sample.Get(KernelSettings.TimeZone));
+            Assert.Throws<ArgumentException>(() => sample.Get(SettingsFactory.Region));
             Assert.Equal(100, sample.GetInt(SampleModule.MaxNotes, 0));
             Assert.Equal(100m, sample.GetDecimal(SampleModule.MaxNotes, 0));
             Assert.False(sample.GetBool(SampleModule.Forward));
 
             var kernel = sp.GetRequiredService<IKernelSettings>();
-            Assert.Contains(KernelSettings.TimeZone, kernel.Keys);
+            Assert.Contains(SettingsFactory.Region, kernel.Keys);
             Assert.DoesNotContain(kernel.Keys, k => k.StartsWith("sample.", StringComparison.Ordinal));
             Assert.Throws<ArgumentException>(() => kernel.Get(SampleModule.Layout));
             return Task.CompletedTask;

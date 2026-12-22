@@ -292,7 +292,7 @@ internal sealed partial class DocumentService(
         Phase = DocumentPhase.Draft,
         State = type.Flow.Initial.Key,
         NumberRange = type.NumberRange,
-        DocumentDate = CompanyDay.Of(host.Clock.GetUtcNow(), (await CompanyAsync(ct)).TimeZone),
+        DocumentDate = CompanyClock.DayOf(host.Clock.GetUtcNow(), (await CompanyAsync(ct)).TimeZone),
     };
 
     /// <summary>Refuses an id the client chose for a new document when a document has it already, also a deleted one.</summary>

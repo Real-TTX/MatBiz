@@ -1,3 +1,4 @@
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Hosting;
@@ -42,7 +43,8 @@ public static class NumberServices
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IModules>(), sp.GetServices<INumberUsage>()));
         services.TryAddScoped<INumbers>(sp => sp.GetRequiredService<NumberService>());
         services.TryAddScoped(sp => new NumberRangeService(
-            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<NumberService>(), sp.GetRequiredService<IModules>()));
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<NumberService>(), sp.GetRequiredService<IModules>(),
+            sp.GetRequiredService<ICompanyClock>()));
         services.AddEditionStep<NumberEditionStep>();
     }
 }

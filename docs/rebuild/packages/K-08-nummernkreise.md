@@ -153,7 +153,7 @@ Schema `kernel`, Entitäten `internal` als `IEntityTypeConfiguration` in `src/Ma
   Seite, mit Problemtext und ob das Muster in einer anderen Periode zählt). `SaveAsync` und `ResetPatternAsync` nehmen wie bei K-02
   optional die gesehene `revision`; hat die Firma kein eigenes Muster mehr, ist eine genannte Revision ein Konflikt. Ein Muster, das dem
   Standard gleicht, legt ohne eigene Zeile keine an. Lesen darf jedes Mitglied (Liste, API `GET`), ändern nur mit
-  `kernel.numbers.manage`; „heute" ist das Datum in der Zeitzone des Handelnden. Die vier Problemschlüssel bildet
+  `kernel.numbers.manage`; „heute" ist das Datum in der Zeitzone der Firma (`ICompanyClock`, R-01). Die vier Problemschlüssel bildet
   `NumberRangeService.ProblemKeys` ab (`ProblemOf(pattern)`), ein Test hält die Texte gleich mit `NumberPattern.Texts`.
 - **Branchen-Schritt:** Abschnitt `numbers` ist ein Objekt Kreis → Muster. Bekannt ist ein Kreis, den irgendein installiertes Modul
   erklärt (nicht nur eingeschaltete: K-06 schaltet vor den Schritten ein). Ein ungültiges Muster erscheint wie ein unbekannter Kreis als

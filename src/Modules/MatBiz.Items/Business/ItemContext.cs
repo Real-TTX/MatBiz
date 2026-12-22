@@ -4,6 +4,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Domain;
 using MatBiz.Domain.Tax;
 using MatBiz.Items.Data;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Files;
@@ -42,15 +43,8 @@ internal sealed class ItemContext(IServiceProvider services)
 
     public BizActor Actor => Host.Actor;
 
-    /// <summary>The day of the company's clock (Europe/Berlin unless the actor says otherwise).</summary>
-    public DateOnly Today
-    {
-        get
-        {
-            var now = Host.Clock.GetUtcNow();
-            return DateOnly.FromDateTime(TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var zone) ? TimeZoneInfo.ConvertTime(now, zone).DateTime : now.UtcDateTime);
-        }
-    }
+    /// <summary>Today in the company (<see cref="ICompanyClock"/>).</summary>
+    public Task<DateOnly> TodayAsync(CancellationToken ct) => services.GetRequiredService<ICompanyClock>().TodayAsync(ct);
 
     /// <summary>The actor's company.</summary>
     /// <exception cref="BizException"><c>no_company</c>.</exception>

@@ -51,13 +51,13 @@ internal sealed class TodoPlatformValues(IBizHost host, KernelDbContext db, IMod
                 Level = g.Due > 0 ? "warn" : null,
             })];
 
-    /// <summary>The open points of every active company by module (own points under an empty module), with how many of them are due.</summary>
+    /// <summary>The open points of every active company by module (own points under an empty module), with how many of them are due on the company's day.</summary>
     private async Task<List<(string Module, int Open, int Due)>> CountAsync(CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(host.Clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone)).DateTime);
+        var now = host.Clock.GetUtcNow();
         var counts = new Dictionary<string, (int Open, int Due)>(StringComparer.Ordinal);
-        var companies = await db.Set<Company>().AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Id).Select(c => c.Id).ToListAsync(ct);
-        foreach (var company in companies)
+        var companies = await db.Set<Company>().AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Id).Select(c => new { c.Id, c.TimeZone }).ToListAsync(ct);
+        foreach (var (company, today) in companies.Select(c => (c.Id, CompanyClock.DayOf(now, c.TimeZone))))
         {
             var on = modules.On(company).Select(m => m.Id).Append(KernelManifest.ModuleId).ToList();
             using (host.RunAs(BizActor.System(company)))

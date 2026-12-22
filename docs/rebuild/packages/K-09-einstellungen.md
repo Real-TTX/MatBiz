@@ -49,7 +49,7 @@ des Kerns erreichbar sind.
    (`Get`, `GetBool`, `GetInt`, `GetDecimal`). Weil kein Modul ein anderes referenziert (Architekturtest aus F-04), kann es dessen
    Einstellungen nicht anfragen. Der Kern erklärt seine eigenen unter der Id `kernel` und liest sie über `IKernelSettings`.
 5. **Einstellungen des Kerns** (Erklärung in `src/MatBiz.Kernel/Settings/KernelSettings.cs`, erweiterbar über
-   `services.AddKernelSetting(…)`): `timeZone` (`Company`, Vorgabe `Europe/Berlin`), `publicUrl` (`Global`, `Url`; die Variable
+   `services.AddKernelSetting(…)`): `publicUrl` (`Global`, `Url`; die Variable
    `MAT_PUBLIC_URL` gewinnt, wenn sie gesetzt ist), `files.maxSizeMb` (`Global`, 1 bis 95, Vorgabe 20) und `files.extensions`
    (`Global`); die beiden ersetzen die Konfiguration `Files:MaxSizeMb` und `Files:Extensions`, und die Dateiablage aus K-15 liest sie
    über `IKernelSettings`.
@@ -174,4 +174,5 @@ aus K-14 vorhanden). Der Firmenfilter von `BizDbContext` greift hier nicht von s
 - Das Beispielmodul erklärt fünf Einstellungen (`sample.forward`, `sample.forwardTo`, `sample.layout`, `sample.apiKey`, `sample.maxNotes`).
 - **API** `SettingsApi.Map` ist nicht eingehängt (K-16); die Tests hängen sie über einen `IStartupFilter` ein (`SettingsFactory`).
 - Ende zu Ende: `tests/e2e/flows/20-settings.mjs` (angemeldet über `flows/10-account.mjs`).
-- `timeZone` gibt es zusätzlich als Stammdatum der Firma (K-02, `/Company`); welches gilt, entscheidet das Paket, das „heute" rechnet.
+- **Zeitzone (R-01, 22.12.2026):** Die Einstellung `timeZone` ist wieder weg; es gilt allein die Zeitzone der Firma (K-02, `/Company`),
+  gelesen über `ICompanyClock`. „Allgemein" zeigt sich ohne Verwalterrecht nur, wenn ein Paket dort eine Einstellung der Firma hat.

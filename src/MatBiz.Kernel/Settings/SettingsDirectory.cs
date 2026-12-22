@@ -35,6 +35,9 @@ public static class SettingsEntries
         return services;
     }
 
+    /// <summary>The key of the entry "General".</summary>
+    internal const string GeneralKey = "general";
+
     /// <summary>
     /// The entries of the kernel's pages: the company (K-02), "General" (K-09), number ranges (K-08), fields and value lists (K-10), events and
     /// webhooks (K-07), the audit log (K-14), and for the installation companies (K-02), accounts and security (K-03) and connections (F-05). A
@@ -43,8 +46,7 @@ public static class SettingsEntries
     internal static IReadOnlyList<SettingsEntry> Kernel { get; } =
     [
         new("company", "settings.Entry.Company", "settings.Entry.Company.Text", "briefcase", "/Company", KernelRights.CompanyManage, SettingsGroup.Company, 10),
-        new("general", "settings.Entry.General", "settings.Entry.General.Text", "sliders", "/Settings/General", KernelRights.SettingsManage, SettingsGroup.Company, 20),
-
+        new(GeneralKey, "settings.Entry.General", "settings.Entry.General.Text", "sliders", "/Settings/General", KernelRights.SettingsManage, SettingsGroup.Company, 20),
         new("numbers", "settings.Entry.Numbers", "settings.Entry.Numbers.Text", "list-ordered", "/Settings/Numbers", KernelRights.NumbersManage, SettingsGroup.Company, 30),
         new("fields", "settings.Entry.Fields", "settings.Entry.Fields.Text", "text-box", "/Settings/Fields", KernelRights.FieldsManage, SettingsGroup.Data, 10),
         new("lookups", "settings.Entry.Lookups", "settings.Entry.Lookups.Text", "list", "/Settings/Lookups", KernelRights.LookupsManage, SettingsGroup.Data, 20),
@@ -85,7 +87,7 @@ public sealed class SettingsDirectory
             .GroupBy(e => e.Key, StringComparer.Ordinal)
             .Select(g => g.Last())
             .Concat(ModuleEntries(actor.CompanyId))
-            .Where(e => May(actor, e.Permission))
+            .Where(e => May(actor, e.Permission) && (e.Key != SettingsEntries.GeneralKey || HasGeneral(actor)))
             .Select(e => new SettingsEntryDto(e.Key, e.TitleKey, e.DescriptionKey, e.Icon, e.Href, e.Group, e.Order));
 
         IReadOnlyList<SettingsGroupDto> groups = [.. entries
@@ -101,6 +103,10 @@ public sealed class SettingsDirectory
         ArgumentNullException.ThrowIfNull(actor);
         return permission is null ? actor.IsAdmin : actor.CompanyId is not null && actor.Has(permission);
     }
+
+    /// <summary>Whether "General" has something for <paramref name="actor"/>: an administrator changes the installation's settings, everyone else needs one of the company.</summary>
+    private bool HasGeneral(BizActor actor) =>
+        actor.IsAdmin || _modules.Kernel.Of<SettingDefinition>().Any(d => d.Scope == SettingScope.Company && KernelSettings.IsGeneral(d));
 
     private IEnumerable<SettingsEntry> ModuleEntries(long? companyId) =>
         _modules.On(companyId)

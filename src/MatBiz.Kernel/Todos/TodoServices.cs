@@ -3,6 +3,7 @@ using MatBiz.Contracts.Shell;
 using MatBiz.Contracts.Todos;
 using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Client;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -38,7 +39,7 @@ internal static class TodoServices
 
         services.TryAddScoped(sp => new TodoService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IModules>(),
-            sp.GetRequiredService<IAccounts>(), sp.GetRequiredService<IPeopleReader>()));
+            sp.GetRequiredService<IAccounts>(), sp.GetRequiredService<IPeopleReader>(), sp.GetRequiredService<ICompanyClock>()));
         services.TryAddScoped<ITodos>(sp => sp.GetRequiredService<TodoService>());
         services.TryAddScoped<ITodoSink>(sp => sp.GetRequiredService<TodoService>());
         services.AddKernelMenuEntry(MenuEntry);

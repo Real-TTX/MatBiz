@@ -18,7 +18,7 @@ namespace MatBiz.Kernel.Todos;
 /// <see cref="ITodos"/> and <see cref="ITodoSink"/> on <c>kernel.Todo</c> (K-17). The four events <c>kernel.todo.*</c> go into the outbox in
 /// the save of the change; their title is in the language of the company.
 /// </summary>
-internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules modules, IAccounts accounts, IPeopleReader people) : ITodos, ITodoSink
+internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules modules, IAccounts accounts, IPeopleReader people, ICompanyClock clock) : ITodos, ITodoSink
 {
     /// <summary>The record type of a point (the change log, the client's stream, the links of K-13).</summary>
     public const string RecordType = "kernel.todo";
@@ -80,7 +80,7 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
             return 0;
         }
 
-        var today = Today();
+        var today = await clock.TodayAsync(ct);
         return await Visible(actor).CountAsync(t => t.State == TodoState.Open && t.DueDate != null && t.DueDate <= today, ct);
     }
 
@@ -434,7 +434,7 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
     private async Task<IReadOnlyList<TodoDto>> ToDtosAsync(IReadOnlyList<Todo> rows, CancellationToken ct)
     {
         var language = host.Actor.Language;
-        var today = Today();
+        var today = await clock.TodayAsync(ct);
         var ids = rows.Select(t => t.AssigneeAccountId).OfType<long>().Distinct().ToList();
         var names = ids.Count == 0 ? new Dictionary<long, string>() : (await accounts.FindAsync(ids, ct)).ToDictionary(p => p.Id, p => p.Name);
         return [.. rows.Select(t => new TodoDto(
@@ -482,14 +482,6 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
 
     private static RecordRef? RecordOf(Todo todo) =>
         todo.RecordType is { } type && todo.RecordId is { } id ? new RecordRef(type, id) : null;
-
-    private DateOnly Today()
-    {
-        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(host.Actor.TimeZone, out var found)
-            ? found
-            : TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(host.Clock.GetUtcNow(), zone).DateTime);
-    }
 
     private BizActor RequireCompany()
     {

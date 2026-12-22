@@ -26,7 +26,7 @@ public enum BizChannel
 /// <param name="Rights">The rights of the person in that company (<c>module.right</c>).</param>
 /// <param name="IsAdmin">An administrator: has every right.</param>
 /// <param name="Language">The language of the interface: <c>de</c> or <c>en</c>.</param>
-/// <param name="TimeZone">The IANA zone "today" is computed in.</param>
+/// <param name="TimeZone">The IANA zone the person sees times in. What a company counts by the day goes by the company's (<see cref="Companies.ICompanyClock"/>).</param>
 /// <param name="Channel">How the call came in.</param>
 /// <param name="CorrelationId">The id that ties the log lines, events and audit entries of one call together.</param>
 public sealed record BizActor(

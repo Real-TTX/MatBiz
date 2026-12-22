@@ -106,7 +106,7 @@ public abstract class SettingsFormPageModel(SettingsService settings) : UiPageMo
     /// <summary>Loads the form of the level; a result instead when the actor may change no level of the module.</summary>
     private async Task<IActionResult?> LoadAsync(IReadOnlyDictionary<string, string?>? posted, CancellationToken ct)
     {
-        var definitions = await settings.DefinitionsAsync(ModuleId, ct);
+        var definitions = (await settings.DefinitionsAsync(ModuleId, ct)).Where(Shows).ToList();
         if (definitions.Count == 0)
         {
             return NotFound();

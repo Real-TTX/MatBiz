@@ -8,6 +8,7 @@ using MatBiz.Contracts.Fields;
 using MatBiz.Contracts.Lists;
 using MatBiz.Domain.Companies;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Fields;
@@ -46,6 +47,7 @@ public sealed class ContactService
     private readonly IEnumerable<IContactUsage> _usages;
     private readonly ITaxProfiles _taxes;
     private readonly ICompanyReader _companies;
+    private readonly ICompanyClock _clock;
 
     // the context is internal, so the constructor is too: the module registers a factory (ContactsModule.ConfigureServices)
     internal ContactService(
@@ -57,7 +59,8 @@ public sealed class ContactService
         IModuleSettings<ContactsModule> settings,
         IEnumerable<IContactUsage> usages,
         ITaxProfiles taxes,
-        ICompanyReader companies)
+        ICompanyReader companies,
+        ICompanyClock clock)
     {
         _host = host;
         _db = db;
@@ -68,6 +71,7 @@ public sealed class ContactService
         _usages = usages;
         _taxes = taxes;
         _companies = companies;
+        _clock = clock;
     }
 
     /// <summary>
@@ -198,7 +202,8 @@ public sealed class ContactService
 
     /// <summary>The number a new contact would get now (the form shows it), without taking it.</summary>
     /// <exception cref="BizException"><c>no_company</c>, <c>not_found</c>.</exception>
-    public Task<string> PeekNumberAsync(CancellationToken ct = default) => _numbers.PeekAsync(ContactsModule.NumberRange, Today(), ct);
+    public async Task<string> PeekNumberAsync(CancellationToken ct = default) =>
+        await _numbers.PeekAsync(ContactsModule.NumberRange, await _clock.TodayAsync(ct), ct);
 
     /// <summary>
     /// Creates a contact: its number from the range (or <see cref="ContactInput.Number"/> when that is free), its id from
@@ -223,7 +228,7 @@ public sealed class ContactService
         var warnings = await WarningsAsync(contact, ct);
         await using (var tx = await _db.Database.BeginTransactionAsync(ct))
         {
-            contact.Number = number ?? await _numbers.NextAsync(_db, ContactsModule.NumberRange, Today(), ct);
+            contact.Number = number ?? await _numbers.NextAsync(_db, ContactsModule.NumberRange, await _clock.TodayAsync(ct), ct);
             _db.Contact.Add(contact);
             _db.Publish(ContactsModule.CreatedEvent, 1, Event(contact));
             try
@@ -568,10 +573,8 @@ public sealed class ContactService
         }
 
         // kept until the end of the year RetentionYears after the document's year (S-03 will say it through IRetention)
-        return last is { } date && Today() <= new DateOnly(date.Year + RetentionYears, 12, 31);
+        return last is { } date && await _clock.TodayAsync(ct) <= new DateOnly(date.Year + RetentionYears, 12, 31);
     }
-
-    private DateOnly Today() => DateOnly.FromDateTime(_host.Clock.GetUtcNow().UtcDateTime);
 
     private void RequireCompany()
     {

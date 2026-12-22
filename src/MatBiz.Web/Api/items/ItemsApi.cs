@@ -151,7 +151,7 @@ public sealed class ItemsApi : IModuleApi
         // ------------------------------------------------------------------------------------------------- the price of a document line
         module.MapGet("/{id:guid}/line", async (Guid id, decimal? quantity, string? priceGroup, DateOnly? day, PriceMode? priceMode, IItemReader reader, ItemService items, CancellationToken ct) =>
         {
-            var request = new ItemLineRequest(id, quantity ?? 1m, string.IsNullOrWhiteSpace(priceGroup) ? null : priceGroup.Trim(), day ?? Today(items), priceMode ?? PriceMode.Net);
+            var request = new ItemLineRequest(id, quantity ?? 1m, string.IsNullOrWhiteSpace(priceGroup) ? null : priceGroup.Trim(), day ?? await items.TodayAsync(ct), priceMode ?? PriceMode.Net);
             return await reader.LineAsync(request, ct) is { } line ? Results.Ok(line) : NotFound();
         }).RequireRight(ItemsModule.Read);
     }
@@ -159,6 +159,4 @@ public sealed class ItemsApi : IModuleApi
     private static async Task<IResult> Ok<T>(Task<T> value) => Results.Ok(await value);
 
     private static IResult NotFound() => ApiProblems.Result(ApiCodes.NotFound, Text.T("items.Error.NotFound"));
-
-    private static DateOnly Today(ItemService items) => items.Today;
 }

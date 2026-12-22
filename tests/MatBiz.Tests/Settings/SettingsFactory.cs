@@ -16,8 +16,12 @@ namespace MatBiz.Tests.Settings;
 /// <summary>The app of the settings tests: the API of the settings under <c>/api/apps/v1</c> (K-16 mounts it in the product).</summary>
 public sealed class SettingsFactory : BizFactory
 {
+    /// <summary>A setting of the kernel for the company, as a package of the kernel adds one (<see cref="KernelSettings.AddKernelSetting"/>).</summary>
+    public const string Region = "test.region";
+
     public SettingsFactory()
-        : base()
+        : base(services => services.AddKernelSetting(
+            new SettingDefinition(Region, "test.Setting.Region", SettingType.Text) { Default = "Nord", Max = 64, Scope = SettingScope.Company }))
     {
     }
 

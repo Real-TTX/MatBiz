@@ -47,8 +47,8 @@ public sealed partial class ItemService
     /// <summary>The rate classes an item may carry.</summary>
     public Task<IReadOnlyList<string>> RateClassesAsync(CancellationToken ct = default) => _context.RateClassesAsync(ct);
 
-    /// <summary>Today in the time zone of the one who acts (the default day of a price).</summary>
-    public DateOnly Today => _context.Today;
+    /// <summary>Today in the company (the default day of a price).</summary>
+    public Task<DateOnly> TodayAsync(CancellationToken ct = default) => _context.TodayAsync(ct);
 
     /// <summary>The rate class and price mode a new item starts with (the class one the country knows, X-04).</summary>
     public async Task<(string RateClass, PriceMode PriceMode)> DefaultsAsync(CancellationToken ct = default) =>
@@ -76,7 +76,7 @@ public sealed partial class ItemService
         _context.Demand(ItemsModule.Read);
         var sees = _context.SeesPurchasePrices;
         var page = await ListRunner.RunAsync(_context.Db.Item.AsNoTracking(), request, spec, Row(sees), ct);
-        var rates = await _context.RatesAsync(_context.Today, ct);
+        var rates = await _context.RatesAsync(await _context.TodayAsync(ct), ct);
         return page with { Items = [.. page.Items.Select(row => Finish(row, rates))] };
     }
 
@@ -235,8 +235,8 @@ public sealed partial class ItemService
     }
 
     /// <summary>The number the next item of <paramref name="kind"/> would get (the draft of a form), without taking it.</summary>
-    public Task<string> PeekNumberAsync(ItemKind kind, CancellationToken ct = default) =>
-        _context.Numbers.PeekAsync(RangeOf(kind), _context.Today, ct);
+    public async Task<string> PeekNumberAsync(ItemKind kind, CancellationToken ct = default) =>
+        await _context.Numbers.PeekAsync(RangeOf(kind), await _context.TodayAsync(ct), ct);
 
     // ------------------------------------------------------------------------------------------------------------- changing
 
@@ -272,7 +272,7 @@ public sealed partial class ItemService
         var typed = Clean(input.Number);
         if (typed is null)
         {
-            item.Number = await _context.Numbers.NextAsync(db, RangeOf(item.Kind), _context.Today, ct);
+            item.Number = await _context.Numbers.NextAsync(db, RangeOf(item.Kind), await _context.TodayAsync(ct), ct);
         }
         else
         {
@@ -540,7 +540,7 @@ public sealed partial class ItemService
             PriceMode = item.PriceMode,
             PurchasePrice = sees ? item.PurchasePrice : null,
             Margin = sees && item.PurchasePrice is not null
-                ? ItemMath.Margin(Net(item.SalesPrice, item.PriceMode, item.RateClass, await _context.RatesAsync(_context.Today, ct)), item.PurchasePrice)
+                ? ItemMath.Margin(Net(item.SalesPrice, item.PriceMode, item.RateClass, await _context.RatesAsync(await _context.TodayAsync(ct), ct)), item.PurchasePrice)
                 : null,
             RateClass = item.RateClass,
             TracksStock = item.TracksStock,

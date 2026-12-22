@@ -269,6 +269,8 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   - Der Hash hat die zweite Fassung (`matbiz-document-2`): Zeitpunkt und Person des Festschreibens gehören dazu, denn der Zeitpunkt ist
     ein Teil dessen, was die GoBD unverändert verlangt. Belege mit einem Hash der ersten Fassung prüft `DocumentHash.ComputeLike` weiter
     nach ihr; ein neues Feld kommt nur in die neueste Fassung.
+  - „Heute" (Belegdatum eines neuen Belegs, daraus Fälligkeit und Skonto) ist der Tag der Firma, nicht der Person: `ICompanyClock` im
+    Kern, ebenso für Nummernkreise, Kontakte, Artikelpreise, Aufgaben und die Plattform (K-08, K-09, K-17).
 - **API:** `DocumentApi.MapDocumentType(group, typeId)` (alle Wege mit `Produces`), `GET/PUT/DELETE payment-terms`; Vertrag der Wege und
   Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
   `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.bill` liegen in

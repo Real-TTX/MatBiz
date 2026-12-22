@@ -130,6 +130,23 @@ public sealed partial class SettingsPageTests(SettingsFactory app)
 
     }
 
+    /// <summary>The app as it is: "General" shows to a manager of the company exactly when a package has a setting of the company for it.</summary>
+    [DatabaseFact]
+    public async Task General_shows_to_a_manager_only_with_something_to_change()
+    {
+        await using var plain = new BizFactory();
+        var company = await plain.CreateCompanyAsync("Allgemein");
+        using var manager = plain.ClientAs(TestActors.Person(company.Id, KernelRights.SettingsManage));
+        var entry = (await manager.AssertPageAsync("/Settings")).Contains("href=\"/Settings/General\"", StringComparison.Ordinal);
+        using var page = await manager.GetAsync(new Uri("/Settings/General", UriKind.Relative));
+        Assert.Equal(entry ? HttpStatusCode.OK : HttpStatusCode.Forbidden, page.StatusCode);
+
+        // an administrator always has the installation's settings there
+        using var admin = plain.ClientAs(TestActors.Admin(company.Id));
+        Assert.Contains("href=\"/Settings/General\"", await admin.AssertPageAsync("/Settings"), StringComparison.Ordinal);
+        Assert.Contains("name=\"s_publicUrl\"", await admin.AssertPageAsync("/Settings/General?level=global"), StringComparison.Ordinal);
+    }
+
     [DatabaseFact]
     public async Task On_the_level_of_the_installation_a_shown_dependent_field_is_required()
     {

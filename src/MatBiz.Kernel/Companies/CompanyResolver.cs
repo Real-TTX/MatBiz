@@ -99,6 +99,7 @@ internal static class CompanyServices
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetServices<ICompanyMemberStep>()));
         services.AddScoped(sp => new CompanyResolver(sp.GetRequiredService<KernelDbContext>()));
         services.AddScoped<ICompanyReader>(sp => new CompanyReader(sp.GetRequiredService<CompanyService>()));
+        services.AddScoped<ICompanyClock>(sp => new CompanyClock(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>()));
         services.AddDemoData<CompanyDemo>();
         services.AddDemoData<CountryCompaniesDemo>();
     }
