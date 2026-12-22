@@ -5030,6 +5030,473 @@
           }
         }
       }
+    },
+    "/api/apps/v1/automation/rules": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.getAutomationRules",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfRuleDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.postAutomationRules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSavedDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/rules/{id}": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.getAutomationRulesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.putAutomationRulesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSavedDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.deleteAutomationRulesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RuleInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/rules/{id}/activate": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.postAutomationRulesByIdActivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/rules/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.postAutomationRulesByIdDeactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/rules/dry-run": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.postAutomationRulesDryRun",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/triggers": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.getAutomationTriggers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TriggerDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/actions": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.getAutomationActions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActionDefinitionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/runs": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.getAutomationRuns",
+        "parameters": [
+          {
+            "name": "rule",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RuleRunStatus"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfRuleRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/runs/{id}": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.getAutomationRunsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/automation/runs/{id}/retry": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "automation.postAutomationRunsByIdRetry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10714,6 +11181,919 @@
           "O",
           null
         ]
+      },
+      "ActionDefinitionDto": {
+        "required": [
+          "id",
+          "module",
+          "label",
+          "hint",
+          "group",
+          "parameters",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id."
+          },
+          "module": {
+            "type": "string",
+            "description": "The module that brings it."
+          },
+          "label": {
+            "type": "string",
+            "description": "Its name in words."
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it does, in words; null for none."
+          },
+          "group": {
+            "description": "Whether it makes something or sets a state.",
+            "$ref": "#/components/schemas/ActionGroup"
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionParameterDto"
+            },
+            "description": "Its parameters."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Whether it can run now (a mail needs a way out); the form leaves an unavailable one out."
+          }
+        },
+        "description": "An action a rule can take."
+      },
+      "ActionDto": {
+        "required": [
+          "id",
+          "parameters"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The action (\u0060todo\u0060, \u0060mail\u0060, \u0060webhook\u0060, \u0060todo.close\u0060 \u2026)."
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its parameters by name."
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its stable key inside the rule (made on the first save; the form and the API send it back so a webhook keeps its secret when the actions\nare changed); null for a new action."
+          }
+        },
+        "description": "One action of a rule: which (string ActionDefinitionDto.Id) and its parameters by name. A secret (the one of a webhook) is never a\nparameter: it is made when the action is first saved and shown once (IReadOnlyList\u0026lt;RuleSecretDto\u0026gt; RuleSavedDto.Secrets)."
+      },
+      "ActionGroup": {
+        "enum": [
+          "Act",
+          "Status"
+        ],
+        "description": "Whether an action makes something or sets the state of a record."
+      },
+      "ActionParameterDto": {
+        "required": [
+          "name",
+          "label",
+          "kind",
+          "required",
+          "hint",
+          "max"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name in IReadOnlyDictionary\u0026lt;string, string\u0026gt; ActionDto.Parameters."
+          },
+          "label": {
+            "type": "string",
+            "description": "Its name in words."
+          },
+          "kind": {
+            "description": "How it is entered.",
+            "$ref": "#/components/schemas/ActionParameterKind"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether it must be given."
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A hint below the field; null for none."
+          },
+          "max": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The longest text (or the highest number); null for none.",
+            "format": "int32"
+          }
+        },
+        "description": "A parameter of an action, as the form draws it."
+      },
+      "ActionParameterKind": {
+        "enum": [
+          "Text",
+          "Template",
+          "LongTemplate",
+          "Number",
+          "Person",
+          "Url",
+          "Recipient"
+        ],
+        "description": "How a parameter of an action is entered."
+      },
+      "ConditionDto": {
+        "required": [
+          "field",
+          "operator"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The name of the field."
+          },
+          "operator": {
+            "description": "The comparison.",
+            "$ref": "#/components/schemas/ConditionOperator"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value (none for \u0060IsEmpty\u0060 and \u0060IsNotEmpty\u0060)."
+          }
+        },
+        "description": "One condition of a rule: a field of the event, a comparison and a value (RuleCondition)."
+      },
+      "ConditionOperator": {
+        "enum": [
+          "Equals",
+          "NotEquals",
+          "Contains",
+          "GreaterThan",
+          "LessThan",
+          "IsEmpty",
+          "IsNotEmpty"
+        ],
+        "description": "How a condition compares a field of the event with its value."
+      },
+      "DryRunConditionDto": {
+        "required": [
+          "field",
+          "operator",
+          "value",
+          "actual",
+          "matches"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field."
+          },
+          "operator": {
+            "description": "The comparison.",
+            "$ref": "#/components/schemas/ConditionOperator"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value of the condition."
+          },
+          "actual": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the event said; null when it has no such field."
+          },
+          "matches": {
+            "type": "boolean",
+            "description": "Whether it held."
+          }
+        },
+        "description": "A condition of a dry run: what the field said and whether it held."
+      },
+      "DryRunDto": {
+        "required": [
+          "eventType",
+          "eventId",
+          "occurredUtc",
+          "fields",
+          "matches",
+          "conditions",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "eventType": {
+            "type": "string",
+            "description": "The type of the event."
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The real event it was worked out against; null for the sample of the catalogue.",
+            "format": "uuid"
+          },
+          "occurredUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the real event happened; null for the sample.",
+            "format": "date-time"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The fields of the event as the templates see them."
+          },
+          "matches": {
+            "type": "boolean",
+            "description": "Whether all conditions held (the actions would run)."
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DryRunConditionDto"
+            },
+            "description": "Each condition."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DryRunStepDto"
+            },
+            "description": "What each action would do (also when the conditions do not hold)."
+          }
+        },
+        "description": "A rule worked out against an event without doing anything."
+      },
+      "DryRunStepDto": {
+        "required": [
+          "position",
+          "actionId",
+          "actionLabel",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its place, from 1.",
+            "format": "int32"
+          },
+          "actionId": {
+            "type": "string",
+            "description": "The action."
+          },
+          "actionLabel": {
+            "type": "string",
+            "description": "The action in words."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it would do."
+          }
+        },
+        "description": "A step of a dry run: what the action would do, in words."
+      },
+      "EventFieldDto": {
+        "required": [
+          "name",
+          "type",
+          "nullable"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its JSON name (camel case)."
+          },
+          "type": {
+            "type": "string",
+            "description": "\u0060string\u0060, \u0060integer\u0060, \u0060number\u0060, \u0060boolean\u0060, \u0060date-time\u0060, \u0060array\u0060 or \u0060object\u0060."
+          },
+          "nullable": {
+            "type": "boolean",
+            "description": "Whether it may be null."
+          }
+        },
+        "description": "A field of an event\u0027s payload as the contract describes it."
+      },
+      "PageResultOfRuleDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfRuleRunDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleRunDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "RecordRef": {
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The type of the record: the id of its module, a dot and the name of the kind (\u0060sample.note\u0060)."
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the record outside the database: its \u0060AppId\u0060.",
+            "format": "uuid"
+          }
+        },
+        "description": "A pointer to one record of any module: its type (\u0060sales.invoice\u0060, \u0060contacts.contact\u0060) and its id."
+      },
+      "RuleDto": {
+        "required": [
+          "id",
+          "name",
+          "isActive",
+          "eventType",
+          "eventLabel",
+          "conditions",
+          "actions",
+          "runCount",
+          "lastRunUtc",
+          "lastError",
+          "pausedReason",
+          "revision",
+          "createdUtc",
+          "updatedUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it runs."
+          },
+          "eventType": {
+            "type": "string",
+            "description": "The type of event it waits for."
+          },
+          "eventLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "That event in words (in the language of the one who asks); null when its module is off."
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionDto"
+            },
+            "description": "What the event must say."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionDto"
+            },
+            "description": "What it does, in order (never with a secret)."
+          },
+          "runCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often its conditions held and it acted.",
+            "format": "int32"
+          },
+          "lastRunUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it last acted.",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The error of its last failed run; null after a run that went through."
+          },
+          "pausedReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why MatBiz switched it off (too many runs); null otherwise."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision.",
+            "format": "int64"
+          },
+          "createdUtc": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          },
+          "updatedUtc": {
+            "type": "string",
+            "description": "When it was last changed.",
+            "format": "date-time"
+          }
+        },
+        "description": "A rule of the company."
+      },
+      "RuleInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The rule to change; null for a new one (with \u0060POST\u0060 it may be the id the client chose).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name (up to 100 characters)."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it runs."
+          },
+          "eventType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The type of event it waits for (one of \u0060GET triggers\u0060)."
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionDto"
+            },
+            "description": "What the event must say; all must hold (up to ten)."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionDto"
+            },
+            "description": "What it does, in this order (one to five)."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw (\u0060PUT\u0060, \u0060DELETE\u0060); null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "What a rule is made of (\u0060POST\u0060, \u0060PUT\u0060 and the dry run)."
+      },
+      "RuleRunDto": {
+        "required": [
+          "id",
+          "ruleId",
+          "ruleName",
+          "eventId",
+          "eventType",
+          "record",
+          "status",
+          "attempts",
+          "startedUtc",
+          "finishedUtc",
+          "error",
+          "canRetry",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the run.",
+            "format": "uuid"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "The rule (it may be deleted by now).",
+            "format": "uuid"
+          },
+          "ruleName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "eventId": {
+            "type": "string",
+            "description": "The event.",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string",
+            "description": "Its type."
+          },
+          "record": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The record the event is about; null when it names none.",
+                "$ref": "#/components/schemas/RecordRef"
+              }
+            ]
+          },
+          "status": {
+            "description": "Where the run stands.",
+            "$ref": "#/components/schemas/RuleRunStatus"
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often it was tried.",
+            "format": "int32"
+          },
+          "startedUtc": {
+            "type": "string",
+            "description": "When it started.",
+            "format": "date-time"
+          },
+          "finishedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it ended; null while it runs.",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed (or was skipped by the brake); null otherwise."
+          },
+          "canRetry": {
+            "type": "boolean",
+            "description": "Whether \u0022Erneut ausf\u00FChren\u0022 goes (a failed run of a rule that still exists)."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleRunStepDto"
+            },
+            "description": "Its steps (in the list of runs: empty)."
+          }
+        },
+        "description": "One run of a rule for one event."
+      },
+      "RuleRunStatus": {
+        "enum": [
+          "Running",
+          "Done",
+          "Skipped",
+          "Failed"
+        ],
+        "description": "Where a run of a rule stands."
+      },
+      "RuleRunStepDto": {
+        "required": [
+          "position",
+          "actionId",
+          "actionLabel",
+          "status",
+          "result",
+          "error",
+          "finishedUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its place, from 1.",
+            "format": "int32"
+          },
+          "actionId": {
+            "type": "string",
+            "description": "The action."
+          },
+          "actionLabel": {
+            "type": "string",
+            "description": "The action in words."
+          },
+          "status": {
+            "description": "Where it stands.",
+            "$ref": "#/components/schemas/RuleRunStepStatus"
+          },
+          "result": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it made (the key of a point, the id of a mail, the answer of a webhook); null for nothing."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed; null when it did not."
+          },
+          "finishedUtc": {
+            "type": "string",
+            "description": "When it was last tried.",
+            "format": "date-time"
+          }
+        },
+        "description": "One step of a run."
+      },
+      "RuleRunStepStatus": {
+        "enum": [
+          "Done",
+          "Failed"
+        ],
+        "description": "Where a step of a run stands."
+      },
+      "RuleSavedDto": {
+        "required": [
+          "rule",
+          "secrets"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "description": "The rule.",
+            "$ref": "#/components/schemas/RuleDto"
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleSecretDto"
+            },
+            "description": "The new secrets; empty when none was made."
+          }
+        },
+        "description": "A rule after it was saved, with the secrets made by this save (once)."
+      },
+      "RuleSecretDto": {
+        "required": [
+          "position",
+          "key",
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place of the action, from 1.",
+            "format": "int32"
+          },
+          "key": {
+            "type": "string",
+            "description": "The key of the action."
+          },
+          "secret": {
+            "type": "string",
+            "description": "The secret (\u0060whsec_\u2026\u0060); the receiver checks \u0060X-MatBiz-Signature\u0060 with it."
+          }
+        },
+        "description": "A secret made for an action of a rule (a new webhook): shown in this answer only, never again."
+      },
+      "TriggerDto": {
+        "required": [
+          "type",
+          "module",
+          "moduleName",
+          "description",
+          "fields",
+          "sample"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The type."
+          },
+          "module": {
+            "type": "string",
+            "description": "The module that publishes it."
+          },
+          "moduleName": {
+            "type": "string",
+            "description": "That module in words."
+          },
+          "description": {
+            "type": "string",
+            "description": "What happened, in words."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventFieldDto"
+            },
+            "description": "The fields of its payload (and \u0060type\u0060)."
+          },
+          "sample": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A sample payload as JSON."
+          }
+        },
+        "description": "An event a rule can wait for: of the kernel or of a module that is on, never of the automation itself."
       }
     }
   },
@@ -10732,6 +12112,9 @@
     },
     {
       "name": "staff"
+    },
+    {
+      "name": "automation"
     }
   ]
 }
