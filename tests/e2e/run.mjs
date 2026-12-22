@@ -6,11 +6,19 @@
 //
 //   node tests/e2e/run.mjs http://localhost:2501
 //
+// MATBIZ_E2E_ONLY=40-items,60-documents runs only these flows (every before(), so the sign-in, still runs); an unknown name ends the run.
 // Every module adds its own file (flows/40-stock.mjs); nobody changes this script for that.
 import { account, check, eachView, launchOrExit, loadFlows, look, noOverflow, results, shot } from './lib.mjs';
 
 const base = (process.argv[2] || 'http://localhost:2501').replace(/\/$/, '');
 const flows = await loadFlows();
+const only = (process.env.MATBIZ_E2E_ONLY || '').split(',').map(n => n.trim().replace(/\.mjs$/, '')).filter(Boolean);
+const unknown = only.filter(n => !flows.some(f => f.name === `${n}.mjs`));
+if (unknown.length) {
+  console.error(`MATBIZ_E2E_ONLY names no flow: ${unknown.join(', ')}`);
+  process.exit(2);
+}
+const wanted = only.length ? flows.filter(f => only.includes(f.name.replace(/\.mjs$/, ''))) : flows;
 const browser = await launchOrExit();
 
 try {
@@ -26,7 +34,7 @@ try {
       }
     }
 
-    for (const flow of flows) {
+    for (const flow of wanted) {
       console.log(`   ${flow.name}`);
       watched.clear();
       if (typeof flow.module.default !== 'function') {

@@ -66,7 +66,9 @@ an exception is a named entry in the list of that test, with a comment why:
   `ClientAs(actor)` with `TestActors` (the test door beside the real sign-in; `CreateAccountAsync` and `LoginAsync(email)` for a real session), `Clock` (a `FakeTimeProvider`; no test reads the wall clock), `PageKit` for pages and JSON.
 - End to end: `node tests/e2e/serve.mjs` (with `MATBIZ_TEST_DB`; once `cd tests/e2e && npm install`) starts the app natively on a free
   port with a database of its own, makes the demo data, runs every flow in 1360 px light and 390 px dark, then ends the process tree and
-  drops the database. Against a running app: `node tests/e2e/run.mjs http://localhost:2501`.
+  drops the database. Against a running app: `node tests/e2e/run.mjs http://localhost:2501`. One flow only: `MATBIZ_E2E_ONLY=40-items`.
+- The full suite of a package branch runs in the CI, not on the development PC: push `wp/…`, then `gh workflow run build.yml --ref wp/…`
+  (tests, every flow, the image without a push). Locally: the build and the tests of what you changed (`--filter`), at low priority.
 - Pictures: `node tests/e2e/shots.mjs http://localhost:2501 docs/images` (or `serve.mjs --shots docs/images`): every flow's `shots`,
   1360×900 and 390×844 at 2×, `data-look="airy"` checked.
 - Demo data: `dotnet MatBiz.dll --demo` (or `dotnet run --project src/MatBiz -- --demo`) creates the database and runs every `IDemoData`
