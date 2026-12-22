@@ -115,6 +115,32 @@ jobs:
             exit 1
           fi
 
+      # End to end (tests/e2e, F-06): the Release build natively against the postgres service, demo data, every flow in both views.
+      # On Linux launch() takes Playwright's own headless shell, installed here.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+
+      - name: End to end
+        working-directory: tests/e2e
+        env:
+          MATBIZ_TEST_DB: Host=localhost;Port=5432;Username=postgres;Password=matbiz
+          MATBIZ_E2E_CONFIGURATION: Release
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps chromium-headless-shell
+          node serve.mjs
+
+      - name: Keep what the end-to-end run saw
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: tests/e2e/artifacts
+          if-no-files-found: ignore
+
       - name: Resolve version string
         id: appver
         shell: bash

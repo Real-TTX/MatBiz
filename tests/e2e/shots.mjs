@@ -1,7 +1,7 @@
-// The pictures of MatBiz (README, docs/images): every flow file names its own in `export const shots = [{ name, path, width, dark?,
+l === 'airy'// The pictures of MatBiz (README, docs/images): every flow file names its own in `export const shots = [{ name, path, width, dark?,
 // fullPage? }]`; width 1360 makes a 1360×900 picture, width 390 a 390×844 one, both at 2×. A flow file may export
 // `before({ page, base, account })`, which runs once per size before any picture (from K-03 on: signing in).
-// data-look must be "airy"; a page without any data-look is pictured with a warning until the layout of F-05 is there.
+// data-look must be "airy" (the MatUi look); a page without it is not pictured and fails the run.
 //
 //   node tests/e2e/shots.mjs http://localhost:2501 docs/images [name ...]
 import fs from 'node:fs';
@@ -52,11 +52,7 @@ try {
       await settle(page);
       await page.waitForTimeout(300);
       const l = await look(page);
-      if (l === null) {
-        console.log(`  warn  ${s.name}: ${s.path} has no data-look yet (the layout comes with F-05)`);
-      }
-
-      const fine = check(response?.status() === 200 && (l === null || l === 'airy'), `${s.name}: ${s.path} answers 200, look ${l}`);
+      const fine = check(response?.status() === 200 && l === 'airy', `${s.name}: ${s.path} answers 200, look ${l}`);
       if (fine) {
         const file = path.join(folder, `${s.name}.png`);
         await page.screenshot({ path: file, fullPage: !!s.fullPage, caret: 'initial', animations: 'disabled' });

@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [F-02]
-status: in-arbeit
+status: fertig
 ---
 
 # F-06 · Testgrundlage, End-to-End-Rahmen, Demodaten „Klangwerk"
@@ -99,19 +99,19 @@ braucht Docker Desktop auf dem Entwicklungsrechner.
 
 ## Fertig, wenn
 
-- [ ] `BizFactoryTests.Two_fixtures_never_share_a_database_or_a_data_folder` und `…The_database_and_the_folder_are_gone_afterwards`.
-- [ ] `ActorTests.A_service_sees_the_actor_of_the_scope`: `SampleService` (oder ein Testdienst) liest über `IBizHost` Person, Firma
+- [x] `BizFactoryTests.Two_fixtures_never_share_a_database_or_a_data_folder` und `…The_database_and_the_folder_are_gone_afterwards`.
+- [x] `ActorTests.A_service_sees_the_actor_of_the_scope`: `SampleService` (oder ein Testdienst) liest über `IBizHost` Person, Firma
       und Rechte, die `AsAsync` gesetzt hat; außerhalb gilt wieder `Nobody`. `…A_request_of_ClientAs_runs_as_its_actor`.
-- [ ] `ClockTests.The_fixture_sets_the_time`: Ein Dienst, der `IBizHost.Clock` fragt, sieht die gestellte Zeit.
-- [ ] `DemoTests.The_seeder_runs_twice_and_changes_nothing_the_second_time` und `…Seeders_run_in_their_order`.
-- [ ] Ohne `MATBIZ_TEST_DB` sind alle Tests dieses Pakets übersprungen, mit einer Meldung, die die Variable nennt; keiner ist rot.
-- [ ] `node tests/e2e/serve.mjs` läuft auf dem Entwicklungsrechner gegen die Test-Datenbank auf dem Server durch: 0 Fehlschläge in
+- [x] `ClockTests.The_fixture_sets_the_time`: Ein Dienst, der `IBizHost.Clock` fragt, sieht die gestellte Zeit.
+- [x] `DemoTests.The_seeder_runs_twice_and_changes_nothing_the_second_time` und `…Seeders_run_in_their_order`.
+- [x] Ohne `MATBIZ_TEST_DB` sind alle Tests dieses Pakets übersprungen, mit einer Meldung, die die Variable nennt; keiner ist rot.
+- [x] `node tests/e2e/serve.mjs` läuft auf dem Entwicklungsrechner gegen die Test-Datenbank auf dem Server durch: 0 Fehlschläge in
       beiden Ansichten, kein `dotnet`-Prozess bleibt zurück (nachgesehen), die Datenbank des Laufs ist entfernt.
-- [ ] Probe: Ist die Headless-Shell nicht zu finden, endet `run.mjs` unter Windows mit Code 1 und dem Hinweis, wie sie installiert wird;
+- [x] Probe: Ist die Headless-Shell nicht zu finden, endet `run.mjs` unter Windows mit Code 1 und dem Hinweis, wie sie installiert wird;
       im Quelltext von `tests/e2e` kommt `msedge` nicht vor und `chrome` nur im Namen der Shell (Test `No_script_starts_edge_or_chrome`).
-- [ ] `node tests/e2e/shots.mjs` schreibt zwei Bilder der Startseite; sie sind angesehen und zeigen die Seite ganz.
-- [ ] `scripts/test-db.sh up`, `env`, `down` arbeiten gegen den Server; im Repo steht weder Rechnername noch Passwort (Suche im Diff).
-- [ ] `CLAUDE.md` nennt die Befehle; Architekturtests grün (soweit F-04 da ist), Build ohne Warnung.
+- [x] `node tests/e2e/shots.mjs` schreibt zwei Bilder der Startseite; sie sind angesehen und zeigen die Seite ganz.
+- [x] `scripts/test-db.sh up`, `env`, `down` arbeiten gegen den Server; im Repo steht weder Rechnername noch Passwort (Suche im Diff).
+- [x] `CLAUDE.md` nennt die Befehle; Architekturtests grün (soweit F-04 da ist), Build ohne Warnung.
 
 ## Hinweise
 
@@ -127,3 +127,8 @@ braucht Docker Desktop auf dem Entwicklungsrechner.
 - Seeder über Dienste zu führen kostet etwas Laufzeit, prüft aber bei jedem Lauf die Regeln der Module mit. Ein Seeder, der dafür am
   Dienst vorbei schreiben müsste, zeigt eine Lücke im Dienst.
 - F-04 und F-05 laufen parallel. Der Rauchtest prüft `data-look` erst, wenn das Layout da ist; die Prüfung wird dann fest.
+- Umsetzung (22.12.2026): Ohne `MATBIZ_TEST_DB` laufen nur die Tests ohne Datenbank (Quelltext-Prüfungen in `DoorTests`, die Stammdaten
+  von Klangwerk) und sind grün; alle anderen sind übersprungen. `SampleDemo` legt seine Notiz bis K-01 nur im Speicher an (das
+  Beispielmodul hat noch keine Tabelle); `--demo` läuft also durch, hinterlässt aber noch nichts in der Datenbank. Demodaten dürfen
+  Umlaute im Code tragen (`TextCatalogTests`: `src/MatBiz.Kernel/Demo/` und `*Demo.cs` ausgenommen). Der Schritt „End to end" in
+  `build.yml` ist noch in keinem CI-Lauf gelaufen.

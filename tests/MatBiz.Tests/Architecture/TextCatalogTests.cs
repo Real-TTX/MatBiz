@@ -34,13 +34,16 @@ public sealed class TextCatalogTests
 
     /// <summary>
     /// The copy of MatPlatform (<c>src/MatBiz/MatPlatform/</c>) is exempt: it stays byte for byte as released (guarded by
-    /// <c>The_copy_of_MatPlatform_is_untouched</c>) and carries its own German texts.
+    /// <c>The_copy_of_MatPlatform_is_untouched</c>) and carries its own German texts. So is demo data (<c>src/MatBiz.Kernel/Demo/</c> and every
+    /// seeder <c>*Demo.cs</c> of a module): the names, streets and stock locations of the invented company are data, not texts of the interface.
     /// </summary>
     [Fact]
     public void No_german_sentence_hides_in_the_code() =>
         Expect.None(ArchitectureRules.GermanInCode(Repo.SourceFiles(Repo.Src, ".cs")
             .Where(f => !Repo.Relative(f).Contains("/Resources/", StringComparison.Ordinal))
-            .Where(f => !Repo.Relative(f).StartsWith("src/MatBiz/MatPlatform/", StringComparison.Ordinal))));
+            .Where(f => !Repo.Relative(f).StartsWith("src/MatBiz/MatPlatform/", StringComparison.Ordinal))
+            .Where(f => !Repo.Relative(f).StartsWith("src/MatBiz.Kernel/Demo/", StringComparison.Ordinal))
+            .Where(f => !f.EndsWith("Demo.cs", StringComparison.Ordinal))));
 
     [Fact]
     public void The_texts_are_found()

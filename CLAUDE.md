@@ -51,16 +51,30 @@ an exception is a named entry in the list of that test, with a comment why:
 
 - Build: `dotnet build MatBiz.slnx` (warnings are errors). MatBill.Domain and MatUi come from GitHub Packages: set `NUGET_AUTH_TOKEN` to a token
   with `read:packages` (`gh auth refresh -s read:packages`, then `gh auth token`) unless it is already in the NuGet cache.
-- Tests: `dotnet test MatBiz.slnx` with `MATBIZ_TEST_DB` set to a PostgreSQL that is not Docker Desktop on the development PC, e.g. a
-  throwaway container on `ve-docker-2` (`Host=ve-docker-2;Port=<port>;Username=postgres;Password=…`); without it the `[DatabaseFact]`
-  tests are skipped. Never two test runs at the same time.
+- Test database: a throwaway `postgres:17` on another machine, never Docker Desktop on the development PC:
+  `MATBIZ_TEST_SSH=<ssh host> MATBIZ_TEST_PORT=<port> scripts/test-db.sh up`, then `export "$(scripts/test-db.sh env)"` sets
+  `MATBIZ_TEST_DB`; `scripts/test-db.sh down` removes it (PowerShell: `scripts/test-db.ps1`). Several runs share the container, each
+  fixture and run takes a database of its own in it. No machine name, address or password goes into the repository.
+- Tests: `dotnet test MatBiz.slnx` with `MATBIZ_TEST_DB` set; without it the `[DatabaseFact]` tests are skipped. Never two test runs at
+  the same time. Server tests use `BizFactory` (`tests/MatBiz.Tests/Support`): `[Collection(AppCollection.Name)]`, `AsAsync(actor, …)`,
+  `ClientAs(actor)` with `TestActors`, `Clock` (a `FakeTimeProvider`; no test reads the wall clock), `PageKit` for pages and JSON.
+- End to end: `node tests/e2e/serve.mjs` (with `MATBIZ_TEST_DB`; once `cd tests/e2e && npm install`) starts the app natively on a free
+  port with a database of its own, makes the demo data, runs every flow in 1360 px light and 390 px dark, then ends the process tree and
+  drops the database. Against a running app: `node tests/e2e/run.mjs http://localhost:2501`.
+- Pictures: `node tests/e2e/shots.mjs http://localhost:2501 docs/images` (or `serve.mjs --shots docs/images`): every flow's `shots`,
+  1360×900 and 390×844 at 2×, `data-look="airy"` checked.
+- Demo data: `dotnet MatBiz.dll --demo` (or `dotnet run --project src/MatBiz -- --demo`) creates the database and runs every `IDemoData`
+  for the sample company „Klangwerk HiFi GmbH" (`DemoContext.Klangwerk`), then exits; a normal start never makes demo data.
+- Every module brings its own end-to-end flow (`tests/e2e/flows/<nn>-<module>.mjs`, a default function and `shots`) and its own seeder
+  (`IDemoData` through the module's public services, registered with `AddDemoData<T>()`); nobody edits `run.mjs` or a list for that.
+  Playwright starts only its own headless shell, never Edge or Chrome: `launch()` in `tests/e2e/lib.mjs` stops when the shell is missing.
 - Run: `dotnet run --project src/MatBiz` with `MATBIZ__Database__Host=…` (and `__Port`, `__Username`, `__Password`); it creates the
   database when it is missing and listens on http://localhost:2501 (`/api/health`, `/sample` in Development).
 - Container (owner's machine): `./scripts/redeploy.ps1` builds the image and starts the stack `local` (app 2501, pgAdmin 2502,
   PostgreSQL 12501).
 
 A new module: folder `src/Modules/MatBiz.<Name>`, one line in `MatBiz.slnx`, pages under `src/MatBiz.Web/Areas/<id>/Pages`, API under
-`src/MatBiz.Web/Api/<id>`. End to end tests arrive with F-06.
+`src/MatBiz.Web/Api/<id>`, a flow `tests/e2e/flows/<nn>-<id>.mjs`, a seeder `<Name>Demo : IDemoData`.
 
 ## Gotchas
 

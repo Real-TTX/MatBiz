@@ -58,7 +58,7 @@ case "${1:-}" in
     exit 1
     ;;
   env)
-    secret="$(password)"
+    secret="$(password 2> /dev/null || true)"
     if [ -z "$secret" ]; then
       echo "$name does not run on $ssh_target: scripts/test-db.sh up" >&2
       exit 1
