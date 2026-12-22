@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [K-11]
-status: in-arbeit
+status: fertig
 ---
 
 # K-13 · Suche, Datensatz-Verweise, Erweiterungspunkte
@@ -103,20 +103,20 @@ Recht des Handelnden. Den Vertrag der Kacheln (`ITile`) baut K-18.
 
 ## Fertig, wenn
 
-- [ ] `SearchTests` (zwei Testmodule mit je einer Quelle): `Search_asks_only_modules_that_are_on_and_types_the_person_may_read`,
+- [x] `SearchTests` (zwei Testmodule mit je einer Quelle): `Search_asks_only_modules_that_are_on_and_types_the_person_may_read`,
       `A_text_shorter_than_two_characters_finds_nothing`, `A_source_that_fails_is_skipped_and_the_rest_answers`.
-- [ ] `RecordLinkTests`: `The_address_of_a_record_comes_from_its_type`, `A_type_of_a_module_that_is_off_has_no_address`,
+- [x] `RecordLinkTests`: `The_address_of_a_record_comes_from_its_type`, `A_type_of_a_module_that_is_off_has_no_address`,
       `Open_redirects_to_the_record_or_answers_404`, `A_record_of_another_company_is_not_found`.
-- [ ] `ContributionTests`: `A_tab_or_action_of_a_module_that_is_off_is_not_shown`, `Contributions_come_in_the_order_of_their_modules`,
+- [x] `ContributionTests`: `A_tab_or_action_of_a_module_that_is_off_is_not_shown`, `Contributions_come_in_the_order_of_their_modules`,
       `A_contribution_that_fails_is_left_out`.
-- [ ] `LineExtensionTests`: `Extensions_apply_by_document_type_and_by_moving_goods`, `Errors_come_back_by_field_name`,
+- [x] `LineExtensionTests`: `Extensions_apply_by_document_type_and_by_moving_goods`, `Errors_come_back_by_field_name`,
       `An_extension_may_refuse_on_commit_what_it_lets_pass_in_a_draft`.
-- [ ] Das Beispielmodul `sample` (aus F-02) meldet eine Datensatzart mit Quelle an; ein zweites Testmodul steuert dort einen Reiter und
+- [x] Das Beispielmodul `sample` (aus F-02) meldet eine Datensatzart mit Quelle an; ein zweites Testmodul steuert dort einen Reiter und
       eine Aktion bei. Ein Seitentest prüft Reiterleiste, Knopf und die Kopfzeile auf der Seite des beigesteuerten Reiters.
-- [ ] Die Endpunkte stehen in `tests/contracts`; `GET search` ohne Anmeldung antwortet `401`.
-- [ ] Ende zu Ende (Rahmen aus F-06): in der Kopfzeile tippen, Vorschlag wählen, Ergebnisseite öffnen; bei 390 px ist die Suche über
+- [x] Die Endpunkte stehen in `tests/contracts`; `GET search` ohne Anmeldung antwortet `401`.
+- [x] Ende zu Ende (Rahmen aus F-06): in der Kopfzeile tippen, Vorschlag wählen, Ergebnisseite öffnen; bei 390 px ist die Suche über
       den Symbolknopf erreichbar. Kein Tastenkürzel mit Strg oder Cmd.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -129,3 +129,34 @@ Recht des Handelnden. Den Vertrag der Kacheln (`ITile`) baut K-18.
   kann eine Erweiterung das Festschreiben oder Buchen ablehnen. V-04 ruft `ValidateAllAsync` an beiden Stellen.
 - `LineContext` ist bewusst schmal. Braucht V-04 mehr (Preis, Einheit, Lagerort), ergänzt es Felder am Record; bestehende bleiben.
 - Der Kern (`MatBiz.Kernel`) hat keinen Verweis auf ASP.NET Core: Die Verträge kennen keine `IHtmlContent`, keine `HttpRequest`.
+
+### Umsetzung (K-13)
+
+- **Anmeldung im Manifest statt im Container:** `RecordType(…)` (K-05) plus `RecordSource<T>()`, `RecordTabs<T>()`, `RecordActions<T>()`
+  (`Kernel/Records/RecordSeams.cs`) und `LineExtension<T>()` (`Kernel/Extensions/LineExtensions.cs`). Der Kern baut die Klassen je Aufruf
+  im Scope (`ActivatorUtilities.GetServiceOrCreateInstance`: registriert ein Modul sie selbst, gilt seine Registrierung) und fragt nur
+  Module, die in der Firma an sind, geordnet nach `Order` des Moduls. Eine Quelle gilt für die Art, die ihr Modul erklärt hat
+  (`IRecordSource.RecordType`); `ModuleBuilder` und `AddBizModule` sind unverändert.
+- **Rechte:** Die Suche und `IRecordLinks.FindAsync` prüfen das Recht der Art (`RecordTypeDefinition.Right`), bevor sie die Quelle fragen;
+  die Quelle prüft es noch einmal (Beispiel `NoteSource`). `HrefOf` prüft kein Recht (die Seite tut es).
+- **Grenzen** stehen öffentlich in `RecordSearch` (10 je Art, 8 Vorschläge, 2 bis 100 Zeichen, höchstens 50 je Art); die Vorschläge
+  der Kopfzeile werden reihum auf die Arten verteilt. `InTypeAsync` gilt auch erst ab zwei Zeichen (der Picker zeigt beim Öffnen nichts).
+- **Abweichungen:** `ILineExtension.FieldsAsync(line, data, ct)` bekommt die Daten der Position (sonst gäbe es keinen „Wert");
+  `ILineExtensions.ValidateAllAsync(scope, line, data, stage, ct)` bekommt den `LineScope` (`LineContext` kennt „bewegt Ware" nicht);
+  Daten nicht zutreffender oder ausgeschalteter Erweiterungen bleiben, wie sie kamen. Eine Erweiterung, die wirft, bricht die Prüfung
+  ab (anders als Reiter und Aktionen, die dann fehlen). `RecordSummaryDto.Icon` darf `null` sein (dann das Symbol der Art).
+- **Web:** `/Search` (`?handler=Suggest` für `data-search-url`, `?handler=Records&type=` als `data-source-url` des Pickers, MatUi FORM-25);
+  die Client-API bekommt der Browser nicht (K-16: nur Schlüssel), darum fragt das Verweis-Feld von K-10 die Seite, nicht
+  `/api/apps/v1/records`. Ein Verweis, der ohne Beschriftung kommt, bekommt in `ICustomFields.ValidateAsync` den Titel seines Datensatzes;
+  `CustomFields` holt die Adresse über `IRecordLinks`. `RecordView` (`MatBiz.Web/Records`) baut Reiterleiste und Kopf; die eigene Seite
+  eines Datensatzes ist im Kopf eines beigesteuerten Reiters der Reiter `record`. Razor schreibt ein `data-`-Attribut auch mit `null`:
+  darum hat eine Aktion ohne Rückfrage zwei Zweige.
+- **Tests:** `tests/MatBiz.Tests` nutzt jetzt das Razor-SDK, damit ein Testmodul eine Seite haben kann (`Areas/findone/Pages/Tab.cshtml`,
+  per `AddApplicationPart` nur in `RecordsFactory`). `tests/contracts/openapi-v1.json` ist mit `MATBIZ_UPDATE_CONTRACTS=1` neu geschrieben
+  und danach mit `JSON.stringify(…, null, 2)` in die Form von K-16 gebracht (der Test schreibt Umlaute als `\u…`).
+- **Für später:** V-01 und folgende melden je Art `RecordSource<T>()` an und zeichnen auf ihrer Detailseite `_RecordActions` und
+  `_RecordTabs` (eigene Reiter zuerst); W-01 „Bestand" am Artikel ist ein `IRecordTabs` mit einer Seite, die `RecordView.HeadAsync` nutzt.
+  K-18 (`ITile`) kann `RecordParts` nachbauen oder die Kacheln ebenso im Manifest erklären.
+- **Stand bei Abschluss:** alle 570 Tests grün (2 übersprungen wie auf `next`), Build ohne Warnung, Ende zu Ende `13-search.mjs` in 1360 px
+  und 390 px grün. Im ganzen Lauf scheitert nur `00-smoke.mjs` an `/api/health` = `degraded` (die Gesundheitsquellen von C-01 melden
+  eine frische Demo-Installation als eingeschränkt); das gehört nicht zu K-13.
