@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [K-11]
-status: in-arbeit
+status: fertig
 ---
 
 # K-23 · PWA: Manifest und Service Worker
@@ -79,17 +79,17 @@ entscheidet der Server (ARCHITECTURE 7).
 
 ## Fertig, wenn
 
-- [ ] `PwaTests.The_manifest_is_valid_json_with_its_icons_and_the_right_type`: Typ `application/manifest+json`, jede genannte
+- [x] `PwaTests.The_manifest_is_valid_json_with_its_icons_and_the_right_type`: Typ `application/manifest+json`, jede genannte
       Symboldatei antwortet 200 mit der genannten Größe.
-- [ ] `PwaTests.Worker_and_manifest_are_never_cached_by_the_browser` (`Cache-Control: no-cache`) und `…Both_answer_without_sign_in_and_before_the_setup`.
-- [ ] `PwaTests.The_offline_page_is_anonymous_and_holds_no_data` und `Every_page_of_the_layout_links_the_manifest_and_names_data_sw`.
-- [ ] `PwaTests.The_worker_never_keeps_api_account_files_or_non_html` (Textprüfung von `sw.js` gegen eine Liste der Pfade, wie in MatBill).
-- [ ] Ende zu Ende `tests/e2e/flows/<nn>-pwa.mjs` nach MatBill `flow.js`: Manifest und Worker laden, eine Liste öffnen, Netz aus, die
+- [x] `PwaTests.Worker_and_manifest_are_never_cached_by_the_browser` (`Cache-Control: no-cache`) und `…Both_answer_without_sign_in_and_before_the_setup`.
+- [x] `PwaTests.The_offline_page_is_anonymous_and_holds_no_data` und `Every_page_of_the_layout_links_the_manifest_and_names_data_sw`.
+- [x] `PwaTests.The_worker_never_keeps_api_account_files_or_non_html` (Textprüfung von `sw.js` gegen eine Liste der Pfade, wie in MatBill).
+- [x] Ende zu Ende `tests/e2e/flows/<nn>-pwa.mjs` nach MatBill `flow.js`: Manifest und Worker laden, eine Liste öffnen, Netz aus, die
       Liste kommt als gekennzeichnete Kopie, eine nie geöffnete Seite zeigt `/Offline`, ein Formular wird ohne Netz nicht gesendet; nach
       dem Abmelden und nach dem Wechsel der Firma ist keine behaltene Seite mehr da.
-- [ ] Bild der Seite `/Offline` und der gekennzeichneten Kopie bei 390 px, hell und dunkel, mit der eigenen Headless-Shell; keine
+- [x] Bild der Seite `/Offline` und der gekennzeichneten Kopie bei 390 px, hell und dunkel, mit der eigenen Headless-Shell; keine
       Meldung der CSP in der Konsole.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -100,3 +100,28 @@ entscheidet der Server (ARCHITECTURE 7).
 - **Entscheidung des Inhabers:** Der Plan behält gelesene Seiten wie MatBill. Soll ohne Netz gar nichts lesbar sein (Fassung von MatDo),
   entfällt nur der Speicher `mbz-pages`; der Rest bleibt.
 - Ein neuer Build ist ein neuer Worker (Version in der Adresse); er löscht die statischen Speicher der alten Fassung beim Aktivieren.
+
+### Umsetzung (K-23)
+
+- **Symbole:** `tools/render-icons.mjs` rendert mit `launch()` aus `tests/e2e/lib.mjs` (Playwrights eigene Headless-Shell, keine neue
+  Abhängigkeit); `img/icon-192.png`, `icon-512.png`, `favicon-32.png` aus der Kachel, `icon-maskable-512.png`, `apple-touch-icon.png`
+  aus der randlosen Fassung. Aufruf im README („Als App installieren").
+- **Farben:** Der Hintergrund des Looks `airy` ist bei MatBiz `color-mix(in oklab, #17b0a7 6%, #eef0f3)` = `#e4ecee` (dunkel
+  `#12181b`), nicht `#f5f4f1` wie bei MatBill (der flache Look). Manifest und `theme-color` nennen ihn als feste Farbe (der Akzent bleibt
+  eine Zeile in `app.css`, `The_accent_is_one_line`); unter einem Look schreibt MatUi `theme-color` ohnehin selbst nach.
+- **Worker** `sw.js`: Liste `NEVER` (`/api`, `/Account`, `/Files`, `/openapi`, `/signout-backchannel`, dazu `/signin-oidc`,
+  `/signout-callback-oidc`, `/Company`, `/Offline`, `/sw.js`) wird vor allem anderen geprüft. Beim Installieren holt er `/Offline` und
+  legt die Dateien mit ab, die diese Seite selbst lädt (MatUi mit `?v=`), damit sie ohne Netz richtig aussieht. Die gekennzeichnete
+  Kopie behält die Sicherheitskopfzeilen (CSP) der Seite.
+- **Version** `data-sw` = `AppInfo.Version` + `-` + 10 Zeichen SHA-256 des Sprites (`Assets.Hash`), von `ShellRoot` an `<html>` beider
+  Layouts; dort auch die Wörter von `pwa.js` (`data-net-*`) und auf der Anmeldeseite `data-clear-kept` (`ViewData["ClearKept"]`).
+- **Löschen vor dem Wechsel:** `pwa.js` hält die Formulare `/Account/Logout` und `/Company/Switch` kurz an, löscht `mbz-pages` (Worker
+  bestätigt mit `pages-cleared`, höchstens 1,5 s) und sendet dann. Ein von MatUi angehaltenes Formular (Prüfung, Rückfrage) lässt es
+  in Ruhe; dessen bestätigtes Senden kommt wieder vorbei.
+- **Statische Dateien:** `Shell/PwaFiles.cs` (Typ des Manifests, `no-cache`); `UseStaticFiles` steht vor Anmeldung und Einrichtung,
+  dort war nichts freizugeben. Die CSP blieb unverändert: Der Test meldete nichts.
+- **Letzter Lauf (auf `next` mit K-24):** Build ohne Warnung; `PwaTests` (5), Shell, Architektur, Konten, Smoke: 153 grün;
+  `serve.mjs` 658 von 659 Prüfungen grün, alle 35 von `95-pwa.mjs` in beiden Ansichten (keine Meldung der CSP). Bilder `pwa-copy-*` und
+  `pwa-offline-*` (390 px, hell und dunkel) in `tests/e2e/artifacts`; `shots.mjs` kennt `/Offline` bei 390 px hell und dunkel.
+- **Beobachtet, nicht K-23:** Auf `/sample` bei 390 px steht die Seitenaktion „Neue Notiz" links oben über dem Kopf (Rahmen K-11 bzw.
+  Beispielmodul); `00-smoke.mjs` ist in der zweiten Ansicht rot (`degraded`, siehe K-24).
