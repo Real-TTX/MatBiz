@@ -38,5 +38,14 @@
   "audit.History.Title": "History",
   "audit.History.Empty": "No entries yet.",
   "audit.History.More": "The newest {0} of {1} entries.",
+  "audit.Record.contacts.contactAddress": "Address",
+  "audit.Record.contacts.contactLink": "Contact person",
+  "audit.Record.contacts.contactNote": "Note",
+  "audit.Record.documents.documentVersion": "Version",
+  "audit.Record.items.image": "Picture",
+  "audit.Record.items.price": "Price",
+  "audit.Record.kernel.attachment": "File",
+  "audit.Record.kernel.documentLine": "Line",
+  "audit.Record.staff.workSession": "Working time",
   "audit.Error.Forbidden": "You may not read the audit log."
 }

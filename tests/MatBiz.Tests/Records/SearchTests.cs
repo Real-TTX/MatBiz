@@ -40,7 +40,7 @@ public sealed class SearchTests(RecordsFactory app)
         var note = Assert.Single(all.Groups[2].Items);
         Assert.Equal(("Anker Gamma", "Erste Zeile", "file-text"), (note.Title, note.Subtitle, note.Icon));
         Assert.StartsWith("/sample/Edit?id=", note.Href, StringComparison.Ordinal);
-        Assert.Equal("Notiz", all.Groups[2].Title);
+        Assert.Equal("Notizen", all.Groups[2].Title);
 
         // a person without the rights of findone and the sample finds only the parts, which every member may read
         var person = await SearchAsync(TestActors.Person(company), "anker");

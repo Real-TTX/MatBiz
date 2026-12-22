@@ -7,5 +7,12 @@
   "search.Start.Title": "Wonach suchst du?",
   "search.Start.Text": "Mindestens zwei Zeichen. Gesucht wird in allen Modulen, die in dieser Firma eingeschaltet sind.",
   "search.None.Title": "Nichts gefunden",
-  "search.None.Text": "Zu „{0}“ gibt es keine Treffer."
+  "search.None.Text": "Zu „{0}“ gibt es keine Treffer.",
+  "search.Group.contacts.contact": "Kontakte",
+  "search.Group.documents.document": "Dokumente",
+  "search.Group.items.item": "Artikel",
+  "search.Group.kernel.todo": "Aufgaben",
+  "search.Group.sample.note": "Notizen",
+  "search.Group.staff.absence": "Abwesenheiten",
+  "search.Group.staff.employee": "Beschäftigte"
 }

@@ -95,9 +95,10 @@ public sealed class RecordPageTests(RecordsFactory app)
         var groups = suggest.GetProperty("groups");
         Assert.Equal(2, groups.GetArrayLength());
         var first = groups[0].GetProperty("items")[0];
-        Assert.Equal(("Leuchtturm", "rot-wei\u00df", "/findone/Things?id=" + thing.Id, "box", "findone.thing", thing.Id.ToString("D")),
+        Assert.Equal(("Leuchtturm", "rot-wei\u00df", "/findone/Things?id=" + thing.Id, "box", thing.Id.ToString("D")),
             (first.GetProperty("title").GetString(), first.GetProperty("text").GetString(), first.GetProperty("href").GetString(), first.GetProperty("icon").GetString(),
-             first.GetProperty("kind").GetString(), first.GetProperty("id").GetString()));
+             first.GetProperty("id").GetString()));
+        Assert.False(first.TryGetProperty("kind", out _)); // MatUi would print the name of the type behind the hit
 
         // the picker of a reference field (FORM-25): one kind
         var picker = await client.GetJsonAsync<JsonElement>("/Search?handler=Records&type=findone.thing&q=leucht&page=1");

@@ -106,7 +106,7 @@ internal sealed class ModulesEditionStep(IBizHost host, IModules modules, Module
             run.WillBeOn.Add(module.Id);
         }
 
-        plan.AddRange(on.Where(id => modules.Find(id) is null).Select(id => new EditionChangeDto(Section, EditionChangeKind.Unavailable, id)));
+        plan.AddRange(on.Where(id => modules.Find(id) is null).Select(id => new EditionChangeDto(Section, EditionChangeKind.Unavailable, id, TextCatalog.Find(id + ".Module.Name", language))));
         foreach (var module in modules.All.Where(m => m.Tier == ModuleTier.Core && !wanted.Contains(m.Id)))
         {
             var isOn = modules.IsOn(module.Id, company);
@@ -167,7 +167,7 @@ internal sealed class MenuEditionStep(IBizHost host, EditionCatalog catalog, Edi
             var areas = order.EnumerateArray().Select(e => EditionRules.TryArea(e.GetString(), out var a) ? a : (ModuleArea?)null).OfType<ModuleArea>().ToList();
             var same = catalog.Find(run.Current)?.AreaOrder is { } current && current.SequenceEqual(areas);
             var words = string.Join(", ", areas.Select(a => Text.In(host.Actor.Language, "kernel.Area." + a)));
-            plan.Add(new EditionChangeDto(Section, same ? EditionChangeKind.Skip : EditionChangeKind.Set, EditionRules.AreaOrder, null, words));
+            plan.Add(new EditionChangeDto(Section, same ? EditionChangeKind.Skip : EditionChangeKind.Set, EditionRules.AreaOrder, Text.In(host.Actor.Language, "editions.Menu.Areas"), words));
         }
 
         return Task.FromResult<IReadOnlyList<EditionChangeDto>>(plan);

@@ -41,7 +41,7 @@ public sealed class SearchModel(ISearch search) : PageModel
         };
     }
 
-    /// <summary>The suggestions of the header bar: <c>{ groups: [ { name, items: [ { title, text, href, icon, kind, id } ] } ] }</c>, at most eight hits.</summary>
+    /// <summary>The suggestions of the header bar: <c>{ groups: [ { name, items: [ { title, text, href, icon, id } ] } ] }</c>, at most eight hits.</summary>
     public async Task<IActionResult> OnGetSuggestAsync(string? q, CancellationToken ct)
     {
         var result = await search.SuggestAsync(q, ct);
@@ -56,7 +56,6 @@ public sealed class SearchModel(ISearch search) : PageModel
                     text = i.Subtitle ?? string.Empty,
                     href = i.Href,
                     icon = i.Icon,
-                    kind = i.Record.Type,
                     id = i.Record.Id,
                 }),
             }),

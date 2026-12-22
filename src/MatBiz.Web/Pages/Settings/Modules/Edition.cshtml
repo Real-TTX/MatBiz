@@ -15,7 +15,7 @@
 <div class="mat-stack mat-stack--lg" id="edition-preview" data-edition="@preview.Id">
     <div class="mat-card">
         <div class="mat-card__body mat-row mat-row--nowrap">
-            <span class="mat-item__tile mat-item__tile--accent">@UiHtml.Icon(preview.Icon)</span>
+            <span class="mat-item__tile mat-item__tile--accent mat-flex-shrink-0">@UiHtml.Icon(preview.Icon)</span>
             <div class="mat-stack mat-stack--sm">
                 <strong>@preview.Name</strong>
                 <span class="mat-muted">@preview.Text</span>
@@ -45,9 +45,10 @@
 
     @foreach (var part in preview.Sections)
     {
-        var changes = part.Changes.Where(c => c.Kind != EditionChangeKind.Unused).ToList();
+        // something this MatBiz does not know yet and that has no name says nothing to a person: its line is left out
+        var changes = part.Changes.Where(c => c.Kind != EditionChangeKind.Unused && (c.Kind != EditionChangeKind.Unavailable || c.Label is not null)).ToList();
         var unused = part.Changes.Where(c => c.Kind == EditionChangeKind.Unused).ToList();
-        <div class="mat-card" data-section="@part.Section">
+        <div class="mat-card mat-overflow-hidden" data-section="@part.Section">
             <div class="mat-card__head">
                 <h2 class="mat-card__title">@part.Title</h2>
                 @if (!part.IsApplied)
@@ -116,6 +117,6 @@
         {
             <button type="submit" class="mat-btn mat-btn--primary" id="edition-apply-button">@L["modules.Edition.Apply"]</button>
         }
-        <a class="mat-btn mat-btn--ghost" href="/Settings/Modules">@L["modules.Back"]</a>
+        <a class="mat-btn mat-btn--secondary" href="/Settings/Modules">@UiHtml.Icon("back")<span>@L["modules.Back"]</span></a>
     </form>
 </div>

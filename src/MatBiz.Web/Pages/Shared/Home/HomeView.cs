@@ -37,11 +37,11 @@ public static class HomeView
         };
     }
 
-    /// <summary>The classes of the card of <paramref name="tile"/>: a wide one takes two columns from 600 px on (below, every tile takes the whole width).</summary>
+    /// <summary>The classes of the card of <paramref name="tile"/>: a wide one takes two columns, on a phone that is the whole width.</summary>
     public static string CardClass(TileDto tile)
     {
         ArgumentNullException.ThrowIfNull(tile);
-        return tile.Size == TileSize.Wide ? "mat-card mat-col-sm-2" : "mat-card";
+        return tile.Size == TileSize.Wide ? "mat-card mat-col-2" : "mat-card";
     }
 
     /// <summary>The MatUi tone of <paramref name="tone"/> (<c>mat-pill--warn</c>, <c>data-tone="warn"</c>); null for none.</summary>

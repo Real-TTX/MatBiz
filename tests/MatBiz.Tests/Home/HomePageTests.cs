@@ -34,7 +34,7 @@ public sealed partial class HomePageTests(HomeFactory app)
         Assert.Equal(
             ["tileone.revenue:kpi", "tiletwo.flaky:kpi", "tiletwo.latest:list", "tiletwo.stock:meter", "tileone.chart:chart", "kernel.todos:todos"],
             TileRegex().Matches(html).Select(m => m.Groups["id"].Value + ":" + m.Groups["kind"].Value).Where(t => !t.StartsWith("sample.", StringComparison.Ordinal) && !ProductModules.Owns(t)));
-        Assert.Contains("<section class=\"mat-card mat-col-sm-2\" data-tile=\"tiletwo.latest\"", html, StringComparison.Ordinal);
+        Assert.Contains("<section class=\"mat-card mat-col-2\" data-tile=\"tiletwo.latest\"", html, StringComparison.Ordinal);
         Assert.Contains("<section class=\"mat-card\" data-tile=\"tileone.revenue\"", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"mat-stat__delta mat-stat__delta--up\">+12,4 %</span>", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"mat-pill mat-pill--warn\">3 offen</span>", html, StringComparison.Ordinal);

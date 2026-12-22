@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Records;
+using MatBiz.Kernel.Texts;
 using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Kernel.Records;
@@ -62,8 +63,10 @@ internal sealed class SourceSearch(RecordSources sources, ILogger<SourceSearch> 
             var hits = await AskAsync(definition, searched, max, ct);
             if (hits.Count > 0)
             {
+                // the group is named by its plural (search.Group.<type>, "Kontakte"); a type without one by its label
                 var type = sources.Dto(definition);
-                groups.Add(new SearchGroupDto(type.Type, type.Label, type.Icon, hits));
+                var title = TextCatalog.Find("search.Group." + type.Type, sources.Actor.Language) ?? type.Label;
+                groups.Add(new SearchGroupDto(type.Type, title, type.Icon, hits));
             }
         }
 

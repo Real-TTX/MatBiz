@@ -1,9 +1,10 @@
 @model MatBiz.Contracts.Lists.PageResult<MatBiz.Contracts.Audit.AuditEntryDto>
+@using MatBiz.Kernel.Texts
 @using MatBiz.Web.Audit
 @*
     The tab "Verlauf" of a record (K-14): a module's detail page asks AuditTrail.HistoryAsync(record) (with the right to read the record, which
     the page has checked) and draws <partial name="_History" model="Model.History" />. Newest first: time, person, action and the fields
-    "alt → neu", children of the record included.
+    "alt → neu", children of the record included; what a child is says the text audit.Record.<type>.
 *@
 <section class="audit-history" aria-label="@L["audit.History.Title"]">
     @if (Model.Items.Count == 0)
@@ -15,12 +16,12 @@
         <ol class="mat-timeline">
             @foreach (var entry in Model.Items)
             {
-                var child = entry.Record is { } record && entry.Root is { } root && record != root;
+                var child = entry.Record is { } record && entry.Root is { } root && record != root ? TextCatalog.Find("audit.Record." + record.Type, BizLanguages.Current) : null;
                 <li class="@(entry.Action == "deleted" ? "mat-timeline__error" : entry.Action == "created" ? "mat-timeline__ok" : null)">
                     <span class="mat-timeline__time">@UiDates.Stamp(entry.OccurredUtc.UtcDateTime)</span>
-                    <strong>@AuditView.Who(entry)</strong> @AuditView.ActionText(entry.Action)@if (child)
+                    <strong>@AuditView.Who(entry)</strong> @AuditView.ActionText(entry.Action)@if (child is not null)
                     {
-                        <small class="mat-muted mat-mono"> · @entry.Record!.Type</small>
+                        <span class="mat-muted"> · @child</span>
                     }
                     @if (!string.IsNullOrEmpty(entry.Summary))
                     {

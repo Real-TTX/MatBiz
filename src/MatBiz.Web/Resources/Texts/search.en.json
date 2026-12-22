@@ -7,5 +7,12 @@
   "search.Start.Title": "What are you looking for?",
   "search.Start.Text": "At least two characters. Every module that is on in this company is searched.",
   "search.None.Title": "Nothing found",
-  "search.None.Text": "There are no hits for “{0}”."
+  "search.None.Text": "There are no hits for “{0}”.",
+  "search.Group.contacts.contact": "Contacts",
+  "search.Group.documents.document": "Documents",
+  "search.Group.items.item": "Items",
+  "search.Group.kernel.todo": "Tasks",
+  "search.Group.sample.note": "Notes",
+  "search.Group.staff.absence": "Absences",
+  "search.Group.staff.employee": "Employees"
 }

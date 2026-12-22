@@ -158,6 +158,8 @@ internal sealed class HomeService(
             .Select(g => g.First())
             .OrderBy(t => rows.ContainsKey(t.Tile.Id) ? 0 : 1)
             .ThenBy(t => rows.TryGetValue(t.Tile.Id, out var row) ? row.SortOrder : 0)
+            // the figures fill the first rows, the wide tiles stand below them (mockup 01)
+            .ThenBy(t => t.Tile.Size == TileSize.Wide ? 1 : 0)
             .ThenBy(t => t.Tile.Order)
             .ThenBy(t => t.ModuleOrder)
             .ThenBy(t => t.Index)

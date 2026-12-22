@@ -3,6 +3,8 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Editions;
 using MatBiz.Kernel.Editions;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
 
 namespace MatBiz.Kernel.Documents.Output;
 
@@ -11,7 +13,7 @@ namespace MatBiz.Kernel.Documents.Output;
 /// <c>logoSize</c>, <c>accentColor</c> and <c>signature</c> (<c>{"design": "lines", "accentColor": "#8b5e3c"}</c>). Applying sets only what the
 /// company has not chosen itself (<c>Skip</c> otherwise); a key or a value the paper does not know is <c>Unavailable</c>.
 /// </summary>
-internal sealed class StationeryEditionStep(StationeryService stationery) : IEditionStep
+internal sealed class StationeryEditionStep(StationeryService stationery, IBizHost host) : IEditionStep
 {
     private static readonly string[] Keys = ["design", "layout", "logoSize", "accentColor", "signature"];
 
@@ -64,7 +66,7 @@ internal sealed class StationeryEditionStep(StationeryService stationery) : IEdi
 
             if (one is null)
             {
-                changes.Add(new EditionChangeDto(Section, EditionChangeKind.Unavailable, property.Name, null, value));
+                changes.Add(new EditionChangeDto(Section, EditionChangeKind.Unavailable, property.Name, LabelOf(property.Name), value));
                 continue;
             }
 
@@ -78,14 +80,22 @@ internal sealed class StationeryEditionStep(StationeryService stationery) : IEdi
             };
             if (already is not null)
             {
-                changes.Add(new EditionChangeDto(Section, EditionChangeKind.Skip, property.Name, null, already));
+                changes.Add(new EditionChangeDto(Section, EditionChangeKind.Skip, property.Name, LabelOf(property.Name), WordOf(property.Name, already)));
                 continue;
             }
 
             values = taken;
-            changes.Add(new EditionChangeDto(Section, EditionChangeKind.Set, property.Name, null, value));
+            changes.Add(new EditionChangeDto(Section, EditionChangeKind.Set, property.Name, LabelOf(property.Name), WordOf(property.Name, value)));
         }
 
         return (changes, values);
     }
+
+    /// <summary>The name of the field on the page of the stationery ("Design"); null for a key the paper does not know.</summary>
+    private string? LabelOf(string key) => TextCatalog.Find("company.Field." + Upper(key), host.Actor.Language);
+
+    /// <summary>The word for a value ("Linien"); a colour and the greeting stay as they are.</summary>
+    private string? WordOf(string key, string? value) => value is null ? null : TextCatalog.Find("company.Stationery." + Upper(key) + "." + value, host.Actor.Language) ?? value;
+
+    private static string Upper(string key) => key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
 }

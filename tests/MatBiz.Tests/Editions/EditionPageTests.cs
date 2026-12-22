@@ -19,7 +19,7 @@ public sealed class EditionPageTests(EditionsFactory app)
         var client = app.ClientAs(EditionActors.Manager(company));
         var html = await client.AssertPageAsync("/Settings/Modules", "Module");
 
-        Assert.Contains("Die Branche schlägt vor, du entscheidest", html, StringComparison.Ordinal);
+        Assert.Contains("Schalte ein, was diese Firma braucht.", html, StringComparison.Ordinal);
         Assert.Contains("data-edition=\"probe\"", html, StringComparison.Ordinal);
         Assert.Contains("data-edition=\"second\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data-edition=\"broken\"", html, StringComparison.Ordinal);
@@ -30,8 +30,8 @@ public sealed class EditionPageTests(EditionsFactory app)
         Assert.Contains($"id=\"extensions-count\">0 von {extensions} an", html, StringComparison.Ordinal);
         Assert.Contains("id=\"menu-preview\"", html, StringComparison.Ordinal);
 
-        // the button of the menu's preview stands in the header bar, not above the frame
-        Assert.Matches("<div class=\"mat-topbar__actions\">\\s*<button type=\"button\" class=\"mat-btn mat-btn--secondary\" id=\"menu-preview-open\"", html);
+        // the button of the menu's preview stands beside the title, not in the header bar and not above the frame
+        Assert.Matches("<div class=\"mat-actions mat-flex-shrink-0\" id=\"page-actions\">\\s*<button type=\"button\" class=\"mat-btn mat-btn--secondary\" id=\"menu-preview-open\"", html);
         Assert.True(html.IndexOf("id=\"menu-preview-open\"", StringComparison.Ordinal) > html.IndexOf("<body", StringComparison.Ordinal));
         Assert.Contains("href=\"/Settings/Module?id=shop\"", html, StringComparison.Ordinal);
 
@@ -94,7 +94,10 @@ public sealed class EditionPageTests(EditionsFactory app)
         var html = await client.AssertPageAsync("/Settings/Modules/Edition?id=probe", "Probe");
 
         Assert.Contains("data-change=\"till\" data-kind=\"SwitchOn\"", html, StringComparison.Ordinal);
-        Assert.Contains("data-change=\"nothere\" data-kind=\"Unavailable\"", html, StringComparison.Ordinal);
+
+        // a module and a tile this installation does not know have no name for people: their ids do not show
+        Assert.DoesNotContain("data-change=\"nothere\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span class=\"mat-item__title\">nothere", html, StringComparison.Ordinal);
         Assert.Contains("noch nicht verfügbar", html, StringComparison.Ordinal);
         Assert.Contains("wird noch nicht angewendet", html, StringComparison.Ordinal);
         Assert.Contains("Von dieser Branche nicht gebraucht", html, StringComparison.Ordinal);

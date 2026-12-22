@@ -2,6 +2,8 @@ using System.Text.Json;
 using MatBiz.Contracts.Editions;
 using MatBiz.Contracts.Home;
 using MatBiz.Kernel.Editions;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
 
 namespace MatBiz.Kernel.Home;
 
@@ -9,8 +11,9 @@ namespace MatBiz.Kernel.Home;
 /// The section <c>home</c> of an industry (K-18): the ids of the tiles of "Heute" in their order (<c>["reports.revenue", "kernel.todos", …]</c>).
 /// Applying sets them as the layout of the company only when it has none of its own (<c>Skip</c> otherwise); a tile no installed module
 /// declares is <c>Unavailable</c> and left out. Places go 10, 20, 30 …; tiles the list does not name follow in their own order.
+/// A tile says its title only when it is loaded, so the preview names the module it comes from.
 /// </summary>
-internal sealed class HomeEditionStep(HomeTiles tiles, HomeLayoutService layout) : IEditionStep
+internal sealed class HomeEditionStep(HomeTiles tiles, HomeLayoutService layout, IBizHost host) : IEditionStep
 {
     public string Section => EditionRules.Home;
 
@@ -40,7 +43,6 @@ internal sealed class HomeEditionStep(HomeTiles tiles, HomeLayoutService layout)
         var known = tiles.InstalledIds();
         var own = await layout.HasLayoutAsync(ct);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var place = 0;
         foreach (var id in section.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!.Trim()))
         {
             if (id.Length == 0 || !seen.Add(id))
@@ -54,11 +56,13 @@ internal sealed class HomeEditionStep(HomeTiles tiles, HomeLayoutService layout)
                 continue;
             }
 
-            place += 10;
-            var value = place.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            plan.Add((new EditionChangeDto(Section, own ? EditionChangeKind.Skip : EditionChangeKind.Set, id, null, value), true));
+            plan.Add((new EditionChangeDto(Section, own ? EditionChangeKind.Skip : EditionChangeKind.Set, id, LabelOf(id)), true));
         }
 
         return plan;
     }
+
+    /// <summary>The name of the module of a tile (<c>shop.tile</c>: "Laden"), for the kernel's own card its title; null when there is no such text.</summary>
+    private string? LabelOf(string id) =>
+        id == TodosTile.TileId ? Text.In(host.Actor.Language, "home.Todos.Title") : TextCatalog.Find(id.Split('.')[0] + ".Module.Name", host.Actor.Language);
 }

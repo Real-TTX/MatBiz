@@ -51,12 +51,12 @@
                         <span class="mat-row mat-row--nowrap">
                             <span class="mat-item__tile mat-item__tile--accent">@UiHtml.Icon(edition.Icon)</span>
                             <span class="mat-tile__title">@edition.Name</span>
-                            @if (edition.IsCurrent)
-                            {
-                                <span class="mat-pill mat-pill--accent">@L["modules.Active"]</span>
-                            }
                         </span>
                         <span class="mat-tile__meta">@edition.Text</span>
+                        @if (edition.IsCurrent)
+                        {
+                            <span class="mat-row"><span class="mat-pill mat-pill--accent">@L["modules.Active"]</span></span>
+                        }
                     </span>
                 </a>
             }
@@ -65,19 +65,19 @@
                     <span class="mat-row mat-row--nowrap">
                         <span class="mat-item__tile">@UiHtml.Icon("layers")</span>
                         <span class="mat-tile__title">@L["editions.Own.Name"]</span>
-                        @if (ownCurrent)
-                        {
-                            <span class="mat-pill mat-pill--accent">@L["modules.Active"]</span>
-                        }
                     </span>
                     <span class="mat-tile__meta">@L["editions.Own.Text"]</span>
+                    @if (ownCurrent)
+                    {
+                        <span class="mat-row"><span class="mat-pill mat-pill--accent">@L["modules.Active"]</span></span>
+                    }
                 </span>
             </a>
         </div>
     </section>
 
     @* the core modules: rows with a switch *@
-    <div class="mat-card" id="core-modules">
+    <div class="mat-card mat-overflow-hidden" id="core-modules">
         <div class="mat-card__head">
             <h2 class="mat-card__title">@L["modules.Core.Title"]</h2>
             <span class="mat-pill mat-pill--plain" id="core-count">@L["modules.Count", coreOn, Model.Core.Count]</span>
@@ -104,12 +104,15 @@
                                 }
                             </span>
                         </div>
+                        @* the row inside keeps the switches of every line in one column (P-16) *@
                         <div class="mat-item__aside">
-                            @if (module.HasSettings && module.IsOn)
-                            {
-                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Settings/Module?id=@module.Id" aria-label="@L["modules.Settings", module.Name]" title="@L["modules.Settings", module.Name]">@UiHtml.Icon("settings")</a>
-                            }
-                            <partial name="_ModuleSwitch" model="Model.SwitchOf(module)" />
+                            <span class="mat-row mat-row--nowrap">
+                                @if (module.HasSettings && module.IsOn)
+                                {
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Settings/Module?id=@module.Id" aria-label="@L["modules.Settings", module.Name]" title="@L["modules.Settings", module.Name]">@UiHtml.Icon("settings")</a>
+                                }
+                                <partial name="_ModuleSwitch" model="Model.SwitchOf(module)" />
+                            </span>
                         </div>
                     </li>
                 }
