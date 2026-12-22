@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Kernel.Mail;
 
 /// <summary>
-/// The mail for the platform (C-01): the tile <c>failedMails</c> (mails given up, over every company) and <c>degraded</c> while a mail was given up within
+/// The mail for the platform (C-01): the tile <c>failedMails</c> (mails given up, over every company, not counting test mails) and <c>degraded</c> while a mail was given up within
 /// <see cref="Recent"/> (an old failure nobody sent again does not keep the installation degraded for ever).
 /// </summary>
 internal sealed class MailPlatformValues(IBizHost host, KernelDbContext db) : IPlatformStateSource, IPlatformHealthSource
@@ -39,7 +39,9 @@ internal sealed class MailPlatformValues(IBizHost host, KernelDbContext db) : IP
         {
             using (host.RunAs(BizActor.System(company)))
             {
-                var rows = db.Set<MailDelivery>().AsNoTracking().Where(d => d.State == MailDeliveryState.Failed);
+                // A failed test mail is a check of the settings, answered on the spot on the mail page; it is no mail given up.
+                var rows = db.Set<MailDelivery>().AsNoTracking()
+                    .Where(d => d.State == MailDeliveryState.Failed && d.TemplateKey != MailService.TestTemplate);
                 failed += await rows.CountAsync(ct);
                 recent += await rows.CountAsync(d => d.LastAttemptAt >= since, ct);
             }
