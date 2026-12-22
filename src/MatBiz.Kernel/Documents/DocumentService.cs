@@ -13,7 +13,6 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -189,7 +188,7 @@ internal sealed partial class DocumentService(
             db.Entry(document).Property(nameof(BizEntity.UpdateDate)).IsModified = true;
         }
 
-        await SaveAsync(ct);
+        await db.SaveChangesAsync(ct);
         return ToDto(document, type, problems);
     }
 
@@ -269,7 +268,7 @@ internal sealed partial class DocumentService(
 
         try
         {
-            await SaveAsync(ct);
+            await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
         catch
@@ -300,7 +299,7 @@ internal sealed partial class DocumentService(
     {
         if (id is { } wanted && wanted != Guid.Empty && await db.Set<Document>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(d => d.AppId == wanted, ct))
         {
-            throw IdTaken();
+            throw new BizException("invalid", "doc.Error.IdTaken") { Field = nameof(DocumentInput.Id) };
         }
     }
 
@@ -336,19 +335,6 @@ internal sealed partial class DocumentService(
         }
 
         return input with { Lines = [.. input.Lines!.Select(l => l.Id is { } id && taken.ContainsKey(id) && !back.Contains(id) ? l with { Id = null } : l)] };
-    }
-
-    /// <summary>Saves; an id that is taken where this company cannot see it (by another one) is refused like one it can see.</summary>
-    private async Task SaveAsync(CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Document_AppId" or "IX_DocumentLine_AppId" })
-        {
-            throw IdTaken();
-        }
     }
 
     /// <summary>A document of the company with its lines in their order.</summary>
@@ -400,8 +386,6 @@ internal sealed partial class DocumentService(
     private string T(string key, params object[] args) => Text.In(Actor.Language, key, args);
 
     internal static BizException NotFound() => new("not_found", "doc.Error.NotFound");
-
-    private static BizException IdTaken() => new("invalid", "doc.Error.IdTaken") { Field = nameof(DocumentInput.Id) };
 
     internal static BizException Issued() => new(DocumentGuard.IssuedCode, "doc.Error.Issued");
 }

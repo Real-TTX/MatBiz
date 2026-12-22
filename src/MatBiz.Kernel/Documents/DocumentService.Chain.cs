@@ -641,7 +641,7 @@ internal sealed partial class DocumentService
             document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
         }
 
-        await SaveAsync(ct);
+        await db.SaveChangesAsync(ct);
         foreach (var source in from)
         {
             db.Add(new DocumentLink { FromDocumentId = source, ToDocumentId = document.Id, Kind = kind });

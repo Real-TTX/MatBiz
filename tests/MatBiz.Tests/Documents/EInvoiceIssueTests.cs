@@ -165,6 +165,81 @@ public sealed class EInvoiceIssueTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task An_amount_discount_goes_back_in_parts_and_every_part_is_an_e_invoice_of_its_own()
+    {
+        var company = await app.CompanyAsync("E-Rechnung");
+        await MasterDataAsync(company);
+        foreach (var mode in new[] { PriceMode.Net, PriceMode.Gross })
+        {
+            // two rates, a discount as an amount, a Leitweg-ID typed by hand instead of the contact's
+            var input = Input(EInvoiceFormat.XRechnung, (3m, 33.33m), (1m, 50m)) with { PriceMode = mode, DiscountAmount = 10m, BuyerReference = "04011000-99999-07" };
+            input = input with { Lines = [input.Lines[0], input.Lines[1] with { RateClass = "reduced" }] };
+            var issued = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.Bill, input)));
+
+            // a correction of one piece, saved once more by a client that says nothing of the Leitweg-ID
+            var draft = await app.DocsAsync(company, d => d.CreateCounterAsync(issued.Id, new CounterInput([new CounterLineInput(issued.Lines[0].Id, 1m)])));
+            draft = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, Input(EInvoiceFormat.XRechnung) with
+            {
+                Lines = [new DocumentLineInput { Id = draft.Lines[0].Id, Name = "Position 1", Quantity = -1m, Unit = "Stk" }],
+            }, draft.Revision));
+            Assert.Equal("04011000-99999-07", draft.BuyerReference);
+            var part = await app.IssueAsync(company, draft);
+            var rest = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(issued.Id, new CounterInput())));
+            Assert.Equal(-10m, part.DiscountAmount + rest.DiscountAmount);
+            Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(issued.Id)))!.Phase);
+
+            foreach (var (name, document) in new[] { ("invoice", issued), ("correction", part), ("cancellation", rest) })
+            {
+                var xml = await OutputAsync(company, o => o.XmlAsync(document.Id));
+                Keep($"kernel-amount-discount-{mode}-{name}", xml.Content);
+                var doc = XDocument.Parse(Encoding.UTF8.GetString(xml.Content));
+                var sums = doc.Descendants(Ram + "SpecifiedTradeSettlementHeaderMonetarySummation").Single();
+                Assert.Equal(
+                    (document.Totals.Net, document.Totals.Tax, document.Totals.Gross),
+                    (Amount(sums, "TaxBasisTotalAmount"), Amount(sums, "TaxTotalAmount"), Amount(sums, "GrandTotalAmount")));
+                Assert.Equal("04011000-99999-07", doc.Descendants(Ram + "BuyerReference").Single().Value);
+
+                // an amount names no percent and no basis, and takes off what the document does
+                var allowances = doc.Descendants(Ram + "ApplicableHeaderTradeSettlement").Single().Elements(Ram + "SpecifiedTradeAllowanceCharge").ToList();
+                Assert.NotEmpty(allowances);
+                Assert.All(allowances, a => Assert.Null(a.Element(Ram + "CalculationPercent")));
+                Assert.Equal(Amount(sums, "AllowanceTotalAmount"), allowances.Sum(a => Amount(a, "ActualAmount")));
+                if (mode == PriceMode.Net)
+                {
+                    Assert.Equal(document.DiscountAmount, Amount(sums, "AllowanceTotalAmount"));
+                }
+            }
+        }
+    }
+
+    [DatabaseFact]
+    public async Task An_e_invoice_with_a_hash_of_the_first_version_still_verifies()
+    {
+        var company = await app.CompanyAsync("E-Rechnung");
+        await MasterDataAsync(company);
+        var issued = await app.IssueAsync(company, await DraftAsync(company, EInvoiceFormat.XRechnung, (1m, 10m)));
+
+        // the hash it had got before the moment and the person of the issue belonged to it
+        var first = await app.AsAsync(TestActors.Admin(company), async sp =>
+        {
+            var documents = sp.GetRequiredService<KernelDbContext>().Set<Kernel.Documents.Document>();
+            var stored = await documents.AsNoTracking().Include(d => d.Lines).SingleAsync(d => d.AppId == issued.Id);
+            var form = DocumentHash.TextForm(await ((Kernel.Documents.DocumentService)sp.GetRequiredService<Kernel.Documents.IDocuments>()).HashContentAsync(stored, default));
+            var lines = form.Replace(DocumentHash.Version, DocumentHash.FirstVersion, StringComparison.Ordinal).Split('\n')
+                .Where(l => !l.StartsWith("issuedAt=", StringComparison.Ordinal) && !l.StartsWith("issuedBy=", StringComparison.Ordinal));
+            var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
+            await documents.Where(d => d.AppId == issued.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.ContentHash, hash));
+            return hash;
+        });
+
+        Assert.NotEqual(issued.ContentHash, first);
+        var verified = await app.DocsAsync(company, d => d.VerifyAsync(issued.Id));
+        Assert.Equal((true, first, first), (verified.IsValid, verified.StoredHash, verified.ComputedHash));
+        await ChangeBehindTheCoreAsync(company, issued.Id, reference: "04011000-99999-99");
+        Assert.False((await app.DocsAsync(company, d => d.VerifyAsync(issued.Id))).IsValid);
+    }
+
+    [DatabaseFact]
     public async Task The_hash_keeps_old_documents_and_protects_format_and_buyer_reference()
     {
         var company = await app.CompanyAsync("E-Rechnung");

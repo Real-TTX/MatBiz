@@ -252,7 +252,7 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     Wege zusammen 4.
   - Ein Gegenbeleg behält Käufer, Währung, Preismodus, Steuerfall, Rabatt und Preise des Originals, gleich was der Client schickt, und
     wird nicht gegen den heutigen Steuerstatus der Firma geprüft. Er nimmt Mengen zurück und ändert nie einen Preis; für einen anderen
-    Preis storniert man und schreibt neu.
+    Preis storniert man und schreibt neu. Die Leitweg-ID darf man ändern; nennt der Client keine, bleibt die des Originals (V-08).
   - Vom Betragsrabatt nimmt jeder Gegenbeleg den Anteil nach dem Wert seiner Positionen zurück, der letzte den Rest (anders als Schritt 12,
     nach dem eine Korrektur keinen trägt). So geht jeder Steuersatz so zurück, wie er berechnet wurde, gleich in welcher Reihenfolge:
     1000,00 zu 19 % und 1000,00 zu 7 % abzüglich 500,00 ergeben −892,50 und −802,50, zusammen −1695,00. Es bleibt nur die Rundung, weil
@@ -271,7 +271,7 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     Leserecht. Für Regeln der Module (V-06 `has_successors`) gibt es `IDocuments.HasSuccessorsAsync`: ja oder nein, ohne Rechtefilter.
   - Eine entfernte Position, die der Client mit ihrer Kennung wieder schickt, kommt mit ihrer Herkunft zurück; die Kennung einer Position
     eines anderen Belegs ergibt eine neue Kennung. Eine gelöschte Zahlungsbedingung kommt mit ihrer Kennung ebenso zurück;
-    die Kennung einer anderen Firma ist `invalid` (`doc.Error.IdTaken`).
+    die Kennung einer anderen Firma ist wie überall `id_taken` (409, K-01).
   - Texte (Einleitung, Schluss, Beschreibung) haben höchstens 10.000 Zeichen; ein Betrag über den Stellen der Spalte ist `invalid`
     (`doc.Error.AmountTooLarge`) statt eines Datenbankfehlers.
   - Der Hash hat die zweite Fassung (`matbiz-document-2`): Zeitpunkt und Person des Festschreibens gehören dazu, denn der Zeitpunkt ist

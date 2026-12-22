@@ -95,9 +95,10 @@ Die Regeln des Belegkerns (V-04, Namensraum `MatBiz.Domain.Documents`); die Abla
   `DocumentEffect`): genau ein Zustand der Phase `Draft` (der Anfangszustand), jede Aktion eindeutig je Ausgangszustand, `Issue` nur von
   `Draft` nach `Issued`, `Cancel` nur von `Issued` nach `Cancelled`, ohne Effekt bleibt die Phase. So stellt kein Weg zweimal aus.
 - **Hash:** `DocumentHash.Compute(inhalt)` = SHA-256 (64 Zeichen Hex) über eine feste Textform (`TextForm`, erste Zeile
-  `matbiz-document-1`): Felder in fester Reihenfolge, Beträge 2, Mengen 3, Preise 4, Prozente 2 Nachkommastellen, invariant, Datum ISO,
+  `matbiz-document-2`): Felder in fester Reihenfolge, Beträge 2, Mengen 3, Preise 4, Prozente 2 Nachkommastellen, invariant, Datum ISO,
   „nichts" als `~`. Momentaufnahmen und Felder (JSON) gehen in kanonischer Form ein (`CanonicalJson`: Schlüssel sortiert, Felder ohne Wert
-  weg, ohne Leerraum), damit die Schreibweise von `jsonb` nicht zählt.
+  weg, ohne Leerraum), damit die Schreibweise von `jsonb` nicht zählt. Die erste Fassung (`matbiz-document-1`) kennt Zeitpunkt und Person
+  des Festschreibens nicht; `ComputeLike(inhalt, gespeichert)` prüft einen Beleg nach der Fassung, mit der er festgeschrieben wurde.
 
 ## Staff
 

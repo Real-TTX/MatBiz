@@ -186,7 +186,7 @@ Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems`
 `predecessor_not_allowed`, `module_off`, `einvoice_incomplete` (V-08: Festschreiben verweigert, weil der E-Rechnung etwas fehlt; die
 Codes der Funde stehen in `field`, kommagetrennt, z. B. `einvoice_buyer_reference_missing`), `no_einvoice`; als Problem am Entwurf
 auch `source_cancelled` (der Ursprungsbeleg ist inzwischen storniert). An einem Gegenbeleg ändert `PUT` keine Preise, keinen Rabatt,
-keinen Steuerfall und keinen Käufer: Sie bleiben die des Originals.
+keinen Steuerfall und keinen Käufer: Sie bleiben die des Originals; fehlt `buyerReference`, bleibt auch dessen Leitweg-ID.
 
 E-Rechnung (V-08): `DocumentInput.EInvoiceFormat` (`None`, `Zugferd`, `XRechnung`; nur bei einer Belegart mit `SupportsEInvoice`, sonst
 `422 invalid` am Feld) und `BuyerReference` (Leitweg-ID, höchstens 100 Zeichen; leer übernimmt die des Kontakts). Die Vorgabe der Firma steht in

@@ -58,7 +58,7 @@ public sealed class EInvoiceApiTests(DocumentsFactory app)
             await forbidden.ProblemAsync(HttpStatusCode.Forbidden, ApiCodes.Forbidden);
         }
 
-        using var reader = await app.ClientAs(TestActors.Person(company, TestDocumentsModule.Read)).GetAsync(new Uri($"{Bills}/{issued.Id}/xml", UriKind.Relative));
+        using var reader = await app.ClientAs(TestActors.Person(company, TestDocumentsModule.ReadBills)).GetAsync(new Uri($"{Bills}/{issued.Id}/xml", UriKind.Relative));
         Assert.Equal(HttpStatusCode.OK, reader.StatusCode);
     }
 }

@@ -240,7 +240,7 @@ public sealed class DocumentDraftTests(DocumentsFactory app)
             var other = await app.CompanyAsync();
             await app.DocsAsync(other, d => d.CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input() with { Lines = [line] }));
         });
-        Assert.EndsWith(".Error.IdTaken", foreign.TextKey, StringComparison.Ordinal);
+        Assert.Equal(("id_taken", "Id"), (foreign.Code, foreign.Field));
 
         // what is only worked out keeps the ids the client sent, so it finds its lines again
         Assert.Equal(line.Id, (await app.DocsAsync(company, d => d.CalculateAsync(TestDocumentsModule.Note, DocumentsFactory.Input() with { Lines = [line] }))).Lines[0].Id);
@@ -267,8 +267,7 @@ public sealed class DocumentDraftTests(DocumentsFactory app)
 
         // the terms copied from one company to the other with their ids, as the default too
         var refused = await Assert.ThrowsAsync<BizException>(() => app.AsAsync(TestActors.Admin(other), sp => sp.GetRequiredService<IPaymentTerms>().SaveAsync(new PaymentTermInput(term.Id, term.Name, term.NetDays, IsDefault: true), null)));
-        Assert.Equal(("invalid", nameof(PaymentTermInput.Id)), (refused.Code, refused.Field));
-        Assert.EndsWith(".Error.IdTaken", refused.TextKey, StringComparison.Ordinal);
+        Assert.Equal(("id_taken", nameof(PaymentTermInput.Id)), (refused.Code, refused.Field));
 
         var terms = await app.AsAsync(TestActors.Admin(other), sp => sp.GetRequiredService<IPaymentTerms>().ListAsync());
         Assert.Equal((4, "14 Tage netto"), (terms.Count, Assert.Single(terms, t => t.IsDefault).Name));

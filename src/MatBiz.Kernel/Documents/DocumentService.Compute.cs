@@ -174,6 +174,7 @@ internal sealed partial class DocumentService
     /// What a person may change of a counter document: buyer, currency, price mode, tax case, discount and the prices of the lines stay those of
     /// the original, whatever the input says. A counter document takes quantities back, it never changes a price: cancelling and writing the
     /// document anew does that. Prices and tax come from the lines of the original each time, for a line sent as text in between lost its own.
+    /// A buyer reference (Leitweg-ID) may be corrected; one the client leaves out stays that of the original, also when it was typed by hand.
     /// </summary>
     private async Task<DocumentInput> AsOriginalAsync(Document document, DocumentInput input, CancellationToken ct)
     {
@@ -200,6 +201,7 @@ internal sealed partial class DocumentService
             PriceMode = document.PriceMode,
             TaxCase = document.TaxCase,
             ExemptionReason = document.ExemptionReason,
+            BuyerReference = Clean(input.BuyerReference) ?? document.BuyerReference,
             DiscountPercent = document.DiscountPercent,
             DiscountAmount = document.DiscountAmount,
             Lines =
@@ -615,7 +617,7 @@ internal sealed partial class DocumentService
     };
 
     /// <summary>The content of a document for its hash, read from the record as it is stored.</summary>
-    private async Task<DocumentHashContent> HashContentAsync(Document d, CancellationToken ct) => new()
+    internal async Task<DocumentHashContent> HashContentAsync(Document d, CancellationToken ct) => new()
     {
         Company = (await CompanyAsync(ct)).Id,
         Document = d.AppId,

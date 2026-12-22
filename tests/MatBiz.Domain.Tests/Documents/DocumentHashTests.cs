@@ -158,22 +158,28 @@ public sealed class DocumentHashTests
 
     /// <summary>
     /// V-08 added <c>EInvoiceFormat</c> and <c>BuyerReference</c>: a document without them (every document issued before) keeps its text form
-    /// and hash. The value below was computed with <c>MatBiz.Domain</c> of <c>next</c> before V-08 (4fcdb07), not with this code.
+    /// and hash. The value below was computed with <c>MatBiz.Domain</c> of <c>next</c> before V-08 (4fcdb07), not with this code. Since the second
+    /// version a new document gets another hash; the ones issued with the first, with and without an e-invoice, still verify.
     /// </summary>
     [Fact]
     public void A_document_without_e_invoice_keeps_the_hash_it_had_before()
     {
-        Assert.Equal(HashBeforeV08, DocumentHash.Compute(Content()));
+        Assert.Equal(HashBeforeV08, DocumentHash.ComputeLike(Content(), HashBeforeV08));
         Assert.DoesNotContain("eInvoiceFormat", DocumentHash.TextForm(Content()), StringComparison.Ordinal);
         Assert.DoesNotContain("buyerReference", DocumentHash.TextForm(Content()), StringComparison.Ordinal);
 
         var einvoice = Content() with { EInvoiceFormat = "XRechnung", BuyerReference = "04011000-12345-03" };
         Assert.Contains("\nexemptionReason=none\neInvoiceFormat=XRechnung\nbuyerReference=04011000-12345-03\ndiscountPercent=", DocumentHash.TextForm(einvoice), StringComparison.Ordinal);
-        Assert.NotEqual(HashBeforeV08, DocumentHash.Compute(einvoice));
+        Assert.NotEqual(DocumentHash.Compute(Content()), DocumentHash.Compute(einvoice));
+        Assert.Equal(FirstHashOfEInvoice, DocumentHash.ComputeLike(einvoice, FirstHashOfEInvoice));
+        Assert.NotEqual(FirstHashOfEInvoice, DocumentHash.ComputeLike(einvoice with { BuyerReference = "04011000-12345-04" }, FirstHashOfEInvoice));
         Assert.NotEqual(DocumentHash.Compute(einvoice), DocumentHash.Compute(einvoice with { BuyerReference = "04011000-12345-04" }));
     }
 
     private const string HashBeforeV08 = "54683cff484104e5e3fb20f841755fe6c2ca2e309dd8827236a872a03f62945f";
+
+    /// <summary>The first version of an XRechnung, worked out from the text form written down by hand, not with this code.</summary>
+    private const string FirstHashOfEInvoice = "2ab566a989436625e1ee144a2b45d21a91d1f0b1dce8a78afb4a2611096bbfe1";
 
     [Fact]
     public void A_value_never_spans_lines()
