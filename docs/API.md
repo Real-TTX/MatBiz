@@ -198,3 +198,24 @@ Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems`
   unter sich selbst (`422 below_itself`); Löschen behält die Artikel.
 - `GET items/{id}/line?quantity=&priceGroup=&day=&priceMode=Net|Gross`: was eine Belegposition übernimmt (Text, Einheit, Satzklasse, der
   passende Preis im verlangten Preismodus); dieselbe Antwort wie `IItemReader.LineAsync`.
+
+### `contacts` (Kontakte, V-01)
+
+Firmen und Personen in einem Stamm; ein Kontakt ist Kunde, Lieferant, beides oder keins (Interessent). Rechte `contacts.read`, `contacts.write`,
+`contacts.delete`, `contacts.export`.
+
+- `GET contacts?q=&role=customer|supplier|lead&kind=company|person&status=lead|active|inactive|locked&group=&page=&pageSize=` (Liste
+  `contacts.contacts`; `q` sucht in Name, Nummer, E-Mail, Ort und USt-IdNr.), `GET contacts/{id}` (`ContactDto`).
+- `POST contacts` (`ContactInput`; `number` leer nimmt die nächste aus dem Nummernkreis `contacts.contact`, eine eigene muss frei sein:
+  `422 number_taken`), `PUT contacts/{id}` mit `revision`. Die Antwort nennt in `warnings` `duplicate_suspected`, wenn ein anderer Kontakt
+  dieselbe USt-IdNr. oder denselben Namen und dieselbe Postleitzahl hat; gespeichert wird trotzdem.
+- `DELETE contacts/{id}` mit `revision`: `204`, oder `200` mit dem gesperrten Kontakt (`status: Locked`), wenn ein Beleg in der
+  Aufbewahrungsfrist ihn nennt (`IContactUsage`); ein gesperrter Kontakt antwortet auf Änderungen mit `422 locked`.
+- `GET/POST contacts/{id}/addresses`, `PUT/DELETE contacts/{id}/addresses/{addressId}` (Art `Billing`, `Shipping`, `Other`; die erste einer
+  Art ist Vorgabe, eine neue Vorgabe löst die alte ab, `city` ist Pflicht).
+- `GET/POST contacts/{id}/persons` (`LinkInput` mit `personId`; höchstens ein `isPrimary` je Firma), `DELETE contacts/{id}/persons/{personId}`
+  (die Person bleibt), `GET contacts/{id}/companies` (die Firmen einer Person).
+- `GET/POST contacts/{id}/notes` (`Note`, `Call`, `Meeting`, `Mail`; Text höchstens 4000 Zeichen), `DELETE contacts/{id}/notes/{noteId}`.
+
+Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `invalid`, `not_in_list`, `parent_self`, `parent_descendant`,
+`parent_unknown`, `number_taken`, `kind_linked`, `not_person`, `not_company`, `locked`.
