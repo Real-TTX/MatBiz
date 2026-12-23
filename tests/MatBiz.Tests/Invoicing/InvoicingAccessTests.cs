@@ -304,7 +304,8 @@ public sealed class InvoicingAccessTests(InvoicingFactory app)
         // the counts are those of the lists behind them
         foreach (var (query, count) in new[] { ("?status=open", summary.Open), ("?status=overdue", summary.Overdue), ("?status=draft", summary.Drafts), ("?status=paid", summary.Paid) })
         {
-            Assert.Equal(count, (await client.GetJsonAsync<PageResult<InvoiceListItem>>(Invoices + query)).Matching);
+            var page = await client.GetJsonAsync<PageResult<InvoiceListItem>>(Invoices + query);
+            Assert.Equal((count, summary.All), (page.Matching, page.Total));
         }
     }
 

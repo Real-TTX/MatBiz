@@ -44,6 +44,9 @@ public sealed class InvoiceService
         return InvoiceList.Definition(_host.Actor.Language, contact);
     }
 
+    /// <summary>Every invoice and every credit note.</summary>
+    private static DocumentQuery Both => new(InvoicingDocuments.Invoice) { AlsoTypes = [InvoicingDocuments.CreditNote] };
+
     /// <summary>A page of invoices and credit notes with what is open of each.</summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<PageResult<InvoiceListItem>> ListAsync(ListRequest request, CancellationToken ct = default)
@@ -51,7 +54,11 @@ public sealed class InvoiceService
         ArgumentNullException.ThrowIfNull(request);
         var definition = ListDefinition();
         var today = await _clock.TodayAsync(ct);
-        var page = await _documents.ListAsync(InvoiceList.Query(request, definition, today), ct);
+        var query = InvoiceList.Query(request, definition, today);
+        var page = await _documents.ListAsync(query, ct);
+
+        // "3 von 14": the whole list has both types, also when a status asks for invoices only
+        var total = query.AlsoTypes.Count > 0 ? page.Total : (await _documents.SummaryAsync(Both, ct)).Count;
         var ids = page.Items.Where(i => i.TypeId == InvoicingDocuments.Invoice && i.Phase != DocumentPhase.Draft).Select(i => i.Id).ToList();
         var balances = ids.Count == 0
             ? []
@@ -68,7 +75,7 @@ public sealed class InvoiceService
                     }
                     : new InvoiceListItem(i)),
             ],
-            page.Total,
+            total,
             page.Matching,
             page.Page,
             page.PageSize);
@@ -97,12 +104,11 @@ public sealed class InvoiceService
     public async Task<InvoiceSummaryDto> SummaryAsync(CancellationToken ct = default)
     {
         var sums = await OpenSumsAsync(ct);
-        var both = new DocumentQuery(InvoicingDocuments.Invoice) { AlsoTypes = [InvoicingDocuments.CreditNote] };
         return new InvoiceSummaryDto(
-            (await _documents.SummaryAsync(both, ct)).Count,
+            (await _documents.SummaryAsync(Both, ct)).Count,
             sums.Sum(s => s.OpenCount),
             sums.Sum(s => s.OverdueCount),
-            (await _documents.SummaryAsync(both with { Phase = DocumentPhase.Draft }, ct)).Count,
+            (await _documents.SummaryAsync(Both with { Phase = DocumentPhase.Draft }, ct)).Count,
             (await _documents.SummaryAsync(new DocumentQuery(InvoicingDocuments.Invoice, State: InvoiceStates.Paid), ct)).Count,
             sums);
     }
