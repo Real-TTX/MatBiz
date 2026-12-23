@@ -88,7 +88,7 @@ public sealed class SwissQrBillTests
         {
             var image = DocumentPdf.RenderPage(doc, Samples.Stationery(), page, 72);
             Assert.Equal(all.Count, image.Pages);
-            Assert.Equal(all[page - 1], image.Png);
+            Samples.SamePicture(all[page - 1], image.Png);
         }
 
         Assert.Equal(new PageImage(null, all.Count), DocumentPdf.RenderPage(doc, Samples.Stationery(), all.Count + 1, 72));

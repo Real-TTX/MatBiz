@@ -1,3 +1,5 @@
+using StbImageSharp;
+
 namespace MatBiz.Rendering.Tests;
 
 /// <summary>The sample letter of the tests (as MatBill's <c>SampleDocument</c>): an invoice to Studio Nord in Mannheim, two positions at 19 %.</summary>
@@ -71,6 +73,22 @@ internal static class Samples
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), png);
         }
+    }
+
+    /// <summary>
+    /// That two PNG images show the same. Not byte by byte: a page drawn alone is laid out again, and a hair of a point there gives the edge of
+    /// a line another grey (62 of 2 million values, by 54 of 255 at the most). A digit more or less is black on white.
+    /// </summary>
+    public static void SamePicture(byte[] expected, byte[]? actual)
+    {
+        Assert.NotNull(actual);
+        var a = ImageResult.FromMemory(expected, ColorComponents.RedGreenBlueAlpha);
+        var b = ImageResult.FromMemory(actual, ColorComponents.RedGreenBlueAlpha);
+        Assert.Equal((a.Width, a.Height), (b.Width, b.Height));
+        var differences = a.Data.Zip(b.Data, (x, y) => Math.Abs(x - y)).Where(d => d > 0).ToList();
+        Assert.True(
+            differences.Count <= a.Data.Length / 1000 && differences.All(d => d <= 80),
+            $"{differences.Count} of {a.Data.Length} values differ, by {differences.DefaultIfEmpty().Max()} at the most");
     }
 
     public static byte[] Png() => File.ReadAllBytes(Path.Combine(RepoRoot(), "src", "MatBiz", "wwwroot", "img", "icon-512.png"));

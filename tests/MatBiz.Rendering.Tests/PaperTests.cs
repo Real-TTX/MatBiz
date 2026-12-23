@@ -122,8 +122,11 @@ public sealed class PaperTests
         {
             var image = DocumentPdf.RenderPage(doc, Samples.Stationery(), page, 72);
             Assert.Equal(all.Count, image.Pages);
-            Assert.Equal(all[page - 1], image.Png);
+            Samples.SamePicture(all[page - 1], image.Png);
         }
+
+        // the comparison sees another page (90 positions that differ in their number only)
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Samples.SamePicture(all[0], all[1]));
 
         // no such page: no image, but how many there are
         Assert.Equal(new PageImage(null, all.Count), DocumentPdf.RenderPage(doc, Samples.Stationery(), all.Count + 1, 72));

@@ -4,7 +4,7 @@ Das Papier der Belege von MatBiz (Paket V-07): PDF im Fensterumschlag nach DIN 5
 Designs (`classic`, `lines`, `accent`), drei Kopf-Layouts, drei Logogrößen, Fuß mit Firma, Bank und Steuernummern, Stempel „ENTWURF" hinter
 dem Inhalt, dazu die Seiten als PNG für die Vorschau.
 
-- `DocumentPdf.Render(PrintDocument, PrintStationery, pdfA)` und `RenderImages(…, dpi)` zeichnen einen Beleg.
+- `DocumentPdf.Render(PrintDocument, PrintStationery, pdfA)` und `RenderImages(…, dpi)` zeichnen einen Beleg, `RenderPage(…, page)` nur eine Seite davon.
 - `LetterFrame` ist Kopf, Anschriftfeld und Fuß für jedes Schreiben (Beleg, Mahnung).
 - Das Druckmodell (`PrintDocument`, `PrintStationery`) trägt nur Werte: Summen kommen fertig gerechnet an, das Paket rechnet nichts.
 - `PrintLabels.For(language)`: die festen Wörter des Papiers auf Deutsch und Englisch; Zahlen und Datum in der Sprache des Belegs (`DocFmt`).
