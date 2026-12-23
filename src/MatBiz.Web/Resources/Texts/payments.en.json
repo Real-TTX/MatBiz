@@ -318,7 +318,7 @@
   "payments.Letter.Invoice": "Invoice",
   "payments.Letter.Due": "Due on",
   "payments.Letter.Level": "Level",
-  "payments.Letter.Amount": "Invoice amount",
+  "payments.Letter.Amount": "Amount",
   "payments.Letter.Open": "Open",
   "payments.Letter.Interest": "Interest",
   "payments.Letter.Sum": "Open invoices",

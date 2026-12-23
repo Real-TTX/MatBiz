@@ -99,7 +99,7 @@ public sealed class DunningReviewTests(PaymentsFactory app)
     {
         await using var own = new PaymentsFactory();
         var admin = TestActors.Admin(await own.CompanyAsync());
-        foreach (var (language, wrong, column) in new[] { ("de", "keine Zahlung", "Rechnungsbetrag"), ("en", "not received the payment", "Invoice amount") })
+        foreach (var (language, wrong, column) in new[] { ("de", "keine Zahlung", "Betrag Offen"), ("en", "not received the payment", "Amount Open") })
         {
             var to = Address();
             var contact = await own.CustomerAsync(admin, c => c with { Language = language, InvoiceEmail = to });

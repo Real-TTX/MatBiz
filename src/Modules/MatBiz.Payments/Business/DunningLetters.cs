@@ -99,7 +99,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
         var interest = draft.Interest != 0m;
         var partly = draft.Items.Any(i => i.Item.Open != i.Item.Amount);
         var place = draft.IsMixed ? "Mixed" : Math.Clamp(draft.Level.Level, 1, DunningDefaults.Templates.Count).ToString(CultureInfo.InvariantCulture);
-        List<LetterColumn> columns = [new(T("Invoice"), 1.6f), new(T("Date"), 1.2f), new(T("Due"), 1.2f)];
+        List<LetterColumn> columns = [new(T("Invoice"), 1.5f), new(T("Date"), 1.2f), new(T("Due"), 1.2f)];
         List<LetterFact> facts = [new(T("Number"), number), new(T("Date"), Day(day))];
         if (recipient.Number is { } customer)
         {
@@ -108,7 +108,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
 
         if (draft.IsMixed)
         {
-            columns.Add(new LetterColumn(T("Level"), 1.8f));
+            columns.Add(new LetterColumn(T("Level"), 2f));
         }
 
         // what was paid or credited of an invoice is seen beside what is left of it

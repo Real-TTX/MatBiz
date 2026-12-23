@@ -68,6 +68,41 @@ public sealed class LetterTests
         }
     }
 
+    [Fact]
+    public void Every_column_a_dunning_letter_can_have_fits_beside_the_others()
+    {
+        // invoices of two levels, one of them partly paid, with interest: seven columns
+        var letter = Letter() with
+        {
+            Title = "2. Mahnung",
+            Text = "Guten Tag,\n\ndie folgenden Rechnungen sind noch nicht vollst\u00e4ndig bezahlt.",
+            Columns =
+            [
+                new PrintLetterColumn("Rechnung", 1.5f), new PrintLetterColumn("Datum", 1.2f), new PrintLetterColumn("F\u00e4llig am", 1.2f), new PrintLetterColumn("Mahnstufe", 2f),
+                new PrintLetterColumn("Betrag", 1.4f, Right: true), new PrintLetterColumn("Offen", 1.4f, Right: true), new PrintLetterColumn("Zinsen", 1.2f, Right: true),
+            ],
+            Rows =
+            [
+                ["RE-2026-0431", "04.10.2026", "18.10.2026", "2. Mahnung", "123.867,50\u00a0\u20ac", "103.867,50\u00a0\u20ac", "1.038,68\u00a0\u20ac"],
+                ["RE-2026-0502", "04.12.2026", "18.12.2026", "Zahlungserinnerung", "1.190,00\u00a0\u20ac", "1.190,00\u00a0\u20ac", "0,00\u00a0\u20ac"],
+            ],
+            Sums = [new PrintLetterSum("Offene Rechnungen", "105.057,50\u00a0\u20ac"), new PrintLetterSum("Zinsen", "1.038,68\u00a0\u20ac"), new PrintLetterSum("Zu zahlen", "106.096,18\u00a0\u20ac", Strong: true)],
+        };
+        foreach (var design in DocumentDesigns.All)
+        {
+            var stationery = Samples.Stationery(design: design);
+            Samples.KeepPicture("letter-wide-" + design, LetterPdf.RenderImages(letter, stationery)[0]);
+            using var document = PdfDocument.Open(LetterPdf.Render(letter, stationery));
+            var words = document.GetPage(1).GetWords().Select(w => w.Text).ToList();
+            foreach (var whole in new[] { "RE-2026-0502", "Zahlungserinnerung", "Betrag", "18.12.2026" })
+            {
+                Assert.Contains(whole, words);
+            }
+
+            Assert.Contains(words, w => w.StartsWith("123.867,50", StringComparison.Ordinal));
+        }
+    }
+
     private static PrintLetter Letter() => new()
     {
         Title = "Zahlungserinnerung",

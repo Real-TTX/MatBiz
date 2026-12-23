@@ -318,7 +318,7 @@
   "payments.Letter.Invoice": "Rechnung",
   "payments.Letter.Due": "Fällig am",
   "payments.Letter.Level": "Stufe",
-  "payments.Letter.Amount": "Rechnungsbetrag",
+  "payments.Letter.Amount": "Betrag",
   "payments.Letter.Open": "Offen",
   "payments.Letter.Interest": "Zinsen",
   "payments.Letter.Sum": "Offene Rechnungen",
