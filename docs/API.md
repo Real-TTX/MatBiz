@@ -385,8 +385,9 @@ Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nu
 `null`; ohne das Recht wird ein mitgeschicktes `unitCost` nicht übernommen.
 
 - `GET stock/summary` (`StockSummaryDto`: Wert, Artikel mit Bestand, reserviert, unter Meldebestand, Engpässe, je Lagerort).
-- `GET stock/levels?q=&location=<Kürzel>&show=low|reserved|moved&page=&pageSize=` (Liste `stock.levels`, eine Zeile je Artikel und Lagerort; ein
-  Artikel ohne Bestand steht einmal ohne Lagerort da), `GET stock/levels/{itemId}` (`StockLevelDto`: `onHand`, `reserved`, `available` = Bestand
+- `GET stock/levels?q=&location=<Kürzel>&show=low|reserved|moved|ordered&page=&pageSize=` (Liste `stock.levels`, eine Zeile je Artikel und Lagerort; ein
+  Artikel ohne Bestand steht einmal ohne Lagerort da; mit dem Modul Einkauf sagt `ordered` an der ersten Zeile des Artikels, was unterwegs ist,
+  `orderNumber` mit welcher Bestellung, nur mit `purchasing.read`), `GET stock/levels/{itemId}` (`StockLevelDto`: `onHand`, `reserved`, `available` = Bestand
   minus reserviert, je Lagerort dasselbe; `404` für einen Artikel, dessen Bestand nicht geführt wird).
 - `PUT stock/levels/{itemId}/reorder` (`{ reorderLevel, targetLevel, revision }`; leer löscht ihn, `targetLevel` nie darunter:
   `422 target_below`). `revision` ist die des Meldebestands: eine Buchung macht sie nicht alt.
@@ -415,6 +416,40 @@ alle Lagerorte den Meldebestand wieder erreicht).
 Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `unknown_item`, `not_tracked`, `unknown_location`, `location_inactive`, `quantity`,
 `cost`, `date`, `extension`, `below_zero`, `same_location`, `nothing_to_book`, `target_below`, `invalid_code`, `code_taken`, `location_in_use`,
 `default_required`, `stocktake_open`, `stocktake_posted`, `nothing_counted`.
+
+### `purchasing` (Einkauf, W-03)
+
+Konditionen je Lieferant und Artikel, Bestellungen, Wareneingang und Bestellvorschlag. Rechte: `purchasing.read` (Bestellungen und Konditionen, mit
+Einkaufspreisen), `purchasing.write`, `purchasing.delete` (Entwürfe), `purchasing.receive` (Wareneingang buchen und zurücknehmen, ohne jeden Preis),
+`purchasing.conditions` (Konditionen und Lieferantenangaben ändern), `purchasing.export`.
+
+- Bestellung (`purchasing/orders`, Belegart `purchasing.order`, Nummern `B-2026-0073` erst mit `place`): alle Wege der Tabelle unter „Belege“, Antwort
+  `DocumentDto`. `draft` → `place` → `ordered`; `partiallyReceived` und `received` sind keine Aktionen, sie folgen den Wareneingängen. `cancel` (Grund
+  Pflicht) aus `ordered` und `partiallyReceived` schließt den Rest, was da ist, bleibt. Felder: `fields.expectedDate` (`yyyy-MM-dd`),
+  `supplierReference`, `customerAccount`, `deliveryAddress`; je Position `supplierSku`. `POST purchasing/orders/line` nimmt den Preis der Kondition.
+- `GET purchasing/orders/{id}/receipts` und `POST purchasing/orders/{id}/receipts` (`ReceiptInput`: `{ id, receiptDate, deliveryNote, locationId, lines:
+  [{ orderLineId, quantity }] }`, alles darf fehlen: heute, alles Offene) bucht in einem Aufruf: `201` mit dem `ReceiptDto`; dieselbe `id` noch einmal:
+  `200` mit demselben, gebucht wird einmal. Wird es abgelehnt, bleibt kein Entwurf zurück.
+- `GET purchasing/receipts/expected` (`ExpectedOrderDto`: welche Bestellungen Ware erwarten, je Position bestellt, da und offen),
+  `GET purchasing/receipts/{id}`, `POST purchasing/receipts/{id}/reverse` (`{ reason, revision }`, Grund Pflicht): die Mengen sind wieder offen.
+  Alle Wege des Wareneingangs verlangen `purchasing.receive`; keine Antwort enthält einen Preis.
+- `GET purchasing/conditions?q=&show=preferred|blocked&page=&pageSize=`, `POST purchasing/conditions`, `GET/PUT/DELETE purchasing/conditions/{id}`
+  (`revision`; je Lieferant und Artikel eine, `422 condition_exists`; je Artikel genau ein bevorzugter Lieferant: `isPreferred: true` nimmt es dem
+  bisherigen, die erste Kondition ist es immer). `GET/PUT purchasing/suppliers/{id}` (unsere Kundennummer, Zahlungsziel, gesperrt mit Grund).
+- `GET purchasing/reorder-proposal` (was unter dem Meldebestand liegt: Ziel − verfügbar − schon bestellt, auch in Entwürfen, mindestens die
+  Mindestmenge; `covered` = Artikel, deren Ware schon unterwegs ist), `POST purchasing/reorder-proposal/orders` (`{ items }`, leer für alle mit Lieferant):
+  je Lieferant und Währung ein Entwurf. Zweimal geschickt wird nichts doppelt bestellt; `covered` nennt, was inzwischen bestellt ist. Ohne das Modul
+  Lager `422 stock_off`.
+
+Codes: `quantity_exceeds_open` (außer mit der Einstellung `purchasing.allowOverDelivery`), `nothing_open`, `condition_exists`, `condition_fixed`,
+`unknown_supplier`, `unknown_item`, `invalid_price`, `invalid_currency`, `invalid_quantity`, `invalid_days`, `counter_not_supported`; als Problem am Beleg
+`supplier_blocked`, `price_required`, `below_min_quantity` (nur ein Hinweis), `expected_before_date`, `quantity_invalid`, `receipt_empty`,
+`receipt_one_order`, `unknown_location`, `date_in_future`.
+
+`GET changes` nennt `purchasing.condition` und `purchasing.supplier` (mit `purchasing.read`). Ereignisse: `purchasing.order.placed`,
+`purchasing.order.cancelled`, `purchasing.condition.changed` und `purchasing.goods.received` (mit `unitCost`) nur mit `purchasing.read`,
+`purchasing.goods.reversed` (ohne Kosten) mit `purchasing.receive`. Das Lager bucht den Eingang mit dem Nettopreis der Position nach Rabatten; eine
+Bestellung in fremder Währung bucht die Menge ohne Wert (kein erfundener Kurs).
 
 ### `staff` (Personal, E-13)
 

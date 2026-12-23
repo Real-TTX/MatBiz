@@ -83,7 +83,7 @@ public sealed class PurchasingModule : BizModule
     public const string ContactDeletedEvent = "contacts.contact.deleted";
 
     /// <summary>The icon of purchasing and of an order.</summary>
-    public const string OrderIcon = "store";
+    public const string OrderIcon = "export";
 
     /// <summary>The icon of a goods receipt.</summary>
     public const string ReceiptIcon = "download";

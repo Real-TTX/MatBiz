@@ -2181,6 +2181,346 @@
     ]
   },
   {
+    "type": "purchasing.condition.changed",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.ConditionChanged",
+    "fields": [
+      {
+        "name": "conditionId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierSku",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "minQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "leadTimeDays",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "isPreferred",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "deleted",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.goods.received",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.GoodsReceived",
+    "fields": [
+      {
+        "name": "receiptId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receiptNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "receiptDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryNote",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "locationId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "complete",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.goods.reversed",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.GoodsReversed",
+    "fields": [
+      {
+        "name": "receiptId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receiptNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "receiptDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryNote",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "locationId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.order.cancelled",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.OrderCancelled",
+    "fields": [
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "expectedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.order.placed",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.OrderPlaced",
+    "fields": [
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "expectedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "sales.delivery.cancelled",
     "version": 1,
     "moduleId": "sales",

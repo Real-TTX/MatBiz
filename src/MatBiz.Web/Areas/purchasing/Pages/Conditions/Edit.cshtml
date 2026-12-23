@@ -10,7 +10,7 @@
     ViewData["Width"] = "narrow";
     ViewData["ActiveHref"] = "/purchasing";
 }
-<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-from="@Model.From" novalidate id="purchasing-condition">
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-from="@Model.From" asp-route-supplier="@(stored is null ? Model.SupplierId : null)" asp-route-item="@(stored is null ? Model.ItemId : null)" novalidate id="purchasing-condition">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="From" value="@Model.From" />

@@ -8,8 +8,8 @@ using MatBiz.Kernel.Texts;
 namespace MatBiz.Stock.Business;
 
 /// <summary>
-/// The demo data of the module for „Klangwerk HiFi GmbH": the three locations of the mockup, stocks of the demo items with their reorder levels (one
-/// item low, one short for a confirmed order), a transfer and a posted stocktake, and what the confirmed demo orders hold. It writes only into a
+/// The demo data of the module for „Klangwerk HiFi GmbH": the three locations of the mockup, stocks of the demo items with their reorder levels (three
+/// items low, one of them short for a confirmed order), a transfer and a posted stocktake, and what the confirmed demo orders hold. It writes only into a
 /// company without a receipt.
 /// </summary>
 internal sealed class StockDemo(StockService stock, LocationService locations, StocktakeService stocktakes, OrderStock orders, IItemReader items) : IDemoData
@@ -78,10 +78,10 @@ internal sealed class StockDemo(StockService stock, LocationService locations, S
         }
 
         await LevelAsync("A-00142", 20m, 60m);
-        await LevelAsync("A-00063", 2m, 5m);
+        await LevelAsync("A-00063", 3m, 6m);
         await LevelAsync("A-00214", 10m, 20m);
         await LevelAsync("A-00045", 2m, 6m);
-        await LevelAsync("A-00118", 3m, 6m);
+        await LevelAsync("A-00118", 6m, 10m);
 
         if (await ItemAsync("A-00045") is { } turntable)
         {

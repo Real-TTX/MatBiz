@@ -166,7 +166,8 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new StockBookingService(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockEventHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new DeliveryHandler(sp.GetRequiredService<OrderStock>()));
-        services.AddScoped(sp => new GoodsReceiptHandler(new GoodsStock(sp.GetRequiredService<StockContext>())));
+        services.AddScoped(sp => new GoodsStock(sp.GetRequiredService<StockContext>()));
+        services.AddScoped(sp => new GoodsReceiptHandler(sp.GetRequiredService<GoodsStock>()));
         services.AddScoped(sp => new StockItemHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>()));
         services.AddList(StockLists.Levels, "/stock", (sp, ct) => sp.GetRequiredService<StockService>().ListDefinitionAsync(ct));
