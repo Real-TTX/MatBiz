@@ -143,3 +143,59 @@ Die Rechnung liegt im Belegkern. Zusatzfelder der Belegart: `ServiceDate`, `Serv
   Gegenbeleg heißt deshalb auf dem Papier „Rechnungskorrektur", in der Oberfläche „Gutschrift" (Entscheidung des Inhabers; Plan: ja).
 - Pflichtangaben nach § 14 Abs. 4 UStG stehen in research/09 nur aus dem Wissen des Berichts. Fehlen Steuernummer und USt-IdNr. der
   Firma, warnt die Seite; gesperrt wird nur, was V-08 für die E-Rechnung verlangt. Fremde Währungen sind nicht geplant.
+
+## Umsetzung (23.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Invoicing`, Rechte `invoicing.read|write|issue|export`, Menü „Rechnungen" (Ordnung 16). Rechnung und Gutschrift sind
+  Belegarten des Kerns; das Modul speichert nur, was offen ist (`invoicing.InvoiceBalance`).
+- **Abweichung `CreditedLine`:** nicht gebaut. Was von einer Position gutgeschrieben ist, weiß die Mengenrechnung des Kerns
+  (`OpenQuantitiesAsync(rechnung, invoicing.creditNote)`), auch für Entwürfe und unter seiner Sperre. Eine zweite Buchführung könnte nur abweichen.
+- **Abweichung Dienste:** `InvoiceService` hat `ListAsync`, `SummaryAsync`, `BalanceAsync`, `ApplyBalanceAsync`. Anlegen, Ändern, Ausstellen, Stornieren,
+  Gutschreiben und die Rechnung aus dem Auftrag ruft jeder direkt an `IDocuments`; eine Hülle darum hätte nichts getan.
+- **Abweichung Namen:** Zustände und Aktionen klein (`draft`, `issued`, `partiallyPaid`, `paid`, `cancelled`; `issue`, `cancel`) wie im ganzen Kern.
+- **Abweichung Einstellungen:** `invoicing.paymentTermDays` gibt es nicht. Das Zahlungsziel kommt vom Kontakt, sonst aus den Zahlungsbedingungen der
+  Firma, wie bei Angebot und Auftrag. Dazu gekommen ist `invoicing.priceMode` (netto oder brutto für neue Rechnungen).
+- **Abweichung eigene Felder (K-10):** Kein Beleg hat sie bisher; das gehört in den Belegkern und gilt dann für alle Arten. Offen.
+- **Abweichung „Rechnung erstellen":** Am Auftrag heißt der Knopf wie bei jeder Belegart „Als Rechnung übernehmen" (Kern, `Predecessors`).
+- **Vorschau der Liste:** die Detailseite. In `Areas/invoicing/Pages/Invoices/Index.cshtml` steht, wo `mat-split` (U-03) hinkommt.
+
+### Was offen ist
+
+- **Offen = Zahlbetrag + Gutgeschrieben (nie positiv) − Bezahlt − Ausgeglichen.** Alles in `Payable`, also mit der Schweizer Rundung. Unter null heißt
+  überzahlt; das steht so an der Rechnung und wird nicht auf null gesetzt.
+- **Gutschriften** trägt das Modul selbst ein, in der Transaktion, die sie ausstellt (`InvoicingHandler`). **Zahlungen** kommen nur über
+  `InvoiceService.ApplyBalanceAsync`; keine Seite und keine API führt dorthin.
+- **Zustand:** nichts mehr offen `paid`, etwas bezahlt oder ausgeglichen `partiallyPaid`, sonst `issued`. Er folgt dem Betrag, auch zurück (Rücklastschrift).
+  `invoicing.invoice.paid` kommt bei jedem Wechsel nach `paid`, sonst nie. Eine Rechnung über 0,00 ist mit dem Ausstellen bezahlt.
+- **Stornierte Rechnung:** gutgeschrieben ist der ganze Zahlbetrag, offen also nur noch, was bezahlt war und zurück muss.
+- **`Sequence`:** Ein Stand mit kleinerer oder gleicher Zahl wird übergangen. Gespeichert beginnt sie bei 0, die erste Zahlung braucht also mindestens 1.
+
+### Belegkern, für alle Belegarten
+
+- `DocumentEffect.Counter` (Domain 0.19.0): Ein Übergang nimmt den Beleg mit einem Gegenbeleg über alles Offene zurück, beide in einer Transaktion.
+  Nach Teilgutschriften nur noch den Rest. Liegt noch ein Entwurf einer Gutschrift, sagt der Kern `counter_drafts`.
+- `IDocuments.FollowAsync` (der Zustand folgt einem Betrag, keine Aktion einer Person), `IssuedAsync`, `OriginsAsync`; am Übergang `MoveTo`, `Touch`, `Counter`.
+- `DocumentQuery.AlsoTypes`, `States`, `Kind`, `DueBefore`, Sortierung `due`; `DocumentListItem` ist erweiterbar (Contracts 0.43.0).
+- `EInvoiceByContact` (Leitweg-ID: XRechnung, Firma: Vorgabe der Firma, Privat: keine) und `SupplyDateAtIssue` an `DocumentTypeDefinition`.
+- `DocumentMath.SpreadNet`: das Netto je Position nach dem Rabatt des Belegs, auf den Cent; steht so in `InvoiceEvent.Lines`.
+- **Hinweise zum Rabatt als Betrag** (`DocumentService.Discount.cs`): `discount_exceeds_source` und `discount_left`, nie eine Sperre. Gezählt werden die
+  ausgestellten Rechnungen des Auftrags ohne das, was Gutschriften zurücknahmen, und die Rechnung selbst; je Rechnung ein Cent Spielraum. Wer den Auftrag
+  nicht lesen darf, sieht weder Beträge noch Hinweis.
+- Gegenbeleg im Editor: Kopf und Positionen zeigen nur, was sich ändern lässt (Text und Menge); „2" und „-2" nehmen beide zwei Stück zurück.
+
+### Grenze der Rechnung in Teilen
+
+Netto und Rabatt der Teile ergeben immer den Auftrag. Die Steuer rundet jede Rechnung für sich, wie es sein muss; bei krummen Beträgen kann die Summe
+der Teile deshalb je Satz um einzelne Cent von der des Auftrags abweichen. Die Tests nehmen Zahlen, bei denen alles auf den Cent aufgeht.
+
+### Für die nächsten Pakete
+
+- **V-10:** Handler auf `payments.item.changed` → `ApplyBalanceAsync(rechnung, new BalanceInput(Paid, Sequence, PaidDate, DunningLevel, Settled))`. `Paid` ist Geld,
+  `Settled` Skonto, Ausbuchung und Aufrechnung mit **anderen** Belegen. Die Gutschrift derselben Rechnung zählt schon hier: nicht noch einmal melden. Offene
+  Posten beim Einschalten: `IInvoiceReader.OpenAsync`. Die Demodaten setzen Zahlungsstände direkt (`Sequence` 1); echte Zahlungen ersetzen sie.
+- **V-11:** Aktionen an `invoicing.invoice` und `invoicing.creditNote` erscheinen über `RecordActions` in der Ansicht. PDF und XML über `IDocumentOutput`.
+- **D-06:** Liste `GET invoicing/invoices`, sonst die Wege jeder Belegart; `balance` je Rechnung. Eine Zahlung erhöht die Revision der Rechnung und
+  erscheint in `GET changes` als `kernel.document`.
+- **S-01, S-02, C-07, E-11, W-05:** `IInvoiceReader.IssuedAsync` nennt auch später stornierte Rechnungen; ihr Gegenbeleg steht mit Minus daneben. Der Leser
+  prüft kein Recht, das tut, wer ihn ruft.
+- **B-02, B-03, B-04** nennen `invoicing.paymentTermDays`: Es sind die Zahlungsbedingungen der Firma.
