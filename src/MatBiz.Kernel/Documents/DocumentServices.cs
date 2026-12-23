@@ -13,6 +13,7 @@ using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
+using MatBiz.Kernel.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -30,6 +31,7 @@ internal static class DocumentServices
     {
         services.DescribeKernel(kernel => kernel
             .Event<DocumentDeletedEvent>(DocumentEvents.Deleted, DocumentEvents.Version, "events.Event.DocumentDeleted")
+            .RecordTabs<DocumentAttachmentsTab>()
             .Setting(new SettingDefinition(DocumentEditor.PriceRuleSetting, "doc.Setting.PriceRule", SettingType.Select)
             {
                 HintKey = "doc.Setting.PriceRule.Hint",
@@ -75,6 +77,8 @@ internal static class DocumentServices
             sp));
         services.TryAddScoped<IPaymentTerms>(sp => new PaymentTermService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));
+        services.TryAddScoped(sp => new DocumentAttachmentsTab(
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<Files.IAttachments>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContactUsage, DocumentContactUsage>(sp => new DocumentContactUsage(sp.GetRequiredService<Data.KernelDbContext>())));
 
         // V-07: the paper (PDF, page images, stationery, the PDF stored at the issue)

@@ -166,14 +166,9 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
         // what the document is for other modules: the kind of record its type names (attachments, tabs, actions; what is offered on every document comes with it),
         // else a document
         var own = type.RecordType is { } kind ? new RecordRef(kind, Id) : null;
-        List<RecordTabDto> tabs = [new RecordTabDto("doc.view", type.Name, Icon, href)];
-        AttachmentsView? attachments = null;
-        if (own is not null && (await Service<IAttachments>().RightsAsync(own, ct)).CanRead)
-        {
-            var found = await AttachmentsView.LoadAsync(Service<IAttachments>(), Service<KernelFileOptions>(), own, href + "&tab=" + AttachmentsTab, ct);
-            tabs.Add(new RecordTabDto("doc.attachments", T("doc.View.Attachments"), "paperclip", found.ReturnUrl, found.Items.Count == 0 ? null : found.Items.Count));
-            attachments = Tab == AttachmentsTab ? found : null;
-        }
+        var attachments = Tab == AttachmentsTab && own is not null && (await Service<IAttachments>().RightsAsync(own, ct)).CanRead
+            ? await AttachmentsView.LoadAsync(Service<IAttachments>(), Service<KernelFileOptions>(), own, href + "&tab=" + AttachmentsTab, ct)
+            : null;
 
         View = new DocumentDetailsView
         {
@@ -195,7 +190,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Dispatch = type.CanBeSent && document.IssuedAt is not null && DocumentDispatchService.Deciding(await Service<DocumentDispatchService>().ListAsync(Id, ct)) is { } last ? DispatchView.Line(last) : null,
             ShowsPaper = ShowsPaper,
             RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(own ?? record, ct)],
-            Tabs = await RecordView.TabsAsync(contributions, own ?? record, tabs, attachments is null ? "doc.view" : "doc.attachments", ct),
+            Tabs = await RecordView.TabsAsync(contributions, own ?? record, [new RecordTabDto("doc.view", type.Name, Icon, href)], attachments is null ? "doc.view" : "doc.attachments", ct),
         };
         return null;
     }
