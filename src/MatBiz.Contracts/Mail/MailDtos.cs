@@ -71,9 +71,19 @@ public enum MailDeliveryState
 /// <summary>Whether mail can go out in the actor's company, and how (<c>GET /api/apps/v1/mail</c>).</summary>
 /// <param name="Available">Whether there is a way at all.</param>
 /// <param name="Way">The way mails go now.</param>
-/// <param name="FromAddress">The sender address on that way; null when the way sets it itself (MatCloud) or there is none.</param>
+/// <param name="FromAddress">The sender address on that way (MatCloud: the address of the cloud); null when it is not known or there is no way.</param>
 /// <param name="FixedByPlatform">Whether MatSMTP of the platform decides the way (<c>MATSMTP_HOST</c>): the server fields are fixed then.</param>
-public sealed record MailStatusDto(bool Available, MailWay Way, string? FromAddress, bool FixedByPlatform);
+public sealed record MailStatusDto(bool Available, MailWay Way, string? FromAddress, bool FixedByPlatform)
+{
+    /// <summary>The text key of one sentence: why there is no way (the connection with MatCloud is lost), or why mails wait (its limit is reached); null for nothing to say.</summary>
+    public string? MessageKey { get; init; }
+
+    /// <summary>Until when MatCloud takes no mail: the mails wait and go out by themselves afterwards, in every company (C-05); null for no pause.</summary>
+    public DateTimeOffset? PausedUntil { get; init; }
+
+    /// <summary>Whether mails go through the own server although MatCloud could send them, too: the own server goes first (C-05).</summary>
+    public bool OwnServerFirst { get; init; }
+}
 
 /// <summary>A file that goes with a mail.</summary>
 /// <param name="FileName">The name the recipient sees.</param>
@@ -244,9 +254,14 @@ public sealed record MailCompanyInput(string? FromName, string? ReplyTo, string?
 /// <param name="Status">The way mails go now.</param>
 /// <param name="Server">The settings of the server; null when the actor may not see them (no administrator).</param>
 /// <param name="Company">The sender settings of the company; null without a company or the right.</param>
-/// <param name="Routes">The routes that can be chosen (MatCloud only when its way is installed, C-05).</param>
+/// <param name="Routes">The routes that can be chosen (MatCloud only while MatBiz is connected with it, C-05).</param>
 /// <param name="PlatformHost">Where MatSMTP is (<c>host:port</c>) when it decides the way; null otherwise.</param>
 public sealed record MailSettingsDto(MailStatusDto Status, MailServerDto? Server, MailCompanyDto? Company, IReadOnlyList<MailRoute> Routes, string? PlatformHost);
+
+/// <summary>What the page of MatCloud shows about mail (C-05).</summary>
+/// <param name="UseCloud">Whether mails may go through MatCloud (the switch).</param>
+/// <param name="Status">The way mails go now, as far as it is known.</param>
+public sealed record MailCloudDto(bool UseCloud, MailStatusDto Status);
 
 /// <summary>The events of the mail service (payload <see cref="MailEvent"/>).</summary>
 public static class MailEvents

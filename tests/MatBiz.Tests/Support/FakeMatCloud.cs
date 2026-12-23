@@ -10,9 +10,9 @@ namespace MatBiz.Tests.Support;
 /// The routes of MatCloud that MatBiz uses (contract 1.42.0: sign-in in the browser, account, logout), answered in memory like MatCloud does (camel case,
 /// enums as text, a German <c>message</c> with a refusal); port of MatBill's fake. A sign-in is confirmed by <see cref="Approve"/>, as an account would
 /// on MatCloud's page; its key is handed out once, every later question gets "Expired", and every sign-in has a code of its own. Hung in as the
-/// handler of <c>MatCloudConnection.HttpClientName</c>; C-05 adds mail and backups.
+/// handler of <c>MatCloudConnection.HttpClientName</c>. Mail and backups are in the other half.
 /// </summary>
-public sealed class FakeMatCloud : HttpMessageHandler
+public sealed partial class FakeMatCloud : HttpMessageHandler
 {
     /// <summary>The key of the device: a word a test can search for everywhere.</summary>
     public const string Token = "fake-device-token-7f3a9c51e2";
@@ -73,6 +73,7 @@ public sealed class FakeMatCloud : HttpMessageHandler
         Answer = null;
         App = Platform = DeviceName = null;
         Requests.Clear();
+        ResetServices();
     }
 
     /// <summary>The code of the <paramref name="number"/>th sign-in after <see cref="Reset"/> (<see cref="Code"/> is the first).</summary>
@@ -132,7 +133,7 @@ public sealed class FakeMatCloud : HttpMessageHandler
             case ("GET", "/api/v1/account"):
                 return Json(Account());
             default:
-                return Refusal(HttpStatusCode.NotFound);
+                return await ServeAsync(request, path, cancellationToken);
         }
     }
 

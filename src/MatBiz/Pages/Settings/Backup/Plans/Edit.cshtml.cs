@@ -20,7 +20,8 @@ internal sealed class EditModel(IBackupPlans plans, IBackupTargets targets, IBac
     [BindProperty]
     public string? Name { get; set; }
 
-    [BindProperty]
+    /// <summary>The target; an address may name it (the page of MatCloud does).</summary>
+    [BindProperty(SupportsGet = true)]
     public string? TargetId { get; set; }
 
     [BindProperty]
@@ -70,6 +71,15 @@ internal sealed class EditModel(IBackupPlans plans, IBackupTargets targets, IBac
     public BackupPlanDto? Plan { get; private set; }
 
     public IReadOnlyList<Choice> Targets { get; private set; } = [];
+
+    /// <summary>The ids of the targets in MatCloud, separated by comma: what does not hold there hides (C-05).</summary>
+    public string CloudTargets { get; private set; } = string.Empty;
+
+    /// <summary>The ids of the other targets.</summary>
+    public string OtherTargets { get; private set; } = string.Empty;
+
+    /// <summary>Whether the chosen target is in MatCloud.</summary>
+    public bool IsCloud => TargetId is { Length: > 0 } id && CloudTargets.Contains(id, StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<Choice> Schedules =>
     [
@@ -186,8 +196,33 @@ internal sealed class EditModel(IBackupPlans plans, IBackupTargets targets, IBac
         return LocalRedirect("/Settings/Backup/Plans");
     }
 
-    private async Task LoadTargetsAsync() =>
-        Targets = [.. (await targets.ListAsync(Ct)).Select(t => new Choice(t.Id.ToString("D"), t.Name))];
+    /// <summary>
+    /// "Sicherung einrichten" on the page of MatCloud: the target there, made when there is none yet, and then a new plan with it. Nothing else to enter, so
+    /// nobody has to know that a plan needs a target.
+    /// </summary>
+    public async Task<IActionResult> OnPostCloudAsync()
+    {
+        var target = (await targets.ListAsync(Ct)).FirstOrDefault(t => t.Kind == BackupTargetKind.MatCloud);
+        try
+        {
+            target ??= await targets.SaveAsync(null, new BackupTargetInput { Name = BackupView.Kind(BackupTargetKind.MatCloud), Kind = BackupTargetKind.MatCloud }, null, Ct);
+        }
+        catch (BizException ex)
+        {
+            FlashError(BackupView.Message(ex));
+            return LocalRedirect("/Settings/Connections/MatCloud");
+        }
+
+        return LocalRedirect("/Settings/Backup/Plans/Edit?TargetId=" + target.Id.ToString("D"));
+    }
+
+    private async Task LoadTargetsAsync()
+    {
+        var all = await targets.ListAsync(Ct);
+        Targets = [.. all.Select(t => new Choice(t.Id.ToString("D"), t.Name))];
+        CloudTargets = string.Join(',', all.Where(t => t.Kind == BackupTargetKind.MatCloud).Select(t => t.Id.ToString("D")));
+        OtherTargets = string.Join(',', all.Where(t => t.Kind != BackupTargetKind.MatCloud).Select(t => t.Id.ToString("D")));
+    }
 
     private void Show(BackupPlanDto plan)
     {

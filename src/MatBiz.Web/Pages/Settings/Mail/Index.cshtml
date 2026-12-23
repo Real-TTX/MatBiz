@@ -9,6 +9,7 @@
     ViewData["Width"] = "narrow";
     var view = Model.View;
     var fixedByPlatform = view.Status.FixedByPlatform;
+    var goes = view.Status is { Available: true, PausedUntil: null };
 }
 @section TopActions {
     @if (view.Company is not null)
@@ -17,8 +18,8 @@
     }
     <a class="mat-btn mat-btn--secondary" href="/Settings/Mail/Log">@L["mail.Log.Title"]</a>
 }
-<div class="mat-alert @(view.Status.Available ? "mat-alert--info" : "mat-alert--warning")" role="status" id="mail-way">
-    @UiHtml.Icon(view.Status.Available ? "info" : "alert")
+<div class="mat-alert @(goes ? "mat-alert--info" : "mat-alert--warning")" role="status" id="mail-way">
+    @UiHtml.Icon(goes ? "info" : "alert")
     <div class="mat-alert__body">@Model.WaySentence</div>
 </div>
 <partial name="_MatFormSummary" model="ViewData.ModelState" />

@@ -2,6 +2,7 @@ using MatBiz.Contracts.Connections;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Texts;
 using MatPlatform;
 
@@ -18,7 +19,7 @@ namespace MatBiz.Host.Connections;
 /// </para>
 /// </summary>
 internal sealed class CloudSignIn(
-    MatCloudConnection connection, IServiceScopeFactory scopes, TimeProvider clock, IHostApplicationLifetime lifetime, ILogger<CloudSignIn> logger) : IDisposable
+    MatCloudConnection connection, CloudMemory memory, IServiceScopeFactory scopes, TimeProvider clock, IHostApplicationLifetime lifetime, ILogger<CloudSignIn> logger) : IDisposable
 {
     /// <summary>The time between two questions (MatCloud asks for at least two seconds).</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(3);
@@ -142,11 +143,14 @@ internal sealed class CloudSignIn(
 
     private async Task NoteAsync(BizActor actor)
     {
+        // it may be another account: what the earlier one said about mail and space holds no longer
+        memory.Forget();
         await using var scope = scopes.CreateAsyncScope();
         using (scope.ServiceProvider.GetRequiredService<IBizHost>().RunAs(actor))
         {
             await scope.ServiceProvider.GetRequiredService<ConnectionChecks>()
                 .SaveAsync(MatCloudAccount.ConnectionId, nameof(CloudState.Connected), null, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<CloudMailPause>().EndAsync(CancellationToken.None);
 
             // it stands in the log of the company the administrator works in, which others may read: no account and no address
             await scope.ServiceProvider.GetRequiredService<IAuditLog>().WriteAsync(

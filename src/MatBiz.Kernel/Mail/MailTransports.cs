@@ -19,10 +19,33 @@ public interface IMailTransport
     /// <summary>Whether it is set up (and, for MatCloud, connected) right now.</summary>
     bool IsAvailable { get; }
 
-    /// <summary>The sender address it sends from; null when the way sets it itself (MatCloud).</summary>
+    /// <summary>The sender address it sends from; null when it is not known (MatCloud before its first answer).</summary>
     string? FromAddress { get; }
 
-    /// <summary>Hands <paramref name="message"/> over; throws when that fails (the service puts the reason in words, <see cref="MailErrors"/>).</summary>
+    /// <summary>
+    /// The text key of one sentence: why the way is closed, or why mails wait although it is open (<see cref="PausedUntil"/>); null for nothing to say.
+    /// </summary>
+    string? MessageKey => null;
+
+    /// <summary>Until when an open way takes no mail (a limit was reached); null for no pause.</summary>
+    DateTimeOffset? PausedUntil => null;
+
+    /// <summary>A closed way that may open again by itself: mails that are queued already wait until then instead of failing; null otherwise.</summary>
+    DateTimeOffset? OpensAgainAt => null;
+
+    /// <summary>
+    /// Whether a mail may arrive without the way ever saying so (one question over the network that carries the whole mail). The mail service then notes
+    /// the attempt before it begins, so that a process that ends in the middle never sends the mail a second time by itself.
+    /// </summary>
+    bool MayArriveUnheard => false;
+
+    /// <summary>Brings up to date what the properties say; may ask the outside, never throws because of it. Called before a way is chosen.</summary>
+    Task PrepareAsync(CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// Hands <paramref name="message"/> over; throws when that fails (the service puts the reason in words, <see cref="MailErrors"/>). A
+    /// <see cref="MailDeferredException"/> is no failure: the mail waits.
+    /// </summary>
     Task SendAsync(MimeMessage message, CancellationToken ct);
 }
 

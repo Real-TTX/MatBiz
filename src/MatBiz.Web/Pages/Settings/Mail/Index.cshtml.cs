@@ -80,7 +80,16 @@ public sealed class IndexModel(MailSettingsService settings, IMail mail) : UiPag
     public static IReadOnlyList<Choice> Securities => [.. Enum.GetValues<MailSecurity>().Select(s => new Choice(s.ToString(), Text.T("mail.Security." + s)))];
 
     /// <summary>The sentence on the way mails go now.</summary>
-    public string WaySentence => View.Status.Way switch
+    public string WaySentence => View.Status switch
+    {
+        { Way: MailWay.MatCloud, PausedUntil: { } until, MessageKey: { } why } => Text.T("mail.Way.Paused", Text.T(why), UiDates.Stamp(until.UtcDateTime)),
+        { Way: MailWay.None, MessageKey: { } closed } => Text.T(closed),
+        { Way: MailWay.Smtp, OwnServerFirst: true } => Text.T("mail.Way.Smtp.First", View.Status.FromAddress ?? string.Empty),
+        { Way: MailWay.MatCloud, FromAddress: { } sender } => Text.T("mail.Way.MatCloud.As", sender),
+        _ => WayText(View.Status.Way),
+    };
+
+    private string WayText(MailWay way) => way switch
     {
         MailWay.MatSmtp => Text.T("mail.Way.MatSmtp", View.PlatformHost ?? string.Empty, View.Status.FromAddress ?? MailService.FallbackFrom),
         MailWay.Smtp => Text.T("mail.Way.Smtp", View.Status.FromAddress ?? string.Empty),

@@ -3,6 +3,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -20,7 +21,8 @@ public static class MailServices
 {
     /// <summary>
     /// The settings <c>mail.*</c>, the events <c>kernel.mail.sent</c>/<c>kernel.mail.failed</c> and the template of the test mail in the
-    /// kernel's manifest; the rights <c>kernel.mail.manage</c> and <c>kernel.mail.read</c> (K-04); the entries "Mail" and "Mail-Protokoll" of <c>/Settings</c>; the transports of MatSMTP and the own server; the
+    /// kernel's manifest; the rights <c>kernel.mail.manage</c> and <c>kernel.mail.read</c> (K-04); the entries "Mail" and "Mail-Protokoll" of <c>/Settings</c>; the transports of MatSMTP and the own server
+    /// (the one of MatCloud comes with the host's account, C-05); the
     /// services and the background service <see cref="MailSender"/>. MatSMTP stays off until the host registers its <see cref="PlatformSmtp"/>.
     /// </summary>
     internal static void AddMail(IServiceCollection services)
@@ -46,6 +48,8 @@ public static class MailServices
         services.TryAddSingleton(PlatformSmtp.None);
         services.AddScoped<IMailTransport, MatSmtpTransport>();
         services.AddScoped<IMailTransport, SmtpTransport>();
+        services.TryAddScoped(sp => new CloudMailPause(
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<IKernelSettings>()));
         services.TryAddScoped<IMailTemplateSource>(sp => new ModuleMailTemplateSource(sp.GetRequiredService<IModules>(), sp.GetRequiredService<IBizHost>()));
         services.TryAddScoped<IMailTemplates>(sp => new MailTemplateService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IMailTemplateSource>()));
         services.TryAddScoped(sp => new MailService(
@@ -54,7 +58,7 @@ public static class MailServices
         services.TryAddScoped<IMail>(sp => sp.GetRequiredService<MailService>());
         services.TryAddScoped(sp => new MailSettingsService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ISecretProtector>(),
-            sp.GetRequiredService<IAuditLog>(), sp.GetRequiredService<IMail>(), sp.GetRequiredService<PlatformSmtp>(), sp.GetServices<IMailTransport>()));
+            sp.GetRequiredService<IAuditLog>(), sp.GetRequiredService<IMail>(), sp.GetRequiredService<PlatformSmtp>(), sp.GetRequiredService<MailService>(), sp.GetService<ICloudAccount>()));
         services.TryAddSingleton<MailSender>();
         services.AddHostedService(sp => sp.GetRequiredService<MailSender>());
     }

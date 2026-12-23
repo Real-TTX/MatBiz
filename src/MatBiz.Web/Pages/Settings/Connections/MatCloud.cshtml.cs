@@ -1,17 +1,21 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Connections;
+using MatBiz.Contracts.Mail;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Texts;
+using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatBiz.Web.Pages.Settings.Connections;
 
 /// <summary>
 /// The page "MatCloud" (<c>/Settings/Connections/MatCloud</c>, C-04): connect with an account (an address, then a code that is confirmed in MatCloud),
-/// check, connect again, disconnect. It knows only <see cref="ICloudAccount"/>; opening it asks nobody outside.
+/// check, connect again, disconnect; while connected also the switch for mails through MatCloud (C-05) and, drawn by the host, the backups. It knows only
+/// <see cref="ICloudAccount"/>; opening it asks nobody outside.
 /// </summary>
-public sealed class MatCloudModel(IBizHost host, ICloudAccount cloud) : ConnectionPageModel(host)
+public sealed class MatCloudModel(IBizHost host, ICloudAccount cloud, MailSettingsService settings) : ConnectionPageModel(host)
 {
     /// <summary>The address of the page.</summary>
     public const string Address = "/Settings/Connections/MatCloud";
@@ -22,7 +26,35 @@ public sealed class MatCloudModel(IBizHost host, ICloudAccount cloud) : Connecti
     [BindProperty]
     public string? Server { get; set; }
 
+    /// <summary>Whether mails go through MatCloud, as posted.</summary>
+    [BindProperty]
+    public bool UseCloud { get; set; }
+
     public CloudStatusDto Status { get; private set; } = new(CloudState.NotConnected);
+
+    /// <summary>The switch and the way of the mails; null without a connection: then there is nothing to switch.</summary>
+    public MailCloudDto? Mail => Status.State == CloudState.Connected ? settings.Cloud() : null;
+
+    /// <summary>"Heute 14 von 200", or what brings the number.</summary>
+    public string MailCount => cloud.KnownMail is { } known
+        ? Text.T("connections.MatCloud.Mail.Count", known.SentToday, known.DailyLimit)
+        : Text.T("connections.MatCloud.Mail.CountUnknown");
+
+    /// <summary>Which way the mails go, when that is not what the switch says, or why they wait; null for nothing to say.</summary>
+    public string? MailSentence => Mail switch
+    {
+        null or { UseCloud: false } => null,
+        { Status: { PausedUntil: { } until, MessageKey: { } why } } => Text.T("mail.Way.Paused", Text.T(why), UiDates.Stamp(until.UtcDateTime)),
+        { Status.OwnServerFirst: true } => Text.T("connections.Mail.OwnServer"),
+        { Status.Way: MailWay.MatSmtp } => Text.T("connections.Mail.MatSmtp"),
+        { Status.Way: MailWay.MatCloud } => null,
+        _ => cloud.KnownMail switch
+        {
+            { Available: false, Note: { } note } => Text.T("connections.MatCloud.Says.MailUnavailable", note),
+            { Available: false } => Text.T("mail.Cloud.NoMail"),
+            _ => null,
+        },
+    };
 
     /// <summary>A sentence about what the person has just pressed, without a redirect ("not confirmed yet"); null for none.</summary>
     public string? Notice { get; private set; }
@@ -103,6 +135,14 @@ public sealed class MatCloudModel(IBizHost host, ICloudAccount cloud) : Connecti
             Flash(Text.T("connections.MatCloud.CheckedOk"));
         }
 
+        return Redirect(Address);
+    }
+
+    /// <summary>The switch for mails through MatCloud.</summary>
+    public async Task<IActionResult> OnPostMailAsync(CancellationToken ct)
+    {
+        await settings.SaveUseCloudAsync(UseCloud, ct);
+        Flash(Text.T(UseCloud ? "connections.MatCloud.Mail.On" : "connections.MatCloud.Mail.Off"));
         return Redirect(Address);
     }
 

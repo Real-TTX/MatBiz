@@ -1,22 +1,28 @@
 using MatBiz.Contracts.Connections;
+using MatBiz.Contracts.Mail;
+using MatBiz.Host.Backup;
 using MatBiz.Kernel.Connections;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Texts;
 using MatUi.Razor;
 
 namespace MatBiz.Host.Connections;
 
-/// <summary>The card "MatCloud" of the page "Verbindungen" (C-04): the state, the account with its address and since when; C-05 adds mail and backups.</summary>
-internal sealed class MatCloudCard(ICloudAccount cloud) : IConnectionCard
+/// <summary>
+/// The card "MatCloud" of the page "Verbindungen" (C-04): the state, the account with its address and since when; while MatBiz is connected also whether
+/// mails go this way and how many went today, and the last backup there or why it failed (C-05). Everything as it is known, nobody is asked.
+/// </summary>
+internal sealed class MatCloudCard(ICloudAccount cloud, MailSettingsService mail, CloudBackups backups) : IConnectionCard
 {
     public string Id => MatCloudAccount.ConnectionId;
 
     public int Order => 10;
 
-    public async Task<ConnectionCardDto> DescribeAsync(CancellationToken ct = default) => Card(await cloud.StatusAsync(ct));
+    public async Task<ConnectionCardDto> DescribeAsync(CancellationToken ct = default) => await CardAsync(await cloud.StatusAsync(ct), ct);
 
-    public async Task<ConnectionCardDto> CheckAsync(CancellationToken ct = default) => Card(await cloud.CheckAsync(ct));
+    public async Task<ConnectionCardDto> CheckAsync(CancellationToken ct = default) => await CardAsync(await cloud.CheckAsync(ct), ct);
 
-    private static ConnectionCardDto Card(CloudStatusDto status)
+    private async Task<ConnectionCardDto> CardAsync(CloudStatusDto status, CancellationToken ct)
     {
         // a check without an answer: the connection is there, but somebody should look
         var failed = status.State == CloudState.Connected && status.MessageKey is not null;
@@ -40,6 +46,24 @@ internal sealed class MatCloudCard(ICloudAccount cloud) : IConnectionCard
             }
         }
 
+        if (status.State == CloudState.Connected)
+        {
+            if (Mail(mail.Cloud().Status, cloud.KnownMail) is { } sentence)
+            {
+                facts.Add(new ConnectionFactDto("mail", sentence));
+            }
+
+            var backup = await backups.StateAsync(ct);
+            if (backup.Failure is { } why)
+            {
+                facts.Add(new ConnectionFactDto("archive", Text.T("connections.MatCloud.Backup.FailedShort", why)));
+            }
+            else if (backup.LastOkAt is { } at)
+            {
+                facts.Add(new ConnectionFactDto("archive", Text.T("connections.MatCloud.Backup.LastShort", UiDates.Stamp(at), UiHtml.Bytes(backup.LastOkSize))));
+            }
+        }
+
         return new ConnectionCardDto(MatCloudAccount.ConnectionId, "connections.MatCloud.Title", "connections.MatCloud.Text", "cloud", state, Text.T(status.StateKey), "/Settings/Connections/MatCloud", action)
         {
             Facts = facts,
@@ -47,4 +71,14 @@ internal sealed class MatCloudCard(ICloudAccount cloud) : IConnectionCard
             CheckedAt = status.CheckedAt,
         };
     }
+
+    /// <summary>One sentence about mail: why it waits, that it goes this way (with today's count when it is known), or that the own server goes first; null for nothing.</summary>
+    private static string? Mail(MailStatusDto status, CloudMailStatusDto? known) => status switch
+    {
+        { Way: MailWay.MatCloud, PausedUntil: not null, MessageKey: { } why } => Text.T(why),
+        { Way: MailWay.MatCloud } when known is { DailyLimit: > 0 } => Text.T("connections.MatCloud.Mail.CountShort", known.SentToday, known.DailyLimit),
+        { Way: MailWay.MatCloud } => Text.T("connections.Mail.MatCloud"),
+        { OwnServerFirst: true } => Text.T("connections.Mail.OwnServer"),
+        _ => null,
+    };
 }

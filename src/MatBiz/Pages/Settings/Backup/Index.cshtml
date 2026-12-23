@@ -19,6 +19,10 @@
     {
         <div class="mat-alert mat-alert--info" role="status" id="backup-busy"><div class="mat-alert__body">@L["backup.Index.Busy"]</div></div>
     }
+    @if (Model.CloudFailure is { } failure)
+    {
+        <div class="mat-alert mat-alert--danger" role="status" id="backup-cloud-failed">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["backup.Index.CloudFailed", failure]</div></div>
+    }
     @if (Model.TargetCount == 0 || !Model.Plans.Any(p => p.IsEnabled))
     {
         <div class="mat-alert mat-alert--warning" role="status" id="backup-nothing">

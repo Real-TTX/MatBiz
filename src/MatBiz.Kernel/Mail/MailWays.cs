@@ -9,6 +9,12 @@ namespace MatBiz.Kernel.Mail;
 /// </summary>
 public static class MailWays
 {
+    /// <summary>Whether mails can go through MatCloud (C-05).</summary>
+    /// <param name="connected">Whether MatBiz is connected with it.</param>
+    /// <param name="offered">Whether MatCloud says that it sends mail for the account; null while nobody asked it yet: the first mail finds out.</param>
+    /// <param name="useCloud">The switch <c>mail.useCloud</c>.</param>
+    public static bool CloudAvailable(bool connected, bool? offered, bool useCloud) => connected && useCloud && offered != false;
+
     /// <summary>The way for <paramref name="route"/> with what is set up.</summary>
     /// <param name="route">The route of the settings.</param>
     /// <param name="matSmtpSet">Whether MatSMTP of the platform is set (<c>MATSMTP_HOST</c>).</param>

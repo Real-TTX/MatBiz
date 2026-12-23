@@ -11,6 +11,8 @@ using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
+using MatBiz.Kernel.Todos;
+using MatPlatform;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -36,6 +38,7 @@ internal sealed class BackupService(
     BizMigrator migrator,
     ModuleStartup modules,
     IEnumerable<IDatabaseCache> caches,
+    TodoRefresher todos,
     IAuditLog audit,
     ILogger<BackupService> logger) : IBackups
 {
@@ -54,6 +57,9 @@ internal sealed class BackupService(
     private const string StagedPrefix = "mb-restore-";
     private const string RawPrefix = "mb-raw-";
     private const string WorkPrefix = "mb-backup-";
+
+    /// <summary>A file of a run or a download that is older than this belongs to a process that ended in the middle: an upload may take two hours.</summary>
+    private static readonly TimeSpan WorkKept = TimeSpan.FromHours(6);
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -92,8 +98,10 @@ internal sealed class BackupService(
         RequireAdmin();
         var plan = await db.BackupPlan.Include(p => p.Target).FirstOrDefaultAsync(p => p.AppId == planId, ct) ?? throw NotFound();
         using var entered = gate.TryEnter() ?? throw Busy();
-        var run = await RunPlanAsync(plan, manual: true, ct);
-        return await DtoAsync(run, ct);
+
+        // once begun it runs to the end: an upload may take longer than somebody waits on the page
+        var run = await RunPlanAsync(plan, manual: true, CancellationToken.None);
+        return await DtoAsync(run, CancellationToken.None);
     }
 
     public async Task<BackupDownload> CreateDownloadAsync(BackupScope scope, string? passphrase, CancellationToken ct = default)
@@ -168,14 +176,31 @@ internal sealed class BackupService(
             }
 
             run.FileName = name;
-            var removed = await ApplyRetentionAsync(plan, store, ct);
             run.Status = BackupRunStatus.Ok;
-            run.Message = removed > 0 ? Text.T("backup.Run.Removed", removed) : null;
             plan.FailedAttempts = 0;
+            var removed = await ApplyRetentionAsync(plan, target.Kind, store, ct);
+            run.Message = removed is null ? Text.T("backup.Run.NotCleaned") : removed > 0 ? Text.T("backup.Run.Removed", removed) : null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // the messages of the stores and of the database carry no secret (the password goes to SMBLibrary only)
+            // the application is stopping: a backup that is not whole at the target is no backup; the plan is still due and runs after the start
+            run.FinishedAt = Now;
+            if (run.Status == BackupRunStatus.Running)
+            {
+                run.Status = BackupRunStatus.Failed;
+                run.Message = Text.T("backup.Run.Interrupted");
+            }
+            else
+            {
+                plan.NextRunAt = BackupSchedule.Next(plan.Timing, run.FinishedAt.Value, options.Zone);
+            }
+
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // the messages of the stores and of the database carry no secret (the password goes to SMBLibrary only, MatCloud's words come without its key)
             logger.LogError(ex, "The backup plan {Plan} failed.", plan.Name);
             run.Status = BackupRunStatus.Failed;
             run.Message = Cut(ex is BizException biz ? Text.T(biz.TextKey, [.. biz.Args]) : ex.Message, BackupRun.MessageLength);
@@ -199,20 +224,47 @@ internal sealed class BackupService(
             null,
             $"{plan.Name} -> {target.Name}: {run.FileName ?? run.Message}",
             CancellationToken.None);
+        if (target.Kind == BackupTargetKind.MatCloud)
+        {
+            // the point of "Zu erledigen" opens or closes now, not at the next full hour; the run is what it is without that
+            try
+            {
+                await todos.RefreshAllAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "The points about the backup to MatCloud could not be brought up to date.");
+            }
+        }
+
         return run;
     }
 
-    private async Task<int> ApplyRetentionAsync(BackupPlan plan, IBackupStore store, CancellationToken ct)
+    /// <summary>Removes what no rule of the plan holds; how many, or null when the target did not say what is there. The new backup is safe either way.</summary>
+    private async Task<int?> ApplyRetentionAsync(BackupPlan plan, BackupTargetKind kind, IBackupStore store, CancellationToken ct)
     {
         var label = BackupNames.LabelOf(BackupNames.Make(plan.Name, Now, false));
-        var mine = (await store.ListAsync(ct)).Where(f => BackupNames.LabelOf(f.Name) == label).ToList();
-        var delete = BackupRetention.ToDelete(mine, plan.KeepLast, plan.KeepDaily, plan.KeepWeekly, plan.KeepMonthly, options.Zone);
+        List<BackupFileInfo> mine;
+        try
+        {
+            mine = [.. (await store.ListAsync(ct)).Where(f => f.IsOwn && BackupNames.LabelOf(f.Name) == label)];
+        }
+        catch (Exception ex) when (ex is BackupStoreException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "The backups of the plan {Plan} could not be listed; nothing is removed.", plan.Name);
+            return null;
+        }
+
+        // MatCloud keeps the newest ten at the most, so the rules per day, week and month cannot hold there (C-05)
+        var delete = kind == BackupTargetKind.MatCloud
+            ? BackupRetention.ToDelete(mine, Math.Min(plan.KeepLast, MatCloudBackupStore.MaxKept), 0, 0, 0, options.Zone)
+            : BackupRetention.ToDelete(mine, plan.KeepLast, plan.KeepDaily, plan.KeepWeekly, plan.KeepMonthly, options.Zone);
         var removed = 0;
         foreach (var f in delete)
         {
             try
             {
-                await store.DeleteAsync(f.Name, ct);
+                await store.DeleteAsync(f.Key, ct);
                 removed++;
             }
             catch (Exception ex) when (ex is BackupStoreException or IOException or UnauthorizedAccessException)
@@ -227,6 +279,8 @@ internal sealed class BackupService(
     /// <summary>Writes a backup to a file in the temporary folder (encrypted when there is a passphrase). The caller deletes the file.</summary>
     private async Task<string> CreateFileAsync(BackupScope scope, string? passphrase, CancellationToken ct)
     {
+        // never the staged ones here: a restore makes its safety copy while its own staged file waits
+        CleanTemp(WorkKept, WorkPrefix, MatCloudBackupStore.TempPrefix);
         var zipPath = Path.Combine(paths.Temp, WorkPrefix + Guid.NewGuid().ToString("N") + ".zip");
         string? encryptedPath = null;
         try
@@ -361,7 +415,7 @@ internal sealed class BackupService(
     {
         RequireAdmin();
         var target = await db.BackupTarget.AsNoTracking().FirstOrDefaultAsync(t => t.AppId == targetId, ct) ?? throw NotFound();
-        if (!BackupNames.IsBackup(fileName))
+        if (!BackupNames.IsBackup(BackupNames.SplitKey(fileName).Name))
         {
             throw Invalid("backup.Error.NotABackupName");
         }
@@ -441,7 +495,7 @@ internal sealed class BackupService(
     /// </summary>
     private async Task<StagedBackupDto> StageCoreAsync(Stream source, string? passphrase, CancellationToken ct)
     {
-        CleanStaged();
+        CleanTemp(TimeSpan.FromHours(2), StagedPrefix, RawPrefix);
         var token = Guid.NewGuid().ToString("N");
         var raw = Path.Combine(paths.Temp, RawPrefix + token + ".tmp");
         var plain = Path.Combine(paths.Temp, StagedPrefix + token + ".zip");
@@ -607,9 +661,22 @@ internal sealed class BackupService(
                 }
             }
 
-            if (options.Settings && (manifest.HasKeys || manifest.HasPlatform) && await RestoreSettingsAsync(zip, ct))
+            if (options.Settings && (manifest.HasKeys || manifest.HasPlatform))
             {
-                notes.Add(Text.T("backup.Restore.Restart"));
+                var (any, cloud) = await RestoreSettingsAsync(zip, ct);
+                if (any)
+                {
+                    notes.Add(Text.T("backup.Restore.Restart"));
+                }
+
+                if (cloud == CloudConnection.Kept)
+                {
+                    notes.Add(Text.T("backup.Restore.CloudKept"));
+                }
+                else if (cloud == CloudConnection.CameBack && await StopCloudPlansAsync(ct))
+                {
+                    notes.Add(Text.T("backup.Restore.CloudPlansOff"));
+                }
             }
         }
 
@@ -677,10 +744,45 @@ internal sealed class BackupService(
         return count;
     }
 
-    /// <summary>The keys of the key ring that are not here yet are added (the ones here stay); the platform's connection data come back as they were.</summary>
-    private async Task<bool> RestoreSettingsAsync(ZipArchive zip, CancellationToken ct)
+    /// <summary>What a restore did with the connection to MatCloud (C-05).</summary>
+    private enum CloudConnection
+    {
+        /// <summary>There was none in the backup.</summary>
+        None,
+
+        /// <summary>This installation has its own, which stays: the one of the backup belongs to the server that made it.</summary>
+        Kept,
+
+        /// <summary>It came back with the backup: from now on this installation is the same device in MatCloud as the one that made the backup.</summary>
+        CameBack,
+    }
+
+    /// <summary>
+    /// The plans to MatCloud of a restored installation that took the connection over from the backup stay off until an administrator switches them on: if the
+    /// other server still runs, both would push out each other's backups (MatCloud keeps the newest ten of a device).
+    /// </summary>
+    private async Task<bool> StopCloudPlansAsync(CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        var plans = await db.BackupPlan.Where(p => p.IsEnabled && p.Target!.Kind == BackupTargetKind.MatCloud).ToListAsync(ct);
+        foreach (var plan in plans)
+        {
+            plan.IsEnabled = false;
+            plan.NextRunAt = null;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return plans.Count > 0;
+    }
+
+    /// <summary>
+    /// The keys of the key ring that are not here yet are added (the ones here stay); the platform's connection data come back as they were, but for a
+    /// connection to MatCloud this installation has itself.
+    /// </summary>
+    private async Task<(bool Any, CloudConnection Cloud)> RestoreSettingsAsync(ZipArchive zip, CancellationToken ct)
     {
         var any = false;
+        var cloud = CloudConnection.None;
         foreach (var entry in zip.Entries.Where(e => e.Name.Length > 0))
         {
             string root;
@@ -705,6 +807,15 @@ internal sealed class BackupService(
                 continue;
             }
 
+            if (root == paths.Platform && string.Equals(relative, MatCloudConnection.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                cloud = File.Exists(target) ? CloudConnection.Kept : CloudConnection.CameBack;
+                if (cloud == CloudConnection.Kept)
+                {
+                    continue;
+                }
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             await using (var source = entry.Open())
             await using (var output = File.Create(target))
@@ -715,7 +826,7 @@ internal sealed class BackupService(
             any = true;
         }
 
-        return any;
+        return (any, cloud);
     }
 
     /// <summary>Before a restore the current state (database, keys, platform) is saved into <c>{data}/backups/safety</c>, so that a wrong restore can be taken back; the newest three are kept.</summary>
@@ -754,11 +865,14 @@ internal sealed class BackupService(
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>Removes staged and raw files nobody went on with (older than two hours).</summary>
-    private void CleanStaged()
+    /// <summary>
+    /// Removes temporary files that are older than <paramref name="kept"/>: staged and raw ones nobody went on with, or what a process left that ended in
+    /// the middle of a run, a download or a question to MatCloud.
+    /// </summary>
+    private void CleanTemp(TimeSpan kept, params string[] prefixes)
     {
-        var before = Now.AddHours(-2);
-        foreach (var f in new DirectoryInfo(paths.Temp).GetFiles().Where(f => (f.Name.StartsWith(StagedPrefix, StringComparison.Ordinal) || f.Name.StartsWith(RawPrefix, StringComparison.Ordinal)) && f.LastWriteTimeUtc < before))
+        var before = Now - kept;
+        foreach (var f in new DirectoryInfo(paths.Temp).GetFiles().Where(f => prefixes.Any(p => f.Name.StartsWith(p, StringComparison.Ordinal)) && f.LastWriteTimeUtc < before))
         {
             TryDelete(f.FullName);
         }
@@ -768,7 +882,7 @@ internal sealed class BackupService(
         new(target.Name, target.Kind, target.Path, target.Host, target.Port, target.Share, target.Domain, target.UserName, secrets.UnprotectPassword(target.PasswordProtected));
 
     private static IReadOnlyList<BackupFileDto> Files(IEnumerable<BackupFileInfo> files) =>
-        [.. files.OrderByDescending(f => f.CreatedUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal).Select(f => new BackupFileDto(f.Name, f.CreatedUtc, f.Size, BackupNames.IsEncrypted(f.Name)))];
+        [.. files.OrderByDescending(f => f.CreatedUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal).Select(f => new BackupFileDto(f.Name, f.CreatedUtc, f.Size, BackupNames.IsEncrypted(f.Name)) { Key = f.Key, Device = f.Device })];
 
     private async Task<Dictionary<long, Guid>> PlanIdsAsync(IEnumerable<BackupRun> runs, CancellationToken ct)
     {

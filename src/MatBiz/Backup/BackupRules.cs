@@ -6,7 +6,20 @@ namespace MatBiz.Host.Backup;
 /// <param name="Name">The file name.</param>
 /// <param name="CreatedUtc">When it was written (UTC).</param>
 /// <param name="Size">The size in bytes.</param>
-public sealed record BackupFileInfo(string Name, DateTime CreatedUtc, long Size);
+public sealed record BackupFileInfo(string Name, DateTime CreatedUtc, long Size)
+{
+    /// <summary>What the target itself calls it, where a name is not enough (MatCloud, C-05); null elsewhere.</summary>
+    public string? Id { get; init; }
+
+    /// <summary>The device that made it, where several installations write to one place; null elsewhere.</summary>
+    public string? Device { get; init; }
+
+    /// <summary>Whether this installation made it: only these count for the retention and may be deleted.</summary>
+    public bool IsOwn { get; init; } = true;
+
+    /// <summary>What names it to the store.</summary>
+    public string Key => BackupNames.KeyOf(Name, Id);
+}
 
 /// <summary>
 /// Which backups of a plan are kept (port of generation 2). The rules add up: the newest N are kept, and the newest of each of the last D days,
@@ -159,6 +172,17 @@ public static class BackupNames
 
         slug = slug.Length == 0 ? "backup" : slug.Length > 40 ? slug[..40].TrimEnd('-') : slug;
         return Prefix + slug + "-" + utc.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + (encrypted ? EncryptedExtension : Extension);
+    }
+
+    /// <summary>What names a backup at a target that gives it an id (MatCloud): <c>name?id</c>; without an id the name.</summary>
+    public static string KeyOf(string name, string? id) => string.IsNullOrEmpty(id) ? name : name + "?" + id;
+
+    /// <summary>The name and the id of a key made by <see cref="KeyOf"/>.</summary>
+    public static (string Name, string? Id) SplitKey(string? key)
+    {
+        var text = key ?? string.Empty;
+        var cut = text.IndexOf('?', StringComparison.Ordinal);
+        return cut < 0 ? (text, null) : (text[..cut], text[(cut + 1)..]);
     }
 
     /// <summary>The label of a name made by <see cref="Make"/>, for the files of one plan; null when the name does not follow the pattern.</summary>

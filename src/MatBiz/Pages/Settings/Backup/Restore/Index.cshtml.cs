@@ -24,6 +24,9 @@ internal sealed class IndexModel(IBackups backups, IBackupTargets targets) : UiP
 
     public IReadOnlyList<BackupFileDto> SafetyCopies { get; private set; } = [];
 
+    /// <summary>Whether the target is MatCloud: a restored copy is the same device there (C-05), which the page says.</summary>
+    public bool IsCloud { get; private set; }
+
     /// <summary>Why the files of the target cannot be listed.</summary>
     public string? ListError { get; private set; }
 
@@ -72,7 +75,9 @@ internal sealed class IndexModel(IBackups backups, IBackupTargets targets) : UiP
 
     private async Task LoadAsync()
     {
-        Targets = [.. (await targets.ListAsync(Ct)).Select(t => new Choice(t.Id.ToString("D"), t.Name))];
+        var all = await targets.ListAsync(Ct);
+        Targets = [.. all.Select(t => new Choice(t.Id.ToString("D"), t.Name))];
+        IsCloud = all.Any(t => t.Id == TargetId && t.Kind == BackupTargetKind.MatCloud);
         SafetyCopies = await backups.SafetyCopiesAsync(Ct);
         if (TargetId is { } id)
         {

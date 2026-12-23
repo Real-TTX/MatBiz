@@ -1,0 +1,57 @@
+@using MatBiz.Host.Backup
+@using MatBiz.Kernel.Connections
+@inject CloudBackups Backups
+@inject ICloudAccount Cloud
+@{
+    var state = await Backups.StateAsync();
+    var storage = Cloud.KnownStorage;
+}
+@*
+    The backups to MatCloud and the space of the account (C-05): the page /Settings/Connections/MatCloud of MatBiz.Web draws this partial while the
+    installation is connected; the backup belongs to the host, which MatBiz.Web cannot reference. Everything as it is known, nobody outside is asked.
+*@
+<div class="mat-card" id="cloud-backups">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["connections.MatCloud.Backup.Title"]</h2></div>
+    <div class="mat-card__body mat-stack">
+        @if (state.Failure is { } why)
+        {
+            <div class="mat-alert mat-alert--danger" role="status" id="cloud-backup-failed">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["connections.MatCloud.Backup.Failed", UiDates.Stamp(state.FailedAt), why]</div></div>
+        }
+        @if (state.PlanId is { } plan)
+        {
+            <dl class="mat-kv">
+                <dt>@L["connections.MatCloud.Backup.Last"]</dt>
+                <dd id="cloud-backup-last">@(state.LastOkAt is { } at ? L["connections.MatCloud.Backup.LastValue", UiDates.Stamp(at), UiHtml.Bytes(state.LastOkSize)] : L["connections.MatCloud.Backup.None"])</dd>
+                <dt>@L["connections.MatCloud.Backup.Plan"]</dt>
+                <dd><a href="/Settings/Backup/Plans/Edit?id=@plan" id="cloud-backup-plan">@state.PlanName</a></dd>
+                <dt>@L["connections.MatCloud.Backup.Next"]</dt>
+                <dd>@(state.NextRunAt is { } next ? UiDates.Stamp(next) : L["connections.MatCloud.Backup.Off"].Value)</dd>
+            </dl>
+        }
+        else
+        {
+            <p class="mat-muted">@L["connections.MatCloud.Backup.NoPlan"]</p>
+            <form method="post" action="/Settings/Backup/Plans/Edit?handler=Cloud" asp-antiforgery="true">
+                <button type="submit" class="mat-btn mat-btn--secondary" id="cloud-backup-setup">@UiHtml.Icon("archive")<span>@L["connections.MatCloud.Backup.SetUp"]</span></button>
+            </form>
+        }
+        @if (storage is not null)
+        {
+            <div class="mat-stack mat-stack--sm" id="cloud-storage">
+                @if (storage.QuotaBytes is { } quota)
+                {
+                    var percent = quota == 0 ? 100 : (int)Math.Clamp(storage.UsedBytes * 100.0 / quota, 0, 100);
+                    <div>@L["connections.MatCloud.Storage.Used", UiHtml.Bytes(storage.UsedBytes), UiHtml.Bytes(quota), UiHtml.Bytes(storage.OwnBytes)]</div>
+                    <div class="mat-meter" role="meter" aria-label="@L["connections.MatCloud.Storage"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent">
+                        <div class="mat-meter__fill" data-value="@percent" data-tone="@(percent >= 95 ? "error" : percent >= 80 ? "warn" : null)"></div>
+                    </div>
+                }
+                else
+                {
+                    <div>@L["connections.MatCloud.Storage.NoLimit", UiHtml.Bytes(storage.UsedBytes), UiHtml.Bytes(storage.OwnBytes)]</div>
+                }
+                <p class="mat-hint">@L["connections.MatCloud.Storage.Shared"]</p>
+            </div>
+        }
+    </div>
+</div>

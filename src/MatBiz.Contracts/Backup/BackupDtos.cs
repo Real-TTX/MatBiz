@@ -63,6 +63,9 @@ public static class BackupErrors
 
     /// <summary>The target cannot be reached, read or written.</summary>
     public const string TargetUnreachable = "backup_target_unreachable";
+
+    /// <summary>A plan for MatCloud has no password: only encrypted backups leave the server (C-05).</summary>
+    public const string CloudNeedsPassword = "backup_cloud_needs_password";
 }
 
 /// <summary>The state of the backups at a glance.</summary>
@@ -225,7 +228,14 @@ public sealed record BackupPlanInput
 /// <param name="CreatedUtc">When it was written (UTC).</param>
 /// <param name="Size">Its size in bytes.</param>
 /// <param name="Encrypted">Whether it is encrypted (<c>.mbbackup.enc</c>).</param>
-public sealed record BackupFileDto(string Name, DateTime CreatedUtc, long Size, bool Encrypted);
+public sealed record BackupFileDto(string Name, DateTime CreatedUtc, long Size, bool Encrypted)
+{
+    /// <summary>What names it at its target: the name, or the name with an id where several installations write to one place (MatCloud, C-05).</summary>
+    public string Key { get; init; } = Name;
+
+    /// <summary>The device that made it, at a target several installations write to; null elsewhere.</summary>
+    public string? Device { get; init; }
+}
 
 /// <summary>A table in a backup.</summary>
 /// <param name="Schema">Its schema without the prefix of the installation (<c>kernel</c>, <c>host</c>, <c>sample</c>).</param>

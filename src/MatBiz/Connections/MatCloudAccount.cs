@@ -5,6 +5,7 @@ using MatBiz.Contracts.Connections;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
 using MatPlatform;
@@ -15,12 +16,16 @@ namespace MatBiz.Host.Connections;
 /// <see cref="ICloudAccount"/> of the standalone MatBiz (C-04): MatPlatform's <see cref="MatCloudConnection"/> with the rules of MatBiz around it.
 /// Only administrators of the installation; an address is checked before anybody is asked (<see cref="CloudAddress"/>); a problem is told in MatBiz's
 /// own words by the status of the answer, never with the words of the other side; "switched off in MatCloud" (403) keeps the key; the last check
-/// is kept in the database (<see cref="ConnectionChecks"/>), so opening a page asks nobody. The key of the device stays where MatPlatform keeps it,
+/// is kept in the database (<see cref="ConnectionChecks"/>) and the last word about mail and space in <see cref="CloudMemory"/>, so opening a page asks nobody. The key of the device stays where MatPlatform keeps it,
 /// protected in the data folder. A cancellation holds while waiting for the turn (<see cref="CloudSignIn.InTurnAsync"/>): asking for the key, keeping it
 /// and disconnecting run to the end once begun, whether or not somebody still waits on the page.
+/// <para>
+/// Mail and backups (C-05, <c>MatCloudAccount.Services.cs</c>): only there the words of MatCloud come through, as a quotation without control characters
+/// and without the key, at most <see cref="WordsLength"/> characters.
+/// </para>
 /// </summary>
-internal sealed class MatCloudAccount(
-    IBizHost host, MatCloudConnection connection, CloudSignIn signIn, ConnectionChecks checks, IAuditLog audit, IKernelSettings settings) : ICloudAccount
+internal sealed partial class MatCloudAccount(
+    IBizHost host, MatCloudConnection connection, CloudSignIn signIn, CloudMemory memory, ConnectionChecks checks, CloudMailPause pause, IAuditLog audit, IKernelSettings settings) : ICloudAccount
 {
     /// <summary>The id of the connection: its card, its last check.</summary>
     public const string ConnectionId = "matcloud";
@@ -102,6 +107,10 @@ internal sealed class MatCloudAccount(
         {
             var (state, message) = await AskAccountAsync(ct);
             await checks.SaveAsync(ConnectionId, state, message, ct);
+            if (state == nameof(CloudState.Connected))
+            {
+                await RefreshAsync(ct);
+            }
         }
 
         return await StatusAsync(ct);
@@ -161,7 +170,9 @@ internal sealed class MatCloudAccount(
         var answer = CloudAnswer.Listen();
         await connection.DisconnectAsync(CancellationToken.None);
         var left = answer.LeftDevice;
+        memory.Forget();
         await checks.ClearAsync(ConnectionId, CancellationToken.None);
+        await pause.EndAsync(CancellationToken.None);
 
         // it stands in the log of the company the administrator works in, which others may read: no account and no address
         await audit.WriteAsync(
@@ -202,13 +213,7 @@ internal sealed class MatCloudAccount(
     {
         // without a connection there is no check: the page opens without a question to the database either
         var check = status.State is MatCloudState.Connected or MatCloudState.Lost ? await checks.LastAsync(ConnectionId, ct) : null;
-        var state = status.State switch
-        {
-            MatCloudState.Pending => CloudState.Pending,
-            MatCloudState.Lost => CloudState.Lost,
-            MatCloudState.Connected => check?.State == nameof(CloudState.SwitchedOff) ? CloudState.SwitchedOff : CloudState.Connected,
-            _ => CloudState.NotConnected,
-        };
+        var state = StateOf(status, check);
         var message = state switch
         {
             CloudState.NotConnected => EndOfSignIn(status.Message),
@@ -243,6 +248,14 @@ internal sealed class MatCloudAccount(
             CheckedAt = check?.At,
         };
     }
+
+    private static CloudState StateOf(MatCloudStatus status, ConnectionCheckDto? check) => status.State switch
+    {
+        MatCloudState.Pending => CloudState.Pending,
+        MatCloudState.Lost => CloudState.Lost,
+        MatCloudState.Connected => check?.State == nameof(CloudState.SwitchedOff) ? CloudState.SwitchedOff : CloudState.Connected,
+        _ => CloudState.NotConnected,
+    };
 
     /// <summary>
     /// Why the last sign-in ended without a connection, by a word of MatPlatform's German sentence (it gives no reason of its own, proposal P-19); the

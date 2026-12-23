@@ -49,8 +49,8 @@ internal sealed class EditModel(IBackupTargets targets) : UiPageModel
     /// <summary>The answer of "Prüfen", shown above the form.</summary>
     public BackupCheckDto? Check { get; private set; }
 
-    /// <summary>The kinds to choose from.</summary>
-    public IReadOnlyList<Choice> Kinds => [.. targets.Kinds.Select(k => new Choice(k.ToString(), BackupView.Kind(k)))];
+    /// <summary>The kinds to choose from; the one of a stored target also while it is not offered (MatCloud without a connection).</summary>
+    public IReadOnlyList<Choice> Kinds => [.. targets.Kinds.Concat(Target is { } stored ? [stored.Kind] : []).Distinct().Select(k => new Choice(k.ToString(), BackupView.Kind(k)))];
 
     public async Task<IActionResult> OnGetAsync()
     {

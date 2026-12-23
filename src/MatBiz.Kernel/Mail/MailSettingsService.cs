@@ -6,6 +6,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Domain.Mail;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -30,11 +31,12 @@ public sealed class MailSettingsService
     private readonly IAuditLog _audit;
     private readonly IMail _mail;
     private readonly PlatformSmtp _platform;
-    private readonly IEnumerable<IMailTransport> _transports;
+    private readonly MailService _way;
+    private readonly ICloudAccount? _cloud;
 
     // the context is internal, so the constructor is too: the kernel registers a factory
     internal MailSettingsService(
-        IBizHost host, KernelDbContext db, SettingsStore store, ISecretProtector secrets, IAuditLog audit, IMail mail, PlatformSmtp platform, IEnumerable<IMailTransport> transports)
+        IBizHost host, KernelDbContext db, SettingsStore store, ISecretProtector secrets, IAuditLog audit, IMail mail, PlatformSmtp platform, MailService way, ICloudAccount? cloud)
     {
         _host = host;
         _db = db;
@@ -43,7 +45,8 @@ public sealed class MailSettingsService
         _audit = audit;
         _mail = mail;
         _platform = platform;
-        _transports = transports;
+        _way = way;
+        _cloud = cloud;
     }
 
     /// <summary>Whether the actor may open the page: an administrator, or a person of a company with <see cref="KernelRights.MailManage"/>.</summary>
@@ -100,9 +103,34 @@ public sealed class MailSettingsService
         return new MailSettingsDto(status, server, company, Routes(), _platform.IsSet ? _platform.Where : null);
     }
 
-    /// <summary>The routes that can be chosen: Auto, the own server, and MatCloud while its way is installed (C-05).</summary>
-    public IReadOnlyList<MailRoute> Routes() =>
-        _transports.Any(t => t.Way == MailWay.MatCloud) ? [MailRoute.Auto, MailRoute.Smtp, MailRoute.MatCloud] : [MailRoute.Auto, MailRoute.Smtp];
+    /// <summary>
+    /// The routes that can be chosen: Auto, the own server, and MatCloud while MatBiz is connected with it (C-05). A route that was chosen while there was a
+    /// connection stays in the list, else the form would change it silently.
+    /// </summary>
+    public IReadOnlyList<MailRoute> Routes()
+    {
+        var chosen = MailSettings.RouteOf(_store.Plain(_store.Level(null, KernelManifest.ModuleId).Values.GetValueOrDefault(MailSettings.Route)));
+        return _cloud?.IsConnected == true || chosen == MailRoute.MatCloud ? [MailRoute.Auto, MailRoute.Smtp, MailRoute.MatCloud] : [MailRoute.Auto, MailRoute.Smtp];
+    }
+
+    /// <summary>What the page of MatCloud shows about mail (C-05): the switch and the way as it is known. Asks nobody outside.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>: not an administrator of the installation.</exception>
+    public MailCloudDto Cloud() => MayServer
+        ? new MailCloudDto(!string.Equals(_store.Plain(_store.Level(null, KernelManifest.ModuleId).Values.GetValueOrDefault(MailSettings.UseCloud)), "false", StringComparison.OrdinalIgnoreCase), _way.Known())
+        : throw Forbidden();
+
+    /// <summary>Switches the mails through MatCloud on or off, for the whole installation (C-05).</summary>
+    /// <exception cref="BizException"><c>forbidden</c>: not an administrator of the installation.</exception>
+    public async Task SaveUseCloudAsync(bool useCloud, CancellationToken ct = default)
+    {
+        if (!MayServer)
+        {
+            throw Forbidden();
+        }
+
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal) { [MailSettings.UseCloud] = useCloud ? "true" : "false" };
+        await SaveAsync(null, [.. MailSettings.Cloud.Where(d => !d.IsState)], values, [], null, ct);
+    }
 
     /// <summary>Saves the server of the installation; an empty password keeps the stored one.</summary>
     /// <exception cref="BizException">

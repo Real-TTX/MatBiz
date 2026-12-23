@@ -588,7 +588,6 @@ public sealed class MatCloudTests(CloudFactory app)
     public async Task Only_an_administrator_of_the_installation_gets_in()
     {
         await app.ConnectedAsync();
-        var calls = app.Cloud.Requests.Count;
 
         // a person with every right there is in the company, and no administrator
         var person = Random.Shared.NextInt64(10_000, 1_000_000_000);
@@ -598,6 +597,9 @@ public sealed class MatCloudTests(CloudFactory app)
         var actor = TestActors.Person(company.Id, rights) with { PersonId = person };
         var client = app.ClientAs(actor);
 
+        // the page of mail asks MatCloud whether it sends (C-05), once in five minutes; nothing of what follows asks anything
+        await client.AssertPageAsync("/Settings/Mail");
+        var calls = app.Cloud.Requests.Count;
         foreach (var path in new[] { Overview, Page, Page + "?handler=State" })
         {
             using var response = await client.GetAsync(new Uri(path, UriKind.Relative));

@@ -7,7 +7,7 @@ namespace MatBiz.Host.Backup;
 public sealed class BackupStoreException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// A place backups are written to (extension point of K-19): a folder, a folder on a share of a NAS, later MatCloud (C-05). A store knows the
+/// A place backups are written to (extension point of K-19): a folder, a folder on a share of a NAS, MatCloud (C-05). A store knows the
 /// names of backups (<see cref="BackupNames"/>), nothing else. Failures are <see cref="BackupStoreException"/> or <see cref="IOException"/>.
 /// </summary>
 public interface IBackupStore
@@ -18,9 +18,10 @@ public interface IBackupStore
     /// <summary>Writes <paramref name="content"/> as <paramref name="name"/>; a file that is not whole never carries the name.</summary>
     Task WriteAsync(string name, Stream content, CancellationToken ct = default);
 
-    /// <summary>The content of <paramref name="name"/>, to be disposed by the caller.</summary>
+    /// <summary>The content of <paramref name="name"/> (<see cref="BackupFileInfo.Key"/>), to be disposed by the caller.</summary>
     Task<Stream> OpenReadAsync(string name, CancellationToken ct = default);
 
+    /// <summary>Deletes <paramref name="name"/> (<see cref="BackupFileInfo.Key"/>).</summary>
     Task DeleteAsync(string name, CancellationToken ct = default);
 
     /// <summary>Tries the target: is it there, can a file be written? The message says what was found or what is wrong, in words.</summary>
@@ -56,6 +57,9 @@ public interface IBackupStoreProvider
 {
     /// <summary>The kind it serves.</summary>
     BackupTargetKind Kind { get; }
+
+    /// <summary>Whether a target of the kind can be made right now (MatCloud: while the installation is connected). One that is there stays.</summary>
+    bool IsAvailable => true;
 
     /// <summary>The store of <paramref name="target"/>.</summary>
     IBackupStore Create(BackupTargetSettings target);

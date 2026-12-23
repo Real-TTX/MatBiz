@@ -4,6 +4,7 @@ using MatBiz.Host.Platform;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Platform;
 using MatBiz.Kernel.Settings;
+using MatBiz.Kernel.Todos;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -69,6 +70,11 @@ internal static class BackupServices
         services.TryAddSingleton<BackupSecrets>();
         services.TryAddScoped<DatabaseArchive>();
         services.TryAddScoped<BackupStoreFactory>();
+
+        // C-05: MatCloud as a target (over the account of the connection), its state for the pages, its point of "Zu erledigen"
+        services.AddScoped<IBackupStoreProvider, MatCloudBackupStoreProvider>();
+        services.TryAddScoped<CloudBackups>();
+        services.AddTodoSource<CloudBackupTodos>();
         services.TryAddScoped<BackupService>();
         services.TryAddScoped<IBackups>(sp => sp.GetRequiredService<BackupService>());
         services.TryAddScoped<IBackupTargets, BackupTargetService>();

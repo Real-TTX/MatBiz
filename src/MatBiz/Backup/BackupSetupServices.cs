@@ -9,9 +9,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Host.Backup;
 
 /// <summary>The targets of the backup behind <see cref="IBackupTargets"/>: their rules (a name, a server and a share for a NAS, a folder outside the data folder) and the check.</summary>
-internal sealed class BackupTargetService(HostDbContext db, IBizHost host, BackupStoreFactory stores, BackupSecrets secrets, BackupPaths paths) : IBackupTargets
+internal sealed class BackupTargetService(
+    HostDbContext db, IBizHost host, BackupStoreFactory stores, IEnumerable<IBackupStoreProvider> providers, BackupSecrets secrets, BackupPaths paths) : IBackupTargets
 {
-    public IReadOnlyList<BackupTargetKind> Kinds => stores.Kinds;
+    public IReadOnlyList<BackupTargetKind> Kinds => [.. stores.Kinds.Except(providers.Where(p => !p.IsAvailable).Select(p => p.Kind))];
 
     public async Task<IReadOnlyList<BackupTargetDto>> ListAsync(CancellationToken ct = default)
     {
@@ -49,12 +50,20 @@ internal sealed class BackupTargetService(HostDbContext db, IBizHost host, Backu
             throw new BizException(BackupErrors.Invalid, "backup.Error.NameRequired") { Field = nameof(input.Name) };
         }
 
-        if (!Kinds.Contains(input.Kind))
+        // a target that is there keeps its kind, also while MatCloud is not connected
+        if (!Kinds.Contains(input.Kind) && (id is null || target.Kind != input.Kind))
         {
             throw new BizException(BackupErrors.Invalid, "backup.Error.KindUnknown") { Field = nameof(input.Kind) };
         }
 
-        var path = input.Path?.Trim() ?? string.Empty;
+        var isCloud = input.Kind == BackupTargetKind.MatCloud;
+        if (isCloud && id is not null && await db.BackupPlan.AnyAsync(p => p.TargetId == target.Id && (p.PassphraseProtected == null || p.PassphraseProtected == ""), ct))
+        {
+            throw new BizException(BackupErrors.CloudNeedsPassword, "backup.Error.CloudNeedsPassword") { Field = nameof(input.Kind) };
+        }
+
+        // MatCloud needs nothing but the name: the account is the one of the connection
+        var path = isCloud ? string.Empty : input.Path?.Trim() ?? string.Empty;
         if (input.Kind == BackupTargetKind.Smb)
         {
             if (string.IsNullOrWhiteSpace(input.Host))
@@ -81,12 +90,16 @@ internal sealed class BackupTargetService(HostDbContext db, IBizHost host, Backu
         target.Name = Cut(name, BackupTarget.NameLength);
         target.Kind = input.Kind;
         target.Path = Cut(path, BackupTarget.PathLength);
-        target.Host = Optional(input.Host, BackupTarget.HostLength);
+        target.Host = isCloud ? null : Optional(input.Host, BackupTarget.HostLength);
         target.Port = input.Port;
-        target.Share = Optional(input.Share, BackupTarget.NameLength);
-        target.Domain = Optional(input.Domain, BackupTarget.NameLength);
-        target.UserName = Optional(input.UserName, BackupTarget.NameLength);
-        if (!string.IsNullOrEmpty(input.Password))
+        target.Share = isCloud ? null : Optional(input.Share, BackupTarget.NameLength);
+        target.Domain = isCloud ? null : Optional(input.Domain, BackupTarget.NameLength);
+        target.UserName = isCloud ? null : Optional(input.UserName, BackupTarget.NameLength);
+        if (isCloud)
+        {
+            target.PasswordProtected = null;
+        }
+        else if (!string.IsNullOrEmpty(input.Password))
         {
             target.PasswordProtected = secrets.ProtectPassword(input.Password);
         }
@@ -224,6 +237,12 @@ internal sealed class BackupPlanService(HostDbContext db, IBizHost host, BackupS
             throw new BizException(BackupErrors.Invalid, "backup.Error.Scope") { Field = "Scope" };
         }
 
+        // MatCloud never gets a readable backup: the password is no advice there (C-05)
+        if (target.Kind == BackupTargetKind.MatCloud && string.IsNullOrEmpty(input.Passphrase) && (input.RemovePassphrase || string.IsNullOrEmpty(plan.PassphraseProtected)))
+        {
+            throw new BizException(BackupErrors.CloudNeedsPassword, "backup.Error.CloudNeedsPassword") { Field = nameof(input.Passphrase) };
+        }
+
         plan.Name = name.Length <= BackupTarget.NameLength ? name : name[..BackupTarget.NameLength];
         plan.TargetId = target.Id;
         plan.Target = target;
@@ -234,7 +253,7 @@ internal sealed class BackupPlanService(HostDbContext db, IBizHost host, BackupS
         plan.DayOfWeek = timing.DayOfWeek;
         plan.DayOfMonth = Math.Clamp(timing.DayOfMonth, 1, 31);
         (plan.KeepLast, plan.KeepDaily, plan.KeepWeekly, plan.KeepMonthly) = (keep.KeepLast, keep.KeepDaily, keep.KeepWeekly, keep.KeepMonthly);
-        if (input.RemovePassphrase)
+        if (input.RemovePassphrase && target.Kind != BackupTargetKind.MatCloud)
         {
             plan.PassphraseProtected = null;
         }

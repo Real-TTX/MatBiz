@@ -5,9 +5,7 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Settings;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace MatBiz.Kernel.Connections;
 
@@ -87,36 +85,11 @@ public sealed class ConnectionChecks
         }
 
         var keys = Keys(id);
-        var rows = (await _store.RowsForChangeAsync(null, KernelManifest.ModuleId, ct)).Where(r => keys.Contains(r.Key)).ToDictionary(r => r.Key, StringComparer.Ordinal);
-        for (var i = 0; i < keys.Length; i++)
-        {
-            if (rows.TryGetValue(keys[i], out var row))
-            {
-                row.Value = values[i];
-            }
-            else if (values[i] is not null)
-            {
-                _db.Add(new Setting { ModuleId = KernelManifest.ModuleId, Key = keys[i], Value = values[i] });
-            }
-        }
-
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (Exception ex) when (ex is BizConflictException or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
+        var changes = keys.Zip(values).ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
+        if (!await StateSettings.WriteAsync(_db, _store, changes, ct))
         {
             // two checks at the same moment: the other one has just written its result, which is as new as this one
-            foreach (var entry in _db.ChangeTracker.Entries<Setting>().ToList())
-            {
-                entry.State = EntityState.Detached;
-            }
-
             _logger.LogInformation("Two checks of the connection {Connection} ended at the same moment; the other result is kept.", id);
-        }
-        finally
-        {
-            _store.Forget(null, KernelManifest.ModuleId);
         }
     }
 

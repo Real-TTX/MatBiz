@@ -49,6 +49,10 @@
             {
                 <p class="mat-muted">@L["backup.Restore.NoBackups"]</p>
             }
+            @if (Model.IsCloud)
+            {
+                <div class="mat-alert mat-alert--warning" role="status" id="restore-cloud">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["backup.Restore.CloudCopy"]</div></div>
+            }
         </div>
         @if (Model.Files.Count > 0)
         {
@@ -64,15 +68,15 @@
                     @foreach (var file in Model.Files)
                     {
                         <tr>
-                            <td class="mat-table__primary mat-mono" data-label="@L["backup.Restore.FileName"]">@file.Name<br /><span class="mat-hint">@UiDates.Stamp(file.CreatedUtc)</span></td>
+                            <td class="mat-table__primary mat-mono" data-label="@L["backup.Restore.FileName"]">@file.Name<br /><span class="mat-hint">@UiDates.Stamp(file.CreatedUtc)@(file.Device is { Length: > 0 } device ? " · " + device : null)</span></td>
                             <td data-label="@L["backup.Index.Size"]">@UiHtml.Bytes(file.Size)</td>
                             <td class="mat-table__cell-actions" data-label="@L["backup.Restore.Choose"]">
                                 <form method="post" asp-page-handler="Fetch" class="mat-form">
                                     <input type="hidden" name="targetId" value="@Model.TargetId" />
-                                    <input type="hidden" name="name" value="@file.Name" />
+                                    <input type="hidden" name="name" value="@file.Key" />
                                     @if (file.Encrypted)
                                     {
-                                        <mat-field name="passphrase" id="@("pass-" + file.Name)" kind="password" label="@L["backup.Field.Passphrase"]" autocomplete="off" />
+                                        <mat-field name="passphrase" id="@("pass-" + file.Key.Replace('?', '-'))" kind="password" label="@L["backup.Field.Passphrase"]" autocomplete="off" />
                                     }
                                     <button type="submit" class="mat-btn mat-btn--secondary">@UiHtml.Icon("restore")<span>@L["backup.Restore.Choose"]</span></button>
                                 </form>

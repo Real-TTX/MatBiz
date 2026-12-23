@@ -12,7 +12,7 @@ namespace MatBiz.Host.Pages.Settings.Backup;
 /// The backup at a glance (<c>/Settings/Backup</c>, only for an administrator: the folder's convention): the state, the plans with "Jetzt sichern",
 /// the last runs and a backup to download.
 /// </summary>
-internal sealed class IndexModel(IBackups backups, IBackupPlans plans, IBackupTargets targets) : UiPageModel
+internal sealed class IndexModel(IBackups backups, IBackupPlans plans, IBackupTargets targets, CloudBackups cloud) : UiPageModel
 {
     public const int PageSize = 20;
 
@@ -29,6 +29,9 @@ internal sealed class IndexModel(IBackups backups, IBackupPlans plans, IBackupTa
     public IReadOnlyList<BackupPlanDto> Plans { get; private set; } = [];
 
     public int TargetCount { get; private set; }
+
+    /// <summary>Why the newest backup to MatCloud failed, until one succeeds (C-05); null for nothing to say.</summary>
+    public string? CloudFailure { get; private set; }
 
     public PageResult<BackupRunDto> Runs { get; private set; } = new([], 0, 0, 1, PageSize);
 
@@ -82,6 +85,7 @@ internal sealed class IndexModel(IBackups backups, IBackupPlans plans, IBackupTa
     private async Task LoadAsync()
     {
         Status = await backups.StatusAsync(Ct);
+        CloudFailure = (await cloud.StateAsync(Ct)).Failure;
         Plans = await plans.ListAsync(Ct);
         TargetCount = (await targets.ListAsync(Ct)).Count;
         Runs = await backups.RunsAsync(new PageQuery(ListQuery.Page(Request), PageSize), Ct);

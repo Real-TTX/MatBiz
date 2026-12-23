@@ -35,6 +35,15 @@ public static class MailSettings
     /// <summary>The sender address.</summary>
     public const string FromAddress = "mail.fromAddress";
 
+    /// <summary>Whether mails may go through MatCloud (C-05); the page of the connection switches it.</summary>
+    public const string UseCloud = "mail.useCloud";
+
+    /// <summary>Until when MatCloud takes no mail (C-05); MatBiz remembers it by itself (<see cref="CloudMailPause"/>).</summary>
+    public const string CloudPausedUntil = "mail.cloudPausedUntil";
+
+    /// <summary>Why it takes none: a code of <c>CloudErrors</c>.</summary>
+    public const string CloudPausedWhy = "mail.cloudPausedWhy";
+
     /// <summary>The sender name of a company (default: its name).</summary>
     public const string FromName = "mail.fromName";
 
@@ -81,6 +90,14 @@ public static class MailSettings
         new(FromAddress, "mail.Field.FromAddress", SettingType.Email) { Max = 254, Group = "mail.Group.Server", Scope = SettingScope.Global },
     ];
 
+    /// <summary>The settings about MatCloud, for the installation (C-05): the switch, and what MatBiz remembers by itself.</summary>
+    public static IReadOnlyList<SettingDefinition> Cloud { get; } =
+    [
+        new(UseCloud, "mail.Field.UseCloud", SettingType.Bool) { Default = "true", Group = "mail.Group.Server", Scope = SettingScope.Global },
+        new(CloudPausedUntil, "mail.Field.CloudPause", SettingType.Text) { Scope = SettingScope.Global, IsState = true },
+        new(CloudPausedWhy, "mail.Field.CloudPause", SettingType.Text) { Scope = SettingScope.Global, IsState = true },
+    ];
+
     /// <summary>The settings of a company (the sender).</summary>
     public static IReadOnlyList<SettingDefinition> Company { get; } =
     [
@@ -91,7 +108,7 @@ public static class MailSettings
     ];
 
     /// <summary>Every setting of the mail service.</summary>
-    public static IReadOnlyList<SettingDefinition> All { get; } = [.. Server, .. Company];
+    public static IReadOnlyList<SettingDefinition> All { get; } = [.. Server, .. Cloud, .. Company];
 
     /// <summary>The route of a stored value; <see cref="MailRoute.Auto"/> for an unknown one.</summary>
     public static MailRoute RouteOf(string? value) => Enum.TryParse<MailRoute>(value, ignoreCase: true, out var route) && Enum.IsDefined(route) ? route : MailRoute.Auto;

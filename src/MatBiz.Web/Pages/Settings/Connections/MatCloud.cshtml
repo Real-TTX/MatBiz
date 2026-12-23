@@ -100,6 +100,26 @@ else if (known)
             </dl>
         </div>
     </div>
+    @if (Model.Mail is { } mail)
+    {
+        <form class="mat-form" method="post" asp-page-handler="Mail" novalidate id="cloud-mail">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["connections.MatCloud.Mail"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    @if (Model.MailSentence is { } sentence)
+                    {
+                        var waits = mail.Status is not { Available: true, PausedUntil: null };
+                        <div class="mat-alert @(waits ? "mat-alert--warning" : "mat-alert--info") mat-field--full" role="status" id="cloud-mail-way">@UiHtml.Icon(waits ? "alert" : "info")<div class="mat-alert__body">@sentence</div></div>
+                    }
+                    <mat-field name="UseCloud" kind="switch" label="@L["connections.MatCloud.Mail.Use"]" hint="@Model.MailCount" value="@(mail.UseCloud ? "true" : "false")" full />
+                    <div class="mat-btn-row mat-btn-row--plain mat-field--full">
+                        <button type="submit" class="mat-btn mat-btn--primary" id="cloud-mail-save">@UiHtml.Icon("save")<span>@L["connections.MatCloud.Mail.Save"]</span></button>
+                    </div>
+                </div>
+            </div>
+        </form>
+        <partial name="_CloudBackups" optional="true" />
+    }
 }
 else
 {

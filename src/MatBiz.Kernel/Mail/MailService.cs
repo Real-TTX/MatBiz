@@ -18,12 +18,15 @@ namespace MatBiz.Kernel.Mail;
 
 /// <summary>
 /// The mail service of the kernel (K-20) every module uses: a mail is queued (<see cref="QueueAsync"/>), sent by <see cref="MailSender"/> over
-/// the way that is set up (MatSMTP, the own server, later MatCloud), tried again after a failure and logged with its outcome. A mail belongs to
+/// the way that is set up (MatSMTP, the own server, MatCloud), tried again after a failure and logged with its outcome. A mail belongs to
 /// the actor's company; <see cref="QueueAsync"/> saves in the kernel's own context, never in the transaction of the calling module.
 /// </summary>
 public interface IMail
 {
-    /// <summary>Whether mail can go out in the actor's company, over which way and from which address.</summary>
+    /// <summary>
+    /// Whether mail can go out in the actor's company, over which way and from which address. The way through MatCloud asks there whether it sends mail,
+    /// at most every five minutes (C-05).
+    /// </summary>
     Task<MailStatusDto> StatusAsync(CancellationToken ct = default);
 
     /// <summary>
@@ -40,7 +43,7 @@ public interface IMail
     /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailManage"/>), <c>mail_bad_address</c>.</exception>
     Task<string?> SendTestAsync(string to, CancellationToken ct = default);
 
-    /// <summary>Sends a failed mail again, at once (one attempt by hand).</summary>
+    /// <summary>Sends a failed mail again, at once (one attempt by hand). When the way takes no mail for a while it waits (<see cref="MailDeliveryState.Pending"/>).</summary>
     /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c> (needs <see cref="KernelRights.MailManage"/>), <c>not_found</c>, <c>invalid</c> (not failed, or its content is gone).</exception>
     Task<MailDeliveryDto> RetryAsync(Guid deliveryId, CancellationToken ct = default);
 
@@ -71,6 +74,12 @@ public sealed class MailService : IMail
 
     /// <summary>How long the content of a failed mail is kept after its last attempt.</summary>
     public static readonly TimeSpan ContentKept = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// How long an attempt whose outcome was not saved counts as running (C-05); afterwards the process ended in the middle and nobody knows whether the
+    /// mail went out. Longer than any way takes for one mail.
+    /// </summary>
+    public static readonly TimeSpan Unsettled = TimeSpan.FromMinutes(15);
 
     /// <summary>The sender address when the way names none (MatCloud puts its own).</summary>
     public const string FallbackFrom = "matbiz@localhost";
@@ -103,11 +112,23 @@ public sealed class MailService : IMail
         Available(MailWay.Smtp),
         Available(MailWay.MatCloud));
 
-    public Task<MailStatusDto> StatusAsync(CancellationToken ct = default)
+    public async Task<MailStatusDto> StatusAsync(CancellationToken ct = default)
+    {
+        await PrepareAsync(ct);
+        return Known();
+    }
+
+    /// <summary>The same as <see cref="StatusAsync"/> from what is known, without asking anybody (C-05: the page of MatCloud).</summary>
+    public MailStatusDto Known()
     {
         var way = Way;
         var transport = Transport(way);
-        return Task.FromResult(new MailStatusDto(transport is not null, transport is null ? MailWay.None : way, transport?.FromAddress, _platform.IsSet));
+        return new MailStatusDto(transport is not null, transport is null ? MailWay.None : way, transport?.FromAddress, _platform.IsSet)
+        {
+            MessageKey = (transport ?? Wanted())?.MessageKey,
+            PausedUntil = transport?.PausedUntil,
+            OwnServerFirst = transport is not null && way == MailWay.Smtp && Available(MailWay.MatCloud),
+        };
     }
 
     public async Task<MailDeliveryDto> QueueAsync(MailRequest request, CancellationToken ct = default)
@@ -122,7 +143,12 @@ public sealed class MailService : IMail
         var (row, content) = await BuildAsync(companyId, request, ct);
         if (Transport(Way) is null)
         {
-            throw new BizException("mail_not_configured", "mail.Error.NotConfigured");
+            // what MatCloud said last may be old by now
+            await PrepareAsync(ct);
+            if (Transport(Way) is null)
+            {
+                throw new BizException("mail_not_configured", Wanted()?.MessageKey ?? "mail.Error.NotConfigured");
+            }
         }
 
         _db.Add(row);
@@ -149,13 +175,15 @@ public sealed class MailService : IMail
         var text = await _templates.RenderAsync(TestTemplate, language, new Dictionary<string, string> { ["Company"] = company.Name }, ct);
         var (row, content) = await BuildAsync(companyId, new MailRequest(to, null, text.Subject, text.Body, TemplateKey: TestTemplate, Language: language), ct);
         row.Way = Way;
+
+        // it is being sent from the start: the background never picks it up
+        row.LastAttemptAt = _host.Clock.GetUtcNow().UtcDateTime;
         _db.Add(row);
         _db.Add(content);
         await _db.SaveChangesAsync(ct);
 
-        var error = await SendAsync(row, content, giveUp: true, language, ct);
-        await _db.SaveChangesAsync(ct);
-        return error;
+        await PrepareAsync(ct);
+        return await SendAsync(row, content, Attempt.Test, language, [], ct);
     }
 
     public async Task<MailDeliveryDto> RetryAsync(Guid deliveryId, CancellationToken ct = default)
@@ -169,9 +197,9 @@ public sealed class MailService : IMail
             throw new BizException("invalid", "mail.Error.CannotRetry");
         }
 
-        await SendAsync(row, content, giveUp: true, null, ct);
-        await _db.SaveChangesAsync(ct);
-        return await ToDtoAsync(row, ct);
+        await PrepareAsync(ct);
+        await SendAsync(row, content, Attempt.ByHand, null, [], ct);
+        return await ToDtoAsync(row, CancellationToken.None);
     }
 
     public async Task<PageResult<MailDeliveryDto>> ListAsync(MailLogQuery query, CancellationToken ct = default)
@@ -215,7 +243,8 @@ public sealed class MailService : IMail
 
     /// <summary>
     /// Sends up to <paramref name="limit"/> due mails of the actor's company (the background service runs it as the system of each company) and
-    /// removes the content of failed mails whose last attempt is older than 30 days; returns how many were tried.
+    /// removes the content of failed mails whose last attempt is older than 30 days; returns how many were tried. Once a way takes no more mail
+    /// (<see cref="MailDeferredException"/>), the others of this run wait with it.
     /// </summary>
     internal async Task<int> SendDueAsync(int limit, CancellationToken ct)
     {
@@ -225,19 +254,51 @@ public sealed class MailService : IMail
             .Where(c => _db.Set<MailDelivery>().Any(d => d.Id == c.MailDeliveryId && d.State == MailDeliveryState.Failed && d.LastAttemptAt != null && d.LastAttemptAt < stale))
             .ExecuteDeleteAsync(ct);
 
+        await SettleAsync(now, ct);
+
+        // without a next attempt but with a last one it is being sent right now
         var due = await _db.Set<MailDelivery>()
-            .Where(d => d.State == MailDeliveryState.Pending && (d.NextAttemptAt == null || d.NextAttemptAt <= now))
+            .Where(d => d.State == MailDeliveryState.Pending && ((d.NextAttemptAt == null && d.LastAttemptAt == null) || d.NextAttemptAt <= now))
             .OrderBy(d => d.Id)
             .Take(limit)
             .ToListAsync(ct);
+        var closed = new Dictionary<MailWay, MailDeferredException>();
         foreach (var row in due)
         {
             var content = await _db.Set<MailContent>().FirstOrDefaultAsync(c => c.MailDeliveryId == row.Id, ct);
-            await SendAsync(row, content, giveUp: false, null, ct);
-            await _db.SaveChangesAsync(ct);
+            await PrepareAsync(ct);
+            try
+            {
+                await SendAsync(row, content, Attempt.Queued, null, closed, ct);
+            }
+            catch (BizConflictException)
+            {
+                // somebody else has this mail in hand: it is theirs
+                _db.Entry(row).State = EntityState.Detached;
+                _logger.LogInformation("Mail {Delivery} was changed meanwhile and is left alone", row.AppId);
+            }
         }
 
         return due.Count;
+    }
+
+    /// <summary>
+    /// Attempts that never ended because the process did (C-05). The mail may have gone out, so it is never sent again by itself: it fails, says so, and
+    /// a person decides.
+    /// </summary>
+    private async Task SettleAsync(DateTime now, CancellationToken ct)
+    {
+        var before = now - Unsettled;
+        var rows = await _db.Set<MailDelivery>()
+            .Where(d => d.State == MailDeliveryState.Pending && d.NextAttemptAt == null && d.LastAttemptAt != null && d.LastAttemptAt < before)
+            .ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            var language = (await CompanyAsync(row.CompanyId, ct)).Language;
+            Fail(row, Text.In(language, row.Way == MailWay.MatCloud ? "connections.MatCloud.Mail.Unknown" : "mail.Error.Unsettled"));
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     /// <summary>Whether <paramref name="address"/> is one mailbox (<c>name@domain</c>).</summary>
@@ -248,76 +309,169 @@ public sealed class MailService : IMail
         && !mailbox.Address.StartsWith('@')
         && !mailbox.Address.EndsWith('@');
 
-    /// <summary>One attempt of <paramref name="row"/> (the reason in <paramref name="language"/>, null: the company's): sent, or the reason in words and the next attempt (or failed for good); null when it went out.</summary>
-    private async Task<string?> SendAsync(MailDelivery row, MailContent? content, bool giveUp, string? language, CancellationToken ct)
+    /// <summary>Who wants a mail sent.</summary>
+    private enum Attempt
     {
-        var now = _host.Clock.GetUtcNow().UtcDateTime;
-        row.Attempts++;
-        row.LastAttemptAt = now;
+        /// <summary>The background: a failure is tried again.</summary>
+        Queued,
+
+        /// <summary>A person, once more: a failure stays one, a way that is closed for a while makes the mail wait.</summary>
+        ByHand,
+
+        /// <summary>The test mail: it goes now or not at all.</summary>
+        Test,
+    }
+
+    /// <summary>
+    /// One attempt of <paramref name="row"/> (the reason in <paramref name="language"/>, null: the company's), saved with its outcome: sent (null comes back),
+    /// or the reason in words with the next attempt, or failed for good. A way that takes no mail for a while (<paramref name="closed"/> remembers it for the
+    /// run) is no attempt: the mail waits as it was.
+    /// </summary>
+    /// <exception cref="BizConflictException">Somebody else is sending this mail; nothing went out here.</exception>
+    private async Task<string?> SendAsync(MailDelivery row, MailContent? content, Attempt attempt, string? language, Dictionary<MailWay, MailDeferredException> closed, CancellationToken ct)
+    {
+        var now = _host.Clock.GetUtcNow();
+        var before = (row.State, row.Attempts, row.LastAttemptAt, row.NextAttemptAt);
         var way = Way;
         var transport = Transport(way);
-        string? error = null;
         language ??= (await CompanyAsync(row.CompanyId, ct)).Language;
         if (content is null)
         {
-            error = Text.In(language, "mail.Error.ContentGone");
-        }
-        else if (transport is null)
-        {
-            error = Text.In(language, "mail.Error.NotConfigured");
-        }
-        else
-        {
-            row.Way = way;
-            try
-            {
-                var message = await MimeMessage.LoadAsync(new MemoryStream(content.Mime), ct);
-                if (message.From.Mailboxes.FirstOrDefault() is { } from && transport.FromAddress is { Length: > 0 } address && from.Address != address)
-                {
-                    // the way decides the address (MatSMTP may name its own), the name stays the company's
-                    message.From.Clear();
-                    message.From.Add(new MailboxAddress(from.Name, address));
-                }
-
-                await transport.SendAsync(message, ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                error = MailErrors.Describe(ex, language);
-                _logger.LogWarning(ex, "Mail {Delivery} could not be sent over {Way}", row.AppId, way);
-            }
+            return await SaveAsync(row, Text.In(language, "mail.Error.ContentGone"), attempt, final: true, now);
         }
 
-        // the events of the sending carry the correlation of the call that queued the mail (work in the background keeps its cause)
-        using var cause = row.CorrelationId is { } correlation ? _host.RunAs(_host.Actor with { CorrelationId = correlation }) : null;
-        var record = row.RecordType is { } type && row.RecordId is { } id ? new RecordRef(type, id) : null;
-        var recipients = MailLimits.Split(row.To).Concat(MailLimits.Split(row.Cc)).ToList();
-        if (error is null)
+        if (transport is null)
         {
-            row.State = MailDeliveryState.Sent;
-            row.SentAt = now;
+            var wanted = Wanted();
+            var why = Text.In(language, wanted?.MessageKey ?? "mail.Error.NotConfigured");
+            return attempt == Attempt.Queued && wanted?.OpensAgainAt is { } opens
+                ? await WaitAsync(row, opens, why)
+                : await SaveAsync(row, why, attempt, final: false, now);
+        }
+
+        row.Way = way;
+        if (attempt == Attempt.Queued && Pause(transport, closed, language) is { } pause)
+        {
+            return await WaitAsync(row, pause.Until, pause.Why);
+        }
+
+        row.Attempts++;
+        row.LastAttemptAt = now.UtcDateTime;
+        if (transport.MayArriveUnheard)
+        {
+            // noted before it begins; the revision of the row lets only one attempt through
+            row.State = MailDeliveryState.Pending;
             row.NextAttemptAt = null;
-            row.Error = null;
-            _db.Remove(content!);
-            _db.Publish(MailEvents.Sent, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, recipients, row.Attempts, null));
-            return null;
+            await _db.SaveChangesAsync(ct);
         }
 
-        row.Error = error.Length > MailErrors.Length ? error[..MailErrors.Length] : error;
-        if (giveUp || row.Attempts >= MaxAttempts || content is null)
+        try
         {
-            row.State = MailDeliveryState.Failed;
-            row.NextAttemptAt = null;
-            _db.Publish(MailEvents.Failed, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, recipients, row.Attempts, row.Error));
+            var message = await MimeMessage.LoadAsync(new MemoryStream(content.Mime), ct);
+            if (message.From.Mailboxes.FirstOrDefault() is { } from && transport.FromAddress is { Length: > 0 } address && from.Address != address)
+            {
+                // the way decides the address (MatSMTP may name its own), the name stays the company's
+                message.From.Clear();
+                message.From.Add(new MailboxAddress(from.Name, address));
+            }
+
+            await transport.SendAsync(message, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // the application is stopping, or the person left: nothing went out, the mail is as it was
+            (row.State, row.Attempts, row.LastAttemptAt, row.NextAttemptAt) = before;
+            await _db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        catch (MailDeferredException ex)
+        {
+            closed[way] = ex;
+            var why = MailErrors.Describe(ex, language);
+            _logger.LogInformation("{Way} takes no mail until {Until}: {Delivery} waits", way, ex.Until, row.AppId);
+            (row.State, row.Attempts, row.LastAttemptAt, row.NextAttemptAt) = before;
+            return attempt == Attempt.Test ? await SaveAsync(row, why, attempt, final: true, now) : await WaitAsync(row, ex.Until, why);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Mail {Delivery} could not be sent over {Way}", row.AppId, way);
+            return await SaveAsync(row, MailErrors.Describe(ex, language), attempt, final: ex is MailTransportException { IsFinal: true }, now, counted: true);
+        }
+
+        row.State = MailDeliveryState.Sent;
+        row.SentAt = now.UtcDateTime;
+        row.NextAttemptAt = null;
+        row.Error = null;
+        _db.Remove(content);
+        Publish(MailEvents.Sent, row, null);
+
+        // it is gone: nobody who leaves the page may keep that from being saved
+        await _db.SaveChangesAsync(CancellationToken.None);
+        return null;
+    }
+
+    /// <summary>Why <paramref name="transport"/> takes no mail at the moment, and until when; null when it does.</summary>
+    private static (DateTimeOffset Until, string Why)? Pause(IMailTransport transport, Dictionary<MailWay, MailDeferredException> closed, string language)
+    {
+        if (closed.TryGetValue(transport.Way, out var said))
+        {
+            return (said.Until, MailErrors.Describe(said, language));
+        }
+
+        return transport.PausedUntil is { } until ? (until, Text.In(language, transport.MessageKey ?? "mail.Error.Paused")) : null;
+    }
+
+    /// <summary>The mail waits: no attempt was made, so none is counted.</summary>
+    private async Task<string> WaitAsync(MailDelivery row, DateTimeOffset until, string why)
+    {
+        row.State = MailDeliveryState.Pending;
+        row.NextAttemptAt = until.UtcDateTime;
+        row.Error = Cut(why);
+        await _db.SaveChangesAsync(CancellationToken.None);
+        return row.Error;
+    }
+
+    /// <summary>The attempt failed: the next one after a pause, or failed for good.</summary>
+    private async Task<string> SaveAsync(MailDelivery row, string why, Attempt attempt, bool final, DateTimeOffset now, bool counted = false)
+    {
+        if (!counted)
+        {
+            row.Attempts++;
+            row.LastAttemptAt = now.UtcDateTime;
+        }
+
+        if (final || attempt != Attempt.Queued || row.Attempts >= MaxAttempts)
+        {
+            Fail(row, why);
         }
         else
         {
             row.State = MailDeliveryState.Pending;
-            row.NextAttemptAt = now + Backoff[Math.Min(row.Attempts - 1, Backoff.Count - 1)];
+            row.NextAttemptAt = now.UtcDateTime + Backoff[Math.Min(row.Attempts - 1, Backoff.Count - 1)];
+            row.Error = Cut(why);
         }
 
-        return row.Error;
+        await _db.SaveChangesAsync(CancellationToken.None);
+        return row.Error!;
     }
+
+    private void Fail(MailDelivery row, string why)
+    {
+        row.State = MailDeliveryState.Failed;
+        row.NextAttemptAt = null;
+        row.Error = Cut(why);
+        Publish(MailEvents.Failed, row, row.Error);
+    }
+
+    private void Publish(string name, MailDelivery row, string? error)
+    {
+        // the events of the sending carry the correlation of the call that queued the mail (work in the background keeps its cause)
+        using var cause = row.CorrelationId is { } correlation ? _host.RunAs(_host.Actor with { CorrelationId = correlation }) : null;
+        var record = row.RecordType is { } type && row.RecordId is { } id ? new RecordRef(type, id) : null;
+        _db.Publish(name, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, [.. MailLimits.Split(row.To).Concat(MailLimits.Split(row.Cc))], row.Attempts, error));
+    }
+
+    private static string Cut(string text) => text.Length > MailErrors.Length ? text[..MailErrors.Length] : text;
 
     /// <summary>The finished mail and its row, after checking recipients and limits.</summary>
     private async Task<(MailDelivery Row, MailContent Content)> BuildAsync(long companyId, MailRequest request, CancellationToken ct)
@@ -455,6 +609,18 @@ public sealed class MailService : IMail
     }
 
     private bool Available(MailWay way) => _transports.Any(t => t.Way == way && t.IsAvailable);
+
+    /// <summary>
+    /// The way mails would go if MatCloud were open: the one that has to say why there is none, and the only one that is asked. An installation with a
+    /// server of its own asks nobody.
+    /// </summary>
+    private IMailTransport? Wanted()
+    {
+        var way = MailWays.WayOf(MailSettings.RouteOf(_settings.Get(MailSettings.Route)), _platform.IsSet && Available(MailWay.MatSmtp), Available(MailWay.Smtp), cloudAvailable: true);
+        return _transports.LastOrDefault(t => t.Way == way);
+    }
+
+    private Task PrepareAsync(CancellationToken ct) => Wanted()?.PrepareAsync(ct) ?? Task.CompletedTask;
 
     /// <summary>The transport of <paramref name="way"/> that is set up; a later registration wins.</summary>
     private IMailTransport? Transport(MailWay way) => way == MailWay.None ? null : _transports.LastOrDefault(t => t.Way == way && t.IsAvailable);

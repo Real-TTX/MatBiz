@@ -92,6 +92,10 @@ public sealed class LogModel(IBizHost host, IMail mail) : UiPageModel
             {
                 Flash(Text.T("mail.Log.Retried"));
             }
+            else if (result.State == MailDeliveryState.Pending)
+            {
+                Flash(Text.T("mail.Log.RetryWaits", result.Error ?? string.Empty));
+            }
             else
             {
                 FlashError(Text.T("mail.Log.RetryFailed", result.Error ?? string.Empty));

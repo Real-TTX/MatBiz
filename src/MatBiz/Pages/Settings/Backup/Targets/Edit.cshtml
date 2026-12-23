@@ -1,4 +1,5 @@
 @page
+@using MatBiz.Contracts.Backup
 @model MatBiz.Host.Pages.Settings.Backup.Targets.EditModel
 @{
     var isNew = Model.Id is null;
@@ -25,10 +26,14 @@
             <mat-field name="Kind" kind="select" label="@L["backup.Field.Kind"]" value="@Model.Kind" options="Model.Kinds" full />
             <mat-field name="Host" label="@L["backup.Field.Host"]" hint="@L["backup.Targets.HostHint"]" value="@Model.Host" maxlength="253" autocomplete="off" show-if="#Kind" show-value="Smb" />
             <mat-field name="Share" label="@L["backup.Field.Share"]" hint="@L["backup.Targets.ShareHint"]" value="@Model.Share" maxlength="200" autocomplete="off" show-if="#Kind" show-value="Smb" />
-            <mat-field name="Path" label="@L["backup.Field.Path"]" hint="@L["backup.Targets.PathHint"]" value="@Model.Path" maxlength="1000" autocomplete="off" mono full />
+            <mat-field name="Path" label="@L["backup.Field.Path"]" hint="@L["backup.Targets.PathHint"]" value="@Model.Path" maxlength="1000" autocomplete="off" mono full show-if="#Kind" show-value="Smb,Local" />
             <mat-field name="Domain" label="@L["backup.Field.Domain"]" value="@Model.Domain" maxlength="200" autocomplete="off" show-if="#Kind" show-value="Smb" />
             <mat-field name="UserName" label="@L["backup.Field.UserName"]" value="@Model.UserName" maxlength="200" autocomplete="off" show-if="#Kind" show-value="Smb" />
             <mat-field name="Password" kind="password" label="@L["backup.Field.Password"]" hint="@L[hasPassword ? "backup.Targets.PasswordKeep" : "backup.Targets.PasswordHint"]" autocomplete="new-password" show-if="#Kind" show-value="Smb" />
+            @if (Model.Kinds.Any(k => k.Value == nameof(BackupTargetKind.MatCloud)))
+            {
+                <p class="mat-hint mat-field--full" id="target-cloud" data-show-if="#Kind" data-show-value="MatCloud" hidden="@(Model.Kind != nameof(BackupTargetKind.MatCloud))">@L["backup.Targets.CloudHint"]</p>
+            }
         </div>
     </div>
     <mat-buttons save="@(isNew ? L["backup.Create"].Value : L["backup.Save"].Value)" back="/Settings/Backup/Targets" delete-handler="@(isNew ? null : "Delete")"

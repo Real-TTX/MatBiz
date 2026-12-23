@@ -26,6 +26,10 @@
         <div class="mat-card__body mat-form">
             <mat-field name="Name" label="@L["backup.Field.Name"]" hint="@L["backup.Plans.NameHint"]" value="@Model.Name" maxlength="200" required msg-required="@L["backup.Error.NameRequired"]" full />
             <mat-field name="TargetId" kind="select" label="@L["backup.Field.Target"]" value="@Model.TargetId" options="Model.Targets" />
+            @if (Model.CloudTargets.Length > 0)
+            {
+                <p class="mat-hint mat-field--full" id="plan-cloud" data-show-if="#TargetId" data-show-value="@Model.CloudTargets" hidden="@(!Model.IsCloud)">@L["backup.Plans.CloudHint", 10]</p>
+            }
             <mat-field name="Scope" kind="select" label="@L["backup.Field.Scope"]" hint="@L["backup.Plans.ScopeHint"]" value="@Model.Scope" options="BackupView.Scopes()" />
             <mat-field name="IsEnabled" kind="switch" label="@L["backup.Plans.Enabled"]" value="@(Model.IsEnabled ? "true" : "false")" full />
         </div>
@@ -43,21 +47,21 @@
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Plans.Keep"]</h2></div>
         <div class="mat-card__body mat-form">
-            <p class="mat-muted mat-field--full">@L["backup.Plans.KeepText"]</p>
+            <p class="mat-muted mat-field--full" data-show-if="#TargetId" data-show-value="@Model.OtherTargets" hidden="@Model.IsCloud">@L["backup.Plans.KeepText"]</p>
             <mat-field name="KeepLast" kind="number" label="@L["backup.Field.KeepLast"]" value="@N(Model.KeepLast)" min="0" />
-            <mat-field name="KeepDaily" kind="number" label="@L["backup.Field.KeepDaily"]" value="@N(Model.KeepDaily)" min="0" />
-            <mat-field name="KeepWeekly" kind="number" label="@L["backup.Field.KeepWeekly"]" value="@N(Model.KeepWeekly)" min="0" />
-            <mat-field name="KeepMonthly" kind="number" label="@L["backup.Field.KeepMonthly"]" value="@N(Model.KeepMonthly)" min="0" />
+            <mat-field name="KeepDaily" kind="number" label="@L["backup.Field.KeepDaily"]" value="@N(Model.KeepDaily)" min="0" show-if="#TargetId" show-value="@Model.OtherTargets" />
+            <mat-field name="KeepWeekly" kind="number" label="@L["backup.Field.KeepWeekly"]" value="@N(Model.KeepWeekly)" min="0" show-if="#TargetId" show-value="@Model.OtherTargets" />
+            <mat-field name="KeepMonthly" kind="number" label="@L["backup.Field.KeepMonthly"]" value="@N(Model.KeepMonthly)" min="0" show-if="#TargetId" show-value="@Model.OtherTargets" />
         </div>
     </div>
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["backup.Plans.Encryption"]</h2></div>
         <div class="mat-card__body mat-form">
-            <p class="mat-muted mat-field--full" id="plan-confidential">@L["backup.Plans.Confidential"]</p>
-            <mat-field name="Passphrase" kind="password" label="@L[encrypted ? "backup.Plans.NewPassphrase" : "backup.Field.Passphrase"]" hint="@L[encrypted ? "backup.Plans.PassphraseKeep" : "backup.Plans.PassphraseHint"]" autocomplete="new-password" full />
+            <p class="mat-muted mat-field--full" id="plan-confidential" data-show-if="#TargetId" data-show-value="@Model.OtherTargets" hidden="@Model.IsCloud">@L["backup.Plans.Confidential"]</p>
+            <mat-field name="Passphrase" kind="password" label="@L[encrypted ? "backup.Plans.NewPassphrase" : "backup.Field.Passphrase"]" hint="@L[encrypted ? "backup.Plans.PassphraseKeep" : Model.IsCloud ? "backup.Plans.PassphraseCloud" : "backup.Plans.PassphraseHint"]" autocomplete="new-password" full />
             @if (encrypted)
             {
-                <mat-field name="RemovePassphrase" kind="switch" label="@L["backup.Plans.RemovePassphrase"]" value="false" full />
+                <mat-field name="RemovePassphrase" kind="switch" label="@L["backup.Plans.RemovePassphrase"]" value="false" full show-if="#TargetId" show-value="@Model.OtherTargets" />
             }
         </div>
     </div>

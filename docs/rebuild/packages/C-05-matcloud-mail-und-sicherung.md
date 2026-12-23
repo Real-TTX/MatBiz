@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [C-04, K-19, K-20]
-status: offen
+status: fertig
 ---
 
 # C-05 · Mail und Sicherungen über MatCloud
@@ -116,22 +116,22 @@ Cloud (Tageslimit 429, voller Speicher 507) erscheinen wörtlich und zerstören 
 
 ## Fertig, wenn
 
-- [ ] `MailWayTests` (aus K-20) um den Tabellentest `The_way_follows_the_route_matsmtp_the_own_server_and_the_cloud` erweitert (nach
+- [x] `MailWayTests` (aus K-20) um den Tabellentest `The_way_follows_the_route_matsmtp_the_own_server_and_the_cloud` erweitert (nach
       `The_way_of_a_mail_follows_the_route_and_what_is_set_up` in MatBill): alle Kombinationen aus Weg, MatSMTP gesetzt, eigener Server
       eingerichtet, Cloud verbunden, Cloud verfügbar und `mail.useCloud`.
-- [ ] Test `A_mail_through_MatCloud_carries_the_company_as_sender_name_and_reply_to` (der Fake sieht `senderName`, `replyTo`, Anhang).
-- [ ] Test `The_daily_limit_defers_the_rest_and_counts_no_failed_attempt`: nach 429 steht die Meldung der Cloud in `MailDelivery.Error`,
+- [x] Test `A_mail_through_MatCloud_carries_the_company_as_sender_name_and_reply_to` (der Fake sieht `senderName`, `replyTo`, Anhang).
+- [x] Test `The_daily_limit_defers_the_rest_and_counts_no_failed_attempt`: nach 429 steht die Meldung der Cloud in `MailDelivery.Error`,
       `Attempts` ist unverändert, die übrigen Mails warten, eine Stunde später (gestellte Uhr) gehen sie hinaus.
-- [ ] Test `A_mail_too_large_or_with_too_many_recipients_is_refused_before_MatCloud_is_asked`.
-- [ ] Test `A_plan_backs_up_to_MatCloud_encrypted_and_the_backup_comes_back` (übernommen aus MatBill): hochladen, auflisten,
+- [x] Test `A_mail_too_large_or_with_too_many_recipients_is_refused_before_MatCloud_is_asked`.
+- [x] Test `A_plan_backs_up_to_MatCloud_encrypted_and_the_backup_comes_back` (übernommen aus MatBill): hochladen, auflisten,
       wiederherstellen; der Fake hat nur verschlüsselte Bytes gesehen und `keep` höchstens 10.
-- [ ] Tests `A_plan_for_MatCloud_without_a_password_cannot_be_saved`, `Only_backups_of_this_instance_are_deleted` und
+- [x] Tests `A_plan_for_MatCloud_without_a_password_cannot_be_saved`, `Only_backups_of_this_instance_are_deleted` und
       `A_full_storage_fails_the_run_with_the_words_of_MatCloud_and_deletes_nothing` (507).
-- [ ] Test `A_device_removed_in_MatCloud_stops_mail_through_it` (übernommen): der Weg wird „kein Weg" mit Begründung, `Auto` fällt nicht
+- [x] Test `A_device_removed_in_MatCloud_stops_mail_through_it` (übernommen): der Weg wird „kein Weg" mit Begründung, `Auto` fällt nicht
       still auf nichts zurück.
-- [ ] Ende zu Ende (Playwright, `tests/e2e/flows/`): ohne Verbindung fehlt „MatCloud" in „Senden über" und bei den Zielarten; die Karte
+- [x] Ende zu Ende (Playwright, `tests/e2e/flows/`): ohne Verbindung fehlt „MatCloud" in „Senden über" und bei den Zielarten; die Karte
       MatCloud zeigt keine Schalter. Mit Verbindung laufen Versand und Sicherung in den Integrationstests gegen den Fake.
-- [ ] Texte deutsch und englisch (die Sätze von MatCloud bleiben deutsch und unverändert), Architekturtests grün (kein
+- [x] Texte deutsch und englisch (die Sätze von MatCloud bleiben deutsch und unverändert), Architekturtests grün (kein
       MatPlatform-Typ außerhalb des Hosts), Build ohne Warnung.
 
 ## Hinweise
@@ -145,3 +145,44 @@ Cloud (Tageslimit 429, voller Speicher 507) erscheinen wörtlich und zerstören 
   nicht; die Seite des Plans sagt das beim Ziel MatCloud. Hochladen darf zwei Stunden dauern (`MatCloudOptions.BackupTimeout`).
 - Die Meldungen von MatCloud sind deutsch (`ApiError.message`). In der englischen Oberfläche stehen sie als Zitat hinter einem englischen
   Einleitungssatz. `MailSender` gehört K-20; dieses Paket ändert dort nur die Behandlung von `MailDeferredException`.
+
+## Umsetzung (23.12.2026)
+
+- **Contracts** 0.42.0: `Connections/CloudServiceDtos.cs` (`CloudErrors`, `CloudMailStatusDto`, `CloudMailDto`, `CloudAttachmentDto`, `CloudBackupDto`,
+  `CloudStorageDto`); `MailStatusDto.MessageKey`, `.PausedUntil`, `.OwnServerFirst`; `MailCloudDto`; `BackupErrors.CloudNeedsPassword`;
+  `BackupFileDto.Key`, `.Device`. Keine Migration.
+- **Kern:** `ICloudAccount` mit Mail und Sicherungen (dazu `KnownMail`, `KnownStorage`: das zuletzt Gehörte, ohne zu fragen), `CloudMailTransport`,
+  `CloudMailPause` (eine Pause für die Installation, in `mail.cloudPausedUntil` und `mail.cloudPausedWhy`), `MailDeferredException`.
+  `IMailTransport` hat Vorgaben bekommen (`PrepareAsync`, `MessageKey`, `PausedUntil`, `OpensAgainAt`, `MayArriveUnheard`); vorhandene Transporte
+  bleiben, wie sie sind.
+- **Host:** `MatCloudAccount.Services.cs`, `CloudMemory` (Mailstatus fünf Minuten, ein Fehler eine Minute), `MatCloudBackupStore` mit Provider,
+  `CloudBackups` (der Stand für Karte, Seiten und Aufgabe), `CloudBackupTodos`, `Pages/Shared/_CloudBackups.cshtml`.
+- **Eine Mail geht nie von selbst zweimal hinaus.** MatCloud kennt keinen Schlüssel gegen doppeltes Senden. Deshalb zählt, ob die Mail schon unterwegs war:
+  - nicht begonnen (keine Verbindung): ein gewöhnlicher Fehlversuch, sie wird wieder versucht;
+  - begonnen und keine Antwort, eine unlesbare Antwort, 5xx außer 503 und außer 502 mit Worten von MatCloud: sofort fehlgeschlagen
+    (`cloud_mail_unknown`) mit dem Rat, dort unter „Gesendete Mails" nachzusehen; der Inhalt bleibt, nur ein Mensch sendet sie noch einmal; die
+    übrigen Mails warten zehn Minuten;
+  - Prozess zu Ende, während sie unterwegs war: Der Versuch steht vor dem Senden in der Zeile. Nach 15 Minuten ohne Ergebnis gilt sie als oben
+    fehlgeschlagen.
+- **429, 403, 503:** Pause von einer Stunde für alle Firmen, weil sie sich das Konto teilen. Die Mail, die es erfuhr, zeigt den Satz von MatCloud, die
+  übrigen und die Seiten aller Firmen den eigenen von MatBiz. Eine gelungene Mail oder eine neue Verbindung beendet die Pause.
+- **Sicherung:** Hochgeladen wird nur, was mit `.mbbackup.enc` endet und auch so beginnt; danach zählen Größe und SHA-256 der Antwort. Ältere gehen erst
+  nach einem gelungenen Hochladen, nur eigene (`OwnDevice`, vor dem Löschen frisch gefragt) und nur die desselben Plans. Wird MatBiz mittendrin
+  beendet, steht der Lauf als fehlgeschlagen da und der Plan bleibt fällig. „Jetzt sichern" läuft zu Ende, auch wenn die Seite verlassen wird.
+- **Sätze von MatCloud** (nur bei Mail und Sicherung) stehen als Zitat, höchstens 300 Zeichen, ohne Steuerzeichen und ohne den Schlüssel des Geräts.
+- **Zurückgespielte Kopie.** Hat der Server beim Zurückspielen eine eigene Verbindung, bleibt sie, und die des Originals wird nicht übernommen. Sonst kommt
+  die Verbindung mit der Sicherung zurück (dasselbe Gerät), und alle Pläne nach MatCloud sind danach ausgeschaltet. Beides sagt das Ergebnis der
+  Wiederherstellung; die Auswahl aus MatCloud sagt vorher, dass nur ein Server dorthin sichern soll. MatCloud selbst kann Original und Kopie nicht
+  unterscheiden: Wer den Plan auf der Kopie einschaltet, während das Original läuft, teilt sich mit ihm die letzten zehn.
+
+Abweichungen:
+
+- **`keep` ist immer 10**, nicht `KeepLast`: MatCloud zählt alle Sicherungen des Geräts zusammen, ein Plan mit `KeepLast` 2 hätte die der anderen Pläne
+  gelöscht. Auf `KeepLast` (höchstens 10) kürzt danach die Aufbewahrung des Plans; 0 heißt wie bisher „nie löschen", dann gelten die zehn von MatCloud.
+- Der Schlüssel der Aufgabe ist `kernel.backup.cloud.failed` (die Senke verlangt das Modul am Anfang). Sie steht in jeder Firma, sichtbar nur für
+  Administratoren, und nennt die Worte von MatCloud nicht.
+- `MailDeferredException` trägt statt eines Satzes auch eine `BizException`, damit der Satz in der Sprache der Firma erscheint.
+- Zehn Sekunden je Frage setzt jetzt `CloudAnswers` durch: MatPlatform hat eine Grenze für alle Fragen, eine Mail mit Anhang braucht mehr (drei Minuten).
+- Die Schalter und der Speicher stehen auf `/Settings/Connections/MatCloud`; die Karte der Übersicht nennt nur den Stand (sie hat keinen Platz für ein
+  Formular). Die Zahlen stammen aus der letzten Antwort; nach einem Neustart bringt sie „Prüfen".
+- C-10 ist nicht gebaut: `IMail.StatusAsync` und `connections.Mail.*` liefern die Zeilen für dessen Karte.

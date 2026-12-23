@@ -42,7 +42,7 @@ internal static class BackupView
         {
             BackupTargetKind.Smb => $"\\\\{target.Host}\\{target.Share}" + (string.IsNullOrEmpty(target.Path) ? string.Empty : "\\" + target.Path.Replace('/', '\\')),
             BackupTargetKind.Local => string.IsNullOrEmpty(target.Path) ? Text.T("backup.Targets.DefaultFolder") : target.Path,
-            _ => target.Path,
+            _ => Text.T("backup.Targets.CloudWhere"),
         };
     }
 

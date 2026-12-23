@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using MatBiz.Contracts;
 using MatBiz.Kernel.Texts;
 using MimeKit;
 
@@ -21,7 +22,10 @@ public static class MailErrors
         ArgumentNullException.ThrowIfNull(ex);
         var text = ex switch
         {
-            MailTransportException transport => transport.Message,
+            MailTransportException { InnerException: BizException reason } => Words(reason, language),
+            MailDeferredException { InnerException: BizException reason } => Words(reason, language),
+            BizException reason => Words(reason, language),
+            MailTransportException or MailDeferredException => ex.Message,
             AuthenticationException => Text.In(language, "mail.Error.AuthFailed"),
             SmtpCommandException smtp => Text.In(language, "mail.Error.Refused", smtp.Message),
             SmtpProtocolException => Text.In(language, "mail.Error.Unexpected"),
@@ -33,6 +37,8 @@ public static class MailErrors
         };
         return text.Length > Length ? text[..Length] : text;
     }
+
+    private static string Words(BizException reason, string language) => Text.In(language, reason.TextKey, [.. reason.Args]);
 }
 
 /// <summary>A way said no with a sentence for people (MatCloud: "the limit of 200 mails a day is reached").</summary>
@@ -51,4 +57,33 @@ public sealed class MailTransportException : Exception
         : base(message, inner)
     {
     }
+
+    /// <summary>The reason as a text of the catalogue: the log of the company gets it in its language.</summary>
+    public MailTransportException(BizException reason)
+        : base(reason?.Code, reason)
+    {
+    }
+
+    /// <summary>
+    /// Trying again by itself is no use or a danger (C-05): the mail never fits, or it may have gone out already. It stays failed at once; a person
+    /// can still send it again.
+    /// </summary>
+    public bool IsFinal { get; init; }
+}
+
+/// <summary>
+/// A way takes no mail for a while (C-05: the daily limit of MatCloud is reached): no failed attempt, the mail waits until <see cref="Until"/>, and no
+/// other mail goes over this way in the same pass.
+/// </summary>
+public sealed class MailDeferredException : Exception
+{
+    public MailDeferredException(DateTimeOffset until, string message)
+        : base(message) => Until = until;
+
+    /// <summary>The reason as a text of the catalogue: the log of the company gets it in its language.</summary>
+    public MailDeferredException(DateTimeOffset until, BizException reason)
+        : base(reason?.Code, reason) => Until = until;
+
+    /// <summary>When the way may be tried again.</summary>
+    public DateTimeOffset Until { get; }
 }
