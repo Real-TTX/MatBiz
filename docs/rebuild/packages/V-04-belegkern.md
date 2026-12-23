@@ -307,7 +307,7 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.slip`, `test.bill` liegen in
   `tests/MatBiz.Tests/Documents/DocumentsFactory.cs`.
 - **Versionen und Prüfung:** `MatBiz.Domain` 0.7.0, `MatBiz.Contracts` 0.27.0 (auf V-13); mit den Korrekturen aus R-01
-  0.14.0 und 0.38.0. Der Architekturtest `DocumentTests` prüft, dass `Document`, `DocumentLine`, `DocumentLink` intern sind und der Kern seine Interna nur Testprojekten öffnet (das Modul Dokumente hat eine
+  0.16.0 und 0.40.0. Der Architekturtest `DocumentTests` prüft, dass `Document`, `DocumentLine`, `DocumentLink` intern sind und der Kern seine Interna nur Testprojekten öffnet (das Modul Dokumente hat eine
   eigene Entität `Document` in seinem Schema; ein Textvergleich über die Quellen taugt deshalb nicht).
 - **Offen für spätere Pakete:** V-05 baut Seiten und Editor auf `IDocuments`/`CalculateAsync`; V-06/V-09 melden ihre Belegarten an;
   V-07/V-08 hängen sich als `IDocumentIssueStep` an. Die Spalte `mat-lines` (U-02) braucht dieses Paket nicht.
