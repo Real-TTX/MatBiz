@@ -39,6 +39,9 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
     /// <summary>What the empty list says.</summary>
     public string EmptyTitle => EmptyKey is { } key ? T(key) : T("doc.List.Empty.Title", Type.Name);
 
+    /// <summary>What the button for a new document says: "Neu: …", or only the name of the type beside the plus (W-03).</summary>
+    public virtual string NewLabel => T("doc.List.New", Type.Name);
+
     /// <summary>The names of the states of the type.</summary>
     public IReadOnlyDictionary<string, DocumentStateDto> States { get; private set; } = new Dictionary<string, DocumentStateDto>();
 

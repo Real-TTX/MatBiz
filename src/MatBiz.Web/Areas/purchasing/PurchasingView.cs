@@ -11,6 +11,9 @@ public static class PurchasingView
     /// <summary>An amount of money, two places.</summary>
     public static string Money(decimal amount, string? currency) => DocumentFormat.Money(amount, currency, Language);
 
+    /// <summary>An amount as a script reads it (<c>84.00</c>).</summary>
+    public static string Invariant(decimal? amount) => (amount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>A price of one unit: two places, up to four when it has them.</summary>
     public static string Price(decimal price, string? currency) =>
         decimal.Round(price, 2) == price ? Money(price, currency) : DocumentFormat.Price(price, Language) + DocumentFormat.Nbsp + DocumentFormat.Symbol(currency);

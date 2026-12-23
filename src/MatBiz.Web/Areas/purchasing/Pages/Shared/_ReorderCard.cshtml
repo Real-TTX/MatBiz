@@ -8,12 +8,12 @@
     <div class="mat-card__body">
         @if (Model.Lines.Count > 0)
         {
-            <form method="post" asp-area="purchasing" asp-page="/Reorder" id="stock-reorder-form">
+            <form method="post" asp-area="purchasing" asp-page="/Reorder" id="stock-reorder-form" data-check-group>
                 <div class="mat-checks" role="group" aria-label="@L["purchasing.Reorder.Title"]">
                     @foreach (var line in Model.Lines)
                     {
                         <label class="mat-check" data-reorder-item="@line.ItemNumber">
-                            <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.CanOrder" disabled="@(!Model.CanOrder)" />
+                            <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.CanOrder" disabled="@(!Model.CanOrder)" data-check-item data-amount="@PurchasingView.Invariant(line.Amount)" data-money="@PurchasingView.Money(0m, line.Currency)" data-supplier="@line.SupplierId" />
                             <span class="mat-check__text">
                                 <span><strong>@line.ItemName</strong> · <span class="mat-nowrap">@PurchasingView.Quantity(line.Quantity, line.Unit)</span></span>
                                 <small class="mat-d-block mat-muted">@line.SupplierName · @L["purchasing.Reorder.Each", PurchasingView.Price(line.Price ?? 0m, line.Currency), line.Unit]</small>
@@ -21,7 +21,7 @@
                         </label>
                     }
                 </div>
-                <p class="mat-mt-3"><strong>@L["purchasing.Reorder.Total", string.Join(" + ", Model.Totals.Select(t => PurchasingView.Money(t.Net, t.Currency)))]</strong> · @(Model.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", Model.Suppliers])</p>
+                <partial name="/Areas/purchasing/Pages/Shared/_ReorderSum.cshtml" model="new ReorderSum(Model.Totals, Model.Suppliers)" />
                 @if (Model.CanOrder)
                 {
                     <button type="submit" class="mat-btn mat-btn--primary" data-reorder-do>@UiHtml.Icon("plus")<span>@L["purchasing.Reorder.Do"]</span></button>

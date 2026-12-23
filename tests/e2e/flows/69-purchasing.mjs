@@ -21,6 +21,15 @@ export default async function purchasing({ page, base, view, check, shot, noOver
     await page.waitForSelector('dialog[open] button[value="ok"]');
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.click('dialog[open] button[value="ok"]')]);
   };
+  /** The sum of a proposal follows its ticks and comes back as the server wrote it. */
+  const sumFollows = async form => {
+    const all = await text(`${form} p:has(strong)`);
+    const first = page.locator(`${form} input[name="Items"]`).first();
+    await first.setChecked(false, { force: true });
+    const less = await text(`${form} p:has(strong)`);
+    await first.setChecked(true, { force: true });
+    check(less !== all && await text(`${form} p:has(strong)`) === all, `${form}: the sum follows the ticks (${all} / ${less})`);
+  };
   const noPrice = async (scope, name) => check(!/\u20ac|EUR/.test(await text(scope)), `${name} shows no price`);
   const mark = `${view.width}-${Date.now().toString(36).slice(-5)}`.toUpperCase();
 
@@ -97,17 +106,22 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   await calm(page);
   await page.locator('#stock-reorder').scrollIntoViewIfNeeded();
   await shot('purchasing-stock-card');
+  await sumFollows('#stock-reorder-form');
   await go('#stock-reorder [data-reorder-adjust]');
   const mine = `[data-reorder-item]:has(input[value="${item}"])`;
   check((await text(mine)).includes('20 St') && (await text(mine)).includes('4,20'), `twenty at 4,20 are proposed (${await text(mine)})`);
   check(await page.locator('#purchasing-reorder input:not([type="checkbox"]):not([type="hidden"])').count() === 0, 'the list has checks and nothing to type');
 
-  // only this one
+  // only this one: the sum says what is ticked
+  await sumFollows('#purchasing-reorder');
   await page.evaluate(value => {
     for (const box of document.querySelectorAll('#purchasing-reorder input[name="Items"]')) {
       box.checked = box.value === value;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
     }
   }, item);
+  const sum = await text('#purchasing-reorder p:has(strong)');
+  check(sum === 'Alle zusammen 84,00 \u20ac netto \u00b7 1 Lieferant', `the sum is the one of the ticks (${sum})`);
   await calm(page);
   await shot('purchasing-reorder-chosen');
   await go('[data-reorder-do]');
@@ -120,6 +134,19 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   await calm(page);
   await shot('purchasing-editor');
 
+  // another currency: the prices follow it, and the line says that the supplier has it in euro; then back
+  const currency = async code => {
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle', timeout: 10000 }).catch(() => null), pick(page, '#doc-form [name="Input.Currency"]', code)]);
+    return text('[data-doc-lines]');
+  };
+  const dollars = await currency('USD');
+  check(dollars.includes('Euro'), `the line says that the condition is in euro (${dollars})`);
+  check(await noOverflow(page), `the editor in dollars fits ${view.width} px`);
+  await calm(page);
+  await shot('purchasing-editor-currency');
+  const euros = await currency('EUR');
+  check(!euros.includes('Euro') && euros.includes('4,20'), `in euro it is the price of the condition again (${euros})`);
+
   // nothing is proposed twice: the draft counts
   await open('/purchasing/Reorder');
   check(await page.locator(mine).count() === 0, 'the item is not proposed again');
@@ -128,6 +155,21 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   // ten are enough: the quantity on the page of its line
   await open(`/purchasing/Edit?id=${order}`);
   await go('#doc-form tbody tr[data-doc-line-id] [data-doc-line-link]');
+
+  // a number typed while the answer for the item is under way stays
+  const slow = '**/purchasing/Line*handler=Item*';
+  const sku = '#line-form [name="Line.Fields[supplierSku]"]';
+  await page.route(slow, async route => {
+    await new Promise(done => setTimeout(done, 700));
+    await route.continue();
+  });
+  const answered = page.waitForResponse(r => r.url().includes('handler=Item'));
+  await pick(page, '#line-form [name="Line.ItemId"]', item);
+  await page.fill(sku, 'AW-302');
+  await answered;
+  await page.waitForTimeout(300);
+  check(await page.inputValue(sku) === 'AW-302', `the number typed meanwhile stays (${await page.inputValue(sku)})`);
+  await page.unroute(slow);
   await page.fill('#line-form [name="Line.Quantity"]', '10');
   check(await noOverflow(page), `the page of a line fits ${view.width} px`);
   await calm(page);

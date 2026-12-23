@@ -2,6 +2,11 @@ using MatBiz.Contracts.Purchasing;
 
 namespace MatBiz.Web.Areas.Purchasing;
 
+/// <summary>What a proposal costs (<c>_ReorderSum</c>); <c>checks.js</c> lets it follow the ticks.</summary>
+/// <param name="Totals">The net sum for each currency.</param>
+/// <param name="Suppliers">How many suppliers get an order.</param>
+public sealed record ReorderSum(IReadOnlyList<ReorderTotalDto> Totals, int Suppliers);
+
 /// <summary>The card "Bestellvorschlag" on the page of the stock (<c>_ReorderCard</c>, W-03): the first items to order with a check each.</summary>
 /// <param name="Proposal">What should be ordered.</param>
 /// <param name="CanOrder">Whether the one who acts makes orders of it.</param>

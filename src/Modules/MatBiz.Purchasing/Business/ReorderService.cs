@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain;
@@ -118,15 +119,20 @@ public sealed class ReorderService
             return ([], []);
         }
 
+        // the stock counts every item that is low; whoever let one run out orders none of it
+        var active = (await _context.Items.FindManyAsync([.. below.Select(i => i.ItemId)], ct)).Where(i => i.Status == ItemStatus.Active).Select(i => i.AppId).ToHashSet();
+        below = [.. below.Where(i => active.Contains(i.ItemId))];
         List<Guid> ids = [.. below.Select(i => i.ItemId)];
         var way = (await _reader.OnOrderAsync(ids, ct)).ToDictionary(o => o.ItemId);
-        var conditions = (await _conditions.AllAsync(ids, null, ct)).ToLookup(c => c.ItemId);
+        var rows = await _conditions.RowsAsync(ids, null, ct);
+        var conditions = rows.Select(r => r.Condition).ToLookup(c => c.ItemId);
+        var gone = rows.Where(r => !r.SupplierUsable).Select(r => r.Condition.Id).ToHashSet();
         var currency = await _context.CurrencyAsync(ct);
         var (lines, covered) = (new List<ReorderLineDto>(), new List<Guid>());
         foreach (var item in below)
         {
             var source = ReorderRules.Choose(
-                conditions[item.ItemId].Select(c => new ReorderSource(c.Id, c.Price, c.Currency, c.MinQuantity, c.LeadTimeDays, c.IsPreferred, c.SupplierBlocked)), currency);
+                conditions[item.ItemId].Select(c => new ReorderSource(c.Id, c.Price, c.Currency, c.MinQuantity, c.LeadTimeDays, c.IsPreferred, c.SupplierBlocked || gone.Contains(c.Id))), currency);
             var condition = source is null ? null : conditions[item.ItemId].First(c => c.Id == source.Id);
             var (ordered, drafted) = way.TryGetValue(item.ItemId, out var known) ? (known.Ordered, known.Drafted) : (0m, 0m);
             var quantity = ReorderRules.Quantity(item.Available, item.ReorderLevel, item.TargetLevel, ordered + drafted, source?.MinQuantity ?? 0m);

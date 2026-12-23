@@ -33,7 +33,7 @@
                     @foreach (var line in able)
                     {
                         <label class="mat-check" data-reorder-item="@line.ItemNumber">
-                            <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.IsChosen(line)" data-check-item />
+                            <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.IsChosen(line)" data-check-item data-amount="@PurchasingView.Invariant(line.Amount)" data-money="@PurchasingView.Money(0m, line.Currency)" data-supplier="@line.SupplierId" />
                             <span class="mat-check__text">
                                 <span><strong>@line.ItemName</strong> · @PurchasingView.Quantity(line.Quantity, line.Unit)</span>
                                 <small class="mat-d-block mat-muted">@line.SupplierName · @L["purchasing.Reorder.Each", PurchasingView.Price(line.Price ?? 0m, line.Currency), line.Unit] · @PurchasingView.Money(line.Amount ?? 0m, line.Currency)</small>
@@ -42,7 +42,7 @@
                         </label>
                     }
                 </div>
-                <p class="mat-mt-3"><strong>@L["purchasing.Reorder.Total", string.Join(" + ", proposal.Totals.Select(t => PurchasingView.Money(t.Net, t.Currency)))]</strong> · @(proposal.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", proposal.Suppliers])</p>
+                <partial name="_ReorderSum" model="new ReorderSum(proposal.Totals, proposal.Suppliers)" />
                 <p class="mat-hint">@L["purchasing.Reorder.Drafts"]</p>
             </div>
         </div>

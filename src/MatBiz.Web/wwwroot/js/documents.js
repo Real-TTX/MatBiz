@@ -253,6 +253,12 @@
                 return;
             }
 
+            if (name === 'Input.Currency') {
+                // another currency: the page comes back with the prices in it and what the lines say about it (W-03)
+                form.requestSubmit(form.querySelector('[data-doc-enter]'));
+                return;
+            }
+
             if (name === 'Input.PaymentTerm') {
                 // another term: the due date follows it again
                 const due = form.querySelector('[name="Input.DueDate"]');
@@ -324,6 +330,7 @@
             const mine = ++choice;
             const names = ['Name', 'Description', 'Quantity', 'Unit', 'UnitPrice', 'RateClass'];
             const sent = Object.fromEntries(names.map(name => [name, field(name)?.value]));
+            const sentFields = Object.fromEntries([...form.elements].filter(el => el.name?.startsWith('Line.Fields[')).map(el => [el.name, el.value]));
             const ask = post(form, itemUrl);
             pending.add(ask);
             try {
@@ -352,7 +359,7 @@
                 // what is known for the fields of the type (the supplier's number of the item)
                 for (const [key, value] of Object.entries(answer.line.fields || {})) {
                     const el = form.elements.namedItem('Line.Fields[' + key + ']');
-                    if (el instanceof HTMLInputElement) {
+                    if (el instanceof HTMLInputElement && el.value === sentFields[el.name]) {
                         setValue(el, value ?? '');
                     }
                 }

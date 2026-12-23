@@ -74,6 +74,11 @@ public sealed class ReorderModel(ReorderService reorder, IBizHost host) : Purcha
             parts.Add(made.Covered.Count == 1 ? Text.T("purchasing.Reorder.AlreadyCovered.One") : Text.T("purchasing.Reorder.AlreadyCovered", made.Covered.Count));
         }
 
+        if (made.WithoutSupplier.Count > 0)
+        {
+            parts.Add(made.WithoutSupplier.Count == 1 ? Text.T("purchasing.Reorder.LostSupplier.One") : Text.T("purchasing.Reorder.LostSupplier", made.WithoutSupplier.Count));
+        }
+
         return string.Join(' ', parts);
     }
 

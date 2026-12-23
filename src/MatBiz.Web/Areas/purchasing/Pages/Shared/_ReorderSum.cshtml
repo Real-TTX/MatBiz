@@ -1,0 +1,4 @@
+@model MatBiz.Web.Areas.Purchasing.ReorderSum
+@using MatBiz.Web.Areas.Purchasing
+@* the sum of a proposal: of all items as the page comes, of the ticked ones once checks.js runs *@
+<p class="mat-mt-3" data-check-sum data-total="@L["purchasing.Reorder.Total", "{0}"]" data-one="@L["purchasing.Reorder.Suppliers.One"]" data-many="@L["purchasing.Reorder.Suppliers", "{0}"]"><strong>@L["purchasing.Reorder.Total", string.Join(" + ", Model.Totals.Select(t => PurchasingView.Money(t.Net, t.Currency)))]</strong> · <span>@(Model.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", Model.Suppliers])</span></p>

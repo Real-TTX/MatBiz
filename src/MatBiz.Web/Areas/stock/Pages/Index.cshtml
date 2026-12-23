@@ -31,6 +31,12 @@
     }
     <a class="mat-btn mat-btn--secondary" href="/stock/Stocktakes" data-stock-stocktakes>@UiHtml.Icon("list-checks")<span>@L["stock.Action.Stocktakes"]</span></a>
 }
+@section Scripts {
+    @if (Model.Proposal is not null)
+    {
+        <script src="/_content/MatBiz.Web/js/checks.js" asp-append-version="true"></script>
+    }
+}
 <div class="mat-stats" id="stock-figures">
     @if (sum.Value is not null)
     {

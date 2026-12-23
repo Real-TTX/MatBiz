@@ -286,7 +286,11 @@ public sealed class ConditionService
     /// The conditions with the names of supplier and item, for whoever may read them already; without those whose supplier or item is gone. The names come
     /// from two other modules, so the list is worked out in memory (as the stocks of W-01).
     /// </summary>
-    internal async Task<IReadOnlyList<SupplierConditionDto>> AllAsync(IReadOnlyCollection<Guid>? items, Guid? supplierId, CancellationToken ct, IReadOnlyCollection<Guid>? ids = null)
+    internal async Task<IReadOnlyList<SupplierConditionDto>> AllAsync(IReadOnlyCollection<Guid>? items, Guid? supplierId, CancellationToken ct, IReadOnlyCollection<Guid>? ids = null) =>
+        [.. (await RowsAsync(items, supplierId, ct, ids)).Select(r => r.Condition)];
+
+    /// <summary>The same with what the reorder proposal has to know: whether the contact is still an active supplier.</summary>
+    internal async Task<IReadOnlyList<ConditionRow>> RowsAsync(IReadOnlyCollection<Guid>? items, Guid? supplierId, CancellationToken ct, IReadOnlyCollection<Guid>? ids = null)
     {
         var query = _context.Db.SupplierCondition.AsNoTracking();
         if (items is not null)
@@ -315,28 +319,33 @@ public sealed class ConditionService
         var blocked = (await _context.Db.SupplierProfile.AsNoTracking().Where(p => p.IsBlocked).Select(p => p.SupplierId).ToListAsync(ct)).ToHashSet();
         return
         [
-            .. found.Where(c => suppliers.ContainsKey(c.SupplierId) && known.ContainsKey(c.ItemId)).Select(c => new SupplierConditionDto
-            {
-                Id = c.AppId,
-                SupplierId = c.SupplierId,
-                SupplierNumber = suppliers[c.SupplierId].Number,
-                SupplierName = suppliers[c.SupplierId].Name,
-                ItemId = c.ItemId,
-                ItemNumber = known[c.ItemId].Number,
-                ItemName = known[c.ItemId].Name,
-                Unit = known[c.ItemId].UnitLabel,
-                SupplierSku = c.SupplierSku,
-                Price = c.Price,
-                Currency = c.Currency,
-                MinQuantity = c.MinQuantity,
-                LeadTimeDays = c.LeadTimeDays,
-                IsPreferred = c.IsPreferred,
-                SupplierBlocked = blocked.Contains(c.SupplierId),
-                Revision = c.Revision,
-                Updated = c.UpdateDate,
-            }),
+            .. found.Where(c => suppliers.ContainsKey(c.SupplierId) && known.ContainsKey(c.ItemId)).Select(c => new ConditionRow(
+                new SupplierConditionDto
+                {
+                    Id = c.AppId,
+                    SupplierId = c.SupplierId,
+                    SupplierNumber = suppliers[c.SupplierId].Number,
+                    SupplierName = suppliers[c.SupplierId].Name,
+                    ItemId = c.ItemId,
+                    ItemNumber = known[c.ItemId].Number,
+                    ItemName = known[c.ItemId].Name,
+                    Unit = known[c.ItemId].UnitLabel,
+                    SupplierSku = c.SupplierSku,
+                    Price = c.Price,
+                    Currency = c.Currency,
+                    MinQuantity = c.MinQuantity,
+                    LeadTimeDays = c.LeadTimeDays,
+                    IsPreferred = c.IsPreferred,
+                    SupplierBlocked = blocked.Contains(c.SupplierId),
+                    Revision = c.Revision,
+                    Updated = c.UpdateDate,
+                },
+                suppliers[c.SupplierId] is { IsSupplier: true, Status: ContactStatus.Active })),
         ];
     }
+
+    /// <summary>A condition, and whether its contact is still an active supplier (<see cref="SupplierConditionDto.SupplierBlocked"/> is the block of the profile).</summary>
+    internal sealed record ConditionRow(SupplierConditionDto Condition, bool SupplierUsable);
 
     internal static IReadOnlyList<SupplierConditionDto> Sorted(IEnumerable<SupplierConditionDto> conditions) =>
         [.. conditions.OrderByDescending(c => c.IsPreferred).ThenBy(c => c.Price).ThenBy(c => c.SupplierName, StringComparer.CurrentCultureIgnoreCase)];

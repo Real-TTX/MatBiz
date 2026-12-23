@@ -47,7 +47,7 @@
             <h2 class="mat-card__title">@L["purchasing.Orders.Title"]</h2>
             @if (type.CanWrite && !profile.IsBlocked)
             {
-                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@(type.PagePath)/Edit?contact=@Model.Id" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", type.Name]</span></a>
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@(type.PagePath)/Edit?contact=@Model.Id" data-doc-new>@UiHtml.Icon("plus")<span>@type.Name</span></a>
             }
         </div>
         @if (Model.Orders.Count == 0)

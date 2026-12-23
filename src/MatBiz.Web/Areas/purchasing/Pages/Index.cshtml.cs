@@ -14,6 +14,8 @@ public sealed class IndexModel(IServiceProvider services) : DocumentListPage(ser
     /// <summary>Whether there is a reorder proposal: it needs the module stock.</summary>
     public bool HasProposal { get; } = services.GetRequiredService<ReorderService>().Available;
 
+    public override string NewLabel => Type.Name;
+
     protected override string TypeId => PurchasingDocuments.Order;
 
     protected override string? ExportType => PurchasingDocuments.Order;
