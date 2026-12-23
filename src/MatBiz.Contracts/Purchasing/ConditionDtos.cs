@@ -115,3 +115,7 @@ public sealed record SupplierProfileInput
     /// <summary>The revision the client saw; null does not check.</summary>
     public long? Revision { get; init; }
 }
+
+/// <summary>What a delete of a record of the module carries.</summary>
+/// <param name="Revision">The revision the client saw; null does not check.</param>
+public sealed record PurchasingRevisionInput(long? Revision = null);
