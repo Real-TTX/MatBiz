@@ -1,0 +1,15 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["purchasing.Orders.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Orders.Sub"].Value;
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="/purchasing/Conditions" data-conditions>@UiHtml.Icon("tag")<span>@L["purchasing.Action.Conditions"]</span></a>
+    @if (Model.Type.CanWrite && Model.List.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@(Model.Href)/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", Model.Type.Name]</span></a>
+    }
+}
+<partial name="/Pages/Shared/Documents/_DocumentList.cshtml" model="Model" />

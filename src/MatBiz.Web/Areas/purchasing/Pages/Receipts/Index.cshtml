@@ -1,0 +1,9 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Receipts.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["ActiveHref"] = "/purchasing/Receive";
+    ViewData["Title"] = L["purchasing.Receipts.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Receipts.Sub"].Value;
+}
+<partial name="/Pages/Shared/Documents/_DocumentList.cshtml" model="Model" />

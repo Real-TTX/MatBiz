@@ -4,6 +4,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Lists;
+using MatBiz.Kernel.Transfer;
 using MatBiz.Web.Lists;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,6 +32,9 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
 
     /// <summary>The text of the empty list when the module has a better one than "Noch kein Beleg der Art …"; null for that one.</summary>
     protected virtual string? EmptyKey => null;
+
+    /// <summary>The CSV source of the list (<c>IExportSource.Type</c>, W-03): its page offers "Exportieren" to whoever may; null for none.</summary>
+    protected virtual string? ExportType => null;
 
     /// <summary>What the empty list says.</summary>
     public string EmptyTitle => EmptyKey is { } key ? T(key) : T("doc.List.Empty.Title", Type.Name);
@@ -68,7 +72,8 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
 
             var today = await Service<ICompanyClock>().TodayAsync(ct);
             var page = await Documents.ListAsync(DocumentLists.Query(TypeId, state.Request, definition, today), ct);
-            List = ListViews.Page(definition, state, DocumentLists.Result(page), Href);
+            var export = ExportType is { } source ? await ListExport.HrefAsync(Service<ITransfers>(), source, state.Request, ct) : null;
+            List = ListViews.Page(definition, state, DocumentLists.Result(page), Href, export);
             return Page();
         }
         catch (BizException ex) when (Refusal(ex) is { } refused)

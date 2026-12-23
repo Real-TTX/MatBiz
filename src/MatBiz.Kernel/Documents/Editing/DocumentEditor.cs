@@ -196,10 +196,20 @@ internal sealed class DocumentEditor(
             RateClass = line.RateClass,
             PriceSource = typed is null ? offer?.Label : null,
             PriceMissing = typed is null && offer is null,
-            Fields = offer?.Fields is { Count: > 0 } known
-                ? type.LineFields.Where(f => known.ContainsKey(f.Key)).ToDictionary(f => f.Key, f => JsonSerializer.SerializeToElement(known[f.Key]), StringComparer.Ordinal)
-                : null,
+            Fields = FieldsOf(type, offer),
         };
+    }
+
+    /// <summary>
+    /// What the source of the price knows for the fields of the line. Of a document that buys every text of the line is named, empty without one: another item
+    /// must not keep the supplier's number of the one before.
+    /// </summary>
+    private static Dictionary<string, JsonElement>? FieldsOf(DocumentTypeDefinition type, PriceOffer? offer)
+    {
+        var fields = type.LineFields
+            .Where(f => offer?.Fields?.ContainsKey(f.Key) == true || (type.Direction == TaxDirection.Input && f.Type == DocumentFieldType.Text))
+            .ToDictionary(f => f.Key, f => JsonSerializer.SerializeToElement(offer?.Fields?.GetValueOrDefault(f.Key) ?? string.Empty), StringComparer.Ordinal);
+        return fields.Count == 0 ? null : fields;
     }
 
     public async Task<DocumentInput> RepriceAsync(string typeId, DocumentInput input, bool recognise = false, CancellationToken ct = default)

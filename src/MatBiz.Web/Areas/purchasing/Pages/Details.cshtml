@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.DetailsModel
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    var title = view.Type.Name + " " + (view.Document.Number ?? L["doc.Editor.Draft"].Value);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { view.Document.Contact?.Name, view.Document.StateLabel ?? view.Document.State }.Where(p => !string.IsNullOrEmpty(p)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Orders.Title"].Value, view.ListHref), (title, null) };
+    ViewData["Width"] = "wide";
+}
+@if (view.Tabs is { } tabs)
+{
+    <partial name="_RecordTabs" model="tabs" />
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (view.Attachments is { } attachments)
+{
+    <partial name="_Attachments" model="attachments" />
+}
+else
+{
+    <partial name="/Pages/Shared/Documents/_DocumentView.cshtml" model="view" />
+}

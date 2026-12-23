@@ -1,5 +1,6 @@
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Stock;
@@ -42,6 +43,9 @@ public sealed class StockModule : BizModule
 
     /// <summary>Whether confirmed orders hold goods and completed ones book them out.</summary>
     public const string BookSales = "stock.bookSales";
+
+    /// <summary>Whether goods receipts of the module purchasing bring their goods in (W-03).</summary>
+    public const string BookPurchasing = "stock.bookPurchasing";
 
     /// <summary>What takes the goods of an order out of the stock: its delivery notes or the completed order, never both.</summary>
     public const string IssueOn = "stock.issueOn";
@@ -120,6 +124,12 @@ public sealed class StockModule : BizModule
             Options = [new SettingOption(IssueOnDelivery, "stock.Setting.IssueOn.Delivery"), new SettingOption(IssueOnOrder, "stock.Setting.IssueOn.Order")],
             Group = "stock.Setting.Group.Orders",
         })
+        .Setting(new SettingDefinition(BookPurchasing, "stock.Setting.BookPurchasing", SettingType.Bool)
+        {
+            Default = "true",
+            HintKey = "stock.Setting.BookPurchasing.Hint",
+            Group = "stock.Setting.Group.Purchasing",
+        })
         .Setting(new SettingDefinition(Valuation, "stock.Setting.Valuation", SettingType.Select)
         {
             Default = ValuationAverage,
@@ -133,6 +143,8 @@ public sealed class StockModule : BizModule
         .On<StockEventHandler>(SalesEvents.OrderCancelled)
         .On<DeliveryHandler>(SalesEvents.DeliveryIssued)
         .On<DeliveryHandler>(SalesEvents.DeliveryCancelled)
+        .On<GoodsReceiptHandler>(PurchasingEvents.GoodsReceived)
+        .On<GoodsReceiptHandler>(PurchasingEvents.GoodsReversed)
         .On<StockItemHandler>(ItemUpdatedEvent)
         .On<StockModuleHandler>(ModuleEvents.Enabled)
         .RecordType(LocationType, "stock.Record.Location", "pin", "/stock/Locations/Edit?id={id}", Manage)
@@ -154,6 +166,7 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new StockBookingService(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockEventHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new DeliveryHandler(sp.GetRequiredService<OrderStock>()));
+        services.AddScoped(sp => new GoodsReceiptHandler(new GoodsStock(sp.GetRequiredService<StockContext>())));
         services.AddScoped(sp => new StockItemHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>()));
         services.AddList(StockLists.Levels, "/stock", (sp, ct) => sp.GetRequiredService<StockService>().ListDefinitionAsync(ct));

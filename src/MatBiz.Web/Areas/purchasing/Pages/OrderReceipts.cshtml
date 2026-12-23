@@ -1,0 +1,92 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.OrderReceiptsModel
+@using MatBiz.Domain.Documents
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/purchasing";
+    var drafted = Model.Order.Lines.Any(l => l.Drafted != 0m);
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card" data-order-open>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["doc.Lines.Title"]</h2>
+        @if (Model.CanBook)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/purchasing/Receive?id=@Model.Id" data-receive>@UiHtml.Icon("download")<span>@L["purchasing.Action.Receive"]</span></a>
+        }
+    </div>
+    <mat-table caption="@L["doc.Lines.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["purchasing.Column.Item"]</th>
+                <th scope="col" class="mat-num">@L["purchasing.Column.Ordered"]</th>
+                <th scope="col" class="mat-num">@L["purchasing.Column.Received"]</th>
+                @if (drafted)
+                {
+                    <th scope="col" class="mat-num">@L["purchasing.Column.Drafted"]</th>
+                }
+                <th scope="col" class="mat-num">@L["purchasing.Column.Open"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Model.Order.Lines)
+            {
+                <tr data-order-line="@line.OrderLineId">
+                    <td class="mat-table__primary" data-label="@L["purchasing.Column.Item"]">
+                        <div class="mat-text-start">
+                            <span>@line.Name</span>
+                            @if (line.ItemNumber is { Length: > 0 } number)
+                            {
+                                <div class="mat-small mat-text-muted mat-mono mat-nowrap">@number</div>
+                            }
+                        </div>
+                    </td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Ordered"]">@PurchasingView.Quantity(line.Ordered, line.Unit)</td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Received"]" data-received>@PurchasingView.Quantity(line.Received, line.Unit)</td>
+                    @if (drafted)
+                    {
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Drafted"]">@PurchasingView.Quantity(line.Drafted, line.Unit)</td>
+                    }
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Open"]" data-open><strong>@PurchasingView.Quantity(line.Open, line.Unit)</strong></td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+</div>
+<div class="mat-card" data-order-receipts>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Receipts.Title"]</h2></div>
+    @if (Model.Receipts.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["purchasing.Receipts.None"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["purchasing.Receipts.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["doc.List.Column.Number"]</th>
+                    <th scope="col">@L["purchasing.Field.ReceiptDate"]</th>
+                    <th scope="col">@L["purchasing.Field.DeliveryNote"]</th>
+                    <th scope="col">@L["doc.List.Column.State"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Receipts)
+                {
+                    var number = r.Number ?? L["doc.Editor.Draft"].Value;
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["doc.List.Column.Number"]">
+                            @if (Model.HrefOf(r) is { } href) { <a href="@href">@number</a> } else { @number }
+                        </td>
+                        <td class="mat-nowrap" data-label="@L["purchasing.Field.ReceiptDate"]">@PurchasingView.Day(r.ReceiptDate)</td>
+                        <td data-label="@L["purchasing.Field.DeliveryNote"]">@(r.DeliveryNote ?? "\u2013")</td>
+                        <td data-label="@L["doc.List.Column.State"]"><span class="mat-pill @(r.Phase switch { DocumentPhase.Issued => "mat-pill--ok", DocumentPhase.Cancelled => "mat-pill--error", _ => null })">@r.StateLabel</span></td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

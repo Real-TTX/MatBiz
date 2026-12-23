@@ -27,6 +27,9 @@ internal sealed record LedgerLine(ItemRef Item, Location Location, StockMovement
 
     public decimal? UnitCost { get; init; }
 
+    /// <summary>What a unit cost of goods that are taken out because they never should have come in (W-03): that cost leaves the average with them.</summary>
+    public decimal? CostBack { get; init; }
+
     public string? Note { get; init; }
 
     /// <summary>What this line comes from instead of the source: the other location of a transfer.</summary>
@@ -72,7 +75,9 @@ internal sealed class StockLedger(StockContext context)
             var total = before;
             foreach (var (line, _) in item)
             {
-                average = StockRules.Average(total, average, line.Kind == StockMovementKind.Receipt ? line.Quantity : 0m, line.UnitCost);
+                average = line.CostBack is { } back
+                    ? StockRules.AverageWithout(total, average, -line.Quantity, back)
+                    : StockRules.Average(total, average, line.Kind == StockMovementKind.Receipt ? line.Quantity : 0m, line.UnitCost);
                 total += line.Quantity;
             }
 

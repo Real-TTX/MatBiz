@@ -1,0 +1,125 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.ReceiveModel
+@using MatBiz.Contracts.Purchasing
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Order is { } shown ? L["purchasing.Record.OrderTitle", shown.Number ?? string.Empty].Value : L["purchasing.Receive.Title"].Value;
+    ViewData["PageSub"] = Model.Order is { } of ? of.SupplierName : L["purchasing.Receive.Sub"].Value;
+    ViewData["ActiveHref"] = "/purchasing/Receive";
+    if (Model.Order is not null)
+    {
+        ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Receive.Title"].Value, "/purchasing/Receive"), (Model.Order.Number ?? string.Empty, null) };
+    }
+}
+@section TopActions {
+    @if (Model.Order is null)
+    {
+        <a class="mat-btn mat-btn--secondary" href="/purchasing/Receipts" data-receipts>@UiHtml.Icon("list")<span>@L["purchasing.Receipts.Title"]</span></a>
+    }
+}
+@if (Model.Order is { } order)
+{
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (Model.Draft is { } draft)
+    {
+        <div class="mat-alert mat-alert--info" role="status" data-receive-draft>
+            <div class="mat-alert__body">@L["purchasing.Receive.Drafts"] <a href="/purchasing/Receipts/Edit?id=@draft.Id">@L["purchasing.Receive.OpenDraft"]</a></div>
+        </div>
+    }
+    @if (Model.NoCost is { } currency)
+    {
+        <div class="mat-alert mat-alert--info" role="status" data-receive-nocost>
+            <div class="mat-alert__body">@L["purchasing.Receive.NoCost", currency]</div>
+        </div>
+    }
+    @if (Model.Open.Count == 0)
+    {
+        <div class="mat-card"><div class="mat-card__body"><p class="mat-muted" data-receive-none>@L["purchasing.Error.NothingOpen"]</p></div></div>
+    }
+    else
+    {
+        <form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-id="@Model.Id" id="purchasing-receive">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Receive.Lines"]</h2></div>
+                <mat-table caption="@L["purchasing.Receive.Lines"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["purchasing.Column.Item"]</th>
+                            <th scope="col" class="mat-num">@L["purchasing.Column.Ordered"]</th>
+                            <th scope="col" class="mat-num">@L["purchasing.Column.Received"]</th>
+                            <th scope="col" class="mat-num">@L["purchasing.Column.Open"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in Model.Open)
+                        {
+                            <tr data-receive-line="@line.OrderLineId">
+                                <td class="mat-table__primary" data-label="@L["purchasing.Column.Item"]">
+                                    <div class="mat-text-start">
+                                        <span>@line.Name</span>
+                                        @if (line.ItemNumber is { Length: > 0 } || line.SupplierSku is { Length: > 0 })
+                                        {
+                                            <div class="mat-small mat-text-muted mat-mono">@string.Join(" \u00b7 ", new[] { line.ItemNumber, line.SupplierSku }.Where(p => !string.IsNullOrEmpty(p)))</div>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Ordered"]">@PurchasingView.Quantity(line.Ordered, line.Unit)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Received"]">@PurchasingView.Quantity(line.Received, line.Unit)</td>
+                                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Open"]"><strong>@PurchasingView.Quantity(line.Open, line.Unit)</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__body mat-form__grid">
+                    <mat-field name="DeliveryNote" label="@L["purchasing.Field.DeliveryNote"]" value="@Model.DeliveryNote" maxlength="100" />
+                    <mat-field name="ReceiptDate" kind="date" label="@L["purchasing.Field.ReceiptDate"]" value="@(Model.ReceiptDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" />
+                    @if (Model.Locations.Count > 0)
+                    {
+                        <mat-field name="LocationId" kind="select" label="@L["purchasing.Field.Location"]" options="Model.Locations" value="@(Model.LocationId?.ToString("D"))" />
+                    }
+                </div>
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary" data-receive-all>@UiHtml.Icon("check")<span>@L["purchasing.Receive.All"]</span></button>
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Part" asp-route-id="@Model.Id" data-receive-part>@UiHtml.Icon("edit")<span>@L["purchasing.Receive.Part"]</span></button>
+            </div>
+        </form>
+    }
+}
+else if (Model.Expected.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("download", L["purchasing.Receive.Empty.Title"].Value, L["purchasing.Receive.Empty.Text"].Value, false, "/purchasing/Receipts", L["purchasing.Receipts.Title"].Value))" />
+}
+else
+{
+    <div class="mat-card" id="purchasing-expected">
+        <mat-table caption="@L["purchasing.Receive.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["purchasing.Column.Order"]</th>
+                    <th scope="col">@L["purchasing.Column.Supplier"]</th>
+                    <th scope="col">@L["purchasing.Field.ExpectedDate"]</th>
+                    <th scope="col">@L["doc.List.Column.State"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model.Expected)
+                {
+                    <tr data-expected="@o.Number">
+                        <td class="mat-table__primary mat-mono" data-label="@L["purchasing.Column.Order"]"><a href="/purchasing/Receive?id=@o.OrderId">@o.Number</a></td>
+                        <td data-label="@L["purchasing.Column.Supplier"]">@o.SupplierName</td>
+                        <td class="mat-nowrap" data-label="@L["purchasing.Field.ExpectedDate"]">
+                            @PurchasingView.Day(o.ExpectedDate)
+                            @if (o.IsLate) { <span class="mat-pill mat-pill--warn">@L["purchasing.Receive.Late"]</span> }
+                        </td>
+                        <td data-label="@L["doc.List.Column.State"]"><span class="mat-pill @(o.State == PurchaseOrderStates.PartiallyReceived ? "mat-pill--warn" : "mat-pill--info")">@o.StateLabel</span></td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}

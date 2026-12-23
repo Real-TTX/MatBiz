@@ -55,6 +55,23 @@ public static class StockRules
     }
 
     /// <summary>
+    /// The moving average after <paramref name="taken"/> goods left that had come in by mistake at <paramref name="unitCost"/>: what they brought into the
+    /// value leaves with them, so a receipt that is taken back at once leaves the average as it was before. The average stays as it is when nothing is left,
+    /// and when others took so much meanwhile that the rest would be worth less than nothing.
+    /// </summary>
+    public static decimal? AverageWithout(decimal onHand, decimal? average, decimal taken, decimal unitCost)
+    {
+        var left = onHand - taken;
+        if (average is not { } before || taken <= 0m || left <= 0m)
+        {
+            return average;
+        }
+
+        var value = (onHand * before) - (taken * unitCost);
+        return value < 0m ? average : RoundCost(value / left);
+    }
+
+    /// <summary>
     /// What a stock is worth at <paramref name="average"/>, not rounded; null when nobody knows what it cost. A stock below zero is worth less than
     /// nothing, so the values of the locations always add up to the value of the item.
     /// </summary>
