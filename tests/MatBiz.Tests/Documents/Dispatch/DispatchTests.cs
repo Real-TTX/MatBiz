@@ -171,8 +171,8 @@ public sealed class DispatchTests(PaymentsFactory app)
         Assert.Equal("mail_sent", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput()))));
 
         // "Erneut senden" by somebody who saw the first one; MatBiz by itself never
-        Assert.Equal("mail_sent", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Attempt: 2), automatic: true))));
-        await app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Attempt: 2)));
+        Assert.Equal("mail_sent", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Attempt: 3), automatic: true))));
+        await app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Attempt: 3)));
         await app.SendMailAsync();
         Assert.Equal(2, app.MailsTo(to).Count);
 
@@ -201,7 +201,7 @@ public sealed class DispatchTests(PaymentsFactory app)
         var row = Assert.Single(await app.DispatchesAsync(admin, invoice.Id));
         Assert.Equal((DispatchState.Unclear, true), (row.State, row.IsAutomatic));
         Assert.Equal("mail_unclear", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput()))));
-        Assert.Equal("mail_unclear", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Attempt: 2), automatic: true))));
+        Assert.Equal("mail_unclear", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Attempt: 3), automatic: true))));
         app.Clock.Advance(TimeSpan.FromHours(1));
         await app.SendMailAsync();
         Assert.Empty(app.MailsTo(to));

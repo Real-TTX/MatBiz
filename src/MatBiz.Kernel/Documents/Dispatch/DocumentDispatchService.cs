@@ -78,6 +78,7 @@ public sealed class DocumentDispatchService
         var (document, type) = await _documents.SendableAsync(documentAppId, ct);
         var mails = await MailsAsync(documentAppId, ct);
         var text = await TextAsync(document, type, ct);
+        var last = Deciding(mails);
         return new DispatchProposalDto
         {
             DocumentId = document.Id,
@@ -91,8 +92,9 @@ public sealed class DocumentDispatchService
             IncludeLink = _shares.CanShare && _settings.GetBool(IncludeLinkSetting),
             CanMail = (await _mail.StatusAsync(ct)).Available,
             RecipientFixed = await _documents.HidesPricesAsync(document.Id, type, ct),
-            Attempt = mails.Count + 1,
-            Last = Deciding(mails),
+            Attempt = Number(mails),
+            Last = last,
+            Failed = Latest(mails) is { State: DispatchState.Failed } failed && failed.Id != last?.Id ? failed : null,
         };
     }
 
@@ -104,6 +106,10 @@ public sealed class DocumentDispatchService
         dispatches.FirstOrDefault(d => d.State == DispatchState.Waiting)
         ?? dispatches.FirstOrDefault(d => d.State is DispatchState.Sent or DispatchState.Unclear)
         ?? dispatches.FirstOrDefault();
+
+    /// <summary>What happened last with the document: a mail that waits, else the one of <paramref name="dispatches"/> (newest first) that went out, was noted or was tried last.</summary>
+    public static DispatchDto? Latest(IReadOnlyList<DispatchDto> dispatches) =>
+        dispatches.FirstOrDefault(d => d.State == DispatchState.Waiting) ?? dispatches.MaxBy(d => d.Sent ?? d.Created);
 
     /// <summary>
     /// Queues a mail with the files stored at the issue. What <paramref name="input"/> leaves out comes from the proposal. A mail that waits, went out or whose fate
@@ -169,7 +175,7 @@ public sealed class DocumentDispatchService
             var held = await _documents.HoldAsync(documentAppId, ct) ?? throw DocumentService.NotFound();
             DispatchDocuments.RequireIssued(held.Phase, held.IssuedAt);
             var mails = await MailsAsync(documentAppId, ct);
-            var attempt = mails.Count + 1;
+            var attempt = Number(mails);
             RequireFree(mails, attempt, automatic ? null : input.Attempt);
 
             var share = link ? _shares.Add(document, new ShareInput(RecipientName: to.Length > DocumentShare.NameLength ? to[..DocumentShare.NameLength] : to)) : null;
@@ -350,6 +356,12 @@ public sealed class DocumentDispatchService
             throw new BizException("mail_unclear", "dispatch.Error.Unclear");
         }
     }
+
+    /// <summary>
+    /// The number a person is offered with the page (<see cref="DispatchProposalDto.Attempt"/>). It grows with every mail and also when one that failed or waited went out
+    /// after all or may have: whoever saw the page before that has the wrong number.
+    /// </summary>
+    private static int Number(IReadOnlyList<DispatchDto> mails) => 1 + mails.Count + mails.Count(m => m.State is DispatchState.Sent or DispatchState.Unclear);
 
     private async Task<IReadOnlyList<DispatchDto>> MailsAsync(Guid documentAppId, CancellationToken ct) =>
         [.. (await RowsAsync(documentAppId, ct)).Where(d => d.Channel == DispatchChannel.Mail)];

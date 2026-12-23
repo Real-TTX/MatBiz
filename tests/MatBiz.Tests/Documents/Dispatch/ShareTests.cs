@@ -271,7 +271,7 @@ public sealed partial class ShareTests(PaymentsFactory app)
             Assert.Contains("name=\"AttachFiles\"", await client.AssertPageAsync("/doc/Send?id=" + invoice.Id), StringComparison.Ordinal);
             using var done = await client.PostFormAsync("/doc/Send?id=" + invoice.Id, new Dictionary<string, string>
             {
-                ["Id"] = invoice.Id.ToString(), ["Attempt"] = "2", ["To"] = other, ["Subject"] = "Ihr Link", ["Body"] = "Hallo", ["IncludeLink"] = "true",
+                ["Id"] = invoice.Id.ToString(), ["Attempt"] = "3", ["To"] = other, ["Subject"] = "Ihr Link", ["Body"] = "Hallo", ["IncludeLink"] = "true",
             });
             Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
             await app.SendMailAsync();

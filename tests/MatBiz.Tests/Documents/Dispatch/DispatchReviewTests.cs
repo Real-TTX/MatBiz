@@ -74,22 +74,73 @@ public sealed class DispatchReviewTests(PaymentsFactory app)
         app.Clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
         await app.SendMailAsync();
         Assert.Single(app.MailsTo(to));
-        Assert.Equal((first.Id, DispatchState.Sent, 3), Decides(await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id))));
+        Assert.Equal((first.Id, DispatchState.Sent, 4), Decides(await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id))));
         Assert.Contains("per Mail an " + to, await client.AssertPageAsync("/invoicing/Invoices/Details?id=" + invoice.Id), StringComparison.Ordinal);
         Assert.Equal("mail_sent", await SendAsync(admin, invoice));
         Assert.Equal("mail_sent", await SendAsync(admin, invoice, automatic: true));
-        Assert.Null(await SendAsync(admin, invoice, 3));
+        Assert.Equal("mail_changed", await SendAsync(admin, invoice, 3));
+        Assert.Null(await SendAsync(admin, invoice, 4));
         await app.SendMailAsync();
 
         // the first one is unclear, the second surely did not arrive
         var other = await app.InvoiceForMailAsync(admin, to);
         await FailAsync(admin, other, to, null, mayHaveArrived: true);
-        await FailAsync(admin, other, to, 2);
+        await FailAsync(admin, other, to, 3);
         Assert.Equal(DispatchState.Unclear, (await app.SendingAsync(admin, d => d.ProposeAsync(other.Id))).Last!.State);
         Assert.Equal("mail_unclear", await SendAsync(admin, other));
         Assert.Equal("mail_unclear", await SendAsync(admin, other, automatic: true));
 
         static (Guid, DispatchState, int) Decides(DispatchProposalDto proposal) => (proposal.Last!.Id, proposal.Last.State, proposal.Attempt);
+    }
+
+    [DatabaseFact]
+    public async Task A_page_that_was_open_while_the_failed_mail_went_out_after_all_sends_no_second_one()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        foreach (var unclear in new[] { false, true })
+        {
+            var to = DispatchKit.Address();
+            var invoice = await app.InvoiceForMailAsync(admin, to);
+            await FailAsync(admin, invoice, to, null);
+            var seen = (await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id))).Attempt;
+            var failed = Assert.Single(await app.DispatchesAsync(admin, invoice.Id));
+            await AnsweringAsync(to, () => unclear ? new MailTransportException("Keine Antwort.") { IsFinal = true, MayHaveArrived = true } : null, () => app.RetryAsync(admin, failed));
+            await app.DispatchAsync();
+
+            Assert.Equal("mail_changed", await SendAsync(admin, invoice, seen));
+            Assert.Equal(unclear ? 0 : 1, app.MailsTo(to).Count);
+            Assert.Null(await SendAsync(admin, invoice, (await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id))).Attempt));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_mail_that_failed_after_an_earlier_one_went_out_still_shows()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var (wrong, right) = (DispatchKit.Address(), DispatchKit.Address());
+        var invoice = await app.InvoiceForMailAsync(admin, wrong);
+        Assert.Null(await SendAsync(admin, invoice));
+        await app.SendMailAsync();
+        var seen = await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id));
+        Assert.Null(seen.Failed);
+        app.Clock.Advance(TimeSpan.FromMinutes(5));
+        await app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(To: right, Attempt: seen.Attempt)));
+        await AnsweringAsync(right, () => new MailTransportException("Diese Adresse gibt es nicht.") { IsFinal = true }, () => app.SendMailAsync());
+
+        var now = await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id));
+        Assert.Equal((wrong, DispatchState.Sent, right, DispatchState.Failed), (now.Last!.To, now.Last.State, now.Failed!.To, now.Failed.State));
+        using var client = app.ClientAs(admin);
+        var page = await client.AssertPageAsync("/doc/Send?id=" + invoice.Id);
+        Assert.Contains("Schon gesendet an " + wrong, page, StringComparison.Ordinal);
+        Assert.Contains("Die letzte Mail an " + right + " ging nicht hinaus: Diese Adresse gibt es nicht.", page, StringComparison.Ordinal);
+        Assert.Contains("Mail an " + right, await client.AssertPageAsync("/invoicing/Invoices/Details?id=" + invoice.Id), StringComparison.Ordinal);
+
+        // sent once more from the mail log it is the last thing that happened, and nothing failed any more
+        app.Clock.Advance(TimeSpan.FromMinutes(5));
+        await app.RetryAsync(admin, now.Failed);
+        await app.DispatchAsync();
+        Assert.Null((await app.SendingAsync(admin, d => d.ProposeAsync(invoice.Id))).Failed);
+        Assert.Contains("per Mail an " + right, await client.AssertPageAsync("/invoicing/Invoices/Details?id=" + invoice.Id), StringComparison.Ordinal);
     }
 
     [DatabaseFact]
@@ -178,8 +229,8 @@ public sealed class DispatchReviewTests(PaymentsFactory app)
         Assert.Equal(("Ihre Rechnung", string.Empty), (mail.Subject, mail.TextBody!.Trim()));
 
         // the same for a client: null is the proposal, an empty text is empty
-        Assert.Equal("required", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Subject: string.Empty, Attempt: 2)))));
-        Assert.Equal("Rechnung " + invoice.Number, (await app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Body: string.Empty, Attempt: 2)))).Subject);
+        Assert.Equal("required", await CodeAsync(() => app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Subject: string.Empty, Attempt: 3)))));
+        Assert.Equal("Rechnung " + invoice.Number, (await app.SendingAsync(admin, d => d.SendAsync(invoice.Id, new DispatchInput(Body: string.Empty, Attempt: 3)))).Subject);
         await app.SendMailAsync();
         Assert.Equal(string.Empty, app.MailsTo(to)[^1].TextBody!.Trim());
     }
@@ -228,7 +279,7 @@ public sealed class DispatchReviewTests(PaymentsFactory app)
         Assert.Equal("archiv@example.com, buch@example.com", string.Join(", ", Assert.Single(app.MailsTo(to)).Cc.Mailboxes.Select(m => m.Address)));
 
         // one of the two copies or none is fine, and so is the customer written another way
-        Assert.Null(await CodeAsync(() => app.SendingAsync(packer, d => d.SendAsync(delivery.Id, new DispatchInput(To: to.ToUpperInvariant(), Cc: "buch@example.com", Attempt: 2)))));
+        Assert.Null(await CodeAsync(() => app.SendingAsync(packer, d => d.SendAsync(delivery.Id, new DispatchInput(To: to.ToUpperInvariant(), Cc: "buch@example.com", Attempt: 3)))));
 
         // nobody to send it to: the address belongs to the customer
         var silent = await app.DeliveryForMailAsync(admin, null);
@@ -269,7 +320,7 @@ public sealed class DispatchReviewTests(PaymentsFactory app)
     }
 
     /// <summary>Runs <paramref name="action"/> while every mail to <paramref name="to"/> ends as <paramref name="answer"/> says.</summary>
-    private async Task AnsweringAsync(string to, Func<Exception> answer, Func<Task> action)
+    private async Task AnsweringAsync(string to, Func<Exception?> answer, Func<Task> action)
     {
         app.Transport.Answer = m => m.To.ToString().Contains(to, StringComparison.Ordinal) ? answer() : null;
         try

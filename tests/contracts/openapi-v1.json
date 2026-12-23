@@ -13648,7 +13648,7 @@
               "integer",
               "string"
             ],
-            "description": "Which mail with the document this would be (1 for the first). Sent back in int? DispatchInput.Attempt it makes sure that two people or two clicks\r\nnever send the same mail twice.",
+            "description": "Which mail with the document this would be: 1 for the first, then a number that grows with every mail and when an earlier one went out after all or may have. Sent\r\nback in int? DispatchInput.Attempt it makes sure that two people or two clicks\r\nnever send the same mail twice.",
             "format": "int32"
           },
           "last": {
@@ -13658,6 +13658,17 @@
               },
               {
                 "description": "The mail that decides whether another one follows: one that waits (no other one is sent meanwhile), else the newest that went out or is unclear, else the newest that\r\nfailed; null when there was none.",
+                "$ref": "#/components/schemas/DispatchDto"
+              }
+            ]
+          },
+          "failed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The mail that was tried last and did not go out, while DispatchDto? DispatchProposalDto.Last is an earlier one that did or may have; else null.",
                 "$ref": "#/components/schemas/DispatchDto"
               }
             ]

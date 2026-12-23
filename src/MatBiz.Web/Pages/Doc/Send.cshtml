@@ -35,16 +35,19 @@
         </div>
     </div>
 }
-else if (last is not null)
+else
 {
-    var (tone, text) = last.State switch
+    foreach (var mail in new[] { last, p.Failed }.OfType<DispatchDto>())
     {
-        DispatchState.Waiting => ("info", L["dispatch.Send.Waiting", last.To ?? string.Empty].Value),
-        DispatchState.Unclear => ("warning", L["dispatch.Send.Unclear", last.To ?? string.Empty].Value),
-        DispatchState.Failed => ("danger", L["dispatch.Send.Failed", last.To ?? string.Empty, last.Error ?? string.Empty].Value),
-        _ => ("info", L["dispatch.Send.Sent", last.To ?? string.Empty, UiDates.Stamp(last.Sent ?? last.Created)].Value),
-    };
-    <div class="mat-alert mat-alert--@tone" role="@(tone == "info" ? "note" : "alert")" data-send-last="@last.State">@UiHtml.Icon(tone == "info" ? "info" : "alert")<div class="mat-alert__body">@text</div></div>
+        var (tone, text) = mail.State switch
+        {
+            DispatchState.Waiting => ("info", L["dispatch.Send.Waiting", mail.To ?? string.Empty].Value),
+            DispatchState.Unclear => ("warning", L["dispatch.Send.Unclear", mail.To ?? string.Empty].Value),
+            DispatchState.Failed => ("danger", L["dispatch.Send.Failed", mail.To ?? string.Empty, mail.Error ?? string.Empty].Value),
+            _ => ("info", L["dispatch.Send.Sent", mail.To ?? string.Empty, UiDates.Stamp(mail.Sent ?? mail.Created)].Value),
+        };
+        <div class="mat-alert mat-alert--@tone" role="@(tone == "info" ? "note" : "alert")" data-send-last="@mail.State">@UiHtml.Icon(tone == "info" ? "info" : "alert")<div class="mat-alert__body">@text</div></div>
+    }
 }
 @if (p.CanMail && !waits)
 {

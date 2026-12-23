@@ -216,7 +216,7 @@ Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/o
 
 | Weg | |
 |---|---|
-| `GET {id}/mail` | was eine Mail jetzt wäre (`DispatchProposalDto`): Empfänger, Betreff und Text in der Sprache des Belegs, Anhänge, `attempt`, die Mail, auf die es ankommt (`last`: eine wartende, sonst die neueste gesendete oder unklare, sonst die neueste), `canMail`, `canLink`, `recipientFixed` |
+| `GET {id}/mail` | was eine Mail jetzt wäre (`DispatchProposalDto`): Empfänger, Betreff und Text in der Sprache des Belegs, Anhänge, `attempt`, die Mail, auf die es ankommt (`last`: eine wartende, sonst die neueste gesendete oder unklare, sonst die neueste), eine danach gescheiterte (`failed`), `canMail`, `canLink`, `recipientFixed` |
 | `POST {id}/send` | stellt die Mail in die Warteschlange (`DispatchInput`; was fehlt, kommt aus dem Vorschlag, ein leerer Text bleibt leer, ein leerer Betreff ist `422 required`). Angehängt wird, was beim Ausstellen abgelegt wurde: das PDF, bei einer XRechnung zuerst das XML |
 | `POST {id}/sent` | vermerkt einen Versand ohne MatBiz (`channel`: `Post`, `Handover`, `Client`; `note`) |
 | `GET {id}/dispatches` | alle Versuche, der neueste zuerst: `state` `Waiting`, `Sent`, `Failed` (mit `error`), `Unclear` |

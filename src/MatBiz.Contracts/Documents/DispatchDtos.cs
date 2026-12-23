@@ -131,7 +131,8 @@ public sealed record DispatchProposalDto
     public bool RecipientFixed { get; init; }
 
     /// <summary>
-    /// Which mail with the document this would be (1 for the first). Sent back in <see cref="DispatchInput.Attempt"/> it makes sure that two people or two clicks
+    /// Which mail with the document this would be: 1 for the first, then a number that grows with every mail and when an earlier one went out after all or may have. Sent
+    /// back in <see cref="DispatchInput.Attempt"/> it makes sure that two people or two clicks
     /// never send the same mail twice.
     /// </summary>
     public int Attempt { get; init; }
@@ -141,6 +142,9 @@ public sealed record DispatchProposalDto
     /// failed; null when there was none.
     /// </summary>
     public DispatchDto? Last { get; init; }
+
+    /// <summary>The mail that was tried last and did not go out, while <see cref="Last"/> is an earlier one that did or may have; else null.</summary>
+    public DispatchDto? Failed { get; init; }
 }
 
 /// <summary>A mail with a document (<c>POST {id}/send</c>). What is null is taken from the proposal.</summary>
