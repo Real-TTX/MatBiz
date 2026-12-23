@@ -11,7 +11,7 @@
     ViewData["Width"] = "narrow";
     var deletable = role is { IsStandard: false, MemberCount: 0 };
 }
-<form id="role-form" class="mat-form" method="post" novalidate>
+<form id="role-form" class="mat-form" method="post" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

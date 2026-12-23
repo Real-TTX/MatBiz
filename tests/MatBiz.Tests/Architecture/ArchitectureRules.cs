@@ -470,6 +470,35 @@ public static partial class ArchitectureRules
         return violations;
     }
 
+    /// <summary>
+    /// A page with <c>OnPost</c> and another <c>OnPost…</c> below <paramref name="folders"/> whose own form names neither a handler (<c>asp-page-handler=""</c> for <c>OnPost</c>) nor an
+    /// <c>action</c>: once the other one answered with the page itself, its address has <c>?handler=…</c>, and the form's "Speichern" runs that one again.
+    /// </summary>
+    public static IReadOnlyList<string> FormsWithoutTheirHandler(IEnumerable<string> folders) =>
+        [.. folders
+            .SelectMany(f => Repo.SourceFiles(f, ".cshtml"))
+            .Where(f => File.Exists(f + ".cs"))
+            .SelectMany(f => FormsWithoutTheirHandler(File.ReadAllText(f), File.ReadAllText(f + ".cs")).Select(line => $"{Repo.Relative(f)}:{line}: a form without asp-page-handler beside other handlers"))];
+
+    /// <summary>The lines of such forms in <paramref name="page"/> with the model <paramref name="model"/>; a form in which every button names its handler is none.</summary>
+    public static IReadOnlyList<int> FormsWithoutTheirHandler(string page, string model)
+    {
+        var handlers = PostHandlerRegex().Matches(model).Select(m => m.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
+        if (!handlers.Contains(string.Empty) || handlers.Count < 2)
+        {
+            return [];
+        }
+
+        return [.. PostFormRegex().Matches(page)
+            .Where(m => !FormTargetRegex().IsMatch(m.Groups["tag"].Value))
+            .Where(m =>
+            {
+                var buttons = SubmitRegex().Matches(m.Groups["body"].Value).Select(b => b.Value).ToList();
+                return buttons.Count == 0 || buttons.Any(b => !b.Contains("asp-page-handler=", StringComparison.Ordinal));
+            })
+            .Select(m => LineOf(page, m.Index))];
+    }
+
     // ---------------------------------------------------------------- texts
 
     /// <summary>Every text of the MatBiz assemblies that carry texts (MatBiz.Web, the host, and any other with <c>Resources/Texts</c>).</summary>
@@ -816,6 +845,18 @@ public static partial class ArchitectureRules
 
     [GeneratedRegex(@"<script\b[^>]*>(?<body>.*?)</script\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex ScriptRegex();
+
+    [GeneratedRegex(@"\bOnPost(?<name>\w*?)(Async)?\(")]
+    private static partial Regex PostHandlerRegex();
+
+    [GeneratedRegex(@"<form\b(?<tag>[^>]*\bmethod=""post""[^>]*)>(?<body>.*?)</form\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex PostFormRegex();
+
+    [GeneratedRegex(@"\b(asp-page-handler|asp-page|action)=")]
+    private static partial Regex FormTargetRegex();
+
+    [GeneratedRegex(@"<mat-buttons\b[^>]*>|<button\b(?![^>]*type=""button"")[^>]*>")]
+    private static partial Regex SubmitRegex();
 
     [GeneratedRegex(@"\bL\[\s*""(?<key>[^""]+)""")]
     private static partial Regex LocalizerRegex();

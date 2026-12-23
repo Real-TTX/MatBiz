@@ -13,7 +13,7 @@
     ViewData["ActiveHref"] = StaffPaths.Employees;
     ViewData["Width"] = "narrow";
 }
-<form class="mat-form" method="post" novalidate id="staff-employee-form">
+<form class="mat-form" method="post" asp-page-handler="" novalidate id="staff-employee-form">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     @if (!isNew)
     {

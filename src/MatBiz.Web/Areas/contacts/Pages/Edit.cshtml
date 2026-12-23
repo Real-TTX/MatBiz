@@ -23,7 +23,7 @@
     var languages = new List<Choice> { new(string.Empty, L["contacts.Language.Company"].Value), new("de", L["contacts.Language.De"].Value), new("en", L["contacts.Language.En"].Value) };
     var parent = Model.ParentId is { } parentId ? new List<Choice> { new(parentId.ToString("D"), Model.ParentName ?? parentId.ToString("D")) } : new List<Choice>();
 }
-<form class="mat-form" method="post" novalidate>
+<form class="mat-form" method="post" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Shown" value="@Model.Shown" />

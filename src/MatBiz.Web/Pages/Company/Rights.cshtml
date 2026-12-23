@@ -11,7 +11,7 @@
 <partial name="_MatFormSummary" model="ViewData.ModelState" />
 
 @* one table per module, a column per role; under 720 px MatUi draws every right as a card with one labelled check per role *@
-<form id="rights-form" class="mat-form" method="post" novalidate>
+<form id="rights-form" class="mat-form" method="post" asp-page-handler="" novalidate>
     @foreach (var role in roles)
     {
         <input type="hidden" name="Revision" value="@(role.Id + "|" + role.Revision)" />

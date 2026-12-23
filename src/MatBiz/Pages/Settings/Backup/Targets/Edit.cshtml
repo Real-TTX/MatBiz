@@ -16,7 +16,7 @@
         <div class="mat-alert__body">@check.Message</div>
     </div>
 }
-<form id="target-form" class="mat-form" method="post" novalidate>
+<form id="target-form" class="mat-form" method="post" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

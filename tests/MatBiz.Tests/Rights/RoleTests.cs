@@ -132,6 +132,37 @@ public sealed class RoleTests(BizFactory app)
         Assert.Equal("lager", again.Key);
     }
 
+    [DatabaseFact]
+    public async Task Saving_the_name_after_refused_rights_keeps_the_rights_and_shows_the_stored_name()
+    {
+        var company = await app.CreateCompanyAsync("Formular " + CompanyTests.Tag());
+        var admin = TestActors.Admin(company.Id);
+        var saved = await app.AsAsync(admin, sp => RightsKit.Roles(sp).SaveAsync(new RoleInput { Name = "Lager", Key = "lager", Description = "Halle 2" }, null));
+        var role = await app.AsAsync(admin, sp => RightsKit.Roles(sp).SetRightsAsync(saved.Id, [SampleModule.NotesRead], saved.Revision));
+        var client = app.ClientAs(admin);
+        var page = $"/Company/Roles/Edit?id={role.Id}";
+        const string Rights = "/Company/Roles/Edit?handler=Rights";
+        var fields = new Dictionary<string, string> { ["Id"] = role.Id.ToString(), ["Revision"] = role.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        string target;
+        using (var refused = await client.PostFormAsync(page, new Dictionary<string, string>(fields) { ["Right"] = "gone.module.read" }, Rights))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.OK, refused.StatusCode);
+            var html = await refused.Content.ReadAsStringAsync();
+            target = PageKit.TargetOf(html, "id=\"role-form\"", Rights);
+            Assert.Contains("value=\"Lager\"", html, StringComparison.Ordinal);
+            Assert.Contains("Halle 2", html, StringComparison.Ordinal);
+        }
+
+        using (var named = await client.PostFormAsync(page, new Dictionary<string, string>(fields) { ["Name"] = "Lager Nord", ["Description"] = "Halle 2" }, target))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.Redirect, named.StatusCode);
+        }
+
+        var after = (await app.AsAsync(admin, sp => RightsKit.Roles(sp).GetAsync(role.Id)))!;
+        Assert.Equal(("Lager Nord", "Halle 2"), (after.Name, after.Description));
+        Assert.Equal([SampleModule.NotesRead], after.Rights);
+    }
+
     private Task<List<(string Right, bool Granted)>> RowsAsync(long companyId, Guid roleId) => app.AsAsync(TestActors.System(companyId), async sp =>
     {
         var db = sp.GetRequiredService<KernelDbContext>();

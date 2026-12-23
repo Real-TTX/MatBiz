@@ -41,7 +41,7 @@
 
     @if (Model.ShowLocalForm)
     {
-        <form id="login-form" class="mat-form" method="post" novalidate>
+        <form id="login-form" class="mat-form" method="post" asp-page-handler="" novalidate>
             <partial name="_MatFormSummary" model="ViewData.ModelState" />
             <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
             <mat-field name="Email" kind="email" label="@L["account.Field.Email"]" value="@Model.Email" autocomplete="username" inputmode="email" required msg-required="@L["account.Error.EmailRequired"]" full />

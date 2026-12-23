@@ -8,7 +8,7 @@
     ViewData["Width"] = "narrow";
 }
 <partial name="_CompanyTabs" model="@("Logo")" />
-<form class="mat-form" method="post" enctype="multipart/form-data" novalidate>
+<form class="mat-form" method="post" enctype="multipart/form-data" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <div class="mat-card">
         <div class="mat-card__body mat-form">

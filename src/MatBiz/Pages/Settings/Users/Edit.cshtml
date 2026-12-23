@@ -9,7 +9,7 @@
     ViewData["Width"] = "narrow";
     var roles = new List<Choice> { new("User", L["account.Role.User"].Value), new("Admin", L["account.Role.Admin"].Value) };
 }
-<form id="user-form" class="mat-form" method="post" novalidate>
+<form id="user-form" class="mat-form" method="post" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

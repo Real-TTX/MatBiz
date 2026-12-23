@@ -126,6 +126,20 @@ public sealed class ArchitectureRulesTests
         Assert.DoesNotContain(ArchitectureRules.TypesOf([typeof(BadDbContext).Assembly]), t => t == typeof(BadDbContext) || t == typeof(QueryableService));
 
     [Theory]
+    [InlineData("<form method=\"post\"><mat-buttons save=\"x\" delete-handler=\"Delete\" /></form>", true)]
+    [InlineData("<form method=\"post\" asp-page-handler=\"\"><mat-buttons save=\"x\" delete-handler=\"Delete\" /></form>", false)]
+    [InlineData("<form method=\"post\" action=\"/x\"><button type=\"submit\">x</button></form>", false)]
+    [InlineData("<form method=\"post\"><button type=\"submit\" asp-page-handler=\"Delete\">x</button></form>", false)]
+    [InlineData("<form method=\"post\"><button type=\"button\">y</button><button>x</button></form>", true)]
+    [InlineData("<form method=\"get\"><button type=\"submit\">x</button></form>", false)]
+    public void A_form_beside_other_handlers_without_its_own_is_found(string page, bool found)
+    {
+        const string One = "public Task<IActionResult> OnPostAsync(CancellationToken ct) { }";
+        Assert.Equal(found, ArchitectureRules.FormsWithoutTheirHandler(page, One + "public IActionResult OnPostDelete() { }").Count == 1);
+        Assert.Empty(ArchitectureRules.FormsWithoutTheirHandler(page, One));
+    }
+
+    [Theory]
     [InlineData("var all = db.Note.IgnoreQueryFilters().ToList();", true)]
     [InlineData("var all = db.Note.IgnoreQueryFilters([BizDbContext.CompanyFilter]);", true)]
     [InlineData("var all = db.Note.IgnoreQueryFilters([\"Company\", \"SoftDelete\"]);", true)]

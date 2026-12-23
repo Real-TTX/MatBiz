@@ -102,8 +102,11 @@ public sealed class EditModel(IBizHost host, RoleService roles, IRightCatalog ca
         }
         catch (BizException ex)
         {
+            // the form of the rights does not carry the other one's fields: that one shows what is stored
             Show(ex);
-            return await AgainAsync(ct);
+            var again = await AgainAsync(ct);
+            (Name, Description) = (Role?.Name, Role?.Description);
+            return again;
         }
     }
 

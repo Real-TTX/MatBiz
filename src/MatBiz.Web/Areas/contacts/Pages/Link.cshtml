@@ -15,7 +15,7 @@
     var persons = Model.Person is { } p ? new List<Choice> { new(p.ToString("D"), Model.PersonName ?? p.ToString("D")) } : new List<Choice>();
     var companies = Model.Company is { } c ? new List<Choice> { new(c.ToString("D"), Model.CompanyName ?? c.ToString("D")) } : new List<Choice>();
 }
-<form class="mat-form" method="post" novalidate>
+<form class="mat-form" method="post" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="FromPerson" value="@(Model.FromPerson ? "true" : "false")" />
     <div class="mat-card">

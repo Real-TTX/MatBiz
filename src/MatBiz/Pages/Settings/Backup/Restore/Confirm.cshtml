@@ -33,7 +33,7 @@
 }
 else if (Model.Manifest is { } m)
 {
-    <form id="restore-form" class="mat-form" method="post" novalidate>
+    <form id="restore-form" class="mat-form" method="post" asp-page-handler="" novalidate>
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <input type="hidden" name="Token" value="@Model.Token" />
         <div class="mat-card" id="restore-manifest">

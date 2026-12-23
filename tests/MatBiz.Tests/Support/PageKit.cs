@@ -42,6 +42,22 @@ public static partial class PageKit
         return await client.PostAsync(Relative(postUrl ?? pageUrl), content);
     }
 
+    /// <summary>
+    /// Where the browser sends the form with <paramref name="marker"/> in its tag (its id, its class) of the page that stands at <paramref name="address"/>: its action, or the
+    /// address of the page itself, <c>?handler=…</c> included.
+    /// </summary>
+    public static string TargetOf(string html, string marker, string address)
+    {
+        var tag = FormTag().Matches(html).Select(m => m.Value).First(t => t.Contains(marker, StringComparison.Ordinal));
+        return ActionField().Match(tag) is { Success: true } match ? WebUtility.HtmlDecode(match.Groups[1].Value) : address;
+    }
+
+    [GeneratedRegex("<form\\b[^>]*>")]
+    private static partial Regex FormTag();
+
+    [GeneratedRegex("\\baction=\"([^\"]+)\"")]
+    private static partial Regex ActionField();
+
     /// <summary>The HTML of <paramref name="url"/> with its entities decoded (<c>&amp;auml;</c> → ä), for <c>Assert.Contains</c>.</summary>
     public static async Task<string> TextAsync(this HttpClient client, string url)
     {

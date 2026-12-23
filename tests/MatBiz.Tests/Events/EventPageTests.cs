@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Rights;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
@@ -11,6 +12,7 @@ using MatBiz.Web.Api.Kernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Events;
@@ -175,6 +177,45 @@ public sealed partial class EventPageTests(EventsFactory app)
 
         Assert.Empty(await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<WebhookService>().ListAsync()));
     }
+
+    [DatabaseFact]
+    public async Task Saving_after_a_new_secret_stores_the_changes_and_keeps_the_secret()
+    {
+        var company = await app.CreateCompanyAsync("Geheimnis " + EventDispatchTests.Tag());
+        var admin = TestActors.Admin(company.Id);
+        var hook = (await app.AsAsync(admin, sp => sp.GetRequiredService<WebhookService>().SaveAsync(new WebhookInput(null, "Lager", "https://right.test/lager", null)))).Webhook;
+        var client = app.ClientAs(admin);
+        var page = $"/Settings/Webhooks/Edit?id={hook.Id}";
+        var renew = $"/Settings/Webhooks/Edit?handler=Secret&id={hook.Id}";
+        string target, revision;
+        using (var renewed = await client.PostFormAsync(page, new Dictionary<string, string> { ["Id"] = hook.Id.ToString() }, renew))
+        {
+            var html = await renewed.Content.ReadAsStringAsync();
+            Assert.Matches(Secret(), html);
+            target = PageKit.TargetOf(html, "class=\"mat-form\"", renew);
+            revision = Regex.Match(html, "name=\"Revision\" value=\"([0-9]+)\"").Groups[1].Value;
+        }
+
+        var secret = await StoredAsync(company.Id, hook.Id);
+        using (var saved = await client.PostFormAsync(page, new Dictionary<string, string>
+               {
+                   ["Id"] = hook.Id.ToString(),
+                   ["Revision"] = revision,
+                   ["Shown"] = "Lager",
+                   ["Name"] = "Lager Nord",
+                   ["Address"] = "https://right.test/lager",
+                   ["IsActive"] = "true",
+               }, target))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        }
+
+        Assert.Equal(secret, await StoredAsync(company.Id, hook.Id));
+        Assert.Equal("Lager Nord", (await app.AsAsync(admin, sp => sp.GetRequiredService<WebhookService>().GetAsync(hook.Id)))!.Name);
+    }
+
+    private Task<string> StoredAsync(long company, Guid hook) => app.AsAsync(TestActors.System(company), async sp =>
+        (await sp.GetRequiredService<KernelDbContext>().Set<WebhookSubscription>().AsNoTracking().SingleAsync(w => w.AppId == hook)).SecretProtected);
 
     [DatabaseFact]
     public async Task The_events_page_shows_the_catalogue_the_counters_and_delivers_a_given_up_event_again()

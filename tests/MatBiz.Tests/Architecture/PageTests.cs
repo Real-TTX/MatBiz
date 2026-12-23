@@ -16,6 +16,10 @@ public sealed class PageTests
         Expect.None(ArchitectureRules.PagesOutsideTheirFolders(Repo.Web).Concat(ArchitectureRules.PagesOutsideTheirFolders(Repo.Host)));
 
     [Fact]
+    public void The_form_of_a_page_with_other_handlers_names_its_own() =>
+        Expect.None(ArchitectureRules.FormsWithoutTheirHandler([Repo.Web, Repo.Host]));
+
+    [Fact]
     public void No_page_has_an_inline_style_or_script() =>
         Expect.None(ArchitectureRules.InlineStylesAndScripts([Repo.Web, Repo.Host]));
 }

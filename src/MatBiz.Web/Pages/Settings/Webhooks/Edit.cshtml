@@ -22,7 +22,7 @@
         </div>
     </div>
 }
-<form class="mat-form" method="post" novalidate>
+<form class="mat-form" method="post" asp-page-handler="" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Shown" value="@Model.Shown" />
