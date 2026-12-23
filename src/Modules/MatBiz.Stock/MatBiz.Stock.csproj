@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Stock and locations (W-01, id "stock"): the kernel, EF Core and the texts of the build come from src/Modules/Directory.Build.props. -->
+
+</Project>
