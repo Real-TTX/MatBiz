@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-02, V-06, K-07]
-status: in-arbeit
+status: fertig
 ---
 
 # W-01 · Modul Lager & Bestand
@@ -119,19 +119,19 @@ verbietet `Update` und `Delete` auf `StockMovement` (Test).
 
 ## Fertig, wenn
 
-- [ ] Übernommen und grün: `StockTests.Purchasing_brings_goods_in_sales_reserves_and_takes_them_out` (Zugang hier über `IStockBooking`
+- [x] Übernommen und grün: `StockTests.Purchasing_brings_goods_in_sales_reserves_and_takes_them_out` (Zugang hier über `IStockBooking`
       mit `Key`, weil der Wareneingang erst mit W-03 kommt) und `Goods_move_between_warehouses_and_the_source_never_goes_below_zero`.
-- [ ] Neuer Test `Two_bookings_at_once_lose_nothing`: 20 gleichzeitige Buchungen ergeben genau die Summe; das Journal hat 20 Zeilen.
-- [ ] Neue Tests `An_event_delivered_twice_books_once`, `A_booking_with_the_same_source_and_key_books_once` (`IStockBooking`), `The_journal_cannot_be_changed_or_deleted`,
+- [x] Neuer Test `Two_bookings_at_once_lose_nothing`: 20 gleichzeitige Buchungen ergeben genau die Summe; das Journal hat 20 Zeilen.
+- [x] Neue Tests `An_event_delivered_twice_books_once`, `A_booking_with_the_same_source_and_key_books_once` (`IStockBooking`), `The_journal_cannot_be_changed_or_deleted`,
       `Falling_below_the_reorder_level_is_one_event_until_it_recovers`,
       `A_posted_stocktake_books_only_the_differences_and_never_changes`; reine Tests `StockRulesTests` in den Domain-Tests.
-- [ ] Vertragstest: die Endpunkte unter `/api/apps/v1/stock` stehen in `tests/contracts`; `PUT` mit alter `revision` antwortet `409`;
+- [x] Vertragstest: die Endpunkte unter `/api/apps/v1/stock` stehen in `tests/contracts`; `PUT` mit alter `revision` antwortet `409`;
       `GET changes` nennt einen gebuchten Bestand; die beiden Ereignisse stehen in `tests/contracts/events.json`.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): Lagerort anlegen, Zugang buchen, Auftrag bestätigen, „reserviert" und „verfügbar"
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): Lagerort anlegen, Zugang buchen, Auftrag bestätigen, „reserviert" und „verfügbar"
       stimmen, Umbuchung, Inventurliste buchen; die Seite ist bei 390 px bedienbar.
-- [ ] Modul aus: Menü, Seiten und API antworten nicht mehr (404 `module_off`), `IStockReader.Available` ist falsch, die Daten bleiben;
+- [x] Modul aus: Menü, Seiten und API antworten nicht mehr (404 `module_off`), `IStockReader.Available` ist falsch, die Daten bleiben;
       nach dem Einschalten stehen die Reservierungen der offenen Aufträge wieder da.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -140,3 +140,56 @@ verbietet `Update` und `Delete` auf `StockMovement` (Test).
 - Reserviert wird im Standardlagerort. „Verfügbar" ist Bestand minus Reservierung und darf negativ sein (Fehlmenge, im Mockup rot).
   Der Meldebestand gilt je Artikel über alle Lagerorte. Reservierungen stehen nie im Journal; die Karte „Letzte Bewegungen" vereint beides.
 - Entscheidung des Inhabers: Bewertet wird zum gleitenden Durchschnitt; der Plan rechnet damit, andere Verfahren sind nicht vorgesehen.
+
+## Umsetzung (23.12.2026)
+
+- **Versionen:** Contracts 0.44.0 (`Stock/`, `IItemReader.SeesPurchasePrices` und `TrackedAsync`), Domain 0.20.0 (`Stock/StockRules.cs`).
+- **Reihenfolge der Sperren**, für alle, die hier buchen: erst wofür gebucht wird (Auftrag `LockOrderAsync`, Inventur, Schlüssel der Buchung), dann die
+  Lagerorte nach `Id`, dann die Artikel nach `ItemId` (ihre Zeile in `StockSetting` ist die Sperre), dann die Bestände eines Artikels nach Lagerort.
+  Die Reihenfolge der Zeilen einer Buchung ist egal. Bewiesen: `Bookings_of_the_same_items_in_opposite_order_never_wait_for_each_other`.
+- **Einmal buchen:** Neue Tabelle `StockBooking` mit eindeutigem (`CompanyId`, `Key`). Der Schlüssel wird vor allem anderen eingetragen; ein zweiter
+  Arbeiter wartet dort und bucht nichts. Schlüssel ist die Id des Ereignisses oder ein Hash aus `ReferenceType`, `ReferenceId` und `key`.
+  **Abweichung:** Der eindeutige Index des Journals hat zusätzlich `LineNo`, damit derselbe Artikel in einer Buchung zweimal vorkommen darf.
+- **Reservierung = was der Auftrag jetzt sagt:** `OrderStock.SyncAsync` liest den Auftrag über `IDocuments`, nie aus der Nutzlast (Ereignisse kommen doppelt
+  und nicht immer in ihrer Reihenfolge). Nur wenn das Modul `sales` aus ist, gilt die Nutzlast. Abgeschlossen: Reservierung weg, Abgang am Lagerort der
+  Reservierung, sonst am Standardlagerort; eine Position mit negativer Menge kommt zurück. `OrderStates` sind klein geschrieben (V-06).
+- **Namen aus V-06/V-04:** `SalesDocumentEvent.Lines[].ItemAppId` und `LineAppId`; die Reservierung hält `OrderLineId` = `LineAppId`.
+- **Einstellungen** wirken beim nächsten Ereignis oder beim Wiedereinschalten; eine geänderte `stock.bookSales` räumt nichts rückwirkend auf.
+- **Lagerwert:** Durchschnitt nur aus Zugängen mit `UnitCost`; bei leerem oder negativem Bestand ist der Preis des Zugangs der neue Durchschnitt. Ohne
+  einen solchen Zugang gilt der Einkaufspreis des Artikels. Gerundet wird nur in der Anzeige (gespeichert sechs Stellen).
+- **Wer Kosten sieht:** `IItemReader.SeesPurchasePrices` (Einstellung `items.usePurchasePrices` und Recht `items.purchase_prices`). Ohne es sind `UnitCost`,
+  `AverageCost` und `Value` überall `null`, ein mitgeschicktes `UnitCost` wird nicht übernommen. **Kein Ereignis trägt Kosten**: Regeln und Webhooks
+  lesen es ohne Recht. `IStockBooking` nimmt `UnitCost` immer an (der Aufrufer ist ein Modul).
+- **Meldebestand** gegen den Bestand über alle Lagerorte, nicht gegen „verfügbar" (so der Umfang). `StockLevelDto.Revision` ist die Revision des
+  Meldebestands; Buchungen machen sie nicht alt.
+- **Inventur, Abweichung:** Der Sollbestand ist nicht eingefroren, sondern wird mit jeder Zählung neu gelesen; was während des Zählens verkauft wird, ist
+  keine Differenz. Je Lagerort eine offene Inventur. „Abschließen" bucht alle Differenzen oder keine; nicht gezählte Artikel bleiben, wie sie sind.
+- **Keine Bearbeitung in Tabellen** (LIST-01): `/stock/Stocktakes/Line` zählt einen Artikel („Speichern und nächste" geht zum nächsten ungezählten),
+  `/stock/Reorder` setzt den Meldebestand, `/stock/Count` ist die Einzelzählung. Die Zählseite schickt keine Revision: Mehrere zählen gleichzeitig.
+- **Seiten:** Die Lagerorte sind Pillen über der Liste; „Reserviert" und „Unter Meldebestand" sind die Kennzahlen selbst (`show=reserved`, `show=low`) und
+  der Filter der Liste. „Letzte Bewegungen" zeigt Buchungen und Reservierungen zusammen (`StockService.LatestAsync`), das Lagerjournal nur Buchungen.
+  „Bestellt" und „Unterwegs" fehlen bis W-03.
+- **Feature** heißt `stock.levels` (Namen von Features beginnen mit der Id des Moduls und einem Punkt).
+- **Rechte:** `stock.book` = Zugang, Abgang, Umbuchung, Zählung, Inventur; `stock.manage` = Lagerorte und Meldebestände.
+- **Listen, für alle:** `BizTable.Column(…, keepLabel: true)` behält am Telefon die Überschrift vor dem Wert (Zahlen, die ohne sie nichts sagen).
+- **Demodaten:** drei Lagerorte des Mockups, Bestände der Artikel, die V-02 anlegt (die übrigen Artikel des Mockups gibt es dort nicht). Der Seeder verträgt
+  eine laufende App, die den ersten Auftrag schon gebucht hat; so läuft es in `serve.mjs`.
+
+**Für W-02 (Lieferschein):** Über `IStockBooking` buchen, `ReferenceType = "sales.delivery"`, `key` = Id des Ereignisses, `AllowNegative` an.
+`stock.issueOn` bekommt den Wert `delivery` (`StockModule.IssueOn`); `OrderStock.IssuesOnOrder` bucht dann beim Abschluss nichts ab. Die Reservierung muss
+von der offenen Menge kommen: in `OrderStock.ReadAsync` statt `Quantity` die Menge aus `IDocuments.OpenQuantitiesAsync`, und bei jedem Lieferschein
+`SyncAsync` für seinen Auftrag. Wer Reservierungen ändert, nimmt vorher `StockSql.LockOrderAsync`.
+
+**Für W-03 (Einkauf):** Wareneingang über `IStockBooking` mit `UnitCost` in der Währung der Firma und `ReferenceType = "purchasing.order"`; der Bestellvorschlag
+liest `IStockReader.BelowReorderLevelAsync` (Menge bis `TargetLevel`) und hört auf `stock.level.low`. Spalte „Bestellt" und Filter „Unterwegs" kommen in
+`StockLists.LevelSpec` und `StockRowDto`.
+
+**Für E-08 (Produktion), E-09, E-10, E-12:** Verbrauch negativ, Fertigware positiv mit `UnitCost`, in einer Buchung. Den Durchschnittspreis gibt
+`IStockReader.LevelAsync` nur dem System oder jemandem mit dem Recht für Einkaufspreise; er darf nicht in ein Ereignis.
+
+**Für E-02 (Serien, Chargen):** `ILineExtension` mit `LineScope("stock.movement", true)`; „Buchen" zeichnet und prüft ihre Felder schon, die Daten stehen in
+`StockMovement.Extensions` und in `StockMovementEvent.Extensions` (dort nichts ablegen, was nicht jeder lesen darf). `LineContext.LineId` ist die Id der Bewegung.
+
+**Für D-07 (Desktop):** Alles steht in `docs/API.md`, Abschnitt `stock`. `GET changes` antwortet für `stock.level` und `stock.setting` mit dem `StockLevelDto` des
+Artikels: ein Datensatz je `itemId`, nicht je Zeile. Buchungen antworten `201` und werden mit `Idempotency-Key` gefahrlos wiederholt; `below_zero` steht am
+Feld `Quantity`.
