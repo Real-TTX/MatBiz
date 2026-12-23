@@ -73,7 +73,7 @@ früh angestoßen werden, sobald V-03 steht.
 
 | Spur | Repo | Pakete |
 |---|---|---|
-| `server` | MatBiz | F, K, V, W, S, E, B, C-01, C-02, C-04 bis C-08, C-10 |
+| `server` | MatBiz | F, K, V, W, S, E, B, R, C-01, C-02, C-04 bis C-08, C-10 |
 | `matui` | MatDesign (`src/MatUi`) | U-01 bis U-04 |
 | `matdesktop` | MatDesign (`src/MatDesktop`) | U-05 bis U-07 |
 | `desktop` | MatBizDesktop | D-01 bis D-09, D-11, X-07 |
@@ -245,6 +245,14 @@ Innerhalb der Spur `server` laufen Pakete verschiedener Module nebeneinander, so
 | [X-05](packages/X-05-tse.md) | TSE und DSFinV-K für die Kasse | L | E-10 |
 | [X-06](packages/X-06-datenuebernahme.md) | Datenübernahme aus MatBill und Generation 2 | M | V-12 |
 | [X-07](packages/X-07-mehrere-fenster-und-diagramme.md) | Client: mehrere Fenster und Diagramme | M | D-06 |
+
+### R · Nachbesserungen
+
+Was die Prüfung fertiger Pakete gefunden hat und ein eigenes kleines Paket braucht. R-01 bis R-05 stehen bei den Paketen, die sie verbessern.
+
+| Id | Paket | Größe | Braucht |
+|---|---|---|---|
+| [R-06](packages/R-06-belegkern-nachtrag.md) | Belegkern: falsche Entwürfe und Sperre der ganzen Kette | S | V-04 |
 
 ## Vorschläge
 
