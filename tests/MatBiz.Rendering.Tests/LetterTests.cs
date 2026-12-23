@@ -42,6 +42,14 @@ public sealed class LetterTests
     }
 
     [Fact]
+    public void A_letter_does_not_say_thank_you()
+    {
+        var stationery = Samples.Stationery() with { Signature = "Danke!" };
+        Assert.DoesNotContain("Danke!", Samples.Text(LetterPdf.Render(Letter(), stationery)), StringComparison.Ordinal);
+        Assert.Contains("Danke!", Samples.Text(DocumentPdf.Render(Samples.Invoice(), stationery)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_letter_without_a_table_is_a_letter()
     {
         var text = Samples.Text(LetterPdf.Render(Letter() with { Columns = [], Rows = [], Sums = [] }, Samples.Stationery()));

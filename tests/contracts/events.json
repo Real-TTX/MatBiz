@@ -1441,6 +1441,11 @@
         "name": "error",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "unclear",
+        "type": "boolean",
+        "nullable": false
       }
     ]
   },
@@ -1479,6 +1484,11 @@
         "name": "error",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "unclear",
+        "type": "boolean",
+        "nullable": false
       }
     ]
   },
@@ -1788,6 +1798,293 @@
       {
         "name": "webhook",
         "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "payments.dunning.sent",
+    "version": 1,
+    "moduleId": "payments",
+    "descriptionKey": "payments.Event.DunningSent",
+    "fields": [
+      {
+        "name": "noticeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "level",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "levelName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "open",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "fee",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "interest",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "total",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payUntil",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "invoices",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "payments.item.changed",
+    "version": 1,
+    "moduleId": "payments",
+    "descriptionKey": "payments.Event.ItemChanged",
+    "fields": [
+      {
+        "name": "documentAppId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "documentNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "credited",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "paid",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "settled",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "open",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "paidDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "dunningLevel",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "sequence",
+        "type": "integer",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "payments.payment.recorded",
+    "version": 1,
+    "moduleId": "payments",
+    "descriptionKey": "payments.Event.PaymentRecorded",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reversesId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "allocations",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "payments.payment.reversed",
+    "version": 1,
+    "moduleId": "payments",
+    "descriptionKey": "payments.Event.PaymentReversed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reversesId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "allocations",
+        "type": "array",
         "nullable": false
       }
     ]

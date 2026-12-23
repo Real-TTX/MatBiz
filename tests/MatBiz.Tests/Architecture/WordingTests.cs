@@ -21,9 +21,12 @@ public sealed partial class WordingTests
     /// <summary>The files that do not speak to the person at the screen: <c>doc</c> is the paper for a customer.</summary>
     private static readonly HashSet<string> NotSpokenToYou = ["doc"];
 
+    /// <summary>The texts of other files that go to a customer: the dunning letter and the mails it goes out with (V-10).</summary>
+    private static readonly string[] ToCustomers = ["payments.Letter.", "payments.Template."];
+
     [Fact]
     public void German_says_du() =>
-        Expect.None(German.Where(e => !NotSpokenToYou.Contains(e.File) && FormalRegex().IsMatch(e.Text)).Select(e => $"{e.Key}: {e.Text}"));
+        Expect.None(German.Where(e => !NotSpokenToYou.Contains(e.File) && !ToCustomers.Any(p => e.Key.StartsWith(p, StringComparison.Ordinal)) && FormalRegex().IsMatch(e.Text)).Select(e => $"{e.Key}: {e.Text}"));
 
     [Fact]
     public void The_role_is_called_Administrator() =>

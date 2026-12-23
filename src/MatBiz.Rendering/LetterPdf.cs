@@ -82,6 +82,8 @@ public static class LetterPdf
             throw new ArgumentException("Every row has a value for every column.", nameof(letter));
         }
 
+        // the line in handwriting ("Danke!") thanks for an order; under a dunning letter it would mock
+        stationery = stationery with { Signature = null };
         var labels = PrintLabels.For(letter.Language);
         var accent = LetterFrame.Accent(stationery);
         var design = DocumentDesigns.Of(stationery.Design);

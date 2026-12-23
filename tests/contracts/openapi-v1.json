@@ -7101,6 +7101,230 @@
         }
       }
     },
+    "/api/apps/v1/payments/dunning/levels": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.getPaymentsDunningLevels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningLevelsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.putPaymentsDunningLevels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DunningLevelsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningLevelsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payments/dunning/proposal": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.getPaymentsDunningProposal",
+        "parameters": [
+          {
+            "name": "asOf",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payments/dunning/runs": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.postPaymentsDunningRuns",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DunningSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningRunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payments/dunning/notices": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.getPaymentsDunningNotices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfDunningNoticeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payments/dunning/notices/{id}": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.getPaymentsDunningNoticesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticeDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payments/dunning/notices/{id}/pdf": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.getPaymentsDunningNoticesByIdPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/payments/dunning/notices/{id}/send": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.postPaymentsDunningNoticesByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DunningMailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticeDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/documents": {
       "get": {
         "tags": [
@@ -12410,6 +12634,290 @@
         },
         "description": "Sets or lifts a dunning block."
       },
+      "DunningCandidateDto": {
+        "required": [
+          "currency",
+          "levelName"
+        ],
+        "type": "object",
+        "properties": {
+          "contactAppId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The contact; null for invoices written without one (each is a letter of its own).",
+            "format": "uuid"
+          },
+          "contactNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name; null without the right to read contacts."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The level of the letter: the highest its items get.",
+            "format": "int32"
+          },
+          "levelName": {
+            "type": "string"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the letter asks for of the invoices.",
+            "format": "double"
+          },
+          "credit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the company owes the contact and was taken off.",
+            "format": "double"
+          },
+          "fee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "interest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Everything the letter asks for.",
+            "format": "double"
+          },
+          "payUntil": {
+            "type": "string",
+            "description": "The day until which it is to be paid.",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningCandidateItemDto"
+            }
+          }
+        },
+        "description": "The letter one contact would get."
+      },
+      "DunningCandidateItemDto": {
+        "required": [
+          "itemId",
+          "documentAppId",
+          "documentNumber",
+          "documentDate",
+          "dueDate",
+          "level",
+          "levelName",
+          "open",
+          "interest"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "documentAppId": {
+            "type": "string",
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number."
+          },
+          "documentDate": {
+            "type": "string",
+            "description": "Its date.",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "The day it was due.",
+            "format": "date"
+          },
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The level it gets.",
+            "format": "int32"
+          },
+          "levelName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is asked for of it: what is open less the credit taken off.",
+            "format": "double"
+          },
+          "interest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The interest on that.",
+            "format": "double"
+          }
+        },
+        "description": "An invoice in a dunning letter."
+      },
+      "DunningLevelDto": {
+        "required": [
+          "level",
+          "name",
+          "daysAfter",
+          "fee",
+          "chargeInterest",
+          "paymentDays",
+          "mailTemplate"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its place, from 1.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name: the title of the letter and the state of an invoice."
+          },
+          "daysAfter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days after the due date for the first level, after the letter before for every other one.",
+            "format": "int32"
+          },
+          "fee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The fee of its letter.",
+            "format": "double"
+          },
+          "chargeInterest": {
+            "type": "boolean",
+            "description": "Whether its letter asks for interest (at \u0060payments.dunning.interestPercent\u0060)."
+          },
+          "paymentDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The days to pay the letter gives.",
+            "format": "int32"
+          },
+          "mailTemplate": {
+            "type": "string",
+            "description": "The key of the mail template."
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text of the letter; null for the text of MatBiz."
+          }
+        },
+        "description": "A dunning level of the company."
+      },
+      "DunningLevelsDto": {
+        "required": [
+          "levels",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningLevelDto"
+            },
+            "description": "The levels, the first one first."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Rises with every change of any level.",
+            "format": "int64"
+          }
+        },
+        "description": "The dunning levels of the company with their revision."
+      },
+      "DunningMailInput": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address; null for that of the contact."
+          }
+        },
+        "description": "Sends a letter by mail."
+      },
       "DunningMailState": {
         "enum": [
           "None",
@@ -12419,6 +12927,258 @@
           "Unclear"
         ],
         "description": "Where the mail of a letter stands."
+      },
+      "DunningNoticeDetailDto": {
+        "required": [
+          "id",
+          "number",
+          "levelName",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "credit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the company owed the contact and was taken off.",
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningCandidateItemDto"
+            },
+            "description": "The invoices it names."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address a mail would go to; null when the contact has none or without the right to read contacts."
+          },
+          "mailError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the mail did not go out, or what it waits for."
+          },
+          "canSend": {
+            "type": "boolean",
+            "description": "Whether a mail may be sent now: there is a way for mail and none is on its way, went out or is unclear."
+          },
+          "hasPdf": {
+            "type": "boolean",
+            "description": "Whether the PDF is stored."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "contactAppId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the contact; null without the right to read contacts."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "levelName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it asks for of the invoices.",
+            "format": "double"
+          },
+          "fee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "interest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "payUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "mail": {
+            "description": "Where its mail stands.",
+            "$ref": "#/components/schemas/DunningMailState"
+          },
+          "mailTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address the mail went to; null for none or without the right to read contacts."
+          }
+        },
+        "description": "A dunning letter with its invoices."
+      },
+      "DunningNoticeDto": {
+        "required": [
+          "id",
+          "number",
+          "levelName",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "contactAppId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the contact; null without the right to read contacts."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "levelName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it asks for of the invoices.",
+            "format": "double"
+          },
+          "fee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "interest": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "payUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "mail": {
+            "description": "Where its mail stands.",
+            "$ref": "#/components/schemas/DunningMailState"
+          },
+          "mailTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address the mail went to; null for none or without the right to read contacts."
+          }
+        },
+        "description": "A dunning letter in a list."
       },
       "DunningNoticeRefDto": {
         "required": [
@@ -12454,6 +13214,92 @@
           }
         },
         "description": "A dunning letter named at an item."
+      },
+      "DunningProposalDto": {
+        "required": [
+          "asOf",
+          "contacts"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "description": "The day it is for.",
+            "format": "date"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningCandidateDto"
+            },
+            "description": "One letter each, by name."
+          }
+        },
+        "description": "What a dunning run would write, contact by contact; nothing is stored."
+      },
+      "DunningRunDto": {
+        "required": [
+          "notices",
+          "leftOut",
+          "notSent"
+        ],
+        "type": "object",
+        "properties": {
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticeDto"
+            },
+            "description": "The letters it wrote."
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The numbers of the chosen invoices that are no longer due (paid, blocked or dunned in the meantime)."
+          },
+          "notSent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many letters could not go out by mail and are there to print.",
+            "format": "int32"
+          }
+        },
+        "description": "What a run did."
+      },
+      "DunningSelection": {
+        "required": [
+          "itemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The items to dun. What is no longer due when the run is confirmed is left out and named in the answer."
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of the proposal the person saw; it must be today (null for today).",
+            "format": "date"
+          },
+          "sendMail": {
+            "type": "boolean",
+            "description": "Whether the letters go out by mail where that is possible; else they are only written.",
+            "default": false
+          }
+        },
+        "description": "What a person confirmed of a proposal."
       },
       "EInvoiceFormat": {
         "enum": [
@@ -14715,6 +15561,71 @@
           }
         },
         "description": "What is open, per currency, and the counts of the fixed views."
+      },
+      "PageResultOfDunningNoticeDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticeDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
       },
       "PageResultOfInvoiceListItem": {
         "required": [
