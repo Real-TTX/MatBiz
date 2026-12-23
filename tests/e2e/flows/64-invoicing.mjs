@@ -105,13 +105,13 @@ export default async function invoicing({ page, base, view, check, shot, noOverf
   await tableFits(page, '[data-doc-lines-card]', view, check, 'the positions of the credit note');
   await calm(page);
   await shot('invoicing-credit-editor');
-  await go('#doc-form tbody tr[data-doc-line-id]:first-child a');
+  await go('#doc-form tbody tr[data-doc-line-id]:first-child [data-doc-line-link]');
   await page.fill('#line-form [name="Line.Quantity"]', '1');
   await calm(page);
   await shot('invoicing-credit-line');
   await go('#line-form [data-line-save]');
   await page.goto(`${base}/invoicing/CreditNotes/Edit?id=${credit}`, { waitUntil: 'networkidle' });
-  await go('#doc-form tbody tr[data-doc-line-id]:last-child a');
+  await go('#doc-form tbody tr[data-doc-line-id]:last-child [data-doc-line-link]');
   await confirmed('#line-form [data-confirm]');
   await page.goto(`${base}/invoicing/CreditNotes/Details?id=${credit}`, { waitUntil: 'networkidle' });
   check((await text('[data-doc-total="gross"]')).includes('105,91'), `one loudspeaker is 105,91 € (${await text('[data-doc-total="gross"]')})`);

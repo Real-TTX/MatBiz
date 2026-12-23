@@ -5319,6 +5319,1312 @@
         }
       }
     },
+    "/api/apps/v1/invoicing/invoices": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfInvoiceListItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/calculate": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesCalculate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.putInvoicingInvoicesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.deleteInvoicingInvoicesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/actions/{action}": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesByIdActionsByAction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/counter": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesByIdCounter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/from": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesFrom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuccessorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/prepare": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesPrepare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/line": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesLine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLineInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/price-mode": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesPriceMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceModeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceModeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/chain": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdChain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentChainDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/open-quantities": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdOpenQuantities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentOpenQuantity"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/pdf": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/preview": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "dpi",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/xml": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdXml",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/files": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentArtifactDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotes",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DocumentPhase"
+            }
+          },
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/calculate": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesCalculate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.putInvoicingCreditNotesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.deleteInvoicingCreditNotesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/actions/{action}": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesByIdActionsByAction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/counter": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesByIdCounter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/from": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesFrom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuccessorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/prepare": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesPrepare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/line": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesLine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLineInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/price-mode": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesPriceMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceModeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceModeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/chain": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdChain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentChainDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/open-quantities": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdOpenQuantities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentOpenQuantity"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/pdf": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/preview": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "dpi",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/xml": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdXml",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/files": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentArtifactDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/summary": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/balance": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdBalance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceBalanceDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/documents": {
       "get": {
         "tags": [
@@ -9100,7 +10406,8 @@
         "enum": [
           "None",
           "Issue",
-          "Cancel"
+          "Cancel",
+          "Counter"
         ],
         "description": "What a transition of a document type does besides changing the state. Stored and sent as text."
       },
@@ -9232,7 +10539,7 @@
                 "type": "null"
               },
               {
-                "description": "The e-invoice written at the issue (V-08); null keeps EInvoiceFormat.None. Only a type with \u0060SupportsEInvoice\u0060 takes another.",
+                "description": "The e-invoice written at the issue (V-08); null is EInvoiceFormat.None, for an invoice what its buyer takes (V-09). Only a type with\r\n\u0060SupportsEInvoice\u0060 takes another.",
                 "$ref": "#/components/schemas/EInvoiceFormat"
               }
             ]
@@ -9726,7 +11033,7 @@
             "format": "date-time"
           }
         },
-        "description": "A document in a list."
+        "description": "A document in a list. A module\u0027s own list adds to it (\u0060InvoiceListItem\u0060, V-09)."
       },
       "DocumentNoteDto": {
         "required": [
@@ -11077,6 +12384,365 @@
         },
         "description": "A holiday to add or to rename."
       },
+      "InvoiceBalanceDto": {
+        "required": [
+          "invoiceId",
+          "currency",
+          "dueDate",
+          "payable",
+          "credited",
+          "paid",
+          "settled",
+          "open",
+          "paidDate",
+          "dunningLevel",
+          "sequence"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the amounts."
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it is due.",
+            "format": "date"
+          },
+          "payable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the invoice asks for (gross and cash rounding).",
+            "format": "double"
+          },
+          "credited": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What its issued credit notes took back: negative or zero.",
+            "format": "double"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The money received for it less the money given back.",
+            "format": "double"
+          },
+          "settled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What was settled without money: cash discount, write-off, offset with something else than its own credit notes.",
+            "format": "double"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is still open.",
+            "format": "double"
+          },
+          "paidDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day nothing was open any more; null while something is.",
+            "format": "date"
+          },
+          "dunningLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The dunning level (V-10); zero for none.",
+            "format": "int32"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The number of the last balance applied (long BalanceInput.Sequence); zero for none.",
+            "format": "int64"
+          }
+        },
+        "description": "What is open of an issued invoice, now. decimal InvoiceBalanceDto.Open = decimal InvoiceBalanceDto.Payable \u002B decimal InvoiceBalanceDto.Credited \u2212 decimal InvoiceBalanceDto.Paid \u2212\r\ndecimal InvoiceBalanceDto.Settled; negative when more was paid than is owed (a payment, then a credit note), which is shown and never hidden. \u0022Overdue\u0022 is not\r\nstored: bool InvoiceBalanceDto.IsOverdue(DateOnly today)."
+      },
+      "InvoiceListItem": {
+        "required": [
+          "id",
+          "typeId",
+          "state",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is open: negative when more was paid than is owed; zero for a draft and a credit note.",
+            "format": "double"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What was paid.",
+            "format": "double"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Something is open and the due day is over."
+          },
+          "dunningLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The dunning level (V-10); zero for none.",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "typeId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentKind"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DocumentPhase"
+          },
+          "state": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "grossTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An invoice or a credit note in the list, with what is open of it."
+      },
+      "InvoiceSumDto": {
+        "required": [
+          "currency",
+          "openCount",
+          "open",
+          "overdueCount",
+          "overdue"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "The currency."
+          },
+          "openCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many invoices.",
+            "format": "int32"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is open of them.",
+            "format": "double"
+          },
+          "overdueCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them are overdue.",
+            "format": "int32"
+          },
+          "overdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is open of those.",
+            "format": "double"
+          }
+        },
+        "description": "What is open in one currency."
+      },
+      "InvoiceSummaryDto": {
+        "required": [
+          "all",
+          "open",
+          "overdue",
+          "drafts",
+          "paid",
+          "sums"
+        ],
+        "type": "object",
+        "properties": {
+          "all": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Every invoice and credit note, drafts too.",
+            "format": "int32"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The issued invoices something is open of.",
+            "format": "int32"
+          },
+          "overdue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those of them whose day is over.",
+            "format": "int32"
+          },
+          "drafts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The drafts of invoices and credit notes.",
+            "format": "int32"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The invoices nothing is open of any more.",
+            "format": "int32"
+          },
+          "sums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSumDto"
+            },
+            "description": "The open amounts per currency, the one with the most invoices first."
+          }
+        },
+        "description": "How many invoices are where, and what is open per currency: the counts of the views of the list, the tile and the badge of the menu."
+      },
       "ItemImageOrderInput": {
         "required": [
           "order"
@@ -11849,6 +13515,71 @@
           }
         },
         "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
+      },
+      "PageResultOfInvoiceListItem": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceListItem"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
       },
       "PageResultOfRuleDto": {
         "required": [
@@ -13701,6 +15432,9 @@
     },
     {
       "name": "sales"
+    },
+    {
+      "name": "invoicing"
     },
     {
       "name": "documents"
