@@ -89,7 +89,8 @@ internal static class StockLists
             : spec;
     }
 
-    public static ListSpec<StockMovement> MovementSpec(string language, IReadOnlyList<StockSite> sites, bool costs)
+    /// <summary>The journal; the search finds no reference of the kinds in <paramref name="hidden"/> (documents the person may not read).</summary>
+    public static ListSpec<StockMovement> MovementSpec(string language, IReadOnlyList<StockSite> sites, bool costs, IReadOnlyList<string> hidden)
     {
         var spec = new ListSpec<StockMovement>
         {
@@ -99,7 +100,8 @@ internal static class StockLists
             {
                 var pattern = SqlLike.Contains(text);
                 return query.Where(m => EF.Functions.ILike(m.ItemNumber, pattern, SqlLike.Escape) || EF.Functions.ILike(m.ItemName, pattern, SqlLike.Escape)
-                                        || (m.ReferenceLabel != null && EF.Functions.ILike(m.ReferenceLabel, pattern, SqlLike.Escape))
+                                        || (m.ReferenceLabel != null && (m.ReferenceType == null || !hidden.Contains(m.ReferenceType))
+                                            && EF.Functions.ILike(m.ReferenceLabel, pattern, SqlLike.Escape))
                                         || (m.Note != null && EF.Functions.ILike(m.Note, pattern, SqlLike.Escape)));
             },
             Filters =
@@ -134,34 +136,44 @@ internal static class StockLists
         return costs ? spec with { Columns = [.. spec.Columns, new ColumnSpec("cost", "stock.Column.Cost", Visible: false, Numeric: true)] } : spec;
     }
 
-    public static ListSpec<StockReservation> ReservationSpec(string language, IReadOnlyList<StockSite> sites) => new()
+    /// <summary>What confirmed orders hold; without <paramref name="orders"/> (the person may not read them) nothing finds, sorts or shows by the order.</summary>
+    public static ListSpec<StockReservation> ReservationSpec(string language, IReadOnlyList<StockSite> sites, bool orders)
     {
-        Id = Reservations,
-        Title = "stock.List.Reservations",
-        Search = (query, text) =>
+        var spec = new ListSpec<StockReservation>
         {
-            var pattern = SqlLike.Contains(text);
-            return query.Where(r => EF.Functions.ILike(r.OrderNumber, pattern, SqlLike.Escape) || EF.Functions.ILike(r.ItemNumber, pattern, SqlLike.Escape)
-                                    || EF.Functions.ILike(r.ItemName, pattern, SqlLike.Escape));
-        },
-        Filters = [Location<StockReservation>(language, sites, (query, code) => query.Where(r => r.Location!.Code == code))],
-        Sorts =
-        [
-            SortSpec<StockReservation>.By("order", "stock.Sort.Order", r => r.OrderNumber),
-            SortSpec<StockReservation>.By("name", "stock.Sort.Name", r => r.ItemName),
-            SortSpec<StockReservation>.By("number", "stock.Sort.Number", r => r.ItemNumber),
-            SortSpec<StockReservation>.By(ReservedSort, "stock.Sort.Reserved", r => r.CreateDate),
-        ],
-        DefaultSort = "order",
-        PageSize = 50,
-        Columns =
-        [
-            new ColumnSpec("order", "stock.Column.Order", Fixed: true),
-            new ColumnSpec("item", "stock.Column.Item"),
-            new ColumnSpec("location", "stock.Column.Location"),
-            new ColumnSpec("quantity", "stock.Column.Quantity", Numeric: true),
-        ],
-    };
+            Id = Reservations,
+            Title = "stock.List.Reservations",
+            Search = (query, text) =>
+            {
+                var pattern = SqlLike.Contains(text);
+                return query.Where(r => (orders && EF.Functions.ILike(r.OrderNumber, pattern, SqlLike.Escape)) || EF.Functions.ILike(r.ItemNumber, pattern, SqlLike.Escape)
+                                        || EF.Functions.ILike(r.ItemName, pattern, SqlLike.Escape));
+            },
+            Filters = [Location<StockReservation>(language, sites, (query, code) => query.Where(r => r.Location!.Code == code))],
+            Sorts =
+            [
+                SortSpec<StockReservation>.By("name", "stock.Sort.Name", r => r.ItemName),
+                SortSpec<StockReservation>.By("number", "stock.Sort.Number", r => r.ItemNumber),
+                SortSpec<StockReservation>.By(ReservedSort, "stock.Sort.Reserved", r => r.CreateDate),
+            ],
+            DefaultSort = ReservedSort,
+            PageSize = 50,
+            Columns =
+            [
+                new ColumnSpec("item", "stock.Column.Item", Fixed: true),
+                new ColumnSpec("location", "stock.Column.Location"),
+                new ColumnSpec("quantity", "stock.Column.Quantity", Numeric: true),
+            ],
+        };
+        return orders
+            ? spec with
+            {
+                Sorts = [SortSpec<StockReservation>.By("order", "stock.Sort.Order", r => r.OrderNumber), .. spec.Sorts],
+                DefaultSort = "order",
+                Columns = [new ColumnSpec("order", "stock.Column.Order", Fixed: true), new ColumnSpec("item", "stock.Column.Item"), .. spec.Columns.Skip(1)],
+            }
+            : spec;
+    }
 
     public static ListSpec<Stocktake> StocktakeSpec(string language, IReadOnlyList<StockSite> sites) => new()
     {

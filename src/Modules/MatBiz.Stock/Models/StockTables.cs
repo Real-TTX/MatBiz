@@ -47,15 +47,17 @@ internal sealed class StockLevel : CompanyEntity, INotAudited
 
 /// <summary>
 /// What the stock knows of an item over every location (table <c>stock.StockSetting</c>): when to order it again, what it cost, whether it is
-/// low. One row for each item that was ever booked, reserved or given a level; its row is the lock every change of the item's stock takes first.
+/// low. One row for each item that was ever booked, on an order or given a level; its row is the lock every change of the item's stock takes first.
 /// </summary>
 [RecordType("stock.setting")]
 internal sealed class StockSetting : CompanyEntity, IAuditChild
 {
     public Guid ItemId { get; set; }
 
+    [AuditRight(StockModule.Read)]
     public decimal? ReorderLevel { get; set; }
 
+    [AuditRight(StockModule.Read)]
     public decimal? TargetLevel { get; set; }
 
     /// <summary>The moving average (net, six places); null while no receipt said what it cost.</summary>
@@ -64,6 +66,13 @@ internal sealed class StockSetting : CompanyEntity, IAuditChild
 
     [NoAudit]
     public bool IsLow { get; set; }
+
+    /// <summary>
+    /// Whether an order holds nothing of the item because it was not counted when the order was last looked at: once the item is counted, the
+    /// reservations are made anew (<c>OrderStock.FollowAsync</c>).
+    /// </summary>
+    [NoAudit]
+    public bool LeftOut { get; set; }
 
     /// <summary>How often the levels were changed by hand: what a client names as the revision it saw, untouched by bookings.</summary>
     [NoAudit]

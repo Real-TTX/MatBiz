@@ -154,9 +154,19 @@ verbietet `Update` und `Delete` auf `StockMovement` (Test).
   und nicht immer in ihrer Reihenfolge). Nur wenn das Modul `sales` aus ist, gilt die Nutzlast. Abgeschlossen: Reservierung weg, Abgang am Lagerort der
   Reservierung, sonst am Standardlagerort; eine Position mit negativer Menge kommt zurück. `OrderStates` sind klein geschrieben (V-06).
 - **Namen aus V-06/V-04:** `SalesDocumentEvent.Lines[].ItemAppId` und `LineAppId`; die Reservierung hält `OrderLineId` = `LineAppId`.
+- **Artikel, die erst später geführt werden:** Ein Auftrag merkt sich an `StockSetting.LeftOut`, dass er einen nicht geführten Artikel ausgelassen hat.
+  `items.item.updated` (`StockItemHandler`) fragt den Artikel, wie er jetzt ist, und rechnet die Reservierungen nur dann neu, wenn das nicht mehr zusammenpasst;
+  eine Preisänderung kostet einen Blick. Aufträge und dieser Handler schließen sich je Artikel gegenseitig aus (`ShareItemsAsync`, `FollowItemAsync`, in der
+  Reihenfolge der Sperren zwischen Auftrag und Lagerorten).
+- **`sales` nach `stock` eingeschaltet:** `kernel.module.enabled` (`StockModuleHandler`) rechnet die Reservierungen neu; andersherum tut es `OnEnabledAsync`.
+- **Auftragsnummern** sieht nur, wer die Art des Belegs lesen darf (`StockContext.HiddenDocuments`, das `ReadPermission` des Belegtyps): sonst sind Nummer und
+  Ids in `ReservationDto` und `MovementDto` `null`, auch auf den Seiten und in `GET changes`, und Suche und Sortierung kennen sie nicht. Lagerorte und Inventuren
+  bleiben sichtbar. Die Ereignisse tragen den Bezug weiter.
+- **Gelöschte und nicht mehr geführte Artikel** halten einen Lagerort nicht fest und zählen dort nicht mit; ihre Reservierungen schon, bis der Auftrag endet.
 - **Einstellungen** wirken beim nächsten Ereignis oder beim Wiedereinschalten; eine geänderte `stock.bookSales` räumt nichts rückwirkend auf.
-- **Lagerwert:** Durchschnitt nur aus Zugängen mit `UnitCost`; bei leerem oder negativem Bestand ist der Preis des Zugangs der neue Durchschnitt. Ohne
-  einen solchen Zugang gilt der Einkaufspreis des Artikels. Gerundet wird nur in der Anzeige (gespeichert sechs Stellen).
+- **Lagerwert:** Bis ein Zugang mit `UnitCost` kommt, gilt der Einkaufspreis des Artikels. Der erste solche Zugang mischt sich mit dem, was schon da liegt, zu
+  diesem Preis (gelesen als System der Firma, egal wer bucht; gezeigt wird er nur mit dem Recht); kennt niemand einen, gilt sein Preis für alles. Zugänge ohne
+  `UnitCost` ändern den Durchschnitt nicht. Bei leerem oder negativem Bestand ist der Preis des Zugangs der neue Durchschnitt. Gerundet wird nur in der Anzeige (gespeichert sechs Stellen).
 - **Wer Kosten sieht:** `IItemReader.SeesPurchasePrices` (Einstellung `items.usePurchasePrices` und Recht `items.purchase_prices`). Ohne es sind `UnitCost`,
   `AverageCost` und `Value` überall `null`, ein mitgeschicktes `UnitCost` wird nicht übernommen. **Kein Ereignis trägt Kosten**: Regeln und Webhooks
   lesen es ohne Recht. `IStockBooking` nimmt `UnitCost` immer an (der Aufrufer ist ein Modul).
@@ -164,6 +174,11 @@ verbietet `Update` und `Delete` auf `StockMovement` (Test).
   Meldebestands; Buchungen machen sie nicht alt.
 - **Inventur, Abweichung:** Der Sollbestand ist nicht eingefroren, sondern wird mit jeder Zählung neu gelesen; was während des Zählens verkauft wird, ist
   keine Differenz. Je Lagerort eine offene Inventur. „Abschließen" bucht alle Differenzen oder keine; nicht gezählte Artikel bleiben, wie sie sind.
+  Eine Einzelzählung (`CountAsync`) während einer offenen Inventur rechnet ihre Differenz dort an, damit sie nicht zweimal gebucht wird.
+- **`Idempotency-Key`, für alle Module:** Ein Aufruf mit Schlüssel läuft zu Ende, auch wenn der Client weg ist (`IdempotencyFilter`). Ohne das war eine Buchung
+  gebucht, ihr Schlüssel wieder frei, und die Wiederholung buchte noch einmal.
+- **Listen über einen Datensatz, für alle:** `ListViews.Page(…, about:)` hält Angaben wie `item=<id>` in jeder Adresse der Liste (Suche, Filter, Sortierung, Seiten,
+  Ansichten, „Ansicht speichern"); sie gehören nicht zur Ansicht. `/stock/Movements?item=<id>` sind die Bewegungen eines Artikels.
 - **Keine Bearbeitung in Tabellen** (LIST-01): `/stock/Stocktakes/Line` zählt einen Artikel („Speichern und nächste" geht zum nächsten ungezählten),
   `/stock/Reorder` setzt den Meldebestand, `/stock/Count` ist die Einzelzählung. Die Zählseite schickt keine Revision: Mehrere zählen gleichzeitig.
 - **Seiten:** Die Lagerorte sind Pillen über der Liste; „Reserviert" und „Unter Meldebestand" sind die Kennzahlen selbst (`show=reserved`, `show=low`) und
@@ -192,4 +207,5 @@ liest `IStockReader.BelowReorderLevelAsync` (Menge bis `TargetLevel`) und hört 
 
 **Für D-07 (Desktop):** Alles steht in `docs/API.md`, Abschnitt `stock`. `GET changes` antwortet für `stock.level` und `stock.setting` mit dem `StockLevelDto` des
 Artikels: ein Datensatz je `itemId`, nicht je Zeile. Buchungen antworten `201` und werden mit `Idempotency-Key` gefahrlos wiederholt; `below_zero` steht am
-Feld `Quantity`.
+Feld `Quantity`. `ReservationDto.OrderId`, `OrderNumber` und `OrderLineId` und der Bezug einer Bewegung sind `null` für jemanden, der den Beleg nicht lesen darf:
+dann ohne Spalte „Auftrag" zeichnen.

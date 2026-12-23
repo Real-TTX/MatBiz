@@ -53,7 +53,9 @@ public sealed class StockPageTests(StockFactory app)
         await client.AssertPageAsync("/stock/Transfer?item=" + item.Id);
         await client.AssertPageAsync("/stock/Count?item=" + item.Id, "Bestand z");
         Assert.Contains("Unter diesem Bestand meldet sich das Lager.", await client.AssertPageAsync("/stock/Reorder?id=" + item.Id, "Meldebestand"), StringComparison.Ordinal);
-        Assert.Contains("Below this stock the item is reported.", await app.ClientAs(admin with { Language = "en" }).AssertPageAsync("/stock/Reorder?id=" + item.Id), StringComparison.Ordinal);
+        using var english = app.ClientAs(admin with { Language = "en" });
+        english.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+        Assert.Contains("Below this stock the item is reported.", await english.AssertPageAsync("/stock/Reorder?id=" + item.Id), StringComparison.Ordinal);
         await client.AssertPageAsync("/stock/Locations/Edit");
         await client.AssertPageAsync("/stock/Locations/Edit?id=" + main.Id, "Hauptlager");
 

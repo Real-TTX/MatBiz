@@ -77,6 +77,13 @@ public static class StockView
             : movement.ReferenceLabel ?? movement.Note;
     }
 
+    /// <summary>The note of a movement that refers to something: it stands below that. Without a reference it is the reference already.</summary>
+    public static string? Note(MovementDto movement)
+    {
+        ArgumentNullException.ThrowIfNull(movement);
+        return movement.ReferenceLabel is null || string.IsNullOrWhiteSpace(movement.Note) ? null : movement.Note;
+    }
+
     /// <summary>The page of what a movement refers to; null for none (a location needs no way there).</summary>
     public static string? Href(IRecordLinks links, MovementDto movement)
     {

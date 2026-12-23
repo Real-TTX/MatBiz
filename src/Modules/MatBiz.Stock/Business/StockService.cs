@@ -3,6 +3,7 @@ using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Stock;
 using MatBiz.Kernel.Lists;
@@ -190,9 +191,12 @@ public sealed class StockService
 
     /// <summary>What the list of reservations offers the actor.</summary>
     public async Task<ListDefinitionDto> ReservationDefinitionAsync(CancellationToken ct = default) =>
-        StockLists.ReservationSpec(_context.Actor.Language, await _levels.SitesAsync(ct)).Describe(_context.Actor.Language);
+        (await ReservationSpecAsync(ct)).Describe(_context.Actor.Language);
 
-    /// <summary>A page of what confirmed orders hold; of one item with <paramref name="itemId"/>.</summary>
+    /// <summary>
+    /// A page of what confirmed orders hold; of one item with <paramref name="itemId"/>. Whoever may not read orders sees that goods are held, not
+    /// for which order.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<PageResult<ReservationDto>> ReservationsAsync(ListRequest request, Guid? itemId = null, CancellationToken ct = default)
     {
@@ -204,17 +208,17 @@ public sealed class StockService
             query = query.Where(r => r.ItemId == item);
         }
 
-        var spec = StockLists.ReservationSpec(_context.Actor.Language, await _levels.SitesAsync(ct));
+        var orders = SeesOrders;
         var page = await ListRunner.RunAsync(
             query,
             request,
-            spec,
+            await ReservationSpecAsync(ct),
             r => new ReservationDto
             {
                 Id = r.AppId,
-                OrderId = r.OrderId,
-                OrderNumber = r.OrderNumber,
-                OrderLineId = r.OrderLineId,
+                OrderId = orders ? r.OrderId : null,
+                OrderNumber = orders ? r.OrderNumber : null,
+                OrderLineId = orders ? r.OrderLineId : null,
                 ItemId = r.ItemId,
                 ItemNumber = r.ItemNumber,
                 ItemName = r.ItemName,
@@ -323,7 +327,10 @@ public sealed class StockService
         }, ct);
     }
 
-    /// <summary>Takes what was counted for the truth: the difference to the books becomes an adjustment.</summary>
+    /// <summary>
+    /// Takes what was counted for the truth: the difference to the books becomes an adjustment. An open stocktake that counted the item there already
+    /// hears of it, so it does not book the same difference once more.
+    /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>required</c>, <c>unknown_item</c>, <c>not_tracked</c>,
     /// <c>unknown_location</c>, <c>location_inactive</c>, <c>quantity</c>, <c>too_long</c>, <c>nothing_to_book</c>.</exception>
     public async Task<MovementDto> CountAsync(CountInput input, CancellationToken ct = default)
@@ -336,7 +343,10 @@ public sealed class StockService
         var date = await _context.TodayAsync(ct);
         return await InTransactionAsync(async () =>
         {
+            // no stocktake starts meanwhile, and one that is open waits: what was counted there and what is counted here are one after the other
+            await _context.Db.LockAllAsync<Stocktake>(ct);
             var location = await _context.LocationAsync(input.LocationId, nameof(CountInput.LocationId), ct);
+            var taken = await CountedLineAsync(location.Id, item.AppId, ct);
 
             // the books as they are now, held until the difference is booked
             await _context.Sql.ShareLocationsAsync([location.Id], ct);
@@ -345,6 +355,13 @@ public sealed class StockService
             if (counted == there)
             {
                 throw StockError.Of("nothing_to_book", "stock.Error.NothingToBook", nameof(CountInput.Counted), there);
+            }
+
+            if (taken?.Stocktake is { } stocktake)
+            {
+                // saved with the booking; whoever saw the stocktake before notices
+                taken.Expected += counted - there;
+                _context.Db.Entry(stocktake).Property(s => s.CountedLines).IsModified = true;
             }
 
             return await _ledger.BookAsync(new LedgerSource(date) { QuantityField = nameof(CountInput.Counted) }, [new LedgerLine(item, location, StockMovementKind.Adjustment, counted - there) { Note = note }], ct);
@@ -391,8 +408,9 @@ public sealed class StockService
             await db.SaveChangesAsync(ct);
         }
 
-        await tx.CommitAsync(ct);
-        return (await DtosAsync([item.AppId], ct))[0];
+        // what is done is answered, also when the caller has gone meanwhile
+        await tx.CommitAsync(CancellationToken.None);
+        return (await DtosAsync([item.AppId], CancellationToken.None))[0];
     }
 
     // ------------------------------------------------------------------------------------------------------------- inside
@@ -464,7 +482,23 @@ public sealed class StockService
         StockLists.LevelSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts, _context.Now);
 
     private async Task<ListSpec<StockMovement>> MovementSpecAsync(CancellationToken ct) =>
-        StockLists.MovementSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts);
+        StockLists.MovementSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts, _context.HiddenDocuments());
+
+    private async Task<ListSpec<StockReservation>> ReservationSpecAsync(CancellationToken ct) =>
+        StockLists.ReservationSpec(_context.Actor.Language, await _levels.SitesAsync(ct), SeesOrders);
+
+    /// <summary>Whether the actor may know which order holds goods.</summary>
+    private bool SeesOrders => !_context.HiddenDocuments().Contains(SalesDocuments.Order);
+
+    /// <summary>The line of the item on the stocktake that is open at a location, when it is counted there; the stocktake is held until the transaction ends.</summary>
+    private async Task<StocktakeLine?> CountedLineAsync(long location, Guid item, CancellationToken ct)
+    {
+        var db = _context.Db;
+        return await db.Stocktake.FirstOrDefaultAsync(s => s.LocationId == location && s.Status == StocktakeStatus.Open, ct) is { } open
+               && await db.LockAsync(open, ct) && open.Status == StocktakeStatus.Open
+            ? await db.StocktakeLine.FirstOrDefaultAsync(l => l.StocktakeId == open.Id && l.ItemId == item && l.Counted != null, ct)
+            : null;
+    }
 
     private sealed record MovementRow(StockMovement Movement, Guid LocationId, string LocationCode, string LocationName);
 
@@ -472,6 +506,8 @@ public sealed class StockService
     {
         var units = await UnitsAsync(rows.Select(r => r.Movement.ItemId), ct);
         var sees = _context.SeesCosts;
+        var hidden = _context.HiddenDocuments();
+        bool Names(StockMovement movement) => movement.ReferenceType is null || !hidden.Contains(movement.ReferenceType);
         return [.. rows.Select(r => new MovementDto
         {
             Id = r.Movement.AppId,
@@ -488,9 +524,9 @@ public sealed class StockService
             UnitCost = sees ? r.Movement.UnitCost : null,
             MovementDate = r.Movement.MovementDate,
             Booked = r.Movement.CreateDate,
-            ReferenceType = r.Movement.ReferenceType,
-            ReferenceId = r.Movement.ReferenceId,
-            ReferenceLabel = r.Movement.ReferenceLabel,
+            ReferenceType = Names(r.Movement) ? r.Movement.ReferenceType : null,
+            ReferenceId = Names(r.Movement) ? r.Movement.ReferenceId : null,
+            ReferenceLabel = Names(r.Movement) ? r.Movement.ReferenceLabel : null,
             Note = r.Movement.Note,
             Extensions = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(r.Movement.Extensions, BizJson.Options) ?? [],
         })];
@@ -500,7 +536,10 @@ public sealed class StockService
     private async Task<IReadOnlyDictionary<Guid, string>> UnitsAsync(IEnumerable<Guid> items, CancellationToken ct) =>
         (await _context.Items.FindManyAsync([.. items.Distinct()], ct)).ToDictionary(i => i.AppId, i => i.UnitLabel);
 
-    /// <summary>Runs a booking by hand in its own transaction and answers its first line.</summary>
+    /// <summary>
+    /// Runs a booking by hand in its own transaction and answers its first line. From the commit on nothing stops it: a caller that has gone would
+    /// else hear of an error, and book again what is booked.
+    /// </summary>
     private async Task<MovementDto> InTransactionAsync(Func<Task<IReadOnlyList<StockMovement>>> book, CancellationToken ct)
     {
         var db = _context.Db;
@@ -509,10 +548,10 @@ public sealed class StockService
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             booked = await book();
-            await tx.CommitAsync(ct);
+            await tx.CommitAsync(CancellationToken.None);
         }
 
-        return (await ManyMovementsAsync([booked[0].AppId], ct))[0];
+        return (await ManyMovementsAsync([booked[0].AppId], CancellationToken.None))[0];
     }
 
     private static decimal Quantity(decimal? value, string field, bool positive = false)

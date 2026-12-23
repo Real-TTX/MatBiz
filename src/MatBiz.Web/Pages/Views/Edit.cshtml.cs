@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Lists;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Lists;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,6 +40,13 @@ public sealed class EditModel(SavedViewService views, ListCatalog lists) : UiPag
     /// <summary>The name the view had when the form was shown (the heading); null for a new one.</summary>
     [BindProperty]
     public string? Shown { get; set; }
+
+    /// <summary>What the list was about when it was left (<see cref="ListViews.AboutKey"/>): no part of the view, but saving and going back lead there.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? About { get; set; }
+
+    /// <summary>Back to the list as it was.</summary>
+    public string BackHref => ListViews.About(List.Href, About);
 
     /// <summary>The list of the view.</summary>
     public ListLink List { get; private set; } = null!;
@@ -101,7 +109,7 @@ public sealed class EditModel(SavedViewService views, ListCatalog lists) : UiPag
         }
 
         Flash(Text.T(Id is null ? "lists.Views.Created" : "lists.Views.Saved", saved.Name));
-        return Redirect(IndexModel.Open(List, saved));
+        return Redirect(ListViews.About(IndexModel.Open(List, saved), About));
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(CancellationToken ct)

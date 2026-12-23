@@ -89,8 +89,8 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     }
 
     /// <summary>
-    /// The reservations of every order anew (the module was switched on: events of the time it was off never come): those that are confirmed now,
-    /// and those that hold something from before.
+    /// The reservations of every order anew (this module or sales was switched on: events of the time it was off never come): those that are confirmed
+    /// now, and those that hold something from before. While sales is off nothing happens.
     /// </summary>
     public async Task RebuildAsync(CancellationToken ct)
     {
@@ -116,6 +116,48 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         }
     }
 
+    /// <summary>
+    /// Makes the reservations right after an item changed: goods that are counted from now on are held by the orders confirmed already, goods that are
+    /// no longer counted by none. It asks the item as it is now, and does nothing while orders and item agree, so most changes cost one look.
+    /// </summary>
+    public async Task FollowAsync(Guid item, CancellationToken ct)
+    {
+        var db = context.Db;
+        db.ChangeTracker.Clear();
+        bool counted, differs;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await context.Sql.FollowItemAsync(item, ct);
+            counted = await CountsAsync();
+            differs = counted
+                ? await db.StockSetting.AnyAsync(s => s.ItemId == item && s.LeftOut, ct)
+                : await db.StockReservation.AnyAsync(r => r.ItemId == item, ct);
+            await tx.CommitAsync(ct);
+        }
+
+        // with sales off nobody can ask the orders: they are all looked at again when it is switched on
+        if (!differs || !SalesIsOn)
+        {
+            return;
+        }
+
+        await RebuildAsync(ct);
+        if (counted)
+        {
+            // only now, so a rebuild that failed is done again
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await context.Sql.FollowItemAsync(item, ct);
+            if (await CountsAsync())
+            {
+                await context.Sql.SetItemAsync(await context.Sql.LockItemAsync(item, ct) with { LeftOut = false }, ct);
+            }
+
+            await tx.CommitAsync(ct);
+        }
+
+        async Task<bool> CountsAsync() => (await context.Items.FindAsync(item, ct))?.TracksStock == true;
+    }
+
     private bool SalesIsOn => context.Modules.IsOn(ModuleIds.Sales, context.Company);
 
     /// <summary>The order as it stands; null when it is gone.</summary>
@@ -136,7 +178,14 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     {
         var db = context.Db;
         var held = await db.StockReservation.Where(r => r.OrderId == id).ToListAsync(ct);
-        var items = await CountedAsync(lines, ct);
+        await context.Sql.ShareItemsAsync(lines.Select(l => l.ItemId), ct);
+        var known = await KnownAsync(lines, ct);
+        var items = known.Where(i => i.TracksStock).ToDictionary(i => i.AppId);
+
+        // what this order would hold if the stock counted it; an item that is gone never will be
+        var left = known.Where(i => !i.TracksStock).Select(i => i.AppId).ToList();
+        var noted = await db.StockSetting.AsNoTracking().Where(s => left.Contains(s.ItemId) && s.LeftOut).Select(s => s.ItemId).ToListAsync(ct);
+        left.RemoveAll(noted.Contains);
         var wanted = new List<StockReservation>();
         foreach (var line in lines.Where(l => items.ContainsKey(l.ItemId) && StockRules.Round(l.Quantity) > 0m))
         {
@@ -158,16 +207,20 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
 
         var gone = held.Where(r => wanted.All(w => !Same(r, w))).ToList();
         var added = wanted.Where(w => held.All(r => !Same(r, w))).ToList();
-        if (gone.Count == 0 && added.Count == 0 && next.Count == 0)
+        if (gone.Count == 0 && added.Count == 0 && next.Count == 0 && left.Count == 0)
         {
             return;
         }
 
         List<StockReservation> changed = [.. gone, .. added];
         await context.Sql.ShareLocationsAsync(changed.Select(r => r.LocationId).Concat(next.Select(l => l.Location.Id)), ct);
-        foreach (var item in changed.Select(r => r.ItemId).Concat(next.Select(l => l.Item.AppId)).Distinct().Order())
+        foreach (var item in changed.Select(r => r.ItemId).Concat(next.Select(l => l.Item.AppId)).Concat(left).Distinct().Order())
         {
-            await context.Sql.LockItemAsync(item, ct);
+            var row = await context.Sql.LockItemAsync(item, ct);
+            if (left.Contains(item) && !row.LeftOut)
+            {
+                await context.Sql.SetItemAsync(row with { LeftOut = true }, ct);
+            }
         }
 
         // the old lines go first: a line that changed has the same key as before
@@ -186,9 +239,42 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
 
     /// <summary>The items of <paramref name="lines"/> the stock keeps count of; a service, or an item that is gone, holds nothing.</summary>
     private async Task<IReadOnlyDictionary<Guid, ItemRef>> CountedAsync(IReadOnlyList<StockOrderLine> lines, CancellationToken ct) =>
-        lines.Count == 0
-            ? new Dictionary<Guid, ItemRef>()
-            : (await context.Items.FindManyAsync([.. lines.Select(l => l.ItemId).Distinct()], ct)).Where(i => i.TracksStock).ToDictionary(i => i.AppId);
+        (await KnownAsync(lines, ct)).Where(i => i.TracksStock).ToDictionary(i => i.AppId);
+
+    private async Task<IReadOnlyList<ItemRef>> KnownAsync(IReadOnlyList<StockOrderLine> lines, CancellationToken ct) =>
+        lines.Count == 0 ? [] : await context.Items.FindManyAsync([.. lines.Select(l => l.ItemId).Distinct()], ct);
+}
+
+/// <summary>
+/// A changed item (V-02): whether the stock counts it decides what confirmed orders hold of it. The event says only which item; it comes twice and
+/// not always in order, so the item is asked.
+/// </summary>
+internal sealed class StockItemHandler(OrderStock orders) : IEventHandler
+{
+    public async Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        if (envelope.Data.ValueKind == JsonValueKind.Object && envelope.Data.Deserialize<ItemEvent>(BizJson.Options) is { } item)
+        {
+            await orders.FollowAsync(item.AppId, ct);
+        }
+    }
+}
+
+/// <summary>
+/// The module sales was switched on (K-07) after the stock: only now the orders can be asked what they hold. The other way round
+/// <see cref="StockModule.OnEnabledAsync"/> asks them.
+/// </summary>
+internal sealed class StockModuleHandler(OrderStock orders) : IEventHandler
+{
+    public async Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        if (envelope.Data.ValueKind == JsonValueKind.Object && envelope.Data.Deserialize<ModuleEventPayload>(BizJson.Options)?.ModuleId == ModuleIds.Sales)
+        {
+            await orders.RebuildAsync(ct);
+        }
+    }
 }
 
 /// <summary>

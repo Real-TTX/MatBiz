@@ -6,8 +6,10 @@
 @{
     Layout = "_BizLayout";
     ViewData["Title"] = L["stock.Movements.Title"].Value;
-    ViewData["PageSub"] = L["stock.Movements.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Movements.Title"].Value, null) };
+    ViewData["PageSub"] = Model.Item is { } about ? about.Name + " \u00b7 " + about.Number : L["stock.Movements.Sub"].Value;
+    ViewData["Crumbs"] = Model is { Item: { } of, ItemId: { } id }
+        ? new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (of.Name, StockView.ItemHref(id)), (L["stock.Movements.Title"].Value, null) }
+        : new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Movements.Title"].Value, null) };
     ViewData["ActiveHref"] = "/stock";
     var list = Model.List;
     var table = BizTable.Of(
@@ -19,9 +21,15 @@
             BizTable.Column<MovementDto>("location", @<text>@item.LocationName</text>),
             BizTable.Column<MovementDto>("quantity", @<span class="mat-nowrap">@StockView.Signed(item.Quantity, item.Unit)</span>),
             BizTable.Column<MovementDto>("balance", @<span class="mat-nowrap">@StockView.Quantity(item.Balance)</span>, keepLabel: true),
-            BizTable.Column<MovementDto>("reference", @<text>@if (StockView.Href(Model.Links, item) is { } href) { <a href="@href">@StockView.Reference(item)</a> } else { @(StockView.Reference(item) ?? "\u2013") }</text>),
+            BizTable.Column<MovementDto>("reference", @<text>@if (StockView.Href(Model.Links, item) is { } href) { <a href="@href">@StockView.Reference(item)</a> } else { @(StockView.Reference(item) ?? "\u2013") }@if (StockView.Note(item) is { } note) { <span class="mat-hint mat-d-block">@note</span> }</text>),
             BizTable.Column<MovementDto>("cost", @<span class="mat-nowrap">@StockView.Money(item.UnitCost, Model.Currency)</span>, keepLabel: true),
         ]);
+}
+@section TopActions {
+    @if (Model.ItemId is not null)
+    {
+        <a class="mat-btn mat-btn--secondary" href="/stock/Movements?view=all" data-stock-all>@UiHtml.Icon("clipboard")<span>@L["stock.Movements.All"]</span></a>
+    }
 }
 <div class="mat-list">
     <partial name="_BizViews" model="list.Views" />

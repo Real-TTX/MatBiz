@@ -38,7 +38,8 @@ public static class StockRules
     /// <list type="bullet">
     /// <item>A receipt without a cost, and anything that is no receipt, leaves the average as it is.</item>
     /// <item>With nothing on hand, or less than nothing, there is no old value to mix in: the cost of the receipt is the new average.</item>
-    /// <item>Without an average before (nobody knows what the stock cost), the cost of the receipt is the new average too.</item>
+    /// <item>Without an average before (no receipt said what the stock cost, and the item has no purchase price to start from), the cost of the receipt
+    /// is the new average too.</item>
     /// </list>
     /// </summary>
     public static decimal? Average(decimal onHand, decimal? average, decimal received, decimal? unitCost)

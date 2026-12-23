@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Items;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
@@ -43,6 +44,13 @@ internal sealed class StockContext(IServiceProvider services)
 
     /// <summary>Whether the actor sees what goods cost: the company keeps purchase prices and the actor has the right of the module items.</summary>
     public bool SeesCosts => Items.SeesPurchasePrices;
+
+    /// <summary>
+    /// The kinds of document the actor may not read: neither their numbers nor their ids are answered, found or sorted by. A reference that is no
+    /// document (a location, a stocktake) is never among them.
+    /// </summary>
+    public IReadOnlyList<string> HiddenDocuments() =>
+        [.. services.GetRequiredService<IDocumentTypes>().All.Where(t => !Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id)];
 
     public DateTime Now => Host.Clock.GetUtcNow().UtcDateTime;
 

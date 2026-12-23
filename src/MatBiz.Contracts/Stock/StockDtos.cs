@@ -228,7 +228,10 @@ public sealed record MovementDto
     /// <summary>When it was booked (UTC).</summary>
     public DateTime Booked { get; init; }
 
-    /// <summary>The kind of record it comes from (<c>sales.order</c>, <c>stock.stocktake</c>); null for one booked by hand.</summary>
+    /// <summary>
+    /// The kind of record it comes from (<c>sales.order</c>, <c>stock.stocktake</c>); null for one booked by hand, and, as the id and the label, for a
+    /// document the person may not read.
+    /// </summary>
     public string? ReferenceType { get; init; }
 
     public Guid? ReferenceId { get; init; }
@@ -242,18 +245,19 @@ public sealed record MovementDto
     public IReadOnlyDictionary<string, JsonElement> Extensions { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 }
 
-/// <summary>Goods a confirmed order holds.</summary>
+/// <summary>Goods a confirmed order holds. Which order is there only for whoever may read orders (<c>sales.orders.read</c>); else its fields are null.</summary>
 public sealed record ReservationDto
 {
     public required Guid Id { get; init; }
 
-    /// <summary>The order (<c>sales.order</c>).</summary>
-    public required Guid OrderId { get; init; }
+    /// <summary>The order (<c>sales.order</c>); null for whoever may not read orders.</summary>
+    public Guid? OrderId { get; init; }
 
-    public string OrderNumber { get; init; } = string.Empty;
+    /// <summary>Null for whoever may not read orders.</summary>
+    public string? OrderNumber { get; init; }
 
-    /// <summary>The line of the order.</summary>
-    public required Guid OrderLineId { get; init; }
+    /// <summary>The line of the order; null for whoever may not read orders.</summary>
+    public Guid? OrderLineId { get; init; }
 
     public required Guid ItemId { get; init; }
 

@@ -99,6 +99,7 @@ namespace MatBiz.Stock.Data.Migrations
                     TargetLevel = table.Column<decimal>(type: "numeric(14,3)", nullable: true),
                     AverageCost = table.Column<decimal>(type: "numeric(18,6)", nullable: true),
                     IsLow = table.Column<bool>(type: "boolean", nullable: false),
+                    LeftOut = table.Column<bool>(type: "boolean", nullable: false),
                     ReorderRevision = table.Column<long>(type: "bigint", nullable: false),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Revision = table.Column<long>(type: "bigint", nullable: false),

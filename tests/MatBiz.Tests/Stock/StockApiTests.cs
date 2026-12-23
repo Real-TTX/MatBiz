@@ -148,7 +148,7 @@ public sealed class StockApiTests(StockFactory app)
         var line = open.Lines.Single().Id;
         string[] paths =
         [
-            Api + "reservations", Api + "movements", Api + "levels", Api + "summary", ClientKit.Api + "changes", ClientKit.Api + "home",
+            Api + "reservations", Api + "movements", Api + "levels", Api + "summary", ClientKit.Api + "home",
             "/", "/stock", "/stock?show=reserved&view=all", "/stock/Item?id=" + item.Id, "/stock/Movements?view=all",
         ];
         async Task<string> Read(HttpClient client, string path) =>
@@ -160,6 +160,11 @@ public sealed class StockApiTests(StockFactory app)
             var text = await Read(worker, path);
             Assert.All([open.Number!, done.Number!, open.Id.ToString("D"), done.Id.ToString("D"), line.ToString("D")], secret => Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase));
         }
+
+        // the stream of changes too: every record of the stock, the movement of the completed order among them
+        var changes = (await worker.GetJsonAsync<ChangesDto>(ClientKit.Api + "changes")).Changes.Where(c => c.Module == ModuleIds.Stock).Select(c => c.Record?.GetRawText() ?? string.Empty).ToList();
+        Assert.Contains(changes, c => c.Contains("\"issue\"", StringComparison.OrdinalIgnoreCase));
+        Assert.All([open.Number!, done.Number!, open.Id.ToString("D"), done.Id.ToString("D"), line.ToString("D")], secret => Assert.DoesNotContain(changes, c => c.Contains(secret, StringComparison.OrdinalIgnoreCase)));
 
         // what is held and what went out is there, only not for whom; neither the search nor the order of the rows says it
         var held = Assert.Single((await worker.GetJsonAsync<PageResult<ReservationDto>>(Api + "reservations")).Items);

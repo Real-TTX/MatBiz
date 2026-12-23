@@ -63,7 +63,14 @@ public sealed class LineModel(StocktakeService stocktakes, StockService stock, L
             return Redirect(EditModel.Href(Id));
         }
 
-        return await ShowAsync(ct) ?? Page();
+        var answer = await ShowAsync(ct);
+        if (answer is RedirectResult)
+        {
+            // posted meanwhile: what was typed is not taken, and the page it leads to says why
+            FlashError(Text.T("stock.Error.StocktakePosted"));
+        }
+
+        return answer ?? Page();
     }
 
     /// <summary>The page of one item of a stocktake.</summary>

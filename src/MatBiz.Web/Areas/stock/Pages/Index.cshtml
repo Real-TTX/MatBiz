@@ -123,7 +123,7 @@
                                     <a class="mat-item__main" href="@StockView.ItemHref(r.ItemId)">
                                         <span class="mat-item__body">
                                             <span class="mat-item__title">@r.ItemName</span>
-                                            <span class="mat-item__text">@L["stock.Column.Reserved"] · @r.LocationName · @r.OrderNumber</span>
+                                            <span class="mat-item__text">@L["stock.Column.Reserved"] · @r.LocationName@(r.OrderNumber is { } number ? " · " + number : null)</span>
                                         </span>
                                         <span class="mat-item__end mat-nowrap">@StockView.Quantity(r.Quantity, r.Unit)</span>
                                     </a>

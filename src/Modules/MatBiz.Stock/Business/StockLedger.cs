@@ -3,6 +3,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Stock;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Stock.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -66,7 +67,8 @@ internal sealed class StockLedger(StockContext context)
             var before = await db.StockLevel.Where(l => l.ItemId == item.Key).SumAsync(l => l.Quantity, ct);
             var reserved = await db.StockReservation.Where(r => r.ItemId == item.Key).SumAsync(r => r.Quantity, ct);
 
-            var average = row.AverageCost;
+            var average = row.AverageCost
+                          ?? (item.Any(l => l.Line is { Kind: StockMovementKind.Receipt, UnitCost: not null }) ? await PurchasePriceAsync(item.Key, ct) : null);
             var total = before;
             foreach (var (line, _) in item)
             {
@@ -94,7 +96,7 @@ internal sealed class StockLedger(StockContext context)
             var low = StockRules.IsBelowReorderLevel(total, row.ReorderLevel);
             if (average != row.AverageCost || low != row.IsLow)
             {
-                await context.Sql.SetItemAsync(row, average, low, ct);
+                await context.Sql.SetItemAsync(row with { AverageCost = average, IsLow = low }, ct);
             }
 
             var available = StockRules.Available(total, reserved);
@@ -128,6 +130,18 @@ internal sealed class StockLedger(StockContext context)
             ReorderLevel = levels.ReorderLevel ?? 0m,
             TargetLevel = levels.TargetLevel,
         });
+    }
+
+    /// <summary>
+    /// What the item costs in the module items: until a receipt says what it cost, the stock is worth that (<c>StockLevels</c>), so the first average
+    /// starts from there. Read as the system of the company, whoever books; it only goes into the average, which nobody sees without the right.
+    /// </summary>
+    private async Task<decimal?> PurchasePriceAsync(Guid item, CancellationToken ct)
+    {
+        using (context.Host.RunAs(BizActor.System(context.Company)))
+        {
+            return (await context.Items.FindAsync(item, ct))?.PurchasePrice;
+        }
     }
 
     private static StockMovement Movement(LedgerSource source, LedgerLine line, int number, decimal balance) => new()

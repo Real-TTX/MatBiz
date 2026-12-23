@@ -128,7 +128,8 @@ Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Sch
 - **Dateien:** PDF, XML und Anhänge als Download (`MatBizClient.GetFileAsync`), immer `attachment` mit `nosniff`.
 - **`Idempotency-Key`:** Dieselbe Anfrage mit demselben Schlüssel und demselben Körper bekommt dieselbe Antwort und ändert nichts ein
   zweites Mal (Kopfzeile `Idempotent-Replayed: true`); mit anderem Körper `422 idempotency_mismatch`, solange die erste läuft
-  `409 idempotency_in_progress`. Ein Schlüssel gilt 24 Stunden je Schlüssel der Anfrage und Firma.
+  `409 idempotency_in_progress`. Ein Schlüssel gilt 24 Stunden je Schlüssel der Anfrage und Firma. Ein Aufruf mit Schlüssel läuft zu Ende, auch
+  wenn der Client inzwischen aufgegeben hat; fragt er noch einmal, bekommt er dessen Antwort.
 - **Rechte:** Ein Endpunkt nennt sein Recht (`.RequireRight("…")`); ohne es `403 forbidden`. Ein Gerät hat die Rechte seiner Person in der
   Firma der Anfrage.
 
@@ -300,9 +301,12 @@ Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nu
 - `PUT stock/levels/{itemId}/reorder` (`{ reorderLevel, targetLevel, revision }`; leer löscht ihn, `targetLevel` nie darunter:
   `422 target_below`). `revision` ist die des Meldebestands: eine Buchung macht sie nicht alt.
 - `GET stock/movements?item=&q=&kind=&location=` (Journal, neueste zuerst; es wird nie geändert oder gelöscht),
-  `GET stock/reservations?item=`.
+  `GET stock/reservations?item=`. Zu welchem Beleg eine Zeile gehört, steht nur mit dem Leserecht seiner Art da: ohne `sales.orders.read` sind
+  `orderId`, `orderNumber` und `orderLineId` sowie `referenceType`, `referenceId` und `referenceLabel` eines Auftrags `null`, und weder Suche noch
+  Sortierung kennt die Nummer. Lagerorte und Inventuren als Bezug sieht jeder mit `stock.read`.
 - `POST stock/bookings` (`BookingInput`: `quantity` größer 0 ist ein Zugang, kleiner 0 ein Abgang; `locationId` leer = Standardlagerort;
-  `movementDate` leer = heute, nie in der Zukunft), `POST stock/counts` (`{ itemId, locationId, counted }`, bucht die Differenz),
+  `movementDate` leer = heute, nie in der Zukunft), `POST stock/counts` (`{ itemId, locationId, counted }`, bucht die Differenz; eine offene
+  Inventur, die den Artikel dort schon gezählt hat, rechnet sie an),
   `POST stock/transfers` (`{ itemId, fromLocationId, toLocationId, quantity }`): `201` mit dem `MovementDto` (bei einer Umbuchung dem Abgang). Mehr
   als da ist geht von Hand nicht hinaus: `422 below_zero` am Feld `Quantity`. Mit `Idempotency-Key` lässt sich eine Buchung gefahrlos wiederholen.
 - `GET/POST stock/locations`, `PUT/DELETE stock/locations/{id}` (`revision`; `code` in Großbuchstaben und je Firma eindeutig, `422 code_taken`;

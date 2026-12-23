@@ -26,6 +26,9 @@ public sealed class CountModel(StockService stock, LocationService locations) : 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         await LoadAsync(ct);
+
+        // the location where most of the item lies, else the default one
+        LocationId ??= Level?.Locations.OrderByDescending(l => l.OnHand).FirstOrDefault()?.LocationId ?? DefaultLocation;
         return Page();
     }
 

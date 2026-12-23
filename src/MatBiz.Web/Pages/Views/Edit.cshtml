@@ -7,7 +7,7 @@
     var title = isNew || string.IsNullOrEmpty(Model.Shown) ? L["lists.Views.New"].Value : Model.Shown ?? string.Empty;
     ViewData["Title"] = title;
     ViewData["PageSub"] = list.Definition.Title;
-    ViewData["Crumbs"] = new List<(string, string?)> { (list.Definition.Title, list.Href), (L["lists.Views.Title"].Value, "/Views?list=" + Uri.EscapeDataString(list.Definition.Id)), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (list.Definition.Title, Model.BackHref), (L["lists.Views.Title"].Value, "/Views?list=" + Uri.EscapeDataString(list.Definition.Id)), (title, null) };
     ViewData["Width"] = "narrow";
 }
 <form class="mat-form" method="post" novalidate>
@@ -15,6 +15,7 @@
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="list" value="@list.Definition.Id" />
     <input type="hidden" name="Shown" value="@Model.Shown" />
+    <input type="hidden" name="About" value="@Model.About" />
     @foreach (var (key, value) in Model.Query)
     {
         <input type="hidden" name="Query[@key]" value="@value" />
@@ -81,6 +82,6 @@
             </div>
         </div>
     }
-    <mat-buttons save="@(isNew ? L["lists.Views.Create"].Value : L["lists.Views.Save.Button"].Value)" back="@list.Href" delete-handler="@(isNew ? null : "Delete")"
+    <mat-buttons save="@(isNew ? L["lists.Views.Create"].Value : L["lists.Views.Save.Button"].Value)" back="@Model.BackHref" delete-handler="@(isNew ? null : "Delete")"
                  delete-confirm="@L["lists.Views.DeleteConfirm"]" />
 </form>

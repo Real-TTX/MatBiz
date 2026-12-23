@@ -2663,7 +2663,7 @@
       },
       {
         "name": "extensions",
-        "type": "array",
+        "type": "object",
         "nullable": false
       }
     ]

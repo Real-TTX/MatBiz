@@ -16,7 +16,9 @@ namespace MatBiz.Web.Api;
 /// <c>Idempotency-Key</c> for every <c>POST</c>, <c>PUT</c>, <c>PATCH</c> and <c>DELETE</c> of the client API (K-16, table <c>kernel.IdempotencyKey</c>):
 /// the first call with a key runs and its answer is kept for 24 hours; the same key with the same body gets that answer again and changes
 /// nothing; with another body <c>422 idempotency_mismatch</c>; while the first call still runs <c>409 idempotency_in_progress</c>. A key
-/// belongs to the key of the request (device or program) and the company. Without the header the call runs as it is.
+/// belongs to the key of the request (device or program) and the company. A call with a key runs to its end even when the client gives up
+/// meanwhile: stopped in the middle it could be done and yet leave no answer, and the client that asks again would do it twice. Without the header
+/// the call runs as it is.
 /// </summary>
 public static class IdempotencyFilter
 {
@@ -51,7 +53,7 @@ public static class IdempotencyFilter
             http.Request.Method.ToUpperInvariant(),
             http.Request.Path.Value ?? string.Empty,
             await BodyHashAsync(http.Request),
-            http.RequestAborted);
+            CancellationToken.None);
 
         switch (begin.Outcome)
         {
@@ -68,8 +70,19 @@ public static class IdempotencyFilter
 
         var id = begin.Id!.Value;
         object? result;
+        var gone = http.RequestAborted;
         try
         {
+            // the token the endpoint got as an argument, and the one it may read itself
+            for (var i = 0; i < context.Arguments.Count; i++)
+            {
+                if (context.Arguments[i] is CancellationToken)
+                {
+                    context.Arguments[i] = CancellationToken.None;
+                }
+            }
+
+            http.RequestAborted = CancellationToken.None;
             result = await next(context);
         }
         catch (BizException ex)
@@ -80,6 +93,10 @@ public static class IdempotencyFilter
         {
             await store.AbandonAsync(id, CancellationToken.None);
             throw;
+        }
+        finally
+        {
+            http.RequestAborted = gone;
         }
 
         var (status, body) = Capture(result, http);

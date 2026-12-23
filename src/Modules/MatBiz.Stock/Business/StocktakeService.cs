@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Stock;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Texts;
 using MatBiz.Stock.Models;
@@ -176,7 +177,7 @@ public sealed class StocktakeService
                 await _context.TodayAsync(ct),
                 StockModule.StocktakeType,
                 stocktake.AppId,
-                Text.In(_context.Actor.Language, "stock.Stocktake.Label", stocktake.CountDate),
+                Label(_context.Actor.Language, stocktake.CountDate),
                 stocktake.AppId),
             [.. booked.Select(l => new LedgerLine(items[l.ItemId], location, StockMovementKind.Adjustment, l.Counted!.Value - l.Expected))],
             ct);
@@ -202,6 +203,9 @@ public sealed class StocktakeService
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
+
+    /// <summary>What a stocktake is called: "Inventur 23.12.2026", the day as every page of the language writes it.</summary>
+    internal static string Label(string language, DateOnly day) => Text.In(language, "stock.Stocktake.Label", day.ToString("d", HomeClock.CultureOf(language)));
 
     /// <summary>Stocktakes with their items, for whoever answered for the right already.</summary>
     internal async Task<IReadOnlyList<StocktakeDto>> ManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)

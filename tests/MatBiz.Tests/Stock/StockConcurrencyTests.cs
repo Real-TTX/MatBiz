@@ -1,5 +1,8 @@
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items.Business;
+using MatBiz.Stock.Business;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -108,6 +111,28 @@ public sealed class StockConcurrencyTests(StockFactory app)
             var level = await app.LevelAsync(admin, item.Id);
             Assert.Equal((50m - (5m * (round + 1)), 0m), (level.OnHand, level.Reserved));
             Assert.Equal(2, await app.DbAsync(company.Id, db => db.StockMovement.CountAsync(m => m.EventId == completed.Id)));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task An_item_counted_from_now_on_while_its_order_is_confirmed_is_held_by_it()
+    {
+        var (company, admin) = await app.CompanyAsync("Umgeschaltet");
+        for (var round = 0; round < 10; round++)
+        {
+            var item = await app.ItemAsync(admin, "Kabel " + round, tracks: false);
+            var order = await app.ActAsync(admin, await app.OrderAsync(admin, (item, 5m)), OrderActions.Confirm);
+            var confirmed = await app.EnvelopeAsync(company, SalesEvents.OrderConfirmed, order.Id);
+
+            // two workers: whichever looks first, the other one sees what it did
+            await Task.WhenAll(
+                Task.Run(() => app.DeliverAsync(company, confirmed)),
+                Task.Run(async () =>
+                {
+                    await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().UpdateAsync(item.Id, new ItemInput { Name = item.Name, SalesPrice = 1m, TracksStock = true }, null));
+                    await app.AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<OrderStock>().FollowAsync(item.Id, CancellationToken.None));
+                })).WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Equal(5m, (await app.LevelAsync(admin, item.Id)).Reserved);
         }
     }
 }

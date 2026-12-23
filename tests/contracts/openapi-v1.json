@@ -12679,7 +12679,7 @@
               "null",
               "string"
             ],
-            "description": "The kind of record it comes from (\u0060sales.order\u0060, \u0060stock.stocktake\u0060); null for one booked by hand."
+            "description": "The kind of record it comes from (\u0060sales.order\u0060, \u0060stock.stocktake\u0060); null for one booked by hand, and, as the id and the label, for a\r\ndocument the person may not read."
           },
           "referenceId": {
             "type": [
@@ -13520,8 +13520,6 @@
       "ReservationDto": {
         "required": [
           "id",
-          "orderId",
-          "orderLineId",
           "itemId",
           "locationId"
         ],
@@ -13532,16 +13530,26 @@
             "format": "uuid"
           },
           "orderId": {
-            "type": "string",
-            "description": "The order (\u0060sales.order\u0060).",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The order (\u0060sales.order\u0060); null for whoever may not read orders.",
             "format": "uuid"
           },
           "orderNumber": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null for whoever may not read orders."
           },
           "orderLineId": {
-            "type": "string",
-            "description": "The line of the order.",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of the order; null for whoever may not read orders.",
             "format": "uuid"
           },
           "itemId": {
@@ -13578,7 +13586,7 @@
             "format": "date-time"
           }
         },
-        "description": "Goods a confirmed order holds."
+        "description": "Goods a confirmed order holds. Which order is there only for whoever may read orders (\u0060sales.orders.read\u0060); else its fields are null."
       },
       "RoleInput": {
         "type": "object",

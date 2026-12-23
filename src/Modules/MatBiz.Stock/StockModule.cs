@@ -73,6 +73,9 @@ public sealed class StockModule : BizModule
     /// <summary>The kind of record of an item in the module items.</summary>
     public const string ItemType = "items.item";
 
+    /// <summary>The event of the module items for an item that was changed.</summary>
+    public const string ItemUpdatedEvent = "items.item.updated";
+
     /// <summary>The icon of the module.</summary>
     public const string StockIcon = "box";
 
@@ -125,6 +128,8 @@ public sealed class StockModule : BizModule
         .On<StockEventHandler>(SalesEvents.OrderConfirmed)
         .On<StockEventHandler>(SalesEvents.OrderCompleted)
         .On<StockEventHandler>(SalesEvents.OrderCancelled)
+        .On<StockItemHandler>(ItemUpdatedEvent)
+        .On<StockModuleHandler>(ModuleEvents.Enabled)
         .RecordType(LocationType, "stock.Record.Location", "pin", "/stock/Locations/Edit?id={id}", Manage)
         .RecordSource<LocationSource>()
         .RecordType(StocktakeType, "stock.Record.Stocktake", "list-checks", "/stock/Stocktakes/Edit?id={id}", Read)
@@ -143,6 +148,8 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new StockReader(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockBookingService(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockEventHandler(sp.GetRequiredService<OrderStock>()));
+        services.AddScoped(sp => new StockItemHandler(sp.GetRequiredService<OrderStock>()));
+        services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>()));
         services.AddList(StockLists.Levels, "/stock", (sp, ct) => sp.GetRequiredService<StockService>().ListDefinitionAsync(ct));
         services.AddList(StockLists.Movements, "/stock/Movements", (sp, ct) => sp.GetRequiredService<StockService>().MovementDefinitionAsync(ct));
         services.AddList(StockLists.Stocktakes, "/stock/Stocktakes", (sp, ct) => sp.GetRequiredService<StocktakeService>().ListDefinitionAsync(ct));

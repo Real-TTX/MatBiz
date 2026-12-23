@@ -113,11 +113,23 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
   check(!!target, 'the new location can be chosen');
   await pick(page, '#stock-transfer [name="to"]', target);
   await page.fill('#stock-transfer [name="Quantity"]', '4');
+  await page.fill('#stock-transfer [name="Note"]', 'Für den Messestand');
   await calm(page);
   await shot('stock-transfer');
   await go('#stock-transfer [data-stock-save]');
   check((await text(`#stock-item-locations [data-location="M-${mark}"]`)).includes('4'), 'four lie in the new location');
   check(await figure('onHand') === '12', 'altogether it is as much as before');
+  check((await text('#stock-item-movements')).split('Für den Messestand').length === 3, 'both lines of the transfer show its note');
+
+  // the count of one item starts where most of it lies
+  await go('#stock-item-actions [data-stock-count]');
+  check(await page.inputValue('#stock-count [name="location"]') === await choice(page, '#stock-count [name="location"]', 'Hauptlager'), 'eight of twelve lie in the main location: it is chosen');
+  await page.fill('#stock-count [name="Counted"]', '8');
+  await calm(page);
+  await shot('stock-count');
+  await go('#stock-count button[type="submit"]:not([formaction])');
+  check((await text('#stock-count')).includes('8'), 'what the books say already books nothing');
+  await open(`/stock/Item?id=${item}`);
 
   // a reorder level on its own page
   await go('#stock-item-actions [data-stock-reorder]');
@@ -178,6 +190,16 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
   await tableFits(page, 'main', view, check, 'the journal');
   await calm(page);
   await shot('stock-journal');
+
+  // the movements of one item, whatever its number was, and every address of the list stays with it
+  await open(`/stock/Movements?item=${item}&view=all`);
+  check(await page.locator('main tbody tr').count() === 6, `six movements of the item (${await page.locator('main tbody tr').count()})`);
+  const lost = await page.evaluate(id => [...document.querySelectorAll('main .mat-list a[href^="/stock/Movements"]')].map(a => a.getAttribute('href')).filter(href => !href.includes(`item=${id}`)), item);
+  check(lost.length === 0, `no address of the list forgets the item${lost.length ? ` (${lost.join(', ')})` : ''}`);
+  check(await noOverflow(page), `the movements of an item fit ${view.width} px`);
+  await tableFits(page, 'main', view, check, 'the movements of an item');
+  await calm(page);
+  await shot('stock-journal-item');
   await open(`/sales/Orders/Details?id=${order}`);
   await cancel(page);
   check(await holds('0'), 'the cancelled order holds nothing any more');

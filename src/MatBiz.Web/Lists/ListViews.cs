@@ -63,22 +63,28 @@ public sealed class ListPage<T>
 /// </summary>
 public static class ListViews
 {
+    /// <summary>The name under which <c>/Views/Edit</c> gets what the list is about, as a query of its own.</summary>
+    internal const string AboutKey = "about";
+
     /// <summary>
     /// The page of a list: views, toolbar and pager for <paramref name="state"/> and <paramref name="result"/> on the page <paramref name="action"/>;
-    /// <paramref name="exportHref"/> is the action "Exportieren" (<see cref="ListExport.HrefAsync"/>), null for none.
+    /// <paramref name="exportHref"/> is the action "Exportieren" (<see cref="ListExport.HrefAsync"/>), null for none. <paramref name="about"/> is what
+    /// the list is about beyond its search, filters and sort (the movements of one item: <c>item=&lt;id&gt;</c>), as names of the address: every address of
+    /// the page keeps it, the saved views and "Ansicht speichern" too, but it is no part of a view.
     /// </summary>
-    public static ListPage<T> Page<T>(ListDefinitionDto definition, ListViewState state, PageResult<T> result, string action, string? exportHref = null)
+    public static ListPage<T> Page<T>(
+        ListDefinitionDto definition, ListViewState state, PageResult<T> result, string action, string? exportHref = null, IReadOnlyDictionary<string, string>? about = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(result);
-        var toolbar = Toolbar(definition, state.Request, result, action);
+        var toolbar = Toolbar(definition, state.Request, result, action, about);
         return new ListPage<T>
         {
             Definition = definition,
             Request = state.Request,
             Result = result,
-            Views = Views(definition, state, action) with { ExportHref = exportHref },
+            Views = Views(definition, state, action, about) with { ExportHref = exportHref },
             Toolbar = toolbar,
             Pager = Pager(toolbar, result),
         };
@@ -88,7 +94,8 @@ public static class ListViews
     /// The toolbar of the list: search, the filters as a dialog (with the chosen ones as chips), the sorts as a dialog, the counts. Every
     /// address of the toolbar carries <c>view=all</c> (what it shows is the address, no view fills it any more) and the chosen columns.
     /// </summary>
-    public static ToolbarModel Toolbar<T>(ListDefinitionDto definition, ListRequest request, PageResult<T> result, string action)
+    public static ToolbarModel Toolbar<T>(
+        ListDefinitionDto definition, ListRequest request, PageResult<T> result, string action, IReadOnlyDictionary<string, string>? about = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(request);
@@ -97,6 +104,11 @@ public static class ListViews
         if (Cols(definition, request) is { } cols)
         {
             keep[ListAddress.Columns] = cols;
+        }
+
+        foreach (var (key, value) in about ?? new Dictionary<string, string>())
+        {
+            keep[key] = value;
         }
 
         return new ToolbarModel
@@ -146,19 +158,20 @@ public static class ListViews
     }
 
     /// <summary>The row of saved views: "Alle" and the person's views, the active one marked; "Ansicht speichern" carries the state of the list.</summary>
-    public static ViewsModel Views(ListDefinitionDto definition, ListViewState state, string action)
+    public static ViewsModel Views(ListDefinitionDto definition, ListViewState state, string action, IReadOnlyDictionary<string, string>? about = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(state);
         var request = state.Request;
+        IReadOnlyList<(string Key, string? Value)> kept = [.. (about ?? new Dictionary<string, string>()).Select(p => (p.Key, (string?)p.Value))];
         var plain = state.Active is null
                     && string.IsNullOrWhiteSpace(request.Search)
                     && request.Filters.Count == 0
                     && ListAddress.SortOf(request, definition) == definition.DefaultSort
                     && ListAddress.DescendingOf(request, definition) == definition.DefaultDescending
                     && Cols(definition, request) is null;
-        var tabs = new List<ViewTab> { new(Text.T("lists.Views.All"), Url(action, [(ListAddress.View, ListAddress.NoView)]), plain) };
-        tabs.AddRange(state.Views.Select(v => new ViewTab(v.Name, Url(action, [(ListAddress.View, v.Id.ToString())]), state.Active?.Id == v.Id, v.IsDefault)));
+        var tabs = new List<ViewTab> { new(Text.T("lists.Views.All"), Url(action, [(ListAddress.View, ListAddress.NoView), .. kept]), plain) };
+        tabs.AddRange(state.Views.Select(v => new ViewTab(v.Name, Url(action, [(ListAddress.View, v.Id.ToString()), .. kept]), state.Active?.Id == v.Id, v.IsDefault)));
 
         var save = new List<(string, string?)> { ("list", definition.Id) };
         save.AddRange(ListAddress.Query(request).Select(p => (p.Key, (string?)p.Value)));
@@ -170,6 +183,11 @@ public static class ListViews
         if (state.Active is { } active)
         {
             save.Add(("id", active.Id.ToString()));
+        }
+
+        if (kept.Count > 0)
+        {
+            save.Add((AboutKey, Query(kept)));
         }
 
         return new ViewsModel(HtmlId(definition), tabs, Url("/Views/Edit", save), Url("/Views", [("list", definition.Id)]));
@@ -191,7 +209,21 @@ public static class ListViews
 
     private static string Url(string path, IEnumerable<(string Key, string? Value)> pairs)
     {
-        var query = string.Join("&", pairs.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => $"{HttpUtility.UrlEncode(p.Key)}={HttpUtility.UrlEncode(p.Value)}"));
+        var query = Query(pairs);
         return query.Length == 0 ? path : $"{path}?{query}";
+    }
+
+    private static string Query(IEnumerable<(string Key, string? Value)> pairs) =>
+        string.Join("&", pairs.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => $"{HttpUtility.UrlEncode(p.Key)}={HttpUtility.UrlEncode(p.Value)}"));
+
+    /// <summary>
+    /// The address <paramref name="href"/> of a list with what it was about when its view was saved (<see cref="AboutKey"/>); written anew name by name,
+    /// so whatever stands there it leads nowhere else.
+    /// </summary>
+    internal static string About(string href, string? about)
+    {
+        var pairs = HttpUtility.ParseQueryString(about ?? string.Empty);
+        var query = Query(pairs.AllKeys.OfType<string>().Select(k => (k, pairs[k])));
+        return query.Length == 0 ? href : href + (href.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
     }
 }

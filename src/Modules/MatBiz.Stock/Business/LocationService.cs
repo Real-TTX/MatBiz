@@ -155,7 +155,7 @@ public sealed class LocationService
             query = query.Where(l => l.IsActive);
         }
 
-        return await query
+        var locations = await query
             .OrderByDescending(l => l.IsDefault).ThenByDescending(l => l.IsActive).ThenBy(l => l.Name).ThenBy(l => l.Id)
             .Select(l => new LocationDto
             {
@@ -165,18 +165,30 @@ public sealed class LocationService
                 Address = l.Address,
                 IsDefault = l.IsDefault,
                 IsActive = l.IsActive,
-                Items = db.StockLevel.Count(s => s.LocationId == l.Id && s.Quantity != 0),
                 HasMovements = db.StockMovement.Any(m => m.LocationId == l.Id),
                 Revision = l.Revision,
             })
             .ToListAsync(ct);
+        var shown = locations.Select(l => l.Id).ToList();
+        var there = await db.StockLevel.AsNoTracking().Where(s => s.Quantity != 0 && shown.Contains(s.Location!.AppId)).Select(s => new { s.Location!.AppId, s.ItemId }).ToListAsync(ct);
+        var counted = await CountedAsync(there.Select(s => s.ItemId), ct);
+        var items = there.Where(s => counted.Contains(s.ItemId)).CountBy(s => s.AppId).ToDictionary();
+        return [.. locations.Select(l => l with { Items = items.GetValueOrDefault(l.Id) })];
     }
+
+    /// <summary>
+    /// Those of <paramref name="items"/> the stock counts. What lies in the books of an item that was deleted, or is no longer counted, is no stock any
+    /// more: nobody sees it and nobody could book it out.
+    /// </summary>
+    private async Task<IReadOnlySet<Guid>> CountedAsync(IEnumerable<Guid> items, CancellationToken ct) =>
+        (await _context.Items.FindManyAsync([.. items.Distinct()], ct)).Where(i => i.TracksStock).Select(i => i.AppId).ToHashSet();
 
     /// <summary>A location with goods, reservations or an open stocktake stays in use.</summary>
     private async Task RequireEmptyAsync(Location location, string? field, CancellationToken ct)
     {
         var db = _context.Db;
-        if (await db.StockLevel.AnyAsync(s => s.LocationId == location.Id && s.Quantity != 0, ct)
+        var there = await db.StockLevel.AsNoTracking().Where(s => s.LocationId == location.Id && s.Quantity != 0).Select(s => s.ItemId).ToListAsync(ct);
+        if ((await CountedAsync(there, ct)).Count > 0
             || await db.StockReservation.AnyAsync(r => r.LocationId == location.Id, ct))
         {
             throw StockError.Of("location_in_use", "stock.Error.LocationNotEmpty", field, location.Name);

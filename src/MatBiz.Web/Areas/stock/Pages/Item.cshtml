@@ -92,12 +92,18 @@
 </div>
 @if (Model.Reservations.Items.Count > 0)
 {
+    // whoever may not read orders sees what is held, not for whom
+    var orders = Model.Reservations.Items.Any(r => r.OrderNumber is not null);
+    var held = L[orders ? "stock.Reservations.Title" : "stock.Column.Reserved"];
     <div class="mat-card" id="stock-item-reservations">
-        <div class="mat-card__head"><h2 class="mat-card__title">@L["stock.Reservations.Title"]</h2></div>
-        <mat-table caption="@L["stock.Reservations.Title"]">
+        <div class="mat-card__head"><h2 class="mat-card__title">@held</h2></div>
+        <mat-table caption="@held">
             <thead>
                 <tr>
-                    <th scope="col">@L["stock.Column.Order"]</th>
+                    @if (orders)
+                    {
+                        <th scope="col">@L["stock.Column.Order"]</th>
+                    }
                     <th scope="col">@L["stock.Column.Location"]</th>
                     <th scope="col" class="mat-num">@L["stock.Column.Quantity"]</th>
                 </tr>
@@ -106,8 +112,11 @@
                 @foreach (var r in Model.Reservations.Items)
                 {
                     <tr>
-                        <td class="mat-table__primary mat-mono" data-label="@L["stock.Column.Order"]">@if (Model.OrderHref(r) is { } href) { <a href="@href">@r.OrderNumber</a> } else { @r.OrderNumber }</td>
-                        <td data-label="@L["stock.Column.Location"]">@r.LocationName</td>
+                        @if (orders)
+                        {
+                            <td class="mat-table__primary mat-mono" data-label="@L["stock.Column.Order"]">@if (Model.OrderHref(r) is { } href) { <a href="@href">@r.OrderNumber</a> } else { @r.OrderNumber }</td>
+                        }
+                        <td class="@(orders ? null : "mat-table__primary")" data-label="@L["stock.Column.Location"]">@r.LocationName</td>
                         <td class="mat-num" data-label="@L["stock.Column.Quantity"]">@StockView.Quantity(r.Quantity, r.Unit)</td>
                     </tr>
                 }
@@ -124,7 +133,7 @@
         <h2 class="mat-card__title mat-flex-grow">@L["stock.Latest.Title"]</h2>
         @if (Model.Movements.Matching > Model.Movements.Items.Count)
         {
-            <a href="/stock/Movements?q=@Uri.EscapeDataString(level.ItemNumber)&amp;view=all">@L["stock.Item.AllMovements", Model.Movements.Matching]</a>
+            <a href="/stock/Movements?item=@level.ItemId&amp;view=all" data-stock-journal>@L["stock.Item.AllMovements", Model.Movements.Matching]</a>
         }
     </div>
     @if (Model.Movements.Items.Count == 0)

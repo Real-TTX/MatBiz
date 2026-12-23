@@ -10,13 +10,13 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace MatBiz.Stock.Data;
 
 /// <summary>The row of an item in <c>StockSetting</c>, held by the running transaction.</summary>
-internal sealed record ItemRow(long Id, Guid AppId, decimal? ReorderLevel, decimal? AverageCost, bool IsLow);
+internal sealed record ItemRow(long Id, Guid AppId, decimal? ReorderLevel, decimal? AverageCost, bool IsLow, bool LeftOut);
 
 /// <summary>
 /// The statements the change tracker cannot do (W-01): the atomic booking, the locks and the key that makes a booking happen once. Every one needs
 /// the running transaction, raises <see cref="BizEntity.Revision"/> of what it changes and writes the change log. They are taken in this order,
-/// always: first what a booking stands for (order, stocktake, key), then locations by id, then items by their id, then the levels of an
-/// item. Whoever keeps to it never waits for someone who waits for them.
+/// always: first what a booking stands for (order, stocktake, key), then whether its items are counted, then locations by id, then items by their id,
+/// then the levels of an item. Whoever keeps to it never waits for someone who waits for them.
 /// </summary>
 internal sealed class StockSql(StockDbContext db, IBizHost host)
 {
@@ -27,6 +27,27 @@ internal sealed class StockSql(StockDbContext db, IBizHost host)
         Add(command, "k", $"{db.DatabaseSchema}.order:{Company.ToString(CultureInfo.InvariantCulture)}:{order:N}", DbType.String);
         await command.ExecuteNonQueryAsync(ct);
     }
+
+    /// <summary>
+    /// Holds off whoever follows a change of these items (<see cref="FollowItemAsync"/>) until the transaction ends: what an order does with them is
+    /// done as they are now, and seen by the one who comes after.
+    /// </summary>
+    public async Task ShareItemsAsync(IEnumerable<Guid> items, CancellationToken ct)
+    {
+        await using var command = Command("SELECT pg_advisory_xact_lock_shared(hashtextextended(k, 0)) FROM unnest(@k) AS k");
+        Add(command, "k", items.Distinct().Order().Select(ItemKey).ToArray(), null);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>Waits for every order that works with the item, and holds off new ones until the transaction ends.</summary>
+    public async Task FollowItemAsync(Guid item, CancellationToken ct)
+    {
+        await using var command = Command("SELECT pg_advisory_xact_lock(hashtextextended(@k, 0))");
+        Add(command, "k", ItemKey(item), DbType.String);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private string ItemKey(Guid item) => $"{db.DatabaseSchema}.item:{Company.ToString(CultureInfo.InvariantCulture)}:{item:N}";
 
     /// <summary>
     /// Claims the key of a booking: true for the first, false for every other one. A second worker with the same key waits here until the first is
@@ -87,7 +108,7 @@ internal sealed class StockSql(StockDbContext db, IBizHost host)
         Guid? created = null;
         await using (var insert = Command(
             $"INSERT INTO {Table(nameof(StockSetting))} (\"AppId\", \"Revision\", \"CreateDate\", \"CreateUserId\", \"UpdateDate\", \"UpdateUserId\", \"CompanyId\", \"UpdateState\", "
-            + "\"ItemId\", \"IsLow\", \"ReorderRevision\") VALUES (@a, 1, @d, @u, @d, @u, @c, @s, @i, false, 0) ON CONFLICT (\"CompanyId\", \"ItemId\") DO NOTHING RETURNING \"AppId\""))
+            + "\"ItemId\", \"IsLow\", \"LeftOut\", \"ReorderRevision\") VALUES (@a, 1, @d, @u, @d, @u, @c, @s, @i, false, false, 0) ON CONFLICT (\"CompanyId\", \"ItemId\") DO NOTHING RETURNING \"AppId\""))
         {
             Stamp(insert);
             Add(insert, "s", (short)UpdateState.Created, DbType.Int16);
@@ -135,17 +156,18 @@ internal sealed class StockSql(StockDbContext db, IBizHost host)
         return balance;
     }
 
-    /// <summary>Writes the moving average and whether the item is low into its row (held by <see cref="LockItemAsync"/>).</summary>
-    public async Task SetItemAsync(ItemRow row, decimal? average, bool low, CancellationToken ct)
+    /// <summary>Writes the moving average, whether the item is low and whether orders leave it out into its row (held by <see cref="LockItemAsync"/>).</summary>
+    public async Task SetItemAsync(ItemRow row, CancellationToken ct)
     {
         long revision;
         await using (var command = Command(
-            $"UPDATE {Table(nameof(StockSetting))} SET \"AverageCost\" = @v, \"IsLow\" = @w, \"Revision\" = \"Revision\" + 1, \"UpdateDate\" = @d, \"UpdateUserId\" = @u, \"UpdateState\" = @t "
+            $"UPDATE {Table(nameof(StockSetting))} SET \"AverageCost\" = @v, \"IsLow\" = @w, \"LeftOut\" = @o, \"Revision\" = \"Revision\" + 1, \"UpdateDate\" = @d, \"UpdateUserId\" = @u, \"UpdateState\" = @t "
             + "WHERE \"Id\" = @i AND \"CompanyId\" = @c RETURNING \"Revision\""))
         {
             Stamp(command, id: false);
-            Add(command, "v", average, DbType.Decimal);
-            Add(command, "w", low, DbType.Boolean);
+            Add(command, "v", row.AverageCost, DbType.Decimal);
+            Add(command, "w", row.IsLow, DbType.Boolean);
+            Add(command, "o", row.LeftOut, DbType.Boolean);
             Add(command, "t", (short)UpdateState.Updated, DbType.Int16);
             Add(command, "i", row.Id, DbType.Int64);
             revision = Convert.ToInt64(await command.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
@@ -157,7 +179,7 @@ internal sealed class StockSql(StockDbContext db, IBizHost host)
     private async Task<ItemRow?> HeldAsync(Guid item, CancellationToken ct)
     {
         await using var command = Command(
-            $"SELECT \"Id\", \"AppId\", \"ReorderLevel\", \"AverageCost\", \"IsLow\" FROM {Table(nameof(StockSetting))} WHERE \"CompanyId\" = @c AND \"ItemId\" = @i FOR NO KEY UPDATE");
+            $"SELECT \"Id\", \"AppId\", \"ReorderLevel\", \"AverageCost\", \"IsLow\", \"LeftOut\" FROM {Table(nameof(StockSetting))} WHERE \"CompanyId\" = @c AND \"ItemId\" = @i FOR NO KEY UPDATE");
         Add(command, "c", Company, DbType.Int64);
         Add(command, "i", item, DbType.Guid);
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -167,7 +189,8 @@ internal sealed class StockSql(StockDbContext db, IBizHost host)
                 reader.GetGuid(1),
                 await reader.IsDBNullAsync(2, ct) ? null : reader.GetDecimal(2),
                 await reader.IsDBNullAsync(3, ct) ? null : reader.GetDecimal(3),
-                reader.GetBoolean(4))
+                reader.GetBoolean(4),
+                reader.GetBoolean(5))
             : null;
     }
 

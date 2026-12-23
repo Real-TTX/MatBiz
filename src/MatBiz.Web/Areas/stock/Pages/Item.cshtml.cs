@@ -60,10 +60,10 @@ public sealed class ItemModel(StockService stock, IRecordLinks links, IRecordCon
         return Page();
     }
 
-    /// <summary>The page of the order <paramref name="reservation"/> belongs to; null while sales is off.</summary>
+    /// <summary>The page of the order <paramref name="reservation"/> belongs to; null while sales is off, and for whoever may not read orders.</summary>
     public string? OrderHref(ReservationDto reservation)
     {
         ArgumentNullException.ThrowIfNull(reservation);
-        return links.HrefOf(new RecordRef(Contracts.Sales.SalesDocuments.Order, reservation.OrderId));
+        return reservation.OrderId is { } order ? links.HrefOf(new RecordRef(Contracts.Sales.SalesDocuments.Order, order)) : null;
     }
 }

@@ -477,6 +477,9 @@ namespace MatBiz.Stock.Data.Migrations
                     b.Property<Guid>("ItemId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("LeftOut")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("ReorderLevel")
                         .HasColumnType("numeric(14,3)");
 

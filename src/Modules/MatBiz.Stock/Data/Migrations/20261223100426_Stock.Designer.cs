@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Stock.Data.Migrations
 {
     [DbContext(typeof(StockDbContext))]
-    [Migration("20261223081346_Stock")]
+    [Migration("20261223100426_Stock")]
     partial class Stock
     {
         /// <inheritdoc />
@@ -479,6 +479,9 @@ namespace MatBiz.Stock.Data.Migrations
 
                     b.Property<Guid>("ItemId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("LeftOut")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal?>("ReorderLevel")
                         .HasColumnType("numeric(14,3)");

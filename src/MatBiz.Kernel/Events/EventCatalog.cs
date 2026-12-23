@@ -86,8 +86,13 @@ public static class EventCatalog
             return "date-time";
         }
 
-        return typeof(System.Collections.IEnumerable).IsAssignableFrom(type) ? "array" : "object";
+        return typeof(System.Collections.IEnumerable).IsAssignableFrom(type) && !IsDictionary(type) ? "array" : "object";
     }
+
+    /// <summary>A dictionary is an object in JSON, though it can be walked through like a list.</summary>
+    private static bool IsDictionary(Type type) =>
+        typeof(System.Collections.IDictionary).IsAssignableFrom(type)
+        || type.GetInterfaces().Append(type).Any(i => i.IsGenericType && (i.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>) || i.GetGenericTypeDefinition() == typeof(IDictionary<,>)));
 }
 
 /// <summary>

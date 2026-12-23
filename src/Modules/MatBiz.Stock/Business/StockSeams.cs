@@ -119,7 +119,7 @@ internal sealed class StocktakeSource(StockContext context) : IRecordSource
     }
 
     private RecordSummaryDto Summary(Guid id, DateOnly day, string location) =>
-        new(new RecordRef(StockModule.StocktakeType, id), Text.In(context.Actor.Language, "stock.Stocktake.Label", day), location, "list-checks");
+        new(new RecordRef(StockModule.StocktakeType, id), StocktakeService.Label(context.Actor.Language, day), location, "list-checks");
 }
 
 /// <summary>
