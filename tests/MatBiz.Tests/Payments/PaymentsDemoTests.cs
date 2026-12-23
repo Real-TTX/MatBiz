@@ -31,6 +31,11 @@ public sealed class PaymentsDemoTests
             Assert.Equal((invoice.Number, invoice.Open), (item.Item.DocumentNumber, item.Open));
         }
 
+        // one of them is due for a reminder today
+        var due = context.FindAppId("invoicing.invoice.due");
+        var proposal = await app.AsAsync(admin, sp => sp.GetRequiredService<DunningService>().ProposeAsync());
+        Assert.Contains(proposal.Contacts, c => c.Level == 1 && c.Items.Any(i => i.DocumentAppId == due));
+
         Assert.True(before.Summary is { Overdue: > 0, Sums.Count: 1 }, before.Summary.ToString());
         await seeder.RunAsync();
         var after = await StateAsync();

@@ -112,7 +112,7 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         using var client = app.ClientAs(admin);
         await app.WhileOffAsync(company, ModuleIds.Payments, async () =>
         {
-            foreach (var address in new[] { "open-items", "open-items/summary", "payments" })
+            foreach (var address in new[] { "open-items", "open-items/summary", "payments", "dunning/levels", "dunning/proposal", "dunning/notices" })
             {
                 using var response = await client.GetAsync(new Uri(PaymentsApi + address, UriKind.Relative));
                 await response.ProblemAsync(HttpStatusCode.NotFound, "module_off");

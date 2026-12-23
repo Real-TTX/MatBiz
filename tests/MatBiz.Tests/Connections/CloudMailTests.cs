@@ -163,6 +163,10 @@ public sealed class CloudMailTests(CloudFactory app)
         Assert.Equal((MailDeliveryState.Failed, 1, (DateTime?)null, Text.In("de", "connections.MatCloud.Mail.Unknown")), (rows[0].State, rows[0].Attempts, rows[0].NextAttemptAt, rows[0].Error));
         Assert.Equal((MailDeliveryState.Pending, 0, Text.In("de", "mail.Cloud.Silent")), (rows[1].State, rows[1].Attempts, rows[1].Error));
 
+        // whoever sent it for a purpose hears that it may have arrived (V-10)
+        var news = await app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<KernelDbContext>().OutboxMessage.AsNoTracking().Where(m => m.CompanyId == company.Id && m.Type == MailEvents.Failed).Select(m => m.Payload).SingleAsync());
+        Assert.True(JsonSerializer.Deserialize<MailEvent>(news, BizJson.Options)!.Unclear);
+
         // days later: still not sent again; the other one went out
         app.Cloud.LosesMailAnswer = false;
         app.Clock.Advance(TimeSpan.FromMinutes(11));

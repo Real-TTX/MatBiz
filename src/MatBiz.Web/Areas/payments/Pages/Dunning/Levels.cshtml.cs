@@ -1,5 +1,6 @@
 using MatBiz.Contracts.Payments;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
 using MatBiz.Payments;
 using MatBiz.Payments.Business;
 using MatBiz.Web.Hosting;
@@ -19,6 +20,9 @@ public sealed class LevelsModel(DunningService dunning, IBizHost host) : Payment
 
     /// <summary>Whether another one fits.</summary>
     public bool MayAdd => MayChange && Levels.Count < DunningService.MaxLevels;
+
+    /// <summary>A number of days in the words of <paramref name="key"/>.</summary>
+    public static string Days(string key, int days) => days == 1 ? Text.T(key + ".One") : Text.T(key, days);
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {

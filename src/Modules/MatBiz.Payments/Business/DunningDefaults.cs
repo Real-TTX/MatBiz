@@ -20,7 +20,7 @@ internal static class DunningDefaults
     public static string NameIn(DunningLevel level, string language)
     {
         var key = "payments.Dunning.Level." + level.Level.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        return level.Level <= Days.Length && BizLanguages.All.Any(l => Text.In(l, key) == level.Name) ? Text.In(language, key) : level.Name;
+        return level.Level <= Days.Length && BizLanguages.Codes.Any(l => Text.In(l, key) == level.Name) ? Text.In(language, key) : level.Name;
     }
 
     /// <summary>Creates the levels, in the language of the company, when it never had any.</summary>

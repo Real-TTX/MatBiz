@@ -23,8 +23,14 @@ namespace MatBiz.Payments.Business;
 /// </remarks>
 public sealed class DunningService
 {
+    /// <summary>The most levels a company has.</summary>
+    public const int MaxLevels = DunningRules.MaxLevels;
+
     /// <summary>The most invoices one run takes.</summary>
     public const int MaxItems = 5000;
+
+    /// <summary>The mail templates a level may take.</summary>
+    public static IReadOnlyList<string> MailTemplates => DunningDefaults.Templates;
 
     private readonly PaymentScope _scope;
     private readonly ItemLedger _ledger;

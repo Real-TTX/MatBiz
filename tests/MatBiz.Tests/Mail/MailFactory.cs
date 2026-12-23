@@ -124,6 +124,9 @@ public sealed class TestMailTransport : IMailTransport
     /// <summary>The subjects it fails on.</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>What becomes of a message; null lets it through.</summary>
+    public Func<MimeMessage, Exception?>? Answer { get; set; }
+
     /// <summary>Called before the way is used, with the token of the caller.</summary>
     public Func<CancellationToken, Task>? Preparing { get; set; }
 
@@ -138,6 +141,11 @@ public sealed class TestMailTransport : IMailTransport
         if (Failing.ContainsKey(message.Subject ?? string.Empty))
         {
             throw new SocketException((int)SocketError.ConnectionRefused);
+        }
+
+        if (Answer?.Invoke(message) is { } wrong)
+        {
+            throw wrong;
         }
 
         Sent.Enqueue(message);

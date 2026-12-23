@@ -32,10 +32,10 @@
             {
                 <tr data-level="@l.Level">
                     <td class="mat-table__primary" data-label="@L["payments.Column.Level"]">@if (Model.MayChange) { <a href="@PaymentsModule.DunningPages/Level?place=@l.Level">@l.Name</a> } else { <text>@l.Name</text> }</td>
-                    <td data-label="@L["payments.Level.When"]">@L[l.Level == 1 ? "payments.Level.AfterDue" : "payments.Level.AfterLast", l.DaysAfter]</td>
+                    <td data-label="@L["payments.Level.When"]">@MatBiz.Web.Areas.Payments.Pages.Dunning.LevelsModel.Days(l.Level == 1 ? "payments.Level.AfterDue" : "payments.Level.AfterLast", l.DaysAfter)</td>
                     <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Fee"]">@(l.Fee == 0m ? "\u2013" : MatBiz.Web.Documents.DocumentFormat.Amount(l.Fee, MatBiz.Kernel.Texts.BizLanguages.Current))</td>
                     <td data-label="@L["payments.Column.Interest"]">@(l.ChargeInterest ? L["payments.Yes"].Value : "\u2013")</td>
-                    <td data-label="@L["payments.Level.PaymentDays"]">@L["payments.Level.Days", l.PaymentDays]</td>
+                    <td data-label="@L["payments.Level.PaymentDays"]">@MatBiz.Web.Areas.Payments.Pages.Dunning.LevelsModel.Days("payments.Level.Days", l.PaymentDays)</td>
                 </tr>
             }
         </tbody>

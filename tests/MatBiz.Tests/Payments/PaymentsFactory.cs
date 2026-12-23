@@ -7,9 +7,11 @@ using MatBiz.Contracts.Tax;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Settings;
 using MatBiz.Payments.Business;
 using MatBiz.Tests.Invoicing;
+using MatBiz.Tests.Mail;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +34,8 @@ public sealed class PaymentsFactory : InvoicingFactory
         : base(services =>
         {
             services.AddSingleton<PeriodProbe>();
+            services.AddSingleton<TestMailTransport>();
+            services.AddScoped<IMailTransport>(sp => sp.GetRequiredService<TestMailTransport>());
             services.AddScoped<IPeriodLocks>(sp => new TestPeriodLocks(sp.GetRequiredService<PeriodProbe>(), sp.GetRequiredService<IBizHost>()));
         })
     {
@@ -39,6 +43,26 @@ public sealed class PaymentsFactory : InvoicingFactory
 
     /// <summary>The last closed day of a company.</summary>
     public ConcurrentDictionary<long, DateOnly> Locks => Services.GetRequiredService<PeriodProbe>().Until;
+
+    /// <summary>The way for mails, in memory.</summary>
+    public TestMailTransport Transport => Services.GetRequiredService<TestMailTransport>();
+
+    /// <summary>Runs <paramref name="action"/> with the dunning as <paramref name="actor"/>.</summary>
+    public Task<T> DunAsync<T>(BizActor actor, Func<DunningService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<DunningService>()));
+
+    /// <summary>An invoice that is <paramref name="days"/> days overdue today; 238.00 when no line is given.</summary>
+    public Task<DocumentDto> OverdueAsync(BizActor actor, Guid contact, int days, params DocumentLineInput[] lines) =>
+        InvoiceForAsync(actor, contact, d => d with { DocumentDate = Today.AddDays(-14 - days) }, lines);
+
+    /// <summary>Sends every mail that is due and hands out what became of it.</summary>
+    public async Task SendMailAsync()
+    {
+        while (await Services.GetRequiredService<MailSender>().SendDueAsync() == MailSender.BatchSize)
+        {
+        }
+
+        await DispatchAsync();
+    }
 
     /// <summary>Runs <paramref name="action"/> with the bookings as <paramref name="actor"/>.</summary>
     public Task<T> PayAsync<T>(BizActor actor, Func<PaymentService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<PaymentService>()));
