@@ -80,7 +80,7 @@ public sealed class StockPageTests(StockFactory app)
         Assert.Contains("hle einen Artikel", await RefusedAsync("/stock/Book", new() { ["Kind"] = "Receipt", ["Quantity"] = "1" }), StringComparison.Ordinal);
         Assert.Contains("Menge \u00fcber 0", await RefusedAsync("/stock/Book", new() { ["item"] = id, ["Kind"] = "Issue", ["Quantity"] = "-1" }), StringComparison.Ordinal);
 
-        using (var level = await client.PostFormAsync("/stock/Reorder?id=" + id, new Dictionary<string, string> { ["Id"] = id, ["Revision"] = "1", ["ReorderLevel"] = "10", ["TargetLevel"] = "25" }))
+        using (var level = await client.PostFormAsync("/stock/Reorder?id=" + id, new Dictionary<string, string> { ["Id"] = id, ["Revision"] = "0", ["ReorderLevel"] = "10", ["TargetLevel"] = "25" }))
         {
             Assert.Equal(HttpStatusCode.Redirect, level.StatusCode);
         }

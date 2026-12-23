@@ -5319,93 +5319,41 @@
         }
       }
     },
-    "/api/apps/v1/invoicing/invoices": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoices",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      },
+    "/api/apps/v1/stock/summary": {
       "get": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.getInvoicingInvoices",
+        "operationId": "stock.getStockSummary",
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfInvoiceListItem"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }
     },
-    "/api/apps/v1/invoicing/invoices/calculate": {
-      "post": {
+    "/api/apps/v1/stock/levels": {
+      "get": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.postInvoicingInvoicesCalculate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentInput"
-              }
-            }
-          },
-          "required": true
-        },
+        "operationId": "stock.getStockLevels",
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }
     },
-    "/api/apps/v1/invoicing/invoices/{id}": {
+    "/api/apps/v1/stock/levels/{itemId}": {
       "get": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.getInvoicingInvoicesById",
+        "operationId": "stock.getStockLevelsByItemId",
         "parameters": [
           {
-            "name": "id",
+            "name": "itemId",
             "in": "path",
             "required": true,
             "schema": {
@@ -5416,22 +5364,200 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
-      },
+      }
+    },
+    "/api/apps/v1/stock/levels/{itemId}/reorder": {
       "put": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.putInvoicingInvoicesById",
+        "operationId": "stock.putStockLevelsByItemIdReorder",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/movements": {
+      "get": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.getStockMovements",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/reservations": {
+      "get": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.getStockReservations",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/bookings": {
+      "post": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.postStockBookings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/counts": {
+      "post": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.postStockCounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/transfers": {
+      "post": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.postStockTransfers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/locations": {
+      "get": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.getStockLocations",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.postStockLocations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/stock/locations/{id}": {
+      "put": {
+        "tags": [
+          "stock"
+        ],
+        "operationId": "stock.putStockLocationsById",
         "parameters": [
           {
             "name": "id",
@@ -5447,7 +5573,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentInput"
+                "$ref": "#/components/schemas/LocationInput"
               }
             }
           },
@@ -5455,22 +5581,15 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       },
       "delete": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.deleteInvoicingInvoicesById",
+        "operationId": "stock.deleteStockLocationsById",
         "parameters": [
           {
             "name": "id",
@@ -5486,318 +5605,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentActionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/actions/{action}": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoicesByIdActionsByAction",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "action",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentActionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/counter": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoicesByIdCounter",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CounterInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/from": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoicesFrom",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SuccessorInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/prepare": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoicesPrepare",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrepareInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentInput"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/line": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoicesLine",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentLineInput"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/price-mode": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingInvoicesPriceMode",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PriceModeInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceModeResult"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/chain": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdChain",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentChainDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/open-quantities": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdOpenQuantities",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "target",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DocumentOpenQuantity"
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StockRevisionInput"
                   }
-                }
+                ]
               }
             }
           }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/pdf": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdPdf",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -5805,242 +5624,28 @@
         }
       }
     },
-    "/api/apps/v1/invoicing/invoices/{id}/preview": {
+    "/api/apps/v1/stock/stocktakes": {
       "get": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdPreview",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "dpi",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
+        "operationId": "stock.getStockStocktakes",
         "responses": {
           "200": {
             "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/xml": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdXml",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/files": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdFiles",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DocumentArtifactDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingCreditNotes",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "phase",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/DocumentPhase"
-            }
-          },
-          {
-            "name": "contact",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentPage"
-                }
-              }
-            }
           }
         }
       },
       "post": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.postInvoicingCreditNotes",
+        "operationId": "stock.postStockStocktakes",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/calculate": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesCalculate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentInput"
+                "$ref": "#/components/schemas/StocktakeStartInput"
               }
             }
           },
@@ -6048,24 +5653,17 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }
     },
-    "/api/apps/v1/invoicing/credit-notes/{id}": {
+    "/api/apps/v1/stock/stocktakes/{id}": {
       "get": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.getInvoicingCreditNotesById",
+        "operationId": "stock.getStockStocktakesById",
         "parameters": [
           {
             "name": "id",
@@ -6079,22 +5677,15 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       },
       "put": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.putInvoicingCreditNotesById",
+        "operationId": "stock.putStockStocktakesById",
         "parameters": [
           {
             "name": "id",
@@ -6110,7 +5701,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentInput"
+                "$ref": "#/components/schemas/StocktakeCountsInput"
               }
             }
           },
@@ -6118,22 +5709,15 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       },
       "delete": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.deleteInvoicingCreditNotesById",
+        "operationId": "stock.deleteStockStocktakesById",
         "parameters": [
           {
             "name": "id",
@@ -6149,318 +5733,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentActionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/actions/{action}": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesByIdActionsByAction",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "action",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentActionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/counter": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesByIdCounter",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CounterInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/from": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesFrom",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SuccessorInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/prepare": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesPrepare",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrepareInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentInput"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/line": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesLine",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentLineInput"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/price-mode": {
-      "post": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.postInvoicingCreditNotesPriceMode",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PriceModeInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PriceModeResult"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/chain": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingCreditNotesByIdChain",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentChainDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/open-quantities": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingCreditNotesByIdOpenQuantities",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "target",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DocumentOpenQuantity"
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StockRevisionInput"
                   }
-                }
+                ]
               }
             }
           }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/pdf": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingCreditNotesByIdPdf",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -6468,60 +5752,12 @@
         }
       }
     },
-    "/api/apps/v1/invoicing/credit-notes/{id}/preview": {
-      "get": {
+    "/api/apps/v1/stock/stocktakes/{id}/post": {
+      "post": {
         "tags": [
-          "invoicing"
+          "stock"
         ],
-        "operationId": "invoicing.getInvoicingCreditNotesByIdPreview",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "dpi",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/xml": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingCreditNotesByIdXml",
+        "operationId": "stock.postStockStocktakesByIdPost",
         "parameters": [
           {
             "name": "id",
@@ -6533,94 +5769,25 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/credit-notes/{id}/files": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingCreditNotesByIdFiles",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DocumentArtifactDto"
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StockRevisionInput"
                   }
-                }
+                ]
               }
             }
           }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/summary": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesSummary",
+        },
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvoiceSummaryDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/invoicing/invoices/{id}/balance": {
-      "get": {
-        "tags": [
-          "invoicing"
-        ],
-        "operationId": "invoicing.getInvoicingInvoicesByIdBalance",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvoiceBalanceDto"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }
@@ -8834,6 +8001,69 @@
         },
         "description": "What a page or a client sends to save a bank account."
       },
+      "BookingInput": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item; it must be one the stock keeps count of.",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location; null for the default one.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What comes in (positive) or goes out (negative), three places.",
+            "format": "double"
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a unit of a receipt cost (net); null keeps the moving average as it is. It counts only from someone who may see purchase prices\r\n(\u0060items.purchase_prices\u0060), from anyone else it is left out.",
+            "format": "double"
+          },
+          "movementDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of the movement; null for today.",
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "extensions": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "description": "The data of the extensions of the line (K-13), by the id of the extension."
+          }
+        },
+        "description": "A receipt or an issue booked by hand (\u0060POST stock/bookings\u0060). Nothing booked by hand takes a location below zero."
+      },
       "CategoryInput": {
         "required": [
           "id",
@@ -9551,6 +8781,43 @@
           }
         },
         "description": "A line of a partial counter document: which line of the original and how much of it."
+      },
+      "CountInput": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location; null for the default one.",
+            "format": "uuid"
+          },
+          "counted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is really there, 0 or more.",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What was counted of an item at a location (\u0060POST stock/counts\u0060): the difference to the books is booked as an adjustment."
       },
       "CustomFieldInput": {
         "type": "object",
@@ -10406,8 +9673,7 @@
         "enum": [
           "None",
           "Issue",
-          "Cancel",
-          "Counter"
+          "Cancel"
         ],
         "description": "What a transition of a document type does besides changing the state. Stored and sent as text."
       },
@@ -10539,7 +9805,7 @@
                 "type": "null"
               },
               {
-                "description": "The e-invoice written at the issue (V-08); null is EInvoiceFormat.None, for an invoice what its buyer takes (V-09). Only a type with\r\n\u0060SupportsEInvoice\u0060 takes another.",
+                "description": "The e-invoice written at the issue (V-08); null keeps EInvoiceFormat.None. Only a type with \u0060SupportsEInvoice\u0060 takes another.",
                 "$ref": "#/components/schemas/EInvoiceFormat"
               }
             ]
@@ -11033,7 +10299,7 @@
             "format": "date-time"
           }
         },
-        "description": "A document in a list. A module\u0027s own list adds to it (\u0060InvoiceListItem\u0060, V-09)."
+        "description": "A document in a list."
       },
       "DocumentNoteDto": {
         "required": [
@@ -12384,365 +11650,6 @@
         },
         "description": "A holiday to add or to rename."
       },
-      "InvoiceBalanceDto": {
-        "required": [
-          "invoiceId",
-          "currency",
-          "dueDate",
-          "payable",
-          "credited",
-          "paid",
-          "settled",
-          "open",
-          "paidDate",
-          "dunningLevel",
-          "sequence"
-        ],
-        "type": "object",
-        "properties": {
-          "invoiceId": {
-            "type": "string",
-            "description": "The invoice.",
-            "format": "uuid"
-          },
-          "currency": {
-            "type": "string",
-            "description": "The currency of the amounts."
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it is due.",
-            "format": "date"
-          },
-          "payable": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the invoice asks for (gross and cash rounding).",
-            "format": "double"
-          },
-          "credited": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What its issued credit notes took back: negative or zero.",
-            "format": "double"
-          },
-          "paid": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The money received for it less the money given back.",
-            "format": "double"
-          },
-          "settled": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What was settled without money: cash discount, write-off, offset with something else than its own credit notes.",
-            "format": "double"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is still open.",
-            "format": "double"
-          },
-          "paidDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day nothing was open any more; null while something is.",
-            "format": "date"
-          },
-          "dunningLevel": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The dunning level (V-10); zero for none.",
-            "format": "int32"
-          },
-          "sequence": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The number of the last balance applied (long BalanceInput.Sequence); zero for none.",
-            "format": "int64"
-          }
-        },
-        "description": "What is open of an issued invoice, now. decimal InvoiceBalanceDto.Open = decimal InvoiceBalanceDto.Payable \u002B decimal InvoiceBalanceDto.Credited \u2212 decimal InvoiceBalanceDto.Paid \u2212\r\ndecimal InvoiceBalanceDto.Settled; negative when more was paid than is owed (a payment, then a credit note), which is shown and never hidden. \u0022Overdue\u0022 is not\r\nstored: bool InvoiceBalanceDto.IsOverdue(DateOnly today)."
-      },
-      "InvoiceListItem": {
-        "required": [
-          "id",
-          "typeId",
-          "state",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is open: negative when more was paid than is owed; zero for a draft and a credit note.",
-            "format": "double"
-          },
-          "paid": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What was paid.",
-            "format": "double"
-          },
-          "overdue": {
-            "type": "boolean",
-            "description": "Something is open and the due day is over."
-          },
-          "dunningLevel": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The dunning level (V-10); zero for none.",
-            "format": "int32"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "typeId": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/DocumentKind"
-          },
-          "phase": {
-            "$ref": "#/components/schemas/DocumentPhase"
-          },
-          "state": {
-            "type": "string"
-          },
-          "number": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "documentDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "validUntil": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "subject": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "netTotal": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "grossTotal": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "updated": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "description": "An invoice or a credit note in the list, with what is open of it."
-      },
-      "InvoiceSumDto": {
-        "required": [
-          "currency",
-          "openCount",
-          "open",
-          "overdueCount",
-          "overdue"
-        ],
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "description": "The currency."
-          },
-          "openCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many invoices.",
-            "format": "int32"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is open of them.",
-            "format": "double"
-          },
-          "overdueCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many of them are overdue.",
-            "format": "int32"
-          },
-          "overdue": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is open of those.",
-            "format": "double"
-          }
-        },
-        "description": "What is open in one currency."
-      },
-      "InvoiceSummaryDto": {
-        "required": [
-          "all",
-          "open",
-          "overdue",
-          "drafts",
-          "paid",
-          "sums"
-        ],
-        "type": "object",
-        "properties": {
-          "all": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Every invoice and credit note, drafts too.",
-            "format": "int32"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The issued invoices something is open of.",
-            "format": "int32"
-          },
-          "overdue": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Those of them whose day is over.",
-            "format": "int32"
-          },
-          "drafts": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The drafts of invoices and credit notes.",
-            "format": "int32"
-          },
-          "paid": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The invoices nothing is open of any more.",
-            "format": "int32"
-          },
-          "sums": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InvoiceSumDto"
-            },
-            "description": "The open amounts per currency, the one with the most invoices first."
-          }
-        },
-        "description": "How many invoices are where, and what is open per currency: the counts of the views of the list, the tile and the badge of the menu."
-      },
       "ItemImageOrderInput": {
         "required": [
           "order"
@@ -13144,6 +12051,63 @@
         },
         "description": "What links a person to a company (or changes the link it has there)."
       },
+      "LocationInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id: of the location to change, or chosen by the client for a new one.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "1 to 20 letters, digits, \u0060-\u0060 or \u0060_\u0060; kept in capitals."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDefault": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Makes it the default one (the one before is it no more); null and false leave the default where it is."
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether it can be booked at; null leaves it as it is."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision seen; null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "A location to create or change."
+      },
       "LookupValueInput": {
         "required": [
           "key",
@@ -13515,71 +12479,6 @@
           }
         },
         "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
-      },
-      "PageResultOfInvoiceListItem": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InvoiceListItem"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
       },
       "PageResultOfRuleDto": {
         "required": [
@@ -14034,6 +12933,42 @@
           }
         },
         "description": "A pointer to one record of any module: its type (\u0060sales.invoice\u0060, \u0060contacts.contact\u0060) and its id."
+      },
+      "ReorderInput": {
+        "type": "object",
+        "properties": {
+          "reorderLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The stock over every location below which the item is low; null for none.",
+            "format": "double"
+          },
+          "targetLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The stock an order fills up to, at least decimal? ReorderInput.ReorderLevel; null for none.",
+            "format": "double"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision seen (long StockLevelDto.Revision); null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "When an item has to be ordered again (\u0060PUT stock/levels/{itemId}/reorder\u0060)."
       },
       "RoleInput": {
         "type": "object",
@@ -14755,6 +13690,90 @@
         },
         "description": "What a page or a client sends to save the stationery. Empty values take the default."
       },
+      "StockRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "The revision seen of a record to delete or to post."
+      },
+      "StocktakeCountInput": {
+        "required": [
+          "itemId",
+          "counted"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "counted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is really there, 0 or more; null takes the count back.",
+            "format": "double"
+          }
+        },
+        "description": "What was counted of one item; an item that is not on the stocktake yet is added."
+      },
+      "StocktakeCountsInput": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StocktakeCountInput"
+            }
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision seen; null checks nothing.",
+            "format": "int64"
+          }
+        },
+        "description": "What was counted for a stocktake (\u0060PUT stock/stocktakes/{id}\u0060); lines not named stay as they are."
+      },
+      "StocktakeStartInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id chosen by the client; null lets the server choose.",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location; null for the default one.",
+            "format": "uuid"
+          }
+        },
+        "description": "A stocktake to start."
+      },
       "SubscriptionsInput": {
         "required": [
           "types"
@@ -14908,6 +13927,57 @@
           }
         },
         "description": "What an own point is to be."
+      },
+      "TransferInput": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fromLocationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How much, above 0 and at most what is there.",
+            "format": "double"
+          },
+          "movementDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of the movement; null for today.",
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Goods moved from one location to another (\u0060POST stock/transfers\u0060)."
       },
       "TriggerDto": {
         "required": [
@@ -15434,7 +14504,7 @@
       "name": "sales"
     },
     {
-      "name": "invoicing"
+      "name": "stock"
     },
     {
       "name": "documents"

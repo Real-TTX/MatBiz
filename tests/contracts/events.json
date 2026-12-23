@@ -2541,5 +2541,131 @@
         "nullable": true
       }
     ]
+  },
+  {
+    "type": "stock.level.low",
+    "version": 1,
+    "moduleId": "stock",
+    "descriptionKey": "stock.Event.LevelLow",
+    "fields": [
+      {
+        "name": "itemAppId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "onHand",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "available",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "reorderLevel",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "targetLevel",
+        "type": "number",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "stock.movement.booked",
+    "version": 1,
+    "moduleId": "stock",
+    "descriptionKey": "stock.Event.MovementBooked",
+    "fields": [
+      {
+        "name": "movementAppId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemAppId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "locationAppId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "locationCode",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "balance",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "onHand",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "available",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "movementDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "referenceType",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "referenceLabel",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "extensions",
+        "type": "array",
+        "nullable": false
+      }
+    ]
   }
 ]

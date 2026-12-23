@@ -6,6 +6,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Stock;
@@ -33,7 +34,7 @@ public sealed class StockFactory : BizFactory
     public const string Api = "/api/apps/v1/stock/";
 
     /// <summary>The rights of a person who works in the stock but may not see purchase prices.</summary>
-    public static readonly string[] Staff = [ItemsModule.Read, StockModule.Read, StockModule.Book, StockModule.Manage, StockModule.Export];
+    public static readonly string[] Staff = [ItemsModule.Read, StockModule.Read, StockModule.Book, StockModule.Manage, StockModule.Export, KernelRights.TransferExport];
 
     /// <summary>A company of its own with every core module on, and an administrator of it.</summary>
     public async Task<(TestCompany Company, BizActor Admin)> CompanyAsync(string name)
@@ -77,7 +78,10 @@ public sealed class StockFactory : BizFactory
     /// <summary>An open order with <paramref name="lines"/> of items.</summary>
     public async Task<DocumentDto> OrderAsync(BizActor actor, params (ItemDto Item, decimal Quantity)[] lines)
     {
-        var customer = await AsAsync(actor, sp => sp.GetRequiredService<ContactService>().CreateAsync(new ContactInput { Kind = ContactKind.Company, Name = "Marina", IsCustomer = true, Country = "DE" }));
+        var customer = await AsAsync(actor, sp => sp.GetRequiredService<ContactService>().CreateAsync(new ContactInput
+        {
+            Kind = ContactKind.Company, Name = "Marina", IsCustomer = true, Street = "Hafenstr. 1", PostalCode = "20457", City = "Hamburg", Country = "DE",
+        }));
         return await AsAsync(actor, async sp =>
         {
             var input = await sp.GetRequiredService<IDocumentEditor>().PrepareAsync(SalesDocuments.Order, new PrepareInput(customer.Id), sp.GetRequiredService<SalesDefaults>().For(SalesDocuments.Order));
