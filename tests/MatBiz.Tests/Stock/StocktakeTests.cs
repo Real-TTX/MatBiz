@@ -1,8 +1,13 @@
+using System.Globalization;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items.Business;
+using MatBiz.Kernel.Records;
 using MatBiz.Stock;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Stock;
 
@@ -92,6 +97,110 @@ public sealed class StocktakeTests(StockFactory app)
         });
         Assert.Null(await app.StocktakesAsync(admin, t => t.GetAsync(take.Id)));
         Assert.Equal(5m, await OnHandAsync(admin, a.Id));
+    }
+
+    [DatabaseFact]
+    public async Task A_single_count_while_a_stocktake_is_open_books_its_difference_once()
+    {
+        var (_, admin) = await app.CompanyAsync("Doppelt gezaehlt");
+        var box = await app.ItemAsync(admin, "Box");
+        var clip = await app.ItemAsync(admin, "Clip");
+        await app.BookAsync(admin, box.Id, 5m);
+        await app.BookAsync(admin, clip.Id, 5m);
+        Task<MovementDto> Count(Guid item, decimal counted) => app.StockAsync(admin, s => s.CountAsync(new CountInput { ItemId = item, Counted = counted }));
+        async Task<StocktakeDto> Counted(Guid take, params StocktakeCountInput[] counts) =>
+            await app.StocktakesAsync(admin, t => t.SetCountsAsync(take, new StocktakeCountsInput { Counts = counts }));
+
+        var take = await app.StocktakesAsync(admin, t => t.StartAsync(new StocktakeStartInput()));
+        var seen = await Counted(take.Id, new StocktakeCountInput(box.Id, 3m), new StocktakeCountInput(clip.Id, 3m));
+        Assert.Equal(-2m, (await Count(box.Id, 3m)).Quantity);
+
+        // one sold in between: the stocktake keeps the difference it found, less what the single count booked
+        await app.BookAsync(admin, clip.Id, -1m);
+        Assert.Equal(-2m, (await Count(clip.Id, 2m)).Quantity);
+
+        // whoever looks at the stocktake as it was before has to look again
+        await StockFactory.RefusedAsync("conflict", () => app.StocktakesAsync(admin, t => t.PostAsync(take.Id, seen.Revision)));
+        Assert.Equal(0, (await app.StocktakesAsync(admin, t => t.PostAsync(take.Id))).Differences);
+        Assert.Equal((3m, 2m), (await OnHandAsync(admin, box.Id), await OnHandAsync(admin, clip.Id)));
+        foreach (var item in new[] { box, clip })
+        {
+            Assert.Single((await app.StockAsync(admin, s => s.MovementsAsync(ListRequest.Default, item.Id))).Items, m => m.Kind == StockMovementKind.Adjustment);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_single_count_and_a_stocktake_at_the_same_moment_book_a_difference_once()
+    {
+        var (_, admin) = await app.CompanyAsync("Beide zugleich");
+        await app.TwoLocationsAsync(admin);
+        for (var round = 0; round < 12; round++)
+        {
+            var item = await app.ItemAsync(admin, "Box " + round);
+            await app.BookAsync(admin, item.Id, 5m);
+            Task Single() => app.StockAsync(admin, s => s.CountAsync(new CountInput { ItemId = item.Id, Counted = 3m }));
+            async Task<Guid> Take()
+            {
+                var take = await app.StocktakesAsync(admin, t => t.StartAsync(new StocktakeStartInput()));
+                await app.StocktakesAsync(admin, t => t.SetCountsAsync(take.Id, new StocktakeCountsInput { Counts = [new StocktakeCountInput(item.Id, 3m)] }));
+                return take.Id;
+            }
+
+            var stocktake = Task.Run(Take);
+            await Task.WhenAll(stocktake, Task.Run(async () =>
+            {
+                await Task.Delay(round * 2);
+                await Single();
+            })).WaitAsync(TimeSpan.FromSeconds(30));
+            var id = await stocktake;
+            await app.StocktakesAsync(admin, t => t.PostAsync(id));
+            Assert.Equal(3m, await OnHandAsync(admin, item.Id));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Goods_the_stock_keeps_no_count_of_any_more_do_not_hold_a_location()
+    {
+        var (_, admin) = await app.CompanyAsync("Verwaist");
+        var (_, north) = await app.TwoLocationsAsync(admin);
+        var gone = await app.ItemAsync(admin, "Weg");
+        var kept = await app.ItemAsync(admin, "Da");
+        await app.BookAsync(admin, gone.Id, 3m, location: north.Id);
+        await app.BookAsync(admin, kept.Id, 1m, location: north.Id);
+        Task<LocationDto> Close() => app.LocationsAsync(admin, l => l.SaveAsync(new LocationInput { Id = north.Id, Code = north.Code, Name = north.Name, IsActive = false }));
+        async Task<int> Items() => (await app.LocationsAsync(admin, l => l.GetAsync(north.Id)))!.Items;
+
+        Assert.Equal(2, await Items());
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().DeleteAsync(gone.Id));
+        Assert.Equal(1, await Items());
+        await StockFactory.RefusedAsync("location_in_use", Close);
+        await app.BookAsync(admin, kept.Id, -1m, location: north.Id);
+        var closed = await Close();
+        Assert.Equal((false, 0), (closed.IsActive, closed.Items));
+    }
+
+    [DatabaseFact]
+    public async Task The_label_of_a_stocktake_has_its_day_as_the_language_writes_it()
+    {
+        // a day whose month could be taken for it
+        while (app.Clock.GetUtcNow() is var now && (now.Day > 12 || now.Day == now.Month))
+        {
+            app.Clock.Advance(TimeSpan.FromDays(1));
+        }
+
+        var (_, german) = await app.CompanyAsync("Datum");
+        var english = german with { Language = "en" };
+        var item = await app.ItemAsync(german);
+        await app.BookAsync(german, item.Id, 5m);
+        var day = DateOnly.FromDateTime(app.Clock.GetUtcNow().UtcDateTime);
+        foreach (var (actor, counted, label) in new[] { (english, 4m, day.ToString("'Stocktake' dd'/'MM'/'yyyy", CultureInfo.InvariantCulture)), (german, 3m, day.ToString("'Inventur' dd'.'MM'.'yyyy", CultureInfo.InvariantCulture)) })
+        {
+            var take = await app.StocktakesAsync(actor, t => t.StartAsync(new StocktakeStartInput()));
+            await app.StocktakesAsync(actor, t => t.SetCountsAsync(take.Id, new StocktakeCountsInput { Counts = [new StocktakeCountInput(item.Id, counted)] }));
+            await app.StocktakesAsync(actor, t => t.PostAsync(take.Id));
+            Assert.Equal(label, (await app.StockAsync(actor, s => s.MovementsAsync(ListRequest.Default, item.Id))).Items[0].ReferenceLabel);
+            Assert.Equal(label, (await app.AsAsync(actor, sp => sp.GetRequiredService<IRecordLinks>().FindAsync(new RecordRef(StockModule.StocktakeType, take.Id))))?.Title);
+        }
     }
 
     [DatabaseFact]

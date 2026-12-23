@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using MatBiz.Contacts.Business;
 using MatBiz.Contracts;
@@ -23,6 +24,7 @@ using MatBiz.Stock.Business;
 using MatBiz.Stock.Data;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Stock;
@@ -30,6 +32,20 @@ namespace MatBiz.Tests.Stock;
 /// <summary>The app of the tests of the stock (W-01): the module as it ships, with the real contacts, items and orders.</summary>
 public sealed class StockFactory : BizFactory
 {
+    public StockFactory()
+        : this(new CommitWatch())
+    {
+    }
+
+    private StockFactory(CommitWatch commits)
+        : base(services => services.ConfigureDbContext<StockDbContext>(o => o.AddInterceptors(commits)))
+    {
+        Commits = commits;
+    }
+
+    /// <summary>Tells a test when a transaction of the stock was committed.</summary>
+    internal CommitWatch Commits { get; }
+
     /// <summary>The API of the module.</summary>
     public const string Api = "/api/apps/v1/stock/";
 
@@ -147,6 +163,21 @@ public sealed class StockFactory : BizFactory
         var refusal = await Assert.ThrowsAnyAsync<BizException>(action);
         Assert.Equal(code, refusal.Code);
         return refusal;
+    }
+}
+
+/// <summary>Calls a test once, right after the next commit of the stock and before its caller goes on: the moment a client gives up.</summary>
+internal sealed class CommitWatch : DbTransactionInterceptor
+{
+    private Action? _next;
+
+    /// <summary>Calls <paramref name="action"/> after the next commit.</summary>
+    public void Next(Action action) => _next = action;
+
+    public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Exchange(ref _next, null)?.Invoke();
+        return Task.CompletedTask;
     }
 }
 

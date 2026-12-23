@@ -89,8 +89,16 @@ public sealed class EventCatalogTests
                 new EventFieldDto("at", "date-time", false),
                 new EventFieldDto("lines", "array", false),
                 new EventFieldDto("state", "string", false),
+                new EventFieldDto("data", "object", false),
+                new EventFieldDto("counts", "object", true),
             ],
             fields);
+
+        // and the sample looks like what is sent: a list is [], a dictionary {}
+        using var sample = JsonDocument.Parse(EventCatalog.Sample(new EventContractDto("test.sample", 1, "test", "test", fields)));
+        Assert.Equal(
+            (JsonValueKind.Array, JsonValueKind.Object, JsonValueKind.Object),
+            (sample.RootElement.GetProperty("lines").ValueKind, sample.RootElement.GetProperty("data").ValueKind, sample.RootElement.GetProperty("counts").ValueKind));
     }
 
     /// <summary>The events of the kernel and of the modules of the product (no development module), from the register as the app builds it.</summary>
@@ -102,5 +110,6 @@ public sealed class EventCatalogTests
         return provider.GetRequiredService<IEventTopology>().Events;
     }
 
-    private sealed record Payload(Guid Id, string? Number, int Count, decimal? Total, bool Paid, DateTimeOffset At, IReadOnlyList<string> Lines, DeliveryState State);
+    private sealed record Payload(
+        Guid Id, string? Number, int Count, decimal? Total, bool Paid, DateTimeOffset At, IReadOnlyList<string> Lines, DeliveryState State, IReadOnlyDictionary<string, JsonElement> Data, Dictionary<string, int>? Counts);
 }

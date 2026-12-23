@@ -24,14 +24,15 @@ namespace MatBiz.Tests.Client;
 public sealed class ClientFactory : BizFactory
 {
     public ClientFactory()
-        : this(new ModuleProbe())
+        : this(new ModuleProbe(), new ThingGate())
     {
     }
 
-    private ClientFactory(ModuleProbe probe)
+    private ClientFactory(ModuleProbe probe, ThingGate gate)
         : base(services =>
         {
             services.AddSingleton(probe);
+            services.AddSingleton(gate);
             services.AddBizModule(new AlphaModule());
             services.AddBizModule(new BetaModule());
             services.AddChangeRecords<AlphaThingRecords>();
@@ -41,10 +42,14 @@ public sealed class ClientFactory : BizFactory
         })
     {
         Probe = probe;
+        Gate = gate;
     }
 
     /// <summary>What the test modules saw and are told.</summary>
     public ModuleProbe Probe { get; }
+
+    /// <summary>Holds a call that makes a thing of alpha.</summary>
+    public ThingGate Gate { get; }
 
     /// <summary>Makes things in alpha (or beta) as <paramref name="actor"/>; returns their ids.</summary>
     internal Task<List<Guid>> AddThingsAsync(BizActor actor, int count, bool inBeta = false, string title = "Ding") =>
@@ -85,6 +90,43 @@ public sealed class ClientCollection : ICollectionFixture<ClientFactory>
     public const string Name = "client";
 }
 
+/// <summary>
+/// Holds the call that makes a thing of a certain title once the thing is saved and before it answers, until the test lets it go on: the time in
+/// which a client gives up.
+/// </summary>
+public sealed class ThingGate
+{
+    private Stop? _stop;
+
+    /// <summary>Holds the next call that makes a thing named <paramref name="title"/>.</summary>
+    public Stop Hold(string title) => _stop = new Stop(title);
+
+    internal async Task PassAsync(string title, CancellationToken ct)
+    {
+        if (_stop is { } stop && stop.Title == title && Interlocked.CompareExchange(ref _stop, null, stop) == stop)
+        {
+            stop.Reached.TrySetResult();
+            await stop.Go.Task.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
+            stop.Cancelled.TrySetResult(ct.IsCancellationRequested);
+        }
+
+        // as whoever reads the answer from the database now
+        ct.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>One held call: it got here, it may go on, and whether it was told to stop meanwhile.</summary>
+    public sealed class Stop(string title)
+    {
+        public string Title { get; } = title;
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Go { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<bool> Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+}
+
 /// <summary>A thing as the API answers it.</summary>
 public sealed record ThingDto(Guid Id, string Title, long Revision);
 
@@ -114,7 +156,7 @@ internal sealed class BetaThingRecords(BetaDbContext db) : IChangeRecords
 }
 
 /// <summary>The service of alpha's things, as a module's service looks after K-16: a change carries the revision the client saw.</summary>
-internal sealed class ThingService(AlphaDbContext db)
+internal sealed class ThingService(AlphaDbContext db, ThingGate gate)
 {
     public async Task<ThingDto?> GetAsync(Guid id, CancellationToken ct = default) =>
         await db.Thing.AsNoTracking().Where(t => t.AppId == id).Select(t => new ThingDto(t.AppId, t.Title, t.Revision)).FirstOrDefaultAsync(ct);
@@ -127,6 +169,7 @@ internal sealed class ThingService(AlphaDbContext db)
         var thing = new Thing { AppId = input.Id ?? Guid.Empty, Title = Title(input) };
         db.Thing.Add(thing);
         await db.SaveChangesAsync(ct);
+        await gate.PassAsync(thing.Title, ct);
         return new ThingDto(thing.AppId, thing.Title, thing.Revision);
     }
 
@@ -171,6 +214,10 @@ internal sealed class AlphaThingsApi : IModuleApi
 
         module.MapPost("/things", (ThingInput input, ThingService things, CancellationToken ct) =>
             ApiRevision.CreateAsync(input.Id, id => things.GetAsync(id, ct), () => things.CreateAsync(input, ct), t => $"alpha/things/{t.Id}"));
+
+        // the same for a call that reads the token of the request itself
+        module.MapPost("/things/request", (ThingInput input, ThingService things, HttpContext http) =>
+            ApiRevision.CreateAsync(input.Id, id => things.GetAsync(id, http.RequestAborted), () => things.CreateAsync(input, http.RequestAborted), t => $"alpha/things/{t.Id}"));
 
         module.MapPut("/things/{id:guid}", (Guid id, ThingInput input, ThingService things, CancellationToken ct) =>
             ApiRevision.ChangeAsync(async () => Results.Ok(await things.UpdateAsync(id, input, ct)), () => things.GetAsync(id, ct)));

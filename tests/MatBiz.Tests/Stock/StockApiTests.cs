@@ -4,8 +4,11 @@ using System.Text.Json;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Sales;
 using MatBiz.Stock;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
@@ -93,6 +96,90 @@ public sealed class StockApiTests(StockFactory app)
         }
 
         Assert.Equal(10m, (await client.GetJsonAsync<StockLevelDto>(Api + "levels/" + item.Id)).OnHand);
+    }
+
+    [DatabaseFact]
+    public async Task A_booking_whose_client_gave_up_right_after_the_commit_is_booked_once()
+    {
+        var (_, admin) = await app.CompanyAsync("Verbindung weg");
+        var item = await app.ItemAsync(admin);
+        var client = app.ClientAs(admin);
+        var key = Guid.NewGuid().ToString();
+        async Task<HttpResponseMessage> Send(CancellationToken ct)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Api + "bookings", UriKind.Relative)) { Content = JsonContent.Create(new { itemId = item.Id, quantity = 5m }) };
+            request.Headers.Add(ApiHeaders.IdempotencyKey, key);
+            return await client.SendAsync(request, ct);
+        }
+
+        using var gone = new CancellationTokenSource();
+        app.Commits.Next(gone.Cancel);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Send(gone.Token));
+
+        // the client asks again; the first call may still be on its way to its end
+        var answer = await Send(CancellationToken.None);
+        for (var i = 0; i < 100 && answer.StatusCode == HttpStatusCode.Conflict; i++)
+        {
+            answer.Dispose();
+            await Task.Delay(50);
+            answer = await Send(CancellationToken.None);
+        }
+
+        using (answer)
+        {
+            Assert.Equal(5m, (await app.LevelAsync(admin, item.Id)).OnHand);
+            Assert.Equal((HttpStatusCode.Created, true), (answer.StatusCode, answer.Headers.Contains("Idempotent-Replayed")));
+            Assert.Equal(5m, (await answer.Content.ReadFromJsonAsync<MovementDto>(PageKit.Json))!.Balance);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Order_numbers_are_seen_only_with_the_right_to_read_orders()
+    {
+        var (company, admin) = await app.CompanyAsync("Auftragsnummern");
+        var (main, north) = await app.TwoLocationsAsync(admin);
+        var item = await app.ItemAsync(admin);
+        await app.BookAsync(admin, item.Id, 10m);
+        var open = await app.ConfirmedAsync(admin, (item, 2m));
+        var done = await app.ConfirmedAsync(admin, (item, 1m));
+        await app.ActAsync(admin, done, OrderActions.Complete);
+        await app.DispatchAsync();
+        await app.StockAsync(admin, s => s.TransferAsync(new TransferInput { ItemId = item.Id, FromLocationId = main.Id, ToLocationId = north.Id, Quantity = 1m }));
+        var line = open.Lines.Single().Id;
+        string[] paths =
+        [
+            Api + "reservations", Api + "movements", Api + "levels", Api + "summary", ClientKit.Api + "changes", ClientKit.Api + "home",
+            "/", "/stock", "/stock?show=reserved&view=all", "/stock/Item?id=" + item.Id, "/stock/Movements?view=all",
+        ];
+        async Task<string> Read(HttpClient client, string path) =>
+            path.StartsWith("/api", StringComparison.Ordinal) ? (await client.JsonAsync(path)).GetRawText() : await client.AssertPageAsync(path);
+
+        var worker = app.ClientAs(TestActors.Person(company.Id, ItemsModule.Read, StockModule.Read));
+        foreach (var path in paths)
+        {
+            var text = await Read(worker, path);
+            Assert.All([open.Number!, done.Number!, open.Id.ToString("D"), done.Id.ToString("D"), line.ToString("D")], secret => Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // what is held and what went out is there, only not for whom; neither the search nor the order of the rows says it
+        var held = Assert.Single((await worker.GetJsonAsync<PageResult<ReservationDto>>(Api + "reservations")).Items);
+        Assert.Equal((item.Id, 2m), (held.ItemId, held.Quantity));
+        var issue = (await worker.GetJsonAsync<PageResult<MovementDto>>(Api + "movements?kind=Issue")).Items.Single();
+        Assert.Equal((-1m, null, null, null), (issue.Quantity, issue.ReferenceType, issue.ReferenceId, issue.ReferenceLabel));
+        Assert.Equal(0, (await worker.GetJsonAsync<PageResult<ReservationDto>>(Api + "reservations?q=" + open.Number)).Matching);
+        Assert.Equal(0, (await worker.GetJsonAsync<PageResult<MovementDto>>(Api + "movements?q=" + done.Number)).Matching);
+        Assert.DoesNotContain("order", (await app.StockAsync(TestActors.Person(company.Id, StockModule.Read), s => s.ReservationDefinitionAsync())).Sorts.Select(s => s.Name));
+
+        // the other location of a transfer is no document
+        Assert.Contains((await worker.GetJsonAsync<PageResult<MovementDto>>(Api + "movements?kind=Transfer")).Items, m => m.ReferenceLabel == north.Name && m.ReferenceType == StockModule.LocationType);
+
+        var clerk = app.ClientAs(TestActors.Person(company.Id, ItemsModule.Read, StockModule.Read, SalesModule.OrdersRead));
+        var tab = await clerk.AssertPageAsync("/stock/Item?id=" + item.Id);
+        Assert.Contains($">{open.Number}</a>", tab, StringComparison.Ordinal);
+        Assert.Contains(done.Id.ToString("D"), tab, StringComparison.Ordinal);
+        Assert.Contains($"data-reservation=\"{open.Number}\"", await clerk.AssertPageAsync("/stock"), StringComparison.Ordinal);
+        Assert.Equal(open.Id, Assert.Single((await clerk.GetJsonAsync<PageResult<ReservationDto>>(Api + "reservations?q=" + open.Number)).Items).OrderId);
+        Assert.Equal(done.Id, Assert.Single((await clerk.GetJsonAsync<PageResult<MovementDto>>(Api + "movements?q=" + done.Number)).Items).ReferenceId);
     }
 
     [DatabaseFact]

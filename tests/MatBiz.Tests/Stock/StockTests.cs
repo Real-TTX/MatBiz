@@ -1,8 +1,11 @@
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items;
 using MatBiz.Items.Business;
+using MatBiz.Kernel.Audit;
 using MatBiz.Stock;
 using MatBiz.Stock.Models;
 using MatBiz.Tests.Support;
@@ -147,6 +150,64 @@ public sealed class StockTests(StockFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_first_receipt_with_a_cost_mixes_with_what_lay_there_at_the_purchase_price()
+    {
+        var (company, admin) = await app.CompanyAsync("Anfangsbestand");
+        var dear = await app.ItemAsync(admin, "Teuer", purchase: 10m);
+        var cheap = await app.ItemAsync(admin, "Billig", purchase: 10m);
+        var unknown = await app.ItemAsync(admin, "Ohne Preis");
+        foreach (var item in new[] { dear, cheap, unknown })
+        {
+            await app.BookAsync(admin, item.Id, 100m);
+        }
+
+        Assert.Equal((10m, 1000m), Value(await app.LevelAsync(admin, dear.Id)));
+        await app.BookAsync(admin, dear.Id, 1m, 20m);
+        var level = await app.LevelAsync(admin, dear.Id);
+        Assert.Equal((10.099010m, 1020m), (level.AverageCost, Math.Round(level.Value!.Value, 2)));
+
+        // the same whoever books: without the right for purchase prices the average is right, and still nobody sees it
+        var staff = TestActors.Person(company.Id, StockFactory.Staff);
+        await app.AsAsync(staff, sp => sp.GetRequiredService<IStockBooking>().BookAsync(new StockSource("test.receipt", Guid.NewGuid(), "T-1"), "1", [new StockBookingLine(cheap.Id, 1m, 5m)]));
+        level = await app.LevelAsync(admin, cheap.Id);
+        Assert.Equal((9.950495m, 1005m), (level.AverageCost, Math.Round(level.Value!.Value, 2)));
+        Assert.Equal((null, null), Value(await app.LevelAsync(staff, cheap.Id)));
+
+        // nobody knows what it cost: the first cost anybody names counts for all of it
+        await app.BookAsync(admin, unknown.Id, 1m, 20m);
+        Assert.Equal((20m, 2020m), Value(await app.LevelAsync(admin, unknown.Id)));
+    }
+
+    [DatabaseFact]
+    public async Task A_booking_that_is_done_answers_also_when_the_caller_has_gone()
+    {
+        var (_, admin) = await app.CompanyAsync("Abgebrochen");
+        var item = await app.ItemAsync(admin);
+        using var gone = new CancellationTokenSource();
+        Task<MovementDto> Book() => app.StockAsync(admin, s => s.BookAsync(new BookingInput { ItemId = item.Id, Quantity = 5m }, gone.Token));
+        app.Commits.Next(gone.Cancel);
+        var booked = await Book();
+        Assert.Equal((true, 5m, 5m), (gone.IsCancellationRequested, booked.Quantity, booked.Balance));
+
+        // gone before it was done: nothing is booked
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(Book);
+        Assert.Equal(5m, (await app.LevelAsync(admin, item.Id)).OnHand);
+    }
+
+    [DatabaseFact]
+    public async Task The_history_of_the_item_shows_its_levels_only_to_whoever_reads_the_stock()
+    {
+        var (company, admin) = await app.CompanyAsync("Verlauf");
+        var item = await app.ItemAsync(admin);
+        await app.StockAsync(admin, s => s.SetReorderLevelAsync(item.Id, new ReorderInput { ReorderLevel = 5m, TargetLevel = 20m }));
+        async Task<IReadOnlyList<string>> Fields(params string[] rights) =>
+            [.. (await app.AsAsync(TestActors.Person(company.Id, rights), sp => sp.GetRequiredService<AuditTrail>().HistoryAsync(new RecordRef(StockModule.ItemType, item.Id))))
+                .Items.SelectMany(e => e.Changes).Select(c => c.Field).Where(f => f is nameof(StockSetting.ReorderLevel) or nameof(StockSetting.TargetLevel)).Order()];
+        Assert.Equal([nameof(StockSetting.ReorderLevel), nameof(StockSetting.TargetLevel)], await Fields(ItemsModule.Read, StockModule.Read));
+        Assert.Empty(await Fields(ItemsModule.Read));
+    }
+
+    [DatabaseFact]
     public async Task Falling_below_the_reorder_level_is_one_event_until_it_recovers()
     {
         var (company, admin) = await app.CompanyAsync("Meldebestand");
@@ -170,6 +231,21 @@ public sealed class StockTests(StockFactory app)
         Assert.Equal(2, await Lows());
         var payload = (await app.EventsAsync(company.Id, StockEvents.LevelLow))[^1].Payload;
         Assert.Equal((item.Id, 4m), (payload.GetProperty("itemAppId").GetGuid(), payload.GetProperty("onHand").GetDecimal()));
+
+        // the level is that of the item, not of a location: a transfer changes nothing, the sum does
+        var main = Assert.Single(await app.LocationsAsync(admin, l => l.ListAsync()));
+        var north = await app.LocationsAsync(admin, l => l.SaveAsync(new LocationInput { Code = "NORD", Name = "Nordlager" }));
+        var spread = await app.ItemAsync(admin, "Verteilt");
+        await app.BookAsync(admin, spread.Id, 4m, location: main.Id);
+        await app.BookAsync(admin, spread.Id, 4m, location: north.Id);
+        Assert.False((await app.StockAsync(admin, s => s.SetReorderLevelAsync(spread.Id, new ReorderInput { ReorderLevel = 5m }))).IsLow);
+        await app.StockAsync(admin, s => s.TransferAsync(new TransferInput { ItemId = spread.Id, FromLocationId = main.Id, ToLocationId = north.Id, Quantity = 3m }));
+        Assert.False((await app.LevelAsync(admin, spread.Id)).IsLow);
+        Assert.Equal(2, await Lows());
+        await app.BookAsync(admin, spread.Id, -4m, location: north.Id);
+        Assert.Equal((4m, true), ((await app.LevelAsync(admin, spread.Id)).OnHand, (await app.LevelAsync(admin, spread.Id)).IsLow));
+        var lows = await app.EventsAsync(company.Id, StockEvents.LevelLow);
+        Assert.Equal((3, spread.Id, 4m), (lows.Count, lows[^1].Payload.GetProperty("itemAppId").GetGuid(), lows[^1].Payload.GetProperty("onHand").GetDecimal()));
 
         await StockFactory.RefusedAsync("target_below", () => app.StockAsync(admin, s => s.SetReorderLevelAsync(item.Id, new ReorderInput { ReorderLevel = 5m, TargetLevel = 4m })));
 

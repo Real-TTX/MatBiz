@@ -1,7 +1,11 @@
 using System.Net;
+using System.Text.RegularExpressions;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items.Business;
+using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Records;
 using MatBiz.Stock;
 using MatBiz.Tests.Support;
@@ -48,7 +52,8 @@ public sealed class StockPageTests(StockFactory app)
         Assert.Contains("/stock/Item?id=" + item.Id, await client.AssertPageAsync("/items/Details?id=" + item.Id), StringComparison.Ordinal);
         await client.AssertPageAsync("/stock/Transfer?item=" + item.Id);
         await client.AssertPageAsync("/stock/Count?item=" + item.Id, "Bestand z");
-        await client.AssertPageAsync("/stock/Reorder?id=" + item.Id, "Meldebestand");
+        Assert.Contains("Unter diesem Bestand meldet sich das Lager.", await client.AssertPageAsync("/stock/Reorder?id=" + item.Id, "Meldebestand"), StringComparison.Ordinal);
+        Assert.Contains("Below this stock the item is reported.", await app.ClientAs(admin with { Language = "en" }).AssertPageAsync("/stock/Reorder?id=" + item.Id), StringComparison.Ordinal);
         await client.AssertPageAsync("/stock/Locations/Edit");
         await client.AssertPageAsync("/stock/Locations/Edit?id=" + main.Id, "Hauptlager");
 
@@ -112,6 +117,136 @@ public sealed class StockPageTests(StockFactory app)
             Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
             return WebUtility.HtmlDecode(await answer.Content.ReadAsStringAsync());
         }
+    }
+
+    [DatabaseFact]
+    public async Task A_count_starts_where_the_item_lies()
+    {
+        var (_, admin) = await app.CompanyAsync("Zaehlort");
+        var (_, north) = await app.TwoLocationsAsync(admin);
+        var item = await app.ItemAsync(admin);
+        await app.BookAsync(admin, item.Id, 10m, location: north.Id);
+        var client = app.ClientAs(admin);
+        var page = "/stock/Count?item=" + item.Id;
+        var chosen = Regex.Match(await client.AssertPageAsync(page), "name=\"location\" value=\"([^\"]*)\"").Groups[1].Value;
+        Assert.Equal(north.Id.ToString("D"), chosen);
+        using (var counted = await client.PostFormAsync(page, new Dictionary<string, string> { ["item"] = item.Id.ToString("D"), ["location"] = chosen, ["Counted"] = "9" }))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, counted.StatusCode);
+        }
+
+        var place = Assert.Single((await app.LevelAsync(admin, item.Id)).Locations);
+        Assert.Equal(("NORD", 9m), (place.Code, place.OnHand));
+
+        // named in the address it is that one
+        Assert.Contains($"name=\"location\" value=\"{(await app.LocationsAsync(admin, l => l.ListAsync()))[0].Id:D}\"",
+            await client.AssertPageAsync($"{page}&location={(await app.LocationsAsync(admin, l => l.ListAsync()))[0].Id:D}"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task All_movements_of_an_item_are_those_of_the_item_whatever_its_number()
+    {
+        var (company, admin) = await app.CompanyAsync("Alle Bewegungen");
+        Task<ItemDto> Create(string number, string name) =>
+            app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Number = number, Name = name, SalesPrice = 1m }));
+        var item = await Create("100", "Kabel");
+        var other = await Create("1001", "Stecker");
+        await app.AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<IStockBooking>().BookAsync(
+            new StockSource("test.receipt", Guid.NewGuid(), "T-1"), "1", [.. Enumerable.Repeat(new StockBookingLine(item.Id, 1m), 51)]));
+        await app.BookAsync(admin, other.Id, 1m);
+        var client = app.ClientAs(admin);
+        int Rows(string html, Guid id) => html.IndexOf("<tbody", StringComparison.Ordinal) is var start and >= 0 ? Regex.Count(html[start..], "/stock/Item\\?id=" + id.ToString("D")) : 0;
+        string Address(string page, string pattern) => WebUtility.HtmlDecode(Regex.Match(page, "href=\"(" + pattern + ")\"").Groups[1].Value);
+        async Task<string> Follow() => Address((await client.AssertPageAsync("/stock/Item?id=" + item.Id)).Split(">Alle 51<")[0].Split("<a ")[^1], "/stock/Movements\\?[^\"]*");
+        var html = await client.AssertPageAsync(await Follow());
+        Assert.Equal((50, 0), (Rows(html, item.Id), Rows(html, other.Id)));
+
+        // under another number it still leads to every one of them
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().UpdateAsync(item.Id, new ItemInput { Number = "B-1", Name = "Kabel", SalesPrice = 1m }, null));
+        await app.AsAsync(admin, sp => sp.GetRequiredService<SavedViewService>().SaveAsync(new SavedViewInput(null, "stock.movements", "Eingang", new Dictionary<string, string> { ["kind"] = "Receipt" })));
+        var href = await Follow();
+        html = await client.AssertPageAsync(href);
+        Assert.Equal((50, 0), (Rows(html, item.Id), Rows(html, other.Id)));
+
+        // the item stays with every address of the list: pages, search, filter, sort, saved views
+        Stays(html);
+        var second = Address(html, "/stock/Movements\\?[^\"]*page=2[^\"]*");
+        Assert.Equal(1, Rows(await client.AssertPageAsync(second), item.Id));
+        html = await client.AssertPageAsync(href + "&q=Kabel&kind=Receipt&sort=name&dir=asc");
+        Assert.Equal(50, Rows(html, item.Id));
+        Stays(html);
+        var view = Address(html, "/stock/Movements\\?view=[0-9a-f]{8}-[^\"]*");
+        Assert.Equal((50, 0), (Rows(await client.AssertPageAsync(view), item.Id), Rows(await client.AssertPageAsync(view), other.Id)));
+        Stays(await client.AssertPageAsync(href + "&kind=Issue"));
+
+        // saving what is shown as a view comes back to the same item
+        var save = Address(html, "/Views/Edit\\?[^\"]*");
+        using (var saved = await client.PostFormAsync(save, new Dictionary<string, string> { ["list"] = "stock.movements", ["Name"] = "Neu", ["Columns"] = "item" }))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+            Assert.Contains("item=" + item.Id.ToString("D"), saved.Headers.Location!.ToString(), StringComparison.Ordinal);
+        }
+
+        // without the item it is the whole journal
+        Assert.Equal(1, Rows(await client.AssertPageAsync("/stock/Movements?view=all"), other.Id));
+
+        void Stays(string page)
+        {
+            var addresses = Regex.Matches(page[page.IndexOf("mat-list", StringComparison.Ordinal)..], "href=\"(/stock/Movements[^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
+            Assert.NotEmpty(addresses);
+            Assert.All(addresses, a => Assert.Contains("item=" + item.Id.ToString("D"), a, StringComparison.Ordinal));
+            Assert.Contains($"<input type=\"hidden\" name=\"item\" value=\"{item.Id:D}\"", page, StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_note_of_a_transfer_stands_at_its_movement()
+    {
+        var (_, admin) = await app.CompanyAsync("Notizen");
+        var (main, north) = await app.TwoLocationsAsync(admin);
+        var item = await app.ItemAsync(admin);
+        await app.BookAsync(admin, item.Id, 5m);
+        var client = app.ClientAs(admin);
+        using (var moved = await client.PostFormAsync("/stock/Transfer?item=" + item.Id, new Dictionary<string, string>
+               {
+                   ["item"] = item.Id.ToString("D"), ["from"] = main.Id.ToString("D"), ["to"] = north.Id.ToString("D"), ["Quantity"] = "2", ["Note"] = "zur Messe", ["next"] = "false",
+               }))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, moved.StatusCode);
+        }
+
+        foreach (var page in new[] { "/stock/Movements", "/stock/Item?id=" + item.Id })
+        {
+            var html = await client.AssertPageAsync(page);
+            Assert.Contains("nach " + north.Name, html, StringComparison.Ordinal);
+            Assert.Equal(2, Regex.Count(html, "zur Messe"));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_count_that_comes_after_the_stocktake_was_posted_says_so()
+    {
+        var (_, admin) = await app.CompanyAsync("Zu spaet");
+        var item = await app.ItemAsync(admin);
+        await app.BookAsync(admin, item.Id, 5m);
+        var take = await app.StocktakesAsync(admin, t => t.StartAsync(new StocktakeStartInput()));
+        await app.StocktakesAsync(admin, t => t.SetCountsAsync(take.Id, new StocktakeCountsInput { Counts = [new StocktakeCountInput(item.Id, 4m)] }));
+        var client = app.ClientAs(admin);
+        var line = $"/stock/Stocktakes/Line?id={take.Id:D}&item={item.Id:D}";
+        var token = await client.TokenAsync(line);
+        await app.StocktakesAsync(admin, t => t.PostAsync(take.Id));
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token, ["Id"] = take.Id.ToString("D"), ["item"] = item.Id.ToString("D"), ["Counted"] = "7", ["next"] = "true",
+        });
+        using var late = await client.PostAsync(new Uri(line, UriKind.Relative), form);
+        Assert.Equal(HttpStatusCode.Redirect, late.StatusCode);
+        Assert.Contains("Die Inventur ist abgeschlossen und \u00e4ndert sich nicht mehr.", await client.AssertPageAsync(late.Headers.Location!.ToString()), StringComparison.Ordinal);
+
+        // only looking at the line of a posted stocktake is no mistake
+        using var look = await client.GetAsync(new Uri(line, UriKind.Relative));
+        Assert.DoesNotContain("ndert sich nicht mehr", await client.AssertPageAsync(look.Headers.Location!.ToString()), StringComparison.Ordinal);
+        Assert.Equal(4m, (await app.LevelAsync(admin, item.Id)).OnHand);
     }
 
     [DatabaseFact]

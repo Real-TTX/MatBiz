@@ -122,6 +122,83 @@ public sealed class StockOrderTests(StockFactory app)
     }
 
     [DatabaseFact]
+    public async Task Goods_counted_from_now_on_are_held_by_the_orders_that_are_confirmed_already()
+    {
+        var (company, admin) = await app.CompanyAsync("Spaeter gefuehrt");
+        var item = await app.ItemAsync(admin, "Kabel", tracks: false);
+        var other = await app.ItemAsync(admin, "Stecker", tracks: false);
+        await app.ConfirmedAsync(admin, (item, 5m), (other, 3m));
+        Assert.Equal(0, await Held());
+        await Track(item, true);
+        await app.DispatchAsync();
+        await app.BookAsync(admin, item.Id, 5m);
+        var level = await app.LevelAsync(admin, item.Id);
+        Assert.Equal((5m, 5m, 0m), (level.OnHand, level.Reserved, level.Available));
+
+        // booked before anybody told the stock that it counts
+        await Track(other, true);
+        await app.BookAsync(admin, other.Id, 5m);
+        await app.DispatchAsync();
+        Assert.Equal((5m, 3m), await FiguresAsync(admin, other.Id));
+
+        // no longer counted: nothing is held; confirmed meanwhile and counted again, both orders hold
+        await Track(item, false);
+        await app.DispatchAsync();
+        Assert.Equal((0, 1), (await Held(item), await Held()));
+        await app.ConfirmedAsync(admin, (item, 2m));
+        await Track(item, true);
+        await app.DispatchAsync();
+        Assert.Equal((5m, 7m), await FiguresAsync(admin, item.Id));
+
+        // switched off, on again and an order confirmed in between, before one of the events was delivered
+        await Track(item, false);
+        await app.ActAsync(admin, await app.OrderAsync(admin, (item, 1m)), OrderActions.Confirm);
+        await Track(item, true);
+        await app.DispatchAsync();
+        Assert.Equal((5m, 8m), await FiguresAsync(admin, item.Id));
+
+        // no longer counted while the module was off: it hears of it when it comes back, and of the next change too
+        await app.SwitchOffAsync(admin, ModuleIds.Stock);
+        await Track(item, false);
+        await app.DispatchAsync();
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(ModuleIds.Stock, withRequirements: false));
+        Assert.Equal(0, await Held(item));
+        await Track(item, true);
+        await app.DispatchAsync();
+        Assert.Equal((5m, 8m), await FiguresAsync(admin, item.Id));
+
+        // another change of the item, delivered once more, changes nothing
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().UpdateAsync(item.Id, new ItemInput { Name = "Kabel lang", SalesPrice = 1m, TracksStock = true }, null));
+        await app.DispatchAsync();
+        Assert.Equal((5m, 8m), await FiguresAsync(admin, item.Id));
+
+        Task Track(ItemDto which, bool tracks) =>
+            app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().UpdateAsync(which.Id, new ItemInput { Name = which.Name, SalesPrice = which.SalesPrice, TracksStock = tracks }, null));
+        Task<int> Held(ItemDto? of = null) => app.DbAsync(company.Id, db => db.StockReservation.CountAsync(r => of == null || r.ItemId == of.Id));
+    }
+
+    [DatabaseFact]
+    public async Task Sales_switched_on_after_the_stock_makes_the_reservations_what_the_orders_say()
+    {
+        var (company, admin) = await app.CompanyAsync("Verkauf zuletzt");
+        var item = await app.ItemAsync(admin);
+        await app.BookAsync(admin, item.Id, 10m);
+        var done = await app.ConfirmedAsync(admin, (item, 5m));
+        await app.SwitchOffAsync(admin, ModuleIds.Stock);
+        await app.ActAsync(admin, done, OrderActions.Complete);
+        var open = await app.ConfirmedAsync(admin, (item, 2m));
+        await app.SwitchOffAsync(admin, ModuleIds.Sales);
+        foreach (var module in new[] { ModuleIds.Stock, ModuleIds.Sales })
+        {
+            await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(module, withRequirements: false));
+        }
+
+        await app.DispatchAsync();
+        Assert.Equal((10m, 2m), await FiguresAsync(admin, item.Id));
+        Assert.Equal(open.Id, Assert.Single(await app.DbAsync(company.Id, db => db.StockReservation.AsNoTracking().ToListAsync())).OrderId);
+    }
+
+    [DatabaseFact]
     public async Task The_reservation_stays_at_the_location_it_was_made_and_the_goods_leave_from_there()
     {
         var (company, admin) = await app.CompanyAsync("Ort");
