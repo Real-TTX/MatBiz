@@ -116,6 +116,104 @@ public sealed class BackupIntegrationTests
     }
 
     [DatabaseFact]
+    public async Task A_copy_of_a_backup_set_aside_in_the_folder_stays_and_takes_no_place()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            var plan = await app.PlanAsync(await app.LocalTargetAsync(folder), new BackupPlanInput { Name = "Nachts", Retention = new BackupRetentionRules(2, 0, 0, 0) });
+            var first = (await app.RunAsync(plan)).FileName!;
+            var stem = first[..^BackupNames.Extension.Length];
+            string[] aside = [stem + " - Kopie.mbbackup", stem + " (1).mbbackup", stem + "-vor-umzug.mbbackup"];
+            foreach (var name in aside)
+            {
+                File.Copy(Path.Combine(folder, first), Path.Combine(folder, name));
+            }
+
+            var made = new List<string>();
+            for (var i = 0; i < 3; i++)
+            {
+                app.Clock.Advance(TimeSpan.FromDays(1));
+                made.Add((await app.RunAsync(plan)).FileName!);
+            }
+
+            Assert.Equal(made.Skip(1).Concat(aside).Order(StringComparer.Ordinal), Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_temporary_folder_that_cannot_be_opened_fails_the_run_where_people_see_it()
+    {
+        var file = Path.GetTempFileName();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            await using var app = BizFactory.With(services => services.AddSingleton(new BackupOptions { TempDirectory = Path.Combine(file, "tmp") }));
+            var plan = await app.PlanAsync(await app.LocalTargetAsync(folder));
+            app.Clock.SetUtcNow(new DateTimeOffset(plan.NextRunAt!.Value, TimeSpan.Zero) + TimeSpan.FromMinutes(1));
+
+            await RunDueAsync(app);
+
+            var status = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StatusAsync());
+            Assert.Equal((BackupRunStatus.Failed, plan.Name), (status.LastFailed!.Status, status.LastFailed.PlanName));
+            Assert.False(string.IsNullOrWhiteSpace(status.LastFailed.Message));
+            var stored = Assert.Single(await app.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().ListAsync()));
+            Assert.Equal(app.Clock.GetUtcNow().UtcDateTime.AddMinutes(15), stored.NextRunAt);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_restored_copy_on_another_server_leaves_the_backups_of_the_original_alone()
+    {
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            // the original: one plan that is on, to a folder both servers see, with room for one backup; and one that is off
+            await using var original = new BizFactory();
+            var target = await original.LocalTargetAsync(folder);
+            var plan = await original.PlanAsync(target, new BackupPlanInput { Name = "Nachts", Retention = new BackupRetentionRules(1, 0, 0, 0) });
+            await original.PlanAsync(target, new BackupPlanInput { Name = "Aus", IsEnabled = false });
+            var file = (await original.RunAsync(plan)).FileName!;
+            var backup = await File.ReadAllBytesAsync(Path.Combine(folder, file));
+
+            // the copy, twice: its plans are off and it says so, the folder stays as it is
+            await using var copy = new BizFactory();
+            foreach (var settings in new[] { false, true })
+            {
+                var result = await copy.RestoreAsync(backup, options: new RestoreOptions(Settings: settings));
+                Assert.Contains(Text.In("de", "backup.Restore.PlansOff"), result.Notes);
+                Assert.All(await PlansAsync(copy), p => Assert.Equal((false, (DateTime?)null), (p.IsEnabled, p.NextRunAt)));
+                copy.Clock.Advance(TimeSpan.FromDays(3));
+                await RunDueAsync(copy);
+                Assert.Equal([file], Directory.GetFiles(folder).Select(Path.GetFileName));
+            }
+
+            // the same server after a failure: its plan was on here and runs on, the other one stays off
+            var same = await original.RestoreAsync(backup);
+            Assert.DoesNotContain(Text.In("de", "backup.Restore.PlansOff"), same.Notes);
+            Assert.Equal([("Aus", false), ("Nachts", true)], (await PlansAsync(original)).Select(p => (p.Name, p.IsEnabled)).Order());
+            original.Clock.Advance(TimeSpan.FromDays(3));
+            await RunDueAsync(original);
+            Assert.NotEqual(file, Path.GetFileName(Assert.Single(Directory.GetFiles(folder))));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static Task<IReadOnlyList<BackupPlanDto>> PlansAsync(BizFactory app) => app.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().ListAsync());
+    }
+
+    [DatabaseFact]
     public async Task A_run_that_was_cut_off_failed_and_a_restore_brings_none_back()
     {
         await using var app = new BizFactory();

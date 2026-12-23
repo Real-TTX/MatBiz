@@ -238,6 +238,25 @@ public sealed class CloudBackupTests
     }
 
     [DatabaseFact]
+    public async Task A_backup_that_arrived_counts_also_when_its_answer_got_lost()
+    {
+        await using var app = new CloudFactory();
+        await app.ConnectedAsync();
+        var plan = await PlanAsync(app, new BackupPlanInput { Name = "Nachts", Retention = new BackupRetentionRules(1, 0, 0, 0) });
+        var first = await app.RunAsync(plan);
+
+        // room for this one and not for another: what is free afterwards must not be taken for the answer
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        app.Cloud.OtherBytes = app.Cloud.QuotaBytes!.Value - (first.Size * 5 / 2);
+        app.Cloud.LosesUploadAnswer = true;
+        var run = await app.RunAsync(plan);
+
+        Assert.Equal((BackupRunStatus.Ok, Text.In("de", "backup.Run.Removed", 1)), (run.Status, run.Message));
+        Assert.Equal(2, app.Cloud.Uploads.Count);
+        Assert.Equal(run.FileName, Assert.Single(app.Cloud.Backups).Name);
+    }
+
+    [DatabaseFact]
     public async Task A_run_is_written_down_whatever_happens_to_its_plan_meanwhile()
     {
         await using var app = new CloudFactory();
@@ -429,7 +448,7 @@ public sealed class CloudBackupTests
         var result = await copy.RestoreAsync(backup);
 
         Assert.True(File.Exists(copy.FilePath));
-        Assert.Contains(Text.In("de", "backup.Restore.CloudPlansOff"), result.Notes);
+        Assert.Contains(Text.In("de", "backup.Restore.PlansOff"), result.Notes);
         var stopped = Assert.Single(await copy.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().ListAsync()));
         Assert.Equal((plan.Id, false, (DateTime?)null), (stopped.Id, stopped.IsEnabled, stopped.NextRunAt));
 
@@ -437,6 +456,19 @@ public sealed class CloudBackupTests
         copy.Clock.Advance(TimeSpan.FromDays(3));
         await copy.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<IBackups>().RunDueAsync());
         Assert.Empty(copy.Cloud.Requests);
+
+        // a plan that did run here stops, too, when the connection of the backup takes the place of one that is gone
+        await copy.AdminAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<HostDbContext>();
+            (await db.BackupPlan.SingleAsync()).IsEnabled = true;
+            return await db.SaveChangesAsync();
+        });
+        File.Delete(copy.FilePath);
+        result = await copy.RestoreAsync(backup);
+        Assert.Contains(Text.In("de", "backup.Restore.CloudPlansOff"), result.Notes);
+        Assert.DoesNotContain(Text.In("de", "backup.Restore.PlansOff"), result.Notes);
+        Assert.False(Assert.Single(await copy.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().ListAsync())).IsEnabled);
 
         // the plan of the original is as it was
         Assert.True(Assert.Single(await original.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().ListAsync())).IsEnabled);

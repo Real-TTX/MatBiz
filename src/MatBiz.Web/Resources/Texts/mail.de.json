@@ -142,7 +142,7 @@
   "mail.Error.NotConfigured": "Es ist kein Weg für Mails eingerichtet (Einstellungen > E-Mail).",
   "mail.Error.Paused": "Die Mails warten.",
   "mail.Error.Unsettled": "Ob die Mail hinausging, ist unklar: Prüfe es, bevor du sie erneut sendest.",
-  "mail.Error.Expired": "Der Link in der Mail ist abgelaufen, bevor sie hinausgehen konnte.",
+  "mail.Error.Expired": "Der Link in der Mail ist abgelaufen.",
   "mail.Cloud.Limit": "Das Mail-Limit von MatCloud ist erreicht: Die Mails warten.",
   "mail.Cloud.Silent": "MatCloud antwortet nicht: Die Mails warten.",
   "mail.Cloud.Stopped": "MatCloud nimmt gerade keine Mails an: Die Mails warten.",

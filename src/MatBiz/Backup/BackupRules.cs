@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MatBiz.Contracts.Backup;
 
 namespace MatBiz.Host.Backup;
@@ -147,7 +148,7 @@ public static class BackupSchedule
 /// its id: names of plans change and repeat, and several installations may write to one share, so only the id says whose backup a file is (C-05). Names
 /// without it (from before C-05, a download, a safety copy) stay valid.
 /// </summary>
-public static class BackupNames
+public static partial class BackupNames
 {
     /// <summary>The characters of a plan's id in a file name: the last ones, the first ones are only the time it was made.</summary>
     private const int PlanLength = 12;
@@ -188,12 +189,13 @@ public static class BackupNames
         return slug.Length == 0 ? "backup" : slug.Length > 40 ? slug[..40].TrimEnd('-') : slug;
     }
 
-    /// <summary>Whether <paramref name="name"/> says that a run of <paramref name="plan"/> made it; null when it names no plan.</summary>
-    public static bool? IsOf(string name, Guid plan)
-    {
-        var mark = IsBackup(name) ? name.IndexOf(PlanMark, StringComparison.Ordinal) : -1;
-        return mark < 0 ? null : name[(mark + 1)..].StartsWith(PlanKey(plan) + "-", StringComparison.Ordinal);
-    }
+    /// <summary>
+    /// Whether <paramref name="name"/> says that a run of <paramref name="plan"/> made it; null when it names no plan. Only a name exactly as
+    /// <see cref="Make"/> writes it counts: a copy somebody set aside ("... (1)", "...-before-the-move") belongs to nobody.
+    /// </summary>
+    public static bool? IsOf(string name, Guid plan) =>
+        !IsBackup(name) || !name.Contains(PlanMark, StringComparison.Ordinal) ? null
+            : MadeName().Match(name) is { Success: true } made && made.Groups["plan"].Value == PlanKey(plan);
 
     /// <summary>What names a backup at a target that gives it an id (MatCloud): <c>name?id</c>; without an id the name.</summary>
     public static string KeyOf(string name, string? id) => string.IsNullOrEmpty(id) ? name : name + "?" + id;
@@ -207,4 +209,7 @@ public static class BackupNames
     }
 
     private static string PlanKey(Guid plan) => plan.ToString("N")[^PlanLength..];
+
+    [GeneratedRegex(@"^matbiz-[a-z0-9-]{1,40}_(?<plan>[0-9a-f]{12})-[0-9]{8}-[0-9]{6}\.mbbackup(\.enc)?\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex MadeName();
 }

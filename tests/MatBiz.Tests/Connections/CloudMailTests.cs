@@ -500,10 +500,27 @@ public sealed class CloudMailTests(CloudFactory app)
             Assert.Contains(Text.In("de", "mail.Test.Failed", unknown), page, StringComparison.Ordinal);
             Assert.DoesNotContain("nicht hinaus", page, StringComparison.Ordinal);
         }
+
+        // a mail with a link that may have gone out and is sent again after the link has expired
+        app.Clock.Advance(TimeSpan.FromMinutes(11));
+        var link = Subject("Link");
+        await QueueAsync(company.Id, new MailRequest("kunde@example.com", null, link, "Text") { ValidUntil = app.Clock.GetUtcNow().AddMinutes(30) });
+        await SendAsync();
+        Assert.Single(app.Cloud.With(link));
+        app.Clock.Advance(TimeSpan.FromMinutes(31));
+        id = Assert.Single(await RowsAsync(company.Id), r => r.Subject == link).AppId.ToString();
+        using (var late = await admin.PostFormAsync("/Settings/Mail/Log?id=" + id, new Dictionary<string, string> { ["Id"] = id }, "/Settings/Mail/Log?handler=Retry"))
+        {
+            var page = await AccountKit.TextOf(late);
+            Assert.Contains("Der Link in der Mail ist abgelaufen.", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("hinausgehen", page, StringComparison.Ordinal);
+        }
+
+        Assert.Single(app.Cloud.With(link));
     }
 
     [DatabaseFact]
-    public async Task While_mails_wait_no_link_for_a_new_password_is_promised_and_none_arrives_dead()
+    public async Task While_mails_wait_no_link_for_a_new_password_is_made_and_none_arrives_dead()
     {
         await app.ConnectedAsync();
         await app.EnsureAdministratorAsync();
@@ -526,9 +543,7 @@ public sealed class CloudMailTests(CloudFactory app)
             await SendAsync();
             Assert.Equal(MailDeliveryState.Pending, Assert.Single(await RowsAsync(company.Id)).State);
 
-            // from now on it is not offered, and a request makes neither a link nor a mail; an invitation lives seven days and waits
-            Assert.DoesNotContain("login-forgot", await app.NewClient().TextAsync("/Account/Login"), StringComparison.Ordinal);
-            Assert.Equal((HttpStatusCode.Redirect, "/Account/Login"), await app.NewClient().VisitAsync("/Account/Forgot"));
+            // from now on a request makes neither a link nor a mail; an invitation lives seven days and waits
             await ResetAsync();
             Assert.Single(await RowsAsync(company.Id));
             Assert.Equal(1L, await app.CountAsync($"SELECT count(*) FROM host.\"AccountLink\" WHERE \"AccountId\" = {person.PersonId}"));
@@ -551,6 +566,51 @@ public sealed class CloudMailTests(CloudFactory app)
         {
             await PublicUrlAsync(null);
         }
+    }
+
+    [DatabaseFact]
+    public async Task While_MatCloud_refuses_mails_no_page_tells_whether_an_account_exists()
+    {
+        await app.ConnectedAsync();
+        await app.EnsureAdministratorAsync();
+        await PublicUrlAsync("https://biz.example.test");
+        try
+        {
+            var company = await CompanyAsync("Fremde");
+            var person = await app.CreateAccountAsync(companies: company);
+            app.Cloud.MailLimitReached = true;
+
+            // an unknown address, the time a mail needs, and the pages again; then the same with an address that has an account, whose mail begins the pause
+            var unknown = await LookAsync("niemand-" + Guid.NewGuid().ToString("N")[..8] + "@example.test");
+            Assert.Empty(await RowsAsync(company.Id));
+            var known = await LookAsync(person.Email);
+            Assert.NotNull((await StatusAsync(company.Id)).PausedUntil);
+            Assert.Equal(unknown, known);
+            Assert.Contains("login-forgot", known.Login, StringComparison.Ordinal);
+            Assert.Contains("forgot-form", known.Forgot, StringComparison.Ordinal);
+
+            // and once more while the mails wait: the same sentence, and no link that would arrive dead
+            Assert.Equal(unknown, await LookAsync(person.Email));
+            Assert.Single(await RowsAsync(company.Id));
+            Assert.Contains(Text.In("de", "account.Forgot.Sent"), known.Sent, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await PublicUrlAsync(null);
+        }
+
+        async Task<(string Sent, string Login, string Forgot)> LookAsync(string email)
+        {
+            var stranger = app.NewClient();
+            using var sent = await stranger.PostFormAsync("/Account/Forgot", new Dictionary<string, string> { ["Email"] = email });
+            var answer = await AccountKit.TextOf(sent);
+            await SendAsync();
+            app.Clock.Advance(TimeSpan.FromMinutes(1));
+            return (Plain(answer), Plain(await stranger.TextAsync("/Account/Login")), Plain(await stranger.TextAsync("/Account/Forgot")));
+        }
+
+        // the token of a form is another one every time
+        static string Plain(string html) => System.Text.RegularExpressions.Regex.Replace(html, "CfDJ8[A-Za-z0-9_-]+", string.Empty);
     }
 
     [DatabaseFact]

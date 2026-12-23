@@ -59,9 +59,15 @@ internal sealed class MatCloudBackupStore(ICloudAccount cloud, BackupPaths paths
             }
             catch (BizException ex) when (ex.Code == CloudErrors.Unreachable)
             {
-                // something else may have filled the storage meanwhile
                 if (await StorageAsync(ct) is { } now)
                 {
+                    // it arrived and only the answer got lost: size and checksum below say whether it is whole
+                    if (now.Backups.FirstOrDefault(b => b.OwnDevice && b.Name == name) is { } arrived)
+                    {
+                        return arrived;
+                    }
+
+                    // something else may have filled the storage meanwhile
                     RefuseWhenFull(now, size);
                 }
 

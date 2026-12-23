@@ -142,7 +142,7 @@
   "mail.Error.NotConfigured": "No way for mail is set up (Settings > Email).",
   "mail.Error.Paused": "Mail is waiting.",
   "mail.Error.Unsettled": "It is unclear whether the mail went out: check before you send it again.",
-  "mail.Error.Expired": "The link in the mail expired before it could go out.",
+  "mail.Error.Expired": "The link in the mail has expired.",
   "mail.Cloud.Limit": "The mail limit of MatCloud is reached: mail is waiting.",
   "mail.Cloud.Silent": "MatCloud does not answer: mail is waiting.",
   "mail.Cloud.Stopped": "MatCloud takes no mail right now: mail is waiting.",

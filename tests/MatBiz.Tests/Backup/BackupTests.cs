@@ -138,7 +138,28 @@ public sealed class BackupTests
         Assert.True(BackupNames.IsBackup(made));
         Assert.Equal((true, false), (BackupNames.IsOf(made, one), BackupNames.IsOf(made, two)));
         Assert.Null(BackupNames.IsOf(name, one));
-        Assert.True(BackupNames.Make(new string('x', 200), Utc(2026, 1, 1), encrypted: true, one).Length <= 150);
+        var longest = BackupNames.Make(new string('x', 200), Utc(2026, 1, 1), encrypted: true, one);
+        Assert.True(longest.Length <= 150);
+        Assert.True(BackupNames.IsOf(longest, one));
+        Assert.True(BackupNames.IsOf(BackupNames.Make("?", Utc(2026, 1, 1), encrypted: false, one), one));
+    }
+
+    [Theory]
+    [InlineData("matbiz-nachts_{0}-20260101-000000 - Kopie.mbbackup")]
+    [InlineData("matbiz-nachts_{0}-20260101-000000 (1).mbbackup")]
+    [InlineData("matbiz-nachts_{0}-20260101-000000-vor-umzug.mbbackup.enc")]
+    [InlineData("matbiz-nachts_{0}-20260101-000000.mbbackup.mbbackup.enc")]
+    [InlineData("matbiz-nachts_{0}-20260101-0000001.mbbackup")]
+    [InlineData("matbiz-nachts_{0}-vor-umzug.mbbackup")]
+    [InlineData("matbiz-Kopie von nachts_{0}-20260101-000000.mbbackup")]
+    [InlineData("matbiz-alt_nachts_{0}-20260101-000000.mbbackup")]
+    public void A_copy_somebody_set_aside_belongs_to_no_plan(string pattern)
+    {
+        var plan = Guid.CreateVersion7();
+        var name = string.Format(System.Globalization.CultureInfo.InvariantCulture, pattern, plan.ToString("N")[^12..]);
+
+        Assert.True(BackupNames.IsBackup(name));
+        Assert.False(BackupNames.IsOf(name, plan));
     }
 
     // ------------------------------------------------------------------------------------------------ encryption

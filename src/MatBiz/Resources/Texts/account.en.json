@@ -155,7 +155,7 @@
   "account.Forgot.Title": "Forgot your password?",
   "account.Forgot.Sub": "We send a link to the e-mail address of your account. It works for 30 minutes.",
   "account.Forgot.Submit": "Send the link",
-  "account.Forgot.Sent": "If there is an account with this address, the link is on its way. Also look in the spam folder.",
+  "account.Forgot.Sent": "If no mail with the link comes within a few minutes, check the address and the spam folder or try again later.",
   "account.Forgot.Back": "Back to sign-in",
   "account.Reset.Title": "New password",
   "account.Reset.Sub": "For your account {0}. Every other sign-in ends with the new password.",

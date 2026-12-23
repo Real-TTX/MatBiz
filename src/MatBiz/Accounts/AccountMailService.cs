@@ -79,13 +79,12 @@ internal sealed class AccountMailService(
         return Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? value : null;
     }
 
-    /// <summary>Whether an invitation can be sent: it works for seven days and may wait.</summary>
+    /// <summary>
+    /// Whether mails with links go out at all: for an invitation, which works for seven days and may wait, and for the page "Forgot your password?". A pause
+    /// of the mails does not count: the mail to an account that is there may have begun it, and the page must not tell.
+    /// </summary>
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default) =>
         PublicUrl() is not null && (await mail.StatusAsync(ct)).Available;
-
-    /// <summary>Whether "Forgot your password?" works now: the mail goes out while its link still does.</summary>
-    public async Task<bool> CanResetAsync(CancellationToken ct = default) =>
-        PublicUrl() is not null && ArrivesInTime(await mail.StatusAsync(ct));
 
     /// <summary>
     /// The same from what is known, for the sign-in, which never waits for MatCloud (C-05). What was a "no" is asked again beside it, so that the next
@@ -104,10 +103,12 @@ internal sealed class AccountMailService(
             question.Ask();
         }
 
-        return ArrivesInTime(known);
+        return known.Available;
     }
 
-    private bool ArrivesInTime(MailStatusDto status) => status.Available && !(status.PausedUntil > host.Clock.GetUtcNow() + ResetWait);
+    /// <summary>Whether a mail sent now goes out while its link to a new password still works. Asked for an account that is there, never shown on a page.</summary>
+    private async Task<bool> ArrivesInTimeAsync(CancellationToken ct) =>
+        PublicUrl() is not null && await mail.StatusAsync(ct) is { Available: true } status && !(status.PausedUntil > host.Clock.GetUtcNow() + ResetWait);
 
     /// <summary>
     /// "Forgot your password?": a link to the address, when there is an active account with it that has a password or no link to MatIdentity, mail
@@ -123,7 +124,7 @@ internal sealed class AccountMailService(
         }
 
         // C-02: an account of MatIdentity without a password of its own sets its password there
-        if (account is { PasswordHash: null, IdentitySubject: not null } || !await CanResetAsync(ct)
+        if (account is { PasswordHash: null, IdentitySubject: not null } || !await ArrivesInTimeAsync(ct)
             || await links.CountSinceAsync(account.Id, AccountLinkPurpose.PasswordReset, Now.AddHours(-1), ct) >= MaxResetsPerHour)
         {
             return;

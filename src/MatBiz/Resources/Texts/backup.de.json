@@ -173,6 +173,7 @@
   "backup.Restore.FileDamaged": "Die Datei {0} ist in der Sicherung beschädigt und wurde nicht zurückgespielt.",
   "backup.Restore.Problems": "Beim Erstellen der Sicherung fehlten schon {0} Datei(en), zum Beispiel {1}.",
   "backup.Restore.Restart": "Die Schlüssel und Verbindungsdaten sind zurück. Starte MatBiz neu, damit gespeicherte Kennwörter wieder gelesen werden können.",
+  "backup.Restore.PlansOff": "Pläne, die hier nicht eingeschaltet waren, sind aus: Schalte sie ein, sobald nur noch dieser Server sichert.",
   "backup.Restore.CloudCopy": "Läuft der andere Server weiter, schalte dort den Plan nach MatCloud aus, sonst verdrängen sich die Sicherungen.",
   "backup.Restore.CloudKept": "Die Verbindung dieses Servers zu MatCloud ist geblieben.",
   "backup.Restore.CloudPlansOff": "Die Pläne nach MatCloud sind ausgeschaltet: Schalte sie ein, sobald der andere Server nicht mehr sichert.",

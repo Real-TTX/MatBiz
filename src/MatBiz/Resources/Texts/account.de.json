@@ -155,7 +155,7 @@
   "account.Forgot.Title": "Kennwort vergessen?",
   "account.Forgot.Sub": "Wir schicken dir einen Link an die E-Mail deines Kontos. Er gilt 30 Minuten.",
   "account.Forgot.Submit": "Link senden",
-  "account.Forgot.Sent": "Wenn es ein Konto mit dieser Adresse gibt, ist der Link jetzt unterwegs. Schau auch im Spam-Ordner nach.",
+  "account.Forgot.Sent": "Kommt in ein paar Minuten keine Mail mit dem Link, prüfe Adresse und Spam-Ordner oder versuche es später noch einmal.",
   "account.Forgot.Back": "Zurück zur Anmeldung",
   "account.Reset.Title": "Neues Kennwort",
   "account.Reset.Sub": "Für dein Konto {0}. Mit dem neuen Kennwort enden alle anderen Anmeldungen.",

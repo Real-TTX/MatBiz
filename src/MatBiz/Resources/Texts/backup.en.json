@@ -173,6 +173,7 @@
   "backup.Restore.FileDamaged": "The file {0} is damaged in the backup and was not restored.",
   "backup.Restore.Problems": "When the backup was made, {0} file(s) were missing already, for example {1}.",
   "backup.Restore.Restart": "The keys and connection data are back. Restart MatBiz so that stored passwords can be read again.",
+  "backup.Restore.PlansOff": "Plans that were not switched on here are off: switch them on once only this server makes backups.",
   "backup.Restore.CloudCopy": "If the other server keeps running, switch its plan to MatCloud off, or the backups push each other out.",
   "backup.Restore.CloudKept": "This server's connection to MatCloud has stayed.",
   "backup.Restore.CloudPlansOff": "The plans to MatCloud are off: switch them on once the other server no longer backs up.",

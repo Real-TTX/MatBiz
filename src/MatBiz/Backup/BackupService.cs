@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -127,7 +128,16 @@ internal sealed class BackupService(
         }
 
         // a restore nobody went on with is the readable backup, and what a process left behind that ended in the middle is as large (C-05)
-        CleanTemp(WorkKept, WorkPrefix, MatCloudBackupStore.TempPrefix, StagedPrefix, RawPrefix);
+        try
+        {
+            CleanTemp(WorkKept, WorkPrefix, MatCloudBackupStore.TempPrefix, StagedPrefix, RawPrefix);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // clearing up never keeps a plan from running: the run fails for the same reason, where people see it
+            logger.LogWarning(ex, "The temporary folder of the backups could not be cleared up.");
+        }
+
         await EndInterruptedAsync(ct);
 
         var now = Now;
@@ -743,6 +753,7 @@ internal sealed class BackupService(
         var manifest = await ReadManifestAsync(path, ct);
         await RefuseNewerAsync(manifest, ct);
         var safety = await MakeSafetyCopyAsync(ct);
+        var running = await db.BackupPlan.AsNoTracking().Where(p => p.IsEnabled).Select(p => p.AppId).ToListAsync(ct);
         var notes = new List<string>();
         DatabaseRestore restored;
         var files = 0;
@@ -770,6 +781,11 @@ internal sealed class BackupService(
 
             await migrator.MigrateAllAsync(ct);
             await modules.PrepareAsync(ct);
+
+            if (await StopPlansAsync(p => !running.Contains(p.AppId), ct))
+            {
+                notes.Add(Text.T("backup.Restore.PlansOff"));
+            }
 
             // every session ends: who was signed in before signs in again (also the sessions that came back with the backup)
             await db.AccountSession.ExecuteDeleteAsync(ct);
@@ -889,10 +905,17 @@ internal sealed class BackupService(
     /// The plans to MatCloud of a restored installation that took the connection over from the backup stay off until an administrator switches them on: if the
     /// other server still runs, both would push out each other's backups (MatCloud keeps the newest ten of a device).
     /// </summary>
-    private async Task<bool> StopCloudPlansAsync(CancellationToken ct)
+    private Task<bool> StopCloudPlansAsync(CancellationToken ct) => StopPlansAsync(p => p.Target!.Kind == BackupTargetKind.MatCloud, ct);
+
+    /// <summary>
+    /// Switches plans off after a restore, until an administrator switches them on. A plan that did not run here before belongs to the server that made the
+    /// backup: if that one still runs, both would write to the same folder, share or account as the same plan and remove each other's backups.
+    /// </summary>
+    /// <returns>Whether one was on.</returns>
+    private async Task<bool> StopPlansAsync(Expression<Func<BackupPlan, bool>> which, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
-        var plans = await db.BackupPlan.Where(p => p.IsEnabled && p.Target!.Kind == BackupTargetKind.MatCloud).ToListAsync(ct);
+        var plans = await db.BackupPlan.Where(p => p.IsEnabled).Where(which).ToListAsync(ct);
         foreach (var plan in plans)
         {
             plan.IsEnabled = false;

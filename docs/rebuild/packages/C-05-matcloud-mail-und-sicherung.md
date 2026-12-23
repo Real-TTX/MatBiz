@@ -171,7 +171,8 @@ Cloud (Tageslimit 429, voller Speicher 507) erscheinen wörtlich und zerstören 
   Ende, auch wenn die Seite verlassen wird. Endet MatBiz mittendrin, auch hart, steht der Lauf nach dem Start als fehlgeschlagen da; ein geplanter
   bleibt fällig.
 - **Voller Speicher:** Vor dem Hochladen fragt MatBiz, ob die Sicherung passt (frei plus die eigenen, die sie verdrängt, wie MatCloud rechnet). MatCloud
-  lehnt ab, bevor es die Bytes liest; deshalb fragt das Hochladen mit `Expect: 100-continue`, und reißt die Leitung trotzdem, wird noch einmal nachgesehen.
+  lehnt ab, bevor es die Bytes liest; deshalb fragt das Hochladen mit `Expect: 100-continue`. Reißt die Leitung trotzdem, sieht MatBiz noch einmal nach:
+  Liegt die Sicherung dort, zählt sie, sonst sagt es, ob der Speicher voll ist.
 - **Sätze von MatCloud** (nur bei Mail und Sicherung) stehen als Zitat, höchstens 300 Zeichen, ohne Steuerzeichen und ohne den Schlüssel des Geräts.
 - **Zurückgespielte Kopie.** Hat der Server beim Zurückspielen eine eigene Verbindung, bleibt sie, und die des Originals wird nicht übernommen. Sonst kommt
   die Verbindung mit der Sicherung zurück (dasselbe Gerät), und alle Pläne nach MatCloud sind danach ausgeschaltet. Beides sagt das Ergebnis der
@@ -181,9 +182,13 @@ Cloud (Tageslimit 429, voller Speicher 507) erscheinen wörtlich und zerstören 
 Nach der Prüfung (23.12.2026):
 
 - **Wem eine Sicherung gehört, steht in ihrem Namen:** `matbiz-<name>_<Plan>-<Zeit>.mbbackup[.enc]`, `<Plan>` sind die letzten zwölf Zeichen der Kennung
-  des Plans. Das gilt auch für Ordner und NAS (K-19). Umbenennen ändert daran nichts, ein neuer Plan mit altem Namen übernimmt nichts, und zwei
-  Installationen auf derselben Freigabe räumen sich nichts weg. Alte Namen ohne Kennung bleiben lesbar; die Aufbewahrung zählt sie nur, wenn ein Lauf
+  des Plans. Das gilt auch für Ordner und NAS (K-19). Den Plan umzubenennen ändert daran nichts, ein neuer Plan mit altem Namen übernimmt nichts, und
+  getrennt eingerichtete Installationen auf derselben Freigabe räumen sich nichts weg (eine zurückgespielte Kopie: siehe unten). Es zählt nur der ganze
+  Name, wie MatBiz ihn schreibt: Eine beiseitegelegte Kopie („… - Kopie", „…-vor-umzug") bleibt und belegt keinen Platz. Alte Namen ohne Kennung bleiben lesbar; die Aufbewahrung zählt sie nur, wenn ein Lauf
   des Plans sie nennt (Läufe bleiben 90 Tage). Die übrigen alten bleiben liegen, bis jemand sie löscht.
+- **Nach dem Zurückspielen laufen nur die Pläne weiter, die hier vorher eingeschaltet waren.** Alle anderen sind aus, gleich mit welchem Ziel, und das
+  Ergebnis sagt es: Eine Kopie auf einem zweiten Server hat dieselben Kennungen und würde die Sicherungen des Originals als ihre wegräumen. Auch nach einem
+  echten Umzug schaltet sie deshalb ein Mensch wieder ein.
 - Zwei Pläne, deren Namen denselben Dateinamen ergäben, werden am Feld „Name" abgelehnt.
 - Der Ausgang eines Laufs wird zuerst und für sich geschrieben, dann der Plan, so wie er inzwischen ist. Auch die Aufbewahrung gilt nach den Regeln von
   jetzt; ist der Plan weg oder an einem anderen Ziel, bleibt alles liegen.
@@ -194,7 +199,8 @@ Nach der Prüfung (23.12.2026):
   die Mails von selbst weiter.
 - Ob die Pause geschrieben werden konnte, ändert am Ausgang einer Mail nichts.
 - **Anmelden wartet nie auf MatCloud:** Die Seite nimmt, was bekannt ist; ein „Nein" lässt `MailQuestion` daneben neu fragen (höchstens einmal je Minute).
-- **Kein Kennwort-Link, der tot ankommt:** Warten Mails länger als 15 Minuten, wird „Kennwort vergessen?" nicht angeboten. `MailRequest.ValidUntil` (Kopfzeile
+- **Kein Kennwort-Link, der tot ankommt:** Warten Mails länger als 15 Minuten, macht „Kennwort vergessen?" keinen Link. Die Seite bleibt, wie sie ist, und
+  sagt für jede Adresse dasselbe: Verschwände sie, verriete sie, dass es das Konto gibt, dessen Mail die Pause begann. `MailRequest.ValidUntil` (Kopfzeile
   `Expires`) lässt eine Mail, die ihren Link überlebt, scheitern statt hinausgehen, auf jedem Weg. Einladungen gelten sieben Tage und warten.
 
 Abweichungen:

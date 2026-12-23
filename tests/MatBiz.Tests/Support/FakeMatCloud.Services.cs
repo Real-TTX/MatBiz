@@ -84,6 +84,9 @@ public sealed partial class FakeMatCloud
     /// <summary>The line breaks in the middle of an upload.</summary>
     public bool BreaksUploads { get; set; }
 
+    /// <summary>An upload is stored and the line breaks before the answer.</summary>
+    public bool LosesUploadAnswer { get; set; }
+
     /// <summary>Called when an upload arrives, before anything is stored.</summary>
     public Func<CancellationToken, Task>? Uploading { get; set; }
 
@@ -138,7 +141,7 @@ public sealed partial class FakeMatCloud
         SentToday = 0;
         MaxRecipients = 50;
         MaxMessageBytes = 25 * 1024 * 1024;
-        MailLimitReached = MailStopped = LosesMailAnswer = StorageFull = BreaksUploads = false;
+        MailLimitReached = MailStopped = LosesMailAnswer = StorageFull = BreaksUploads = LosesUploadAnswer = false;
         LimitSays = LimitWords;
         Uploading = null;
         AskingMail = null;
@@ -262,6 +265,11 @@ public sealed partial class FakeMatCloud
             {
                 _backups.Remove(old);
             }
+        }
+
+        if (LosesUploadAnswer)
+        {
+            throw new HttpRequestException("The response ended prematurely.");
         }
 
         return Json(Info(stored), HttpStatusCode.Created);
