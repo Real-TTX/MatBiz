@@ -173,6 +173,8 @@ internal sealed partial class DocumentService(
     public async Task<DocumentDto> UpdateAsync(Guid appId, DocumentInput input, long? revision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Write(document.TypeId);
         db.ExpectRevision(document, revision);
@@ -189,11 +191,14 @@ internal sealed partial class DocumentService(
         }
 
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return ToDto(document, type, problems);
     }
 
     public async Task DeleteDraftAsync(Guid appId, long? revision, CancellationToken ct = default)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
         Actor.Demand(type.DeletePermission);
@@ -212,6 +217,7 @@ internal sealed partial class DocumentService(
         // modules let go of what they reserved for the draft (time entries, sections of a site …)
         db.Publish(DocumentEvents.Deleted, DocumentEvents.Version, new DocumentDeletedEvent(document.AppId, document.TypeId, document.Number));
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     public async Task<DocumentDto> CalculateAsync(string typeId, DocumentInput input, CancellationToken ct = default)

@@ -17,7 +17,7 @@ internal sealed partial class DocumentService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await LockAsync([appId, .. await SourceIdsAsync(appId, ct)], ct);
+        await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
         db.ExpectRevision(document, revision);
@@ -84,30 +84,28 @@ internal sealed partial class DocumentService
         type.Flow.Allowed(document.State).Where(t => t.Effect != DocumentEffect.Cancel || document.Kind == DocumentKind.Regular || document.Phase != DocumentPhase.Issued);
 
     /// <summary>
-    /// The one lock rule of a chain: whoever makes a document from others or changes its state holds the rows of all of them until the transaction
-    /// ends, taken here in one go in the order of their database id, and reads only then. So an order is not cancelled while its bill is issued,
-    /// two that take from one document or take it back see each other, a double click is refused by the revision before it takes a number, and no
-    /// two wait for each other.
+    /// The one lock rule of a chain: whoever makes a document from others, changes a draft, deletes it or changes the state of a document holds the
+    /// rows of <paramref name="appIds"/> and of every document they go back to, originals of counter documents too, until the transaction ends;
+    /// taken here in one go in the order of their database id, and read only then. Whoever touches the same pieces goes back to the same document, so
+    /// one that takes, takes back or issues sees all or nothing of what another one does to pieces and money, an order is not cancelled while its
+    /// bill is issued, a double click is refused by the revision before it takes a number, and no two wait for each other.
     /// </summary>
-    private async Task LockAsync(IEnumerable<Guid> appIds, CancellationToken ct)
+    /// <remarks>
+    /// The statement finds the documents before their rows are locked. That is safe: a link is written with the document it leads to, from issued
+    /// ones, and goes only with a draft, which nothing is made from. What a document goes back to is the same from its first moment on.
+    /// </remarks>
+    private async Task LockAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct)
     {
+        var schema = "\"" + db.DatabaseSchema + "\".";
 #pragma warning disable EF1003 // the schema is no input
         await db.Database.ExecuteSqlRawAsync(
-            "SELECT 1 FROM \"" + db.DatabaseSchema + "\".\"Document\" WHERE \"AppId\" = ANY ({0}) AND \"CompanyId\" = {1} ORDER BY \"Id\" FOR UPDATE",
+            "WITH RECURSIVE chain AS (SELECT \"Id\" FROM " + schema + "\"Document\" WHERE \"AppId\" = ANY ({0}) AND \"CompanyId\" = {1}"
+            + " UNION SELECT l.\"FromDocumentId\" FROM " + schema + "\"DocumentLink\" l JOIN chain ON l.\"ToDocumentId\" = chain.\"Id\")"
+            + " SELECT 1 FROM " + schema + "\"Document\" WHERE \"Id\" = ANY (ARRAY(SELECT \"Id\" FROM chain)) ORDER BY \"Id\" FOR UPDATE",
             [appIds.ToArray(), RequireCompany()],
             ct);
 #pragma warning restore EF1003
     }
-
-    /// <summary>
-    /// The documents <paramref name="appId"/> was made from, the original of a counter document too. Read before they are locked: the links are
-    /// written with the document and go only when a draft is deleted, no edit changes them, so the set is still the same once the locks are there.
-    /// </summary>
-    private Task<List<Guid>> SourceIdsAsync(Guid appId, CancellationToken ct) =>
-        db.Set<DocumentLink>().AsNoTracking()
-            .Where(l => db.Set<Document>().Any(d => d.Id == l.ToDocumentId && d.AppId == appId))
-            .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => d.AppId)
-            .ToListAsync(ct);
 
     /// <summary>
     /// Fixes a draft: works it out again at <see cref="LineStage.Commit"/>, refuses while a problem blocks, takes the snapshot of the company,
