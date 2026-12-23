@@ -28,7 +28,9 @@ namespace MatBiz.Automation.Business;
 /// doing anything. Reading needs <see cref="AutomationModule.Read"/>, every change <see cref="AutomationModule.Manage"/>. A rule runs as the
 /// system later, so whoever saves or switches it on must be allowed what it does: read the events of its trigger (the module's right and the
 /// right of its kind of record, <see cref="IEventCatalog.MayRead"/>) and hold the rights of its actions (a webhook:
-/// <c>kernel.webhooks.manage</c>). The dry run and the recent events show only events the person may read.
+/// <c>kernel.webhooks.manage</c>). The dry run and the recent events show only events the person may read. The events of the points of
+/// "Zu erledigen" (<c>kernel.todo.*</c>) are no triggers. Switching a rule off, deleting it or changing the address of one of its webhooks ends
+/// the calls it queued that still wait.
 /// </summary>
 public sealed class RuleService
 {
@@ -51,10 +53,13 @@ public sealed class RuleService
     private readonly ISecretProtector _protector;
     private readonly ICompanyReader _companies;
     private readonly ITodoSink _todos;
+    private readonly IWebhookQueue _webhooks;
 
     // the context is internal, so the constructor is too: the module registers a factory
-    internal RuleService(IBizHost host, AutomationDbContext db, RuleEngine engine, IEventCatalog catalog, ISecretProtector protector, ICompanyReader companies, ITodoSink todos)
+    internal RuleService(
+        IBizHost host, AutomationDbContext db, RuleEngine engine, IEventCatalog catalog, ISecretProtector protector, ICompanyReader companies, ITodoSink todos, IWebhookQueue webhooks)
     {
+        _webhooks = webhooks;
         _host = host;
         _db = db;
         _engine = engine;
@@ -173,6 +178,9 @@ public sealed class RuleService
             }
         }
 
+        // a webhook whose address changed or that went: its calls that still wait do not go out to the old address
+        var hooksBefore = Hooks(oldActions);
+        var hooksGone = hooksBefore.Except(Hooks(stored)).Any();
         var otherTrigger = !string.Equals(rule.EventType, type, StringComparison.Ordinal);
         rule.Name = name;
         rule.EventType = type;
@@ -195,6 +203,11 @@ public sealed class RuleService
         if (wasPaused && input.IsActive)
         {
             await _todos.ResolveAsync(RuleEngine.PausedKey(rule.AppId), ct);
+        }
+
+        if (hooksBefore.Count > 0 && (!input.IsActive || hooksGone))
+        {
+            await CancelCallsAsync(rule, ct);
         }
 
         return new RuleSavedDto(ToDto(rule, EventLabels()), made);
@@ -243,6 +256,11 @@ public sealed class RuleService
             await _todos.ResolveAsync(RuleEngine.PausedKey(rule.AppId), ct);
         }
 
+        if (!active)
+        {
+            await CancelCallsAsync(rule, ct);
+        }
+
         return ToDto(rule, EventLabels());
     }
 
@@ -261,8 +279,9 @@ public sealed class RuleService
         _db.Rule.Remove(rule);
         await _db.SaveChangesAsync(ct);
 
-        // nobody can run them again: the data of their events (names, amounts) and their secrets go now
+        // nobody can run them again: the data of their events (names, amounts) and their secrets go now, also from the calls that still wait
         await _db.RuleRun.Where(r => r.RuleId == rule.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.Envelope, (string?)null).SetProperty(r => r.SecretsProtected, (string?)null), ct);
+        await CancelCallsAsync(rule, ct);
         if (wasPaused)
         {
             await _todos.ResolveAsync(RuleEngine.PausedKey(rule.AppId), ct);
@@ -281,7 +300,7 @@ public sealed class RuleService
         IReadOnlyList<TriggerDto> triggers =
         [
             .. _catalog.Describe()
-                .Where(c => c.ModuleId != ModuleIds.Automation)
+                .Where(c => c.ModuleId != ModuleIds.Automation && RuleData.IsTrigger(c.Type))
                 .GroupBy(c => c.Type, StringComparer.Ordinal)
                 .Select(g => g.MaxBy(c => c.Version)!)
                 .Where(c => _catalog.MayRead(c.Type))
@@ -402,7 +421,7 @@ public sealed class RuleService
     public async Task<IReadOnlyList<RecentEventDto>> RecentEventsAsync(string eventType, int take = 10, CancellationToken ct = default)
     {
         _host.Actor.Demand(AutomationModule.Read);
-        if (_host.Actor.CompanyId is null || string.IsNullOrWhiteSpace(eventType) || !_catalog.MayRead(eventType))
+        if (_host.Actor.CompanyId is null || !RuleData.IsTrigger(eventType) || string.IsNullOrWhiteSpace(eventType) || !_catalog.MayRead(eventType))
         {
             return [];
         }
@@ -604,16 +623,29 @@ public sealed class RuleService
     }
 
     /// <summary>
-    /// Stops a trigger the person may not read: known in the company (the module is on) but behind a right the person lacks. A type that is no
-    /// trigger at all is left to the caller (<c>invalid_trigger</c>).
+    /// Stops a trigger the person may not read: known in the company (the module is on) but behind a right the person lacks; and the events of
+    /// the points of "Zu erledigen", which are no triggers (<c>invalid_trigger</c>). Another type that is no trigger is left to the caller.
     /// </summary>
     private void DemandTrigger(string type)
     {
+        if (!RuleData.IsTrigger(type))
+        {
+            throw new BizException("invalid_trigger", "automation.Error.Trigger") { Field = nameof(RuleInput.EventType) };
+        }
+
         if (_catalog.Events.Any(e => e.Type == type) && !_catalog.MayRead(type))
         {
             throw new BizException(BizActor.ForbiddenCode, "automation.Error.TriggerForbidden") { Field = nameof(RuleInput.EventType) };
         }
     }
+
+    /// <summary>The webhooks of <paramref name="actions"/>: key and address.</summary>
+    private static HashSet<string> Hooks(IEnumerable<ActionDto> actions) =>
+        [.. actions.Where(a => a.Id == WebhookAction.ActionId).Select(a => a.Key + " " + a.Parameters?.GetValueOrDefault("url"))];
+
+    /// <summary>Ends the calls of <paramref name="rule"/> that wait in the kernel's queue of webhooks, with their envelope and secret (E-14-recheck-2).</summary>
+    private Task<int> CancelCallsAsync(Rule rule, CancellationToken ct) =>
+        _webhooks.CancelAsync(ModuleIds.Automation, RuleData.StepKeyPrefix(rule.AppId), Text.In(_host.Actor.Language, "automation.Delivery.Cancelled"), ct);
 
     /// <summary>Stops an action the person may not give to a rule (the rule runs as the system later).</summary>
     private void DemandRights(IAutomationAction action, IReadOnlyDictionary<string, string> parameters, string? field)

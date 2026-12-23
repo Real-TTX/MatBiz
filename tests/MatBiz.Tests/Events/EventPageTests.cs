@@ -147,7 +147,7 @@ public sealed partial class EventPageTests(EventsFactory app)
             Assert.Equal(HttpStatusCode.Redirect, test.StatusCode);
         }
 
-        while (await app.Sender.SendDueAsync() == WebhookSender.BatchSize)
+        while (await app.Sender.SendDueAsync() > 0)
         {
         }
 

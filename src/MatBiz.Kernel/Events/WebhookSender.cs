@@ -6,6 +6,7 @@ using MatBiz.Domain.Events;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,10 +19,13 @@ namespace MatBiz.Kernel.Events;
 /// Sends the queued webhook deliveries (port of generation 2): a <c>POST</c> with the envelope as JSON and the headers <c>X-MatBiz-Event</c>,
 /// <c>X-MatBiz-Delivery</c>, <c>X-MatBiz-Timestamp</c> and <c>X-MatBiz-Signature</c> (<see cref="WebhookSignature"/>), through the HTTP
 /// client <see cref="ClientName"/> (10 seconds, no redirects). A failed delivery is tried again after 1, 5, 30 minutes, 2 and 12 hours and is
-/// <see cref="DeliveryState.Failed"/> after the sixth attempt. Each company's deliveries are sent as the system of that company, the companies
-/// of a pass side by side, so a receiver that does not answer holds up no other company; within a company a target that failed in a pass gets
-/// no further attempt in that pass. Only the status of an answer is read, never its body. A delivery a module queued for a target of its own
-/// (<see cref="IWebhookQueue"/>) carries its address and secret and the header <c>Idempotency-Key</c>.
+/// <see cref="DeliveryState.Failed"/> after the sixth attempt. Fair for every company and every target: a pass takes of each company the oldest
+/// due delivery of each target (a webhook, or the address of a module's target), leaves out a target while one of its deliveries waits for the
+/// pause after a failure, and starts after the company it served last; the companies of a pass are sent side by side as the system of each, so
+/// a receiver that does not answer holds up neither another company nor another target. Each result is stored as it comes. Only the status of an
+/// answer is read, never its body. A delivery a module queued for a target of its own (<see cref="IWebhookQueue"/>) carries its address and
+/// secret and the header <c>Idempotency-Key</c>; while the module is off in the company it is ended, and when it is given up the module's
+/// <see cref="IWebhookOrigin"/> hears of it.
 /// </summary>
 public sealed class WebhookSender : BackgroundService
 {
@@ -53,6 +57,9 @@ public sealed class WebhookSender : BackgroundService
     private readonly ILogger<WebhookSender> _logger;
     private readonly SemaphoreSlim _pass = new(1, 1);
 
+    // the company the last pass served last: the next pass starts after it (read and written inside _pass only)
+    private long _after;
+
     public WebhookSender(IServiceScopeFactory scopes, IHttpClientFactory clients, TimeProvider clock, ILogger<WebhookSender> logger)
     {
         _scopes = scopes;
@@ -68,8 +75,8 @@ public sealed class WebhookSender : BackgroundService
          ?? "0");
 
     /// <summary>
-    /// Sends up to <see cref="BatchSize"/> due deliveries (at most <see cref="PerCompany"/> of a company), oldest first per company, the companies
-    /// side by side; returns how many were taken (the tests call it directly).
+    /// Sends up to <see cref="BatchSize"/> due deliveries (at most <see cref="PerCompany"/> of a company, one per target), starting after the
+    /// company served last, the companies side by side; returns how many were taken (the tests call it directly).
     /// </summary>
     public async Task<int> SendDueAsync(CancellationToken ct = default)
     {
@@ -78,7 +85,8 @@ public sealed class WebhookSender : BackgroundService
         {
             var plan = new List<(long Company, List<long> Ids)>();
             var left = BatchSize;
-            foreach (var company in await CompaniesAsync(ct))
+            var companies = await CompaniesAsync(ct);
+            foreach (var company in companies.Where(c => c > _after).Concat(companies.Where(c => c <= _after)))
             {
                 if (left <= 0)
                 {
@@ -91,6 +99,11 @@ public sealed class WebhookSender : BackgroundService
                     plan.Add((company, ids));
                     left -= ids.Count;
                 }
+            }
+
+            if (plan.Count > 0)
+            {
+                _after = plan[^1].Company;
             }
 
             // each company in a scope of its own and at the same time: a receiver that does not answer holds up no other company
@@ -157,17 +170,24 @@ public sealed class WebhookSender : BackgroundService
         }
     }
 
-    /// <summary>The ids of the due deliveries of <paramref name="companyId"/>, oldest first.</summary>
+    /// <summary>
+    /// The ids of the due deliveries of <paramref name="companyId"/>: the oldest of each target, oldest first, without the targets that wait for
+    /// the pause after a failure (one of their deliveries is due later).
+    /// </summary>
     private async Task<List<long>> DueAsync(long companyId, int limit, CancellationToken ct)
     {
         await using var scope = _scopes.CreateAsyncScope();
         using var actor = scope.ServiceProvider.GetRequiredService<IBizHost>().RunAs(BizActor.System(companyId));
         var now = _clock.GetUtcNow().UtcDateTime;
-        return await scope.ServiceProvider.GetRequiredService<KernelDbContext>().Set<WebhookDelivery>().AsNoTracking()
-            .Where(d => d.State == DeliveryState.Pending && (d.NextAttemptDate == null || d.NextAttemptDate <= now))
-            .OrderBy(d => d.Id)
+        var deliveries = scope.ServiceProvider.GetRequiredService<KernelDbContext>().Set<WebhookDelivery>().AsNoTracking();
+        var resting = deliveries.Where(d => d.State == DeliveryState.Pending && d.Attempts > 0 && d.NextAttemptDate > now);
+        return await deliveries
+            .Where(d => d.State == DeliveryState.Pending && (d.NextAttemptDate == null || d.NextAttemptDate <= now)
+                        && !resting.Any(r => r.SubscriptionId == d.SubscriptionId && r.Url == d.Url))
+            .GroupBy(d => new { d.SubscriptionId, d.Url })
+            .Select(g => g.Min(d => d.Id))
+            .OrderBy(id => id)
             .Take(limit)
-            .Select(d => d.Id)
             .ToListAsync(ct);
     }
 
@@ -192,41 +212,58 @@ public sealed class WebhookSender : BackgroundService
             .IgnoreQueryFilters([BizDbContext.SoftDeleteFilter])
             .Where(w => hookIds.Contains(w.Id))
             .ToDictionaryAsync(w => w.Id, ct);
-        var secrets = services.GetRequiredService<ISecretProtector>();
-        var outcomes = new Dictionary<long, Outcome>();
-        var failedTargets = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var delivery in due)
+        // the deliveries of a module that is off in the company end, all of them at once, with their envelope and secret
+        var modules = services.GetRequiredService<IModules>();
+        foreach (var origin in due.Where(d => d.SubscriptionId is null && d.Origin is not null).Select(d => d.Origin!).Distinct(StringComparer.Ordinal).ToList())
         {
-            // a target that failed in this pass waits for the next one: a dead receiver costs a pass one time limit, not one per delivery
-            var target = delivery.SubscriptionId?.ToString(CultureInfo.InvariantCulture) ?? delivery.Url ?? string.Empty;
-            if (failedTargets.Contains(target))
+            if (modules.Find(origin) is not null && !modules.IsOn(origin, companyId))
             {
-                continue;
-            }
-
-            var hook = delivery.SubscriptionId is { } hookId ? hooks.GetValueOrDefault(hookId) : null;
-            var outcome = await SendAsync(delivery, hook, secrets, ct);
-            if (outcome is { Reset: false })
-            {
-                failedTargets.Add(target);
-            }
-
-            if (hook is not null && outcome is not null)
-            {
-                outcomes[hook.Id] = outcomes.TryGetValue(hook.Id, out var before) ? before.Then(outcome) : outcome;
+                await WebhookQueue.EndAsync(db, origin, null, "The module is off.", _clock.GetUtcNow().UtcDateTime, CancellationToken.None);
+                due.RemoveAll(d => d.SubscriptionId is null && d.Origin == origin);
             }
         }
 
-        await db.SaveChangesAsync(ct);
-
-        // the state of the transport, not a change of the webhook: no revision, no audit, no change log
-        foreach (var (id, outcome) in outcomes)
+        var secrets = services.GetRequiredService<ISecretProtector>();
+        foreach (var delivery in due)
         {
-            await db.Set<WebhookSubscription>().Where(w => w.Id == id).ExecuteUpdateAsync(
-                s => s.SetProperty(w => w.LastDeliveryDate, outcome.At)
-                    .SetProperty(w => w.LastStatusCode, outcome.StatusCode)
-                    .SetProperty(w => w.FailedInRow, w => outcome.Reset ? outcome.Failures : w.FailedInRow + outcome.Failures),
-                ct);
+            var hook = delivery.SubscriptionId is { } hookId ? hooks.GetValueOrDefault(hookId) : null;
+            var outcome = await SendAsync(delivery, hook, secrets, ct);
+
+            // each result as it comes: a stop in the middle forgets no call that was answered
+            await db.SaveChangesAsync(CancellationToken.None);
+            if (hook is not null && outcome is not null)
+            {
+                // the state of the transport, not a change of the webhook: no revision, no audit, no change log
+                await db.Set<WebhookSubscription>().Where(w => w.Id == hook.Id).ExecuteUpdateAsync(
+                    s => s.SetProperty(w => w.LastDeliveryDate, outcome.At)
+                        .SetProperty(w => w.LastStatusCode, outcome.StatusCode)
+                        .SetProperty(w => w.FailedInRow, w => outcome.Reset ? 0 : w.FailedInRow + 1),
+                    CancellationToken.None);
+            }
+
+            if (delivery is { State: DeliveryState.Failed, SubscriptionId: null, Origin: { } origin, IdempotencyKey: { } key })
+            {
+                await GivenUpAsync(services, origin, key, delivery, ct);
+            }
+        }
+    }
+
+    /// <summary>Tells the module that queued <paramref name="delivery"/> that it was given up; a module that fails here is logged.</summary>
+    private async Task GivenUpAsync(IServiceProvider services, string origin, string key, WebhookDelivery delivery, CancellationToken ct)
+    {
+        var listener = services.GetServices<IWebhookOrigin>().FirstOrDefault(o => string.Equals(o.Origin, origin, StringComparison.Ordinal));
+        if (listener is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await listener.GivenUpAsync(key, delivery.AppId, WebhookService.ToDto(delivery), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "The module {Origin} could not take the end of the webhook delivery {Key}", origin, key);
         }
     }
 
@@ -273,7 +310,7 @@ public sealed class WebhookSender : BackgroundService
                 delivery.DeliveredDate = _clock.GetUtcNow().UtcDateTime;
                 delivery.NextAttemptDate = null;
                 delivery.LastError = null;
-                return new Outcome(delivery.DeliveredDate.Value, status, Reset: true, Failures: 0);
+                return new Outcome(delivery.DeliveredDate.Value, status, Reset: true);
             }
 
             error = "HTTP " + status.Value.ToString(CultureInfo.InvariantCulture);
@@ -295,13 +332,9 @@ public sealed class WebhookSender : BackgroundService
             delivery.NextAttemptDate = _clock.GetUtcNow().UtcDateTime + Pauses[delivery.Attempts - 1];
         }
 
-        return new Outcome(_clock.GetUtcNow().UtcDateTime, status, Reset: false, Failures: 1);
+        return new Outcome(_clock.GetUtcNow().UtcDateTime, status, Reset: false);
     }
 
-    /// <summary>What the attempts of a pass mean for their webhook: the last answer and the failures in a row.</summary>
-    private sealed record Outcome(DateTime At, int? StatusCode, bool Reset, int Failures)
-    {
-        /// <summary>This outcome followed by <paramref name="next"/>.</summary>
-        public Outcome Then(Outcome next) => next.Reset ? next : next with { Reset = Reset, Failures = Failures + next.Failures };
-    }
+    /// <summary>What an attempt means for its webhook: the answer, and whether the failures in a row start again (else one more).</summary>
+    private sealed record Outcome(DateTime At, int? StatusCode, bool Reset);
 }

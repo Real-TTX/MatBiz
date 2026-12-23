@@ -50,7 +50,33 @@ internal static class RuleData
     public static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
 
     /// <summary>The key of a step: rule, event and place; the same for every attempt.</summary>
-    public static string StepKey(Guid rule, Guid eventId, int position) => $"automation.rule:{rule:N}:{eventId:N}:{position}";
+    public static string StepKey(Guid rule, Guid eventId, int position) => $"{StepKeyPrefix(rule)}{eventId:N}:{position}";
+
+    /// <summary>The start of the keys of every step of <paramref name="rule"/> (its calls in the kernel's queue of webhooks).</summary>
+    public static string StepKeyPrefix(Guid rule) => $"automation.rule:{rule:N}:";
+
+    /// <summary>Rule, event and place of a key of <see cref="StepKey"/>; false for another key.</summary>
+    public static bool TryParseStepKey(string? key, out Guid rule, out Guid eventId, out int position)
+    {
+        rule = eventId = Guid.Empty;
+        position = 0;
+        var parts = key?.Split(':') ?? [];
+        return parts.Length == 4 && parts[0] == "automation.rule"
+            && Guid.TryParseExact(parts[1], "N", out rule) && Guid.TryParseExact(parts[2], "N", out eventId)
+            && int.TryParse(parts[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out position) && position > 0;
+    }
+
+    /// <summary>
+    /// The key of a point a rule raises with a key of its own (<c>todo</c>) and closes (<c>todo.close</c>): always the automation's, whatever the
+    /// template renders to, so a rule never closes a point of another module.
+    /// </summary>
+    public static string TodoKey(string rendered) => Cut("automation.key:" + rendered, 200)!;
+
+    /// <summary>
+    /// Whether a rule may wait for events of <paramref name="type"/>: not for those of the points of "Zu erledigen" (<c>kernel.todo.*</c>), whose
+    /// titles only the people of each point may see (E-14-security-4).
+    /// </summary>
+    public static bool IsTrigger(string? type) => type is not null && !type.StartsWith("kernel.todo.", StringComparison.Ordinal);
 
     /// <summary>The key of the advisory lock of a rule and an event: two deliveries of the same event wait for each other.</summary>
     public static long LockKey(long ruleId, Guid eventId)

@@ -95,7 +95,8 @@ public sealed class AutomationModule : BizModule
             sp.GetRequiredService<ICompanyReader>(),
             sp.GetRequiredService<IRecordLinks>(),
             sp.GetRequiredService<IModuleSettings<AutomationModule>>(),
-            sp.GetRequiredService<ITodoSink>()));
+            sp.GetRequiredService<ITodoSink>(),
+            sp.GetRequiredService<IWebhookQueue>()));
         services.AddScoped(sp => new RuleService(
             sp.GetRequiredService<IBizHost>(),
             sp.GetRequiredService<AutomationDbContext>(),
@@ -103,7 +104,8 @@ public sealed class AutomationModule : BizModule
             sp.GetRequiredService<IEventCatalog>(),
             sp.GetRequiredService<ISecretProtector>(),
             sp.GetRequiredService<ICompanyReader>(),
-            sp.GetRequiredService<ITodoSink>()));
+            sp.GetRequiredService<ITodoSink>(),
+            sp.GetRequiredService<IWebhookQueue>()));
         services.AddScoped(sp => new RuleRunService(
             sp.GetRequiredService<IBizHost>(),
             sp.GetRequiredService<AutomationDbContext>(),
@@ -115,6 +117,7 @@ public sealed class AutomationModule : BizModule
         services.AddAutomationAction<MailAction>();
         services.AddAutomationAction<WebhookAction>();
         services.AddAutomationAction<TodoCloseAction>();
+        services.AddScoped<IWebhookOrigin, RuleDeliveries>();
         services.AddDemoData<AutomationDemo>();
     }
 

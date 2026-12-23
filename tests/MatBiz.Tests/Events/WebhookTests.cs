@@ -213,10 +213,10 @@ public sealed class WebhookTests(EventsFactory app)
         Assert.Equal(renewed.Secret, app.Services.GetRequiredService<Kernel.Security.ISecretProtector>().Unprotect(stored));
     }
 
-    /// <summary>Sends until a pass finds less than a full batch (the deliveries of the other tests of this app come along).</summary>
+    /// <summary>Sends until a pass finds nothing due (a pass takes one delivery per webhook; those of the other tests of this app come along).</summary>
     private async Task SendAllAsync()
     {
-        while (await app.Sender.SendDueAsync() == WebhookSender.BatchSize)
+        while (await app.Sender.SendDueAsync() > 0)
         {
         }
     }

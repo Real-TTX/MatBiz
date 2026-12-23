@@ -118,10 +118,10 @@ public sealed class AutomationFactory : BizFactory
         await Dispatcher.DispatchOnceAsync();
     }
 
-    /// <summary>Sends the due webhooks until nothing is due.</summary>
+    /// <summary>Sends the due webhooks until nothing is due (a pass takes one call per target).</summary>
     public async Task SendHooksAsync()
     {
-        while (await Sender.SendDueAsync() == WebhookSender.BatchSize)
+        while (await Sender.SendDueAsync() > 0)
         {
         }
     }
@@ -174,7 +174,9 @@ public sealed class AutomationCollection : ICollectionFixture<AutomationFactory>
 
 /// <summary>
 /// A receiver of webhooks in memory: keeps every request; answers 500 while <see cref="Failures"/> is above zero (counting it down); waits at an
-/// address while it has a gate (<see cref="Hold"/>); answers an address in <see cref="Endless"/> with a body without end and counts what was read.
+/// address while it has a gate (<see cref="Hold"/>); answers an address in <see cref="Statuses"/> always with its status; cancels the source of
+/// an address in <see cref="CancelAt"/> once (a server that stops while it sends); answers an address in <see cref="Endless"/> with a body
+/// without end and counts what was read.
 /// </summary>
 public sealed class HookReceiver : HttpMessageHandler
 {
@@ -186,6 +188,12 @@ public sealed class HookReceiver : HttpMessageHandler
 
     /// <summary>The addresses that wait until their gate is released.</summary>
     public ConcurrentDictionary<string, TaskCompletionSource> Gates { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The addresses that always answer with their status.</summary>
+    public ConcurrentDictionary<string, HttpStatusCode> Statuses { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The addresses whose next request cancels the source and stops as a cancelled call does.</summary>
+    public ConcurrentDictionary<string, CancellationTokenSource> CancelAt { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The addresses that answer 200 with a body of 50 MB.</summary>
     public ConcurrentDictionary<string, bool> Endless { get; } = new(StringComparer.Ordinal);
@@ -213,9 +221,20 @@ public sealed class HookReceiver : HttpMessageHandler
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
         var url = request.RequestUri!.ToString();
         Requests.Enqueue((request.RequestUri!, headers, body));
+        if (CancelAt.TryRemove(url, out var stop))
+        {
+            await stop.CancelAsync();
+            throw new OperationCanceledException(stop.Token);
+        }
+
         if (Gates.TryGetValue(url, out var gate))
         {
             await gate.Task.WaitAsync(cancellationToken);
+        }
+
+        if (Statuses.TryGetValue(url, out var status))
+        {
+            return new HttpResponseMessage(status);
         }
 
         if (Endless.ContainsKey(url))

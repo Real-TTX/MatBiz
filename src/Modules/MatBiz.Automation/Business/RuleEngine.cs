@@ -8,6 +8,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Records;
 using MatBiz.Domain.Automation;
 using MatBiz.Kernel.Automation;
+using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
@@ -23,10 +24,12 @@ namespace MatBiz.Automation.Business;
 /// How a rule runs for an event, shared by <see cref="RuleRunner"/> (every event), <see cref="RuleRunService.RetryAsync"/> ("Erneut ausführen")
 /// and the dry run: one <see cref="RuleRun"/> per rule and event. Two deliveries of the same event wait for each other on an advisory lock of
 /// PostgreSQL held by the session, while every part is stored on its own: the run, each step as it ends, the result; so a stop in the middle keeps
-/// what is done and no transaction stays open while the actions work. A rule handles only events that happened after it was switched on; the
-/// conditions, the brake (runs since it was switched on, at most an hour back), then the actions the run started with (a snapshot: a retry
-/// finishes them even when the rule changed). The actions run as the system of the company under the name of the rule, with the run's id as the
-/// correlation, so the events they set off, also later through the queues of mail, start no rule. No action calls another server here.
+/// what is done and no transaction stays open while the actions work. A rule handles only events that happened after it was switched on and
+/// within <c>automation.keepRunsDays</c>; the conditions, the brake (runs since it was switched on, at most an hour back), then the actions the
+/// run started with (a snapshot: a retry finishes them even when the rule changed; by hand with the parameters and secrets the rule has now for
+/// the actions it still has). The actions run as the system of the company under the name of the rule, with the run's id as the correlation, so
+/// the events they set off, also later through the queues of mail, start no rule. No action calls another server here; a call of a webhook that
+/// the kernel gives up fails its step and run afterwards (<see cref="DeliveryFailedAsync"/>).
 /// </summary>
 internal sealed class RuleEngine(
     IBizHost host,
@@ -37,7 +40,8 @@ internal sealed class RuleEngine(
     ICompanyReader companies,
     IRecordLinks links,
     IModuleSettings<AutomationModule> settings,
-    ITodoSink todos)
+    ITodoSink todos,
+    IWebhookQueue webhooks)
 {
     /// <summary>The window of the brake.</summary>
     public static readonly TimeSpan BrakeWindow = TimeSpan.FromHours(1);
@@ -78,7 +82,7 @@ internal sealed class RuleEngine(
     /// </summary>
     public async Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
     {
-        if (IsOwn(envelope))
+        if (IsOwn(envelope) || !RuleData.IsTrigger(envelope.Type))
         {
             return;
         }
@@ -116,27 +120,49 @@ internal sealed class RuleEngine(
     /// </summary>
     /// <returns>The run; null when the rule is gone, inactive or younger than the event and had none.</returns>
     /// <exception cref="AutomationRunException">A step failed (the run is stored as failed).</exception>
-    public async Task<RuleRun?> RunAsync(long ruleId, EventEnvelope envelope, CompanyDto company, bool byHand, CancellationToken ct)
+    public Task<RuleRun?> RunAsync(long ruleId, EventEnvelope envelope, CompanyDto company, bool byHand, CancellationToken ct) =>
+        LockedAsync(ruleId, envelope.Id, () => RunLockedAsync(ruleId, envelope, company, byHand, ct), ct);
+
+    /// <summary>
+    /// The kernel gave up the call of a webhook step (<paramref name="key"/>, E-14-recheck-1): the step and its run fail, the rule shows the error,
+    /// and <c>automation.rule.failed</c> goes out once (not when the run had failed already). "Erneut ausführen" queues the call again. Nothing
+    /// for a rule that is deleted or a step that ran again meanwhile.
+    /// </summary>
+    public async Task DeliveryFailedAsync(string key, Guid deliveryId, string? error, CancellationToken ct)
     {
-        db.ChangeTracker.Clear();
-        var key = RuleData.LockKey(ruleId, envelope.Id);
-        await db.Database.OpenConnectionAsync(ct);
-        try
+        if (!RuleData.TryParseStepKey(key, out var ruleAppId, out var eventId, out var position)
+            || await db.Rule.AsNoTracking().Where(r => r.AppId == ruleAppId).Select(r => (long?)r.Id).FirstOrDefaultAsync(ct) is not { } ruleId)
         {
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock({0})", [key], ct);
-            try
-            {
-                return await RunLockedAsync(ruleId, envelope, company, byHand, ct);
-            }
-            finally
-            {
-                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", [key], CancellationToken.None);
-            }
+            return;
         }
-        finally
+
+        await LockedAsync<RuleRun?>(ruleId, eventId, async () =>
         {
-            await db.Database.CloseConnectionAsync();
-        }
+            var rule = await db.Rule.FirstOrDefaultAsync(r => r.Id == ruleId, ct);
+            var run = await db.RuleRun.Include(r => r.Steps).FirstOrDefaultAsync(r => r.RuleId == ruleId && r.EventId == eventId, ct);
+            var step = run?.Steps.FirstOrDefault(s => s.Position == position);
+            if (rule is null || run is null || step is not { Status: RuleRunStepStatus.Done } || step.Result != deliveryId.ToString("D"))
+            {
+                return null;
+            }
+
+            var company = await companies.CurrentAsync(ct);
+            var reason = RuleData.Cut(Text.In(company.Language, "automation.Error.NotDelivered", error ?? string.Empty), Rule.ErrorLength)!;
+            step.Status = RuleRunStepStatus.Failed;
+            step.Error = reason;
+            if (run.Status != RuleRunStatus.Failed)
+            {
+                run.Status = RuleRunStatus.Failed;
+                run.FinishedDate = null;
+                run.Error = RuleData.Cut($"{position}. {step.ActionId}: {reason}", Rule.ErrorLength);
+                db.Publish(AutomationEvents.Failed, AutomationEvents.Version, new RuleFailedEvent(rule.AppId, rule.Name, run.AppId, run.EventId, run.EventType, run.Error ?? string.Empty));
+            }
+
+            await db.SaveChangesAsync(ct);
+            var last = run.Error;
+            await db.Rule.Where(r => r.Id == ruleId).ExecuteUpdateAsync(s => s.SetProperty(r => r.LastError, last), ct);
+            return run;
+        }, ct);
     }
 
     /// <summary>What every action of <paramref name="actions"/> would do for <paramref name="envelope"/>, without doing it.</summary>
@@ -187,8 +213,11 @@ internal sealed class RuleEngine(
         }
         else
         {
-            // a rule handles only what happened after it was switched on: nothing of before is caught up (E-14-engine-8)
-            if (!rule.IsActive || rule.ActiveSince is not { } since || since > envelope.OccurredUtc)
+            // a rule handles only what happened after it was switched on: nothing of before is caught up (E-14-engine-8); and nothing older than
+            // the protocol keeps its runs, whose run may have been removed since (E-14-recheck-4)
+            var keep = Math.Max(1, settings.GetInt(AutomationModule.KeepRunsDays, AutomationModule.DefaultKeepRunsDays));
+            if (!rule.IsActive || rule.ActiveSince is not { } since || since > envelope.OccurredUtc
+                || envelope.OccurredUtc < host.Clock.GetUtcNow().UtcDateTime.AddDays(-keep))
             {
                 return null;
             }
@@ -206,7 +235,7 @@ internal sealed class RuleEngine(
         }
 
         var wasFailed = run.Status == RuleRunStatus.Failed;
-        var failure = await StepsAsync(rule, run, envelope, company, ct);
+        var failure = await StepsAsync(rule, run, envelope, company, byHand, ct);
         var now = host.Clock.GetUtcNow().UtcDateTime;
         if (failure is null)
         {
@@ -277,6 +306,9 @@ internal sealed class RuleEngine(
             Finish(run, RuleRunStatus.Skipped, now, reason);
             db.Publish(AutomationEvents.Paused, AutomationEvents.Version, new RulePausedEvent(rule.AppId, rule.Name, reason, limit));
             await db.SaveChangesAsync(ct);
+
+            // switched off: the calls it queued and that still wait do not go out (E-14-recheck-2)
+            await webhooks.CancelAsync(ModuleIds.Automation, RuleData.StepKeyPrefix(rule.AppId), Text.In(company.Language, "automation.Delivery.Cancelled"), ct);
             return run;
         }
 
@@ -287,11 +319,24 @@ internal sealed class RuleEngine(
         return run;
     }
 
-    /// <summary>Runs the steps of the run's snapshot that are not done, in order, each stored as it ends; the error of the first that fails, or null.</summary>
-    private async Task<string?> StepsAsync(Rule rule, RuleRun run, EventEnvelope envelope, CompanyDto company, CancellationToken ct)
+    /// <summary>
+    /// Runs the steps of the run's snapshot that are not done, in order, each stored as it ends; the error of the first that fails, or null.
+    /// <paramref name="byHand"/> takes the parameters and secrets the rule has now for the actions it still has (a corrected address).
+    /// </summary>
+    private async Task<string?> StepsAsync(Rule rule, RuleRun run, EventEnvelope envelope, CompanyDto company, bool byHand, CancellationToken ct)
     {
         var definitions = RuleData.Actions(run.Actions);
         var secrets = RuleData.Secrets(run.SecretsProtected, protector);
+        if (byHand)
+        {
+            var current = RuleData.Actions(rule).Where(a => a.Key is not null).DistinctBy(a => a.Key).ToDictionary(a => a.Key!, StringComparer.Ordinal);
+            definitions = [.. definitions.Select(d => d.Key is { } key && current.TryGetValue(key, out var now) && now.Id == d.Id ? now : d)];
+            foreach (var (key, secret) in RuleData.Secrets(rule, protector))
+            {
+                secrets[key] = secret;
+            }
+        }
+
         var fields = RuleFields.Of(envelope.Type, envelope.Data, company.Language);
         var record = RecordOf(envelope);
         var available = Actions();
@@ -368,6 +413,30 @@ internal sealed class RuleEngine(
                 Permission = AutomationModule.Manage,
             },
             ct);
+    }
+
+    /// <summary>Does <paramref name="work"/> while holding the advisory lock of the rule and the event (the session's, on an open connection).</summary>
+    private async Task<T> LockedAsync<T>(long ruleId, Guid eventId, Func<Task<T>> work, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        var key = RuleData.LockKey(ruleId, eventId);
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock({0})", [key], ct);
+            try
+            {
+                return await work();
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", [key], CancellationToken.None);
+            }
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
     private static void Finish(RuleRun run, RuleRunStatus status, DateTime now, string? error)

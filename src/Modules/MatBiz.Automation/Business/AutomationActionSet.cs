@@ -1,6 +1,7 @@
 using System.Globalization;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Automation;
+using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Mail;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.People;
@@ -13,13 +14,15 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using MatBiz.Kernel.Todos;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Automation.Business;
 
 /// <summary>
 /// The action <c>todo</c>: a point of "Zu erledigen" with a title and a text from templates, a person and a due date in n days, about the record
 /// of the event; under the key of the step (<see cref="AutomationContext.Key"/>), so the same event never makes a second point and a point somebody
-/// ticked off does not come back. The point carries the right that guards the data of its event (<see cref="IEventCatalog.RightOf"/>, else
+/// ticked off does not come back, or under a key of its own from a template (<see cref="RuleData.TodoKey"/>), which a rule with
+/// <c>todo.close</c> can close later. The point carries the right that guards the data of its event (<see cref="IEventCatalog.RightOf"/>, else
 /// <c>automation.read</c>): only those with it and the person it is given to see it.
 /// </summary>
 public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLinks links, IEventCatalog catalog, IBizHost host) : IAutomationAction
@@ -45,6 +48,7 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
         new("text", "automation.Param.Text", ActionParameterKind.LongTemplate, Max: 1000),
         new("assignee", "automation.Param.Assignee", ActionParameterKind.Person),
         new("dueInDays", "automation.Param.DueInDays", ActionParameterKind.Number, HintKey: "automation.Param.DueInDays.Hint", Max: 365),
+        new("key", "automation.Param.Key", ActionParameterKind.Template, HintKey: "automation.Param.TodoKey.Hint", Max: 150),
     ];
 
     public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(true);
@@ -87,8 +91,10 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
         ArgumentNullException.ThrowIfNull(context);
         var (title, text, due, assignee) = await WhatAsync(context, ct);
         var href = context.Record is { } record ? links.HrefOf(record) : null;
+        var own = context.Render("key");
+        var key = own.Length == 0 ? context.Key : RuleData.TodoKey(own);
         await todos.RaiseAsync(
-            new TodoSignal(context.Key, ModuleIds.Automation, Kind, text.Length == 0 ? "automation.Todo.Rule" : "automation.Todo.RuleWithText")
+            new TodoSignal(key, ModuleIds.Automation, Kind, text.Length == 0 ? "automation.Todo.Rule" : "automation.Todo.RuleWithText")
             {
                 Args = text.Length == 0 ? [title] : [title, text],
                 Record = context.Record,
@@ -100,7 +106,7 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
                 Permission = catalog.RightOf(context.Envelope.Type) ?? AutomationModule.Read,
             },
             ct);
-        return context.Key;
+        return key;
     }
 
     private async Task<(string Title, string Text, DateOnly? Due, PersonRefDto? Assignee)> WhatAsync(AutomationContext context, CancellationToken ct)
@@ -132,12 +138,12 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
 }
 
 /// <summary>
-/// The action <c>todo.close</c> (a state): ticks off the point of "Zu erledigen" whose key the template makes from the event
-/// (<c>staff.absence.request:{id}</c>) as a person would (<see cref="ITodoSink.CloseAsync"/>), so the next report of its module does not open it
-/// again. Whoever saves such a rule needs the rights of the kinds of record of the key's module. The first action of the kind "Status"; the
-/// states of records come from their modules through <see cref="IAutomationAction"/>.
+/// The action <c>todo.close</c> (a state): ticks off, as a person would (<see cref="ITodoSink.CloseAsync"/>), the point a rule raised with
+/// <c>todo</c> under the key the template makes from the event (<c>urlaub:{id}</c>). Only points of rules: the key is always the automation's
+/// (<see cref="RuleData.TodoKey"/>), whatever the template renders to; the points of other modules are closed by those modules (E-14-security-3).
+/// The first action of the kind "Status"; the states of records come from their modules through <see cref="IAutomationAction"/>.
 /// </summary>
-public sealed class TodoCloseAction(ITodoSink todos, IModules modules, IBizHost host) : IAutomationAction
+public sealed class TodoCloseAction(ITodoSink todos, IBizHost host) : IAutomationAction
 {
     public const string ActionId = "todo.close";
 
@@ -152,30 +158,11 @@ public sealed class TodoCloseAction(ITodoSink todos, IModules modules, IBizHost 
     public ActionGroup Group => ActionGroup.Status;
 
     public IReadOnlyList<AutomationParameter> Parameters { get; } =
-        [new("key", "automation.Param.Key", ActionParameterKind.Template, Required: true, HintKey: "automation.Param.Key.Hint", Max: 200)];
+        [new("key", "automation.Param.Key", ActionParameterKind.Template, Required: true, HintKey: "automation.Param.Key.Hint", Max: 150)];
 
     public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(true);
 
     public Task<AutomationProblem?> ValidateAsync(IReadOnlyDictionary<string, string> parameters, CancellationToken ct) => Task.FromResult<AutomationProblem?>(null);
-
-    public IReadOnlyList<string> RequiredRights(IReadOnlyDictionary<string, string> parameters)
-    {
-        ArgumentNullException.ThrowIfNull(parameters);
-        var key = parameters.GetValueOrDefault("key") ?? string.Empty;
-        var dot = key.IndexOf('.', StringComparison.Ordinal);
-        if (dot <= 0)
-        {
-            return [];
-        }
-
-        // the module is the first part of the key (staff.absence.request:{id} is the staff's): the rights of its kinds of record
-        var module = key[..dot];
-        return [.. modules.Contributions<RecordTypeDefinition>(host.Actor.CompanyId)
-            .Where(k => k.ModuleId == module)
-            .Select(k => k.Right)
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal)];
-    }
 
     public Task<string> DescribeAsync(AutomationContext context, CancellationToken ct)
     {
@@ -192,8 +179,9 @@ public sealed class TodoCloseAction(ITodoSink todos, IModules modules, IBizHost 
             throw new BizException("invalid", "automation.Error.KeyOpen", key);
         }
 
-        await todos.CloseAsync(key, ct);
-        return key;
+        var own = RuleData.TodoKey(key);
+        await todos.CloseAsync(own, ct);
+        return own;
     }
 }
 
@@ -260,7 +248,8 @@ public sealed class MailAction(IMail mail, IBizHost host) : IAutomationAction
 /// The action <c>webhook</c>: queues the envelope of the event for an address (<c>http</c>, <c>https</c>) in the kernel's queue of webhooks
 /// (<see cref="IWebhookQueue"/>): the kernel's sender posts it outside the delivery of events, signed with the action's own secret (shown once),
 /// with the key of the step as <c>Idempotency-Key</c>, 10 seconds, no redirects, and tries again after 1, 5, 30 minutes, 2 and 12 hours. The
-/// step is done once the call is queued; the protocol shows how the delivery stands. Whoever saves such a rule needs
+/// step is done once the call is queued; the protocol shows how the delivery stands, and a call the kernel gives up fails the step and its run
+/// (<see cref="RuleDeliveries"/>). Run again by hand, the step queues the call once more. Whoever saves such a rule needs
 /// <c>kernel.webhooks.manage</c>: it sends data outside.
 /// </summary>
 public sealed class WebhookAction(IWebhookQueue queue, IBizHost host) : IAutomationAction
@@ -306,5 +295,21 @@ public sealed class WebhookAction(IWebhookQueue queue, IBizHost host) : IAutomat
         var url = context.Parameter("url") ?? throw new BizException("invalid", "automation.Error.BadUrl");
         var delivery = await queue.EnqueueAsync(new WebhookTarget(url, context.Secret ?? string.Empty), context.Envelope, context.Key, ModuleIds.Automation, ct);
         return delivery.ToString("D");
+    }
+}
+
+/// <summary>
+/// The automation's ear for the end of the calls its webhooks queued (<see cref="IWebhookOrigin"/>): a call the kernel gave up fails its step and
+/// run, the rule shows the error and <c>automation.rule.failed</c> goes out (<see cref="RuleEngine.DeliveryFailedAsync"/>).
+/// </summary>
+/// <param name="services">The services of the sender's scope (the engine works on the module's internal context).</param>
+public sealed class RuleDeliveries(IServiceProvider services) : IWebhookOrigin
+{
+    public string Origin => ModuleIds.Automation;
+
+    public Task GivenUpAsync(string idempotencyKey, Guid deliveryId, WebhookDeliveryDto delivery, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+        return services.GetRequiredService<RuleEngine>().DeliveryFailedAsync(idempotencyKey, deliveryId, delivery.LastError, ct);
     }
 }

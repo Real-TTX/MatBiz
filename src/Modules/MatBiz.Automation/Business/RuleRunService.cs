@@ -16,7 +16,7 @@ namespace MatBiz.Automation.Business;
 
 /// <summary>
 /// The protocol of the runs of the company: newest first, by rule and state, only runs of events the person may read (the module's right and
-/// the right of its kind of record); a failed run can be run again by hand ("Erneut ausführen"), which finishes the actions it started with.
+/// the right of its kind of record) and that are triggers (never <c>kernel.todo.*</c>); a failed run can be run again by hand ("Erneut ausführen"), which finishes the actions it started with.
 /// Runs are no audit and no change log; reading needs <see cref="AutomationModule.Read"/>, a retry <see cref="AutomationModule.Manage"/>.
 /// </summary>
 public sealed class RuleRunService
@@ -83,7 +83,7 @@ public sealed class RuleRunService
         }
 
         var run = await _db.RuleRun.AsNoTracking().Include(r => r.Steps).FirstOrDefaultAsync(r => r.AppId == id, ct);
-        if (run is null || !_catalog.MayRead(run.EventType))
+        if (run is null || !Shown(run.EventType))
         {
             return null;
         }
@@ -112,7 +112,7 @@ public sealed class RuleRunService
         }
 
         var run = await _db.RuleRun.AsNoTracking().FirstOrDefaultAsync(r => r.AppId == id, ct);
-        if (run is null || !_catalog.MayRead(run.EventType))
+        if (run is null || !Shown(run.EventType))
         {
             throw new BizException("not_found", "automation.Error.RunNotFound");
         }
@@ -154,9 +154,12 @@ public sealed class RuleRunService
         return await FindAsync(id, ct) ?? throw new BizException("not_found", "automation.Error.RunNotFound");
     }
 
-    /// <summary>The types of event the person may read (those of the modules that are on).</summary>
+    /// <summary>The types of event the person may read (those of the modules that are on) that are triggers.</summary>
     private List<string> Readable() =>
-        [.. _catalog.Events.Select(e => e.Type).Distinct(StringComparer.Ordinal).Where(_catalog.MayRead)];
+        [.. _catalog.Events.Select(e => e.Type).Distinct(StringComparer.Ordinal).Where(Shown)];
+
+    /// <summary>Whether runs of <paramref name="type"/> are shown: a trigger the person may read.</summary>
+    private bool Shown(string type) => RuleData.IsTrigger(type) && _catalog.MayRead(type);
 
     /// <summary>The rules of the company, the deleted ones too (a run keeps its rule).</summary>
     private IQueryable<Rule> Rules() => _db.Rule.AsNoTracking().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]);
