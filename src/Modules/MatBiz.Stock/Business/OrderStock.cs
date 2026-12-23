@@ -37,7 +37,9 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     /// <summary>The step of a delivery note that is claimed when it goes out.</summary>
     private const string OutStep = "issue";
 
-    /// <summary>The step of a delivery note that is claimed when it is taken back. Claimed first, the delivery books nothing any more.</summary>
+    /// <summary>
+    /// The step of a delivery note that is claimed when it is taken back, and the one of a cancelled order. Claimed first, neither takes anything out any more.
+    /// </summary>
     private const string BackStep = "cancel";
 
     /// <summary>The states of an order that holds goods.</summary>
@@ -52,8 +54,8 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     private bool IssuesOnOrder => context.Settings.Get(StockModule.IssueOn) == StockModule.IssueOnOrder;
 
     /// <summary>
-    /// Makes the reservations of an order what the order says now. <paramref name="told"/> is the order as an event told it, for the time the module
-    /// sales is off and nobody can ask it.
+    /// Makes the reservations of an order what the order says now; what a cancelled one took out itself (it was completed, and opened again when its delivery
+    /// was taken back) comes back once. <paramref name="told"/> is the order as an event told it, for the time the module sales is off and nobody can ask it.
     /// </summary>
     public async Task SyncAsync(Guid order, StockOrder? told, CancellationToken ct)
     {
@@ -62,13 +64,20 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await context.Sql.LockOrderAsync(order, ct);
         var now = SalesIsOn ? await ReadAsync(order, ct) : told;
-        await HoldAsync(order, now?.Number, await OpenAsync(now, ct), [], ct);
+        var cancel = CancelOf(order);
+        IReadOnlyList<LedgerLine> back = now?.State == OrderStates.Cancelled && await context.Sql.ClaimAsync(cancel, ct)
+            ? await BackAsync(SalesDocuments.Order, order, now, ct)
+            : [];
+        await HoldAsync(order, now?.Number, await OpenAsync(now, [], ct), back, ct);
+        await _ledger.BookAsync(
+            new LedgerSource(await context.TodayAsync(ct), SalesDocuments.Order, order, now?.Number, cancel) { AllowNegative = true }, back, ct);
         await tx.CommitAsync(ct);
     }
 
     /// <summary>
     /// Lets go of what a completed order held and, when orders take goods out, books those out no delivery note took, once for <paramref name="key"/>; that
-    /// may take a location below zero.
+    /// may take a location below zero. What went out with the deliveries counts in full, also more than was ordered; an order that is cancelled by now
+    /// takes nothing.
     /// </summary>
     public async Task CompleteAsync(StockOrder order, Guid key, CancellationToken ct)
     {
@@ -85,18 +94,25 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         var now = SalesIsOn ? await ReadAsync(order.Id, ct) : order;
         await context.Sql.ShareItemsAsync(order.Lines.Select(l => l.ItemId), ct);
         IReadOnlyList<LedgerLine> lines = [];
-        if (BooksSales && IssuesOnOrder)
+        if (BooksSales && IssuesOnOrder && now?.State != OrderStates.Cancelled && !await ClaimedAsync(CancelOf(order.Id), ct))
         {
             var gone = await GoneAsync(order, ct);
-            var rest = order.Lines.Where(l => !gone.ContainsKey(l.ItemId)).ToList();
+            var due = Due(order.Lines, await TakenAsync(order, ct));
+            var rest = due.Where(l => !gone.ContainsKey(l.ItemId)).ToList();
 
-            // of an item that went out in part, what is missing goes in one line
-            rest.AddRange(order.Lines.Where(l => gone.ContainsKey(l.ItemId)).GroupBy(l => l.ItemId)
-                .Select(g => new StockOrderLine(g.First().Id, g.Key, g.Sum(l => l.Quantity) - gone[g.Key].Total)));
-            lines = await OutAsync(order.Id, rest, ct);
+            // of an item that went out in part, what is missing goes in one line; the order never brings back more than it took itself
+            rest.AddRange(due.Where(l => gone.ContainsKey(l.ItemId)).GroupBy(l => l.ItemId).Select(g =>
+            {
+                var (sum, away) = (g.Sum(l => l.Quantity), gone[g.Key]);
+                return new StockOrderLine(
+                    g.First().Id,
+                    g.Key,
+                    sum >= 0m ? Math.Max(sum - away.Total, -Math.Max(0m, away.ByOrder)) : Math.Min(sum - away.Total, -Math.Min(0m, away.ByOrder)));
+            }));
+            lines = await OutAsync(order, rest, ct);
         }
 
-        await HoldAsync(order.Id, order.Number, now?.State == OrderStates.Completed ? [] : await OpenAsync(now, ct), lines, ct);
+        await HoldAsync(order.Id, order.Number, now?.State == OrderStates.Completed ? [] : await OpenAsync(now, lines, ct), lines, ct);
         await _ledger.BookAsync(
             new LedgerSource(await context.TodayAsync(ct), SalesDocuments.Order, order.Id, order.Number, key) { AllowNegative = true }, lines, ct);
         await tx.CommitAsync(ct);
@@ -112,19 +128,18 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         db.ChangeTracker.Clear();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await context.Sql.LockOrderAsync(delivery.OrderId, ct);
-        var back = StepOf(delivery, BackStep);
         if (!await context.Sql.ClaimAsync(StepOf(delivery, OutStep), ct))
         {
             return;
         }
 
-        var takenBack = await db.StockBooking.AsNoTracking().AnyAsync(b => b.Key == back, ct);
+        var takenBack = await ClaimedAsync(StepOf(delivery, BackStep), ct);
         var order = SalesIsOn ? await ReadAsync(delivery.OrderId, ct) : null;
         await context.Sql.ShareItemsAsync(delivery.Lines.Concat(order?.Lines ?? []).Select(l => l.ItemId), ct);
         IReadOnlyList<LedgerLine> lines = BooksSales && !IssuesOnOrder && !takenBack
-            ? await OutAsync(delivery.OrderId, await NotGoneAsync(delivery, order, ct), ct)
+            ? await OutAsync(order ?? Told(delivery), await NotGoneAsync(delivery, order, ct), ct)
             : [];
-        var open = SalesIsOn ? await OpenAsync(order, ct) : await HeldAsync(delivery, lines.Count > 0 ? -1m : 0m, ct);
+        var open = SalesIsOn ? await OpenAsync(order, [], ct) : await HeldAsync(delivery, lines.Count > 0 ? -1m : 0m, ct);
         await HoldAsync(delivery.OrderId, order?.Number ?? delivery.OrderNumber, open, lines, ct);
         await _ledger.BookAsync(
             new LedgerSource(await context.TodayAsync(ct), SalesDocuments.Delivery, delivery.Id, delivery.Number, key) { AllowNegative = true }, lines, ct);
@@ -147,29 +162,8 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         }
 
         var order = SalesIsOn ? await ReadAsync(delivery.OrderId, ct) : null;
-        var booked = await db.StockMovement.AsNoTracking()
-            .Where(m => m.ReferenceType == SalesDocuments.Delivery && m.ReferenceId == delivery.Id)
-            .GroupBy(m => new { m.ItemId, m.LocationId })
-            .Select(g => new { g.Key.ItemId, g.Key.LocationId, Quantity = g.Sum(m => m.Quantity) })
-            .Where(g => g.Quantity != 0m)
-            .ToListAsync(ct);
-        await context.Sql.ShareItemsAsync(booked.Select(b => b.ItemId).Concat((order?.Lines ?? []).Select(l => l.ItemId)), ct);
-        var lines = new List<LedgerLine>();
-        if (booked.Count > 0)
-        {
-            // where the goods were taken; a location that was taken out of use since cannot take them
-            var home = await context.DefaultLocationAsync(ct);
-            var used = booked.Select(b => b.LocationId).Distinct().ToList();
-            var sites = await db.Location.AsNoTracking().Where(l => used.Contains(l.Id) && l.IsActive).ToDictionaryAsync(l => l.Id, ct);
-            var items = (await context.Items.FindManyAsync([.. booked.Select(b => b.ItemId).Distinct()], ct)).ToDictionary(i => i.AppId);
-            lines.AddRange(booked.Where(b => items.ContainsKey(b.ItemId)).OrderBy(b => b.ItemId).ThenBy(b => b.LocationId).Select(b => new LedgerLine(
-                items[b.ItemId],
-                sites.TryGetValue(b.LocationId, out var site) ? site : home,
-                b.Quantity < 0m ? StockMovementKind.Receipt : StockMovementKind.Issue,
-                -b.Quantity)));
-        }
-
-        var open = SalesIsOn ? await OpenAsync(order, ct) : await HeldAsync(delivery, lines.Count > 0 ? 1m : 0m, ct);
+        var lines = await BackAsync(SalesDocuments.Delivery, delivery.Id, order, ct);
+        var open = SalesIsOn ? await OpenAsync(order, [], ct) : await HeldAsync(delivery, lines.Count > 0 ? 1m : 0m, ct);
         await HoldAsync(delivery.OrderId, order?.Number ?? delivery.OrderNumber, open, lines, ct);
         await _ledger.BookAsync(
             new LedgerSource(await context.TodayAsync(ct), SalesDocuments.Delivery, delivery.Id, delivery.Number, key) { AllowNegative = true }, lines, ct);
@@ -260,9 +254,10 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
 
     /// <summary>
     /// What an order still holds, by line. While delivery notes take the goods out: what is ordered less what was delivered; while completed orders do:
-    /// all of it. Never more of an item than the journal says is still here, for the setting may have been another one before.
+    /// all of it. The setting may have been another one before: then never more of an item than the journal, with <paramref name="next"/> the order itself is
+    /// about to take, leaves of it.
     /// </summary>
-    private async Task<IReadOnlyList<StockOrderLine>> OpenAsync(StockOrder? order, CancellationToken ct)
+    private async Task<IReadOnlyList<StockOrderLine>> OpenAsync(StockOrder? order, IReadOnlyList<LedgerLine> next, CancellationToken ct)
     {
         if (order is null || !BooksSales || !Holding.Contains(order.State))
         {
@@ -270,14 +265,23 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         }
 
         var lines = order.Lines.Where(l => l.Quantity > 0m).ToList();
-        if (!IssuesOnOrder && order.State != OrderStates.Confirmed && SalesIsOn)
+        var taken = await TakenAsync(order, ct);
+        if (!IssuesOnOrder)
         {
-            var taken = await TakenAsync(order.Id, ct);
             lines = [.. lines.Select(l => l with { Quantity = Math.Max(0m, l.Quantity - taken.GetValueOrDefault(l.Id)) })];
         }
 
         var gone = await GoneAsync(order, ct);
-        var left = gone.ToDictionary(g => g.Key, g => Math.Max(0m, order.Lines.Where(l => l.ItemId == g.Key).Sum(l => l.Quantity) - g.Value.Total));
+        foreach (var line in next)
+        {
+            var before = gone.GetValueOrDefault(line.Item.AppId);
+            gone[line.Item.AppId] = (before.ByOrder - line.Quantity, before.Total - line.Quantity);
+        }
+
+        // what only delivery notes took is off the lines already while they take the goods out
+        var due = Due(order.Lines, taken);
+        var left = gone.Where(g => IssuesOnOrder || g.Value.ByOrder != 0m)
+            .ToDictionary(g => g.Key, g => Math.Max(0m, due.Where(l => l.ItemId == g.Key).Sum(l => l.Quantity) - g.Value.Total));
         for (var i = 0; i < lines.Count; i++)
         {
             if (left.TryGetValue(lines[i].ItemId, out var rest))
@@ -296,27 +300,76 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
     /// </summary>
     private async Task<IReadOnlyList<StockOrderLine>> NotGoneAsync(StockDelivery delivery, StockOrder? order, CancellationToken ct)
     {
-        var gone = await GoneAsync(order ?? new StockOrder(delivery.OrderId, delivery.OrderNumber, OrderStates.PartlyDelivered, delivery.Lines), ct);
+        var gone = await GoneAsync(order ?? Told(delivery), ct);
         if (gone.Values.All(g => g.ByOrder == 0m))
         {
             return delivery.Lines;
         }
 
-        var taken = order is null ? new Dictionary<Guid, decimal>() : await TakenAsync(order.Id, ct);
+        var due = order is null ? [] : Due(order.Lines, await TakenAsync(order, ct));
         var lines = delivery.Lines.Where(l => !gone.TryGetValue(l.ItemId, out var g) || g.ByOrder == 0m).ToList();
         foreach (var item in delivery.Lines.Except(lines).GroupBy(l => l.ItemId))
         {
-            var ordered = (order?.Lines ?? []).Where(l => l.ItemId == item.Key).ToList();
-            var missing = Math.Max(ordered.Sum(l => l.Quantity), ordered.Sum(l => taken.GetValueOrDefault(l.Id))) - gone[item.Key].Total;
-            lines.Add(new StockOrderLine(item.First().Id, item.Key, Math.Clamp(missing, 0m, Math.Max(0m, item.Sum(l => l.Quantity)))));
+            var (missing, told) = (due.Where(l => l.ItemId == item.Key).Sum(l => l.Quantity) - gone[item.Key].Total, item.Sum(l => l.Quantity));
+            lines.Add(new StockOrderLine(item.First().Id, item.Key, Math.Clamp(missing, Math.Min(0m, told), Math.Max(0m, told))));
         }
 
         return lines;
     }
 
-    /// <summary>What issued delivery notes took of every line of an order.</summary>
-    private async Task<Dictionary<Guid, decimal>> TakenAsync(Guid order, CancellationToken ct) =>
-        (await documents.OpenQuantitiesAsync(order, SalesDocuments.Delivery, ct)).ToDictionary(q => q.LineId, q => q.Taken);
+    /// <summary>
+    /// What has to be out of every line once the order is through: what was delivered when that is more than was ordered, in the direction of the line, else
+    /// what was ordered. By line, for the same item may stand on two of them.
+    /// </summary>
+    private static List<StockOrderLine> Due(IReadOnlyList<StockOrderLine> lines, Dictionary<Guid, decimal> taken) =>
+    [
+        .. lines.Select(l => l with
+        {
+            Quantity = l.Quantity >= 0m ? Math.Max(l.Quantity, taken.GetValueOrDefault(l.Id)) : Math.Min(l.Quantity, taken.GetValueOrDefault(l.Id)),
+        }),
+    ];
+
+    /// <summary>What issued delivery notes took of every line of an order; nothing of one that is only confirmed, and while sales is off and nobody can ask.</summary>
+    private async Task<Dictionary<Guid, decimal>> TakenAsync(StockOrder order, CancellationToken ct) =>
+        !SalesIsOn || order.State == OrderStates.Confirmed
+            ? []
+            : (await documents.OpenQuantitiesAsync(order.Id, SalesDocuments.Delivery, ct)).ToDictionary(q => q.LineId, q => q.Taken);
+
+    /// <summary>The order of a delivery note while sales is off: only what the event says of it.</summary>
+    private static StockOrder Told(StockDelivery delivery) => new(delivery.OrderId, delivery.OrderNumber, OrderStates.PartlyDelivered, delivery.Lines);
+
+    /// <summary>
+    /// What brings back everything the journal says a document took out, to where it was taken; to the default location when that one is out of use since.
+    /// Holds the items of these lines and of <paramref name="order"/> against <see cref="FollowAsync"/>.
+    /// </summary>
+    private async Task<IReadOnlyList<LedgerLine>> BackAsync(string type, Guid document, StockOrder? order, CancellationToken ct)
+    {
+        var db = context.Db;
+        var booked = await db.StockMovement.AsNoTracking()
+            .Where(m => m.ReferenceType == type && m.ReferenceId == document)
+            .GroupBy(m => new { m.ItemId, m.LocationId })
+            .Select(g => new { g.Key.ItemId, g.Key.LocationId, Quantity = g.Sum(m => m.Quantity) })
+            .Where(g => g.Quantity != 0m)
+            .ToListAsync(ct);
+        await context.Sql.ShareItemsAsync(booked.Select(b => b.ItemId).Concat((order?.Lines ?? []).Select(l => l.ItemId)), ct);
+        if (booked.Count == 0)
+        {
+            return [];
+        }
+
+        var home = await context.DefaultLocationAsync(ct);
+        var used = booked.Select(b => b.LocationId).Distinct().ToList();
+        var sites = await db.Location.AsNoTracking().Where(l => used.Contains(l.Id) && l.IsActive).ToDictionaryAsync(l => l.Id, ct);
+        var items = (await context.Items.FindManyAsync([.. booked.Select(b => b.ItemId).Distinct()], ct)).ToDictionary(i => i.AppId);
+        return
+        [
+            .. booked.Where(b => items.ContainsKey(b.ItemId)).OrderBy(b => b.ItemId).ThenBy(b => b.LocationId).Select(b => new LedgerLine(
+                items[b.ItemId],
+                sites.TryGetValue(b.LocationId, out var site) ? site : home,
+                b.Quantity < 0m ? StockMovementKind.Receipt : StockMovementKind.Issue,
+                -b.Quantity)),
+        ];
+    }
 
     /// <summary>
     /// What the journal says went out for an order, by item (only items something is out of): with the completed order itself, and with its delivery notes.
@@ -340,12 +393,16 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
                 .ToDictionaryAsync(g => g.Item, g => g.Quantity, ct);
     }
 
-    /// <summary>The delivery notes of an order; while sales is off those the journal knows.</summary>
+    /// <summary>
+    /// The delivery notes of an order that stand; what a cancelled one took comes back with its own event, whenever that is handled. While sales is off those
+    /// the journal knows.
+    /// </summary>
     private async Task<IReadOnlyList<Guid>> DeliveriesAsync(StockOrder order, CancellationToken ct)
     {
         if (SalesIsOn)
         {
-            return [.. (await documents.ChainAsync(order.Id, ct)).Successors.Where(d => d.TypeId == SalesDocuments.Delivery).Select(d => d.Id)];
+            return [.. (await documents.ChainAsync(order.Id, ct)).Successors
+                .Where(d => d.TypeId == SalesDocuments.Delivery && d.Phase != DocumentPhase.Cancelled).Select(d => d.Id)];
         }
 
         var items = order.Lines.Select(l => l.ItemId).Distinct().ToList();
@@ -372,8 +429,11 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             ];
     }
 
-    /// <summary>The lines that take goods out: those the stock counts, from where the order holds them, else from the default location.</summary>
-    private async Task<IReadOnlyList<LedgerLine>> OutAsync(Guid order, IReadOnlyList<StockOrderLine> lines, CancellationToken ct)
+    /// <summary>
+    /// The lines that take goods out: those the stock counts, from where the order holds them, else from where it took the item last, else from the default
+    /// location.
+    /// </summary>
+    private async Task<IReadOnlyList<LedgerLine>> OutAsync(StockOrder order, IReadOnlyList<StockOrderLine> lines, CancellationToken ct)
     {
         var db = context.Db;
         var items = await CountedAsync(lines, ct);
@@ -383,9 +443,10 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             return [];
         }
 
-        var places = await db.StockReservation.AsNoTracking().Where(r => r.OrderId == order).ToDictionaryAsync(r => r.OrderLineId, r => r.LocationId, ct);
+        var places = await db.StockReservation.AsNoTracking().Where(r => r.OrderId == order.Id).ToDictionaryAsync(r => r.OrderLineId, r => r.LocationId, ct);
+        var last = await LastAsync(order, [.. goods.Where(l => !places.ContainsKey(l.Id)).Select(l => l.ItemId).Distinct()], ct);
         var home = await context.DefaultLocationAsync(ct);
-        var used = places.Values.Distinct().ToList();
+        var used = places.Values.Concat(last.Values).Distinct().ToList();
         var sites = await db.Location.AsNoTracking().Where(l => used.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
 
         // a line with less than nothing brings goods back
@@ -393,11 +454,37 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
         [
             .. goods.Select(l => new LedgerLine(
                 items[l.ItemId],
-                places.TryGetValue(l.Id, out var place) && sites.TryGetValue(place, out var site) ? site : home,
+                Site(l),
                 l.Quantity > 0m ? StockMovementKind.Issue : StockMovementKind.Receipt,
                 -StockRules.Round(l.Quantity))),
         ];
+
+        Location Site(StockOrderLine line) =>
+            places.TryGetValue(line.Id, out var held) && sites.TryGetValue(held, out var site) ? site
+            : last.TryGetValue(line.ItemId, out var before) && sites.TryGetValue(before, out site) && site.IsActive ? site
+            : home;
     }
+
+    /// <summary>Where an order took each of these items last: its reservation is gone when several delivery notes wait at the same moment.</summary>
+    private async Task<Dictionary<Guid, long>> LastAsync(StockOrder order, IReadOnlyList<Guid> items, CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        var deliveries = await DeliveriesAsync(order, ct);
+        return (await context.Db.StockMovement.AsNoTracking()
+                .Where(m => items.Contains(m.ItemId) && m.Kind == StockMovementKind.Issue && m.ReferenceId != null
+                            && ((m.ReferenceType == SalesDocuments.Order && m.ReferenceId == order.Id)
+                                || (m.ReferenceType == SalesDocuments.Delivery && deliveries.Contains(m.ReferenceId.Value))))
+                .OrderBy(m => m.Id).Select(m => new { m.ItemId, m.LocationId }).ToListAsync(ct))
+            .GroupBy(m => m.ItemId).ToDictionary(g => g.Key, g => g.Last().LocationId);
+    }
+
+    private Task<bool> ClaimedAsync(Guid key, CancellationToken ct) => context.Db.StockBooking.AsNoTracking().AnyAsync(b => b.Key == key, ct);
+
+    private static Guid CancelOf(Guid order) => StockBookingService.KeyOf(new StockSource(SalesDocuments.Order, order), BackStep);
 
     private static Guid StepOf(StockDelivery delivery, string step) => StockBookingService.KeyOf(new StockSource(SalesDocuments.Delivery, delivery.Id), step);
 

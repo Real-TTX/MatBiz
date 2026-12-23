@@ -68,7 +68,10 @@ public static class StockView
     /// <summary>The word of the status of a stocktake.</summary>
     public static string Status(StocktakeStatus status) => Text.T("stock.Status." + status);
 
-    /// <summary>What a movement refers to: the other location of a transfer (<c>nach Werkstatt</c>), the document with its kind (<c>Lieferschein LS-2026-0001</c>), else its note.</summary>
+    /// <summary>
+    /// What a movement refers to: the other location of a transfer (<c>nach Werkstatt</c>), the document with its kind (<c>Lieferschein LS-2026-0001</c>), a
+    /// stocktake by its label, which has the word already (<c>Inventur 15.06.2026</c>), else its note.
+    /// </summary>
     public static string? Reference(IRecordLinks links, MovementDto movement)
     {
         ArgumentNullException.ThrowIfNull(links);
@@ -77,6 +80,7 @@ public static class StockView
         {
             { Kind: StockMovementKind.Transfer, ReferenceType: StockModule.LocationType } =>
                 Text.T(movement.Quantity < 0m ? "stock.Reference.To" : "stock.Reference.From", movement.ReferenceLabel ?? string.Empty),
+            { ReferenceType: StockModule.StocktakeType, ReferenceLabel: { } label } => label,
             { ReferenceLabel: { } label } => links.TypeOf(movement.ReferenceType) is { } type ? type.Label + " " + label : label,
             _ => movement.Note,
         };
