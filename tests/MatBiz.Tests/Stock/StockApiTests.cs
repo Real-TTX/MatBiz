@@ -130,7 +130,7 @@ public sealed class StockApiTests(StockFactory app)
         // a second booking and a reservation are news of the same level
         await app.BookAsync(admin, item.Id, 1m);
         await app.ConfirmedAsync(admin, (item, 2m));
-        var later = (await client.JsonAsync($"{ClientKit.Api}changes?since={changes.Next}")).Deserialize<ChangesDto>(PageKit.Json)!;
+        var later = (await client.JsonAsync($"{ClientKit.Api}changes?since={Uri.EscapeDataString(changes.Cursor)}")).Deserialize<ChangesDto>(PageKit.Json)!;
         var again = Assert.Single(later.Changes, c => c.Type == StockModule.LevelType);
         Assert.Equal((level.Id, 4m, 2m), (again.Id, again.Record!.Value.GetProperty("onHand").GetDecimal(), again.Record.Value.GetProperty("reserved").GetDecimal()));
 
@@ -141,7 +141,7 @@ public sealed class StockApiTests(StockFactory app)
             await l.DeleteAsync(spare.Id);
             return 0;
         });
-        var last = (await client.JsonAsync($"{ClientKit.Api}changes?since={later.Next}")).Deserialize<ChangesDto>(PageKit.Json)!;
+        var last = (await client.JsonAsync($"{ClientKit.Api}changes?since={Uri.EscapeDataString(later.Cursor)}")).Deserialize<ChangesDto>(PageKit.Json)!;
         Assert.Contains(last.Changes, c => c.Type == StockModule.LocationType && c.Id == spare.Id && c.Deleted);
     }
 
