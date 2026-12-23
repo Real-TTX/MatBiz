@@ -286,6 +286,40 @@ stornieren, gutschreiben), `.export`. Die Nummer kommt beim Ausstellen.
   Gutschriften zusammen würden die Rechnung erhöhen: ein Abzug geht erst nach seiner Ware zurück); als Problem am Beleg `invoice_negative` und
   `invoice_without_quantity` (sperren), `seller_tax_id_missing`, `seller_address_missing`, `discount_exceeds_source`, `discount_left` (Hinweise).
 
+### `stock` (Lager & Bestand, W-01)
+
+Lagerorte, Bestand je Artikel und Lagerort, Journal, Reservierungen aus Aufträgen, Meldebestand, Inventur. Rechte `stock.read`, `stock.book`
+(Zu- und Abgang, Umbuchung, Zählung, Inventur), `stock.manage` (Lagerorte, Meldebestände), `stock.export`. Mengen haben drei Nachkommastellen.
+Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nur mit dem Recht `items.purchase_prices` in den Antworten, sonst
+`null`; ohne das Recht wird ein mitgeschicktes `unitCost` nicht übernommen.
+
+- `GET stock/summary` (`StockSummaryDto`: Wert, Artikel mit Bestand, reserviert, unter Meldebestand, Engpässe, je Lagerort).
+- `GET stock/levels?q=&location=<Kürzel>&show=low|reserved|moved&page=&pageSize=` (Liste `stock.levels`, eine Zeile je Artikel und Lagerort; ein
+  Artikel ohne Bestand steht einmal ohne Lagerort da), `GET stock/levels/{itemId}` (`StockLevelDto`: `onHand`, `reserved`, `available` = Bestand
+  minus reserviert, je Lagerort dasselbe; `404` für einen Artikel, dessen Bestand nicht geführt wird).
+- `PUT stock/levels/{itemId}/reorder` (`{ reorderLevel, targetLevel, revision }`; leer löscht ihn, `targetLevel` nie darunter:
+  `422 target_below`). `revision` ist die des Meldebestands: eine Buchung macht sie nicht alt.
+- `GET stock/movements?item=&q=&kind=&location=&from=&to=` (Journal, neueste zuerst; es wird nie geändert oder gelöscht),
+  `GET stock/reservations?item=`.
+- `POST stock/bookings` (`BookingInput`: `quantity` größer 0 ist ein Zugang, kleiner 0 ein Abgang; `locationId` leer = Standardlagerort;
+  `movementDate` leer = heute, nie in der Zukunft), `POST stock/counts` (`{ itemId, locationId, counted }`, bucht die Differenz),
+  `POST stock/transfers` (`{ itemId, fromLocationId, toLocationId, quantity }`): `201` mit dem `MovementDto` (bei einer Umbuchung dem Abgang). Mehr
+  als da ist geht von Hand nicht hinaus: `422 below_zero` am Feld `Quantity`. Mit `Idempotency-Key` lässt sich eine Buchung gefahrlos wiederholen.
+- `GET/POST stock/locations`, `PUT/DELETE stock/locations/{id}` (`revision`; `code` in Großbuchstaben und je Firma eindeutig, `422 code_taken`;
+  genau einer ist der Standard, `422 default_required`; einer mit Bestand oder Bewegungen bleibt, `422 location_in_use`).
+- `GET/POST stock/stocktakes` (`{ id, locationId }`; eine offene je Lagerort, `422 stocktake_open`), `GET stock/stocktakes/{id}`,
+  `PUT stock/stocktakes/{id}` (`{ counts: [{ itemId, counted }], revision }`; nur die genannten Artikel ändern sich, `counted: null` nimmt eine
+  Zählung zurück, `expected` wird beim Zählen neu gelesen), `POST stock/stocktakes/{id}/post` (bucht nur die Differenzen, alle oder keine),
+  `DELETE stock/stocktakes/{id}` (verwirft eine offene). Eine gebuchte ändert sich nie: `422 stocktake_posted`.
+
+`GET changes` nennt `stock.level` und `stock.setting` (beide mit dem `StockLevelDto` des Artikels), `stock.movement`, `stock.location` und
+`stock.stocktake`. Ereignisse: `stock.movement.booked` (je Zeile des Journals, ohne Kosten) und `stock.level.low` (einmal, bis der verfügbare
+Bestand wieder über dem Meldebestand liegt).
+
+Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `unknown_item`, `not_tracked`, `unknown_location`, `location_inactive`, `quantity`,
+`cost`, `date`, `extension`, `below_zero`, `same_location`, `nothing_to_book`, `target_below`, `invalid_code`, `code_taken`, `location_in_use`,
+`default_required`, `stocktake_open`, `stocktake_posted`, `nothing_counted`.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit
