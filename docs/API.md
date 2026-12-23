@@ -176,7 +176,7 @@ des Moduls), alle über `IDocuments` des Kerns:
 | `POST {id}/counter` | Gegenbeleg als Entwurf (`CounterInput`: ohne `lines` Storno, mit `lines` Korrektur; ein Storno, das beim Festschreiben etwas offen lässt, wird zur Korrektur; mit derselben `id` noch einmal: `200` und der vorhandene) |
 | `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs); eine Quelle mit `discountAmount` nur allein, sonst `422 sources_differ` |
 | `GET {id}/chain` | Vorgänger, Nachfolger, Gegenbelege, soweit die Person deren Belegart lesen darf |
-| `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart (braucht deren Leserecht); bei einem Abzug alle negativ |
+| `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart (braucht deren Leserecht); bei einem Abzug alle negativ; am Auftrag darf `target` fehlen, dann sind es die Lieferscheine (W-02) |
 | `GET {id}/pdf` | das PDF (V-07): ein Entwurf frisch mit Stempel „ENTWURF“, ein festgeschriebener Beleg die beim Ausstellen abgelegten Bytes; bei `EInvoiceFormat` `Zugferd` ein PDF/A-3 mit `factur-x.xml` (V-08) |
 | `GET {id}/xml` | das XML der E-Rechnung (V-08, `application/xml`), beim Festschreiben abgelegt und unveränderlich; ein Entwurf und ein Beleg ohne E-Rechnung: `422 no_einvoice` |
 | `GET {id}/preview?page=1&dpi=110` | eine Seite als PNG (bis Seite 100, `dpi` 72 bis 300, für den Druck im Client), Kopfzeile `X-Page-Count`; ein festgeschriebener Beleg aus dem abgelegten Druckmodell |
@@ -199,6 +199,10 @@ Ein Nachfolger bekommt vom Betrag den Anteil nach dem Wert seiner Positionen, de
 E-Rechnung (V-08): `DocumentInput.EInvoiceFormat` (`None`, `Zugferd`, `XRechnung`; nur bei einer Belegart mit `SupportsEInvoice`, sonst
 `422 invalid` am Feld) und `BuyerReference` (Leitweg-ID, höchstens 100 Zeichen; leer übernimmt die des Kontakts). Die Vorgabe der Firma steht in
 der Einstellung `doc.einvoice.defaultFormat` des Kerns; wer sie am Beleg anwendet, entscheidet V-09. Der Vertrag der Wege und Formen liegt in `tests/contracts/documents.json`.
+
+Eine Belegart mit `showPrices: false` (W-02: der Lieferschein) hat für niemanden Preise in Beleg, Liste, Kette und Verlauf; eine mit `onlyFromSource: true`
+entsteht nur aus einem anderen Beleg (`422 source_required`) und nimmt keine eigenen Artikelpositionen an. Ihre Liste findet mit `q` auch die Nummer
+des Belegs, aus dem sie entstand.
 
 Was eine Belegart nicht hat, speichert sie auch nicht (V-06): `hasSupplyDate`, `hasValidUntil` und `hasDueDate` an `DocumentTypeDto` sagen, ob es
 Leistungsdatum, „Gültig bis" und Fälligkeit gibt; ein trotzdem gesendeter Tag wird verworfen. `offersReason` an einer Aktion heißt: ein Grund
@@ -258,13 +262,28 @@ Tabelle dort. Rechte je Art: `sales.quotes.read|write|issue`, `sales.orders.read
 
 - Angebot: `draft` → `send` → `sent` → `accept` → `accepted` oder `reject` → `rejected` (Grund möglich).
 - Auftrag: `open` → `confirm` → `confirmed` → `complete` → `completed`; `cancel` (Grund Pflicht) aus `open` und `confirmed` →
-  `cancelled`. Der Wunschtermin steht in `fields.deliveryDate` (`yyyy-MM-dd`).
+  `cancelled`. `partlyDelivered` und `delivered` sind keine Aktionen, sie folgen den Lieferscheinen (W-02); von dort geht nur `complete`.
+  Der Wunschtermin steht in `fields.deliveryDate` (`yyyy-MM-dd`).
 - `POST sales/quotes/{id}/order` (`{ "lines": [{ "lineId", "quantity" }], "id" }`, beides darf fehlen; `sales.orders.write`): `201` mit dem Auftrag aus
   allem, was offen ist; dieselbe `id` noch einmal: `200` mit demselben Auftrag. Ein nur versendetes Angebot wird dabei angenommen, das
   braucht auch `sales.quotes.write`. `POST sales/orders/from` nimmt nichts an; so ein Auftrag bleibt offen, bis das Angebot angenommen ist.
 - Codes: `quote_not_sent`, `nothing_open`, `quantity_exceeds_open`, `has_successors` (Stornieren: aus dem Auftrag ist schon ein Beleg
   ausgestellt), `counter_not_supported`; als Problem am Beleg `valid_until_before_date`, `reference_too_long` (100 Zeichen),
   `quote_not_accepted`.
+
+Lieferscheine (W-02, Belegart `sales.delivery`, Rechte `sales.deliveries.read|write|issue`) haben eigene Wege mit `DeliveryDto`, ohne Preise, Steuern und
+Zahlungsbedingungen:
+
+- `POST sales/orders/{id}/deliveries` (`{ "lines": [{ "lineId", "quantity" }], "id" }`, beides darf fehlen): `201` mit einem Entwurf über alles, was offen
+  ist; dieselbe `id` noch einmal: `200` mit demselben. `GET sales/orders/{id}/open-quantities` sagt vorher, was offen ist.
+- `GET sales/deliveries` (`q` mit `sales.orders.read` auch mit der Auftragsnummer, `state`, `contact`, `from`, `to`, `page`, `pageSize`; `openFor=invoicing.invoice`: nur, was
+  noch nicht berechnet ist, mit `invoicing.read`), `GET sales/deliveries/{id}`, `GET sales/deliveries/{id}/pdf`.
+- `PUT sales/deliveries/{id}` (`DeliveryInput` mit `revision`; ohne `lines` bleiben die Positionen, eine Zeile nennt ihre `id` und die neue `quantity`),
+  `DELETE sales/deliveries/{id}` (nur Entwürfe).
+- `POST sales/deliveries/{id}/actions/issue` und `/cancel` (Grund Pflicht). Einen Gegenbeleg gibt es nicht.
+- Codes: `quantity_exceeds_open` (außer mit der Einstellung `sales.delivery.allowOver`), `nothing_open`, `order_completed`, `source_not_issued`,
+  `has_successors` (Stornieren: daraus ist eine Rechnung ausgestellt); als Problem am Beleg `delivery_empty`, `delivery_one_order`, `packages_invalid`,
+  `weight_invalid`.
 
 ### `invoicing` (Rechnungen, V-09)
 
@@ -277,7 +296,9 @@ stornieren, gutschreiben), `.export`. Die Nummer kommt beim Ausstellen.
   `GET {id}/chain`. `partiallyPaid` und `paid` sind keine Aktionen: sie folgen dem offenen Betrag.
 - Gutschrift über einen Teil: `POST invoicing/invoices/{id}/counter` (Entwurf), dann `POST invoicing/credit-notes/{id}/actions/issue`. Ohne
   Rechnung gibt es keine (`422 credit_note_alone`), ausgestellt ist sie endgültig.
-- Rechnung aus einem Auftrag, ganz oder in Teilen: `POST invoicing/invoices/from`; ohne `lines` kommt alles Offene (`sales.orders.read` nötig).
+- Rechnung aus einem Auftrag, ganz oder in Teilen: `POST invoicing/invoices/from`; ohne `lines` kommt alles Offene (`sales.orders.read` nötig). Ebenso aus
+  einem oder mehreren Lieferscheinen eines Auftrags (W-02, `sales.deliveries.read`), mit den Preisen des Auftrags. Was offen ist, zählt der Kern an der
+  Position des Lieferscheins und an der des Auftrags, Entwürfe eingeschlossen: Der kleinere Rest gilt, eine Menge steht nie auf zwei Rechnungen.
 - `GET invoicing/invoices` zeigt beide Arten in einer Liste: `status` (`open`, `overdue`, `draft`, `paid`, `cancelled`), `kind` (`invoice`,
   `creditNote`, `cancellation`), `contact`, `period`, `q`, `sort` (`date`, `number`, `gross`, `due`). Je Zeile `open`, `paid`, `overdue`
   und `dunningLevel`. `GET invoicing/invoices/summary` nennt die Anzahl je Ansicht und die offenen Summen je Währung.
@@ -345,7 +366,9 @@ Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nu
 - `GET stock/movements?item=&q=&kind=&location=` (Journal, neueste zuerst; es wird nie geändert oder gelöscht),
   `GET stock/reservations?item=`. Zu welchem Beleg eine Zeile gehört, steht nur mit dem Leserecht seiner Art da: ohne `sales.orders.read` sind
   `orderId`, `orderNumber` und `orderLineId` sowie `referenceType`, `referenceId` und `referenceLabel` eines Auftrags `null`, und weder Suche noch
-  Sortierung kennt die Nummer. Lagerorte und Inventuren als Bezug sieht jeder mit `stock.read`.
+  Sortierung kennt die Nummer; dasselbe gilt für Lieferscheine und `sales.deliveries.read`. Lagerorte und Inventuren als Bezug sieht jeder mit
+  `stock.read`. Aufträge buchen nach der Einstellung `stock.issueOn` ab: `delivery` (Vorgabe) mit dem ausgestellten Lieferschein, `order` mit dem
+  abgeschlossenen Auftrag, nie mit beidem.
 - `POST stock/bookings` (`BookingInput`: `quantity` größer 0 ist ein Zugang, kleiner 0 ein Abgang; `locationId` leer = Standardlagerort;
   `movementDate` leer = heute, nie in der Zukunft), `POST stock/counts` (`{ itemId, locationId, counted }`, bucht die Differenz; eine offene
   Inventur, die den Artikel dort schon gezählt hat, rechnet sie an),

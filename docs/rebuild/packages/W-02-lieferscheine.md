@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [W-01]
-status: offen
+status: fertig
 ---
 
 # W-02 · Lieferscheine und Teillieferung
@@ -100,20 +100,20 @@ trägt bereits `OrderLineId`.
 
 ## Fertig, wenn
 
-- [ ] Test `An_order_is_delivered_in_two_parts`: Auftrag über 10 Stück, Lieferschein über 4 und über 6; offen sinkt auf 6 und 0, der
+- [x] Test `An_order_is_delivered_in_two_parts`: Auftrag über 10 Stück, Lieferschein über 4 und über 6; offen sinkt auf 6 und 0, der
       Auftrag ist erst „teilweise geliefert", dann „geliefert".
-- [ ] Test `Issuing_a_delivery_books_stock_out_once`: Bestand und Reservierung sinken um die gelieferte Menge; dasselbe Ereignis ein
+- [x] Test `Issuing_a_delivery_books_stock_out_once`: Bestand und Reservierung sinken um die gelieferte Menge; dasselbe Ereignis ein
       zweites Mal zugestellt ändert nichts.
-- [ ] Test `More_than_open_is_refused` (`quantity_exceeds_open`) und `An_issued_delivery_cannot_be_changed`.
-- [ ] Test `Cancelling_a_delivery_brings_the_goods_back_and_reopens_the_order`.
-- [ ] Test `Delivered_quantities_are_invoiced_once`: Rechnungsentwurf aus Lieferschein, danach Entwurf aus dem Auftrag enthält nur den Rest.
-- [ ] Test `With_issueOn_order_a_delivery_books_nothing` (die Einstellung entscheidet, wer abbucht; nie beide).
-- [ ] Lieferscheinnummern sind lückenlos (Test des Nummernkreises `sales.delivery` mit zwei gleichzeitigen Ausstellungen).
-- [ ] Das PDF enthält Nummer, Lieferanschrift und Positionen ohne Preise (Textprüfung wie in den PDF-Tests von V-07).
-- [ ] Ende zu Ende: Auftrag bestätigen, Teillieferung ausstellen, im Lagerjournal steht „Lieferschein LS-…", Rest liefern, Rechnung
+- [x] Test `More_than_open_is_refused` (`quantity_exceeds_open`) und `An_issued_delivery_cannot_be_changed`.
+- [x] Test `Cancelling_a_delivery_brings_the_goods_back_and_reopens_the_order`.
+- [x] Test `Delivered_quantities_are_invoiced_once`: Rechnungsentwurf aus Lieferschein, danach Entwurf aus dem Auftrag enthält nur den Rest.
+- [x] Test `With_issueOn_order_a_delivery_books_nothing` (die Einstellung entscheidet, wer abbucht; nie beide).
+- [x] Lieferscheinnummern sind lückenlos (Test des Nummernkreises `sales.delivery` mit zwei gleichzeitigen Ausstellungen).
+- [x] Das PDF enthält Nummer, Lieferanschrift und Positionen ohne Preise (Textprüfung wie in den PDF-Tests von V-07).
+- [x] Ende zu Ende: Auftrag bestätigen, Teillieferung ausstellen, im Lagerjournal steht „Lieferschein LS-…", Rest liefern, Rechnung
       aus beiden Lieferscheinen; die Belegkette zeigt Auftrag, zwei Lieferscheine, eine Rechnung.
-- [ ] Ist `stock` aus, lassen sich Lieferscheine weiter ausstellen; es wird nichts gebucht und nichts fehlt in der Oberfläche.
-- [ ] Vertragstest für die neuen Endpunkte; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Ist `stock` aus, lassen sich Lieferscheine weiter ausstellen; es wird nichts gebucht und nichts fehlt in der Oberfläche.
+- [x] Vertragstest für die neuen Endpunkte; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -124,3 +124,47 @@ trägt bereits `OrderLineId`.
 - Abbuchen darf unter null gehen (wie in Generation 2 beim abgeschlossenen Auftrag): Die Ware ist tatsächlich gegangen, das Lager zeigt
   den Fehlbestand. Eine Sperre „nur liefern, was da ist" ist eine Warnung im Editor über `IStockReader`, kein Verbot.
 - Wechselt eine Firma `stock.issueOn` im laufenden Betrieb, gilt der neue Wert für Belege ab diesem Zeitpunkt; nichts wird nachgebucht.
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Was offen ist, zählt der Kern in beide Richtungen.** Eine Position zählt gegen alle Belege, aus denen sie entstand; der kleinste Rest gilt. Darum braucht die
+  Rechnung aus dem Lieferschein kein eigenes Zählwerk. `Invoice.Predecessors` ist jetzt Auftrag und Lieferschein.
+- **Regel „nie zweimal berechnet":** Eine Menge auf einer Rechnung, auch auf einem Entwurf, zählt an der Position des Lieferscheins und an der des Auftrags; offen ist
+  der kleinere Rest. Der Kern sperrt vorher die ganze Kette mit dem Auftrag, zwei Entwürfe im selben Moment laufen nacheinander. Nach einer ausgestellten
+  Gutschrift, einer stornierten Rechnung oder einem gelöschten Entwurf ist die Menge genau einmal wieder frei.
+- **Lieferschein stornieren** geht nicht, solange eine ausgestellte Rechnung daraus gilt (`has_successors`). Ein Entwurf hält nicht auf, lässt sich danach aber nicht mehr
+  ausstellen (`source_cancelled`).
+- **Mehr geliefert als bestellt** (`sales.delivery.allowOver`): Berechnet wird höchstens die Menge des Auftrags.
+- **Rabatt als Betrag:** Mehrere Lieferscheine eines solchen Auftrags gehen nicht in einen Entwurf (`sources_differ`, Regel aus V-04), nur einzeln.
+- **`GET orders/{id}/open-quantities`** antwortet mit `DocumentOpenQuantity` des Kerns; ohne `target` sind es die Lieferscheine. `OpenQuantityDto` (mit Name, Einheit, Entwurf)
+  nimmt nur der Reiter am Auftrag.
+- **Lieferdatum** ist das Leistungsdatum des Kerns (`SupplyDate`), kein eigenes Feld. Die Rechnung aus Lieferscheinen bekommt es als Leistungsdatum oder Zeitraum.
+- **Preise** liegen am gespeicherten Lieferschein (die Rechnung braucht sie), verlassen den Kern aber nie: nicht in DTO, Liste, Summe, Kette, Verlauf, Ereignis. Auf dem
+  Papier stehen sie nur mit `sales.delivery.showPrices` und nur für jemanden mit `sales.orders.read`.
+- **Auftrag am Lieferschein:** Nummer und Id sieht nur, wer Aufträge lesen darf, auch über die Suche. Auf dem Papier für den Kunden steht die Nummer immer.
+- **Käufer** ist der des Auftrags und lässt sich am Lieferschein nicht ändern, die Lieferanschrift schon. Im Anschriftfeld des Papiers steht die Lieferanschrift.
+- **Gegenbeleg:** Für Lieferscheine gibt es keinen (`counter_not_supported`), nur das Storno mit Grund.
+- **Zustände des Auftrags:** `partlyDelivered` und `delivered` folgen den ausgestellten Lieferscheinen, niemand setzt sie. Aus einem abgeschlossenen Auftrag entsteht kein
+  neuer (`order_completed`); wird sein Lieferschein storniert, ist der Auftrag wieder offen.
+- **Lager:** Es zählt die Einstellung in dem Moment, in dem das Ereignis ankommt. Nach einem Wechsel mitten im Auftrag bucht das Lager nur, was laut Journal noch fehlt. Kommt
+  das Storno vor dem Ausstellen an, bucht keines von beiden. Das Storno bucht genau zurück, was das Journal nennt, an denselben Lagerort (ist der inzwischen
+  aus, an den Standard).
+- **Bezug im Lagerjournal:** Er nennt jetzt die Art des Belegs, „Lieferschein LS-…" und auch „Auftrag AU-…".
+
+### Für die nächsten Pakete
+
+- **Neue Belegart ohne Preise oder nur aus einem anderen Beleg** (W-03 Wareneingang, E-08): `ShowPrices = false`, `OnlyFromSource = true`, `MovesGoods` an der
+  `DocumentTypeDefinition`; dazu `NumberAtSetting`, `AllowOverSetting`, `PaperPricesSetting` mit `PaperPricesPermission`. Der Kopf ist `_DocumentGoodsHead`, ein Hinweis unter
+  einer Position kommt aus `DocumentEditPage.LineNotesAsync`.
+- **Liste „noch nicht …":** `DocumentQuery.OpenFor` nennt die Zielart; an der Seite ist es der Filter `open=<Belegart>`.
+- **Felder, die nicht in den Verlauf gehören, je Datensatz:** `IAuditSelective` neben `[NoAudit]`.
+- **V-11 (Versand):** Das PDF kommt über `IDocumentOutput` und hat Preise nur, wenn der, der sendet, Aufträge lesen darf. Soll der Kunde sie immer bekommen, muss V-11 das
+  Papier als System holen.
+- **E-02 (Serien, Chargen):** Der Lieferschein bucht in `OrderStock.IssueAsync` (`ReferenceType = "sales.delivery"`), nicht über `IStockBooking`: Buchung und Reservierung gehören in
+  eine Transaktion. `DeliveryIssuedEvent.Lines` nennt je Position die des Auftrags (`OrderLineId`), noch nicht die des Lieferscheins.
+- **E-03 (Versand):** Versandart, Paketnummer, Pakete und Gewicht sind Felder der Belegart (`fields.shippingMethod`, `trackingNumber`, `packages`, `weight`).
+- **E-07 (Abschlag, Schlussrechnung):** Die Schlussrechnung zählt über dieselbe Kette.
+- **D-06, D-07:** Eigene Wege mit `DeliveryDto` (`docs/API.md`, Abschnitt `sales`); `GET changes` nennt Lieferscheine als `kernel.document`, ohne Preise.
+- **Demodaten:** ein Auftrag für „Nordlicht Audio GmbH", zur Hälfte geliefert mit LS-…-0204 wie im Mockup.
