@@ -199,8 +199,7 @@ der Einstellung `doc.einvoice.defaultFormat` des Kerns; wer sie am Beleg anwende
 
 Was eine Belegart nicht hat, speichert sie auch nicht (V-06): `hasSupplyDate`, `hasValidUntil` und `hasDueDate` an `DocumentTypeDto` sagen, ob es
 Leistungsdatum, „Gültig bis" und Fälligkeit gibt; ein trotzdem gesendeter Tag wird verworfen. `offersReason` an einer Aktion heißt: ein Grund
-ist möglich, `requiresReason`: er ist Pflicht. Quellen bleiben gesperrt, solange ein Nachfolger aus ihnen entsteht oder ausgestellt wird: zwei
-Aufrufe im selben Moment nehmen nie dieselbe Menge, der zweite bekommt `422 quantity_exceeds_open`.
+ist möglich, `requiresReason`: er ist Pflicht.
 
 ## Endpunkte der Module
 

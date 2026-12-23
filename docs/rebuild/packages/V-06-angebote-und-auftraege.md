@@ -174,15 +174,19 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
   angenommen wird; eine Ablehnung lässt es, wie es war. Einleitung und Schlusstext gehen wie der ganze Beleg vom Angebot in den Auftrag; die Texte
   der Einstellungen gelten nur für neue Aufträge.
 - **Belegkern, für alle Belegarten** (nötig, weil Angebote und Aufträge es als erste brauchen):
-  - Quellen sind gesperrt, solange ein Nachfolger aus ihnen entsteht oder ausgestellt wird (`DocumentService.Sources.cs`). Zwei Klicks im selben
-    Moment nehmen nie dieselbe Menge; Stornieren wartet auf den Nachfolger, der gerade ausgestellt wird.
   - `DocumentEffect.Cancel` geht auch aus einem Entwurf (offener Auftrag); der Beleg war nie festgeschrieben, sein PDF ist das eines Entwurfs.
   - `HasSupplyDate`, `HasValidUntil`, `HasDueDate` an `DocumentTypeDefinition`: Was eine Art nicht hat, zeigt der Editor nicht und speichert der Kern nicht.
   - `RecordType` an `DocumentTypeDefinition`: Reiter, Aktionen und Dateien der eigenen Datensatzart stehen in der Ansicht des Belegs.
   - `OffersReason` an `DocumentTransition` (Grund möglich, nicht Pflicht); `DocumentValidationContext.SourcesAsync` (woraus ein Beleg entsteht).
   - `IDocuments.SummaryAsync` (Anzahl und Summen je Währung) für Kacheln und Zähler, `DocumentQuery.ValidUntilTo`.
   - `DocumentViewPage.SuccessorHandler` und `OffersSuccessor`; `DocumentApi.MapDocumentType` nimmt die Vorgaben aus dem Scope der Anfrage.
+  - `DemoSeeder` macht den Seeder eines Moduls erst in der Firma: Vorher bekam er von anderen Modulen immer den leeren Lesevertrag (`IContactReader`).
   - Eine Kopie steht im Verlauf („Aus AN-2026-0188 kopiert", Aktion `copied`).
+- **Sperren:** Das Modul nimmt keine eigenen; es gilt die eine Regel des Belegkerns (R-01). Bewiesen am echten Auftrag:
+  `Two_clicks_at_the_same_moment_make_one_order`, `Cancelling_waits_for_the_successor_that_is_being_issued`.
+- **`has_successors`** sagt auch dem, der den Nachfolger nicht lesen darf, dass es einen gibt, aber nicht welchen.
+- **`GET changes`** nennt den Beleg als `kernel.document` mit Id und Revision, ohne `record`: Der Belegkern meldet keinen Leser an. Den Inhalt
+  holt der Client an der Adresse der Belegart (D-06 entscheidet, ob ein Leser dazukommt).
 - **Gegenbelege:** keinen Schalter gebaut; `SalesValidator` lehnt mit `counter_not_supported` ab, auch den Entwurf.
 - **„Kopieren"** gibt es am Angebot, nicht am Auftrag (so der Umfang).
 - **Seite `/sales/Contact`** (Reiter am Kontakt): Sie prüft beide Leserechte selbst, weil eines genügt, und steht deshalb in
