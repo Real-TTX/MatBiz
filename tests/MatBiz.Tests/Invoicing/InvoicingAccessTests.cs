@@ -15,6 +15,7 @@ using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Sales;
 using MatBiz.Tests.Client;
+using MatBiz.Tests.Contacts;
 using MatBiz.Tests.Support;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
@@ -226,7 +227,7 @@ public sealed class InvoicingAccessTests(InvoicingFactory app)
         using var client = app.ClientAs(admin);
         var input = await app.InputAsync(admin, InvoicingDocuments.CreditNote, await app.CustomerAsync(admin), Line("Gutschrift", 1m, 10m));
         using var refused = await client.PostJsonAsync(CreditNotes, input);
-        await refused.ProblemAsync(HttpStatusCode.BadRequest, "credit_note_alone");
+        await refused.ProblemAsync(HttpStatusCode.UnprocessableEntity, "credit_note_alone");
         Assert.Equal(0, (await client.GetJsonAsync<DocumentPage>(CreditNotes)).Total);
 
         // the one of an invoice is changed there as every draft

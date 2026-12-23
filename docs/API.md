@@ -263,6 +263,26 @@ Tabelle dort. Rechte je Art: `sales.quotes.read|write|issue`, `sales.orders.read
   ausgestellt), `counter_not_supported`; als Problem am Beleg `valid_until_before_date`, `reference_too_long` (100 Zeichen),
   `quote_not_accepted`.
 
+### `invoicing` (Rechnungen, V-09)
+
+Zwei Belegarten des Belegkerns (siehe „Belege"): `invoicing/invoices` (`invoicing.invoice`) und `invoicing/credit-notes`
+(`invoicing.creditNote`), je mit allen Wegen der Tabelle dort. Rechte für beide: `invoicing.read`, `.write`, `.issue` (ausstellen,
+stornieren, gutschreiben), `.export`. Die Nummer kommt beim Ausstellen.
+
+- Rechnung: `draft` → `issue` → `issued`; `cancel` (Grund Pflicht) aus `issued`, `partiallyPaid` und `paid` → `cancelled`. Das Stornieren
+  schreibt die Gutschrift über alles, was noch steht, gleich mit und stellt sie aus; die Antwort ist die Rechnung, die Gutschrift steht in
+  `GET {id}/chain`. `partiallyPaid` und `paid` sind keine Aktionen: sie folgen dem offenen Betrag.
+- Gutschrift über einen Teil: `POST invoicing/invoices/{id}/counter` (Entwurf), dann `POST invoicing/credit-notes/{id}/actions/issue`. Ohne
+  Rechnung gibt es keine (`422 credit_note_alone`), ausgestellt ist sie endgültig.
+- Rechnung aus einem Auftrag, ganz oder in Teilen: `POST invoicing/invoices/from`; ohne `lines` kommt alles Offene (`sales.orders.read` nötig).
+- `GET invoicing/invoices` zeigt beide Arten in einer Liste: `status` (`open`, `overdue`, `draft`, `paid`, `cancelled`), `kind` (`invoice`,
+  `creditNote`, `cancellation`), `contact`, `period`, `q`, `sort` (`date`, `number`, `gross`, `due`). Je Zeile `open`, `paid`, `overdue`
+  und `dunningLevel`. `GET invoicing/invoices/summary` nennt die Anzahl je Ansicht und die offenen Summen je Währung.
+- `GET invoicing/invoices/{id}/balance`: `open` = `payable` + `credited` (nie positiv) − `paid` − `settled`. Negativ heißt überzahlt.
+  Zahlungen bucht das Modul `payments`, nicht diese API.
+- Codes: `credit_note_alone`, `counter_drafts` (erst den Entwurf der Gutschrift ausstellen oder löschen); als Problem
+  am Beleg `invoice_negative` (sperrt), `seller_tax_id_missing`, `discount_exceeds_source`, `discount_left` (Hinweise).
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit

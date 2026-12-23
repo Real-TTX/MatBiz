@@ -1,3 +1,4 @@
+using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
