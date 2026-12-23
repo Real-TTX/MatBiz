@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Backup;
 using MatBiz.Contracts.Todos;
 using MatBiz.Host.Data;
+using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Todos;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ namespace MatBiz.Host.Backup;
 /// <param name="PlanId">The plan that shows: the one that failed, else the one that is on; null without a plan.</param>
 /// <param name="PlanName">Its name.</param>
 /// <param name="NextRunAt">When it runs next (UTC); null while it is off.</param>
-/// <param name="LastOkAt">When a backup to MatCloud succeeded last (UTC).</param>
+/// <param name="LastOkAt">When a backup to the account that is connected now succeeded last (UTC).</param>
 /// <param name="LastOkSize">The size of that backup.</param>
 /// <param name="FailedAt">When the newest run of a plan failed (UTC); null while every plan's newest run succeeded.</param>
 /// <param name="Failure">Why, in words (MatCloud's own when it refused).</param>
@@ -23,7 +24,7 @@ internal sealed record CloudBackupState(
 /// The backups to MatCloud at a glance (C-05), from the plans and runs in the database: for the card and the page of the connection, the page of the
 /// backups and "Zu erledigen". Asks nobody outside. A failure stands until a run of the same plan succeeds.
 /// </summary>
-internal sealed class CloudBackups(HostDbContext db, IBizHost host)
+internal sealed class CloudBackups(HostDbContext db, IBizHost host, ICloudAccount cloud)
 {
     /// <summary>The state; for administrators of the installation.</summary>
     public async Task<CloudBackupState> StateAsync(CancellationToken ct = default)
@@ -35,6 +36,9 @@ internal sealed class CloudBackups(HostDbContext db, IBizHost host)
 
         var plans = await db.BackupPlan.AsNoTracking().Where(p => p.Target!.Kind == BackupTargetKind.MatCloud).OrderByDescending(p => p.IsEnabled).ThenBy(p => p.Id)
             .Select(p => new { p.Id, p.AppId, p.Name, p.IsEnabled, p.NextRunAt, Target = p.Target!.Name }).ToListAsync(ct);
+
+        // a backup of an earlier connection may lie in another account
+        var since = plans.Count == 0 ? null : (await cloud.StatusAsync(ct)).Since?.UtcDateTime;
         (DateTime At, long Size)? ok = null;
         (DateTime At, string? Message)? failed = null;
         var shown = plans.FirstOrDefault();
@@ -43,7 +47,7 @@ internal sealed class CloudBackups(HostDbContext db, IBizHost host)
             // a plan that wrote to a NAS before: its runs there say nothing about MatCloud
             var runs = db.BackupRun.AsNoTracking().Where(r => r.PlanId == plan.Id && r.TargetName == plan.Target && r.Status != BackupRunStatus.Running)
                 .OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id);
-            if (await runs.Where(r => r.Status == BackupRunStatus.Ok).Select(r => new { r.StartedAt, r.Size }).FirstOrDefaultAsync(ct) is { } last && (ok is null || last.StartedAt > ok.Value.At))
+            if (since is not null && await runs.Where(r => r.Status == BackupRunStatus.Ok && r.StartedAt >= since).Select(r => new { r.StartedAt, r.Size }).FirstOrDefaultAsync(ct) is { } last && (ok is null || last.StartedAt > ok.Value.At))
             {
                 ok = (last.StartedAt, last.Size);
             }

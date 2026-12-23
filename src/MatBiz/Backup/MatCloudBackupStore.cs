@@ -44,11 +44,31 @@ internal sealed class MatCloudBackupStore(ICloudAccount cloud, BackupPaths paths
             throw new BackupStoreException(Text.T("backup.Cloud.TooLarge", BackupFormat.Size(content.Length), BackupFormat.Size(MaxBytes)));
         }
 
+        // asked before the bytes go out: MatCloud answers a refused upload before it has read them, and that answer may get lost on the way
+        var size = content.Length;
+        RefuseWhenFull(await InWordsAsync(() => cloud.ListBackupsAsync(ct)), size);
+
         content.Position = 0;
         var sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(content, ct));
         content.Position = 0;
-        var stored = await InWordsAsync(() => cloud.UploadBackupAsync(name, content, MaxKept, encrypted: true, ct));
-        if (stored.Size != content.Length || !string.Equals(stored.Sha256, sha, StringComparison.OrdinalIgnoreCase))
+        var stored = await InWordsAsync(async () =>
+        {
+            try
+            {
+                return await cloud.UploadBackupAsync(name, content, MaxKept, encrypted: true, ct);
+            }
+            catch (BizException ex) when (ex.Code == CloudErrors.Unreachable)
+            {
+                // something else may have filled the storage meanwhile
+                if (await StorageAsync(ct) is { } now)
+                {
+                    RefuseWhenFull(now, size);
+                }
+
+                throw;
+            }
+        });
+        if (stored.Size != size || !string.Equals(stored.Sha256, sha, StringComparison.OrdinalIgnoreCase))
         {
             throw new BackupStoreException(Text.T("backup.Cloud.Differs"));
         }
@@ -115,6 +135,38 @@ internal sealed class MatCloudBackupStore(ICloudAccount cloud, BackupPaths paths
         catch (BizException ex) when (ex.Code != "forbidden")
         {
             return new BackupCheckDto(false, Text.T(ex.TextKey, [.. ex.Args]));
+        }
+    }
+
+    /// <summary>
+    /// A full storage in words, by the same sum as MatCloud: what is free plus the backups of this installation the upload would push out. MatCloud decides
+    /// itself when both numbers were right a moment ago.
+    /// </summary>
+    private static void RefuseWhenFull(CloudStorageDto storage, long size)
+    {
+        if (storage.QuotaBytes is not { } quota)
+        {
+            return;
+        }
+
+        var leaving = storage.Backups.Where(b => b.OwnDevice).OrderByDescending(b => b.CreatedAt).Skip(MaxKept - 1).Sum(b => b.Size);
+        var free = Math.Max(0, quota - storage.UsedBytes + leaving);
+        if (free == 0 || size > free)
+        {
+            throw new BackupStoreException(Text.T("backup.Cloud.Full", BackupFormat.Size(size), BackupFormat.Size(free)));
+        }
+    }
+
+    /// <summary>The storage, or null when MatCloud does not say.</summary>
+    private async Task<CloudStorageDto?> StorageAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await cloud.ListBackupsAsync(ct);
+        }
+        catch (BizException)
+        {
+            return null;
         }
     }
 

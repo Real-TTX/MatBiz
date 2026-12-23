@@ -38,7 +38,7 @@ aus Generation 2; neu ist, dass er jedes Schema der Module mitnimmt und hinter e
 1. **Port der reinen Teile** nach `src/MatBiz/Backup/` (Host aus F-02): `BackupCrypto` (AES-GCM in Blöcken von 1 MiB,
    Schlüssel aus dem Kennwort mit PBKDF2, 310 000 Runden), `BackupRetention.ToDelete`, `BackupSchedule.Next` (stündlich, täglich,
    wöchentlich, monatlich, in der Zeitzone der Installation, mit Zeitumstellung), `BackupNames` (`matbiz-<name>-<yyyyMMdd-HHmmss>.mbbackup`,
-   verschlüsselt `.mbbackup.enc`).
+   verschlüsselt `.mbbackup.enc`; seit C-05 steht nach dem Namen `_` und die Kennung des Plans).
 2. **`DatabaseArchive`:** exportiert jede Tabelle jedes Schemas außer den Schemas von PostgreSQL, also Kern, Konten und alle Module, auch
    ausgeschaltete, mit ihren Migrationshistorien. Keine Liste von Modulen im Code: Was in der Datenbank liegt, wird gesichert.
 3. **Archiv und Manifest:** ein ZIP mit `manifest.json` (`format: 2`, `app`, `appVersion`, `createdUtc`, `scope`, neueste Migration je

@@ -62,13 +62,13 @@ internal sealed class LoginModel(SignInService signIn, SetupService setup, TwoFa
     /// <summary>The address of the local form, with the same way back.</summary>
     public string LocalSignInUrl => WithReturn(SignInGate.LoginPath + "?local=1");
 
-    /// <summary>Whether "Forgot your password?" is offered (K-24): only with mail and the public address.</summary>
+    /// <summary>Whether "Forgot your password?" is offered (K-24): only with mail and the public address, by what is known (C-05).</summary>
     public bool CanReset { get; private set; }
 
     public async Task<IActionResult> OnGetAsync()
     {
         Prepare();
-        CanReset = await accountMail.IsAvailableAsync(Ct);
+        CanReset = accountMail.OffersReset();
         if (await setup.IsNeededAsync(Ct))
         {
             return LocalRedirect("/Account/Setup");
@@ -103,7 +103,7 @@ internal sealed class LoginModel(SignInService signIn, SetupService setup, TwoFa
     {
         // a posted form is the local sign-in; on an error it shows the form again
         Prepare();
-        CanReset = await accountMail.IsAvailableAsync(Ct);
+        CanReset = accountMail.OffersReset();
         Local = true;
         if (string.IsNullOrWhiteSpace(Email))
         {

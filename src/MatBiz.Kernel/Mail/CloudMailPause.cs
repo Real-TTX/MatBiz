@@ -50,13 +50,8 @@ public sealed class CloudMailPause
         _ => "mail.Cloud.Stopped",
     };
 
-    /// <summary>MatCloud takes no mail for <paramref name="length"/>, because of <paramref name="code"/> (<see cref="CloudErrors"/>). Returns until when.</summary>
-    internal async Task<DateTimeOffset> BeginAsync(string code, TimeSpan length, CancellationToken ct)
-    {
-        var until = _host.Clock.GetUtcNow() + length;
-        await WriteAsync(until.ToString("O", CultureInfo.InvariantCulture), code, ct);
-        return until;
-    }
+    /// <summary>MatCloud takes no mail until <paramref name="until"/>, because of <paramref name="code"/> (<see cref="CloudErrors"/>).</summary>
+    internal Task BeginAsync(string code, DateTimeOffset until, CancellationToken ct) => WriteAsync(until.ToString("O", CultureInfo.InvariantCulture), code, ct);
 
     /// <summary>MatCloud takes mails again: one went out, or MatBiz was connected anew.</summary>
     public async Task EndAsync(CancellationToken ct = default)

@@ -18,6 +18,29 @@ namespace MatBiz.Tests.Mail;
 public sealed class MailDeliveryTests(MailFactory app)
 {
     [DatabaseFact]
+    public async Task A_test_mail_is_finished_also_when_the_person_leaves_the_page()
+    {
+        var company = await app.CompanyAsync("Verlassen");
+        using var left = new CancellationTokenSource();
+        app.Transport.Preparing = async ct =>
+        {
+            await left.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+        };
+        try
+        {
+            Assert.Null(await app.AsAsync(TestActors.Person(company.Id, KernelRights.MailManage), sp => sp.GetRequiredService<IMail>().SendTestAsync("kunde@example.com", left.Token)));
+        }
+        finally
+        {
+            app.Transport.Preparing = null;
+        }
+
+        Assert.True(left.IsCancellationRequested);
+        Assert.Equal(MailDeliveryState.Sent, Assert.Single(await app.DeliveriesAsync(company.Id)).State);
+    }
+
+    [DatabaseFact]
     public async Task A_queued_mail_is_sent_and_its_content_is_removed()
     {
         var company = await app.CompanyAsync("Versand");

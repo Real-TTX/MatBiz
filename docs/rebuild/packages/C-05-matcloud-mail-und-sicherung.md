@@ -167,13 +167,35 @@ Cloud (Tageslimit 429, voller Speicher 507) erscheinen wörtlich und zerstören 
 - **429, 403, 503:** Pause von einer Stunde für alle Firmen, weil sie sich das Konto teilen. Die Mail, die es erfuhr, zeigt den Satz von MatCloud, die
   übrigen und die Seiten aller Firmen den eigenen von MatBiz. Eine gelungene Mail oder eine neue Verbindung beendet die Pause.
 - **Sicherung:** Hochgeladen wird nur, was mit `.mbbackup.enc` endet und auch so beginnt; danach zählen Größe und SHA-256 der Antwort. Ältere gehen erst
-  nach einem gelungenen Hochladen, nur eigene (`OwnDevice`, vor dem Löschen frisch gefragt) und nur die desselben Plans. Wird MatBiz mittendrin
-  beendet, steht der Lauf als fehlgeschlagen da und der Plan bleibt fällig. „Jetzt sichern" läuft zu Ende, auch wenn die Seite verlassen wird.
+  nach einem gelungenen Hochladen, nur eigene (`OwnDevice`, vor dem Löschen frisch gefragt) und nur die desselben Plans. „Jetzt sichern" läuft zu
+  Ende, auch wenn die Seite verlassen wird. Endet MatBiz mittendrin, auch hart, steht der Lauf nach dem Start als fehlgeschlagen da; ein geplanter
+  bleibt fällig.
+- **Voller Speicher:** Vor dem Hochladen fragt MatBiz, ob die Sicherung passt (frei plus die eigenen, die sie verdrängt, wie MatCloud rechnet). MatCloud
+  lehnt ab, bevor es die Bytes liest; deshalb fragt das Hochladen mit `Expect: 100-continue`, und reißt die Leitung trotzdem, wird noch einmal nachgesehen.
 - **Sätze von MatCloud** (nur bei Mail und Sicherung) stehen als Zitat, höchstens 300 Zeichen, ohne Steuerzeichen und ohne den Schlüssel des Geräts.
 - **Zurückgespielte Kopie.** Hat der Server beim Zurückspielen eine eigene Verbindung, bleibt sie, und die des Originals wird nicht übernommen. Sonst kommt
   die Verbindung mit der Sicherung zurück (dasselbe Gerät), und alle Pläne nach MatCloud sind danach ausgeschaltet. Beides sagt das Ergebnis der
   Wiederherstellung; die Auswahl aus MatCloud sagt vorher, dass nur ein Server dorthin sichern soll. MatCloud selbst kann Original und Kopie nicht
   unterscheiden: Wer den Plan auf der Kopie einschaltet, während das Original läuft, teilt sich mit ihm die letzten zehn.
+
+Nach der Prüfung (23.12.2026):
+
+- **Wem eine Sicherung gehört, steht in ihrem Namen:** `matbiz-<name>_<Plan>-<Zeit>.mbbackup[.enc]`, `<Plan>` sind die letzten zwölf Zeichen der Kennung
+  des Plans. Das gilt auch für Ordner und NAS (K-19). Umbenennen ändert daran nichts, ein neuer Plan mit altem Namen übernimmt nichts, und zwei
+  Installationen auf derselben Freigabe räumen sich nichts weg. Alte Namen ohne Kennung bleiben lesbar; die Aufbewahrung zählt sie nur, wenn ein Lauf
+  des Plans sie nennt (Läufe bleiben 90 Tage). Die übrigen alten bleiben liegen, bis jemand sie löscht.
+- Zwei Pläne, deren Namen denselben Dateinamen ergäben, werden am Feld „Name" abgelehnt.
+- Der Ausgang eines Laufs wird zuerst und für sich geschrieben, dann der Plan, so wie er inzwischen ist. Auch die Aufbewahrung gilt nach den Regeln von
+  jetzt; ist der Plan weg oder an einem anderen Ziel, bleibt alles liegen.
+- „Letzte Sicherung" zählt nur seit der jetzigen Verbindung (es kann ein anderes Konto sein). Ein Fehlschlag bleibt stehen, bis ein Lauf gelingt, auch wenn
+  das Ziel umbenannt oder neu verbunden wird. Ein Ziel wechselt nicht zwischen MatCloud und einer anderen Art.
+- Das Protokoll einer Firma nennt bei einem Fehlschlag nach MatCloud nur, dass er fehlschlug; die Worte von MatCloud stehen auf den Seiten der Administratoren.
+- **Wieder eingeschaltet:** Findet „Prüfen" MatBiz in MatCloud ausgeschaltet, fragt die nächste wartende Mail trotzdem nach; antwortet MatCloud, gehen
+  die Mails von selbst weiter.
+- Ob die Pause geschrieben werden konnte, ändert am Ausgang einer Mail nichts.
+- **Anmelden wartet nie auf MatCloud:** Die Seite nimmt, was bekannt ist; ein „Nein" lässt `MailQuestion` daneben neu fragen (höchstens einmal je Minute).
+- **Kein Kennwort-Link, der tot ankommt:** Warten Mails länger als 15 Minuten, wird „Kennwort vergessen?" nicht angeboten. `MailRequest.ValidUntil` (Kopfzeile
+  `Expires`) lässt eine Mail, die ihren Link überlebt, scheitern statt hinausgehen, auf jedem Weg. Einladungen gelten sieben Tage und warten.
 
 Abweichungen:
 

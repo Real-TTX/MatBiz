@@ -1,13 +1,18 @@
 using System.Net;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Accounts;
 using MatBiz.Contracts.Connections;
 using MatBiz.Contracts.Mail;
 using MatBiz.Contracts.Rights;
+using MatBiz.Contracts.Settings;
 using MatBiz.Domain.Mail;
+using MatBiz.Host.Accounts;
+using MatBiz.Kernel.Accounts;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
+using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Texts;
 using MatBiz.Tests.Accounts;
 using MatBiz.Tests.Backup;
@@ -98,10 +103,10 @@ public sealed class CloudMailTests(CloudFactory app)
         {
             var status = await StatusAsync(company);
             Assert.Equal((true, "mail.Cloud.Limit", start + TimeSpan.FromHours(1)), (status.Available, status.MessageKey, status.PausedUntil));
-            Assert.Contains("Das Tageslimit von MatCloud ist erreicht", await app.ClientAs(TestActors.Admin(company)).AssertPageAsync("/Settings/Mail"), StringComparison.Ordinal);
+            Assert.Contains("Das Mail-Limit von MatCloud ist erreicht", await app.ClientAs(TestActors.Admin(company)).AssertPageAsync("/Settings/Mail"), StringComparison.Ordinal);
         }
 
-        Assert.Contains("Das Tageslimit von MatCloud ist erreicht", await app.ClientAs(TestActors.Administrator()).AssertPageAsync("/Settings/Connections"), StringComparison.Ordinal);
+        Assert.Contains("Das Mail-Limit von MatCloud ist erreicht", await app.ClientAs(TestActors.Administrator()).AssertPageAsync("/Settings/Connections"), StringComparison.Ordinal);
 
         // nobody asks during the hour, also for a mail that comes in now
         app.Clock.Advance(TimeSpan.FromMinutes(50));
@@ -386,6 +391,212 @@ public sealed class CloudMailTests(CloudFactory app)
         Assert.Single(app.Cloud.With(subject));
     }
 
+    [DatabaseFact]
+    public async Task Switched_on_again_in_MatCloud_the_mails_go_out_by_themselves()
+    {
+        await app.ConnectedAsync();
+        var company = await CompanyAsync("Ausgeschaltet");
+        var subject = Subject("Rechnung");
+        await QueueAsync(company.Id, new MailRequest("kunde@example.com", null, subject, "Text"));
+        app.Cloud.AppSwitchedOff = true;
+        Assert.Equal(CloudState.SwitchedOff, (await app.CloudAsync(c => c.CheckAsync())).State);
+
+        // off for two rounds: the mail waits, and says why
+        for (var i = 0; i < 2; i++)
+        {
+            await SendAsync();
+            var waiting = Assert.Single(await RowsAsync(company.Id));
+            Assert.Equal((MailDeliveryState.Pending, 0, Text.In("de", "mail.Cloud.SwitchedOff")), (waiting.State, waiting.Attempts, waiting.Error));
+            app.Clock.Advance(TimeSpan.FromMinutes(61));
+        }
+
+        // switched on over there, and nobody presses "Prüfen"
+        app.Cloud.AppSwitchedOff = false;
+        await SendAsync();
+
+        Assert.Equal(MailDeliveryState.Sent, Assert.Single(await RowsAsync(company.Id)).State);
+        Assert.Single(app.Cloud.With(subject));
+        Assert.Equal(CloudState.Connected, (await app.CloudAsync(c => c.StatusAsync())).State);
+    }
+
+    [DatabaseFact]
+    public async Task A_pause_that_cannot_be_written_changes_nothing_about_the_mail()
+    {
+        await app.ConnectedAsync();
+        var company = await CompanyAsync("Datenbank");
+        foreach (var command in new[] { "FROM kernel.\"Setting\"", "UPDATE kernel.\"Setting\"" })
+        {
+            // a pause that is over by now stands in the database
+            app.Cloud.LosesMailAnswer = true;
+            await QueueAsync(company.Id, new MailRequest("kunde@example.com", null, Subject("Vorher"), "Text"));
+            await SendAsync();
+            app.Clock.Advance(TimeSpan.FromMinutes(11));
+
+            // the mail is over there; then the database does not take that the pause ended, or that one began
+            foreach (var lost in new[] { false, true })
+            {
+                var subject = Subject("Rechnung");
+                await QueueAsync(company.Id, new MailRequest("kunde@example.com", null, subject, "Text"));
+                app.Cloud.LosesMailAnswer = lost;
+                app.Cloud.MailTaken = () => app.DatabaseBreak.Next = command;
+                var broken = app.DatabaseBreak.Broken;
+                await SendAsync();
+                Assert.Equal(broken + 1, app.DatabaseBreak.Broken);
+
+                app.Cloud.MailTaken = null;
+                app.Cloud.LosesMailAnswer = false;
+                app.Clock.Advance(TimeSpan.FromMinutes(11));
+                await SendAsync();
+                Assert.Single(app.Cloud.With(subject));
+                Assert.Equal(lost ? MailDeliveryState.Failed : MailDeliveryState.Sent, Assert.Single(await RowsAsync(company.Id), r => r.Subject == subject).State);
+            }
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_limit_of_thirty_days_is_not_called_a_daily_one()
+    {
+        await app.ConnectedAsync();
+        var first = await CompanyAsync("Monat");
+        var second = await CompanyAsync("Andere");
+        app.Cloud.MailLimitReached = true;
+        app.Cloud.LimitSays = FakeMatCloud.MonthWords;
+        foreach (var company in new[] { first.Id, second.Id })
+        {
+            await QueueAsync(company, new MailRequest("kunde@example.com", null, Subject("Rechnung"), "Text"));
+        }
+
+        await SendAsync();
+
+        Assert.Contains(FakeMatCloud.MonthWords, Assert.Single(await RowsAsync(first.Id)).Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tag", Assert.Single(await RowsAsync(second.Id)).Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tageslimit", await app.ClientAs(TestActors.Admin(second.Id)).AssertPageAsync("/Settings/Mail"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Nobody_says_a_mail_did_not_go_out_when_that_is_unclear()
+    {
+        await app.ConnectedAsync();
+        var company = await CompanyAsync("Unklar");
+        await QueueAsync(company.Id, new MailRequest("kunde@example.com", null, Subject("Rechnung"), "Text"));
+        app.Cloud.LosesMailAnswer = true;
+        await SendAsync();
+        app.Clock.Advance(TimeSpan.FromMinutes(11));
+
+        var admin = app.ClientAs(TestActors.Admin(company.Id), followRedirects: true);
+        var id = Assert.Single(await RowsAsync(company.Id)).AppId.ToString();
+        var unknown = Text.In("de", "connections.MatCloud.Mail.Unknown");
+        using (var retry = await admin.PostFormAsync("/Settings/Mail/Log?id=" + id, new Dictionary<string, string> { ["Id"] = id }, "/Settings/Mail/Log?handler=Retry"))
+        {
+            var page = await AccountKit.TextOf(retry);
+            Assert.Contains(Text.In("de", "mail.Log.RetryFailed", unknown), page, StringComparison.Ordinal);
+            Assert.DoesNotContain("nicht hinaus", page, StringComparison.Ordinal);
+        }
+
+        app.Clock.Advance(TimeSpan.FromMinutes(11));
+        using (var test = await admin.PostFormAsync("/Settings/Mail", new Dictionary<string, string> { ["TestTo"] = "pruefer@example.com" }, "/Settings/Mail?handler=Test"))
+        {
+            var page = await AccountKit.TextOf(test);
+            Assert.Contains(Text.In("de", "mail.Test.Failed", unknown), page, StringComparison.Ordinal);
+            Assert.DoesNotContain("nicht hinaus", page, StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task While_mails_wait_no_link_for_a_new_password_is_promised_and_none_arrives_dead()
+    {
+        await app.ConnectedAsync();
+        await app.EnsureAdministratorAsync();
+        await PublicUrlAsync("https://biz.example.test");
+        try
+        {
+            var company = await CompanyAsync("Kennwort");
+            var person = await app.CreateAccountAsync(companies: company);
+            var invited = "neu-" + Guid.NewGuid().ToString("N")[..8] + "@example.test";
+            var account = await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<IAccounts>().CreateAsync(new AccountInput { Name = "Neu", Email = invited }));
+            Task ResetAsync() => app.InScopeAsync(async sp =>
+            {
+                await sp.GetRequiredService<AccountMailService>().RequestResetAsync(person.Email);
+                return true;
+            });
+
+            // this mail hears the limit itself and waits an hour, its link lives half of that
+            app.Cloud.MailLimitReached = true;
+            await ResetAsync();
+            await SendAsync();
+            Assert.Equal(MailDeliveryState.Pending, Assert.Single(await RowsAsync(company.Id)).State);
+
+            // from now on it is not offered, and a request makes neither a link nor a mail; an invitation lives seven days and waits
+            Assert.DoesNotContain("login-forgot", await app.NewClient().TextAsync("/Account/Login"), StringComparison.Ordinal);
+            Assert.Equal((HttpStatusCode.Redirect, "/Account/Login"), await app.NewClient().VisitAsync("/Account/Forgot"));
+            await ResetAsync();
+            Assert.Single(await RowsAsync(company.Id));
+            Assert.Equal(1L, await app.CountAsync($"SELECT count(*) FROM host.\"AccountLink\" WHERE \"AccountId\" = {person.PersonId}"));
+            Assert.Null(await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<IAccountInvitations>().InviteAsync(account.Id)));
+
+            // the hour is over: the dead link stays here, the invitation goes out, and the reset is there again
+            app.Cloud.MailLimitReached = false;
+            app.Clock.Advance(TimeSpan.FromMinutes(61));
+            await SendAsync();
+            var dead = Assert.Single(await RowsAsync(company.Id), r => r.TemplateKey == AccountMailService.ResetTemplate);
+            Assert.Equal((MailDeliveryState.Failed, Text.In("de", "mail.Error.Expired")), (dead.State, dead.Error));
+            Assert.DoesNotContain(app.Cloud.Mails, m => m.To.Contains(person.Email));
+            Assert.Single(app.Cloud.Mails, m => m.To.Contains(invited));
+            Assert.Contains("login-forgot", await app.NewClient().TextAsync("/Account/Login"), StringComparison.Ordinal);
+            await ResetAsync();
+            await SendAsync();
+            Assert.Single(app.Cloud.Mails, m => m.To.Contains(person.Email));
+        }
+        finally
+        {
+            await PublicUrlAsync(null);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Signing_in_never_waits_for_MatCloud_and_an_old_no_is_asked_again_beside_it()
+    {
+        await app.ConnectedAsync();
+        await app.EnsureAdministratorAsync();
+        await PublicUrlAsync("https://biz.example.test");
+        var question = app.Services.GetRequiredService<MailQuestion>();
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var limit = TimeSpan.FromSeconds(60);
+        try
+        {
+            var person = await app.CreateAccountAsync();
+
+            // what is known is good: nobody asks, however old it is
+            await app.CloudAsync(c => c.CheckAsync());
+            app.Clock.Advance(TimeSpan.FromMinutes(6));
+            app.Cloud.Requests.Clear();
+            Assert.Contains("login-forgot", await app.NewClient().TextAsync("/Account/Login"), StringComparison.Ordinal);
+            await app.LoginAsync(person.Email);
+            Assert.Empty(app.Cloud.Requests);
+
+            // what is known is a "no", and MatCloud does not answer: the page and the sign-in are there all the same
+            app.Cloud.MailAvailable = false;
+            await app.CloudAsync(c => c.CheckAsync());
+            app.Cloud.MailAvailable = true;
+            app.Cloud.AskingMail = _ => answer.Task;
+            app.Clock.Advance(TimeSpan.FromMinutes(6));
+            Assert.DoesNotContain("login-forgot", await app.NewClient().TextAsync("/Account/Login").WaitAsync(limit), StringComparison.Ordinal);
+            await app.LoginAsync(person.Email).WaitAsync(limit);
+            Assert.False(question.Last.IsCompleted);
+
+            // the answer comes, and the next visit knows it; however many looked, it was one question (the other one was the check)
+            answer.SetResult();
+            await question.Last.WaitAsync(limit);
+            Assert.Contains("login-forgot", await app.NewClient().TextAsync("/Account/Login"), StringComparison.Ordinal);
+            Assert.Equal(2, app.Cloud.Count("/api/v1/mail"));
+        }
+        finally
+        {
+            answer.TrySetResult();
+            await PublicUrlAsync(null);
+        }
+    }
+
     private static string Subject(string word) => word + " " + Guid.NewGuid().ToString("N")[..8];
 
     private Task<TestCompany> CompanyAsync(string name, string? email = null, string language = "de") => app.AsAsync(TestActors.System(null), async sp =>
@@ -411,6 +622,9 @@ public sealed class CloudMailTests(CloudFactory app)
         {
         }
     }
+
+    private Task PublicUrlAsync(string? url) => app.AsAsync(TestActors.System(null), sp => sp.GetRequiredService<SettingsService>().SaveAsync(
+        "kernel", SettingScope.Global, new SettingsInput(new Dictionary<string, string?> { [KernelSettings.PublicUrl] = url ?? string.Empty })));
 
     /// <summary>The route and the own server of the installation (none without a host).</summary>
     private Task ServerAsync(MailRoute route, string? host = null, string? from = null) => app.AsAsync(TestActors.Administrator(), sp =>

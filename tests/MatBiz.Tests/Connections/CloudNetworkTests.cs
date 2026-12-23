@@ -150,6 +150,34 @@ public sealed class CloudNetworkTests
         Assert.Equal("cloud_unreachable", await SendAsync());
     }
 
+    /// <summary>
+    /// MatCloud refuses a backup before it has read it and hangs up. A client that is still sending never sees that answer, so it has to ask first
+    /// (<c>Expect: 100-continue</c>); a server that is not asked hangs up here at once.
+    /// </summary>
+    [DatabaseFact]
+    public async Task A_refused_backup_is_told_in_the_words_of_MatCloud_whatever_its_size()
+    {
+        var asked = new ConcurrentQueue<bool>();
+        await using var cloud = await LocalServer.StartAsync((path, self) => path switch
+        {
+            "/api/v1/devices/link" => Results.Json(new { code = "WXYZ-1234", verificationUrl = self + "/Connect", pollToken = "p", expiresInSeconds = 600, intervalSeconds = 2 }),
+            "/api/v1/devices/link/poll" => Results.Json(new { state = "Approved", login = new { token = FakeMatCloud.Token, deviceId = 1, account = new { userName = "firma", displayName = "Muster GmbH", deviceName = "MatBiz" } } }),
+            _ when path.StartsWith("/api/v1/backups/", StringComparison.Ordinal) => new Unread(asked),
+            _ => Results.NoContent(),
+        });
+        await using var app = new BizFactory();
+        Task<T> CloudAsync<T>(Func<ICloudAccount, Task<T>> action) => app.AsAsync(TestActors.Administrator(), sp => action(sp.GetRequiredService<ICloudAccount>()));
+        await CloudAsync(c => c.StartConnectAsync(cloud.Address));
+        Assert.Equal(CloudState.Connected, (await CloudAsync(c => c.PollAsync())).State);
+
+        using var backup = new MemoryStream(new byte[50 * 1024 * 1024]);
+        var refused = await Assert.ThrowsAsync<BizException>(() => CloudAsync(c => c.UploadBackupAsync("matbiz-nachts-20260101-023000.mbbackup.enc", backup, 10, encrypted: true)));
+
+        Assert.Equal(CloudErrors.StorageFull, refused.Code);
+        Assert.Contains(FakeMatCloud.FullWords, string.Join(' ', refused.Args), StringComparison.Ordinal);
+        Assert.Equal([true], asked);
+    }
+
     [DatabaseFact]
     public async Task A_key_that_cannot_be_read_any_more_makes_the_connection_lost()
     {
@@ -191,6 +219,24 @@ public sealed class CloudNetworkTests
         {
             await Task.Delay(after, cancellationToken);
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{}") };
+        }
+    }
+
+    /// <summary>Refuses an upload without reading it, as MatCloud does with a full storage; who did not ask before sending gets no answer.</summary>
+    private sealed class Unread(ConcurrentQueue<bool> asked) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            var expects = httpContext.Request.Headers.Expect.ToString().Equals("100-continue", StringComparison.OrdinalIgnoreCase);
+            asked.Enqueue(expects);
+            if (expects)
+            {
+                await Results.Json(new { message = FakeMatCloud.FullWords, field = "quota" }, statusCode: StatusCodes.Status507InsufficientStorage).ExecuteAsync(httpContext);
+            }
+            else
+            {
+                httpContext.Abort();
+            }
         }
     }
 

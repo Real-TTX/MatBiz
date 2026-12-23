@@ -41,6 +41,8 @@ internal sealed class AccountMailService(
     IBizHost host,
     AccountLinkService links,
     IMail mail,
+    MailService mails,
+    MailQuestion question,
     IMailTemplates templates,
     IKernelSettings settings,
     ICompanyReader company,
@@ -63,6 +65,9 @@ internal sealed class AccountMailService(
     /// <summary>The most links of "Forgot your password?" an account gets in an hour.</summary>
     public const int MaxResetsPerHour = 3;
 
+    /// <summary>The longest a mail with a link to a new password may have to wait: half the time the link works (<see cref="AccountLinkService.ResetLifetime"/>).</summary>
+    public static readonly TimeSpan ResetWait = AccountLinkService.ResetLifetime / 2;
+
     private static readonly AccountLinkPurpose[] PasswordPurposes = [AccountLinkPurpose.PasswordReset, AccountLinkPurpose.Invitation];
 
     private DateTime Now => host.Clock.GetUtcNow().UtcDateTime;
@@ -74,8 +79,35 @@ internal sealed class AccountMailService(
         return Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? value : null;
     }
 
+    /// <summary>Whether an invitation can be sent: it works for seven days and may wait.</summary>
     public async Task<bool> IsAvailableAsync(CancellationToken ct = default) =>
         PublicUrl() is not null && (await mail.StatusAsync(ct)).Available;
+
+    /// <summary>Whether "Forgot your password?" works now: the mail goes out while its link still does.</summary>
+    public async Task<bool> CanResetAsync(CancellationToken ct = default) =>
+        PublicUrl() is not null && ArrivesInTime(await mail.StatusAsync(ct));
+
+    /// <summary>
+    /// The same from what is known, for the sign-in, which never waits for MatCloud (C-05). What was a "no" is asked again beside it, so that the next
+    /// visit knows better.
+    /// </summary>
+    public bool OffersReset()
+    {
+        if (PublicUrl() is null)
+        {
+            return false;
+        }
+
+        var known = mails.Known();
+        if (!known.Available)
+        {
+            question.Ask();
+        }
+
+        return ArrivesInTime(known);
+    }
+
+    private bool ArrivesInTime(MailStatusDto status) => status.Available && !(status.PausedUntil > host.Clock.GetUtcNow() + ResetWait);
 
     /// <summary>
     /// "Forgot your password?": a link to the address, when there is an active account with it that has a password or no link to MatIdentity, mail
@@ -91,7 +123,7 @@ internal sealed class AccountMailService(
         }
 
         // C-02: an account of MatIdentity without a password of its own sets its password there
-        if (account is { PasswordHash: null, IdentitySubject: not null } || !await IsAvailableAsync(ct)
+        if (account is { PasswordHash: null, IdentitySubject: not null } || !await CanResetAsync(ct)
             || await links.CountSinceAsync(account.Id, AccountLinkPurpose.PasswordReset, Now.AddHours(-1), ct) >= MaxResetsPerHour)
         {
             return;
@@ -222,7 +254,10 @@ internal sealed class AccountMailService(
                 var template = purpose == AccountLinkPurpose.Invitation ? InvitationTemplate : ResetTemplate;
                 var text = await templates.RenderAsync(template, language, values, ct);
                 await mail.QueueAsync(
-                    new MailRequest(account.Email, null, text.Subject, text.Body, TemplateKey: template, Record: SignInService.Record(account), DedupKey: "account-link:" + issued.Id, Language: language),
+                    new MailRequest(account.Email, null, text.Subject, text.Body, TemplateKey: template, Record: SignInService.Record(account), DedupKey: "account-link:" + issued.Id, Language: language)
+                    {
+                        ValidUntil = new DateTimeOffset(DateTime.SpecifyKind(issued.ExpiresAt, DateTimeKind.Utc)),
+                    },
                     ct);
             }
 

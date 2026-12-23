@@ -22,11 +22,11 @@ internal sealed class ForgotModel(AccountMailService accounts) : AccountPageMode
     public bool Sent { get; private set; }
 
     public async Task<IActionResult> OnGetAsync() =>
-        await accounts.IsAvailableAsync(Ct) ? Page() : LocalRedirect(SignInGate.LoginPath);
+        await accounts.CanResetAsync(Ct) ? Page() : LocalRedirect(SignInGate.LoginPath);
 
     public async Task<IActionResult> OnPostAsync()
     {
-        if (!await accounts.IsAvailableAsync(Ct))
+        if (!await accounts.CanResetAsync(Ct))
         {
             return LocalRedirect(SignInGate.LoginPath);
         }

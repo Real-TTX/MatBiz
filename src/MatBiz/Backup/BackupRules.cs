@@ -142,9 +142,19 @@ public static class BackupSchedule
     }
 }
 
-/// <summary>File names of backups: <c>matbiz-{name}-{yyyyMMdd-HHmmss}.mbbackup</c>, <c>.mbbackup.enc</c> when the file is encrypted.</summary>
+/// <summary>
+/// File names of backups: <c>matbiz-{name}_{plan}-{yyyyMMdd-HHmmss}.mbbackup</c>, <c>.mbbackup.enc</c> when the file is encrypted. The plan is the end of
+/// its id: names of plans change and repeat, and several installations may write to one share, so only the id says whose backup a file is (C-05). Names
+/// without it (from before C-05, a download, a safety copy) stay valid.
+/// </summary>
 public static class BackupNames
 {
+    /// <summary>The characters of a plan's id in a file name: the last ones, the first ones are only the time it was made.</summary>
+    private const int PlanLength = 12;
+
+    /// <summary>Between the name and the plan; a name never contains it.</summary>
+    private const char PlanMark = '_';
+
     public const string Extension = ".mbbackup";
 
     public const string EncryptedExtension = ".mbbackup.enc";
@@ -161,8 +171,13 @@ public static class BackupNames
 
     public static bool IsEncrypted(string name) => name is not null && name.EndsWith(EncryptedExtension, StringComparison.Ordinal);
 
-    /// <summary>The name of a backup of <paramref name="label"/> (a plan's name, as a slug) at <paramref name="utc"/>.</summary>
-    public static string Make(string label, DateTime utc, bool encrypted)
+    /// <summary>The name of a backup of <paramref name="label"/> (a plan's name, as a slug) at <paramref name="utc"/>; with <paramref name="plan"/> it names its plan.</summary>
+    public static string Make(string label, DateTime utc, bool encrypted, Guid? plan = null) =>
+        Prefix + Slug(label) + (plan is { } id ? PlanMark + PlanKey(id) : string.Empty)
+        + "-" + utc.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + (encrypted ? EncryptedExtension : Extension);
+
+    /// <summary>A plan's name as the files carry it: small letters, digits and hyphens, at most 40. Different names may have the same one.</summary>
+    public static string Slug(string? label)
     {
         var slug = new string([.. (label ?? string.Empty).ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')]).Trim('-');
         while (slug.Contains("--", StringComparison.Ordinal))
@@ -170,8 +185,14 @@ public static class BackupNames
             slug = slug.Replace("--", "-", StringComparison.Ordinal);
         }
 
-        slug = slug.Length == 0 ? "backup" : slug.Length > 40 ? slug[..40].TrimEnd('-') : slug;
-        return Prefix + slug + "-" + utc.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + (encrypted ? EncryptedExtension : Extension);
+        return slug.Length == 0 ? "backup" : slug.Length > 40 ? slug[..40].TrimEnd('-') : slug;
+    }
+
+    /// <summary>Whether <paramref name="name"/> says that a run of <paramref name="plan"/> made it; null when it names no plan.</summary>
+    public static bool? IsOf(string name, Guid plan)
+    {
+        var mark = IsBackup(name) ? name.IndexOf(PlanMark, StringComparison.Ordinal) : -1;
+        return mark < 0 ? null : name[(mark + 1)..].StartsWith(PlanKey(plan) + "-", StringComparison.Ordinal);
     }
 
     /// <summary>What names a backup at a target that gives it an id (MatCloud): <c>name?id</c>; without an id the name.</summary>
@@ -185,17 +206,5 @@ public static class BackupNames
         return cut < 0 ? (text, null) : (text[..cut], text[(cut + 1)..]);
     }
 
-    /// <summary>The label of a name made by <see cref="Make"/>, for the files of one plan; null when the name does not follow the pattern.</summary>
-    public static string? LabelOf(string name)
-    {
-        if (!IsBackup(name))
-        {
-            return null;
-        }
-
-        var core = name[Prefix.Length..];
-        core = core.EndsWith(EncryptedExtension, StringComparison.Ordinal) ? core[..^EncryptedExtension.Length] : core[..^Extension.Length];
-        var cut = core.Length - "yyyyMMdd-HHmmss".Length - 1;
-        return cut > 0 ? core[..cut] : null;
-    }
+    private static string PlanKey(Guid plan) => plan.ToString("N")[^PlanLength..];
 }

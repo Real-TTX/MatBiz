@@ -124,12 +124,21 @@ public sealed class BackupTests
 
         Assert.Equal("matbiz-t-glich-system-dateien-20261012-013000.mbbackup", name);
         Assert.True(BackupNames.IsBackup(name));
-        Assert.Equal("t-glich-system-dateien", BackupNames.LabelOf(name));
+        Assert.Equal("t-glich-system-dateien", BackupNames.Slug("Täglich: System + Dateien"));
         Assert.True(BackupNames.IsEncrypted(BackupNames.Make("x", Utc(2026, 1, 1), true)));
         Assert.EndsWith(".mbbackup.enc", BackupNames.Make("x", Utc(2026, 1, 1), true), StringComparison.Ordinal);
         Assert.False(BackupNames.IsBackup("../../etc/passwd"));
         Assert.False(BackupNames.IsBackup("matbiz-../../x.mbbackup"));
         Assert.False(BackupNames.IsBackup("notes.txt"));
+
+        // the file of a plan names it by its id: same name and moment, another plan. A name from before that names none
+        var (one, two) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        var made = BackupNames.Make("Nachts", Utc(2026, 1, 1), encrypted: true, one);
+        Assert.Equal($"matbiz-nachts_{one.ToString("N")[^12..]}-20260101-000000.mbbackup.enc", made);
+        Assert.True(BackupNames.IsBackup(made));
+        Assert.Equal((true, false), (BackupNames.IsOf(made, one), BackupNames.IsOf(made, two)));
+        Assert.Null(BackupNames.IsOf(name, one));
+        Assert.True(BackupNames.Make(new string('x', 200), Utc(2026, 1, 1), encrypted: true, one).Length <= 150);
     }
 
     // ------------------------------------------------------------------------------------------------ encryption

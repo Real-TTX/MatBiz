@@ -36,14 +36,20 @@ internal static class StateSettings
             await db.SaveChangesAsync(ct);
             return true;
         }
-        catch (Exception ex) when (ex is BizConflictException or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
+        catch (Exception ex)
         {
+            // the context goes on with the work of the caller, which must not carry these rows along
             foreach (var entry in db.ChangeTracker.Entries<Setting>().ToList())
             {
                 entry.State = EntityState.Detached;
             }
 
-            return false;
+            if (ex is BizConflictException or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
+            {
+                return false;
+            }
+
+            throw;
         }
         finally
         {

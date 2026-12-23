@@ -97,8 +97,39 @@ export default async function connections({ page, base, view, check, shot, noOve
     check(cut.length === 0, `${what} shows every button at ${view.width} px${cut.length ? ` (${cut.join(', ')})` : ''}`);
   };
 
+  /** The own mail server as the form has it; with values it is saved first. */
+  async function ownServer(values) {
+    await open('/Settings/Mail');
+    const fields = ['Host', 'FromAddress'].map(name => [name, page.locator(`#mail-server input[name="${name}"]`)]);
+    if (values) {
+      for (const [name, field] of fields) {
+        await field.fill(values[name]);
+      }
+      await submit(page, '#mail-server button[type="submit"]');
+    }
+    return Object.fromEntries(await Promise.all(fields.map(async ([name, field]) => [name, await field.inputValue()])));
+  }
+
   /** Mail and backups while connected; everything it makes is gone afterwards. */
   async function services() {
+    // an own server goes before MatCloud: the one an earlier flow left, or one for this check. What follows is about MatCloud, so it goes meanwhile
+    const before = await ownServer();
+    try {
+      await ownServer({ Host: before.Host || 'smtp.invalid', FromAddress: before.FromAddress || 'rechnung@klangwerk.test' });
+      check(/Mails gehen über den eigenen Server als .+@klangwerk\.test: Er hat Vorrang vor MatCloud\./.test(await text('#mail-way')), 'with an own server the page says that it goes before MatCloud');
+      await fits('the page of mail with an own server');
+      await ownServer({ ...before, Host: '' });
+      await throughMatCloud();
+    } finally {
+      await ownServer(before);
+    }
+
+    const after = await ownServer();
+    check(JSON.stringify(after) === JSON.stringify(before), `the own server is as before (${JSON.stringify(after)})`);
+    await open(overview);
+  }
+
+  async function throughMatCloud() {
     await open(cloudPage);
     check(/Heute 14 von 200/.test(await text('#cloud-mail')), 'the switch for mail shows the count of today');
     check(await page.locator('#cloud-mail input[name="UseCloud"]').first().isChecked(), 'mail through MatCloud is on');
@@ -175,7 +206,6 @@ export default async function connections({ page, base, view, check, shot, noOve
     await confirmed(page, '#plan-form [formaction*="handler=Delete"]');
     await open('/Settings/Backup/Targets/Edit?id=' + target);
     await confirmed(page, '#target-form [formaction*="handler=Delete"]');
-    await open(overview);
   }
 
   /** A picture of what stands further down on the page. */

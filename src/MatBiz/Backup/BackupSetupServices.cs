@@ -62,6 +62,12 @@ internal sealed class BackupTargetService(
             throw new BizException(BackupErrors.CloudNeedsPassword, "backup.Error.CloudNeedsPassword") { Field = nameof(input.Kind) };
         }
 
+        // the runs and backups of its plans belong to the place they went to
+        if (id is not null && target.Kind != input.Kind && (isCloud || target.Kind == BackupTargetKind.MatCloud))
+        {
+            throw new BizException(BackupErrors.Invalid, "backup.Error.CloudKindStays") { Field = nameof(input.Kind) };
+        }
+
         // MatCloud needs nothing but the name: the account is the one of the connection
         var path = isCloud ? string.Empty : input.Path?.Trim() ?? string.Empty;
         if (input.Kind == BackupTargetKind.Smb)
@@ -87,6 +93,7 @@ internal sealed class BackupTargetService(
             throw new BizException(BackupErrors.Invalid, "backup.Error.Port") { Field = nameof(input.Port) };
         }
 
+        var before = target.Name;
         target.Name = Cut(name, BackupTarget.NameLength);
         target.Kind = input.Kind;
         target.Path = Cut(path, BackupTarget.PathLength);
@@ -104,7 +111,16 @@ internal sealed class BackupTargetService(
             target.PasswordProtected = secrets.ProtectPassword(input.Password);
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.SaveChangesAsync(ct);
+        if (id is not null && target.Name != before)
+        {
+            // a run knows its target by the name: what went there stays what went there, also under the new name
+            await db.BackupRun.Where(r => r.TargetName == before && db.BackupPlan.Any(p => p.Id == r.PlanId && p.TargetId == target.Id))
+                .ExecuteUpdateAsync(r => r.SetProperty(x => x.TargetName, target.Name), ct);
+        }
+
+        await tx.CommitAsync(ct);
         return Dto(target);
     }
 
@@ -202,6 +218,14 @@ internal sealed class BackupPlanService(HostDbContext db, IBizHost host, BackupS
         if (name.Length == 0)
         {
             throw new BizException(BackupErrors.Invalid, "backup.Error.NameRequired") { Field = nameof(input.Name) };
+        }
+
+        // the name is in the file names, where a person tells the backups of the plans apart
+        var slug = BackupNames.Slug(name);
+        var others = await db.BackupPlan.AsNoTracking().Where(p => p.Id != plan.Id).OrderBy(p => p.Id).Select(p => p.Name).ToListAsync(ct);
+        if (others.FirstOrDefault(o => BackupNames.Slug(o) == slug) is { } taken)
+        {
+            throw new BizException(BackupErrors.Invalid, "backup.Error.NameTaken", taken) { Field = nameof(input.Name) };
         }
 
         var target = input.TargetId is { } targetId ? await db.BackupTarget.FirstOrDefaultAsync(t => t.AppId == targetId, ct) : null;

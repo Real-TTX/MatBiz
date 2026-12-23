@@ -6,6 +6,7 @@ using MatBiz.Domain.Mail;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Settings;
+using Microsoft.Extensions.Logging;
 using MimeKit;
 
 namespace MatBiz.Kernel.Mail;
@@ -29,14 +30,16 @@ public sealed class CloudMailTransport : IMailTransport
     private readonly IKernelSettings _settings;
     private readonly CloudMailPause _pause;
     private readonly IBizHost _host;
+    private readonly ILogger<CloudMailTransport> _logger;
     private CloudState? _state;
 
-    public CloudMailTransport(ICloudAccount cloud, IKernelSettings settings, CloudMailPause pause, IBizHost host)
+    public CloudMailTransport(ICloudAccount cloud, IKernelSettings settings, CloudMailPause pause, IBizHost host, ILogger<CloudMailTransport> logger)
     {
         _cloud = cloud;
         _settings = settings;
         _pause = pause;
         _host = host;
+        _logger = logger;
     }
 
     public MailWay Way => MailWay.MatCloud;
@@ -85,16 +88,21 @@ public sealed class CloudMailTransport : IMailTransport
 
     public async Task PrepareAsync(CancellationToken ct)
     {
-        if (_cloud.IsConnected && IsOn)
+        _state = await _cloud.StateAsync(ct);
+
+        // asked also while the last check found MatBiz switched off there: nobody else notices that it is on again
+        if (!IsOn || _state is not (CloudState.Connected or CloudState.SwitchedOff))
         {
-            try
-            {
-                await _cloud.MailStatusAsync(ct);
-            }
-            catch (BizException)
-            {
-                // nobody answered, or the connection has just ended: what is known holds, and the mail itself finds out
-            }
+            return;
+        }
+
+        try
+        {
+            await _cloud.MailStatusAsync(ct);
+        }
+        catch (BizException)
+        {
+            // nobody answered, or the connection has just ended: what is known holds, and the mail itself finds out
         }
 
         _state = await _cloud.StateAsync(ct);
@@ -114,14 +122,14 @@ public sealed class CloudMailTransport : IMailTransport
             throw ex.Code switch
             {
                 CloudErrors.MailLimit or CloudErrors.SwitchedOff or CloudErrors.MailUnavailable =>
-                    new MailDeferredException(await _pause.BeginAsync(ex.Code, CloudMailPause.Long, CancellationToken.None), ex),
+                    new MailDeferredException(await PauseAsync(ex.Code, CloudMailPause.Long), ex),
                 CloudErrors.MailUnknown => await UnheardAsync(ex),
                 CloudErrors.TooLarge => new MailTransportException(ex) { IsFinal = true },
                 _ => new MailTransportException(ex),
             };
         }
 
-        await _pause.EndAsync(CancellationToken.None);
+        await KeepAsync(() => _pause.EndAsync(CancellationToken.None));
     }
 
     /// <summary>The finished message as MatCloud takes it (port of MatBill's <c>MailService.ToCloud</c>): plain addresses, the text, the attachments as bytes.</summary>
@@ -140,8 +148,31 @@ public sealed class CloudMailTransport : IMailTransport
 
     private async Task<Exception> UnheardAsync(BizException reason)
     {
-        await _pause.BeginAsync(reason.Code, CloudMailPause.Short, CancellationToken.None);
+        await PauseAsync(reason.Code, CloudMailPause.Short);
         return new MailTransportException(reason) { IsFinal = true };
+    }
+
+    private async Task<DateTimeOffset> PauseAsync(string code, TimeSpan length)
+    {
+        var until = _host.Clock.GetUtcNow() + length;
+        await KeepAsync(() => _pause.BeginAsync(code, until, CancellationToken.None));
+        return until;
+    }
+
+    /// <summary>
+    /// Writes the pause. What became of the mail never depends on it: a mail that went out, or may have, would be sent again because the database did not
+    /// take the pause.
+    /// </summary>
+    private async Task KeepAsync(Func<Task> write)
+    {
+        try
+        {
+            await write();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "The pause of the mails through MatCloud could not be written.");
+        }
     }
 
     /// <summary>The limits of MatCloud, before it is asked: a mail that does not fit will never fit.</summary>

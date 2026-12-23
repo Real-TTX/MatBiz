@@ -60,6 +60,7 @@ internal static class AccountServices
 
         // K-24: the links of "Forgot your password?" and of invitations, and their two templates in the kernel's manifest
         services.TryAddScoped<AccountLinkService>();
+        services.TryAddSingleton<MailQuestion>();
         services.TryAddScoped<AccountMailService>();
         services.TryAddScoped<IAccountInvitations>(sp => sp.GetRequiredService<AccountMailService>());
         services.DescribeKernel(kernel => kernel

@@ -13,6 +13,7 @@ using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MimeKit;
+using MimeKit.Utils;
 
 namespace MatBiz.Kernel.Mail;
 
@@ -182,8 +183,9 @@ public sealed class MailService : IMail
         _db.Add(content);
         await _db.SaveChangesAsync(ct);
 
-        await PrepareAsync(ct);
-        return await SendAsync(row, content, Attempt.Test, language, [], ct);
+        // to the end, also when the person leaves the page: every way has its own time limit
+        await PrepareAsync(CancellationToken.None);
+        return await SendAsync(row, content, Attempt.Test, language, [], CancellationToken.None);
     }
 
     public async Task<MailDeliveryDto> RetryAsync(Guid deliveryId, CancellationToken ct = default)
@@ -340,6 +342,11 @@ public sealed class MailService : IMail
             return await SaveAsync(row, Text.In(language, "mail.Error.ContentGone"), attempt, final: true, now);
         }
 
+        if (Expires(content) is { } expires && expires <= now)
+        {
+            return await SaveAsync(row, Text.In(language, "mail.Error.Expired"), attempt, final: true, now);
+        }
+
         if (transport is null)
         {
             var wanted = Wanted();
@@ -408,6 +415,20 @@ public sealed class MailService : IMail
         // it is gone: nobody who leaves the page may keep that from being saved
         await _db.SaveChangesAsync(CancellationToken.None);
         return null;
+    }
+
+    /// <summary>Until when a mail makes sense (<see cref="MailRequest.ValidUntil"/>), from its head: a link that expired on the way helps nobody.</summary>
+    private static DateTimeOffset? Expires(MailContent content)
+    {
+        try
+        {
+            return DateUtils.TryParse(HeaderList.Load(new MemoryStream(content.Mime))[HeaderId.Expires] ?? string.Empty, out var at) ? at : null;
+        }
+        catch (FormatException)
+        {
+            // no mail at all: sending it says so
+            return null;
+        }
     }
 
     /// <summary>Why <paramref name="transport"/> takes no mail at the moment, and until when; null when it does.</summary>
@@ -531,6 +552,11 @@ public sealed class MailService : IMail
         message.Bcc.AddRange(bcc);
         message.Subject = subject;
         message.Date = _host.Clock.GetUtcNow();
+        if (request.ValidUntil is { } until)
+        {
+            message.Headers.Add(HeaderId.Expires, DateUtils.FormatDate(until));
+        }
+
         if (BizLanguages.IsSupported(request.Language))
         {
             message.Headers.Add(HeaderId.ContentLanguage, request.Language!.ToLowerInvariant());

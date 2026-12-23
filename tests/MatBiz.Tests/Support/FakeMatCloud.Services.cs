@@ -29,6 +29,9 @@ public sealed partial class FakeMatCloud
     /// <summary>The words of the refusal at the daily limit.</summary>
     public const string LimitWords = "Das Tageslimit von MatCloud ist erreicht (200 Mails).";
 
+    /// <summary>The words of the refusal at the limit the administration of MatCloud set for 30 days.</summary>
+    public const string MonthWords = "Das Limit von 500 Mails in 30 Tagen für dieses Konto ist erreicht.";
+
     /// <summary>The words of the refusal when the mails of the account are stopped.</summary>
     public const string StoppedWords = "Mails sind für dieses Konto gesperrt.";
 
@@ -57,8 +60,17 @@ public sealed partial class FakeMatCloud
     /// <summary>The largest mail.</summary>
     public int MaxMessageBytes { get; set; } = 25 * 1024 * 1024;
 
-    /// <summary>The daily limit is reached: every mail answers 429.</summary>
+    /// <summary>A limit is reached: every mail answers 429.</summary>
     public bool MailLimitReached { get; set; }
+
+    /// <summary>The words that come with the 429.</summary>
+    public string LimitSays { get; set; } = LimitWords;
+
+    /// <summary>Called when somebody asks about the mails, before the answer.</summary>
+    public Func<CancellationToken, Task>? AskingMail { get; set; }
+
+    /// <summary>Called when a mail went out, before the answer.</summary>
+    public Action? MailTaken { get; set; }
 
     /// <summary>The mails of the account are stopped: every mail answers 403, the rest goes on.</summary>
     public bool MailStopped { get; set; }
@@ -127,7 +139,10 @@ public sealed partial class FakeMatCloud
         MaxRecipients = 50;
         MaxMessageBytes = 25 * 1024 * 1024;
         MailLimitReached = MailStopped = LosesMailAnswer = StorageFull = BreaksUploads = false;
+        LimitSays = LimitWords;
         Uploading = null;
+        AskingMail = null;
+        MailTaken = null;
         QuotaBytes = 1024L * 1024 * 1024;
         OtherBytes = 0;
     }
@@ -138,6 +153,11 @@ public sealed partial class FakeMatCloud
         switch (request.Method.Method, path)
         {
             case ("GET", "/api/v1/mail"):
+                if (AskingMail is { } asking)
+                {
+                    await asking(ct);
+                }
+
                 return Json(new
                 {
                     available = MailAvailable,
@@ -184,13 +204,14 @@ public sealed partial class FakeMatCloud
 
         if (MailLimitReached || SentToday >= DailyLimit)
         {
-            return Refusal(HttpStatusCode.TooManyRequests, LimitWords);
+            return Refusal(HttpStatusCode.TooManyRequests, LimitSays);
         }
 
         Mails.Enqueue(new FakeMail(
             Texts(body["to"]), Texts(body["cc"]), Texts(body["bcc"]), (string)body["subject"]!, (string)body["text"]!, (string?)body["senderName"], (string?)body["replyTo"],
             [.. (body["attachments"] as JsonArray ?? []).Select(a => ((string)a!["fileName"]!, (string)a["contentType"]!, Convert.FromBase64String((string)a["content"]!)))]));
         SentToday++;
+        MailTaken?.Invoke();
         if (LosesMailAnswer)
         {
             throw new HttpRequestException("The response ended prematurely.");

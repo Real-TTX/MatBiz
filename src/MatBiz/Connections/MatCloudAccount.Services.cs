@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Connections;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
 using MatPlatform;
 
@@ -141,7 +142,9 @@ internal sealed partial class MatCloudAccount
     private Task<CloudMailStatusDto> MailStatusAsync(bool fresh, CancellationToken ct) => memory.MailAsync(
         async () =>
         {
+            var number = memory.Connection;
             var status = await AskAsync(() => connection.GetMailStatusAsync(ct), Service.Mail, ct);
+            await NoteSwitchedOnAsync(number);
             var sender = status.SenderAddress?.Trim();
             return new CloudMailStatusDto(
                 status.Available, MailService.IsAddress(sender) ? sender : null,
@@ -151,6 +154,23 @@ internal sealed partial class MatCloudAccount
             };
         },
         fresh, ct);
+
+    /// <summary>
+    /// MatCloud has just answered over the connection <paramref name="number"/>: if the last check found MatBiz switched off there, it is on again, and the
+    /// mails that wait go out without a hand on MatBiz.
+    /// </summary>
+    private async Task NoteSwitchedOnAsync(int number)
+    {
+        if (number != memory.Connection || (await checks.LastAsync(ConnectionId, CancellationToken.None))?.State != nameof(CloudState.SwitchedOff))
+        {
+            return;
+        }
+
+        using (host.RunAs(BizActor.System(companyId: null)))
+        {
+            await checks.SaveAsync(ConnectionId, nameof(CloudState.Connected), null, CancellationToken.None);
+        }
+    }
 
     private async Task<T> AskAsync<T>(Func<Task<T>> ask, Service service, CancellationToken ct)
     {

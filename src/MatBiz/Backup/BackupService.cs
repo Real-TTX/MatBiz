@@ -126,26 +126,32 @@ internal sealed class BackupService(
             return;
         }
 
+        // a restore nobody went on with is the readable backup, and what a process left behind that ended in the middle is as large (C-05)
+        CleanTemp(WorkKept, WorkPrefix, MatCloudBackupStore.TempPrefix, StagedPrefix, RawPrefix);
+        await EndInterruptedAsync(ct);
+
         var now = Now;
-        var plans = await db.BackupPlan.Include(p => p.Target).Where(p => p.IsEnabled).OrderBy(p => p.Id).ToListAsync(ct);
-        foreach (var plan in plans)
+        var due = await db.BackupPlan.AsNoTracking().Where(p => p.IsEnabled && (p.NextRunAt == null || p.NextRunAt <= now)).OrderBy(p => p.Id).Select(p => p.Id).ToListAsync(ct);
+        foreach (var id in due)
         {
-            if (plan.NextRunAt is null)
-            {
-                plan.NextRunAt = BackupSchedule.Next(plan.Timing, now, options.Zone);
-                await db.SaveChangesAsync(ct);
-                continue;
-            }
-
-            if (plan.NextRunAt > now)
-            {
-                continue;
-            }
-
             using var entered = gate.TryEnter();
             if (entered is null)
             {
                 return;
+            }
+
+            // read anew: the backup before this one may have taken hours, and somebody may have changed the plan meanwhile
+            db.ChangeTracker.Clear();
+            var plan = await db.BackupPlan.Include(p => p.Target).FirstOrDefaultAsync(p => p.Id == id && p.IsEnabled, ct);
+            if (plan is null || plan.NextRunAt > Now)
+            {
+                continue;
+            }
+
+            if (plan.NextRunAt is null)
+            {
+                await PlanAsync(plan, p => p.NextRunAt = BackupSchedule.Next(p.Timing, now, options.Zone));
+                continue;
             }
 
             await RunPlanAsync(plan, manual: false, ct);
@@ -154,7 +160,37 @@ internal sealed class BackupService(
         await db.BackupRun.Where(r => r.StartedAt < now - RunsKept).ExecuteDeleteAsync(ct);
     }
 
-    /// <summary>Runs a plan (the caller holds the gate): the file, the target, the rules of retention, the run. A failure is a run too.</summary>
+    /// <summary>
+    /// Runs that still stand as running although nobody holds the gate: MatBiz ended in the middle, by a stop, a kill or a power failure. They failed, and
+    /// the pages say so.
+    /// </summary>
+    private async Task EndInterruptedAsync(CancellationToken ct)
+    {
+        if (!await db.BackupRun.AnyAsync(r => r.Status == BackupRunStatus.Running, ct))
+        {
+            return;
+        }
+
+        using var entered = gate.TryEnter();
+        if (entered is null)
+        {
+            return;
+        }
+
+        var runs = await db.BackupRun.Where(r => r.Status == BackupRunStatus.Running).ToListAsync(ct);
+        foreach (var run in runs)
+        {
+            (run.Status, run.FinishedAt, run.Message) = (BackupRunStatus.Failed, Now, Text.T("backup.Run.Interrupted"));
+        }
+
+        await db.SaveChangesAsync(ct);
+        await RefreshTodosAsync();
+    }
+
+    /// <summary>
+    /// Runs a plan (the caller holds the gate): the file, the target, the rules of retention, the run. A failure is a run too. An upload may take hours, so
+    /// how it ended is written whatever happened to the plan meanwhile.
+    /// </summary>
     private async Task<BackupRun> RunPlanAsync(BackupPlan plan, bool manual, CancellationToken ct)
     {
         var target = plan.Target ?? await db.BackupTarget.FirstAsync(t => t.Id == plan.TargetId, ct);
@@ -167,7 +203,7 @@ internal sealed class BackupService(
         {
             var passphrase = secrets.UnprotectPassphrase(plan.PassphraseProtected);
             file = await CreateFileAsync(plan.Scope, passphrase, ct);
-            var name = BackupNames.Make(plan.Name, run.StartedAt, !string.IsNullOrEmpty(passphrase));
+            var name = BackupNames.Make(plan.Name, run.StartedAt, !string.IsNullOrEmpty(passphrase), plan.AppId);
             var store = stores.Create(Settings(target));
             await using (var input = File.OpenRead(file))
             {
@@ -177,8 +213,7 @@ internal sealed class BackupService(
 
             run.FileName = name;
             run.Status = BackupRunStatus.Ok;
-            plan.FailedAttempts = 0;
-            var removed = await ApplyRetentionAsync(plan, target.Kind, store, ct);
+            var removed = await ApplyRetentionAsync(plan, target, store, ct);
             run.Message = removed is null ? Text.T("backup.Run.NotCleaned") : removed > 0 ? Text.T("backup.Run.Removed", removed) : null;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -189,13 +224,13 @@ internal sealed class BackupService(
             {
                 run.Status = BackupRunStatus.Failed;
                 run.Message = Text.T("backup.Run.Interrupted");
+                await db.SaveChangesAsync(CancellationToken.None);
             }
             else
             {
-                plan.NextRunAt = BackupSchedule.Next(plan.Timing, run.FinishedAt.Value, options.Zone);
+                await EndAsync(run, plan);
             }
 
-            await db.SaveChangesAsync(CancellationToken.None);
             throw;
         }
         catch (Exception ex)
@@ -204,7 +239,6 @@ internal sealed class BackupService(
             logger.LogError(ex, "The backup plan {Plan} failed.", plan.Name);
             run.Status = BackupRunStatus.Failed;
             run.Message = Cut(ex is BizException biz ? Text.T(biz.TextKey, [.. biz.Args]) : ex.Message, BackupRun.MessageLength);
-            plan.FailedAttempts++;
         }
         finally
         {
@@ -214,49 +248,121 @@ internal sealed class BackupService(
             }
         }
 
-        run.FinishedAt = Now;
-        plan.NextRunAt = run.Status == BackupRunStatus.Failed && plan.FailedAttempts <= 3
-            ? run.FinishedAt.Value.AddMinutes(15 * plan.FailedAttempts)
-            : BackupSchedule.Next(plan.Timing, run.FinishedAt.Value, options.Zone);
-        await db.SaveChangesAsync(CancellationToken.None);
+        await EndAsync(run, plan);
+
+        // the audit log of a company is read by others than administrators: the words of MatCloud stay on the pages of the administrators
+        var isCloud = target.Kind == BackupTargetKind.MatCloud;
         await audit.WriteAsync(
             run.Status == BackupRunStatus.Ok ? "backup.created" : "backup.failed",
             null,
-            $"{plan.Name} -> {target.Name}: {run.FileName ?? run.Message}",
+            $"{run.PlanName} -> {target.Name}: {run.FileName ?? (isCloud ? Text.In(BizLanguages.Default, "backup.Todo.CloudFailed") : run.Message)}",
             CancellationToken.None);
-        if (target.Kind == BackupTargetKind.MatCloud)
+        if (isCloud)
         {
-            // the point of "Zu erledigen" opens or closes now, not at the next full hour; the run is what it is without that
-            try
-            {
-                await todos.RefreshAllAsync(CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "The points about the backup to MatCloud could not be brought up to date.");
-            }
+            await RefreshTodosAsync();
         }
 
         return run;
     }
 
-    /// <summary>Removes what no rule of the plan holds; how many, or null when the target did not say what is there. The new backup is safe either way.</summary>
-    private async Task<int?> ApplyRetentionAsync(BackupPlan plan, BackupTargetKind kind, IBackupStore store, CancellationToken ct)
+    /// <summary>Writes how <paramref name="run"/> ended, alone and first; then when its plan runs next, by the plan as it is now.</summary>
+    private async Task EndAsync(BackupRun run, BackupPlan plan)
     {
-        var label = BackupNames.LabelOf(BackupNames.Make(plan.Name, Now, false));
+        var finished = Now;
+        run.FinishedAt = finished;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(CancellationToken.None);
+                break;
+            }
+            catch (Exception ex) when (attempt < 3)
+            {
+                // the database was restarted while the upload ran: the first question over an old connection fails
+                logger.LogWarning(ex, "The end of the backup plan {Plan} could not be written; once more.", plan.Name);
+            }
+        }
+
+        await PlanAsync(plan, p =>
+        {
+            p.FailedAttempts = run.Status == BackupRunStatus.Failed ? p.FailedAttempts + 1 : 0;
+            p.NextRunAt = !p.IsEnabled ? null
+                : run.Status == BackupRunStatus.Failed && p.FailedAttempts <= 3 ? finished.AddMinutes(15 * p.FailedAttempts)
+                : BackupSchedule.Next(p.Timing, finished, options.Zone);
+        });
+    }
+
+    /// <summary>Changes a plan as it is now; one that is gone stays gone, and one somebody saves at the same moment is read once more.</summary>
+    private async Task PlanAsync(BackupPlan plan, Action<BackupPlan> change)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            await db.Entry(plan).ReloadAsync(CancellationToken.None);
+            if (db.Entry(plan).State == EntityState.Detached)
+            {
+                return;
+            }
+
+            change(plan);
+            try
+            {
+                await db.SaveChangesAsync(CancellationToken.None);
+                return;
+            }
+            catch (BizConflictException)
+            {
+                // read it again
+            }
+        }
+
+        logger.LogWarning("The next run of the backup plan {Plan} could not be written, it was changed over and over.", plan.Name);
+    }
+
+    /// <summary>The point of "Zu erledigen" opens or closes now, not at the next full hour; the run is what it is without that.</summary>
+    private async Task RefreshTodosAsync()
+    {
+        try
+        {
+            await todos.RefreshAllAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "The points about the backup to MatCloud could not be brought up to date.");
+        }
+    }
+
+    /// <summary>
+    /// Removes what no rule of the plan holds, by the rules as they are now; how many, or null when the target did not say what is there. The new backup is
+    /// safe either way. Only backups of this plan count: by its id in the file name, a file from before C-05 by the runs. One that nobody can tell stays.
+    /// </summary>
+    private async Task<int?> ApplyRetentionAsync(BackupPlan ran, BackupTarget target, IBackupStore store, CancellationToken ct)
+    {
+        BackupPlan? plan;
         List<BackupFileInfo> mine;
         try
         {
-            mine = [.. (await store.ListAsync(ct)).Where(f => f.IsOwn && BackupNames.LabelOf(f.Name) == label)];
+            plan = await db.BackupPlan.AsNoTracking().FirstOrDefaultAsync(p => p.Id == ran.Id && p.TargetId == target.Id, ct);
+            if (plan is null)
+            {
+                // deleted, or moved to another target meanwhile: its rules say nothing about this one any more
+                return 0;
+            }
+
+            var files = (await store.ListAsync(ct)).Where(f => f.IsOwn).ToList();
+            var unnamed = files.Where(f => BackupNames.IsOf(f.Name, plan.AppId) is null).Select(f => f.Name).Distinct().ToList();
+            var made = unnamed.Count == 0 ? [] : await db.BackupRun.Where(r => r.PlanId == plan.Id && unnamed.Contains(r.FileName!)).Select(r => r.FileName!).ToListAsync(ct);
+            mine = [.. files.Where(f => BackupNames.IsOf(f.Name, plan.AppId) ?? made.Contains(f.Name))];
         }
-        catch (Exception ex) when (ex is BackupStoreException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning(ex, "The backups of the plan {Plan} could not be listed; nothing is removed.", plan.Name);
+            // also the database: the backup is at the target, whatever goes wrong now
+            logger.LogWarning(ex, "The backups of the plan {Plan} could not be listed; nothing is removed.", ran.Name);
             return null;
         }
 
         // MatCloud keeps the newest ten at the most, so the rules per day, week and month cannot hold there (C-05)
-        var delete = kind == BackupTargetKind.MatCloud
+        var delete = target.Kind == BackupTargetKind.MatCloud
             ? BackupRetention.ToDelete(mine, Math.Min(plan.KeepLast, MatCloudBackupStore.MaxKept), 0, 0, 0, options.Zone)
             : BackupRetention.ToDelete(mine, plan.KeepLast, plan.KeepDaily, plan.KeepWeekly, plan.KeepMonthly, options.Zone);
         var removed = 0;
@@ -490,8 +596,9 @@ internal sealed class BackupService(
     }
 
     /// <summary>
-    /// Brings a backup (plain or encrypted) into a plain zip in the temporary folder: first the bytes as they came (a share cannot be read twice),
-    /// then decrypted when they are encrypted; then its description is read and checked. Nothing else changes.
+    /// Brings a backup (plain or encrypted) into a plain zip in the temporary folder: decrypted when it is encrypted; then its description is read and
+    /// checked. Nothing else changes. Only bytes that cannot be read twice (a share) are kept in a file first: a second copy of a large backup may be more
+    /// than the disk has.
     /// </summary>
     private async Task<StagedBackupDto> StageCoreAsync(Stream source, string? passphrase, CancellationToken ct)
     {
@@ -501,38 +608,27 @@ internal sealed class BackupService(
         var plain = Path.Combine(paths.Temp, StagedPrefix + token + ".zip");
         try
         {
-            await using (var output = File.Create(raw))
+            try
             {
-                await source.CopyToAsync(output, ct);
-            }
-
-            await using (var input = File.OpenRead(raw))
-            await using (var result = File.Create(plain))
-            {
-                if (await BackupCrypto.IsEncryptedAsync(input, ct))
+                if (source.CanSeek)
                 {
-                    if (string.IsNullOrEmpty(passphrase))
-                    {
-                        throw new BizException(BackupErrors.WrongPassphrase, "backup.Error.PassphraseMissing") { Field = "Passphrase" };
-                    }
-
-                    try
-                    {
-                        await BackupCrypto.DecryptAsync(input, result, passphrase, ct);
-                    }
-                    catch (BackupPassphraseException)
-                    {
-                        throw new BizException(BackupErrors.WrongPassphrase, "backup.Error.WrongPassphrase") { Field = "Passphrase" };
-                    }
-                    catch (CryptographicException)
-                    {
-                        throw Invalid("backup.Error.Damaged");
-                    }
+                    await PlainAsync(source, plain, passphrase, ct);
                 }
                 else
                 {
-                    await input.CopyToAsync(result, ct);
+                    await using (var output = File.Create(raw))
+                    {
+                        await source.CopyToAsync(output, ct);
+                    }
+
+                    await using var input = File.OpenRead(raw);
+                    await PlainAsync(input, plain, passphrase, ct);
                 }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(ex, "A backup could not be brought into the temporary folder.");
+                throw Invalid("backup.Error.NotStaged", ex.Message);
             }
 
             var manifest = await ReadManifestAsync(plain, ct);
@@ -547,6 +643,35 @@ internal sealed class BackupService(
         finally
         {
             TryDelete(raw);
+        }
+    }
+
+    /// <summary>Writes <paramref name="input"/> to <paramref name="path"/>, decrypted when it is encrypted.</summary>
+    private static async Task PlainAsync(Stream input, string path, string? passphrase, CancellationToken ct)
+    {
+        await using var result = File.Create(path);
+        if (!await BackupCrypto.IsEncryptedAsync(input, ct))
+        {
+            await input.CopyToAsync(result, ct);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(passphrase))
+        {
+            throw new BizException(BackupErrors.WrongPassphrase, "backup.Error.PassphraseMissing") { Field = "Passphrase" };
+        }
+
+        try
+        {
+            await BackupCrypto.DecryptAsync(input, result, passphrase, ct);
+        }
+        catch (BackupPassphraseException)
+        {
+            throw new BizException(BackupErrors.WrongPassphrase, "backup.Error.WrongPassphrase") { Field = "Passphrase" };
+        }
+        catch (CryptographicException)
+        {
+            throw Invalid("backup.Error.Damaged");
         }
     }
 
@@ -648,6 +773,9 @@ internal sealed class BackupService(
 
             // every session ends: who was signed in before signs in again (also the sessions that came back with the backup)
             await db.AccountSession.ExecuteDeleteAsync(ct);
+
+            // a backup holds its own run as running: it is the one that succeeded, not one that was interrupted
+            await db.BackupRun.Where(r => r.Status == BackupRunStatus.Running).ExecuteDeleteAsync(ct);
 
             if (options.Files)
             {

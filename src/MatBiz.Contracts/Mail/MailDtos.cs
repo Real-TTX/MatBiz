@@ -113,7 +113,11 @@ public sealed record MailRequest(
     string? TemplateKey = null,
     RecordRef? Record = null,
     string? DedupKey = null,
-    string? Language = null);
+    string? Language = null)
+{
+    /// <summary>Until when it makes sense (a link in it expires): one that still waits by then fails instead of going out. Null for no end.</summary>
+    public DateTimeOffset? ValidUntil { get; init; }
+}
 
 /// <summary>A mail in the log of the company.</summary>
 /// <param name="Id">Its id.</param>

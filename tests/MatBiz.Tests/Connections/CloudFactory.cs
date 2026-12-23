@@ -1,3 +1,4 @@
+using System.Data.Common;
 using MatBiz.Contracts.Connections;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
@@ -6,8 +7,10 @@ using MatBiz.Tests.Backup;
 using MatBiz.Tests.Support;
 using MatPlatform;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace MatBiz.Tests.Connections;
 
@@ -18,14 +21,15 @@ public sealed class CloudFactory : BizFactory
     public const string ApiKey = "test-key-of-the-connections";
 
     public CloudFactory()
-        : this(new FakeMatCloud(), new CapturedLog())
+        : this(new FakeMatCloud(), new CapturedLog(), new BrokenDatabase())
     {
     }
 
-    private CloudFactory(FakeMatCloud cloud, CapturedLog log)
+    private CloudFactory(FakeMatCloud cloud, CapturedLog log, BrokenDatabase broken)
         : base(services =>
         {
             Hang(services, cloud);
+            services.ConfigureDbContext<KernelDbContext>(o => o.AddInterceptors(broken));
             services.AddSingleton<ILoggerProvider>(log);
             services.Configure<LoggerFilterOptions>(o =>
             {
@@ -38,11 +42,15 @@ public sealed class CloudFactory : BizFactory
     {
         Cloud = cloud;
         Log = log;
+        DatabaseBreak = broken;
     }
 
     public FakeMatCloud Cloud { get; }
 
     public CapturedLog Log { get; }
+
+    /// <summary>Breaks one question to the database of the kernel.</summary>
+    public BrokenDatabase DatabaseBreak { get; }
 
     /// <summary>The file MatPlatform keeps the connection in.</summary>
     public string FilePath => Path.Combine(DataDirectory, MatCloudConnection.Folder, MatCloudConnection.FileName);
@@ -83,6 +91,29 @@ public sealed class CloudFactory : BizFactory
 
     /// <summary>The newest entry of the audit log about MatCloud (0 for none).</summary>
     public async Task<long> LastAuditAsync() => (await AuditAsync()).LastOrDefault()?.Id ?? 0;
+}
+
+/// <summary>Fails the next command that contains <see cref="Next"/>, once, as a connection that died while nobody used it.</summary>
+public sealed class BrokenDatabase : DbCommandInterceptor
+{
+    /// <summary>A part of the command; null: nothing breaks.</summary>
+    public string? Next { get; set; }
+
+    /// <summary>How many commands broke.</summary>
+    public int Broken { get; private set; }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        if (Next is { } next && command.CommandText.Contains(next, StringComparison.Ordinal))
+        {
+            Next = null;
+            Broken++;
+            throw new NpgsqlException("Exception while reading from stream");
+        }
+
+        return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+    }
 }
 
 /// <summary>The test classes that share one <see cref="CloudFactory"/>.</summary>

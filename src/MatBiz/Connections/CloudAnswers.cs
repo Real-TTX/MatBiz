@@ -31,6 +31,12 @@ internal sealed class CloudAnswers(TimeSpan limit) : DelegatingHandler
             request.Content = new Watched(content, listener);
         }
 
+        if (isBackup && request.Method == HttpMethod.Put)
+        {
+            // MatCloud refuses a backup (507, 401, 403) before it reads it and then hangs up: without this the answer is lost while the bytes go out
+            request.Headers.ExpectContinue = true;
+        }
+
         using var time = isMail || isBackup ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         time?.CancelAfter(limit);
         var ct = time?.Token ?? cancellationToken;

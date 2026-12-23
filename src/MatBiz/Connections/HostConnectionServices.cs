@@ -19,6 +19,9 @@ internal static class HostConnectionServices
     /// </summary>
     public static readonly TimeSpan MailTimeout = TimeSpan.FromMinutes(3);
 
+    /// <summary>How long a backup waits for the word that MatCloud takes it (<see cref="CloudAnswers"/>); without one it goes out all the same.</summary>
+    public static readonly TimeSpan ContinueTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>
     /// The account of MatCloud as <see cref="ICloudAccount"/>: MatPlatform's <c>MatCloudConnection</c> as the app <c>matbiz</c> with its file in the data
     /// folder, the running sign-in, the card and its last check, the way of the mails through it (C-05). Its HTTP client follows no redirect (the key of the device would go along to
@@ -38,7 +41,13 @@ internal static class HostConnectionServices
             o.RequestTimeout = MailTimeout;
         });
         services.AddHttpClient(MatCloudConnection.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(5) })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+                Expect100ContinueTimeout = ContinueTimeout,
+            })
             .AddHttpMessageHandler(() => new CloudAnswers(RequestTimeout))
             .RedactLoggedHeaders(_ => true);
 

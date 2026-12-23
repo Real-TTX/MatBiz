@@ -3,10 +3,14 @@ using System.Text;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Backup;
 using MatBiz.Host.Backup;
+using MatBiz.Host.Backup.Models;
+using MatBiz.Host.Data;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Texts;
 using MatBiz.Tests.Modules;
 using MatBiz.Tests.Support;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -53,6 +57,185 @@ public sealed class BackupIntegrationTests
     }
 
     [DatabaseFact]
+    public async Task A_plan_never_deletes_the_backups_of_another_one()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            var target = await app.LocalTargetAsync(folder);
+            var input = new BackupPlanInput { Name = "Büro", Retention = new BackupRetentionRules(1, 0, 0, 0) };
+            var first = await app.PlanAsync(target, input);
+
+            // a name that gives the same file name is refused, for a new plan and for one that is there, whatever the target is
+            var other = await app.LocalTargetAsync(folder + "-2", "Anderer Ordner");
+            var second = await app.PlanAsync(other, input with { Name = "Werkstatt" });
+            foreach (var id in new Guid?[] { null, second.Id })
+            {
+                var refused = await Assert.ThrowsAsync<BizException>(() =>
+                    app.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().SaveAsync(id, input with { Name = "Bäro", TargetId = other.Id }, null)));
+                Assert.Equal((BackupErrors.Invalid, "backup.Error.NameTaken", "Name"), (refused.Code, refused.TextKey, refused.Field));
+            }
+
+            // renamed: the new plan with the old name leaves the old backups alone, and so does the renamed one the new plan's
+            var old = (await app.RunAsync(first)).FileName;
+            await app.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().SaveAsync(first.Id, input with { Name = "Alt", TargetId = target.Id }, null));
+            await app.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().SaveAsync(second.Id, input with { TargetId = target.Id }, null));
+
+            // and a file from before the names had the plan in them: only the one the runs know as this plan's may go
+            var known = BackupNames.Make("Büro", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), encrypted: false);
+            var unknown = BackupNames.Make("Büro", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc), encrypted: false);
+            foreach (var name in new[] { known, unknown })
+            {
+                await File.WriteAllTextAsync(Path.Combine(folder, name), "alt");
+                File.SetLastWriteTimeUtc(Path.Combine(folder, name), new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            }
+
+            await app.AdminAsync(async sp =>
+            {
+                var db = sp.GetRequiredService<HostDbContext>();
+                var planId = await db.BackupPlan.Where(p => p.AppId == second.Id).Select(p => p.Id).SingleAsync();
+                db.BackupRun.Add(new BackupRun { PlanId = planId, PlanName = "Werkstatt", TargetName = "Ordner", FileName = known, Status = BackupRunStatus.Ok, StartedAt = app.Clock.GetUtcNow().UtcDateTime });
+                return await db.SaveChangesAsync();
+            });
+            app.Clock.Advance(TimeSpan.FromHours(1));
+            var run = await app.RunAsync(second);
+            Assert.Equal((BackupRunStatus.Ok, Text.In("de", "backup.Run.Removed", 1)), (run.Status, run.Message));
+            Assert.Equal(new[] { old, unknown, run.FileName }.Order(StringComparer.Ordinal), Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+            // under its new name the first one still finds its own
+            app.Clock.Advance(TimeSpan.FromHours(1));
+            var last = (await app.RunAsync(first)).FileName;
+            Assert.StartsWith("matbiz-alt_", last, StringComparison.Ordinal);
+            Assert.Equal(new[] { last, unknown, run.FileName }.Order(StringComparer.Ordinal), Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_run_that_was_cut_off_failed_and_a_restore_brings_none_back()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            var plan = await app.PlanAsync(await app.LocalTargetAsync(folder));
+            var file = (await app.RunAsync(plan)).FileName!;
+
+            // as a killed process leaves it
+            await app.AdminAsync(async sp =>
+            {
+                var db = sp.GetRequiredService<HostDbContext>();
+                db.BackupRun.Add(new BackupRun { PlanName = "Nachts", TargetName = "Ordner", StartedAt = app.Clock.GetUtcNow().UtcDateTime.AddMinutes(1), Manual = true });
+                return await db.SaveChangesAsync();
+            });
+            app.Clock.Advance(TimeSpan.FromMinutes(5));
+            await RunDueAsync(app);
+            var status = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StatusAsync());
+            Assert.Equal(
+                (BackupRunStatus.Failed, Text.In("de", "backup.Run.Interrupted"), app.Clock.GetUtcNow().UtcDateTime),
+                (status.LastFailed!.Status, status.LastFailed.Message, status.LastFailed.FinishedAt));
+
+            // the backup of the plan holds its own run as running: after the restore it is neither running nor failed
+            await app.RestoreAsync(await File.ReadAllBytesAsync(Path.Combine(folder, file)));
+            await RunDueAsync(app);
+            var runs = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().RunsAsync(new Contracts.Lists.PageQuery()));
+            Assert.Empty(runs.Items);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_restore_nobody_went_on_with_leaves_no_readable_backup()
+    {
+        await using var app = new BizFactory();
+        var temp = app.Services.GetRequiredService<BackupPaths>().Temp;
+        var staged = await app.StageAsync(await app.DownloadAsync(passphrase: "Satz-4711"), "Satz-4711");
+        var file = Assert.Single(Directory.GetFiles(temp));
+        await RunDueAsync(app);
+        Assert.True(File.Exists(file));
+
+        // hours later, without a plan and without anybody choosing a backup again
+        File.SetLastWriteTimeUtc(file, app.Clock.GetUtcNow().UtcDateTime.AddHours(-7));
+        await RunDueAsync(app);
+
+        Assert.Empty(Directory.GetFiles(temp));
+        Assert.Null(await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StagedAsync(staged.Token)));
+    }
+
+    [DatabaseFact]
+    public async Task Bytes_that_are_on_the_disk_already_are_not_copied_again_and_a_full_disk_is_told()
+    {
+        await using var app = new BizFactory();
+        var temp = app.Services.GetRequiredService<BackupPaths>().Temp;
+        var backup = await app.DownloadAsync(passphrase: "Satz-4711");
+        Task<StagedBackupDto> StageAsync(Stream stream) => app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StageAsync(stream, "Satz-4711"));
+
+        var raw = 0;
+        void Look() => raw += Directory.GetFiles(temp, "mb-raw-*").Length;
+        Assert.NotNull(await StageAsync(new Watched(backup, seekable: true, Look)));
+        Assert.Equal(0, raw);
+
+        // bytes that come only once (a share) are kept first
+        Assert.NotNull(await StageAsync(new Watched(backup, seekable: false, Look)));
+        Assert.True(raw > 0);
+
+        foreach (var file in Directory.GetFiles(temp))
+        {
+            File.Delete(file);
+        }
+
+        foreach (var seekable in new[] { true, false })
+        {
+            var full = await Assert.ThrowsAsync<BizException>(() => StageAsync(new Watched(backup, seekable, () => throw new IOException("There is not enough space on the disk."))));
+            Assert.Equal((BackupErrors.Invalid, "backup.Error.NotStaged"), (full.Code, full.TextKey));
+            Assert.Empty(Directory.GetFiles(temp));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_plan_that_is_due_and_was_switched_off_meanwhile_does_not_run()
+    {
+        await using var app = new BizFactory();
+        var folder = BackupKit.NewFolder();
+        try
+        {
+            var target = await app.LocalTargetAsync(folder);
+            var first = await app.PlanAsync(target, new BackupPlanInput { Name = "Eins" });
+            var second = await app.PlanAsync(target, new BackupPlanInput { Name = "Zwei" });
+            app.Clock.SetUtcNow(new DateTimeOffset(first.NextRunAt!.Value, TimeSpan.Zero) + TimeSpan.FromMinutes(1));
+
+            // while the first one runs, the second is switched off
+            await app.AsAsync(TestActors.System(null), async sp =>
+            {
+                var db = sp.GetRequiredService<HostDbContext>();
+                db.SavedChanges += (_, _) =>
+                {
+                    // the start of the first run is written: the plans were read by now
+                    using var scope = app.Services.CreateScope();
+                    scope.ServiceProvider.GetRequiredService<HostDbContext>().Database.ExecuteSqlRaw(
+                        "UPDATE host.\"BackupPlan\" SET \"IsEnabled\" = false, \"Revision\" = \"Revision\" + 1 WHERE \"AppId\" = {0}", second.Id);
+                };
+                await sp.GetRequiredService<IBackups>().RunDueAsync();
+                return true;
+            });
+
+            var file = Assert.Single(Directory.GetFiles(folder));
+            Assert.True(BackupNames.IsOf(Path.GetFileName(file), first.Id));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_plan_that_is_due_runs_by_itself_and_is_planned_again()
     {
         await using var app = new BizFactory();
@@ -72,7 +255,7 @@ public sealed class BackupIntegrationTests
             await RunDueAsync(app);
 
             var file = Assert.Single(Directory.GetFiles(folder));
-            Assert.StartsWith("matbiz-nachts-20260616-003100", Path.GetFileName(file), StringComparison.Ordinal);
+            Assert.Equal(BackupNames.Make("Nachts", new DateTime(2026, 6, 16, 0, 31, 0, DateTimeKind.Utc), encrypted: false, plan.Id), Path.GetFileName(file));
             var status = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().StatusAsync());
             Assert.False(status.LastOk!.Manual);
             Assert.Equal(new DateTime(2026, 6, 17, 0, 30, 0, DateTimeKind.Utc), status.NextRun);
@@ -373,5 +556,17 @@ public sealed class BackupIntegrationTests
         }
 
         return false;
+    }
+
+    /// <summary>A backup as a stream that calls <paramref name="reading"/> with every read.</summary>
+    private sealed class Watched(byte[] backup, bool seekable, Action reading) : MemoryStream(backup)
+    {
+        public override bool CanSeek => seekable;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            reading();
+            return base.ReadAsync(buffer, cancellationToken);
+        }
     }
 }

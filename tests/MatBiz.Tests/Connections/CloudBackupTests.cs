@@ -5,7 +5,9 @@ using MatBiz.Contracts.Connections;
 using MatBiz.Contracts.Todos;
 using MatBiz.Host.Backup;
 using MatBiz.Host.Data;
+using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Connections;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatBiz.Kernel.Todos;
@@ -116,10 +118,12 @@ public sealed class CloudBackupTests
         await app.ConnectedAsync();
         var plan = await PlanAsync(app, new BackupPlanInput { Name = "Nachts", Retention = new BackupRetentionRules(2, 7, 4, 12) });
 
-        // of another installation with a plan of the same name, of another app's kind, and of this one's other plan
+        // of another installation with a plan of the same name, of another app's kind, of this one's other plan that had the name before, and one from before
+        // the names said whose they are, which no run knows
         var foreign = app.Cloud.Put("matbiz-nachts-20260101-023000.mbbackup.enc", [1]);
         var strange = app.Cloud.Put("notizen.txt", [2], own: true);
-        var otherPlan = app.Cloud.Put("matbiz-wochenende-20260102-023000.mbbackup.enc", [3], own: true);
+        var otherPlan = app.Cloud.Put(BackupNames.Make("Nachts", new DateTime(2026, 1, 2, 2, 30, 0, DateTimeKind.Utc), encrypted: true, Guid.CreateVersion7()), [3], own: true);
+        var older = app.Cloud.Put("matbiz-nachts-20260103-023000.mbbackup.enc", [4], own: true);
         var names = new List<string>();
         for (var i = 0; i < 4; i++)
         {
@@ -130,7 +134,7 @@ public sealed class CloudBackupTests
         }
 
         // the last two of this plan stay: the rules per day, week and month do not hold there
-        Assert.Equal([foreign.Name, strange.Name, otherPlan.Name, .. names.Skip(2)], app.Cloud.Backups.Select(b => b.Name));
+        Assert.Equal([foreign.Name, strange.Name, otherPlan.Name, older.Name, .. names.Skip(2)], app.Cloud.Backups.Select(b => b.Name));
 
         // the one of the other server can be fetched, never deleted, not even by its key
         var file = Assert.Single(await FilesAsync(app, plan.TargetId), f => f.Device == "Alter Server");
@@ -141,7 +145,7 @@ public sealed class CloudBackupTests
         // a key that does not fit its name finds nothing
         await Assert.ThrowsAsync<BackupStoreException>(() => StoreAsync(app, s => s.DeleteAsync(names[3] + "?" + otherPlan.Id)));
         await Assert.ThrowsAsync<BackupStoreException>(() => StoreAsync(app, s => s.DeleteAsync("notizen.txt?" + strange.Id)));
-        Assert.Equal(5, app.Cloud.Backups.Count);
+        Assert.Equal(6, app.Cloud.Backups.Count);
     }
 
     [DatabaseFact]
@@ -154,9 +158,13 @@ public sealed class CloudBackupTests
         Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
         app.Clock.Advance(TimeSpan.FromHours(1));
 
+        // an administrator who works in a company: its audit log is read by others, so the words stay on the pages of the administrators
         app.Cloud.StorageFull = true;
-        var run = await app.RunAsync(plan);
+        var run = await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<IBackups>().RunNowAsync(plan.Id));
         Assert.Equal((BackupRunStatus.Failed, Text.In("de", "connections.MatCloud.Says.StorageFull", FakeMatCloud.FullWords)), (run.Status, run.Message));
+        var entry = Assert.Single(await app.AsAsync(TestActors.System(null), sp =>
+            sp.GetRequiredService<KernelDbContext>().Set<AuditLog>().AsNoTracking().Where(a => a.CompanyId == company.Id && a.Action == "backup.failed").ToListAsync()));
+        Assert.Equal("Nachts -> MatCloud: " + Text.In("de", "backup.Todo.CloudFailed"), entry.Summary);
         Assert.Single(app.Cloud.Backups);
         Assert.DoesNotContain(app.Cloud.Requests, r => r.StartsWith("DELETE", StringComparison.Ordinal));
         AssertNoLeftovers(app);
@@ -183,6 +191,143 @@ public sealed class CloudBackupTests
 
         Assert.DoesNotContain("backup-cloud-failed", await admin.AssertPageAsync("/Settings/Backup"), StringComparison.Ordinal);
         Assert.DoesNotContain(await TodosAsync(app, company.Id, admin: true), t => t.Key == CloudBackupTodos.Key);
+    }
+
+    [DatabaseFact]
+    public async Task A_full_storage_is_told_as_such_before_the_upload_and_when_its_answer_got_lost()
+    {
+        await using var app = new CloudFactory();
+        await app.ConnectedAsync();
+        var plan = await PlanAsync(app, new BackupPlanInput { Name = "Nachts", Retention = new BackupRetentionRules(10, 0, 0, 0) });
+
+        // MatCloud says itself that nothing is free: no byte goes out
+        app.Cloud.OtherBytes = app.Cloud.QuotaBytes!.Value;
+        var full = await app.RunAsync(plan);
+        Assert.Equal(BackupRunStatus.Failed, full.Status);
+        Assert.StartsWith("Der Speicher in MatCloud ist voll", full.Message, StringComparison.Ordinal);
+        Assert.Empty(app.Cloud.Uploads);
+
+        // it fills up while the bytes go out, and the line breaks before the refusal arrives
+        app.Cloud.OtherBytes = 0;
+        app.Cloud.BreaksUploads = true;
+        app.Cloud.Uploading = _ =>
+        {
+            app.Cloud.OtherBytes = app.Cloud.QuotaBytes!.Value;
+            return Task.CompletedTask;
+        };
+        var lost = await app.RunAsync(plan);
+        Assert.StartsWith("Der Speicher in MatCloud ist voll", lost.Message, StringComparison.Ordinal);
+        Assert.Single(app.Cloud.Uploads);
+        app.Cloud.BreaksUploads = false;
+        app.Cloud.Uploading = null;
+
+        // what this upload would push out counts as free, as MatCloud counts it
+        for (var i = 0; i < 10; i++)
+        {
+            app.Cloud.Put($"matbiz-frueher-2026010{i}-023000.mbbackup.enc", new byte[5 * 1024 * 1024], own: true);
+        }
+
+        app.Cloud.OtherBytes = app.Cloud.QuotaBytes!.Value - (50 * 1024 * 1024);
+        Assert.Equal((BackupRunStatus.Ok, (string?)null), await OutcomeAsync());
+
+        async Task<(BackupRunStatus, string?)> OutcomeAsync()
+        {
+            var run = await app.RunAsync(plan);
+            return (run.Status, run.Message);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_run_is_written_down_whatever_happens_to_its_plan_meanwhile()
+    {
+        await using var app = new CloudFactory();
+        await app.ConnectedAsync();
+        var input = new BackupPlanInput { Name = "Nachts", Retention = new BackupRetentionRules(1, 0, 0, 0) };
+        var plan = await PlanAsync(app, input);
+        input = input with { TargetId = plan.TargetId };
+        Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
+
+        // somebody saves the plan while the upload runs, which then fails: it is told, and tried again soon
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        app.Cloud.Uploading = _ => SaveAsync(app, plan.Id, input with { Retention = new BackupRetentionRules(5, 0, 0, 0) });
+        app.Cloud.StorageFull = true;
+        var failed = await app.RunAsync(plan);
+        Assert.Equal((BackupRunStatus.Failed, Text.In("de", "connections.MatCloud.Says.StorageFull", FakeMatCloud.FullWords)), (failed.Status, failed.Message));
+        Assert.Equal(failed.Message, (await StateAsync(app)).Failure);
+        var stored = Assert.Single(await app.AdminAsync(sp => sp.GetRequiredService<IBackupPlans>().ListAsync()));
+        Assert.Equal((5, app.Clock.GetUtcNow().UtcDateTime.AddMinutes(15)), (stored.Retention.KeepLast, stored.NextRunAt));
+
+        // it succeeds: what stays goes by the rules as they are now, not as they were at the start
+        app.Cloud.StorageFull = false;
+        await SaveAsync(app, plan.Id, input);
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
+        Assert.Equal(2, app.Cloud.Backups.Count);
+        Assert.Null((await StateAsync(app)).Failure);
+
+        // the plan is deleted while the upload runs: the run stands there all the same, and nothing is removed any more
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        app.Cloud.Uploading = _ => app.AdminAsync(async sp =>
+        {
+            await sp.GetRequiredService<IBackupPlans>().DeleteAsync(plan.Id);
+            return true;
+        });
+        Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
+        Assert.Equal(3, app.Cloud.Backups.Count);
+        var runs = await app.AdminAsync(sp => sp.GetRequiredService<IBackups>().RunsAsync(new Contracts.Lists.PageQuery()));
+        Assert.Equal([BackupRunStatus.Ok, BackupRunStatus.Ok, BackupRunStatus.Failed, BackupRunStatus.Ok], runs.Items.Select(r => r.Status));
+        Assert.All(runs.Items, r => Assert.NotNull(r.FinishedAt));
+    }
+
+    [DatabaseFact]
+    public async Task The_last_backup_is_one_of_the_connected_account_and_a_new_name_hides_no_failure()
+    {
+        await using var app = new CloudFactory();
+        var admin = await app.ConnectedAsync();
+        var plan = await PlanAsync(app);
+        Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
+        Assert.NotNull((await StateAsync(app)).LastOkAt);
+        var none = "id=\"cloud-backup-last\">" + Text.In("de", "connections.MatCloud.Backup.None") + "<";
+        Assert.DoesNotContain(none, await admin.AssertPageAsync(Page), StringComparison.Ordinal);
+
+        // the target gets another name: the backup and the failure after it stay what they are
+        await RenameAsync("Wolke");
+        Assert.NotNull((await StateAsync(app)).LastOkAt);
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        app.Cloud.StorageFull = true;
+        Assert.Equal(BackupRunStatus.Failed, (await app.RunAsync(plan)).Status);
+        await RenameAsync("Cloud");
+        var state = await StateAsync(app);
+        Assert.NotNull(state.LastOkAt);
+        Assert.Contains(FakeMatCloud.FullWords, state.Failure, StringComparison.Ordinal);
+
+        // connected with another account: no backup lies there, and the failure stands until one does
+        app.Clock.Advance(TimeSpan.FromHours(1));
+        await app.ConnectedAsync();
+        state = await StateAsync(app);
+        Assert.Null(state.LastOkAt);
+        Assert.NotNull(state.Failure);
+        Assert.Contains(none, await admin.AssertPageAsync(Page), StringComparison.Ordinal);
+        Assert.Equal(BackupRunStatus.Ok, (await app.RunAsync(plan)).Status);
+        state = await StateAsync(app);
+        Assert.Equal((app.Clock.GetUtcNow().UtcDateTime, (string?)null), (state.LastOkAt, state.Failure));
+
+        // a target stays in MatCloud or outside it: its backups lie where they are
+        var folder = await app.LocalTargetAsync(BackupKit.NewFolder());
+        await app.PlanAsync(folder, new BackupPlanInput { Name = "Ordner", Passphrase = Password });
+        foreach (var (id, kind) in new[] { (folder.Id, BackupTargetKind.MatCloud), (plan.TargetId, BackupTargetKind.Local) })
+        {
+            var refused = await Assert.ThrowsAsync<BizException>(() =>
+                app.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().SaveAsync(id, new BackupTargetInput { Name = "Anders", Kind = kind, Path = folder.Path }, null)));
+            Assert.Equal((BackupErrors.Invalid, "backup.Error.CloudKindStays", "Kind"), (refused.Code, refused.TextKey, refused.Field));
+        }
+
+        const string edit = "/Settings/Backup/Targets/Edit?id=";
+        Assert.DoesNotContain("value=\"MatCloud\"", await admin.AssertPageAsync(edit + folder.Id), StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"Local\"", await admin.AssertPageAsync(edit + plan.TargetId), StringComparison.Ordinal);
+
+        Task RenameAsync(string name) =>
+            app.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().SaveAsync(plan.TargetId, new BackupTargetInput { Name = name, Kind = BackupTargetKind.MatCloud }, null));
     }
 
     [DatabaseFact]
@@ -387,6 +532,8 @@ public sealed class CloudBackupTests
         var temp = app.Services.GetRequiredService<BackupPaths>().Temp;
         Assert.Empty(Directory.GetFiles(temp).Select(Path.GetFileName));
     }
+
+    private static Task<CloudBackupState> StateAsync(BizFactory app) => app.AdminAsync(sp => sp.GetRequiredService<CloudBackups>().StateAsync());
 
     private static Task<BackupTargetDto> TargetAsync(BizFactory app) =>
         app.AdminAsync(sp => sp.GetRequiredService<IBackupTargets>().SaveAsync(null, new BackupTargetInput { Name = "MatCloud", Kind = BackupTargetKind.MatCloud }, null));

@@ -124,8 +124,13 @@ public sealed class TestMailTransport : IMailTransport
     /// <summary>The subjects it fails on.</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Called before the way is used, with the token of the caller.</summary>
+    public Func<CancellationToken, Task>? Preparing { get; set; }
+
     /// <summary>The messages with <paramref name="subject"/>.</summary>
     public IReadOnlyList<MimeMessage> With(string subject) => [.. Sent.Where(m => m.Subject == subject)];
+
+    public Task PrepareAsync(CancellationToken ct) => Preparing?.Invoke(ct) ?? Task.CompletedTask;
 
     public Task SendAsync(MimeMessage message, CancellationToken ct)
     {

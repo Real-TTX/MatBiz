@@ -49,8 +49,20 @@ internal sealed class EditModel(IBackupTargets targets) : UiPageModel
     /// <summary>The answer of "Prüfen", shown above the form.</summary>
     public BackupCheckDto? Check { get; private set; }
 
-    /// <summary>The kinds to choose from; the one of a stored target also while it is not offered (MatCloud without a connection).</summary>
-    public IReadOnlyList<Choice> Kinds => [.. targets.Kinds.Concat(Target is { } stored ? [stored.Kind] : []).Distinct().Select(k => new Choice(k.ToString(), BackupView.Kind(k)))];
+    /// <summary>
+    /// The kinds to choose from. A stored target keeps its own, also while it is not offered (MatCloud without a connection), and does not change between
+    /// MatCloud and another one: its backups lie where they are.
+    /// </summary>
+    public IReadOnlyList<Choice> Kinds
+    {
+        get
+        {
+            var kinds = Target is { } stored
+                ? targets.Kinds.Append(stored.Kind).Where(k => (k == BackupTargetKind.MatCloud) == (stored.Kind == BackupTargetKind.MatCloud)).Distinct()
+                : targets.Kinds;
+            return [.. kinds.Select(k => new Choice(k.ToString(), BackupView.Kind(k)))];
+        }
+    }
 
     public async Task<IActionResult> OnGetAsync()
     {
