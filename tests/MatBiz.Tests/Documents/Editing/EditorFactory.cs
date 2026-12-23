@@ -233,6 +233,10 @@ public sealed class FakeItemReader(EditorProbe probe, IBizHost host) : IItemRead
 
     public Task<IReadOnlyList<ItemRef>> VariantsAsync(Guid appId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ItemRef>>([]);
 
+    public bool SeesPurchasePrices => host.Actor.Has(ItemRights.PurchasePrices);
+
+    public Task<IReadOnlyList<TrackedItem>> TrackedAsync(string? search = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<TrackedItem>>([]);
+
     private ItemRef Ref(Guid id, FakeItem i) =>
         new(id, i.Number, i.Name, ItemKind.Goods, ItemStatus.Active, "stueck", i.RateClass, false, null, null, null, host.Actor.Has(ItemRights.PurchasePrices) ? i.PurchasePrice : null)
         {

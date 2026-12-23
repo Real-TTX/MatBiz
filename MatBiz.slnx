@@ -16,6 +16,7 @@
     <Project Path="src/Modules/MatBiz.Sales/MatBiz.Sales.csproj" />
     <Project Path="src/Modules/MatBiz.Sample/MatBiz.Sample.csproj" />
     <Project Path="src/Modules/MatBiz.Staff/MatBiz.Staff.csproj" />
+    <Project Path="src/Modules/MatBiz.Stock/MatBiz.Stock.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MatBiz.Domain.Tests/MatBiz.Domain.Tests.csproj" />

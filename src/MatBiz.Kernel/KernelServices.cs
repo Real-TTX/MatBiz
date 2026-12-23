@@ -73,6 +73,11 @@ public static class KernelServices
 
         // V-01: what other modules read of the contacts while the module contacts is off
         services.AddContractFallback<Contracts.Contacts.IContactReader, Contacts.NullContactReader>();
+
+        // W-01: the stock other modules read and book at while the module stock is off
+        services.AddContractFallback<Contracts.Stock.IStockReader, NullStockReader>();
+        services.AddContractFallback<Contracts.Stock.IStockBooking, NullStockBooking>();
+
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"

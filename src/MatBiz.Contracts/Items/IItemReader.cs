@@ -45,7 +45,28 @@ public interface IItemReader
 
     /// <summary>The variants of a main item, by number; empty for any other.</summary>
     Task<IReadOnlyList<ItemRef>> VariantsAsync(Guid appId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether the one who acts sees purchase prices: the company keeps them (a setting of the module) and they have
+    /// <see cref="ItemRights.PurchasePrices"/>. Whoever shows a cost made of them (the stock, W-01) asks this.
+    /// </summary>
+    bool SeesPurchasePrices { get; }
+
+    /// <summary>
+    /// Every item the stock keeps count of, by number, in short (W-01): those whose number, GTIN, manufacturer's number or name has
+    /// <paramref name="search"/> in it, all of them without one. Items out of use are among them (they may still lie on a shelf), deleted ones are not.
+    /// </summary>
+    Task<IReadOnlyList<TrackedItem>> TrackedAsync(string? search = null, CancellationToken ct = default);
 }
+
+/// <summary>An item the stock keeps count of, in short (<see cref="IItemReader.TrackedAsync"/>).</summary>
+/// <param name="AppId">The item.</param>
+/// <param name="Number">Its number.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Category">The name of its category.</param>
+/// <param name="UnitLabel">The label of its unit.</param>
+/// <param name="PurchasePrice">The net purchase price, only for whoever sees them.</param>
+public sealed record TrackedItem(Guid AppId, string Number, string Name, string? Category, string UnitLabel, decimal? PurchasePrice);
 
 /// <summary>An item as other modules see it.</summary>
 /// <param name="AppId">The item.</param>

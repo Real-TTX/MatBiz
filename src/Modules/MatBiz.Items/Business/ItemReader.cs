@@ -116,6 +116,31 @@ internal sealed class ItemReader : IItemReader
         return await RefsAsync(_context.Db.Item.Where(i => i.Parent != null && i.Parent.AppId == appId).OrderBy(i => i.Number), ct, keepOrder: true);
     }
 
+    public bool SeesPurchasePrices => _context.SeesPurchasePrices;
+
+    public async Task<IReadOnlyList<TrackedItem>> TrackedAsync(string? search = null, CancellationToken ct = default)
+    {
+        if (_context.Actor.CompanyId is null)
+        {
+            return [];
+        }
+
+        var query = _context.Db.Item.AsNoTracking().Where(i => i.TracksStock);
+        if (search?.Trim() is { Length: > 0 } term)
+        {
+            var pattern = SqlLike.Contains(term);
+            query = query.Where(i => i.Gtin == term || EF.Functions.ILike(i.Number, pattern, SqlLike.Escape) || EF.Functions.ILike(i.Name, pattern, SqlLike.Escape)
+                                     || (i.ManufacturerNumber != null && EF.Functions.ILike(i.ManufacturerNumber, pattern, SqlLike.Escape)));
+        }
+
+        var sees = _context.SeesPurchasePrices;
+        var units = await _context.UnitLabelsAsync(ct);
+        var rows = await query.OrderBy(i => i.Number).ThenBy(i => i.Id)
+            .Select(i => new { i.AppId, i.Number, i.Name, Category = i.Category != null ? i.Category.Name : null, i.Unit, i.PurchasePrice })
+            .ToListAsync(ct);
+        return [.. rows.Select(r => new TrackedItem(r.AppId, r.Number, r.Name, r.Category, units.GetValueOrDefault(r.Unit, r.Unit), sees ? r.PurchasePrice : null))];
+    }
+
     private async Task<IReadOnlyList<ItemRef>> RefsAsync(IQueryable<Item> query, CancellationToken ct, bool keepOrder = false)
     {
         var sees = _context.SeesPurchasePrices;

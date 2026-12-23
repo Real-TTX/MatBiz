@@ -22,4 +22,8 @@ public sealed class NullItemReader : IItemReader
     public Task<IReadOnlyList<ItemImageDto>> ImagesAsync(Guid appId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ItemImageDto>>([]);
 
     public Task<IReadOnlyList<ItemRef>> VariantsAsync(Guid appId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ItemRef>>([]);
+
+    public bool SeesPurchasePrices => false;
+
+    public Task<IReadOnlyList<TrackedItem>> TrackedAsync(string? search = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<TrackedItem>>([]);
 }
