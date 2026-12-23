@@ -109,8 +109,7 @@ CSV import and export (K-21): an `IImportTarget` (rows through the module's serv
 `sample`'s `NoteTransfer.cs`); the list page passes `ListExport.HrefAsync(transfers, type, state.Request)` to `ListViews.Page` for "Exportieren".
 A connection to another app (C-04): an `IConnectionCard` registered with `services.AddConnectionCard<T>()`, its last check with `services.AddConnectionCheck("<id>")`
 and `ConnectionChecks` (a text key, never a sentence of the other side); nobody edits the page `/Settings/Connections`. What goes through MatCloud asks
-`ICloudAccount`, never MatPlatform. A way for mail (`IMailTransport`) that takes none for a while throws `MailDeferredException` (no attempt is counted);
-one that cannot say whether a mail went out sets `MayArriveUnheard` and fails it for good: such a mail is never sent again by itself (C-05).
+`ICloudAccount`, never MatPlatform.
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a
