@@ -112,11 +112,12 @@ public sealed class InvoicingModule : BizModule
         .RecordType(InvoicingDocuments.CreditNote, "invoicing.Record.CreditNote", CreditNoteIcon, CreditNotePages + "/Details?id={id}", Read)
         .RecordSource<CreditNoteSource>()
         .RecordTabs<ContactInvoicesTab>()
+        .RecordActions<DeliveryInvoiceAction>()
         .ExportSource<InvoiceExport>()
         .Tile<OpenInvoicesTile>();
 
     /// <summary>
-    /// The document type of an invoice: numbered at the issue, made from orders or on its own. What is paid moves it between issued, partially paid and
+    /// The document type of an invoice: numbered at the issue, made from orders, from delivery notes (W-02) or on its own. What is paid moves it between issued, partially paid and
     /// paid, never a person; a cancellation takes back everything not credited yet.
     /// </summary>
     public static DocumentTypeDefinition Invoice { get; } = new()
@@ -145,7 +146,7 @@ public sealed class InvoicingModule : BizModule
             Cancel(InvoiceStates.Paid),
         ],
         CancelledState = InvoiceStates.Cancelled,
-        Predecessors = [SalesDocuments.Order],
+        Predecessors = [SalesDocuments.Order, SalesDocuments.Delivery],
         CounterTypeId = InvoicingDocuments.CreditNote,
         // with the due date come the terms of payment below the sums and the Swiss payment part
         Facts = [PrintFacts.Number, PrintFacts.Date, PrintFacts.SupplyDate, PrintFacts.DueDate, PrintFacts.CustomerNumber, PrintFacts.Source, PrintFacts.Reference, PrintFacts.BuyerReference],
@@ -199,6 +200,7 @@ public sealed class InvoicingModule : BizModule
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
         services.AddScoped(sp => new InvoiceService(sp, sp.GetRequiredService<InvoicingDbContext>()));
+        services.AddScoped(sp => new DeliveryInvoicing(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<IDocuments>()));
         services.AddScoped(sp => new InvoicingDefaults(sp.GetRequiredService<IModuleSettings<InvoicingModule>>()));
 
         // one list for both types; who may not read invoices is not offered it

@@ -1,0 +1,33 @@
+@page
+@model MatBiz.Web.Areas.Invoicing.Pages.DeliveryModel
+@using MatBiz.Invoicing
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var own = Model.Deliveries[0];
+    ViewData["Title"] = L["invoicing.Action.FromDelivery"].Value;
+    ViewData["PageSub"] = L["invoicing.Delivery.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (own.Number ?? string.Empty, Model.BackHref), (L["invoicing.Action.FromDelivery"].Value, null) };
+}
+<form class="mat-form" method="post" novalidate asp-antiforgery="true" action="@MatBiz.Invoicing.Business.DeliveryInvoicing.Page" data-invoice-deliveries>
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["invoicing.Delivery.Choose"]</h2></div>
+        <div class="mat-card__body">
+            <div class="mat-checks" role="group" aria-label="@L["invoicing.Delivery.Choose"]">
+                @foreach (var d in Model.Deliveries)
+                {
+                    <label class="mat-check">
+                        <input type="checkbox" name="Picked" value="@d.Id" checked="@Model.Picked.Contains(d.Id)" />
+                        <span class="mat-check__text"><strong class="mat-mono">@d.Number</strong><small class="mat-muted">@DocumentFormat.Date(d.Date, Model.Language)</small></span>
+                    </label>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" data-invoice-create>@L["invoicing.Delivery.Create"]</button>
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@Model.BackHref">@L["doc.Line.Back"]</a>
+    </div>
+</form>
