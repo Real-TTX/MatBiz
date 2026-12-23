@@ -172,7 +172,7 @@ des Moduls), alle über `IDocuments` des Kerns:
 | `POST calculate` | rechnet `DocumentInput` durch, ohne zu speichern |
 | `GET/PUT/DELETE {id}` | lesen, ändern (der ganze Beleg, `revision` im Körper), löschen (nur Entwürfe; Körper `{ "revision": … }`) |
 | `POST {id}/actions/{action}` | Übergang (`{ "revision", "reason" }`); welche gehen, steht in `DocumentDto.Actions`; ein Grund bei einer Aktion, die keinen will oder anbietet, wird verworfen; ein festgeschriebener Gegenbeleg ist endgültig und lässt sich nicht stornieren (`422 action_not_allowed`) |
-| `POST {id}/counter` | Gegenbeleg als Entwurf (`CounterInput`: ohne `lines` Storno, mit `lines` Korrektur; mit derselben `id` noch einmal: `200` und der vorhandene) |
+| `POST {id}/counter` | Gegenbeleg als Entwurf (`CounterInput`: ohne `lines` Storno, mit `lines` Korrektur; ein Storno, das beim Festschreiben etwas offen lässt, wird zur Korrektur; mit derselben `id` noch einmal: `200` und der vorhandene) |
 | `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs); eine Quelle mit `discountAmount` nur allein, sonst `422 sources_differ` |
 | `GET {id}/chain` | Vorgänger, Nachfolger, Gegenbelege, soweit die Person deren Belegart lesen darf |
 | `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart (braucht deren Leserecht); bei einem Abzug alle negativ |
@@ -185,9 +185,11 @@ Codes: `document_issued` (festgeschrieben, unveränderlich), `document_problems`
 `DocumentDto.Problems`), `action_not_allowed`, `counter_not_allowed`, `quantity_exceeds_open`, `sources_differ`, `source_not_issued`,
 `predecessor_not_allowed`, `module_off`, `einvoice_incomplete` (V-08: Festschreiben verweigert, weil der E-Rechnung etwas fehlt; die
 Codes der Funde stehen in `field`, kommagetrennt, z. B. `einvoice_buyer_reference_missing`), `no_einvoice`; als Problem am Entwurf
-auch `source_cancelled` (der Ursprungsbeleg ist inzwischen storniert). An einem Gegenbeleg ändert `PUT` keine Preise, keinen Rabatt,
+auch `source_cancelled` (der Ursprungsbeleg ist inzwischen storniert), `contact_missing` (weder `contact` noch `billingAddress` hat einen Namen)
+und `counter_quantity_sign` (die Menge eines Gegenbelegs hat das umgekehrte Vorzeichen der Position des Originals). Ein `reason` hat höchstens
+1000 Zeichen (`422 too_long`, `field: reason`). An einem Gegenbeleg ändert `PUT` keine Preise, keinen Rabatt,
 keinen Steuerfall, keinen Käufer und keine seiner Anschriften (`billingAddress`, `shippingAddress`): Sie bleiben die des Originals; fehlt
-`buyerReference`, bleibt auch dessen Leitweg-ID.
+`buyerReference`, bleibt auch dessen Leitweg-ID; fehlt `supplyDate`, bleiben `supplyDate` und `supplyDateTo` zusammen, wie sie waren.
 
 Mehrere Quellen in `POST from` haben denselben Käufer, Preismodus, Steuerfall, dieselbe Währung und denselben Prozentrabatt. Ein Rabatt als
 Betrag gehört zu einem Beleg: Hat eine der Quellen einen, antwortet der Server mit `sources_differ` (`field: Sources`); übernimm sie einzeln.
@@ -280,8 +282,9 @@ stornieren, gutschreiben), `.export`. Die Nummer kommt beim Ausstellen.
   und `dunningLevel`. `GET invoicing/invoices/summary` nennt die Anzahl je Ansicht und die offenen Summen je Währung.
 - `GET invoicing/invoices/{id}/balance`: `open` = `payable` + `credited` (nie positiv) − `paid` − `settled`. Negativ heißt überzahlt.
   Zahlungen bucht das Modul `payments`, nicht diese API.
-- Codes: `credit_note_alone`, `counter_drafts` (erst den Entwurf der Gutschrift ausstellen oder löschen); als Problem
-  am Beleg `invoice_negative` (sperrt), `seller_tax_id_missing`, `discount_exceeds_source`, `discount_left` (Hinweise).
+- Codes: `credit_note_alone`, `counter_drafts` (erst den Entwurf der Gutschrift ausstellen oder löschen), `credit_note_positive` (die
+  Gutschriften zusammen würden die Rechnung erhöhen: ein Abzug geht erst nach seiner Ware zurück); als Problem am Beleg `invoice_negative` und
+  `invoice_without_quantity` (sperren), `seller_tax_id_missing`, `seller_address_missing`, `discount_exceeds_source`, `discount_left` (Hinweise).
 
 ### `staff` (Personal, E-13)
 

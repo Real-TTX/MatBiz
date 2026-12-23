@@ -191,6 +191,26 @@ Die Rechnung liegt im Belegkern. Zusatzfelder der Belegart: `ServiceDate`, `Serv
 Netto und Rabatt der Teile ergeben immer den Auftrag. Die Steuer rundet jede Rechnung für sich, wie es sein muss; bei krummen Beträgen kann die Summe
 der Teile deshalb je Satz um einzelne Cent von der des Auftrags abweichen. Die Tests nehmen Zahlen, bei denen alles auf den Cent aufgeht.
 
+### Nach der Prüfung geändert (23.12.2026)
+
+- **Gutschrift nur über einen Abzug** (`credit_note_positive`): Alle Gutschriften zusammen dürfen eine Rechnung nie erhöhen. Der Abzug geht erst nach der
+  Ware zurück, oder mit ihr; das ganze Storno geht immer. Der Entwurf bleibt, keine Nummer geht verloren.
+- **Gegenbeleg über null** (nach der Ware ist nur noch ein Abzug übrig): Die XML nennt als Zahlungsbedingung „Wird mit {Nummer der Rechnung} verrechnet".
+  `EInvoiceRules` verlangt allgemein einen Tag oder Bedingungen, sobald etwas zu zahlen ist (`einvoice_payment_terms_missing`, Rendering 0.5.0). Auf dem
+  Papier steht der Satz nicht.
+- **Storno, das im Entwurf gekürzt wurde,** wird beim Ausstellen zur Korrektur: Titel, Ereignis und Liste folgen. Ein Beleg mit genannten Positionen bleibt eine
+  Korrektur, auch über alles; das Storno per Knopf bleibt ein Storno, auch über den Rest.
+- **Name des Kunden:** Fehlt er in der Rechnungsanschrift, nimmt das Papier Name, Zusatz und Land des Kontakts, wie die XML. Hat keiner von beiden einen Namen,
+  sperrt `contact_missing`, für alle Belegarten; ein Gegenbeleg geht trotzdem durch.
+- **Sperre** `invoice_without_quantity`: keine Position hat eine Menge (auch bei Gutschriften). 0,00 mit einer Menge bleibt erlaubt.
+- **Hinweis** `seller_address_missing`: Der Firma fehlen Straße, PLZ oder Ort. Bei einer E-Rechnung sperrt schon V-08.
+- **Gutschrift über die API:** Fehlt `supplyDate`, bleiben beide Tage der Leistung zusammen, wie sie waren. Eine Menge mit falschem Vorzeichen heißt
+  `counter_quantity_sign` statt „größer als offen".
+- **Menge einer Gutschrift auf der Seite:** Das Vorzeichen kommt immer von der Position der Rechnung, auch wenn vorher 0 oder ein Plus gespeichert war.
+- **Grund eines Übergangs:** höchstens 1000 Zeichen (`too_long` am Feld `reason`), für alle Belegarten; vorher ein Fehler 500.
+- **„Gutschrift" an der Rechnung** öffnet den Entwurf, der schon alles Offene hat, bei mehreren den neuesten. „Rechnungen" über einer Gutschrift führt zur Liste
+  mit allen.
+
 ### Für die nächsten Pakete
 
 - **V-10:** Handler auf `payments.item.changed` → `ApplyBalanceAsync(rechnung, new BalanceInput(Paid, Sequence, PaidDate, DunningLevel, Settled))`. `Paid` ist Geld,
@@ -201,6 +221,6 @@ der Teile deshalb je Satz um einzelne Cent von der des Auftrags abweichen. Die T
   erscheint in `GET changes` als `kernel.document`.
 - **S-01, S-02, C-07, E-11, W-05:** `IInvoiceReader.IssuedAsync` nennt auch später stornierte Rechnungen; ihr Gegenbeleg steht mit Minus daneben. Der Leser
   prüft kein Recht, das tut, wer ihn ruft.
-- **Kontakte:** Heißt eine Rechnungsanschrift nur „Buchhaltung", fehlt auf der Rechnung der Name des Kunden: Der Kern druckt den Namen der Anschrift, wie
-  er ist. In den Demodaten steht „Buchhaltung" jetzt als Zusatz. Ein Hinweis beim Erfassen der Anschrift fehlt. Offen.
+- **Kontakte:** Heißt eine Rechnungsanschrift nur „Buchhaltung", fehlt auf der Rechnung der Name des Kunden: Der Kern druckt den Namen der Anschrift, wenn
+  sie einen hat. In den Demodaten steht „Buchhaltung" jetzt als Zusatz. Ein Hinweis beim Erfassen der Anschrift fehlt. Offen.
 - **B-02, B-03, B-04** nennen `invoicing.paymentTermDays`: Es sind die Zahlungsbedingungen der Firma.
