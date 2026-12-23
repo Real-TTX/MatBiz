@@ -16,6 +16,12 @@ internal sealed class InvoicingValidator(ICompanyReader companies) : IDocumentVa
     /// <summary>An invoice below zero.</summary>
     public const string InvoiceNegative = "invoice_negative";
 
+    /// <summary>An invoice (or a credit note) whose lines have no quantity: it bills nothing, and nothing could take it back.</summary>
+    public const string WithoutQuantity = "invoice_without_quantity";
+
+    /// <summary>The company has no full address (a notice; an e-invoice is refused by the core).</summary>
+    public const string SellerAddressMissing = "seller_address_missing";
+
     /// <summary>The company has neither a tax number nor a VAT ID (a notice; an e-invoice is refused by the core).</summary>
     public const string SellerTaxIdMissing = "seller_tax_id_missing";
 
@@ -40,12 +46,26 @@ internal sealed class InvoicingValidator(ICompanyReader companies) : IDocumentVa
             context.Add(InvoiceNegative, "invoicing.Problem.Negative", nameof(DocumentInput.Lines));
         }
 
-        if (document.EInvoiceFormat == EInvoiceFormat.None
-            && await companies.CurrentAsync(ct) is { } company
-            && string.IsNullOrWhiteSpace(company.TaxNumber)
-            && string.IsNullOrWhiteSpace(company.VatId))
+        // goods given for free have a quantity
+        var items = document.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
+        if (items.Count > 0 && items.All(l => l.Quantity == 0m))
+        {
+            context.Add(WithoutQuantity, "invoicing.Problem.NoQuantity", "Lines.Quantity");
+        }
+
+        if (document.EInvoiceFormat != EInvoiceFormat.None || await companies.CurrentAsync(ct) is not { } company)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(company.TaxNumber) && string.IsNullOrWhiteSpace(company.VatId))
         {
             context.Add(SellerTaxIdMissing, "invoicing.Problem.SellerTaxIdMissing", blocking: false);
+        }
+
+        if (string.IsNullOrWhiteSpace(company.Street) || string.IsNullOrWhiteSpace(company.PostalCode) || string.IsNullOrWhiteSpace(company.City))
+        {
+            context.Add(SellerAddressMissing, "invoicing.Problem.SellerAddressMissing", blocking: false);
         }
     }
 }

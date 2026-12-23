@@ -1,3 +1,4 @@
+using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Domain.Documents;
@@ -67,7 +68,11 @@ internal sealed class InvoicingHandler(IServiceProvider services, IDocuments doc
         }
     }
 
-    /// <summary>A credit note over a part was issued: the invoice owes that much less.</summary>
+    /// <summary>
+    /// A credit note over a part was issued: the invoice owes that much less. All of them together never raise what it asks for: a deduction goes back
+    /// after the goods it belongs to, not before (the issue is refused, the draft stays and no number is used).
+    /// </summary>
+    /// <exception cref="BizException"><c>credit_note_positive</c>.</exception>
     public async Task OnPartCounteredAsync(DocumentTransitionContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -80,6 +85,11 @@ internal sealed class InvoicingHandler(IServiceProvider services, IDocuments doc
         await using var db = await services.JoinAsync<InvoicingDbContext>(context.Connection, context.Transaction, ct);
         var balance = await db.InvoiceBalance.SingleAsync(b => b.InvoiceAppId == document.Id, ct);
         balance.Credited += counter.Totals.Payable;
+        if (balance.Credited > 0m)
+        {
+            throw new BizException("credit_note_positive", "invoicing.Error.CreditNotePositive");
+        }
+
         balance.Settle(await clock.TodayAsync(ct));
         await db.SaveChangesAsync(ct);
         context.Touch();
