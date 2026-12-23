@@ -80,9 +80,12 @@ public sealed class ModuleBuilder(string moduleId)
         where TJob : class, IModuleJob =>
         Add(new JobDefinition(typeof(TJob), every, ModuleId));
 
-    /// <summary>An event the module publishes (<c>&lt;id&gt;.thing.happened</c>), its version and the text key of its description.</summary>
-    public ModuleBuilder Event<TPayload>(string type, int version, string descriptionKey) =>
-        Add(new EventDefinition(type, version, descriptionKey, typeof(TPayload), ModuleId));
+    /// <summary>
+    /// An event the module publishes (<c>&lt;id&gt;.thing.happened</c>), its version and the text key of its description; <paramref name="right"/> guards its data when the
+    /// right of its kind of record is not enough.
+    /// </summary>
+    public ModuleBuilder Event<TPayload>(string type, int version, string descriptionKey, string? right = null) =>
+        Add(new EventDefinition(type, version, descriptionKey, typeof(TPayload), ModuleId, right));
 
     /// <summary>A handler for events of <paramref name="eventType"/> (<c>*</c> for all); it gets nothing while the module is off.</summary>
     public ModuleBuilder On<THandler>(string eventType)

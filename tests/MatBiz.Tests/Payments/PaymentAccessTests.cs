@@ -6,6 +6,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
 using MatBiz.Domain.Payments;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Records;
@@ -212,6 +213,13 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         Assert.Contains("PaymentDate", fields);
         Assert.DoesNotContain("ContactName", fields);
         Assert.Contains("ContactName", await FieldsAsync(TestActors.Person(company, PaymentsModule.Read, Invoices, Contacts)));
+
+        // what the events say is about invoices: whoever may not read those sees none of it (automation, its log)
+        Task<bool> ToldAsync(BizActor actor, string type) => app.AsAsync(actor, sp => Task.FromResult(sp.GetRequiredService<IEventCatalog>().MayRead(type)));
+        foreach (var type in new[] { PaymentsEvents.PaymentRecorded, PaymentsEvents.PaymentReversed, PaymentsEvents.ItemChanged, PaymentsEvents.DunningSent })
+        {
+            Assert.Equal((false, true), (await ToldAsync(bare, type), await ToldAsync(half, type)));
+        }
 
         // everything together
         var whole = TestActors.Person(company, PaymentsModule.Read, Invoices, Contacts);

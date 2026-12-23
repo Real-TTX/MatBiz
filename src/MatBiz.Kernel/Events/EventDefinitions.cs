@@ -11,7 +11,11 @@ namespace MatBiz.Kernel.Events;
 /// <param name="DescriptionKey">The text key of its description.</param>
 /// <param name="PayloadType">The type of the payload.</param>
 /// <param name="ModuleId">The module that publishes it.</param>
-public sealed record EventDefinition(string Type, int Version, string DescriptionKey, Type PayloadType, string ModuleId);
+/// <param name="Right">
+/// The right that guards its data when it is not the one of its kind of record, also one of another module (V-10: what a payment says about invoices); null for
+/// <see cref="IEventCatalog.RightOf"/> as it finds it.
+/// </param>
+public sealed record EventDefinition(string Type, int Version, string DescriptionKey, Type PayloadType, string ModuleId, string? Right = null);
 
 /// <summary>A handler of a module and the type of event it receives (<c>*</c> for every type): <c>On&lt;THandler&gt;(type)</c> in the manifest.</summary>
 /// <param name="HandlerType">The handler (<see cref="IEventHandler"/>), registered scoped by the kernel.</param>

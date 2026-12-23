@@ -118,8 +118,8 @@ public interface IEventCatalog
     bool MayRead(string type);
 
     /// <summary>
-    /// The right that guards the data of the events of <paramref name="type"/>: the right of the kind of record it is about (its type without
-    /// the last part, K-13), else a right of a kind of record of its module; null when there is none (every member of the company).
+    /// The right that guards the data of the events of <paramref name="type"/>: the one its module names, else the right of the kind of record
+    /// it is about (its type without the last part, K-13), else a right of a kind of record of its module; null when there is none (every member of the company).
     /// </summary>
     string? RightOf(string type);
 }
@@ -158,7 +158,13 @@ internal sealed class ModuleEventCatalog(IEventTopology topology, IBizHost host,
     public string? RightOf(string type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        var module = topology.Events.FirstOrDefault(e => string.Equals(e.Type, type, StringComparison.Ordinal))?.ModuleId;
+        var definition = topology.Events.FirstOrDefault(e => string.Equals(e.Type, type, StringComparison.Ordinal));
+        if (definition?.Right is { } own)
+        {
+            return own;
+        }
+
+        var module = definition?.ModuleId;
         var kinds = modules.Contributions<RecordTypeDefinition>(host.Actor.CompanyId);
         var dot = type.LastIndexOf('.');
         var kind = dot > 0 ? kinds.FirstOrDefault(k => string.Equals(k.Type, type[..dot], StringComparison.Ordinal)) : null;
