@@ -172,13 +172,22 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
             Totals = new EInvoiceTotals(lineTotal, allowanceTotal, totals.Net, totals.Tax, totals.Gross, totals.Payable) { Rounding = totals.Rounding },
             PaymentTerms = totals.Gross > 0m && document.DueDate is { } due
                 ? new EInvoicePaymentTerms(Text.In(language, "doc.EInvoice.PayUntil", DocFmt.For(PrintDocumentBuilder.CultureOf(language)).Date(due)), document.CashDiscountPercent, document.CashDiscountDays)
-                : null,
+                : SettledWith(document, counterOf, language),
             // the account of SwissPayment.Account, the one the paper names; with the Swiss payment part its reference too (X-04): a QR-IBAN only
             // takes payments that carry it
             BankAccounts = account is null ? [] : [new EInvoiceBankAccount(account.Iban, account.Bic, account.BankName, account.AccountHolder)],
             PaymentReference = bill?.Reference,
         };
     }
+
+    /// <summary>
+    /// The terms of a counter document that ends above zero without a day to pay by (a cancellation that has only a deduction left to take back): it
+    /// is settled with its original. An amount to pay needs a day or terms (BR-CO-25).
+    /// </summary>
+    private static EInvoicePaymentTerms? SettledWith(DocumentDto document, (string? Number, DateOnly Date)? original, string language) =>
+        document.Kind != DocumentKind.Regular && document.Totals.Payable > 0m && document.DueDate is null
+            ? new EInvoicePaymentTerms(Text.In(language, "doc.EInvoice.SettledWith", original?.Number ?? document.Reference ?? string.Empty))
+            : null;
 
     /// <summary>The VATEX code of a category that has one of its own when the tax case names none.</summary>
     public static string? DefaultExemptionCode(EInvoiceCategory category) => category switch

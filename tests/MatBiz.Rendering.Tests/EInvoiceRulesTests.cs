@@ -67,6 +67,22 @@ public sealed class EInvoiceRulesTests
             EInvoiceRules.Check(data, EInvoiceProfile.ZugferdEn16931).Select(f => f.Code));
     }
 
+    /// <summary>BR-CO-25: whoever is to pay something is told by when, or how.</summary>
+    [Fact]
+    public void An_amount_to_pay_needs_a_day_or_terms()
+    {
+        var data = Standard() with { DueDate = null, PaymentTerms = null };
+        foreach (var profile in new[] { EInvoiceProfile.ZugferdEn16931, EInvoiceProfile.XRechnung })
+        {
+            var finding = Assert.Single(EInvoiceRules.Check(data, profile));
+            Assert.Equal(("einvoice_payment_terms_missing", "PaymentTerms"), (finding.Code, finding.Field));
+            Assert.NotEqual(finding.TextKey, finding.Text("de"));
+            Assert.Single(EInvoiceRules.Check(data with { PaymentTerms = new EInvoicePaymentTerms(" ") }, profile));
+            Assert.Empty(EInvoiceRules.Check(data with { PaymentTerms = new EInvoicePaymentTerms("Wird verrechnet.") }, profile));
+            Assert.Empty(EInvoiceRules.Check(data with { DueDate = new DateOnly(2027, 1, 5) }, profile));
+        }
+    }
+
     [Fact]
     public void Intra_community_supply_needs_both_vat_ids()
     {

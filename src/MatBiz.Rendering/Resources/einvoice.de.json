@@ -36,6 +36,7 @@
   "Finding.einvoice_allowance_mismatch": "Prüfe den Rabatt des Belegs: erwartet {0}, angegeben {1}.",
   "Finding.einvoice_export_seller_vat_id_missing": "Trag für die Ausfuhr in den Stammdaten der Firma die USt-IdNr. ein.",
   "Finding.einvoice_seller_tax_number_missing": "Trag für nicht steuerbare Leistungen in den Stammdaten der Firma die Steuernummer ein.",
+  "Finding.einvoice_payment_terms_missing": "Gib an, bis wann der Betrag zu zahlen ist.",
   "Finding.einvoice_line_name_missing": "Gib der Position {0} einen Namen.",
   "Finding.einvoice_deliver_to_address_missing.Country": "Ergänze in der Lieferanschrift das Land."
 }

@@ -558,7 +558,7 @@ public sealed class EInvoiceIssueTests(DocumentsFactory app)
     }
 
     /// <summary>Keeps an e-invoice for the validator of the KoSIT in the CI (<c>MATBIZ_EINVOICE_OUT</c>).</summary>
-    private static void Keep(string name, byte[] xml)
+    internal static void Keep(string name, byte[] xml)
     {
         if (Environment.GetEnvironmentVariable("MATBIZ_EINVOICE_OUT") is { Length: > 0 } folder)
         {

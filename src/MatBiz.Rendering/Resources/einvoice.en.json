@@ -36,6 +36,7 @@
   "Finding.einvoice_allowance_mismatch": "Check the discount of the document: expected {0}, given {1}.",
   "Finding.einvoice_export_seller_vat_id_missing": "For the export, enter the VAT ID in the company's master data.",
   "Finding.einvoice_seller_tax_number_missing": "For supplies outside the scope of VAT, enter the tax number in the company's master data.",
+  "Finding.einvoice_payment_terms_missing": "Say by when the amount is to be paid.",
   "Finding.einvoice_line_name_missing": "Give position {0} a name.",
   "Finding.einvoice_deliver_to_address_missing.Country": "Complete the country in the delivery address."
 }

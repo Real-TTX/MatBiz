@@ -51,6 +51,7 @@ public static class EInvoiceFindings
     public const string ExportSellerVatIdMissing = "einvoice_export_seller_vat_id_missing";
     public const string SellerTaxNumberMissing = "einvoice_seller_tax_number_missing";
     public const string LineNameMissing = "einvoice_line_name_missing";
+    public const string PaymentTermsMissing = "einvoice_payment_terms_missing";
 
     /// <summary>Every code, for the test that each has its text.</summary>
     public static IReadOnlyList<string> All { get; } =
@@ -60,14 +61,15 @@ public static class EInvoiceFindings
         IntraCommunityVatIdsMissing, ReverseChargeBuyerVatIdMissing, OutsideScopeMixed, BuyerReferenceMissing, SellerContactMissing,
         SellerPhoneMissing, SellerEmailMissing, SellerElectronicAddressMissing, BuyerElectronicAddressMissing, BankAccountMissing, CountryUnknown,
         CurrencyUnknown, DeliverToAddressMissing, LineDiscountMismatch, AllowanceMismatch, ExportSellerVatIdMissing, SellerTaxNumberMissing,
-        LineNameMissing,
+        LineNameMissing, PaymentTermsMissing,
     ];
 }
 
 /// <summary>
 /// Checks an e-invoice before it is written (V-08), on its cleaned texts (<see cref="EInvoiceText"/>): the mandatory values of EN 16931 and
 /// § 14 UStG (number, date, the seller's name and full address, its tax number or VAT id; the buyer's name, city and country, its postal code
-/// where the country has them), countries and currency the e-invoice can name, the sums (lines, discounts with their basis and percent, tax per
+/// where the country has them), countries and currency the e-invoice can name, by when or how an amount is to be paid, the sums
+/// (lines, discounts with their basis and percent, tax per
 /// category and rate, totals), what a category needs (an exemption reason; VAT ids for an intra-community supply, a reverse charge and an export;
 /// the tax number for "not subject to VAT"), and for <see cref="EInvoiceProfile.XRechnung"/> the rules BR-DE of XRechnung 3.0 (Leitweg-ID, the
 /// seller's contact with phone and e-mail, the electronic address of both sides, an account to pay to, the buyer's and the delivery's postal
@@ -163,6 +165,12 @@ public static class EInvoiceRules
         foreach (var line in data.Lines.Where(l => Missing(l.Name)))
         {
             Find(EInvoiceFindings.LineNameMissing, "Lines.Name", line.Id);
+        }
+
+        // an amount to pay needs a day to pay by or terms (BR-CO-25)
+        if (data.Totals.DuePayable > 0m && data.DueDate is null && Missing(data.PaymentTerms?.Text))
+        {
+            Find(EInvoiceFindings.PaymentTermsMissing, "PaymentTerms");
         }
 
         Sums(data, Find);
