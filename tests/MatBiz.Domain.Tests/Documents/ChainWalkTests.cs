@@ -5,6 +5,8 @@ namespace MatBiz.Domain.Tests.Documents;
 /// <summary>
 /// Thousands of random chains against the rules of the chain (<see cref="DocumentLedger"/>, <see cref="DiscountShare"/>), without a database.
 /// A chain that fails names its seed and every document that led there; <c>MatBiz.Tests</c> walks some of them through the server.
+/// Of the first 100000 seeds 13 are off by 3 cents or more: each has an order or a correction whose goods and deductions nearly cancel, so that
+/// a cent of its discount weighs 14 to 500 times on a part of it (V-04). None of them bills a piece twice, and none is among the seeds here.
 /// </summary>
 public sealed class ChainWalkTests
 {

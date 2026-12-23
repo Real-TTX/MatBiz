@@ -12,7 +12,7 @@
     <RootNamespace>MatBiz.Domain</RootNamespace>
     <AssemblyName>MatBiz.Domain</AssemblyName>
 
-    <Version>0.15.0</Version>
+    <Version>0.16.0</Version>
     <AssemblyVersion>0.15.0.0</AssemblyVersion>
     <FileVersion>0.15.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>

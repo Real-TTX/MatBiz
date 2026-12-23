@@ -349,14 +349,15 @@ internal sealed class ChainWalk
 
         // a discount stands on whole cents: on a document whose goods and deductions nearly cancel, a cent weighs more on a part of it
         var cent = _amount ? 0.01m : 0m;
+        var lever = $"(a cent weighs {Text(_papers.Select(p => Lever(p)).Concat(_papers.SelectMany(p => p.Counters)).Max())} times)";
         if (_notes.All(n => Billed(n) == n.Left) && _papers.All(p => !p.Withdrawn))
         {
             var notes = _papers.Where(p => p.Document.Type == NoteType).ToList();
-            Hold(Math.Abs(net - notes.Sum(p => p.Net)) <= 0.02m, $"{Text(net)} billed of {Text(notes.Sum(p => p.Net))}");
+            Hold(Math.Abs(net - notes.Sum(p => p.Net)) <= 0.02m, $"{Text(net)} billed of {Text(notes.Sum(p => p.Net))} {lever}");
 
             // every document rounds its tax for itself, once per rate, and spreads its discount over the rates
             var tax = 0.02m + (0.01m * documents) + (0.19m * cent * _papers.Sum(p => Lever(p) + p.Counters.Sum()));
-            Hold(Math.Abs(bills.Sum(p => p.Tax) - notes.Sum(p => p.Tax)) <= tax, $"tax {Text(bills.Sum(p => p.Tax))} billed of {Text(notes.Sum(p => p.Tax))}");
+            Hold(Math.Abs(bills.Sum(p => p.Tax) - notes.Sum(p => p.Tax)) <= tax, $"tax {Text(bills.Sum(p => p.Tax))} billed of {Text(notes.Sum(p => p.Tax))} {lever}");
         }
 
         // orders from before a correction still stand, so more than the rest of the note is billed: each piece at its price less its discount
@@ -366,7 +367,7 @@ internal sealed class ChainWalk
             return (billed * (1m - (g.Key.Percent / 100m))) - (g.Key.Amount is { } amount ? amount * (billed / g.Sum(n => n.Value(n.Size))) : 0m);
         });
         Result = (Math.Abs(net - value), documents);
-        Hold(Result.Off <= 0.02m + (cent * _papers.Where(p => p.Document.Type is OrderType or SlipType).Sum(p => Lever(p))), $"{Text(net)} billed for pieces worth {Text(value)}");
+        Hold(Result.Off <= 0.02m + (cent * _papers.Where(p => p.Document.Type is OrderType or SlipType).Sum(p => Lever(p))), $"{Text(net)} billed for pieces worth {Text(value)} {lever}");
     }
 
     /// <summary>

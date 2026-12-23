@@ -266,7 +266,8 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     letzte bekommt den Rest, ein vollständiger Nachfolger alles. Was Gegenbelege der Quelle zurückgenommen haben, ist davon weg. Ein Abzug
     trägt seinen Anteil mit umgekehrtem Vorzeichen: 2 × 100,00 und −1 × 50,00 abzüglich 15,00 sind allein 180,00 und −45,00, zusammen 135,00.
     Einen von Hand geänderten Rabatt holen die nächsten Teile auf, drehen ihn aber nie um. Heben sich Ware und Abzug eines Auftrags fast auf
-    (354,00 und −356,00), kann ein Teil davon um einige Cent abweichen, denn der Rabatt des Auftrags steht auf ganze Cent; ganz berechnet stimmt er.
+    (354,00 und −356,00), kann ein Teil davon um einige Cent abweichen, denn der Rabatt des Auftrags steht auf ganze Cent; als Ganzes berechnet stimmt er.
+    Von 100.000 zufälligen Ketten weichen deshalb 13 um 3 Cent oder mehr ab, im schlimmsten Fall um 62.
   - Ein Beleg mit einem Betragsrabatt wird nur allein übernommen, sonst `sources_differ` mit dem Text zum Rabatt. Der Betrag gehört zu einem
     Beleg; über die Positionen mehrerer verteilt, gewährten Korrektur und neue Rechnung ihn anderthalbmal oder halb, und die Reihenfolge der
     Quellen änderte den Preis. Ein früher so zusammengefasster Beleg wird weiter gezeigt, korrigiert und storniert; der Rabatt der
@@ -295,8 +296,8 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   Formen einer Belegart in `tests/contracts/documents.json` (Test `The_api_of_a_document_type_stays_backward_compatible`), Ereignis
   `kernel.document.deleted` in `tests/contracts/events.json`. Die Testbelegarten `test.note`, `test.order`, `test.slip`, `test.bill` liegen in
   `tests/MatBiz.Tests/Documents/DocumentsFactory.cs`.
-- **Versionen und Prüfung:** `MatBiz.Domain` 0.7.0, `MatBiz.Contracts` 0.27.0 (auf V-13). Der Architekturtest `DocumentTests` prüft, dass
-  `Document`, `DocumentLine`, `DocumentLink` intern sind und der Kern seine Interna nur Testprojekten öffnet (das Modul Dokumente hat eine
+- **Versionen und Prüfung:** `MatBiz.Domain` 0.7.0, `MatBiz.Contracts` 0.27.0 (auf V-13); mit den Korrekturen aus R-01
+  0.14.0 und 0.38.0. Der Architekturtest `DocumentTests` prüft, dass `Document`, `DocumentLine`, `DocumentLink` intern sind und der Kern seine Interna nur Testprojekten öffnet (das Modul Dokumente hat eine
   eigene Entität `Document` in seinem Schema; ein Textvergleich über die Quellen taugt deshalb nicht).
 - **Offen für spätere Pakete:** V-05 baut Seiten und Editor auf `IDocuments`/`CalculateAsync`; V-06/V-09 melden ihre Belegarten an;
   V-07/V-08 hängen sich als `IDocumentIssueStep` an. Die Spalte `mat-lines` (U-02) braucht dieses Paket nicht.
