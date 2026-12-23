@@ -17,6 +17,12 @@ public interface IChangeLog
     /// skipped: it shows at most as much later as the longest open transaction lasts.
     /// </summary>
     Task<ChangePage> ReadAsync(long companyId, long since, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// A short stamp of the line <paramref name="seq"/> of <paramref name="companyId"/>, by which a reader that kept it sees that the line is still the
+    /// one it read; null when the line is not there. After a restore the numbers are given out again, for other changes.
+    /// </summary>
+    Task<string?> StampAsync(long companyId, long seq, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -32,7 +38,7 @@ internal sealed class ChangeLogReader(IBizHost host, BizDataOptions data) : ICha
     {
         ArgumentOutOfRangeException.ThrowIfNegative(since);
         var take = Math.Clamp(limit, 1, IChangeLog.MaxLimit);
-        var table = "\"" + (data.SchemaPrefix + BizDbContext.KernelSchema).Replace("\"", "\"\"", StringComparison.Ordinal) + "\".\"ChangeLog\"";
+        var table = Table;
 
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync(ct);
@@ -74,4 +80,22 @@ internal sealed class ChangeLogReader(IBizHost host, BizDataOptions data) : ICha
 
         return new ChangePage(items, items.Count > 0 ? items[^1].Seq : since, hasMore);
     }
+
+    public async Task<string?> StampAsync(long companyId, long seq, CancellationToken ct = default)
+    {
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand(
+            $"""
+            SELECT left(md5(concat_ws('|', "Txid"::text, "RecordType", "AppId"::text, "Revision"::text, extract(epoch FROM "ChangedAt")::text)), 12)
+            FROM {Table}
+            WHERE "Seq" = @seq AND "CompanyId" = @company
+            """,
+            connection);
+        command.Parameters.AddWithValue("seq", seq);
+        command.Parameters.AddWithValue("company", companyId);
+        return await command.ExecuteScalarAsync(ct) as string;
+    }
+
+    private string Table => "\"" + (data.SchemaPrefix + BizDbContext.KernelSchema).Replace("\"", "\"\"", StringComparison.Ordinal) + "\".\"ChangeLog\"";
 }

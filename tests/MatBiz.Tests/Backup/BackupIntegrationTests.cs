@@ -2,10 +2,13 @@ using System.Security.Cryptography;
 using System.Text;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Backup;
+using MatBiz.Contracts.Client;
 using MatBiz.Host.Backup;
 using MatBiz.Host.Backup.Models;
 using MatBiz.Host.Data;
+using MatBiz.Kernel.Client;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
 using MatBiz.Tests.Modules;
 using MatBiz.Tests.Support;
@@ -475,6 +478,32 @@ public sealed class BackupIntegrationTests
         Assert.Superset(
             new HashSet<string> { "SettingsCache", "EventParties", "ModuleRegistry", "RightsCache", "SessionCache" },
             app.Services.GetServices<IDatabaseCache>().Select(c => c.GetType().Name).ToHashSet());
+    }
+
+    [DatabaseFact]
+    public async Task After_a_restore_the_stream_of_changes_starts_anew_also_from_another_server()
+    {
+        await using var app = ModuleFactory.With(new AlphaModule(), new BetaModule());
+        var company = await app.CreateCompanyAsync("Strom GmbH");
+        var admin = TestActors.Admin(company.Id);
+        Task<ChangesDto> ChangesAsync(string? since) => app.AsAsync(admin, sp => sp.GetRequiredService<IChangeFeed>().ReadAsync(since));
+        var before = await ChangesAsync(null);
+        Assert.NotEmpty(before.Changes);
+
+        // the backup comes from a server whose transactions carry far higher numbers than those here
+        await app.ScalarAsync("UPDATE kernel.\"ChangeLog\" SET \"Txid\" = '9000000000000'");
+        Assert.Empty((await ChangesAsync(null)).Changes);
+        var backup = await app.DownloadAsync(BackupScope.Database);
+
+        await app.RestoreAsync(backup);
+
+        // everything shows again, a cursor from before is no good any more, and what happens from now on comes
+        var after = await ChangesAsync(before.Cursor);
+        Assert.True(after.Full);
+        Assert.Equal(before.Changes.Select(c => c.Id).Order(), after.Changes.Select(c => c.Id).Order());
+        Assert.False((await ChangesAsync(after.Cursor)).Full);
+        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync("beta", withRequirements: true));
+        Assert.Contains((await ChangesAsync(null)).Changes, c => before.Changes.All(b => b.Id != c.Id || b.Revision != c.Revision));
     }
 
     [DatabaseFact]

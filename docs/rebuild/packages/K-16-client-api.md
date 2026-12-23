@@ -185,3 +185,7 @@ Firma der Person, bei mehreren die zuletzt im Web gewählte); `Idempotency-Key` 
   `RequiresUnreferencedCode` (nur der Server nutzt sie). Version 0.17.0.
 - **Vertrag:** `tests/contracts/openapi-v1.json` ohne das Beispielmodul `sample` (nur Entwicklung und Tests). Jede Operation hat einen
   Namen (`kernel.getCompanyBankAccountsById`, `sample.getSampleNotes`) und ihr Modul als Schlagwort.
+- **Nachtrag aus D-03:** Der Cursor trägt auch einen Stempel der Zeile, an der er steht (`IChangeLog.StampAsync`). Gibt es sie nicht mehr
+  oder steht unter ihrer Nummer etwas anderes (Sicherung zurückgespielt, Datenbank auf einem früheren Stand), kommt `full: true`. Eine
+  Rücksicherung setzt `Txid` aller Zeilen auf 1: Die Nummern stammen vom alten Server und könnten hier noch in der Zukunft liegen. Ein
+  `Idempotency-Key` ohne Antwort ist nach zehn Minuten wieder frei (`IdempotencyStore.LongestCall`), nicht erst nach 24 Stunden.

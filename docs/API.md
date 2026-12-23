@@ -104,8 +104,9 @@ zeigt, was hier steht.
 - Höchstens 2000 Einträge je Antwort, von jedem Datensatz nur der neueste; `hasMore` sagt, ob gleich mehr bereitliegt.
 - `record` ist der Datensatz, wie ihn das `GET` seines Moduls liefert (über `IChangeRecords` des Moduls). Er fehlt bei `deleted: true` und
   bei einer Art ohne `IChangeRecords`; dann holt der Client den Datensatz über das Modul.
-- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, seither Module geschaltet oder Rechte geändert) beginnt die Antwort von vorn mit
-  `full: true`: Der Client verwirft seinen Cache dieser Firma. Der Cursor ist undurchsichtig und gilt für eine Firma.
+- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, seither Module geschaltet, Rechte geändert oder eine Sicherung zurückgespielt)
+  beginnt die Antwort von vorn mit `full: true`: Der Client verwirft seinen Cache dieser Firma. Der Cursor ist undurchsichtig und gilt für
+  eine Firma.
 - Der Strom liest nur abgeschlossene Vorgänge in ihrer Reihenfolge (`kernel.ChangeLog`, K-01): Ein spät bestätigter Vorgang wird nie
   übersprungen. Ein Datensatz kann zweimal kommen; die `revision` entscheidet.
 - Was die Person nicht lesen darf und was zu einem ausgeschalteten Modul gehört, kommt nicht vor.
@@ -129,7 +130,8 @@ Jedes Modul hängt seine API unter `/api/apps/v1/<modul>/…` (`IModuleApi`, Sch
 - **`Idempotency-Key`:** Dieselbe Anfrage mit demselben Schlüssel und demselben Körper bekommt dieselbe Antwort und ändert nichts ein
   zweites Mal (Kopfzeile `Idempotent-Replayed: true`); mit anderem Körper `422 idempotency_mismatch`, solange die erste läuft
   `409 idempotency_in_progress`. Ein Schlüssel gilt 24 Stunden je Schlüssel der Anfrage und Firma. Ein Aufruf mit Schlüssel läuft zu Ende, auch
-  wenn der Client inzwischen aufgegeben hat; fragt er noch einmal, bekommt er dessen Antwort.
+  wenn der Client inzwischen aufgegeben hat; fragt er noch einmal, bekommt er dessen Antwort. Bleibt sie zehn Minuten aus, ist der Aufruf mit
+  dem Server abgebrochen, und der nächste mit diesem Schlüssel läuft.
 - **Rechte:** Ein Endpunkt nennt sein Recht (`.RequireRight("…")`); ohne es `403 forbidden`. Ein Gerät hat die Rechte seiner Person in der
   Firma der Anfrage.
 

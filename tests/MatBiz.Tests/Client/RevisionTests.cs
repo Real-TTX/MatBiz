@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MatBiz.Contracts.Client;
+using MatBiz.Kernel.Client;
+using MatBiz.Kernel.Data;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Client;
 
@@ -53,6 +57,30 @@ public sealed class RevisionTests(ClientFactory app)
 [Collection(ClientCollection.Name)]
 public sealed class IdempotencyTests(ClientFactory app)
 {
+    [DatabaseFact]
+    public async Task A_call_that_ended_with_its_server_does_not_block_its_key_for_a_day()
+    {
+        var company = await app.CreateCompanyAsync("Abgebrochen");
+        var key = Guid.NewGuid().ToString("D");
+        Task<IdempotencyBegin> BeginAsync() => app.AsAsync(TestActors.Admin(company.Id), sp =>
+            sp.GetRequiredService<IdempotencyStore>().BeginAsync("geraet", key, "POST", "/things", "hash"));
+
+        var first = await BeginAsync();
+        Assert.Equal(IdempotencyOutcome.Started, first.Outcome);
+        Assert.Equal(IdempotencyOutcome.InProgress, (await BeginAsync()).Outcome);
+
+        // the server went down in the middle: no answer was kept, and the time a call can take is over
+        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<KernelDbContext>().Set<IdempotencyKey>()
+            .Where(k => k.Id == first.Id).ExecuteUpdateAsync(u => u.SetProperty(k => k.CreatedAt, k => k.CreatedAt - IdempotencyStore.LongestCall - TimeSpan.FromMinutes(1))));
+        var next = await BeginAsync();
+        Assert.Equal((IdempotencyOutcome.Started, first.Id), (next.Outcome, next.Id));
+
+        // one of them goes on, the others wait for it
+        Assert.Equal(IdempotencyOutcome.InProgress, (await BeginAsync()).Outcome);
+        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<IdempotencyStore>().CompleteAsync(next.Id!.Value, 201, "{}"));
+        Assert.Equal(IdempotencyOutcome.Replay, (await BeginAsync()).Outcome);
+    }
+
     [DatabaseFact]
     public async Task The_same_key_with_the_same_body_answers_the_same_and_creates_nothing_twice()
     {

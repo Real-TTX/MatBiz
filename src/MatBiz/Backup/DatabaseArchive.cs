@@ -1,6 +1,7 @@
 using System.Data;
 using System.IO.Compression;
 using MatBiz.Contracts.Backup;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using Npgsql;
@@ -25,6 +26,8 @@ internal sealed class DatabaseArchive(IBizHost host, BizDataOptions data)
 {
     /// <summary>The table of the migrations in every schema.</summary>
     public const string History = "__EFMigrationsHistory";
+
+    private const string ChangeLog = "ChangeLog";
 
     private string Prefix => data.SchemaPrefix ?? string.Empty;
 
@@ -132,6 +135,13 @@ internal sealed class DatabaseArchive(IBizHost host, BizDataOptions data)
         foreach (var (_, qualified) in present)
         {
             await FollowSequencesAsync(conn, tx, qualified, ct);
+        }
+
+        // the lines of the change log carry the transactions of the server they were written on; here those numbers may still lie ahead, and the
+        // stream would hold the lines back (ChangeLogReader). All of them are finished, so they get the oldest number there is
+        if (present.Any(p => p.Table is { Schema: BizDbContext.KernelSchema, Name: ChangeLog }))
+        {
+            await Exec(conn, tx, $"UPDATE {Quote(Prefix + BizDbContext.KernelSchema)}.{Quote(ChangeLog)} SET \"Txid\" = '1'", ct);
         }
 
         await tx.CommitAsync(ct);

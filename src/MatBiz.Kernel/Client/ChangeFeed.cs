@@ -20,8 +20,8 @@ public interface IChangeFeed
 {
     /// <summary>
     /// The changes after <paramref name="since"/> (a cursor of an earlier answer). Without a cursor, or with one that is no good for this
-    /// company any more (another company, modules switched or rights changed since), the answer starts from the beginning with
-    /// <see cref="ChangesDto.Full"/>: the client drops its cache of the company.
+    /// company any more (another company, modules switched or rights changed, a backup restored since), the answer starts from the beginning
+    /// with <see cref="ChangesDto.Full"/>: the client drops its cache of the company.
     /// </summary>
     /// <exception cref="BizException"><c>no_company</c>.</exception>
     Task<ChangesDto> ReadAsync(string? since, CancellationToken ct = default);
@@ -31,8 +31,9 @@ public interface IChangeFeed
 /// <see cref="IChangeFeed"/> over <see cref="IChangeLog"/> (K-01), which reads only finished transactions in their order, so a transaction that
 /// commits late is never skipped. Of every record only the newest line of a page counts; a module that is off, and a kind the actor may not
 /// read (<see cref="IChangeRecords.ReadPermission"/>, else the right of the kind's <see cref="RecordTypeDefinition"/>), are left out. The cursor
-/// holds the company, the position in the log and a fingerprint of what the actor sees (modules on, rights): when that changes, the next answer
-/// is full again, so nothing that came back with a module is missed.
+/// holds the company, the position in the log, the stamp of the line there (<see cref="IChangeLog.StampAsync"/>) and a fingerprint of what the
+/// actor sees (modules on, rights): when one of them changes, the next answer is full again. So nothing that came back with a module is missed,
+/// and after a restore no client keeps records that are gone or are older again.
 /// </summary>
 internal sealed class ChangeFeed(
     IBizHost host,
@@ -41,7 +42,7 @@ internal sealed class ChangeFeed(
     KernelDbContext db,
     IEnumerable<IChangeRecords> readers) : IChangeFeed
 {
-    private const string Version = "1";
+    private const string Version = "2";
 
     public async Task<ChangesDto> ReadAsync(string? since, CancellationToken ct = default)
     {
@@ -51,9 +52,15 @@ internal sealed class ChangeFeed(
         var on = modules.On(companyId).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         var fingerprint = Fingerprint(actor, on);
 
-        var position = Parse(since, companyAppId, fingerprint);
-        var full = position is null;
-        var page = await log.ReadAsync(companyId, position ?? 0, IChangeLog.MaxLimit, ct);
+        var kept = Parse(since, companyAppId, fingerprint);
+        if (kept is { } k && k.Position > 0 && await log.StampAsync(companyId, k.Position, ct) != k.Stamp)
+        {
+            kept = null;
+        }
+
+        var full = kept is null;
+        var page = await log.ReadAsync(companyId, kept?.Position ?? 0, IChangeLog.MaxLimit, ct);
+        var stamp = page.Next == kept?.Position ? kept.Value.Stamp : await log.StampAsync(companyId, page.Next, ct) ?? string.Empty;
 
         var byType = readers.GroupBy(r => r.RecordType, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         var types = modules.Contributions<RecordTypeDefinition>(companyId).GroupBy(t => t.Type, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
@@ -107,7 +114,7 @@ internal sealed class ChangeFeed(
             return new ChangeEntryDto(ModuleOf(c.RecordType), c.RecordType, c.Id, c.Revision, deleted, c.ChangedAt, record);
         }).ToList();
 
-        return new ChangesDto(Cursor(companyAppId, page.Next, fingerprint), page.HasMore, full, entries);
+        return new ChangesDto(Cursor(companyAppId, page.Next, stamp, fingerprint), page.HasMore, full, entries);
     }
 
     private const string Deleted = "deleted";
@@ -119,12 +126,12 @@ internal sealed class ChangeFeed(
         return dot > 0 ? recordType[..dot] : recordType;
     }
 
-    /// <summary>The cursor: version, company, position and fingerprint, as base64url (opaque for the client).</summary>
-    internal static string Cursor(Guid company, long position, string fingerprint) =>
-        Base64Url(Encoding.ASCII.GetBytes(string.Join('.', Version, company.ToString("N"), position.ToString(CultureInfo.InvariantCulture), fingerprint)));
+    /// <summary>The cursor: version, company, position, the stamp of its line and fingerprint, as base64url (opaque for the client).</summary>
+    internal static string Cursor(Guid company, long position, string stamp, string fingerprint) =>
+        Base64Url(Encoding.ASCII.GetBytes(string.Join('.', Version, company.ToString("N"), position.ToString(CultureInfo.InvariantCulture), stamp, fingerprint)));
 
-    /// <summary>The position of a cursor of this company and fingerprint; null for none or one that is no good here.</summary>
-    internal static long? Parse(string? cursor, Guid company, string fingerprint)
+    /// <summary>The position and stamp of a cursor of this company and fingerprint; null for none or one that is no good here.</summary>
+    internal static (long Position, string Stamp)? Parse(string? cursor, Guid company, string fingerprint)
     {
         if (string.IsNullOrWhiteSpace(cursor) || cursor.Length > 200)
         {
@@ -142,12 +149,12 @@ internal sealed class ChangeFeed(
         }
 
         var parts = text.Split('.');
-        return parts.Length == 4
+        return parts.Length == 5
                && parts[0] == Version
                && parts[1] == company.ToString("N")
-               && parts[3] == fingerprint
+               && parts[4] == fingerprint
                && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var position)
-            ? position
+            ? (position, parts[3])
             : null;
     }
 

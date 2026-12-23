@@ -1,5 +1,9 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using MatBiz.Contracts.Client;
+using MatBiz.Kernel.Changes;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Modules;
 using MatBiz.Tests.Support;
@@ -152,6 +156,38 @@ public sealed class ChangesTests(ClientFactory app)
         Assert.True(off.Full);
         Assert.Equal(alpha, off.Changes.Select(c => c.Id));
         Assert.DoesNotContain(off.Changes, c => c.Id == beta[0]);
+    }
+
+    [DatabaseFact]
+    public async Task A_cursor_whose_line_is_gone_or_is_another_one_answers_full()
+    {
+        var company = await app.CreateCompanyAsync("Zurueck");
+        var admin = TestActors.Admin(company.Id);
+        await app.AddThingsAsync(admin, 2);
+        var client = app.ClientAs(admin);
+        var start = await ChangesAsync(client, null);
+        await app.AddThingsAsync(admin, 1);
+        var seen = await ChangesAsync(client, start.Cursor);
+        Assert.False(seen.Full);
+
+        // the database goes back to an earlier state: the last line is not there any more …
+        await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Set<ChangeLog>()
+            .Where(l => l.CompanyId == company.Id && l.Seq == Position(seen.Cursor)).ExecuteDeleteAsync());
+        Assert.True((await ChangesAsync(client, seen.Cursor)).Full);
+        var good = await ChangesAsync(client, start.Cursor);
+        Assert.False(good.Full);
+
+        // … or its number was given out again, for another record
+        await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Set<ChangeLog>()
+            .Where(l => l.CompanyId == company.Id && l.Seq == Position(start.Cursor)).ExecuteUpdateAsync(u => u.SetProperty(l => l.AppId, Guid.NewGuid())));
+        Assert.True((await ChangesAsync(client, start.Cursor)).Full);
+    }
+
+    // the place in the log a cursor stands at: opaque for a client, here the test plays the database
+    private static long Position(string cursor)
+    {
+        var text = cursor.Replace('-', '+').Replace('_', '/');
+        return long.Parse(Encoding.ASCII.GetString(Convert.FromBase64String(text.PadRight(text.Length + ((4 - (text.Length % 4)) % 4), '='))).Split('.')[2], CultureInfo.InvariantCulture);
     }
 
     // the kernel's own records (the company, its roles, the state of its modules) are in the stream too; these tests look at the things

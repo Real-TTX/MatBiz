@@ -18,7 +18,7 @@ public enum IdempotencyOutcome
     /// <summary>The key came before with another method, path or body (<c>422 idempotency_mismatch</c>).</summary>
     Mismatch = 2,
 
-    /// <summary>The first call with the key still runs (<c>409 idempotency_in_progress</c>).</summary>
+    /// <summary>The first call with the key still runs (<c>409 idempotency_in_progress</c>); after <see cref="IdempotencyStore.LongestCall"/> it counts as gone.</summary>
     InProgress = 3,
 }
 
@@ -37,6 +37,9 @@ public sealed class IdempotencyStore
 {
     /// <summary>How long a key is kept.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
+
+    /// <summary>A call without an answer after this time ended with its server: the next call with its key runs, instead of being refused for a day.</summary>
+    public static readonly TimeSpan LongestCall = TimeSpan.FromMinutes(10);
 
     /// <summary>The longest key.</summary>
     public const int MaxKeyLength = IdempotencyKey.KeyLength;
@@ -78,9 +81,16 @@ public sealed class IdempotencyStore
                     return new IdempotencyBegin(IdempotencyOutcome.Mismatch);
                 }
 
-                return row.Status == 0
-                    ? new IdempotencyBegin(IdempotencyOutcome.InProgress)
-                    : new IdempotencyBegin(IdempotencyOutcome.Replay, row.Id, row.Status, row.Response);
+                if (row.Status != 0)
+                {
+                    return new IdempotencyBegin(IdempotencyOutcome.Replay, row.Id, row.Status, row.Response);
+                }
+
+                // of several calls that find the first one gone, one goes on
+                return row.CreatedAt < now - LongestCall
+                       && await set.Where(k => k.Id == row.Id && k.Status == 0 && k.CreatedAt == row.CreatedAt).ExecuteUpdateAsync(u => u.SetProperty(k => k.CreatedAt, now), ct) == 1
+                    ? new IdempotencyBegin(IdempotencyOutcome.Started, row.Id)
+                    : new IdempotencyBegin(IdempotencyOutcome.InProgress);
             }
 
             var fresh = new IdempotencyKey { ActorKey = actorKey, Key = key, Method = method, Path = Cut(path, IdempotencyKey.PathLength), BodyHash = bodyHash, CreatedAt = now };
