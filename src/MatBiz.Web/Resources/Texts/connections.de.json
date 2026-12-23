@@ -5,6 +5,7 @@
   "connections.Count": "{0} von {1} verbunden",
   "connections.CheckAll": "Alle prüfen",
   "connections.CheckedAll": "Alle Verbindungen sind geprüft.",
+  "connections.CheckedProblems": "Problem bei {0}.",
   "connections.Check": "Prüfen",
   "connections.Checked": "Geprüft {0}",
   "connections.LastCheck": "Zuletzt geprüft",

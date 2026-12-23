@@ -16,11 +16,19 @@ public sealed class IndexModel(IBizHost host, ConnectionsService connections) : 
 
     public async Task OnGetAsync(CancellationToken ct) => Overview = await connections.ListAsync(ct);
 
-    /// <summary>"Alle prüfen": every connection that has something to check.</summary>
+    /// <summary>"Alle prüfen": every connection that has something to check; the message names the ones with a problem.</summary>
     public async Task<IActionResult> OnPostCheckAsync(CancellationToken ct)
     {
-        await connections.CheckAllAsync(ct);
-        Flash(Text.T("connections.CheckedAll"));
+        var problems = (await connections.CheckAllAsync(ct)).Cards.Where(c => c.State == ConnectionState.Problem).Select(c => Text.T(c.TitleKey)).ToList();
+        if (problems.Count > 0)
+        {
+            FlashError(Text.T("connections.CheckedProblems", string.Join(", ", problems)));
+        }
+        else
+        {
+            Flash(Text.T("connections.CheckedAll"));
+        }
+
         return Redirect("/Settings/Connections");
     }
 

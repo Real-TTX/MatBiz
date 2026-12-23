@@ -380,6 +380,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         Assert.Equal(checks + 1, app.Nas.Checks);
         var page = await client.AssertPageAsync(Overview);
         Assert.Contains("4 von 5 verbunden", page, StringComparison.Ordinal);
+        Assert.Contains("Alle Verbindungen sind geprüft.", page, StringComparison.Ordinal);
         Assert.All(new[] { "identity", "mail", "nas" }, id => Assert.Contains("Geprüft ", Card(page, id), StringComparison.Ordinal));
 
         // one of them fails: it does not count, the others do
@@ -390,7 +391,10 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         }
 
         app.Identity.Answer = FakeIdentity.Discovery;
-        Assert.Contains("3 von 5 verbunden", await client.AssertPageAsync(Overview), StringComparison.Ordinal);
+        page = await client.AssertPageAsync(Overview);
+        Assert.Contains("3 von 5 verbunden", page, StringComparison.Ordinal);
+        Assert.Contains("Problem bei MatIdentity.", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Alle Verbindungen sind geprüft.", page, StringComparison.Ordinal);
 
         // an address without a card
         using var unknown = await client.PostFormAsync(Overview, Nothing, Overview + "?handler=CheckOne&id=nobody");
