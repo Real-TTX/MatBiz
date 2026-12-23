@@ -224,6 +224,7 @@ internal sealed partial class DocumentService
     private async Task<List<DocumentProblemDto>> ComputeAsync(Document document, DocumentTypeDefinition type, LineStage stage, IReadOnlyList<DocumentProblemDto> inputProblems, CancellationToken ct)
     {
         var problems = new List<DocumentProblemDto>(inputProblems);
+        WithoutForeignDates(document, type);
         var profile = await taxes.ForCompanyAsync(ct);
         var party = Read<DocumentPartyDto>(document.Contact);
         var situation = await taxes.SituationAsync(type.Direction, party, ct: ct);
@@ -353,7 +354,7 @@ internal sealed partial class DocumentService
         var validators = RecordParts.Of<DocumentValidatorDefinition>(modules, RequireCompany(), d => d.ModuleId);
         if (validators.Count > 0)
         {
-            var context = new DocumentValidationContext(type, ToDto(document, type, problems), stage, problems, (key, args) => T(key, args));
+            var context = new DocumentValidationContext(type, ToDto(document, type, problems), stage, problems, (key, args) => T(key, args), token => SourcesAsync(document, token));
             foreach (var validator in validators)
             {
                 await RecordParts.Make<IDocumentValidator>(services, validator.Implementation).ValidateAsync(context, ct);
@@ -533,7 +534,7 @@ internal sealed partial class DocumentService
                 document.TaxTotal,
                 document.GrossTotal,
                 [.. taxLines.Select(t => new DocumentTaxLineDto(t.CaseKey, t.Percent, t.Category, t.Net, t.Tax, t.Gross, t.SelfAssessedTax, TaxTexts.Get(TaxTexts.CaseName(t.CaseKey), language)))],
-                document.CashDiscountPercent > 0m
+                type.HasDueDate && document.CashDiscountPercent > 0m
                     ? CashDto(document)
                     : null)
             {
@@ -616,6 +617,10 @@ internal sealed partial class DocumentService
         CanIssue = Actor.Has(d.IssuePermission),
         SupportsEInvoice = d.SupportsEInvoice,
         PagePath = d.PagePath,
+        HasSupplyDate = d.HasSupplyDate,
+        HasValidUntil = d.HasValidUntil,
+        HasDueDate = d.HasDueDate,
+        RecordType = d.RecordType,
     };
 
     /// <summary>The content of a document for its hash, read from the record as it is stored.</summary>

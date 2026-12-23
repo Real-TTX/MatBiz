@@ -567,7 +567,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             {
                 try
                 {
-                    return (await Documents.CreateAsync(TypeId, follow.Input with { Id = key }, ct), follow);
+                    var made = await Documents.CreateAsync(TypeId, follow.Input with { Id = key }, ct);
+                    await NoteCopyAsync(made, ct);
+                    return (made, follow);
                 }
                 catch (BizException ex) when (ex.TextKey == IdTaken || ex.Code == IdTakenCode)
                 {
@@ -645,6 +647,15 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                     System.Text.Json.JsonValueKind.String when text == "\"\"" => "null",
                     _ => text,
                 };
+        }
+    }
+
+    /// <summary>The history of a copy names the document it was made from ("Aus AN-2026-0188 kopiert").</summary>
+    private async Task NoteCopyAsync(DocumentDto made, CancellationToken ct)
+    {
+        if (Guid.TryParse(Input.CopyOf, out var source) && await Documents.GetAsync(source, ct) is { } original && original.TypeId == TypeId)
+        {
+            await Service<IAuditLog>().WriteAsync("copied", new RecordRef(DocumentRecord.Type, made.Id), T("doc.Audit.Copied", original.Number ?? T("doc.Editor.Draft")), ct);
         }
     }
 

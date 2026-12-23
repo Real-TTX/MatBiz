@@ -1,4 +1,5 @@
 @model MatBiz.Web.Documents.DocumentDetailsView
+@using MatBiz.Contracts.Documents
 @using MatBiz.Domain.Documents
 @using MatBiz.Domain.Tax
 @using MatBiz.Web.Documents
@@ -10,7 +11,7 @@
 @{
     var d = Model.Document;
     var language = Model.Language;
-    string Address(MatBiz.Contracts.Documents.DocumentAddressDto? a) => a is null
+    string Address(DocumentAddressDto? a) => a is null
         ? "\u2013"
         : string.Join(", ", new[] { a.Name, a.Street, string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s))), a.Country }.Where(s => !string.IsNullOrWhiteSpace(s)));
     var position = 0;
@@ -55,6 +56,16 @@
                         <dt>@L["doc.Side.Due"]</dt>
                         <dd>@DocumentFormat.Date(due, language)</dd>
                     }
+                    @foreach (var field in Model.Type.Fields.Where(f => f.Type == DocumentFieldType.Date && d.Fields.ContainsKey(f.Key)))
+                    {
+                        <dt>@field.Label</dt>
+                        <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
+                    }
+                    @if (!Model.Type.HasDueDate)
+                    {
+                        <dt>@L["doc.Head.PaymentTerm"]</dt>
+                        <dd data-doc-term>@Model.TermText()</dd>
+                    }
                     <dt>@L["doc.Head.TaxCase"]</dt>
                     <dd>@(d.TaxCase is { } taxCase ? TaxTexts.Get(TaxTexts.CaseName(taxCase), language) : "\u2013")</dd>
                     <dt>@L["doc.Head.PriceMode"]</dt>
@@ -69,10 +80,10 @@
                         <dt>@L["doc.Head.Subject"]</dt>
                         <dd>@subject</dd>
                     }
-                    @foreach (var field in Model.Type.Fields.Where(f => d.Fields.ContainsKey(f.Key)))
+                    @foreach (var field in Model.Type.Fields.Where(f => f.Type != DocumentFieldType.Date && d.Fields.ContainsKey(f.Key)))
                     {
                         <dt>@field.Label</dt>
-                        <dd>@d.Fields[field.Key].ToString()</dd>
+                        <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
                     }
                     @if (d.StateReason is { Length: > 0 } reason)
                     {
@@ -99,7 +110,7 @@
                     <a class="mat-btn mat-btn--secondary mat-btn--block" href="@Model.EditHref">@UiHtml.Icon("edit")<span>@L["doc.View.Edit"]</span></a>
                 }
                 <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=pdf" target="_blank" rel="noopener" data-doc-pdf>@UiHtml.Icon("download")<span>@L["doc.View.Pdf"]</span></a>
-                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors)" />
+                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler)" />
                 @if (Model.RecordActions.Count > 0)
                 {
                     <partial name="_RecordActions" model="Model.RecordActions" />

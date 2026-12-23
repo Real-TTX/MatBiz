@@ -109,10 +109,24 @@
         <input type="hidden" name="Input.ContactOf" value="@form.ContactOf" />
         <input type="hidden" name="Input.TermShown" value="@form.TermShown" />
         <mat-field name="Input.DocumentDate" kind="date-picker" label="@L["doc.Head.DocumentDate"]" value="@form.DocumentDate" />
-        <mat-field name="Input.SupplyDate" kind="date-picker" label="@L["doc.Head.SupplyDate"]" value="@form.SupplyDate" placeholder="@L["doc.Head.SupplyDate.Same"]" optional />
-        <mat-field name="Input.SupplyDateTo" kind="date-picker" label="@L["doc.Head.SupplyDateTo"]" value="@form.SupplyDateTo" optional />
-        <mat-field name="Input.ValidUntil" kind="date-picker" label="@L["doc.Head.ValidUntil"]" value="@form.ValidUntil" optional />
-        <mat-field name="Input.DueDate" kind="date-picker" label="@L["doc.Head.DueDate"]" value="@form.DueDate" placeholder="@L["doc.Head.DueDate.Term"]" optional />
+        @if (Model.Type.HasSupplyDate)
+        {
+            <mat-field name="Input.SupplyDate" kind="date-picker" label="@L["doc.Head.SupplyDate"]" value="@form.SupplyDate" placeholder="@L["doc.Head.SupplyDate.Same"]" optional />
+            <mat-field name="Input.SupplyDateTo" kind="date-picker" label="@L["doc.Head.SupplyDateTo"]" value="@form.SupplyDateTo" optional />
+        }
+        @if (Model.Type.HasValidUntil)
+        {
+            <mat-field name="Input.ValidUntil" kind="date-picker" label="@L["doc.Head.ValidUntil"]" value="@form.ValidUntil" optional />
+        }
+        @if (Model.Type.HasDueDate)
+        {
+            <mat-field name="Input.DueDate" kind="date-picker" label="@L["doc.Head.DueDate"]" value="@form.DueDate" placeholder="@L["doc.Head.DueDate.Term"]" optional />
+        }
+        @* the dates of the type itself stand with the other dates, its further fields below *@
+        @foreach (var field in Model.Type.Fields.Where(f => f.Type == DocumentFieldType.Date))
+        {
+            <mat-field name="@("Input.Fields[" + field.Key + "]")" kind="date-picker" label="@field.Label" value="@form.Fields.GetValueOrDefault(field.Key)" optional="@(!field.Required)" />
+        }
         <mat-field name="Input.TaxCase" kind="select" label="@L["doc.Head.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" />
         <mat-field name="Input.PaymentTerm" kind="select" label="@L["doc.Head.PaymentTerm"]" value="@form.PaymentTerm" options="Model.Terms" />
         <mat-field name="Input.Reference" label="@L["doc.Head.Reference"]" value="@form.Reference" maxlength="200" />
@@ -134,7 +148,7 @@
         <mat-field name="Input.CashDiscountDays" kind="number" label="@L["doc.Head.CashDiscountDays"]" value="@form.CashDiscountDays" min="0" max="3650"
                    show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
         <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" full />
-        @foreach (var field in Model.Type.Fields)
+        @foreach (var field in Model.Type.Fields.Where(f => f.Type != DocumentFieldType.Date))
         {
             var name = "Input.Fields[" + field.Key + "]";
             var value = form.Fields.GetValueOrDefault(field.Key);
@@ -142,9 +156,6 @@
             {
                 case DocumentFieldType.Bool:
                     <mat-field name="@name" kind="switch" label="@field.Label" value="@value" />
-                    break;
-                case DocumentFieldType.Date:
-                    <mat-field name="@name" kind="date-picker" label="@field.Label" value="@value" optional="@(!field.Required)" />
                     break;
                 case DocumentFieldType.Number:
                     <mat-field name="@name" label="@field.Label" value="@value" inputmode="decimal" maxlength="30" />

@@ -5,7 +5,7 @@
     The actions of a document (V-05, from DocumentDto.Actions), posted to the view's handler Action with the revision shown: in the view each one a
     form of its own (an action that needs a reason is a small form with one field), inside the form of the editor (InForm) a button that posts
     the form to the editor's handler Action, which saves what the form shows and then takes the action (Href is then the editor). Issuing and cancelling ask first (data-confirm). Below them "Als … übernehmen" for every type that names this
-    one as its predecessor (handler Successor, only in the view).
+    one as its predecessor and still finds something open (handler SuccessorHandler, only in the view).
 *@
 @{
     var document = Model.Document;
@@ -68,7 +68,7 @@
         }
         @foreach (var successor in Model.Successors)
         {
-            <form method="post" action="@(href)handler=Successor" asp-antiforgery="true" data-successor="@successor.Id">
+            <form method="post" action="@(href)handler=@Model.SuccessorHandler" asp-antiforgery="true" data-successor="@successor.Id">
                 <input type="hidden" name="target" value="@successor.Id" />
                 <button type="submit" class="mat-btn mat-btn--secondary mat-btn--block">@UiHtml.Icon("copy")<span>@L["doc.Action.TakeOver", successor.Name]</span></button>
             </form>

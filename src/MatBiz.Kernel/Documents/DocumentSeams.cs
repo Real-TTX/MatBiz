@@ -17,14 +17,29 @@ public interface IDocumentValidator
     Task ValidateAsync(DocumentValidationContext context, CancellationToken ct);
 }
 
+/// <summary>A document another one was made from, one level back: what a rule needs to know about it, whatever the one who acts may read.</summary>
+/// <param name="Id">The document.</param>
+/// <param name="TypeId">Its type.</param>
+/// <param name="State">Its state now.</param>
+/// <param name="Phase">Its phase now.</param>
+public sealed record DocumentSource(Guid Id, string TypeId, string State, DocumentPhase Phase);
+
 /// <summary>What a validator sees: the document as it will be saved (lines, totals, problems of the core so far) and its type.</summary>
 public sealed class DocumentValidationContext
 {
     private readonly List<DocumentProblemDto> _problems;
     private readonly Func<string, object[], string> _text;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<DocumentSource>>> _sources;
 
-    internal DocumentValidationContext(DocumentTypeDefinition type, DocumentDto document, LineStage stage, List<DocumentProblemDto> problems, Func<string, object[], string> text)
+    internal DocumentValidationContext(
+        DocumentTypeDefinition type,
+        DocumentDto document,
+        LineStage stage,
+        List<DocumentProblemDto> problems,
+        Func<string, object[], string> text,
+        Func<CancellationToken, Task<IReadOnlyList<DocumentSource>>> sources)
     {
+        _sources = sources;
         Type = type;
         Document = document;
         Stage = stage;
@@ -43,6 +58,12 @@ public sealed class DocumentValidationContext
 
     /// <summary>The problems so far.</summary>
     public IReadOnlyList<DocumentProblemDto> Problems => _problems;
+
+    /// <summary>
+    /// The documents this one was made from, one level back, with their state now (one query, only when asked). A rule may depend on them even when
+    /// the one who acts may not read them; show nothing of them but the state.
+    /// </summary>
+    public Task<IReadOnlyList<DocumentSource>> SourcesAsync(CancellationToken ct = default) => _sources(ct);
 
     /// <summary>Adds a problem; its text is <paramref name="textKey"/> with <paramref name="args"/> in the language of the one who acts.</summary>
     /// <param name="code">The code, fixed and English (<c>&lt;module&gt;_…</c> is good practice).</param>

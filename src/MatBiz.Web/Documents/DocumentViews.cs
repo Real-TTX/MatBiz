@@ -6,6 +6,7 @@ using MatBiz.Contracts.Records;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Texts;
+using MatBiz.Web.Files;
 using MatBiz.Web.Records;
 using MatUi.Razor;
 
@@ -93,7 +94,13 @@ public sealed record DocumentTotalsView
 /// <param name="Href">The view of the document (its handlers <c>Action</c> and <c>Successor</c> are asked there).</param>
 /// <param name="Successors">The types it can be taken over into (only for an issued document).</param>
 /// <param name="InForm">Inside the form of the editor: buttons that post that form to the view (formaction) instead of forms of their own.</param>
-public sealed record DocumentActionsModel(DocumentDto Document, string Href, IReadOnlyList<DocumentTypeDto> Successors, bool InForm = false);
+/// <param name="SuccessorHandler">The handler of the view that takes the document over (<c>Successor</c>, or the module's own).</param>
+public sealed record DocumentActionsModel(
+    DocumentDto Document,
+    string Href,
+    IReadOnlyList<DocumentTypeDto> Successors,
+    bool InForm = false,
+    string SuccessorHandler = DocumentViewPage.DefaultSuccessorHandler);
 
 /// <summary>The contact as its card in the head of the editor shows it.</summary>
 /// <param name="Id">The contact.</param>
@@ -219,8 +226,14 @@ public sealed class DocumentDetailsView
     /// <summary>The address of the editor of the type.</summary>
     public required string EditHref { get; init; }
 
-    /// <summary>The types the document can be taken over into.</summary>
+    /// <summary>The types the document can be taken over into now: something is still open for them.</summary>
     public IReadOnlyList<DocumentTypeDto> Successors { get; init; } = [];
+
+    /// <summary>The handler that takes it over (<see cref="DocumentViewPage.SuccessorHandler"/>).</summary>
+    public string SuccessorHandler { get; init; } = DocumentViewPage.DefaultSuccessorHandler;
+
+    /// <summary>The attachments of the record, on its tab (<c>?tab=attachments</c>); null on the page of the document.</summary>
+    public AttachmentsView? Attachments { get; init; }
 
     public PageResult<AuditEntryDto>? History { get; init; }
 
@@ -237,6 +250,29 @@ public sealed class DocumentDetailsView
 
     /// <summary>The name of the type of a document of the chain.</summary>
     public string TypeName(string typeId) => Types.TryGetValue(typeId, out var type) ? type.Name : typeId;
+
+    /// <summary>The payment term in words, for a type whose documents do not fall due themselves ("14 Tage netto, 2 % Skonto in 7 Tagen").</summary>
+    public string TermText() => Document switch
+    {
+        { PaymentTermDays: 0 } => Text.In(Language, "doc.View.Term.Now"),
+        { CashDiscountPercent: > 0m } d => Text.In(Language, "doc.View.Term.Cash", d.PaymentTermDays, DocumentFormat.PercentSign(d.CashDiscountPercent, Language), d.CashDiscountDays),
+        _ => Text.In(Language, "doc.View.Term", Document.PaymentTermDays),
+    };
+
+    /// <summary>The value of a field of the head for people: a date and a number in their language, yes or no.</summary>
+    public string FieldText(DocumentFieldDto field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        var value = Document.Fields[field.Key];
+        return (field.Type, value.ValueKind) switch
+        {
+            (DocumentFieldType.Date, System.Text.Json.JsonValueKind.String) when DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) =>
+                DocumentFormat.Date(date, Language),
+            (DocumentFieldType.Number, System.Text.Json.JsonValueKind.Number) => DocumentFormat.Number(value.GetDecimal(), Language),
+            (DocumentFieldType.Bool, System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False) => Text.In(Language, value.GetBoolean() ? "doc.View.Yes" : "doc.View.No"),
+            _ => value.ToString(),
+        };
+    }
 }
 
 /// <summary>What the page of a line draws (<c>_DocumentLineEditor</c>, V-05): its fields, the choices, the amount, the buttons.</summary>

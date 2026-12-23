@@ -7,7 +7,7 @@ namespace MatBiz.Web.Audit;
 public static class AuditView
 {
     /// <summary>The actions that have a text of their own (<c>audit.Action.&lt;action&gt;</c>); every other one shows as it is.</summary>
-    public static IReadOnlyList<string> KnownActions { get; } = ["created", "updated", "deleted", "signin", "signout", "export", "issued", "cancelled", "sent", "enabled", "disabled"];
+    public static IReadOnlyList<string> KnownActions { get; } = ["created", "updated", "deleted", "signin", "signout", "export", "issued", "cancelled", "sent", "copied", "enabled", "disabled"];
 
     /// <summary>The action in words in the language of the request (<c>updated</c> → „geändert“); an unknown one as it is.</summary>
     public static string ActionText(string action)

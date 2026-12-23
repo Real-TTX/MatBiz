@@ -52,11 +52,11 @@ public static class DocumentApi
     /// <c>POST {id}/actions/{action}</c> (body <see cref="DocumentActionInput"/>), <c>POST {id}/counter</c> (<see cref="CounterInput"/>),
     /// <c>POST from</c> (<see cref="SuccessorInput"/>; the type is this one), <c>GET {id}/chain</c> and <c>GET {id}/open-quantities?target=</c>;
     /// and what helps to write one (V-05, nothing is saved): <c>POST prepare</c> (<see cref="PrepareInput"/> → <see cref="DocumentInput"/>, with
-    /// <paramref name="defaults"/>), <c>POST line</c> (<see cref="LineRequest"/> → <see cref="DocumentLineInput"/>) and <c>POST price-mode</c>
+    /// <paramref name="defaults"/>, asked for every request: a module reads them from its settings), <c>POST line</c> (<see cref="LineRequest"/> → <see cref="DocumentLineInput"/>) and <c>POST price-mode</c>
     /// (<see cref="PriceModeInput"/> → <see cref="PriceModeResult"/>), all three with the right to write the type.
     /// </summary>
     /// <exception cref="InvalidOperationException">No installed module declares <paramref name="typeId"/>, or it belongs to another module.</exception>
-    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, DocumentDefaults? defaults = null)
+    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, Func<IServiceProvider, DocumentDefaults>? defaults = null)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
@@ -143,8 +143,8 @@ public static class DocumentApi
             .Produces<DocumentDto>(StatusCodes.Status201Created);
 
         // V-05: what helps to write a document, without saving anything
-        group.MapPost("/prepare", (PrepareInput input, IDocumentEditor editor, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await editor.PrepareAsync(typeId, input, defaults, ct))))
+        group.MapPost("/prepare", (PrepareInput input, IDocumentEditor editor, IServiceProvider services, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await editor.PrepareAsync(typeId, input, defaults?.Invoke(services), ct))))
             .RequireRight(type.WritePermission)
             .Produces<DocumentInput>();
 

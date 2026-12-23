@@ -55,13 +55,24 @@ public sealed class DocumentFlowTests
     [Theory]
     [InlineData("draft", "open", DocumentEffect.None)]
     [InlineData("open", "paid", DocumentEffect.Issue)]
-    [InlineData("draft", "cancelled", DocumentEffect.Cancel)]
+    [InlineData("open", "paid", DocumentEffect.Cancel)]
+    [InlineData("cancelled", "cancelled", DocumentEffect.Cancel)]
+    [InlineData("draft", "cancelled", DocumentEffect.None)]
     [InlineData("open", "draft", DocumentEffect.None)]
     [InlineData("cancelled", "open", DocumentEffect.None)]
     public void A_transition_changes_the_phase_only_through_its_effect(string from, string to, DocumentEffect effect)
     {
         // so no way through the states issues twice: once issued, nothing leads back to a draft
         Assert.NotEmpty(DocumentFlow.Problems(States, [new("go", from, to, effect)]));
+    }
+
+    [Fact]
+    public void A_draft_can_be_cancelled_and_never_comes_back()
+    {
+        var flow = new DocumentFlow(States, [.. Transitions, new("drop", "draft", "cancelled", DocumentEffect.Cancel, RequiresReason: true)], "cancelled");
+
+        Assert.Equal(["issue", "drop"], flow.Allowed("draft").Select(t => t.Action));
+        Assert.Empty(flow.Allowed("cancelled"));
     }
 
     [Fact]

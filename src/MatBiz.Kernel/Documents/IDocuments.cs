@@ -15,6 +15,9 @@ public interface IDocuments
     /// <summary>A page of the documents of a type.</summary>
     Task<DocumentPage> ListAsync(DocumentQuery query, CancellationToken ct = default);
 
+    /// <summary>How many documents match <paramref name="query"/> and what they add up to (its page and order do not matter): tiles and badges, one query.</summary>
+    Task<DocumentSummaryDto> SummaryAsync(DocumentQuery query, CancellationToken ct = default);
+
     /// <summary>A document with lines, totals, notes, problems (of a draft) and the actions allowed now; null when there is none in the company.</summary>
     Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default);
 

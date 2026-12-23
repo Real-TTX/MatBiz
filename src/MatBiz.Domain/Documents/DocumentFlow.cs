@@ -30,8 +30,9 @@ public sealed record DocumentTransition(
 /// <summary>
 /// The states and transitions of a document type, checked: every state has a phase and a unique key, there is exactly one state of phase
 /// <see cref="DocumentPhase.Draft"/> (the state a new document starts in), every action is unique per state it starts from, a transition
-/// with <see cref="DocumentEffect.Issue"/> leads from a draft to an issued state, one with <see cref="DocumentEffect.Cancel"/> from an issued
-/// to a cancelled state, and one without an effect stays in its phase. So no way through the states has more than one issue.
+/// with <see cref="DocumentEffect.Issue"/> leads from a draft to an issued state, one with <see cref="DocumentEffect.Cancel"/> from a draft or an
+/// issued state to a cancelled one (an order nobody confirmed is given up and keeps its number, V-06), and one without an effect stays in its
+/// phase. So no way through the states has more than one issue.
 /// </summary>
 public sealed class DocumentFlow
 {
@@ -128,7 +129,7 @@ public sealed class DocumentFlow
             var expected = t.Effect switch
             {
                 DocumentEffect.Issue => (DocumentPhase.Draft, DocumentPhase.Issued),
-                DocumentEffect.Cancel => (DocumentPhase.Issued, DocumentPhase.Cancelled),
+                DocumentEffect.Cancel => (from.Phase == DocumentPhase.Draft ? DocumentPhase.Draft : DocumentPhase.Issued, DocumentPhase.Cancelled),
                 _ => (from.Phase, from.Phase),
             };
             if ((from.Phase, to.Phase) != expected)

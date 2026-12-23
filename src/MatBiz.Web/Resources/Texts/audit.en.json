@@ -28,6 +28,7 @@
   "audit.Action.issued": "issued",
   "audit.Action.cancelled": "cancelled",
   "audit.Action.sent": "sent",
+  "audit.Action.copied": "copied",
   "audit.Action.enabled": "switched on",
   "audit.Action.disabled": "switched off",
   "audit.System": "System",

@@ -54,7 +54,7 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
     public async Task<DocumentFile> PdfAsync(Guid appId, CancellationToken ct = default)
     {
         var document = await ReadAsync(appId, ct);
-        if (document.Phase == DocumentPhase.Draft)
+        if (NeverIssued(document))
         {
             var model = await builder.BuildAsync(document, TypeOf(document), ct);
             var bytes = DocumentPdf.Render(model.Document, model.Stationery);
@@ -91,7 +91,7 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
         var document = await ReadAsync(appId, ct);
         PrintDocument print;
         PrintStationery stationery;
-        if (document.Phase == DocumentPhase.Draft)
+        if (NeverIssued(document))
         {
             var model = await builder.BuildAsync(document, TypeOf(document), ct);
             (print, stationery) = (model.Document, model.Stationery);
@@ -134,6 +134,10 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
 
     private Task<DocumentArtifact?> ArtifactAsync(Guid appId, DocumentArtifactKind kind, CancellationToken ct) =>
         db.Set<DocumentArtifact>().AsNoTracking().FirstOrDefaultAsync(a => a.DocumentAppId == appId && a.Kind == kind && a.Profile == string.Empty, ct);
+
+    /// <summary>Whether nothing is stored for the document: a draft, or one given up before its issue (V-06). Its paper is drawn fresh, with the stamp of a draft.</summary>
+    private static bool NeverIssued(DocumentDto document) =>
+        document.Phase == DocumentPhase.Draft || (document.Phase == DocumentPhase.Cancelled && document.IssuedAt is null);
 
     /// <summary>The document, when it is there, its module on and the one who acts may read its type (<see cref="IDocuments.GetAsync"/> checks).</summary>
     private async Task<DocumentDto> ReadAsync(Guid appId, CancellationToken ct) =>

@@ -532,6 +532,8 @@ public sealed record DocumentListItem
 
     public DateOnly? DueDate { get; init; }
 
+    public DateOnly? ValidUntil { get; init; }
+
     public Guid? ContactId { get; init; }
 
     public string? ContactName { get; init; }
@@ -560,6 +562,7 @@ public sealed record DocumentListItem
 /// <param name="Page">The page.</param>
 /// <param name="Sort">The order (V-05): <c>date</c> (the default), <c>number</c> or <c>gross</c> (<see cref="DocumentSorts"/>).</param>
 /// <param name="Descending">Whether the order runs backwards; null: newest and largest first.</param>
+/// <param name="ValidUntilTo">Only documents that hold until this day at most (one without a day is left out).</param>
 public sealed record DocumentQuery(
     string TypeId,
     string? Search = null,
@@ -570,7 +573,20 @@ public sealed record DocumentQuery(
     DateOnly? To = null,
     PageQuery? Page = null,
     string? Sort = null,
-    bool? Descending = null);
+    bool? Descending = null,
+    DateOnly? ValidUntilTo = null);
+
+/// <summary>How many documents match a query and what they add up to, per currency (<c>IDocuments.SummaryAsync</c>).</summary>
+/// <param name="Count">The documents.</param>
+/// <param name="Sums">Their totals, a sum per currency, the largest count first; empty for no document.</param>
+public sealed record DocumentSummaryDto(int Count, IReadOnlyList<DocumentSumDto> Sums);
+
+/// <summary>What the documents in one currency add up to.</summary>
+/// <param name="Currency">The currency.</param>
+/// <param name="Count">The documents in it.</param>
+/// <param name="Net">The sum of their net totals.</param>
+/// <param name="Gross">The sum of their gross totals.</param>
+public sealed record DocumentSumDto(string Currency, int Count, decimal Net, decimal Gross);
 
 /// <summary>The orders of a list of documents (<see cref="DocumentQuery.Sort"/>).</summary>
 public static class DocumentSorts
@@ -718,6 +734,18 @@ public sealed record DocumentTypeDto
     /// <summary>Whether its documents can be e-invoices (V-08: invoices and credit notes).</summary>
     public bool SupportsEInvoice { get; init; }
 
+    /// <summary>Whether its documents have a date or a period of supply.</summary>
+    public bool HasSupplyDate { get; init; } = true;
+
+    /// <summary>Whether its documents hold until a day (a quote).</summary>
+    public bool HasValidUntil { get; init; } = true;
+
+    /// <summary>Whether its documents fall due (an invoice).</summary>
+    public bool HasDueDate { get; init; } = true;
+
+    /// <summary>The kind of record its documents are for other modules (<c>sales.order</c>): search, attachments, tabs and actions; null for none.</summary>
+    public string? RecordType { get; init; }
+
     /// <summary>Where the pages of the type live in the web (<c>/sales/Quotes</c> is the list, <c>…/Edit?id=</c> and <c>…/Details?id=</c>); null for none.</summary>
     public string? PagePath { get; init; }
 }
@@ -762,7 +790,7 @@ public sealed record DocumentDeletedEvent(Guid AppId, string TypeId, string? Num
 
 /// <summary>What <c>IDocuments.VerifyAsync</c> found.</summary>
 /// <param name="Id">The document.</param>
-/// <param name="IsFixed">Whether it is issued (or cancelled) and so has a hash; a draft has none and is always valid.</param>
+/// <param name="IsFixed">Whether it was issued and so has a hash; a draft, also one given up before its issue, has none and is always valid.</param>
 /// <param name="IsValid">Whether the stored content gives the stored hash.</param>
 /// <param name="StoredHash">The hash stored at the issue.</param>
 /// <param name="ComputedHash">The hash of the content as it is stored now.</param>

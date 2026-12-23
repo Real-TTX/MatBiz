@@ -85,6 +85,22 @@ public sealed record DocumentTypeDefinition
     /// </summary>
     public bool SupportsEInvoice { get; init; }
 
+    /// <summary>Whether its documents have a date or a period of supply; without one the core stores none and the pages show no field.</summary>
+    public bool HasSupplyDate { get; init; } = true;
+
+    /// <summary>Whether its documents hold until a day (a quote does, an order does not).</summary>
+    public bool HasValidUntil { get; init; } = true;
+
+    /// <summary>Whether its documents fall due (an invoice does, a quote and an order do not: they carry the payment term, but no day to pay until).</summary>
+    public bool HasDueDate { get; init; } = true;
+
+    /// <summary>
+    /// The kind of record (K-13, <c>RecordType(…)</c> of the module) its documents are for other modules, with their <c>AppId</c> as id: the view
+    /// shows the tabs and actions other modules add to it and its attachments (when the module answers <c>IAttachmentAccess</c> for it). Null: the
+    /// documents are no record of their own.
+    /// </summary>
+    public string? RecordType { get; init; }
+
     /// <summary>The right to read documents of the type.</summary>
     public required string ReadPermission { get; init; }
 

@@ -38,7 +38,7 @@ public enum DocumentEffect
     /// <summary>Fixes a draft: snapshot of the seller, number (when the type numbers at issue), hash; the document never changes again.</summary>
     Issue,
 
-    /// <summary>Takes an issued document out of use (a quote declined, an order withdrawn); its content stays.</summary>
+    /// <summary>Takes a document out of use, a draft or an issued one (an order withdrawn); its content and its number stay.</summary>
     Cancel,
 }
 

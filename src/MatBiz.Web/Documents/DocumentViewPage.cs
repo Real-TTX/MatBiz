@@ -5,26 +5,50 @@ using MatBiz.Contracts.Records;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Records;
+using MatBiz.Web.Files;
 using MatBiz.Web.Records;
 using Microsoft.AspNetCore.Mvc;
+using KernelFileOptions = MatBiz.Kernel.Files.FileOptions;
 
 namespace MatBiz.Web.Documents;
 
 /// <summary>
 /// The view of a document (V-05): the document as it is (read only), its chain (predecessors, successors, counter documents), the actions its
-/// state allows (a reason in a small form where the action needs one), "Als … übernehmen" for the types that take it over, the history and what
-/// other modules add to it (<c>_RecordActions</c>, <c>_RecordTabs</c>). A module's page inherits it and names <see cref="DocumentPageModel.TypeId"/>.
+/// state allows (a reason in a small form where the action needs one), "Als … übernehmen" for the types that take it over while something is open
+/// for them, the history and what other modules add to it (<c>_RecordActions</c>, <c>_RecordTabs</c>: to every document, and to the kind of record
+/// its type names, <c>DocumentTypeDefinition.RecordType</c>), whose attachments are a tab (<c>?tab=attachments</c>). A module's page inherits it and
+/// names <see cref="DocumentPageModel.TypeId"/>.
 /// </summary>
 /// <param name="services">The services of the scope of the request.</param>
 public abstract class DocumentViewPage(IServiceProvider services) : DocumentPageModel(services)
 {
+    /// <summary>The handler that takes a document over (<see cref="OnPostSuccessorAsync"/>).</summary>
+    public const string DefaultSuccessorHandler = "Successor";
+
+    /// <summary>The value of <see cref="Tab"/> for the attachments.</summary>
+    public const string AttachmentsTab = "attachments";
+
     /// <summary>The document.</summary>
     [BindProperty(SupportsGet = true)]
     public Guid Id { get; set; }
 
+    /// <summary>The tab: <see cref="AttachmentsTab"/>, else the document itself.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Tab { get; set; }
+
     /// <summary>What the partials draw.</summary>
     public DocumentDetailsView View { get; private set; } = null!;
+
+    /// <summary>
+    /// The handler of the buttons "Als … übernehmen" (form field <c>target</c>): a module whose way into the next document does more than the core
+    /// (an offer is accepted with it) names its own.
+    /// </summary>
+    protected virtual string SuccessorHandler => DefaultSuccessorHandler;
+
+    /// <summary>Whether the document in its state may be taken over into <paramref name="target"/>; the core has checked that something is open for it.</summary>
+    protected virtual bool OffersSuccessor(DocumentDto document, DocumentTypeDto type, DocumentTypeDto target) => true;
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -103,6 +127,9 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
         }
     }
 
+    /// <summary>Draws the page again after a post that was refused; the module's own handlers end with it too.</summary>
+    protected async Task<IActionResult> ShowAgainAsync(CancellationToken ct) => await ShowAsync(ct) ?? Page();
+
     private async Task<IActionResult?> ShowAsync(CancellationToken ct)
     {
         if (await TypeAsync(ct) is not { } type)
@@ -121,6 +148,23 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
         var contributions = Service<IRecordContributions>();
         var list = ListHref(type);
         var href = list + "/Details?id=" + Id;
+
+        // what the document is for other modules: a document, and the kind of record its type names (attachments, tabs, actions)
+        var own = type.RecordType is { } kind ? new RecordRef(kind, Id) : null;
+        List<RecordTabDto> tabs = [new RecordTabDto("doc.view", type.Name, "file-text", href)];
+        AttachmentsView? attachments = null;
+        if (own is not null && (await Service<IAttachments>().RightsAsync(own, ct)).CanRead)
+        {
+            var found = await AttachmentsView.LoadAsync(Service<IAttachments>(), Service<KernelFileOptions>(), own, href + "&tab=" + AttachmentsTab, ct);
+            tabs.Add(new RecordTabDto("doc.attachments", T("doc.View.Attachments"), "paperclip", found.ReturnUrl, found.Items.Count == 0 ? null : found.Items.Count));
+            attachments = Tab == AttachmentsTab ? found : null;
+        }
+
+        if (own is not null)
+        {
+            tabs.AddRange(await contributions.TabsAsync(own, ct));
+        }
+
         View = new DocumentDetailsView
         {
             Type = type,
@@ -132,11 +176,33 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Href = href,
             ListHref = list,
             EditHref = list + "/Edit?id=" + Id,
-            Successors = document.Phase == DocumentPhase.Issued ? [.. types.Where(t => t.Predecessors.Contains(TypeId) && t.CanWrite)] : [],
+            Successors = await SuccessorsAsync(document, type, types, ct),
+            SuccessorHandler = SuccessorHandler,
+            Attachments = attachments,
             History = await Service<AuditTrail>().HistoryAsync(record, new PageQuery(1, 50), ct),
-            RecordActions = await contributions.ActionsAsync(record, ct),
-            Tabs = await RecordView.TabsAsync(contributions, record, [new RecordTabDto("doc.view", type.Name, "file-text", href)], "doc.view", ct),
+            RecordActions = [.. await contributions.ActionsAsync(record, ct), .. own is null ? [] : await contributions.ActionsAsync(own, ct)],
+            Tabs = await RecordView.TabsAsync(contributions, record, tabs, attachments is null ? "doc.view" : "doc.attachments", ct),
         };
         return null;
+    }
+
+    /// <summary>The types the document can be taken over into now: issued, the person may write them, the module offers it and something is open.</summary>
+    private async Task<IReadOnlyList<DocumentTypeDto>> SuccessorsAsync(DocumentDto document, DocumentTypeDto type, IReadOnlyList<DocumentTypeDto> types, CancellationToken ct)
+    {
+        if (document.Phase != DocumentPhase.Issued || document.Kind != DocumentKind.Regular)
+        {
+            return [];
+        }
+
+        var offered = new List<DocumentTypeDto>();
+        foreach (var target in types.Where(t => t.Predecessors.Contains(TypeId) && t.CanWrite && OffersSuccessor(document, type, t)))
+        {
+            if ((await Documents.OpenQuantitiesAsync(document.Id, target.Id, ct)).Any(q => q.Open != 0m))
+            {
+                offered.Add(target);
+            }
+        }
+
+        return offered;
     }
 }

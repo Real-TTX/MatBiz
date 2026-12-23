@@ -60,7 +60,64 @@ internal sealed partial class DocumentService(
         var type = Read(query.TypeId);
         var page = (query.Page ?? new PageQuery()).Normalized();
         var all = db.Set<Document>().AsNoTracking().Where(d => d.TypeId == type.Id);
-        var matching = all;
+        var matching = Matching(all, query);
+        var total = await all.CountAsync(ct);
+        var count = await matching.CountAsync(ct);
+        var descending = query.Descending ?? true;
+        var ordered = query.Sort switch
+        {
+            DocumentSorts.Number => descending
+                ? matching.OrderBy(d => d.Number == null).ThenByDescending(d => d.Number).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.Number == null).ThenBy(d => d.Number).ThenBy(d => d.Id),
+            DocumentSorts.Gross => descending
+                ? matching.OrderByDescending(d => d.GrossTotal).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.GrossTotal).ThenBy(d => d.Id),
+            _ => descending
+                ? matching.OrderByDescending(d => d.DocumentDate).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.DocumentDate).ThenBy(d => d.Id),
+        };
+        var rows = await ordered
+            .Skip(page.Skip).Take(page.PageSize)
+            .Select(d => new DocumentListItem
+            {
+                Id = d.AppId,
+                TypeId = d.TypeId,
+                Kind = d.Kind,
+                Phase = d.Phase,
+                State = d.State,
+                Number = d.Number,
+                DocumentDate = d.DocumentDate,
+                DueDate = d.DueDate,
+                ValidUntil = d.ValidUntil,
+                ContactId = d.ContactAppId,
+                ContactName = d.ContactName,
+                Subject = d.Subject,
+                NetTotal = d.NetTotal,
+                GrossTotal = d.GrossTotal,
+                Currency = d.Currency,
+                Revision = d.Revision,
+                Updated = d.UpdateDate,
+            })
+            .ToListAsync(ct);
+        return new DocumentPage(rows, total, count, page.Page, page.PageSize);
+    }
+
+    public async Task<DocumentSummaryDto> SummaryAsync(DocumentQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var type = Read(query.TypeId);
+        var sums = await Matching(db.Set<Document>().AsNoTracking().Where(d => d.TypeId == type.Id), query)
+            .GroupBy(d => d.Currency)
+            .Select(g => new { Currency = g.Key, Count = g.Count(), Net = g.Sum(d => d.NetTotal), Gross = g.Sum(d => d.GrossTotal) })
+            .ToListAsync(ct);
+        return new DocumentSummaryDto(
+            sums.Sum(s => s.Count),
+            [.. sums.OrderByDescending(s => s.Count).ThenBy(s => s.Currency, StringComparer.Ordinal).Select(s => new DocumentSumDto(s.Currency, s.Count, s.Net, s.Gross))]);
+    }
+
+    /// <summary>The documents of <paramref name="matching"/> that match <paramref name="query"/> (its page and order do not matter here).</summary>
+    private static IQueryable<Document> Matching(IQueryable<Document> matching, DocumentQuery query)
+    {
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             foreach (var word in query.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -98,44 +155,12 @@ internal sealed partial class DocumentService(
             matching = matching.Where(d => d.DocumentDate <= to);
         }
 
-        var total = await all.CountAsync(ct);
-        var count = await matching.CountAsync(ct);
-        var descending = query.Descending ?? true;
-        var ordered = query.Sort switch
+        if (query.ValidUntilTo is { } validTo)
         {
-            DocumentSorts.Number => descending
-                ? matching.OrderBy(d => d.Number == null).ThenByDescending(d => d.Number).ThenByDescending(d => d.Id)
-                : matching.OrderBy(d => d.Number == null).ThenBy(d => d.Number).ThenBy(d => d.Id),
-            DocumentSorts.Gross => descending
-                ? matching.OrderByDescending(d => d.GrossTotal).ThenByDescending(d => d.Id)
-                : matching.OrderBy(d => d.GrossTotal).ThenBy(d => d.Id),
-            _ => descending
-                ? matching.OrderByDescending(d => d.DocumentDate).ThenByDescending(d => d.Id)
-                : matching.OrderBy(d => d.DocumentDate).ThenBy(d => d.Id),
-        };
-        var rows = await ordered
-            .Skip(page.Skip).Take(page.PageSize)
-            .Select(d => new DocumentListItem
-            {
-                Id = d.AppId,
-                TypeId = d.TypeId,
-                Kind = d.Kind,
-                Phase = d.Phase,
-                State = d.State,
-                Number = d.Number,
-                DocumentDate = d.DocumentDate,
-                DueDate = d.DueDate,
-                ContactId = d.ContactAppId,
-                ContactName = d.ContactName,
-                Subject = d.Subject,
-                NetTotal = d.NetTotal,
-                GrossTotal = d.GrossTotal,
-                Currency = d.Currency,
-                Revision = d.Revision,
-                Updated = d.UpdateDate,
-            })
-            .ToListAsync(ct);
-        return new DocumentPage(rows, total, count, page.Page, page.PageSize);
+            matching = matching.Where(d => d.ValidUntil != null && d.ValidUntil <= validTo);
+        }
+
+        return matching;
     }
 
     public async Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default)
@@ -252,8 +277,9 @@ internal sealed partial class DocumentService(
     {
         var document = await LoadAsync(appId, tracking: false, ct) ?? throw NotFound();
         Read(document.TypeId);
-        if (!document.IsFixed)
+        if (!document.IsFixed || (document.Phase == DocumentPhase.Cancelled && document.IssuedAt is null && document.ContentHash is null))
         {
+            // a draft, or one given up before its issue (V-06): there is no hash to hold the content against
             return new DocumentVerificationDto(document.AppId, false, true, null, null);
         }
 

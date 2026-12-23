@@ -146,7 +146,8 @@ internal sealed class PrintDocumentBuilder(
             ? await db.Set<Document>().AsNoTracking().Where(d => d.AppId == original).Select(d => d.Number).FirstOrDefaultAsync(ct)
             : null;
 
-        var draft = document.Phase == DocumentPhase.Draft;
+        // one given up before its issue (V-06) was never valid either: it keeps the stamp of a draft
+        var draft = document.Phase == DocumentPhase.Draft || (document.Phase == DocumentPhase.Cancelled && document.IssuedAt is null);
         var terms = Terms(document, type, labels, fmt);
 
         // the Swiss payment part of an issued document that falls due (SwissPayment); a draft gets none: nobody shall pay a draft
