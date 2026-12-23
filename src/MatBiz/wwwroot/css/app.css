@@ -10,9 +10,3 @@
 .biz-link { appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: start; color: var(--mat-accent-text); cursor: pointer; }
 .biz-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 720px) { .mat-table td.mat-table__primary .biz-link { color: inherit; } .mat-table td.mat-table__primary .biz-link:hover { text-decoration: none; } }
-
-/* The page behind a link (V-11): the logo of the company at the height of a letterhead, a sheet of paper that stays white in the dark, and the lines a message has.
-   MatUi has no paper and no logo of somebody else. */
-.biz-shared-logo { max-width: 180px; max-height: 64px; object-fit: contain; }
-.biz-shared-page { background: #fff; border: 1px solid var(--mat-border); }
-.biz-lines { white-space: pre-line; }

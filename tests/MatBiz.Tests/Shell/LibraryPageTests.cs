@@ -22,7 +22,11 @@ public sealed class LibraryPageTests
             .Where(p => !File.ReadAllText(p).Contains("Layout = \"_BizLayout\";", StringComparison.Ordinal))
             .Select(SourceTree.Relative)
             .ToList();
-        Assert.Empty(missing);
+
+        // the page behind a link (V-11): its reader has no account, so the host gives it a layout without the menu (IBizHost.PublicLayout)
+        const string shared = "src/MatBiz.Web/Pages/Share/Index.cshtml";
+        Assert.Equal([shared], missing);
+        Assert.Contains("Layout = Host.PublicLayout;", File.ReadAllText(pages.Single(p => SourceTree.Relative(p) == shared)), StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -20,12 +20,17 @@
                     </div>
                     @if (s.HasLogo)
                     {
-                        <img class="biz-shared-logo" src="@Model.Href?handler=Logo" alt="@s.CompanyName" />
+                        <img class="mat-brandmark" src="@Model.Href?handler=Logo" alt="@s.CompanyName" />
                     }
                 </div>
                 @if (d.Message is { } message)
                 {
-                    <p class="mat-text-break biz-lines">@message</p>
+                    <p class="mat-text-break">
+                        @foreach (var line in message.ReplaceLineEndings("\n").Split('\n'))
+                        {
+                            @line<br />
+                        }
+                    </p>
                 }
                 <dl class="mat-kv">
                     @if (d.Amount is { } amount)
@@ -57,7 +62,7 @@
         </div>
         @for (var i = 1; i <= d.PageCount; i++)
         {
-            <img class="mat-img mat-w-100 biz-shared-page" src="@Model.Href?handler=Page&amp;page=@i" loading="@(i == 1 ? "eager" : "lazy")" alt="@Model.T("doc.Shared.Page", i, d.PageCount)" data-shared-page="@i" />
+            <img class="mat-img mat-w-100" src="@Model.Href?handler=Page&amp;page=@i" loading="@(i == 1 ? "eager" : "lazy")" alt="@Model.T("doc.Shared.Page", i, d.PageCount)" data-shared-page="@i" />
         }
     </main>
 }
@@ -68,7 +73,7 @@ else
             <div class="mat-auth__brand">
                 @if (s.HasLogo)
                 {
-                    <img class="biz-shared-logo" src="@Model.Href?handler=Logo" alt="@s.CompanyName" />
+                    <img class="mat-brandmark" src="@Model.Href?handler=Logo" alt="@s.CompanyName" />
                 }
                 <h1>@ViewData["Title"]</h1>
                 @if (s.CompanyName.Length > 0)

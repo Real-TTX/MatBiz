@@ -29,7 +29,7 @@ public sealed partial class ShareTests(PaymentsFactory app)
     public async Task Anybody_with_the_link_sees_the_document_and_gets_its_pdf()
     {
         var (company, admin, invoice) = await InvoiceAsync(d => d with { EInvoiceFormat = EInvoiceFormat.XRechnung, BuyerReference = "04011000-12345-03" });
-        var link = PathOf(await app.SharesAsync(admin, s => s.CreateAsync(invoice.Id, new ShareInput(Message: "Mit Dank", RecipientName: "Frau Elb"))));
+        var link = PathOf(await app.SharesAsync(admin, s => s.CreateAsync(invoice.Id, new ShareInput(Message: "Mit Dank\nund Gruss", RecipientName: "Frau Elb"))));
         Assert.Equal('4', link[17]); // a random uuid (version 4), not one that tells its time
         using var reader = app.NewClient();
         using var response = await reader.GetAsync(new Uri(link, UriKind.Relative));
@@ -38,7 +38,7 @@ public sealed partial class ShareTests(PaymentsFactory app)
         Assert.Contains("noindex", response.Headers.GetValues("X-Robots-Tag").Single(), StringComparison.Ordinal);
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
         var page = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-        Assert.All(["Rechnung " + invoice.Number, "238,00", "Mit Dank", app.Day().AddDays(14).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), "data-shared-pdf", "data-shared-xml", "data-shared-page=\"1\""], t => Assert.Contains(t, page, StringComparison.Ordinal));
+        Assert.All(["Rechnung " + invoice.Number, "238,00", "Mit Dank<br />", "und Gruss<br />", app.Day().AddDays(14).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), "data-shared-pdf", "data-shared-xml", "data-shared-page=\"1\""], t => Assert.Contains(t, page, StringComparison.Ordinal));
 
         // only this document: nothing internal, no name of staff or reader, no menu, nothing of the installable app
         Assert.All(["Test Admin", "Frau Elb", "mat-nav", "manifest.webmanifest", "pwa.js", "/invoicing/"], t => Assert.DoesNotContain(t, page, StringComparison.Ordinal));

@@ -117,11 +117,11 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
         Assert.Contains("GS-2026-0001", page, StringComparison.Ordinal);
         Assert.DoesNotContain("data-invoice-credit", page, StringComparison.Ordinal);
 
-        // the credit note is called what it is and offers nothing to change
+        // the credit note is called what it is and offers nothing to change (sending it changes nothing, V-11)
         var credit = Assert.Single(await app.CreditNotesAsync(admin, invoice.Id));
         page = await client.AssertPageAsync("/invoicing/CreditNotes/Details?id=" + credit.Id);
         Assert.Contains("Stornorechnung GS-2026-0001", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-action=", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("handler=Action", page, StringComparison.Ordinal);
         Assert.DoesNotContain("data-doc-copy", page, StringComparison.Ordinal);
 
         // "Rechnungen" above it leads to the list with all of them, also from the editor of a draft and its line
@@ -169,7 +169,7 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
         using (var writer = app.ClientAs(TestActors.Person(company, InvoicingModule.Read, InvoicingModule.Write)))
         {
             var page = await writer.AssertPageAsync(address);
-            Assert.DoesNotContain("data-action=", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("handler=Action", page, StringComparison.Ordinal);
             Assert.DoesNotContain("data-invoice-credit", page, StringComparison.Ordinal);
             using var refused = await writer.PostFormAsync(address, new Dictionary<string, string>(), address + "&handler=Credit");
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
