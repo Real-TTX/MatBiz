@@ -52,19 +52,22 @@ else
     </div>
     @if (Model.CanCount)
     {
-        <form method="post" class="mat-btn-row mat-btn-row--form" id="stocktake-actions">
+        <form method="post" id="stocktake-actions">
             <input type="hidden" name="Id" value="@take.Id" />
             <input type="hidden" name="Revision" value="@take.Revision" />
-            @if (open > 0)
-            {
-                <a class="mat-btn mat-btn--primary" href="@LineModel.NextHref(take, null)" data-stocktake-count>@UiHtml.Icon("list-checks")<span>@L["stock.Stocktakes.Count"]</span></a>
-            }
-            <a class="mat-btn mat-btn--secondary" href="/stock/Stocktakes/Line?id=@take.Id" data-stocktake-add>@UiHtml.Icon("plus")<span>@L["stock.Stocktakes.Add"]</span></a>
-            <button type="submit" class="mat-btn @(open > 0 ? "mat-btn--secondary" : "mat-btn--primary")" asp-page-handler="Post"
-                    data-confirm="@(open > 0 ? L["stock.Stocktakes.PostConfirm.Open", open] : L["stock.Stocktakes.PostConfirm"])" data-confirm-ok="@L["stock.Stocktakes.Post"]" data-stocktake-post>@UiHtml.Icon("check")<span>@L["stock.Stocktakes.Post"]</span></button>
-            <span class="mat-btn-row__spacer"></span>
-            <button type="submit" class="mat-btn mat-btn--danger mat-btn--collapse" asp-page-handler="Discard"
-                    data-confirm="@L["stock.Stocktakes.DiscardConfirm"]" data-confirm-ok="@L["stock.Stocktakes.Discard"]" data-confirm-danger data-stocktake-discard>@UiHtml.Icon("trash")<span>@L["stock.Stocktakes.Discard"]</span></button>
+            @* five buttons at most stand in the row itself: with more a phone draws the first one without its words *@
+            <div class="mat-btn-row mat-btn-row--form">
+                @if (open > 0)
+                {
+                    <a class="mat-btn mat-btn--primary" href="@LineModel.NextHref(take, null)" data-stocktake-count>@UiHtml.Icon("list-checks")<span>@L["stock.Stocktakes.Count"]</span></a>
+                }
+                <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="/stock/Stocktakes/Line?id=@take.Id" data-stocktake-add>@UiHtml.Icon("plus")<span>@L["stock.Stocktakes.Add"]</span></a>
+                <button type="submit" class="mat-btn @(open > 0 ? "mat-btn--secondary mat-btn--collapse" : "mat-btn--primary")" asp-page-handler="Post"
+                        data-confirm="@(open > 0 ? L["stock.Stocktakes.PostConfirm.Open", open] : L["stock.Stocktakes.PostConfirm"])" data-confirm-ok="@L["stock.Stocktakes.Post"]" data-stocktake-post>@UiHtml.Icon("check")<span>@L["stock.Stocktakes.Post"]</span></button>
+                <span class="mat-btn-row__spacer"></span>
+                <button type="submit" class="mat-btn mat-btn--danger mat-btn--collapse" asp-page-handler="Discard"
+                        data-confirm="@L["stock.Stocktakes.DiscardConfirm"]" data-confirm-ok="@L["stock.Stocktakes.Discard"]" data-confirm-danger data-stocktake-discard>@UiHtml.Icon("trash")<span>@L["stock.Stocktakes.Discard"]</span></button>
+            </div>
         </form>
     }
     <nav class="mat-tabs mat-tabs--pills" aria-label="@L["stock.Filter.Show"]">

@@ -143,6 +143,7 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
   await go('#stocktake-actions [data-stocktake-count]');
   check((await text('[data-expected]')).startsWith('4'), 'the page of the line says what the books expect');
   await page.fill('#stocktake-line [name="Counted"]', '3');
+  await tableFits(page, 'main', view, check, 'the page of a line');
   await calm(page);
   await shot('stock-count-line');
   await go('#stocktake-line [data-count-next]');
@@ -225,13 +226,15 @@ async function calm(page) {
   });
 }
 
-/** At 1360 px no table of `scope` is wider than its card, and no quantity breaks into two lines; at 390 px nothing of a table is cut off. */
+/** At 1360 px no table of `scope` is wider than its card, and no quantity breaks into two lines; at 390 px nothing of a table or of the buttons under a form is cut off. */
 async function tableFits(page, scope, view, check, name) {
   if (view.width < 720) {
     const cut = await page.evaluate(sel => [...document.querySelectorAll(`${sel} table`)].flatMap(table => {
       const right = (table.closest('.mat-table-wrap') ?? table.parentElement).getBoundingClientRect().right;
       return [...table.querySelectorAll('td *')].filter(e => e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > right + 1).map(e => e.textContent.trim());
     }), scope);
+    cut.push(...await page.evaluate(() => [...document.querySelectorAll('main .mat-btn-row--form')].flatMap(row =>
+      [...row.children].filter(e => e.getBoundingClientRect().right > row.getBoundingClientRect().right + 1).map(e => e.textContent.trim()))));
     check(cut.length === 0, `${name}: nothing is cut off${cut.length ? ` (${cut.join(', ')})` : ''}`);
     return;
   }

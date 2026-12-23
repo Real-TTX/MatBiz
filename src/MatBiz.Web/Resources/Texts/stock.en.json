@@ -117,7 +117,7 @@
   "stock.Action.Receipt": "Receipt",
   "stock.Action.Book": "Book",
   "stock.Action.Transfer": "Transfer",
-  "stock.Action.TransferNext": "Transfer and next",
+  "stock.Action.BookNext": "Book and next",
   "stock.Action.Count": "Count",
   "stock.Action.Stocktakes": "Stocktake",
   "stock.Action.Save": "Book",

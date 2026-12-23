@@ -117,7 +117,7 @@
   "stock.Action.Receipt": "Zugang",
   "stock.Action.Book": "Buchen",
   "stock.Action.Transfer": "Umbuchen",
-  "stock.Action.TransferNext": "Umbuchen und nächste",
+  "stock.Action.BookNext": "Buchen und nächste",
   "stock.Action.Count": "Zählen",
   "stock.Action.Stocktakes": "Inventur",
   "stock.Action.Save": "Buchen",
