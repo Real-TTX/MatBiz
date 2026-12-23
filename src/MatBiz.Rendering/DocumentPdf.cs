@@ -200,7 +200,7 @@ public static class DocumentPdf
         var columns = new List<Column>
         {
             new(0.8f, labels.Position, false, l => fmt.Integer(l.Position)),
-            new(5, labels.Description, false, _ => string.Empty),
+            new(5, doc.LinesTitle is { Length: > 0 } title ? title : labels.Description, false, _ => string.Empty),
             new(1.6f, labels.Quantity, true, l => string.Join(" ", new[] { fmt.Quantity(l.Quantity), l.Unit }.Where(p => !string.IsNullOrWhiteSpace(p)))),
         };
         if (!doc.ShowPrices)
@@ -250,7 +250,7 @@ public static class DocumentPdf
             {
                 if (line.IsText)
                 {
-                    table.Cell().ColumnSpan((uint)columns.Count).Element(BodyCell).Element(c => LineText(c, line, bold: false));
+                    table.Cell().ColumnSpan((uint)columns.Count).Element(BodyCell).Element(c => LineText(c, line, bold: false, null));
                     continue;
                 }
 
@@ -260,7 +260,7 @@ public static class DocumentPdf
                     var cell = table.Cell().Element(BodyCell);
                     if (i == 1)
                     {
-                        cell.Element(c => LineText(c, line, bold: true));
+                        cell.Element(c => LineText(c, line, bold: true, doc.ShowItemNumbers ? line.ItemNumber : null));
                     }
                     else
                     {
@@ -271,15 +271,23 @@ public static class DocumentPdf
         });
     }
 
-    /// <summary>The text of a position: its name, the description and the notes of the extensions under it.</summary>
-    private static void LineText(IContainer container, PrintLine line, bool bold) =>
+    /// <summary>The text of a position: its name, with the number of the item when it is asked for, the description and the notes of the extensions under it.</summary>
+    private static void LineText(IContainer container, PrintLine line, bool bold, string? itemNumber) =>
         container.Column(c =>
         {
-            var name = c.Item().Text(line.Name);
-            if (bold)
+            c.Item().Text(t =>
             {
-                name.SemiBold();
-            }
+                var name = t.Span(line.Name);
+                if (bold)
+                {
+                    name.SemiBold();
+                }
+
+                if (!string.IsNullOrWhiteSpace(itemNumber))
+                {
+                    t.Span("   " + itemNumber.Trim()).FontSize(8.5f).FontColor(LetterFrame.Muted);
+                }
+            });
 
             if (!string.IsNullOrWhiteSpace(line.Description))
             {

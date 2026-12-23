@@ -43,7 +43,7 @@ internal static class DocumentOutputServices
         services.TryAddScoped<ILetterOutput>(sp => new LetterOutput(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<StationeryService>(), sp.GetRequiredService<ITaxProfiles>()));
         services.TryAddScoped(sp => new PdfIssueStep(sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<PrintDocumentBuilder>()));
-        services.TryAddScoped(sp => new EInvoiceDataBuilder(sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ITaxProfiles>(), sp.GetRequiredService<ILineExtensions>(), sp.GetRequiredService<ICompanyReader>()));
+        services.TryAddScoped(sp => new EInvoiceDataBuilder(sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ITaxProfiles>(), sp.GetRequiredService<ILineExtensions>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<IDocumentTypes>()));
         services.TryAddScoped(sp => new EInvoiceIssueStep(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<EInvoiceDataBuilder>()));
 
         // the XML first (V-08): the PDF of a ZUGFeRD e-invoice carries it

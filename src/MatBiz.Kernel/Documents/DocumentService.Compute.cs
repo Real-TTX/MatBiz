@@ -41,6 +41,7 @@ internal sealed partial class DocumentService
         public const string TaxLineOnly = "tax_line_only";
         public const string QuantityExceedsOpen = "quantity_exceeds_open";
         public const string CounterLineUnknown = "counter_line_unknown";
+        public const string SourceLineUnknown = "source_line_unknown";
         public const string CounterQuantitySign = "counter_quantity_sign";
         public const string SourceCancelled = "source_cancelled";
         public const string DiscountExceedsSource = "discount_exceeds_source";
@@ -315,6 +316,10 @@ internal sealed partial class DocumentService
         {
             document.DiscountAmount = await CounterDiscountAsync(document, ct);
         }
+        else if (!document.IsFixed && type is { ShowPrices: false, OnlyFromSource: true })
+        {
+            await ShareDiscountAsync(document, type, ct);
+        }
 
         var totals = TotalsOf(
             document.Lines.Where(l => l.Decision is not null).Select(l => new DocumentAmount(l.Decision!, l.Amount)),
@@ -469,12 +474,20 @@ internal sealed partial class DocumentService
                 }
 
                 var open = ledger.Open(source);
-                if (TooMuch(line.Quantity, open, type))
+                if (TooMuch(line.Quantity, open, ledger.Sign(source), type))
                 {
                     Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
                 }
 
                 ledger.Take(source, line.Quantity);
+            }
+
+            if (type.OnlyFromSource)
+            {
+                foreach (var line in document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is null))
+                {
+                    Add(problems, Codes.SourceLineUnknown, "Lines", line.AppId);
+                }
             }
 
             return;

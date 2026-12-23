@@ -214,7 +214,8 @@ internal sealed partial class DocumentService
     /// </summary>
     /// <remarks>
     /// The statement finds the documents before their rows are locked. That is safe: a link is written with the document it leads to, from issued
-    /// ones, and goes only with a draft, which nothing is made from. What a document goes back to is the same from its first moment on.
+    /// ones, and goes only with a draft, which nothing is made from, or when that draft is issued without a line of a delivery note
+    /// (<see cref="LeaveUnusedGoodsAsync"/>). What a document takes pieces from is the same from its first moment on.
     /// </remarks>
     private async Task LockAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct)
     {
@@ -279,6 +280,7 @@ internal sealed partial class DocumentService
             document.Kind = DocumentKind.Correction;
         }
 
+        await LeaveUnusedGoodsAsync(document, type, ct);
         if (type.SupplyDateAtIssue && document.SupplyDate is null)
         {
             // the day the tax was worked out for; a period with an end alone begins there at the latest

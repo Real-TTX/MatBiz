@@ -365,23 +365,25 @@ internal sealed class PrintDocumentBuilder(
     };
 
     /// <summary>
-    /// The address in the window: the billing address of the snapshot, the country in capitals when it is not the company's. An address without a name
-    /// or a country takes the contact's, as the e-invoice does (<see cref="EInvoiceDataBuilder"/>): paper and XML name the same buyer. A paper that goes
-    /// with the goods (W-02: they move and it shows no prices) names where they go: the shipping address, when there is one.
+    /// The address in the window: the billing address of the snapshot. A paper that goes with the goods (W-02: they move and it shows no prices) names where
+    /// they go: the shipping address, when there is one.
     /// </summary>
     private static List<string> Recipient(DocumentDto document, DocumentTypeDefinition type, string companyCountry) => Recipient(
         type.MovesGoods && !type.ShowPrices ? document.ShippingAddress ?? document.BillingAddress : document.BillingAddress,
         document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson, document.Contact?.Country, companyCountry);
 
-    /// <summary>The lines in the window: an address, under the name of the contact when it has none of its own; the country only when it is another one than the company's.</summary>
+    /// <summary>
+    /// The lines in the window: the contact first, for the paper is for them, then another name of the address (a department, a branch, a site), the person,
+    /// street and town; the country in capitals when it is not the company's, taken from the contact when the address has none. A name that is the same
+    /// stands there once. The e-invoice names the same buyer (<see cref="EInvoiceDataBuilder"/>).
+    /// </summary>
     internal static List<string> Recipient(DocumentAddressDto? address, string? name, string? nameLine2, string? person, string? contactCountry, string companyCountry)
     {
         if (address is null)
         {
-            return [.. new[] { name, nameLine2, person }.OfType<string>().Where(l => l.Trim().Length > 0).Select(l => l.Trim())];
+            return Names(name, nameLine2, person);
         }
 
-        var named = !string.IsNullOrWhiteSpace(address.Name);
         var country = (string.IsNullOrWhiteSpace(address.Country) ? contactCountry : address.Country)?.Trim().ToUpperInvariant();
         string? countryLine = null;
         if (!string.IsNullOrEmpty(country) && !string.Equals(country, companyCountry, StringComparison.OrdinalIgnoreCase))
@@ -397,9 +399,21 @@ internal sealed class PrintDocumentBuilder(
         }
 
         var place = string.Join(' ', new[] { address.PostalCode, address.City }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
-        return [.. new[] { named ? address.Name : name, named ? address.NameLine2 : nameLine2, address.ContactPerson, address.Street, address.Street2, place, countryLine }
-            .OfType<string>().Select(l => l.Trim()).Where(l => l.Length > 0)];
+        var names = string.IsNullOrWhiteSpace(address.Name) ? Names(name, nameLine2, address.ContactPerson)
+            : IsOtherName(address.Name, name) ? Names(name, nameLine2, address.Name, address.NameLine2, address.ContactPerson)
+            : Names(string.IsNullOrWhiteSpace(name) ? address.Name : name, address.NameLine2, address.ContactPerson);
+        return [.. names, .. new[] { address.Street, address.Street2, place, countryLine }.OfType<string>().Select(l => l.Trim()).Where(l => l.Length > 0)];
     }
+
+    /// <summary>Whether an address has a name of its own beside <paramref name="contact"/>; capitals and spaces make no other name.</summary>
+    internal static bool IsOtherName(string? address, string? contact) =>
+        !string.IsNullOrWhiteSpace(address) && !string.IsNullOrWhiteSpace(contact) && !string.Equals(Plain(address), Plain(contact), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The names that are there, each once.</summary>
+    private static List<string> Names(params string?[] names) =>
+        [.. names.OfType<string>().Select(n => n.Trim()).Where(n => n.Length > 0).DistinctBy(Plain, StringComparer.OrdinalIgnoreCase)];
+
+    private static string Plain(string name) => string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private async Task<List<PrintLine>> LinesAsync(DocumentDto document, DocumentTypeDefinition type, CancellationToken ct)
     {
@@ -427,6 +441,7 @@ internal sealed class PrintDocumentBuilder(
             lines.Add(new PrintLine
             {
                 Position = ++position,
+                ItemNumber = Clean(line.ItemNumber),
                 Name = line.Name,
                 Description = Clean(line.Description),
                 Notes = notes,

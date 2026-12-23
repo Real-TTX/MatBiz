@@ -63,4 +63,32 @@ public sealed class WindowTests
         Assert.InRange(FromTop(recipient!.BoundingBox.Top), 50, 70);
         Assert.InRange(FromTop(words.First(w => w.Text == "Mannheim").BoundingBox.Bottom), 50, 90);
     }
+
+    /// <summary>The name of the customer, another one at the address, both in two lines, a person, two lines of the street, a country: more than seven lines are drawn smaller.</summary>
+    [Fact]
+    public void The_longest_address_stays_in_the_window()
+    {
+        string[] lines =
+        [
+            "Nordlicht Gestaltung und Fotografie Gesellschaft mit beschr\u00e4nkter Haftung", "Inh. Mara Klang", "Buchhaltung", "Geb\u00e4ude C, Obergeschoss",
+            "z. Hd. Frau Annemarie Keller", "Hafenstra\u00dfe 12", "Hinterhaus", "1010 Wien", "AUSTRIA",
+        ];
+        double Bottom(params string[] recipient)
+        {
+            using var document = PdfDocument.Open(DocumentPdf.Render(Samples.Invoice() with { RecipientLines = recipient }, Samples.Stationery()));
+            var page = document.GetPage(1);
+            var words = page.GetWords().ToList();
+            var written = recipient.SelectMany(l => l.Split(' ')).Select(part => words.First(
+                w => w.Text == part && w.BoundingBox.Left / Samples.Mm < 110 && (page.Height - w.BoundingBox.Top) / Samples.Mm > 45)).ToList();
+            Assert.All(written, w => Assert.InRange((page.Height - w.BoundingBox.Top) / Samples.Mm, 50, 90));
+            return written.Max(w => (page.Height - w.BoundingBox.Bottom) / Samples.Mm);
+        }
+
+        Assert.InRange(Bottom(lines), 80, 90);
+
+        Samples.KeepPicture("window-longest-address", DocumentPdf.RenderImages(Samples.Invoice() with { RecipientLines = lines }, Samples.Stationery(), dpi: 150)[0]);
+
+        // seven lines are drawn as large as three
+        Assert.InRange(Bottom(lines[1..8]) - Bottom(lines[1..4]), 17.5, 18.7);
+    }
 }

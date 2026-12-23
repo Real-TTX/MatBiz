@@ -33,6 +33,9 @@ public static class LetterFrame
     /// <summary>Between the head and the sender line (mm): the sender line stands 50 mm from the top, 5 mm into the window (45 to 90 mm).</summary>
     public const float AddressGap = 5;
 
+    /// <summary>The room for the sender line and the recipient (mm): from 50 mm down to the end of the window at 90 mm; more lines than seven are drawn smaller.</summary>
+    public const float AddressHeight = 39.5f;
+
     /// <summary>The left and right margin (mm): the address begins at 20 mm, where the window does.</summary>
     public const float SideMargin = 20;
 
@@ -83,7 +86,7 @@ public static class LetterFrame
         column.Item().Height(HeadHeight, Unit.Millimetre).Element(c => Logo(c, stationery));
         column.Item().PaddingTop(AddressGap, Unit.Millimetre).Row(row =>
         {
-            row.RelativeItem(1.1f).Column(col =>
+            row.RelativeItem(1.1f).MaxHeight(AddressHeight, Unit.Millimetre).ScaleToFit().Column(col =>
             {
                 col.Item().Text(stationery.SenderLine.Length == 0 ? " " : stationery.SenderLine).FontSize(7).FontColor(Muted).Underline();
                 col.Item().PaddingTop(3);

@@ -3,11 +3,15 @@
 @*
     The actions other modules offer on a record (K-13, IRecordContributions.ActionsAsync): buttons for the head of its page. A link, or with IsPost a
     form with its anti-forgery field that posts to the page of the module; ConfirmText asks first (data-confirm; Razor writes a data- attribute even
-    when its value is null, so an action without a question has none). The tone says what it means.
+    when its value is null, so an action without a question has none). The tone says what it means. With ViewData["Block"] the buttons are as wide as their
+    card, one below the other, like those of a document beside it (_DocumentView).
 *@
+@{
+    var block = ViewData["Block"] is true;
+}
 @if (Model.Count > 0)
 {
-    <div class="mat-btn-row mat-btn-row--plain" data-record-actions>
+    <div class="@(block ? "mat-stack mat-stack--sm" : "mat-btn-row mat-btn-row--plain")" data-record-actions>
         @foreach (var action in Model)
         {
             var css = action.Tone switch
@@ -15,7 +19,7 @@
                 RecordTone.Primary => "mat-btn mat-btn--primary",
                 RecordTone.Danger => "mat-btn mat-btn--danger",
                 _ => "mat-btn mat-btn--secondary",
-            };
+            } + (block ? " mat-btn--block" : string.Empty);
             if (action.IsPost)
             {
                 <form method="post" action="@action.Href" asp-antiforgery="true">

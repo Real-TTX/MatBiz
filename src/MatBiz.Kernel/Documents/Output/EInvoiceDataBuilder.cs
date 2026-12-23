@@ -23,7 +23,7 @@ namespace MatBiz.Kernel.Documents.Output;
 /// and closing text as notes, what extensions print under a position in its description, the numbers of the positions as on the paper (items
 /// counted, lines of text not). The package computes nothing.
 /// </summary>
-internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes, ILineExtensions extensions, ICompanyReader companies)
+internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes, ILineExtensions extensions, ICompanyReader companies, IDocumentTypes types)
 {
     /// <summary>The values of <paramref name="document"/> (issued: with its number and its snapshot of the company).</summary>
     public async Task<EInvoiceData> BuildAsync(DocumentDto document, DocumentTypeDefinition type, CancellationToken ct)
@@ -199,17 +199,23 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
         _ => null,
     };
 
+    /// <summary>
+    /// The buyer: the contact, as on the paper (<see cref="PrintDocumentBuilder"/>). Another name of the billing address (a department, a branch) is no other
+    /// buyer: it stands with the person to turn to.
+    /// </summary>
     private static EInvoiceParty Buyer(DocumentDto document, string? sellerCountry)
     {
         var contact = document.Contact ?? new DocumentPartyDto();
         var billing = document.BillingAddress ?? new DocumentAddressDto();
+        var isOther = PrintDocumentBuilder.IsOtherName(billing.Name, contact.Name);
+        var person = Clean(billing.ContactPerson) ?? Clean(contact.ContactPerson);
         return new EInvoiceParty
         {
-            Name = (Clean(billing.Name) is not null ? WithLine2(billing.Name, billing.NameLine2) : WithLine2(contact.Name, contact.NameLine2)) ?? string.Empty,
+            Name = WithLine2(Clean(contact.Name) ?? billing.Name, Clean(billing.Name) is null || isOther ? contact.NameLine2 : billing.NameLine2) ?? string.Empty,
             Id = contact.Number,
             Address = new EInvoiceAddress(billing.Street, billing.Street2, billing.PostalCode, billing.City, Clean(billing.Country) ?? Clean(contact.Country) ?? sellerCountry),
             VatId = contact.VatId,
-            ContactName = Clean(billing.ContactPerson) ?? contact.ContactPerson,
+            ContactName = isOther ? WithLine2(WithLine2(billing.Name, billing.NameLine2), person) : person,
             Email = contact.Email,
             ElectronicAddress = Clean(contact.InvoiceEmail) ?? contact.Email,
         };
@@ -300,7 +306,10 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
         return row is null ? null : (row.Number, row.DocumentDate);
     }
 
-    /// <summary>The number of the issued document this one was made from (the order confirmation), when there is one.</summary>
+    /// <summary>
+    /// The number of the order this document was made from (BT-14), when there is one: of the issued documents before it, and behind a delivery note of the
+    /// one that was made from. With several orders it stays empty: there is room for one, and one of them alone would be wrong.
+    /// </summary>
     private async Task<string?> PredecessorAsync(DocumentDto document, CancellationToken ct)
     {
         var id = await db.Set<Document>().AsNoTracking().Where(d => d.AppId == document.Id).Select(d => (long?)d.Id).FirstOrDefaultAsync(ct);
@@ -309,13 +318,21 @@ internal sealed class EInvoiceDataBuilder(KernelDbContext db, ITaxProfiles taxes
             return null;
         }
 
-        return await db.Set<DocumentLink>().AsNoTracking()
-            .Where(l => l.ToDocumentId == id && l.Kind == DocumentLinkKind.Successor)
-            .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => new { d.Id, d.Number, d.Phase })
-            .Where(d => d.Number != null && d.Phase != DocumentPhase.Draft)
-            .OrderBy(d => d.Id)
-            .Select(d => d.Number)
-            .FirstOrDefaultAsync(ct);
+        var orders = new HashSet<string>(StringComparer.Ordinal);
+        var level = new List<long> { id.Value };
+        for (var depth = 0; level.Count > 0 && depth < 32; depth++)
+        {
+            var before = await db.Set<DocumentLink>().AsNoTracking()
+                .Where(l => level.Contains(l.ToDocumentId) && l.Kind == DocumentLinkKind.Successor)
+                .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => new { d.Id, d.TypeId, d.Number, d.Phase })
+                .Distinct()
+                .ToListAsync(ct);
+            var goods = before.Where(d => types.Find(d.TypeId)?.Definition.MovesGoods == true).ToList();
+            orders.UnionWith(before.Except(goods).Where(d => d.Phase != DocumentPhase.Draft).Select(d => d.Number).OfType<string>());
+            level = [.. goods.Select(d => d.Id)];
+        }
+
+        return orders.Count == 1 ? orders.First() : null;
     }
 
     private static EInvoiceCategory Category(TaxCategory category) => category switch

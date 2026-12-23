@@ -32,7 +32,7 @@
     <partial name="_MatToolbar" model="list.Toolbar" />
     @if (list.Result.Items.Count == 0)
     {
-        <partial name="_MatEmpty" model="@list.Empty("file-text", L["doc.List.Empty.Title", Model.Type.Name].Value, L[Model.Type.OnlyFromSource ? "doc.List.Empty.Source" : "doc.List.Empty.Text"].Value, Model.Type is { CanWrite: true, OnlyFromSource: false } ? href + "/Edit" : null, L["doc.List.New", Model.Type.Name].Value)" />
+        <partial name="_MatEmpty" model="@list.Empty("file-text", Model.EmptyTitle, L[Model.Type.OnlyFromSource ? "doc.List.Empty.Source" : "doc.List.Empty.Text"].Value, Model.Type is { CanWrite: true, OnlyFromSource: false } ? href + "/Edit" : null, L["doc.List.New", Model.Type.Name].Value)" />
     }
     else
     {

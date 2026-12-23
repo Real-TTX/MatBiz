@@ -116,7 +116,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
     }
 
     /// <summary>Takes the document over into a new draft of <paramref name="target"/> (a type that names this one as predecessor) and opens it.</summary>
-    public async Task<IActionResult> OnPostSuccessorAsync(string? target, CancellationToken ct)
+    public virtual async Task<IActionResult> OnPostSuccessorAsync(string? target, CancellationToken ct)
     {
         try
         {

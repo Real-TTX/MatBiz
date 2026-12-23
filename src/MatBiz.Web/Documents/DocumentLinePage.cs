@@ -450,6 +450,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             ListHref = ListHref(type),
             Amount = AmountOf(calculated, id),
             UnitPrice = line.UnitPrice,
+            Unit = line.Unit,
             PriceHint = PriceHint(Line),
             TaxCases = [new Choice(string.Empty, T("doc.Line.TaxCase.Document")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))],
             RateClasses =

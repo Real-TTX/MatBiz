@@ -238,6 +238,36 @@ public sealed class DocumentLedgerTests
         Assert.Equal((false, 0m), (ledger.Knows(Guid.NewGuid()), ledger.Open(Guid.NewGuid())));
     }
 
+    [Fact]
+    public void The_direction_of_a_line_stays_when_nothing_is_open()
+    {
+        var (goods, deduction) = (Line("order", null, 10m), Line("order", null, -1m));
+        Line("bill", goods, 10m);
+        Line("bill", deduction, -1m);
+        var ledger = new DocumentLedger(_lines, "bill");
+        Assert.Equal((0m, 0m), (ledger.Open(goods), ledger.Open(deduction)));
+        Assert.Equal((1, -1, 0), (ledger.Sign(goods), ledger.Sign(deduction), ledger.Sign(Guid.NewGuid())));
+    }
+
+    [Fact]
+    public void A_draft_of_a_cancelled_document_takes_nothing_of_what_came_before_it()
+    {
+        var order = Line("order", null, 10m);
+        var wrong = Line("note", order, 10m);
+        Draft(wrong, 10m);
+        Assert.Equal((0m, 10m), (Open(order), Counted(order)));
+
+        // the note was wrong and comes anew: the draft made from it can never be issued, so all of the new one is open
+        Change(wrong, l => l with { Phase = DocumentPhase.Cancelled });
+        var right = Line("note", order, 10m);
+        var ledger = new DocumentLedger(_lines, "bill");
+        Assert.Equal((0m, 10m, 10m), (ledger.Open(wrong), ledger.Open(right), ledger.Open(order)));
+        Assert.Equal((0m, 0), (ledger.Drafted(order), ledger.Targets(order).Count));
+        Assert.Equal(0m, Counted(order));
+        Draft(right, 4m);
+        Assert.Equal((6m, 6m, 4m), (Open(right), Open(order), Counted(order)));
+    }
+
     /// <summary>What the bills have of a line, as the discount of its document counts them.</summary>
     private decimal Counted(Guid line) => new DocumentLedger(_lines, "bill").ForDiscount(new HashSet<Guid> { line }).Used(line);
 

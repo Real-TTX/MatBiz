@@ -22,6 +22,7 @@
     // what another module offers as the next step stands above what the document itself can do
     var next = Model.RecordActions.Where(a => a.Tone == MatBiz.Contracts.Records.RecordTone.Primary).ToList();
     var offered = Model.RecordActions.Except(next).ToList();
+    var wide = new ViewDataDictionary(ViewData) { ["Block"] = true };
     string Problem(DocumentProblemDto p) => p.LineId is { } line && d.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList().FindIndex(l => l.Id == line) is >= 0 and var at
         ? L["doc.View.Problem.Line", at + 1, p.Text].Value
         : p.Text;
@@ -163,12 +164,12 @@
                 }
                 @if (next.Count > 0)
                 {
-                    <partial name="_RecordActions" model="next" />
+                    <partial name="_RecordActions" model="next" view-data="wide" />
                 }
                 <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler)" />
                 @if (offered.Count > 0)
                 {
-                    <partial name="_RecordActions" model="offered" />
+                    <partial name="_RecordActions" model="offered" view-data="wide" />
                 }
             </div>
         </div>

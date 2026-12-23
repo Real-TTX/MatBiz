@@ -165,7 +165,7 @@ internal sealed partial class DocumentService
                 }
 
                 var open = ledger.Open(line.LineId);
-                if (TooMuch(quantity, open, type))
+                if (TooMuch(quantity, open, Math.Sign(item.Quantity), type))
                 {
                     throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(open)) { Field = nameof(SuccessorInput.Lines) };
                 }
@@ -192,16 +192,19 @@ internal sealed partial class DocumentService
             throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(0m)) { Field = nameof(SuccessorInput.Lines) };
         }
 
+        // the successor speaks of the sources something is taken from: a bill does not say when a delivery came that has nothing left for it (W-02)
+        var used = sources.Where(s => s.Lines.Any(l => wanted.ContainsKey(l.AppId))).ToList();
+        first = used[0];
         var successor = await NewAsync(type, input.Id, ct);
         CopyHead(first, successor, type);
-        if (type.ShowPrices && Unpriced([first.TypeId]).Count > 0 && sources.Any(s => s.ShippingAddress != first.ShippingAddress))
+        if (type.ShowPrices && Unpriced([first.TypeId]).Count > 0 && used.Any(s => s.ShippingAddress != first.ShippingAddress))
         {
             // a bill of deliveries to several places names none of them
             successor.ShippingAddress = null;
         }
 
         // sources with different Leitweg-IDs give none (a source without one counts as its contact's): the rule of the e-invoice asks for it (V-08)
-        if (sources.Select(s => s.BuyerReference ?? Clean(Read<DocumentPartyDto>(s.Contact)?.BuyerReference)).Distinct(StringComparer.Ordinal).Count() > 1)
+        if (used.Select(s => s.BuyerReference ?? Clean(Read<DocumentPartyDto>(s.Contact)?.BuyerReference)).Distinct(StringComparer.Ordinal).Count() > 1)
         {
             successor.BuyerReference = null;
         }
@@ -214,13 +217,11 @@ internal sealed partial class DocumentService
 
         successor.DiscountPercent = first.DiscountPercent;
         successor.DiscountAmount = await SuccessorDiscountAsync(first, wanted, ledger, ct);
-        successor.DiscountLabel = successor.DiscountPercent is null && successor.DiscountAmount is null ? null : sources.Select(s => s.DiscountLabel).FirstOrDefault(l => l is not null);
+        successor.DiscountLabel = successor.DiscountPercent is null && successor.DiscountAmount is null ? null : used.Select(s => s.DiscountLabel).FirstOrDefault(l => l is not null);
 
         // the rate follows the date of supply; the date of an order or a quote is none, so only a date the sources have
-        var lastSupply = sources.Max(s => s.SupplyDateTo ?? s.SupplyDate);
-        successor.SupplyDate = sources.Min(s => s.SupplyDate);
-        successor.SupplyDateTo = lastSupply == successor.SupplyDate ? null : lastSupply;
-        if (sources.Count > 1 && successor.SupplyDate is { } supply && await RatesDifferAsync(items.Values.Where(l => wanted.ContainsKey(l.AppId)), supply, Read<DocumentPartyDto>(first.Contact)?.Country, ct))
+        (successor.SupplyDate, successor.SupplyDateTo) = SupplyOf(used.Select(s => (s.SupplyDate, s.SupplyDateTo)));
+        if (used.Count > 1 && successor.SupplyDate is { } supply && await RatesDifferAsync(items.Values.Where(l => wanted.ContainsKey(l.AppId)), supply, Read<DocumentPartyDto>(first.Contact)?.Country, ct))
         {
             throw new BizException("sources_differ", "doc.Error.SourcesDiffer") { Field = nameof(SuccessorInput.Sources) };
         }
@@ -229,28 +230,93 @@ internal sealed partial class DocumentService
         successor.DueDate = DocumentMath.DueDate(successor.DocumentDate, successor.PaymentTermDays);
         successor.Fields = KeepFields(first.Fields, type.Fields);
 
-        // a text of the order that stands on several of its delivery notes comes once
+        // a text of the order that stands on several of its delivery notes comes once, but a heading comes again with the line under it
         var position = 0;
-        var texts = new Dictionary<(string, string?), long>();
-        foreach (var line in lines)
+        var orders = await OrdersOfGoodsAsync(used, ct);
+        var texts = new Dictionary<(long, string, string?), long>();
+        foreach (var source in used)
         {
-            if (line.Kind == DocumentLineKind.Text)
+            var own = source.Lines.OrderBy(l => l.Position).ToList();
+            for (var i = 0; i < own.Count; i++)
             {
-                if (texts.TryAdd((line.Name, line.Description), line.DocumentId) || texts[(line.Name, line.Description)] == line.DocumentId)
+                var line = own[i];
+                if (line.Kind != DocumentLineKind.Text)
+                {
+                    if (wanted.TryGetValue(line.AppId, out var quantity))
+                    {
+                        successor.Lines.Add(CopyLine(line, successor, ++position, quantity, type));
+                    }
+
+                    continue;
+                }
+
+                var isNew = !orders.TryGetValue(source.Id, out var order)
+                    || texts.TryAdd((order, line.Name, line.Description), source.Id)
+                    || texts[(order, line.Name, line.Description)] == source.Id;
+                if (isNew || (i + 1 < own.Count && wanted.ContainsKey(own[i + 1].AppId)))
                 {
                     successor.Lines.Add(CopyLine(line, successor, ++position, 0m, type));
                 }
             }
-            else if (wanted.TryGetValue(line.AppId, out var quantity))
-            {
-                successor.Lines.Add(CopyLine(line, successor, ++position, quantity, type));
-            }
         }
 
         db.Add(successor);
-        var saved = await SaveWithLinksAsync(successor, type, [.. sources.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
+        var saved = await SaveWithLinksAsync(successor, type, [.. used.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
         await transaction.CommitAsync(ct);
         return saved;
+    }
+
+    /// <summary>The time of supply of a document made from others: from the first day to the last one; one day has no end.</summary>
+    private static (DateOnly? From, DateOnly? To) SupplyOf(IEnumerable<(DateOnly? From, DateOnly? To)> sources)
+    {
+        var all = sources.ToList();
+        var (from, to) = (all.Min(s => s.From), all.Max(s => s.To ?? s.From));
+        return (from, to == from ? null : to);
+    }
+
+    /// <summary>The order behind each of those of <paramref name="sources"/> that go with goods and show no prices, by its id; the others are not in it.</summary>
+    private async Task<Dictionary<long, long>> OrdersOfGoodsAsync(IReadOnlyCollection<Document> sources, CancellationToken ct)
+    {
+        var goods = sources.Where(s => types.Find(s.TypeId)?.Definition is { MovesGoods: true, ShowPrices: false }).Select(s => s.Id).ToList();
+        return goods.Count < 2 ? [] : await db.Set<DocumentLink>().AsNoTracking()
+            .Where(l => goods.Contains(l.ToDocumentId) && l.Kind == DocumentLinkKind.Successor)
+            .GroupBy(l => l.ToDocumentId)
+            .Select(g => new { Document = g.Key, Order = g.Min(l => l.FromDocumentId) })
+            .ToDictionaryAsync(g => g.Document, g => g.Order, ct);
+    }
+
+    /// <summary>
+    /// A bill names only the delivery notes that are on it (W-02): when all lines of one were taken out of the draft (because it was cancelled), its link
+    /// goes, and the time of supply is that of the others, unless somebody typed another one. What a document was made from otherwise stays. The lines never
+    /// come back, so nothing takes from the delivery note through this document any more.
+    /// </summary>
+    private async Task LeaveUnusedGoodsAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        bool MovesGoods(string typeId) => types.Find(typeId)?.Definition.MovesGoods == true;
+        if (document.Kind != DocumentKind.Regular || !type.Predecessors.Any(MovesGoods))
+        {
+            return;
+        }
+
+        var links = await db.Set<DocumentLink>().Where(l => l.ToDocumentId == document.Id && l.Kind == DocumentLinkKind.Successor).ToListAsync(ct);
+        var ids = links.Select(l => l.FromDocumentId).ToList();
+        var sources = await db.Set<Document>().AsNoTracking().Where(d => ids.Contains(d.Id))
+            .Select(d => new { d.Id, d.TypeId, d.SupplyDate, d.SupplyDateTo, Lines = d.Lines.Select(l => l.AppId).ToList() })
+            .ToListAsync(ct);
+        var taken = document.Lines.Select(l => l.SourceLineAppId).OfType<Guid>().ToHashSet();
+        var unused = sources.Where(s => MovesGoods(s.TypeId) && !s.Lines.Any(taken.Contains)).ToList();
+        if (unused.Count == 0)
+        {
+            return;
+        }
+
+        // the links go before the document is touched: its revision rises once
+        db.RemoveRange(links.Where(l => unused.Any(u => u.Id == l.FromDocumentId)));
+        await db.SaveChangesAsync(ct);
+        if ((document.SupplyDate, document.SupplyDateTo) == SupplyOf(sources.Select(s => (s.SupplyDate, s.SupplyDateTo))))
+        {
+            (document.SupplyDate, document.SupplyDateTo) = SupplyOf(sources.Except(unused).Select(s => (s.SupplyDate, s.SupplyDateTo)));
+        }
     }
 
     /// <summary>Whether two documents go to the same buyer: the same contact, or without one the same name and billing address.</summary>
@@ -349,6 +415,19 @@ internal sealed partial class DocumentService
         return await db.Set<Document>().AsNoTracking().AnyAsync(d => successors.Contains(d.Id) && d.Phase == DocumentPhase.Issued, ct);
     }
 
+    public async Task<bool> IsTakenAsync(Guid appId, CancellationToken ct = default)
+    {
+        var document = await LoadAsync(appId, tracking: false, ct) ?? throw NotFound();
+        Read(document.TypeId);
+        var items = document.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => l.AppId).ToList();
+        var chain = await ChainOfAsync(items, ct);
+        return chain.Where(l => l.Kind == DocumentKind.Regular && l.Phase == DocumentPhase.Issued && l.Document != appId)
+            .Select(l => l.TypeId)
+            .Distinct(StringComparer.Ordinal)
+            .Select(target => new DocumentLedger(chain, target))
+            .Any(ledger => items.Exists(l => ledger.Taken(l) != 0m));
+    }
+
     public async Task<IReadOnlyList<DocumentOpenQuantity>> OpenQuantitiesAsync(Guid appId, string targetTypeId, CancellationToken ct = default)
     {
         var document = await LoadAsync(appId, tracking: false, ct) ?? throw NotFound();
@@ -361,11 +440,12 @@ internal sealed partial class DocumentService
         return [.. items.Select(l => new DocumentOpenQuantity(l.AppId, l.Name, l.Quantity, ledger.Taken(l.AppId), ledger.Drafted(l.AppId), ledger.Open(l.AppId)))];
     }
 
-    /// <summary>
-    /// The ledger of <paramref name="lineIds"/> for documents of <paramref name="targetTypeId"/>, <paramref name="document"/> being the one at
-    /// hand: the lines back to the first document, then everything made from those, one query per level.
-    /// </summary>
-    private async Task<DocumentLedger> LedgerAsync(IEnumerable<Guid> lineIds, string targetTypeId, Guid? document, CancellationToken ct)
+    /// <summary>The ledger of <paramref name="lineIds"/> for documents of <paramref name="targetTypeId"/>, <paramref name="document"/> being the one at hand.</summary>
+    private async Task<DocumentLedger> LedgerAsync(IEnumerable<Guid> lineIds, string targetTypeId, Guid? document, CancellationToken ct) =>
+        new(await ChainOfAsync(lineIds, ct), targetTypeId, document);
+
+    /// <summary>The lines with <paramref name="lineIds"/> back to the first document, then everything made from those, one query per level.</summary>
+    private async Task<IReadOnlyCollection<ChainLine>> ChainOfAsync(IEnumerable<Guid> lineIds, CancellationToken ct)
     {
         var found = new Dictionary<Guid, ChainLine>();
         var ids = lineIds.Distinct().ToList();
@@ -383,7 +463,7 @@ internal sealed partial class DocumentService
             ids = [.. level.Where(l => found.TryAdd(l.Id, l)).Select(l => l.Id)];
         }
 
-        return new DocumentLedger(found.Values, targetTypeId, document);
+        return found.Values;
     }
 
     /// <summary>
@@ -421,9 +501,12 @@ internal sealed partial class DocumentService
     /// <summary>Whether <paramref name="quantity"/> is more than <paramref name="open"/> or goes the other way.</summary>
     private static bool Exceeds(decimal quantity, decimal open) => quantity != 0m && (Math.Sign(quantity) != Math.Sign(open) || Math.Abs(quantity) > Math.Abs(open));
 
-    /// <summary>Whether a line of <paramref name="type"/> may not take <paramref name="quantity"/> while <paramref name="open"/> is left; a type that allows more only refuses the other direction.</summary>
-    private static bool TooMuch(decimal quantity, decimal open, DocumentTypeDefinition type) =>
-        type.AllowOver ? quantity < 0m && open >= 0m : Exceeds(quantity, open);
+    /// <summary>
+    /// Whether a line of <paramref name="type"/> may not take <paramref name="quantity"/> while <paramref name="open"/> is left of a line of the direction
+    /// <paramref name="sign"/> (<see cref="DocumentLedger.Sign"/>); a type that allows more only refuses the other direction, also when nothing is left.
+    /// </summary>
+    private static bool TooMuch(decimal quantity, decimal open, int sign, DocumentTypeDefinition type) =>
+        type.AllowOver ? quantity != 0m && Math.Sign(quantity) != sign : Exceeds(quantity, open);
 
     /// <summary>
     /// The quantity a person asks for of a line, with the sign of the line: 1 and -1 both mean one piece of a deduction. Null for nothing and

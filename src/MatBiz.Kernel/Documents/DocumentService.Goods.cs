@@ -30,9 +30,11 @@ internal sealed partial class DocumentService
         var stored = document.Lines.ToDictionary(l => l.AppId);
         if (type.OnlyFromSource)
         {
+            // the second use of an id is a line of its own, and there is none here
+            var seen = new HashSet<Guid>();
             foreach (var line in input.Lines ?? [])
             {
-                var known = line.Id is { } id && stored.TryGetValue(id, out var here) ? here : null;
+                var known = line.Id is { } id && seen.Add(id) && stored.TryGetValue(id, out var here) ? here : null;
                 Check(known is null ? line.Kind == DocumentLineKind.Text : known.Kind == line.Kind, nameof(DocumentInput.Lines), "doc.Error.OnlyFromSource");
             }
 
@@ -70,6 +72,28 @@ internal sealed partial class DocumentService
                     : l with { UnitPrice = 0m, DiscountPercent = 0m, TaxCase = null, RateClass = null }),
             ],
         };
+    }
+
+    /// <summary>
+    /// The discount as an amount on a draft nobody sees prices on: the share of the pieces it has now, not of those it was made with. The person who
+    /// changes a quantity cannot see it, let alone mend it, and the bill takes it from here.
+    /// </summary>
+    private async Task ShareDiscountAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        var own = document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is not null).ToList();
+        var from = own.Select(l => l.SourceLineAppId!.Value).Distinct().ToList();
+        var sources = from.Count == 0 ? [] : await db.Set<Document>().AsNoTracking().Include(d => d.Lines)
+            .Where(d => d.DiscountAmount != null && d.Lines.Any(l => from.Contains(l.AppId)))
+            .Take(2)
+            .ToListAsync(ct);
+        if (sources is not [var source])
+        {
+            return;
+        }
+
+        var ledger = await LedgerAsync(source.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => l.AppId), type.Id, document.AppId, ct);
+        document.DiscountAmount = await SuccessorDiscountAsync(source, own.GroupBy(l => l.SourceLineAppId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)), ledger, ct);
+        document.DiscountLabel = document.DiscountAmount is null ? null : source.DiscountLabel;
     }
 
     /// <summary>A document without anything that says what it costs.</summary>
@@ -154,8 +178,8 @@ internal sealed partial class DocumentService
 
     /// <summary>
     /// The issued documents with a line of which something is left for documents of <paramref name="target"/>, as <see cref="DocumentLedger.Open"/> counts it
-    /// for a chain of up to three documents (order, delivery note, invoice): the line and the line before it both have something left, drafts count, and
-    /// what an issued counter document took back is free again. Deductions do not count.
+    /// for a chain of up to three documents (order, delivery note, invoice): the line and the line before it both have something left, drafts count but
+    /// for those of a cancelled document, and what an issued counter document took back is free again. Deductions do not count.
     /// </summary>
     private IQueryable<Document> OpenFor(IQueryable<Document> matching, string target)
     {
@@ -169,11 +193,11 @@ internal sealed partial class DocumentService
         return matching.Where(d => d.Phase == DocumentPhase.Issued && d.Kind == DocumentKind.Regular && lines.Any(l =>
             l.DocumentId == d.Id
             && l.Quantity > taking.Where(t => t.Source == l.AppId).Sum(t => t.Quantity)
-                + lines.Where(m => m.SourceLineAppId == l.AppId && m.Document!.TypeId != target).SelectMany(m => taking.Where(t => t.Source == m.AppId)).Sum(t => t.Quantity)
+                + lines.Where(m => m.SourceLineAppId == l.AppId && m.Document!.TypeId != target && m.Document.Phase != DocumentPhase.Cancelled).SelectMany(m => taking.Where(t => t.Source == m.AppId)).Sum(t => t.Quantity)
             && (l.SourceLineAppId == null || lines.Any(s =>
                 s.AppId == l.SourceLineAppId
                 && s.Quantity > taking.Where(t => t.Source == s.AppId).Sum(t => t.Quantity)
-                    + lines.Where(m => m.SourceLineAppId == s.AppId && m.Document!.TypeId != target).SelectMany(m => taking.Where(t => t.Source == m.AppId)).Sum(t => t.Quantity)))));
+                    + lines.Where(m => m.SourceLineAppId == s.AppId && m.Document!.TypeId != target && m.Document.Phase != DocumentPhase.Cancelled).SelectMany(m => taking.Where(t => t.Source == m.AppId)).Sum(t => t.Quantity)))));
     }
 }
 

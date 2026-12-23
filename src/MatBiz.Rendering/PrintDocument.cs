@@ -14,6 +14,9 @@ public sealed record PrintLine
     /// <summary>A line of text between the positions: only <see cref="Name"/> and <see cref="Description"/> are printed.</summary>
     public bool IsText { get; init; }
 
+    /// <summary>The number of the item; printed after the name when <see cref="PrintDocument.ShowItemNumbers"/> says so.</summary>
+    public string? ItemNumber { get; init; }
+
     /// <summary>The text of the position.</summary>
     public string Name { get; init; } = string.Empty;
 
@@ -117,6 +120,12 @@ public sealed record PrintDocument
 
     /// <summary>The positions and lines of text, in their order.</summary>
     public IReadOnlyList<PrintLine> Lines { get; init; } = [];
+
+    /// <summary>The heading over the texts of the positions ("Artikel"); null takes "Leistung".</summary>
+    public string? LinesTitle { get; init; }
+
+    /// <summary>Whether the numbers of the items are printed (a delivery note).</summary>
+    public bool ShowItemNumbers { get; init; }
 
     /// <summary>Whether the prices are gross (the headings say so, the tax is shown as included).</summary>
     public bool PricesGross { get; init; }

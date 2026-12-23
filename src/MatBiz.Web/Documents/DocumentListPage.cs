@@ -29,6 +29,12 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
     /// <summary>The filters of the module beside those of every document (<see cref="DocumentLists.OpenFilter"/>); the same ones it registers its list with.</summary>
     protected virtual IReadOnlyList<Contracts.Lists.FilterDefinitionDto> Filters(IReadOnlyList<DocumentTypeDto> types) => [];
 
+    /// <summary>The text of the empty list when the module has a better one than "Noch kein Beleg der Art …"; null for that one.</summary>
+    protected virtual string? EmptyKey => null;
+
+    /// <summary>What the empty list says.</summary>
+    public string EmptyTitle => EmptyKey is { } key ? T(key) : T("doc.List.Empty.Title", Type.Name);
+
     /// <summary>The names of the states of the type.</summary>
     public IReadOnlyDictionary<string, DocumentStateDto> States { get; private set; } = new Dictionary<string, DocumentStateDto>();
 

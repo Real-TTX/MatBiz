@@ -54,6 +54,7 @@
   "doc.Problem.counter_quantity_sign": "Ein Gegenbeleg hat das umgekehrte Vorzeichen: höchstens {0}.",
   "doc.Problem.counter_line_unknown": "Ein Gegenbeleg nimmt nur Positionen seines Originals zurück.",
   "doc.Problem.source_cancelled": "Der ursprüngliche Beleg ist storniert.",
+  "doc.Problem.source_line_unknown": "Hier stehen nur Positionen des Auftrags.",
   "doc.Problem.discount_exceeds_source": "Mehr Nachlass als im Auftrag: {0} statt {1}.",
   "doc.Problem.discount_left": "Vom Nachlass des Auftrags sind {0} übrig.",
   "doc.Problem.tax_case_unknown": "Den Steuerfall gibt es nicht.",

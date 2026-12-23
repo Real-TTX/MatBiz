@@ -83,6 +83,13 @@ public interface IDocuments
     /// </summary>
     Task<bool> HasSuccessorsAsync(Guid appId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether something of this document is billed (or delivered) now: an issued document has pieces of its lines, directly or through others, that no
+    /// issued counter document took back. Unlike <see cref="HasSuccessorsAsync"/> it is false again once a credit note took back all of them, although the
+    /// invoice still stands for other documents. Of any type, also one the one who acts may not read; it tells nothing about it.
+    /// </summary>
+    Task<bool> IsTakenAsync(Guid appId, CancellationToken ct = default);
+
     /// <summary>How much of each item line of a document is taken, drafted and still open for documents of <paramref name="targetTypeId"/>.</summary>
     Task<IReadOnlyList<DocumentOpenQuantity>> OpenQuantitiesAsync(Guid appId, string targetTypeId, CancellationToken ct = default);
 

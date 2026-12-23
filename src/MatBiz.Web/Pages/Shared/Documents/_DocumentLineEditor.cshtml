@@ -92,7 +92,7 @@
                 {
                 <div class="mat-field">
                     <span class="mat-label">@L["doc.Line.UnitPrice"]</span>
-                    <span class="mat-nowrap" data-doc-fixed-price>@DocumentFormat.Money(Model.UnitPrice, Model.Document.Currency, Model.Language)@(string.IsNullOrEmpty(form.Unit) ? string.Empty : " / " + form.Unit)</span>
+                    <span class="mat-nowrap" data-doc-fixed-price>@DocumentFormat.Money(Model.UnitPrice, Model.Document.Currency, Model.Language)@(string.IsNullOrEmpty(Model.Unit) ? string.Empty : " / " + Model.Unit)</span>
                 </div>
                 }
             }
@@ -104,7 +104,7 @@
                 <mat-field name="Line.Name" label="@L["doc.Line.Name"]" value="@form.Name" maxlength="1000" full />
                 <mat-field name="Line.Description" kind="textarea" label="@L["doc.Line.Description"]" value="@form.Description" rows="3" maxlength="4000" full />
                 <mat-field name="Line.Quantity" label="@L["doc.Line.Quantity"]" value="@form.Quantity" inputmode="decimal" maxlength="24" autofocus />
-                @if (form.Unit is { Length: > 0 } unit)
+                @if (Model.Unit is { Length: > 0 } unit)
                 {
                     <div class="mat-field">
                         <span class="mat-label">@L["doc.Line.Unit"]</span>

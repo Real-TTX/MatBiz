@@ -88,10 +88,10 @@ internal static class SwissPayment
         return SwissQrBills.Check(bill).Count == 0 ? (bill, null) : (null, Invalid);
     }
 
-    /// <summary>The debtor of the payment part: the billing address when name, postal code, town and country are there; else none (the blank field).</summary>
+    /// <summary>The debtor of the payment part: the contact at the billing address when name, postal code, town and country are there; else none (the blank field).</summary>
     private static QrBillAddress? Debtor(DocumentAddressDto? address, DocumentPartyDto? contact, DocumentSellerDto seller, TaxProfile profile)
     {
-        var name = Clean(address?.Name) ?? Clean(contact?.Name);
+        var name = Clean(contact?.Name) ?? Clean(address?.Name);
         var country = (Clean(address?.Country) ?? Clean(contact?.Country) ?? Clean(seller.Country) ?? profile.Country).ToUpperInvariant();
         if (address is null || name is null || Clean(address.PostalCode) is null || Clean(address.City) is null || country.Length != 2)
         {

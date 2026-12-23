@@ -343,6 +343,9 @@ public sealed class DocumentLineView
     /// <summary>The price of one unit as stored or read (a line that takes another one back shows it only).</summary>
     public decimal UnitPrice { get; init; }
 
+    /// <summary>The unit as stored: a line that only shows it does not post it, so the form of a refused save has none.</summary>
+    public string? Unit { get; init; }
+
     /// <summary>Whether the document takes another one back: its lines have text and quantity only (V-09).</summary>
     public bool IsCounter => Document.Kind != DocumentKind.Regular;
 

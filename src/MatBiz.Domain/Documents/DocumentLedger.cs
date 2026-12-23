@@ -71,10 +71,13 @@ public sealed class DocumentLedger
     /// <summary>Whether the document of the line is cancelled: it has nothing open.</summary>
     public bool IsCancelled(Guid line) => _lines.TryGetValue(line, out var found) && found.Phase == DocumentPhase.Cancelled;
 
+    /// <summary>The direction of the line: 1, -1 for a deduction, 0 for a line without a quantity or one the ledger does not have.</summary>
+    public int Sign(Guid line) => _lines.TryGetValue(line, out var found) ? Math.Sign(found.Quantity) : 0;
+
     /// <summary>What issued documents of the type took of the line, directly or through others, less their issued counter documents.</summary>
     public decimal Taken(Guid line) => Find(line)?.Taken ?? 0m;
 
-    /// <summary>The same for drafts.</summary>
+    /// <summary>The same for drafts; one made from a cancelled document takes nothing of the lines before that one, for it is never issued.</summary>
     public decimal Drafted(Guid line) => Find(line)?.Drafted ?? 0m;
 
     /// <summary>What is taken, drafted, and taken by the document at hand.</summary>
@@ -87,7 +90,7 @@ public sealed class DocumentLedger
     public decimal CounterDrafted(Guid line) => Find(line)?.CounterDrafted ?? 0m;
 
     /// <summary>The lines of the documents that took from the line (issued less their counter documents, and drafts), one entry per line.</summary>
-    public IReadOnlyList<(Guid Document, decimal Quantity)> Targets(Guid line) => Find(line)?.Targets ?? [];
+    public IReadOnlyList<(Guid Document, decimal Quantity)> Targets(Guid line) => [.. (Find(line)?.Targets ?? []).Select(t => (t.Document, t.Quantity))];
 
     /// <summary>What may still be taken of the line.</summary>
     public decimal Open(Guid line)
@@ -138,11 +141,12 @@ public sealed class DocumentLedger
         wrong.UnionWith(together);
         return new DocumentLedger(_lines.Values.Where(l => !wrong.Contains(l.Document)), _targetTypeId, _document);
 
-        // the lines before a line up to the one of the document at hand; none when it does not go back there
+        // the lines before a line up to the one of the document at hand; none when it does not go back there, or through a cancelled document
         List<Entry> Way(ChainLine line)
         {
             var path = line.Before is { } before ? Path(before) : [];
-            return path[..(path.FindIndex(e => lines.Contains(e.Line.Id)) + 1)];
+            var way = path[..(path.FindIndex(e => lines.Contains(e.Line.Id)) + 1)];
+            return way.Exists(e => e.Line.Phase == DocumentPhase.Cancelled) ? [] : way;
         }
 
         // the lines of which some drafts have more than the issued documents leave
@@ -214,8 +218,17 @@ public sealed class DocumentLedger
                     // a document of another type holds what stands of it, or what was taken through it before it was taken back
                     var through = EntryOf(child, depth + 1);
                     entry.Taken += through.Taken;
-                    entry.Drafted += through.Drafted;
-                    entry.Targets.AddRange(through.Targets);
+                    if (child.Phase != DocumentPhase.Cancelled)
+                    {
+                        entry.Drafted += through.Drafted;
+                        entry.Targets.AddRange(through.Targets);
+                    }
+                    else
+                    {
+                        // a draft made from it can never be issued any more
+                        entry.Targets.AddRange(through.Targets.Where(t => !t.IsDraft));
+                    }
+
                     held.Add((child, Math.Max(entry.Size(through.Standing), entry.Size(through.Taken))));
                 }
             }
@@ -224,13 +237,13 @@ public sealed class DocumentLedger
                 var back = _after[child.Id].Where(l => IsCounter(l) && l.Phase == DocumentPhase.Issued).Sum(l => l.Quantity);
                 var quantity = entry.Sign * entry.Size(child.Quantity + back);
                 entry.Taken += quantity;
-                entry.Targets.Add((child.Document, quantity));
+                entry.Targets.Add((child.Document, quantity, false));
             }
             else if (child.Phase == DocumentPhase.Draft)
             {
                 var quantity = entry.Sign * entry.Size(child.Quantity);
                 entry.Drafted += quantity;
-                entry.Targets.Add((child.Document, quantity));
+                entry.Targets.Add((child.Document, quantity, true));
             }
         }
 
@@ -273,7 +286,7 @@ public sealed class DocumentLedger
 
         public decimal Used { get; set; }
 
-        public List<(Guid Document, decimal Quantity)> Targets { get; } = [];
+        public List<(Guid Document, decimal Quantity, bool IsDraft)> Targets { get; } = [];
 
         /// <summary>How much <paramref name="quantity"/> is in the direction of the line; nothing when it goes the other way.</summary>
         public decimal Size(decimal quantity) => Math.Max(0m, Sign * quantity);

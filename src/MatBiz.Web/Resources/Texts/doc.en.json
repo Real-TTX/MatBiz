@@ -54,6 +54,7 @@
   "doc.Problem.counter_quantity_sign": "A counter document has the opposite sign: at most {0}.",
   "doc.Problem.counter_line_unknown": "A counter document only takes back lines of its original.",
   "doc.Problem.source_cancelled": "The original document is cancelled.",
+  "doc.Problem.source_line_unknown": "Only lines of the order go here.",
   "doc.Problem.discount_exceeds_source": "More discount than in the order: {0} instead of {1}.",
   "doc.Problem.discount_left": "{0} of the order's discount are left.",
   "doc.Problem.tax_case_unknown": "This tax case does not exist.",

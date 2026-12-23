@@ -48,6 +48,20 @@ public sealed class PaperTests
     }
 
     [Fact]
+    public void A_paper_names_its_positions_and_the_numbers_of_the_items_as_it_is_told()
+    {
+        var doc = Samples.Invoice();
+        doc = doc with { Lines = [.. doc.Lines.Select(l => l with { ItemNumber = "WEB-1" })] };
+        var text = Samples.Text(DocumentPdf.Render(doc, Samples.Stationery()));
+        Assert.Contains("Leistung", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("WEB-1", text, StringComparison.Ordinal);
+        text = Samples.Text(DocumentPdf.Render(doc with { LinesTitle = "Artikel", ShowItemNumbers = true }, Samples.Stationery()));
+        Assert.Contains("Artikel", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Leistung", text, StringComparison.Ordinal);
+        Assert.Contains("WEB-1", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_notes_of_the_tax_cases_are_printed_once()
     {
         var doc = Samples.Invoice() with

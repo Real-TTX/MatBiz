@@ -364,6 +364,7 @@ public sealed class EInvoiceIssueTests(DocumentsFactory app)
         var input = Input(EInvoiceFormat.XRechnung, (1m, 20m), (2m, 10m));
         input = input with
         {
+            Contact = input.Contact! with { Name = "Stadt Musterhausen" },
             BillingAddress = input.BillingAddress! with { Name = "Stadt Musterhausen", NameLine2 = "Amt f\u00fcr Schulen, Ref. 40" },
             ShippingAddress = new DocumentAddressDto { Name = "Baustelle Kita Nord", NameLine2 = "Bauleitung", Street = "Nordweg 5", PostalCode = "20459", City = "Hamburg", Country = "DE" },
             Subject = "Ihre Bestellung B-77",
