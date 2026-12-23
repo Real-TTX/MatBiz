@@ -174,7 +174,7 @@ des Moduls), alle über `IDocuments` des Kerns:
 | `GET/PUT/DELETE {id}` | lesen, ändern (der ganze Beleg, `revision` im Körper), löschen (nur Entwürfe; Körper `{ "revision": … }`) |
 | `POST {id}/actions/{action}` | Übergang (`{ "revision", "reason" }`); welche gehen, steht in `DocumentDto.Actions`; ein Grund bei einer Aktion, die keinen will oder anbietet, wird verworfen; ein festgeschriebener Gegenbeleg ist endgültig und lässt sich nicht stornieren (`422 action_not_allowed`) |
 | `POST {id}/counter` | Gegenbeleg als Entwurf (`CounterInput`: ohne `lines` Storno, mit `lines` Korrektur; ein Storno, das beim Festschreiben etwas offen lässt, wird zur Korrektur; mit derselben `id` noch einmal: `200` und der vorhandene) |
-| `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs); eine Quelle mit `discountAmount` nur allein, sonst `422 sources_differ` |
+| `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs); `supplyDate` und `fields` gelten vor denen der Quelle, ein Feld mit falschem Wert ist `422 field_invalid`; eine Quelle mit `discountAmount` nur allein, sonst `422 sources_differ` |
 | `GET {id}/chain` | Vorgänger, Nachfolger, Gegenbelege, soweit die Person deren Belegart lesen darf |
 | `GET {id}/open-quantities?target=` | je Position `quantity`, `taken`, `drafted`, `open` für die Zielart (braucht deren Leserecht); bei einem Abzug alle negativ; am Auftrag darf `target` fehlen, dann sind es die Lieferscheine (W-02) |
 | `GET {id}/pdf` | das PDF (V-07): ein Entwurf frisch mit Stempel „ENTWURF“, ein festgeschriebener Beleg die beim Ausstellen abgelegten Bytes; bei `EInvoiceFormat` `Zugferd` ein PDF/A-3 mit `factur-x.xml` (V-08) |
@@ -426,10 +426,14 @@ Einkaufspreisen), `purchasing.write`, `purchasing.delete` (Entwürfe), `purchasi
 - Bestellung (`purchasing/orders`, Belegart `purchasing.order`, Nummern `B-2026-0073` erst mit `place`): alle Wege der Tabelle unter „Belege“, Antwort
   `DocumentDto`. `draft` → `place` → `ordered`; `partiallyReceived` und `received` sind keine Aktionen, sie folgen den Wareneingängen. `cancel` (Grund
   Pflicht) aus `ordered` und `partiallyReceived` schließt den Rest, was da ist, bleibt. Felder: `fields.expectedDate` (`yyyy-MM-dd`),
-  `supplierReference`, `customerAccount`, `deliveryAddress`; je Position `supplierSku`. `POST purchasing/orders/line` nimmt den Preis der Kondition.
+  `supplierReference`, `customerAccount`, `deliveryAddress`; je Position `supplierSku`. `POST purchasing/orders/line` nimmt den Preis der Kondition, wenn
+  sie in der Währung der Bestellung (`currency`) gilt. Eine Kopie (`POST purchasing/orders/prepare` mit `copyOf`) kommt ohne `expectedDate` und
+  `supplierReference`.
 - `GET purchasing/orders/{id}/receipts` und `POST purchasing/orders/{id}/receipts` (`ReceiptInput`: `{ id, receiptDate, deliveryNote, locationId, lines:
   [{ orderLineId, quantity }] }`, alles darf fehlen: heute, alles Offene) bucht in einem Aufruf: `201` mit dem `ReceiptDto`; dieselbe `id` noch einmal:
-  `200` mit demselben, gebucht wird einmal. Wird es abgelehnt, bleibt kein Entwurf zurück.
+  `200` mit demselben, gebucht wird einmal. Datum, Lagerort und Lieferschein prüft MatBiz vorher (`date_in_future`, `unknown_location`,
+  `field_too_long`, mit `field`): Nach einer Ablehnung bleibt die `id` frei, berichtigt geht derselbe Aufruf durch. Nur wenn sich im selben Moment etwas
+  ändert (der Lagerort geht gerade außer Gebrauch), wird der Entwurf wieder gelöscht und die `id` ist verbraucht: Dann braucht es eine neue.
 - `GET purchasing/receipts/expected` (`ExpectedOrderDto`: welche Bestellungen Ware erwarten, je Position bestellt, da und offen),
   `GET purchasing/receipts/{id}`, `POST purchasing/receipts/{id}/reverse` (`{ reason, revision }`, Grund Pflicht): die Mengen sind wieder offen.
   Alle Wege des Wareneingangs verlangen `purchasing.receive`; keine Antwort enthält einen Preis.
@@ -438,13 +442,14 @@ Einkaufspreisen), `purchasing.write`, `purchasing.delete` (Entwürfe), `purchasi
   bisherigen, die erste Kondition ist es immer). `GET/PUT purchasing/suppliers/{id}` (unsere Kundennummer, Zahlungsziel, gesperrt mit Grund).
 - `GET purchasing/reorder-proposal` (was unter dem Meldebestand liegt: Ziel − verfügbar − schon bestellt, auch in Entwürfen, mindestens die
   Mindestmenge; `covered` = Artikel, deren Ware schon unterwegs ist), `POST purchasing/reorder-proposal/orders` (`{ items }`, leer für alle mit Lieferant):
-  je Lieferant und Währung ein Entwurf. Zweimal geschickt wird nichts doppelt bestellt; `covered` nennt, was inzwischen bestellt ist. Ohne das Modul
-  Lager `422 stock_off`.
+  je Lieferant und Währung ein Entwurf. Zweimal geschickt wird nichts doppelt bestellt; `covered` nennt, was inzwischen bestellt ist, `withoutSupplier`,
+  was keinen Lieferanten hat. Vorgeschlagen werden nur aktive Artikel und nur Kontakte, die noch aktive Lieferanten sind. Ohne das Modul Lager
+  `422 stock_off`.
 
 Codes: `quantity_exceeds_open` (außer mit der Einstellung `purchasing.allowOverDelivery`), `nothing_open`, `condition_exists`, `condition_fixed`,
 `unknown_supplier`, `unknown_item`, `invalid_price`, `invalid_currency`, `invalid_quantity`, `invalid_days`, `counter_not_supported`; als Problem am Beleg
-`supplier_blocked`, `price_required`, `below_min_quantity` (nur ein Hinweis), `expected_before_date`, `quantity_invalid`, `receipt_empty`,
-`receipt_one_order`, `unknown_location`, `date_in_future`.
+`supplier_blocked`, `price_required`, `below_min_quantity` und `condition_other_currency` (nur Hinweise), `expected_before_date`, `quantity_invalid`,
+`receipt_empty`, `receipt_one_order`, `unknown_location`, `date_in_future`, `field_too_long`.
 
 `GET changes` nennt `purchasing.condition` und `purchasing.supplier` (mit `purchasing.read`). Ereignisse: `purchasing.order.placed`,
 `purchasing.order.cancelled`, `purchasing.condition.changed` und `purchasing.goods.received` (mit `unitCost`) nur mit `purchasing.read`,

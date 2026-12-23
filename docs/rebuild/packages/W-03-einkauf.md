@@ -165,12 +165,16 @@ an der Anmeldung, V-04) und liegen als jsonb am Beleg. Die erhaltene Menge je Po
 - **Lager:** Der Schlüssel der Buchung ist der Schritt am Wareneingang (einbuchen, zurücknehmen), nicht die Nummer der Zustellung. So bucht auch eine zweite Zustellung nichts, und eine
   Rücknahme, die zuerst ankommt, macht das spätere Einbuchen wirkungslos. Der Bezug im Journal ist die Bestellung, die Notiz der Wareneingang. Die Rücknahme nimmt genau die Kosten
   heraus, die das Journal nennt (`StockRules.AverageWithout`).
-- **Fremde Währung:** Die Menge wird ohne Kosten gebucht, die Seite „Wareneingang" sagt es in einem Satz. Einen Kurs erfindet MatBiz nicht.
+- **Fremde Währung:** Die Menge wird ohne Kosten gebucht, die Seite „Wareneingang" sagt es in einem Satz. Einen Kurs erfindet MatBiz nicht. Die Bestellung hat die Währung als Liste im
+  Kopf, die Preise der Konditionen folgen ihr; gilt eine Kondition in einer anderen, sagt es die Position. Der Verkauf hat keine Auswahl.
+- **Anderer Lieferant im Entwurf:** Jede Position bekommt dessen Artikelnummer oder keine, auch bei einem Preis von Hand; die Auftragsnummer des alten Lieferanten geht.
+- **Selbst berechnete Steuer** (innergemeinschaftlicher Erwerb, § 13b) steckt in keinem Preis des Lieferanten: Auch in einer Bruttobestellung sind die Kosten der volle Preis.
+- **Ein Wareneingang in einem Aufruf** wird mit Datum, Lagerort und Lieferschein in einer Transaktion angelegt und vorher geprüft; eine Ablehnung lässt die `Id` frei.
 - **Bestellvorschlag:** Bestellte Mengen **und Entwürfe** zählen als unterwegs, alle Entwürfe, nicht nur die aus dem Vorschlag. „Bestellungen anlegen" läuft je Firma nacheinander und
   rechnet den Vorschlag dabei neu; die Seite schickt nur, welche Artikel angehakt sind. Je Lieferant und Währung entsteht ein Entwurf, Mengen ändert man dort.
 - **„Wareneingang erwartet"** steht in „Zu erledigen" und als Zahl am Menüpunkt; eine eigene Kachel auf „Heute" gibt es nicht.
 - **Lagerseite:** Spalte „Bestellt" mit Nummer der Bestellung (nur in der ersten Zeile eines Artikels), Filter „Unterwegs", „n bereits bestellt" und die Karte „Bestellvorschlag". Ist
-  `purchasing` aus oder fehlt das Recht, fehlt alles davon.
+  `purchasing` aus, fehlt alles davon. Ohne `purchasing.read` bleiben Menge, Filter und Teilzahl; Nummer der Bestellung und Karte fehlen.
 - **Branchen:** Es gibt noch keine Branchendatei außer dem Muster; „eigene Auswahl" schaltet jedes Kernmodul ein, also auch den Einkauf. `ProductModules` findet Module von selbst.
 - **Symbole:** MatUi hat weder Einkaufswagen noch Lastwagen; „Bestellungen" nutzt `export`, „Wareneingang" `download`.
 - **Demodaten:** `StockDemo` hat für zwei Artikel höhere Meldebestände, damit der Vorschlag etwas zeigt.
@@ -186,4 +190,6 @@ an der Anmeldung, V-04) und liegen als jsonb am Beleg. Die erhaltene Menge je Po
 - **E-02 (Serien, Chargen):** Seriennummern gehören als `LineExtension` an die Position von `purchasing.receipt`. Gebucht wird in `GoodsStock` im Lager in einer Transaktion;
   `GoodsEventLine` nennt die Position der Bestellung (`OrderLineId`), noch nicht die des Wareneingangs.
 - **D-07 (Desktop):** `GET receipts/expected`, dann `POST orders/{id}/receipts` mit einer eigenen `Id`: Derselbe Aufruf noch einmal bucht nicht zweimal und gibt den ersten zurück.
-- **Listen mit Kästchen:** `js/checks.js` (vorher `payments.js`) für jede Liste mit `data-check-group`.
+- **Listen mit Kästchen:** `js/checks.js` (vorher `payments.js`) für jede Liste mit `data-check-group`; eine Summe mit `data-check-sum` folgt den Häkchen (`_ReorderSum`).
+- **Felder für genau einen Beleg:** `DocumentFieldDefinition.OnlyThisDocument` (erwartetes Datum, Auftragsnummer des Lieferanten, Liefertermin des Auftrags): Eine Kopie beginnt ohne sie.
+- **Nachfolger in einem Schritt:** `SuccessorInput` nimmt `SupplyDate` und `Fields` mit; danach muss niemand den Entwurf noch einmal speichern.
