@@ -179,6 +179,9 @@ async function owes(page, href, open) {
     await page.waitForTimeout(500);
     await page.reload({ waitUntil: 'networkidle' });
   }
+
+  // a page that was read while the payment was being booked may show the new amount beside the old state
+  await page.reload({ waitUntil: 'networkidle' });
 }
 
 /** Sets `value` in a field as a person or its picker does. */
