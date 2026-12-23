@@ -1,0 +1,123 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.Stocktakes.EditModel
+@using MatBiz.Contracts.Stock
+@using MatBiz.Web.Areas.Stock.Pages
+@using MatBiz.Web.Areas.Stock.Pages.Stocktakes
+@{
+    Layout = "_BizLayout";
+    var take = Model.Stocktake;
+    var title = take?.LocationName ?? L["stock.Stocktakes.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = take is null ? L["stock.Stocktakes.New.Sub"].Value : L["stock.Stocktakes.Of", StockView.Day(take.CountDate)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Stocktakes.Title"].Value, "/stock/Stocktakes"), (title, null) };
+    ViewData["ActiveHref"] = "/stock";
+    ViewData["Width"] = take is null ? "narrow" : null;
+    var open = take is null ? 0 : take.Lines - take.Counted;
+}
+@if (take is null)
+{
+    <form class="mat-form" method="post" asp-page-handler="Start" novalidate id="stocktake-start">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                @if (Model.Locations.Count > 0)
+                {
+                    <mat-field name="LocationId" kind="select" label="@L["stock.Column.Location"]" value="@Model.LocationId?.ToString("D")" options="Model.Locations" full />
+                }
+                else
+                {
+                    <p class="mat-muted mat-field--full">@L["stock.Locations.Empty.Text"]</p>
+                }
+            </div>
+        </div>
+        <mat-buttons save="@L["stock.Stocktakes.Start"].Value" back="/stock/Stocktakes" />
+    </form>
+}
+else
+{
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-stats" id="stocktake-figures">
+        <div class="mat-stat" data-figure="counted">
+            <span class="mat-stat__label">@L["stock.Column.Counted"]</span>
+            <span class="mat-stat__value mat-nowrap">@take.Counted / @take.Lines</span>
+        </div>
+        <div class="mat-stat@(take.Differences > 0 ? " mat-stat--warning" : null)" data-figure="differences">
+            <span class="mat-stat__label">@L["stock.Column.Differences"]</span>
+            <span class="mat-stat__value">@take.Differences</span>
+        </div>
+        <div class="mat-stat@(take.Status == StocktakeStatus.Posted ? " mat-stat--success" : null)" data-figure="status">
+            <span class="mat-stat__label">@L["stock.Column.Status"]</span>
+            <span class="mat-stat__value">@StockView.Status(take.Status)</span>
+        </div>
+    </div>
+    @if (Model.CanCount)
+    {
+        <form method="post" class="mat-btn-row mat-btn-row--form" id="stocktake-actions">
+            <input type="hidden" name="Id" value="@take.Id" />
+            <input type="hidden" name="Revision" value="@take.Revision" />
+            @if (open > 0)
+            {
+                <a class="mat-btn mat-btn--primary" href="@LineModel.NextHref(take, null)" data-stocktake-count>@UiHtml.Icon("list-checks")<span>@L["stock.Stocktakes.Count"]</span></a>
+            }
+            <a class="mat-btn mat-btn--secondary" href="/stock/Stocktakes/Line?id=@take.Id" data-stocktake-add>@UiHtml.Icon("plus")<span>@L["stock.Stocktakes.Add"]</span></a>
+            <button type="submit" class="mat-btn @(open > 0 ? "mat-btn--secondary" : "mat-btn--primary")" asp-page-handler="Post"
+                    data-confirm="@(open > 0 ? L["stock.Stocktakes.PostConfirm.Open", open] : L["stock.Stocktakes.PostConfirm"])" data-confirm-ok="@L["stock.Stocktakes.Post"]" data-stocktake-post>@UiHtml.Icon("check")<span>@L["stock.Stocktakes.Post"]</span></button>
+            <span class="mat-btn-row__spacer"></span>
+            <button type="submit" class="mat-btn mat-btn--danger mat-btn--collapse" asp-page-handler="Discard"
+                    data-confirm="@L["stock.Stocktakes.DiscardConfirm"]" data-confirm-ok="@L["stock.Stocktakes.Discard"]" data-confirm-danger data-stocktake-discard>@UiHtml.Icon("trash")<span>@L["stock.Stocktakes.Discard"]</span></button>
+        </form>
+    }
+    <nav class="mat-tabs mat-tabs--pills" aria-label="@L["stock.Filter.Show"]">
+        <a class="mat-tab@(Model.Show is null ? " is-active" : null)" href="@EditModel.Href(take.Id)" aria-current="@(Model.Show is null ? "page" : null)">@L["stock.Stocktakes.Show.All", take.Lines]</a>
+        <a class="mat-tab@(Model.Show == EditModel.ShowOpen ? " is-active" : null)" href="@EditModel.Href(take.Id, EditModel.ShowOpen)" aria-current="@(Model.Show == EditModel.ShowOpen ? "page" : null)">@L["stock.Stocktakes.Show.Open", open]</a>
+        <a class="mat-tab@(Model.Show == EditModel.ShowDifferent ? " is-active" : null)" href="@EditModel.Href(take.Id, EditModel.ShowDifferent)" aria-current="@(Model.Show == EditModel.ShowDifferent ? "page" : null)">@L["stock.Stocktakes.Show.Different", take.Differences]</a>
+    </nav>
+    @if (Model.Lines.Count == 0)
+    {
+        <div class="mat-card"><div class="mat-card__body"><p class="mat-muted">@L[take.Lines == 0 ? "stock.Stocktakes.NoLines" : "stock.Stocktakes.NoneShown"]</p></div></div>
+    }
+    else
+    {
+        <mat-table caption="@L["stock.Stocktakes.Title"]" id="stocktake-lines">
+            <thead>
+                <tr>
+                    <th scope="col">@L["stock.Column.Item"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.Expected"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.Counted"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.Difference"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in Model.Lines)
+                {
+                    <tr data-item="@line.ItemNumber">
+                        <td class="mat-table__primary" data-label="@L["stock.Column.Item"]">
+                            @if (Model.CanCount)
+                            {
+                                <a href="@LineModel.Href(take.Id, line.ItemId)">@line.ItemName</a>
+                            }
+                            else
+                            {
+                                <a href="@StockView.ItemHref(line.ItemId)">@line.ItemName</a>
+                            }
+                            <span class="mat-hint mat-d-block">@line.ItemNumber · @line.Unit</span>
+                        </td>
+                        <td class="mat-num" data-label="@L["stock.Column.Expected"]">@StockView.Quantity(line.Expected)</td>
+                        <td class="mat-num" data-label="@L["stock.Column.Counted"]" data-counted>@(line.Counted is { } counted ? StockView.Quantity(counted) : "\u2013")</td>
+                        <td class="mat-num" data-label="@L["stock.Column.Difference"]">
+                            @if (line.Difference is not (null or 0m))
+                            {
+                                <span class="mat-pill mat-pill--warn mat-nowrap">@StockView.Signed(line.Difference.Value)</span>
+                            }
+                            else
+                            {
+                                @(line.Difference is null ? "\u2013" : "0")
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+    <partial name="_MatPager" model="Model.Pager" />
+}

@@ -1,0 +1,65 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.BookModel
+@using MatBiz.Contracts.Extensions
+@using MatBiz.Contracts.Stock
+@using MatBiz.Web.Areas.Stock.Pages
+@{
+    Layout = "_BizLayout";
+    var back = Model.Level is { } shown ? StockView.ItemHref(shown.ItemId) : "/stock";
+    var kinds = new List<Choice>
+    {
+        new(nameof(StockMovementKind.Receipt), StockView.Kind(StockMovementKind.Receipt)),
+        new(nameof(StockMovementKind.Issue), StockView.Kind(StockMovementKind.Issue)),
+    };
+    ViewData["Title"] = L["stock.Book.Title"].Value;
+    ViewData["PageSub"] = L["stock.Book.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Book.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/stock";
+}
+<form class="mat-form" method="post" novalidate id="stock-book">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Kind" kind="radios" label="@L["stock.Column.Kind"]" value="@Model.Kind" options="kinds" full />
+            <mat-field name="item" kind="picker" label="@L["stock.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="StockView.Chosen(Model.Level)" picker="@StockFormPage.ItemSource"
+                       placeholder="@L["stock.Pick.Placeholder"]" hint="@(Model.Level is { } l ? L["stock.Pick.OnHand", StockView.Quantity(l.OnHand, l.Unit)].Value : null)" required full />
+            <mat-field name="Quantity" label="@L["stock.Column.Quantity"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" required />
+            @if (Model.Locations.Count > 0)
+            {
+                <mat-field name="location" kind="select" label="@L["stock.Column.Location"]" value="@((Model.LocationId ?? Model.DefaultLocation)?.ToString("D"))" options="Model.Locations" />
+            }
+            @if (Model.SeesCosts)
+            {
+                <mat-field name="UnitCost" label="@L["stock.Field.UnitCost"]" value="@Model.UnitCost" inputmode="decimal" maxlength="24" hint="@L["stock.Field.UnitCost.Hint"]" show-if="Kind" show-value="@nameof(StockMovementKind.Receipt)" />
+            }
+            <mat-field name="MovementDate" kind="date-picker" label="@L["stock.Column.Date"]" value="@Model.MovementDate?.ToString("yyyy-MM-dd")" hint="@L["stock.Field.Date.Hint"]" optional max="today" />
+            <mat-field name="Note" label="@L["stock.Field.Note"]" value="@Model.Note" maxlength="500" full />
+            @foreach (var (extension, field) in Model.Fields)
+            {
+                var name = "Ext[" + extension + "." + field.Key + "]";
+                var value = Model.Ext.TryGetValue(extension + "." + field.Key, out var posted) ? posted : field.Value;
+                switch (field.Type)
+                {
+                    case LineFieldType.Bool:
+                        <mat-field name="@name" kind="switch" label="@field.Title" value="@value" />
+                        break;
+                    case LineFieldType.Select:
+                        <mat-field name="@name" kind="select" label="@field.Title" value="@value" options="@(field.Options.Select(o => new Choice(o.Value, o.Label)).Prepend(new Choice(string.Empty, "\u2013")).ToList())" />
+                        break;
+                    case LineFieldType.Date:
+                        <mat-field name="@name" kind="date-picker" label="@field.Title" value="@value" optional="@(!field.Required)" />
+                        break;
+                    default:
+                        <mat-field name="@name" label="@field.Title" value="@value" maxlength="200" inputmode="@(field.Type == LineFieldType.Number ? "decimal" : null)" />
+                        break;
+                }
+            }
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-stock-save>@UiHtml.Icon("check")<span>@L["stock.Action.Save"]</span></button>
+        <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-stock-next>@L["stock.Action.SaveNext"]</button>
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@back">@L["stock.Action.Back"]</a>
+    </div>
+</form>

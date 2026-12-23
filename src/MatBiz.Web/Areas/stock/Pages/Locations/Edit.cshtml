@@ -1,0 +1,40 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.Locations.EditModel
+@{
+    Layout = "_BizLayout";
+    var title = Model.Stored?.Name ?? L["stock.Locations.New"].Value;
+    var canDelete = Model.Stored is { IsDefault: false, HasMovements: false };
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["stock.Locations.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Locations.Title"].Value, "/stock/Locations"), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/stock";
+}
+<form class="mat-form" method="post" novalidate id="stock-location">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["stock.Field.Name"]" value="@Model.Name" maxlength="100" required msg-required="@L["stock.Error.NameRequired"]" />
+            <mat-field name="Code" label="@L["stock.Column.LocationCode"]" value="@Model.Code" maxlength="20" hint="@L["stock.Field.Code.Hint"]" required msg-required="@L["stock.Error.CodeRequired"]" />
+            <mat-field name="Address" kind="textarea" label="@L["stock.Field.Address"]" value="@Model.Address" maxlength="500" rows="3" full />
+            @if (Model.Stored?.IsDefault == true)
+            {
+                <input type="hidden" name="IsDefault" value="true" />
+                <input type="hidden" name="IsActive" value="true" />
+                <p class="mat-muted mat-field--full">@L["stock.Location.IsDefault"]</p>
+            }
+            else if (Model.HasOthers)
+            {
+                <mat-field name="IsDefault" kind="switch" label="@L["stock.Field.IsDefault"]" value="@(Model.IsDefault ? "true" : "false")" hint="@L["stock.Field.IsDefault.Hint"]" />
+                <mat-field name="IsActive" kind="switch" label="@L["stock.Field.IsActive"]" value="@(Model.IsActive ? "true" : "false")" hint="@L["stock.Field.IsActive.Hint"]" />
+            }
+            else
+            {
+                <input type="hidden" name="IsActive" value="true" />
+            }
+        </div>
+    </div>
+    <mat-buttons save="@L["stock.Action.SaveOnly"].Value" back="/stock/Locations" delete-handler="@(canDelete ? "Delete" : null)" delete-confirm="@L["stock.Locations.DeleteConfirm"]" />
+</form>

@@ -1,0 +1,138 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.ItemModel
+@using MatBiz.Web.Areas.Stock.Pages
+@{
+    Layout = "_BizLayout";
+    var level = Model.Level;
+    ViewData["Title"] = level.ItemName;
+    ViewData["PageSub"] = level.ItemNumber;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (level.ItemName, null) };
+    ViewData["ActiveHref"] = "/stock";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+<div class="mat-stats" id="stock-item-figures">
+    <div class="mat-stat" data-figure="onHand">
+        <span class="mat-stat__label">@L["stock.Column.OnHand"]</span>
+        <span class="mat-stat__value mat-nowrap">@StockView.Quantity(level.OnHand, level.Unit)</span>
+    </div>
+    <div class="mat-stat" data-figure="reserved">
+        <span class="mat-stat__label">@L["stock.Column.Reserved"]</span>
+        <span class="mat-stat__value mat-nowrap">@StockView.Quantity(level.Reserved)</span>
+    </div>
+    <div class="mat-stat@(level.Available < 0m ? " mat-stat--danger" : null)" data-figure="available">
+        <span class="mat-stat__label">@L["stock.Column.Available"]</span>
+        <span class="mat-stat__value mat-nowrap">@StockView.Quantity(level.Available)</span>
+    </div>
+    <div class="mat-stat@(level.IsLow ? " mat-stat--warning" : null)" data-figure="reorder">
+        <span class="mat-stat__label">@L["stock.Column.Reorder"]</span>
+        <span class="mat-stat__value mat-nowrap">@(level.ReorderLevel is { } reorder ? StockView.Quantity(reorder) : "\u2013")</span>
+        @if (level.TargetLevel is { } target)
+        {
+            <span class="mat-stat__delta mat-muted">@L["stock.Item.Target", StockView.Quantity(target)]</span>
+        }
+    </div>
+    @if (level.Value is not null)
+    {
+        <div class="mat-stat" data-figure="value">
+            <span class="mat-stat__label">@L["stock.Column.Value"]</span>
+            <span class="mat-stat__value mat-nowrap">@StockView.Money(level.Value, Model.Currency)</span>
+            <span class="mat-stat__delta mat-muted mat-nowrap">@L["stock.Item.Average", StockView.Money(level.AverageCost, Model.Currency)]</span>
+        </div>
+    }
+</div>
+@if (Model.CanBook || Model.CanManage)
+{
+    <div class="mat-btn-row mat-btn-row--plain" id="stock-item-actions">
+        @if (Model.CanBook)
+        {
+            <a class="mat-btn mat-btn--primary" href="/stock/Book?item=@level.ItemId" data-stock-book>@UiHtml.Icon("plus")<span>@L["stock.Action.Book"]</span></a>
+            <a class="mat-btn mat-btn--secondary" href="/stock/Transfer?item=@level.ItemId" data-stock-transfer>@UiHtml.Icon("arrow-right")<span>@L["stock.Action.Transfer"]</span></a>
+            <a class="mat-btn mat-btn--secondary" href="/stock/Count?item=@level.ItemId" data-stock-count>@UiHtml.Icon("list-checks")<span>@L["stock.Action.Count"]</span></a>
+        }
+        @if (Model.CanManage)
+        {
+            <a class="mat-btn mat-btn--secondary" href="/stock/Reorder?id=@level.ItemId" data-stock-reorder>@UiHtml.Icon("alert")<span>@L["stock.Column.Reorder"]</span></a>
+        }
+    </div>
+}
+<div class="mat-card" id="stock-item-locations">
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["stock.Locations.Title"]</h2></div>
+    @if (level.Locations.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["stock.Item.NoStock"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["stock.Locations.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["stock.Column.Location"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.OnHand"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.Reserved"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.Available"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var place in level.Locations)
+                {
+                    <tr data-location="@place.Code">
+                        <td class="mat-table__primary" data-label="@L["stock.Column.Location"]">@place.Name</td>
+                        <td class="mat-num" data-label="@L["stock.Column.OnHand"]">@StockView.Quantity(place.OnHand)</td>
+                        <td class="mat-num" data-label="@L["stock.Column.Reserved"]">@StockView.Quantity(place.Reserved)</td>
+                        <td class="mat-num" data-label="@L["stock.Column.Available"]">@StockView.Quantity(place.Available)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>
+@if (Model.Reservations.Items.Count > 0)
+{
+    <div class="mat-card" id="stock-item-reservations">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["stock.Reservations.Title"]</h2></div>
+        <mat-table caption="@L["stock.Reservations.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["stock.Column.Order"]</th>
+                    <th scope="col">@L["stock.Column.Location"]</th>
+                    <th scope="col" class="mat-num">@L["stock.Column.Quantity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Reservations.Items)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["stock.Column.Order"]">@if (Model.OrderHref(r) is { } href) { <a href="@href">@r.OrderNumber</a> } else { @r.OrderNumber }</td>
+                        <td data-label="@L["stock.Column.Location"]">@r.LocationName</td>
+                        <td class="mat-num" data-label="@L["stock.Column.Quantity"]">@StockView.Quantity(r.Quantity, r.Unit)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        @if (Model.Reservations.Matching > Model.Reservations.Items.Count)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["stock.Item.MoreReservations", Model.Reservations.Matching - Model.Reservations.Items.Count]</p></div>
+        }
+    </div>
+}
+<div class="mat-card" id="stock-item-movements">
+    <div class="mat-card__head">
+        <h2 class="mat-card__title mat-flex-grow">@L["stock.Latest.Title"]</h2>
+        @if (Model.Movements.Matching > Model.Movements.Items.Count)
+        {
+            <a href="/stock/Movements?q=@Uri.EscapeDataString(level.ItemNumber)&amp;view=all">@L["stock.Item.AllMovements", Model.Movements.Matching]</a>
+        }
+    </div>
+    @if (Model.Movements.Items.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["stock.Movements.Empty.Text"]</p></div>
+    }
+    else
+    {
+        <partial name="_StockMovements" model="Model.Movements.Items" />
+    }
+</div>

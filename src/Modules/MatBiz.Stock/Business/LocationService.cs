@@ -126,12 +126,15 @@ public sealed class LocationService
             throw StockError.Of("default_required", "stock.Error.DefaultDelete", null, location.Name);
         }
 
-        if (await db.StockMovement.AnyAsync(m => m.LocationId == location.Id, ct))
+        if (await db.StockMovement.AnyAsync(m => m.LocationId == location.Id, ct) || await db.Stocktake.AnyAsync(t => t.LocationId == location.Id && t.Status == StocktakeStatus.Posted, ct))
         {
             throw StockError.Of("location_in_use", "stock.Error.LocationHasMovements", null, location.Name);
         }
 
         await RequireEmptyAsync(location, null, ct);
+
+        // what a cancelled order leaves: a stock of nothing
+        db.StockLevel.RemoveRange(await db.StockLevel.Where(l => l.LocationId == location.Id).ToListAsync(ct));
         db.Location.Remove(location);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

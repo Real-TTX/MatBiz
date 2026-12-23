@@ -1,0 +1,38 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.MovementsModel
+@using MatBiz.Contracts.Stock
+@using MatBiz.Web.Areas.Stock.Pages
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["stock.Movements.Title"].Value;
+    ViewData["PageSub"] = L["stock.Movements.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Movements.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/stock";
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<MovementDto>("item", @<text><a href="@StockView.ItemHref(item.ItemId)">@item.ItemName</a><span class="mat-hint mat-d-block">@item.ItemNumber</span></text>),
+            BizTable.Column<MovementDto>("date", @<span class="mat-nowrap">@StockView.Day(item.MovementDate)</span>),
+            BizTable.Column<MovementDto>("kind", @<span class="@StockView.Tone(item.Kind)">@StockView.Kind(item.Kind)</span>),
+            BizTable.Column<MovementDto>("location", @<text>@item.LocationName</text>),
+            BizTable.Column<MovementDto>("quantity", @<span class="mat-nowrap">@StockView.Signed(item.Quantity, item.Unit)</span>),
+            BizTable.Column<MovementDto>("balance", @<span class="mat-nowrap">@StockView.Quantity(item.Balance)</span>),
+            BizTable.Column<MovementDto>("reference", @<text>@if (StockView.Href(Model.Links, item) is { } href) { <a href="@href">@StockView.Reference(item)</a> } else { @(StockView.Reference(item) ?? "\u2013") }</text>),
+            BizTable.Column<MovementDto>("cost", @<span class="mat-nowrap">@StockView.Money(item.UnitCost, Model.Currency)</span>),
+        ]);
+}
+<div class="mat-list">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("clipboard", L["stock.Movements.Empty.Title"].Value, L["stock.Movements.Empty.Text"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

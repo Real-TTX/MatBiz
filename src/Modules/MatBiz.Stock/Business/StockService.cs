@@ -81,6 +81,35 @@ public sealed class StockService
         return (await DtosAsync([itemId], ct)).FirstOrDefault();
     }
 
+    /// <summary>
+    /// The stocks a picker of items offers: those whose number, name or code matches <paramref name="search"/>, by number, a page at a time; and
+    /// whether there are more.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public async Task<(IReadOnlyList<StockLevelDto> Items, bool More)> PickAsync(string? search, int page = 1, int size = 20, CancellationToken ct = default)
+    {
+        _context.Demand(StockModule.Read);
+        var found = await _levels.AllAsync(StockError.Clean(search), ct);
+        var skip = (Math.Max(1, page) - 1) * size;
+        return (await _levels.DtosAsync(found.Skip(skip).Take(size), ct), found.Count > skip + size);
+    }
+
+    /// <summary>The fields other modules add to a booking by hand (K-13: serial numbers, batches), each with the id of its extension; usually none.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public async Task<IReadOnlyList<(string ExtensionId, LineFieldDto Field)>> FieldsAsync(
+        Guid? itemId, decimal quantity, IReadOnlyDictionary<string, JsonElement>? data = null, CancellationToken ct = default)
+    {
+        _context.Demand(StockModule.Book);
+        var fields = new List<(string, LineFieldDto)>();
+        foreach (var extension in _context.Extensions.For(new LineScope(BookingScope, MovesGoods: true)))
+        {
+            JsonElement? kept = data is not null && data.TryGetValue(extension.Id, out var value) ? value : null;
+            fields.AddRange((await extension.FieldsAsync(new LineContext(BookingScope, Guid.Empty, Guid.Empty, itemId, quantity), kept, ct)).Select(f => (extension.Id, f)));
+        }
+
+        return fields;
+    }
+
     /// <summary>The figures of the stock.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<StockSummaryDto> SummaryAsync(CancellationToken ct = default)
@@ -115,6 +144,14 @@ public sealed class StockService
             ReservedOrders = held.Select(r => r.OrderId).Distinct().Count(),
             ReservedValue = sees ? items.Sum(i => StockRules.Value(i.Reserved, i.Cost) ?? 0m) : null,
         };
+    }
+
+    /// <summary>The currency costs and values are in: the company's.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public Task<string> CurrencyAsync(CancellationToken ct = default)
+    {
+        _context.Demand(StockModule.Read);
+        return _context.CurrencyAsync(ct);
     }
 
     /// <summary>What the list of movements offers the actor.</summary>

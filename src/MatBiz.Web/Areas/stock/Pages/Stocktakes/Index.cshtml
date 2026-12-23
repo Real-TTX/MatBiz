@@ -1,0 +1,41 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.Stocktakes.IndexModel
+@using MatBiz.Contracts.Stock
+@using MatBiz.Web.Areas.Stock.Pages
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["stock.Stocktakes.Title"].Value;
+    ViewData["PageSub"] = L["stock.Stocktakes.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Stocktakes.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/stock";
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<StocktakeDto>("location", @<text><a href="/stock/Stocktakes/Edit?id=@item.Id">@item.LocationName</a></text>),
+            BizTable.Column<StocktakeDto>("date", @<span class="mat-nowrap">@StockView.Day(item.CountDate)</span>),
+            BizTable.Column<StocktakeDto>("counted", @<span class="mat-nowrap">@item.Counted / @item.Lines</span>),
+            BizTable.Column<StocktakeDto>("differences", @<text>@item.Differences</text>),
+            BizTable.Column<StocktakeDto>("status", @<span class="@StockView.Tone(item.Status)">@StockView.Status(item.Status)</span>),
+        ]);
+}
+@section TopActions {
+    @if (Model.CanBook && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/stock/Stocktakes/Edit" data-stocktake-new>@UiHtml.Icon("plus")<span>@L["stock.Stocktakes.New"]</span></a>
+    }
+}
+<div class="mat-list">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("list-checks", L["stock.Stocktakes.Empty.Title"].Value, L["stock.Stocktakes.Empty.Text"].Value, Model.CanBook ? "/stock/Stocktakes/Edit" : null, L["stock.Stocktakes.New"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

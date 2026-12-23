@@ -1,0 +1,65 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.Locations.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["stock.Locations.Title"].Value;
+    ViewData["PageSub"] = L["stock.Locations.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Locations.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/stock";
+}
+@section TopActions {
+    @if (Model.CanManage && Model.Locations.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="/stock/Locations/Edit" data-location-new>@UiHtml.Icon("plus")<span>@L["stock.Locations.New"]</span></a>
+    }
+}
+@if (Model.Locations.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("pin", L["stock.Locations.Empty.Title"].Value, L["stock.Locations.Empty.Text"].Value, true, Model.CanManage ? "/stock/Locations/Edit" : null, L["stock.Locations.New"].Value))" />
+}
+else
+{
+    <mat-table caption="@L["stock.Locations.Title"]" id="stock-location-list">
+        <thead>
+            <tr>
+                <th scope="col">@L["stock.Column.Location"]</th>
+                <th scope="col">@L["stock.Column.LocationCode"]</th>
+                <th scope="col">@L["stock.Field.Address"]</th>
+                <th scope="col" class="mat-num">@L["stock.Column.Items"]</th>
+                @if (Model.CanManage)
+                {
+                    <th scope="col"><span class="mat-sr-only">@L["lists.Table.Actions"]</span></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var place in Model.Locations)
+            {
+                <tr data-location="@place.Code">
+                    <td class="mat-table__primary" data-label="@L["stock.Column.Location"]">
+                        <a href="/stock?location=@Uri.EscapeDataString(place.Code)&amp;view=all">@place.Name</a>
+                        @if (place.IsDefault)
+                        {
+                            <span class="mat-badge mat-badge--ok">@L["stock.Location.Default"]</span>
+                        }
+                        @if (!place.IsActive)
+                        {
+                            <span class="mat-badge mat-badge--soft">@L["stock.Location.Inactive"]</span>
+                        }
+                    </td>
+                    <td class="mat-mono" data-label="@L["stock.Column.LocationCode"]">@place.Code</td>
+                    <td data-label="@L["stock.Field.Address"]">@(place.Address ?? "\u2013")</td>
+                    <td class="mat-num" data-label="@L["stock.Column.Items"]">@place.Items</td>
+                    @if (Model.CanManage)
+                    {
+                        <td class="mat-table__cell-actions">
+                            <div class="mat-table__actions">
+                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/stock/Locations/Edit?id=@place.Id" aria-label="@L["stock.Locations.EditOne", place.Name]" data-tip="@L["stock.Locations.EditOne", place.Name]">@UiHtml.Icon("edit")</a>
+                            </div>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+}

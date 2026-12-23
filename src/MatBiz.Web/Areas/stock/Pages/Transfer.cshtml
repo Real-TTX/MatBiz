@@ -1,0 +1,42 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.TransferModel
+@using MatBiz.Web.Areas.Stock.Pages
+@{
+    Layout = "_BizLayout";
+    var back = Model.Level is { } shown ? StockView.ItemHref(shown.ItemId) : "/stock";
+    ViewData["Title"] = L["stock.Transfer.Title"].Value;
+    ViewData["PageSub"] = L["stock.Transfer.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Transfer.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/stock";
+}
+@if (Model.Locations.Count < 2)
+{
+    <div class="mat-card">
+        <div class="mat-card__body">
+            <partial name="_MatEmpty" model="@(new EmptyStateModel("pin", L["stock.Transfer.OneLocation.Title"].Value, L["stock.Transfer.OneLocation.Text"].Value, true, Model.CanManage ? "/stock/Locations/Edit" : null, L["stock.Locations.New"].Value))" />
+        </div>
+    </div>
+}
+else
+{
+    <form class="mat-form" method="post" novalidate id="stock-transfer">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="item" kind="picker" label="@L["stock.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="StockView.Chosen(Model.Level)" picker="@StockFormPage.ItemSource"
+                           placeholder="@L["stock.Pick.Placeholder"]" hint="@Model.Places" required full />
+                <mat-field name="from" kind="select" label="@L["stock.Field.From"]" value="@Model.FromLocationId?.ToString("D")" options="Model.Locations" />
+                <mat-field name="to" kind="select" label="@L["stock.Field.To"]" value="@Model.ToLocationId?.ToString("D")" options="@Model.Locations.Prepend(new Choice(string.Empty, L["stock.Field.To.Choose"].Value)).ToList()" required />
+                <mat-field name="Quantity" label="@L["stock.Column.Quantity"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" required />
+                <mat-field name="MovementDate" kind="date-picker" label="@L["stock.Column.Date"]" value="@Model.MovementDate?.ToString("yyyy-MM-dd")" hint="@L["stock.Field.Date.Hint"]" optional max="today" />
+                <mat-field name="Note" label="@L["stock.Field.Note"]" value="@Model.Note" maxlength="500" full />
+            </div>
+        </div>
+        <div class="mat-btn-row mat-btn-row--form">
+            <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-stock-save>@UiHtml.Icon("check")<span>@L["stock.Action.Transfer"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-stock-next>@L["stock.Action.TransferNext"]</button>
+            <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@back">@L["stock.Action.Back"]</a>
+        </div>
+    </form>
+}

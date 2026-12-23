@@ -1,0 +1,123 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.IndexModel
+@using MatBiz.Contracts.Stock
+@using MatBiz.Web.Areas.Stock.Pages
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["stock.Title"].Value;
+    ViewData["PageSub"] = L["stock.Sub"].Value;
+    var list = Model.List;
+    var sum = Model.Summary;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<StockRowDto>("item", @<text><a href="@StockView.ItemHref(item.ItemId)">@item.ItemName</a><span class="mat-hint mat-d-block">@item.ItemNumber · @item.Unit</span></text>),
+            BizTable.Column<StockRowDto>("location", @<text>@(item.LocationName ?? "\u2013")</text>),
+            BizTable.Column<StockRowDto>("onHand", @<text>@StockView.Quantity(item.OnHand)</text>),
+            BizTable.Column<StockRowDto>("reserved", @<text>@StockView.Quantity(item.Reserved)</text>),
+            BizTable.Column<StockRowDto>("available", @<span class="@StockView.AvailableTone(item.Available, item.IsLow) mat-nowrap" data-available>@StockView.Quantity(item.Available)</span>),
+            BizTable.Column<StockRowDto>("reorder", @<text>@(item.ReorderLevel is { } level ? StockView.Quantity(level) : "\u2013")</text>),
+            BizTable.Column<StockRowDto>("value", @<span class="mat-nowrap">@StockView.Money(item.Value, sum.Currency)</span>),
+        ]);
+    var split = sum.Value is null ? [] : sum.Locations.Where(l => l.Value is not (null or 0m)).ToList();
+}
+@section TopActions {
+    @if (Model.CanBook)
+    {
+        <a class="mat-btn mat-btn--primary" href="/stock/Book" data-stock-book>@UiHtml.Icon("plus")<span>@L["stock.Action.Receipt"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="/stock/Transfer" data-stock-transfer>@UiHtml.Icon("arrow-right")<span>@L["stock.Action.Transfer"]</span></a>
+    }
+    <a class="mat-btn mat-btn--secondary" href="/stock/Stocktakes" data-stock-stocktakes>@UiHtml.Icon("list-checks")<span>@L["stock.Action.Stocktakes"]</span></a>
+}
+<div class="mat-stats" id="stock-figures">
+    @if (sum.Value is not null)
+    {
+        <div class="mat-stat" data-figure="value">
+            <span class="mat-stat__label">@L["stock.Figure.Value"]</span>
+            <span class="mat-stat__value mat-nowrap">@StockView.Money(sum.Value, sum.Currency)</span>
+            @foreach (var place in split.Take(3))
+            {
+                <span class="mat-stat__delta mat-muted mat-nowrap">@place.Name @StockView.Money(place.Value, sum.Currency)</span>
+            }
+        </div>
+    }
+    <div class="mat-stat" data-figure="items">
+        <span class="mat-stat__label">@L["stock.Figure.Items"]</span>
+        <span class="mat-stat__value">@StockView.Quantity(sum.ItemsOnHand)</span>
+        <span class="mat-stat__delta mat-muted">@L["stock.Figure.Items.Of", StockView.Quantity(sum.TrackedItems)]</span>
+    </div>
+    <a class="mat-stat" href="/stock?show=reserved&amp;view=all" data-figure="reserved">
+        <span class="mat-stat__label">@L["stock.Figure.Reserved"]</span>
+        <span class="mat-stat__value">@L[sum.ReservedLines == 1 ? "stock.Figure.Reserved.Line" : "stock.Figure.Reserved.Lines", StockView.Quantity(sum.ReservedLines)]</span>
+        <span class="mat-stat__delta mat-muted">@L[sum.ReservedOrders == 1 ? "stock.Figure.Reserved.Order" : "stock.Figure.Reserved.Orders", StockView.Quantity(sum.ReservedOrders)]</span>
+        @if (sum.ReservedValue is > 0m)
+        {
+            <span class="mat-stat__delta mat-muted mat-nowrap">@StockView.Money(sum.ReservedValue, sum.Currency)</span>
+        }
+    </a>
+    <a class="mat-stat@(sum.BelowReorderLevel > 0 ? " mat-stat--warning" : null)" href="/stock?show=low&amp;view=all" data-figure="low">
+        <span class="mat-stat__label">@L["stock.Figure.Low"]</span>
+        <span class="mat-stat__value">@StockView.Quantity(sum.BelowReorderLevel)</span>
+        <span class="mat-stat__delta">@(sum.Shortages == 0 ? L["stock.Figure.Shortages.None"] : L[sum.Shortages == 1 ? "stock.Figure.Shortages.One" : "stock.Figure.Shortages.Count", StockView.Quantity(sum.Shortages)])</span>
+    </a>
+</div>
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <nav class="mat-tabs mat-tabs--pills" aria-label="@L["stock.Filter.Location"]" id="stock-locations">
+            <a class="mat-tab@(Model.Location is null ? " is-active" : null)" href="/stock?view=all" aria-current="@(Model.Location is null ? "page" : null)">@L["stock.Location.All"]</a>
+            @foreach (var place in sum.Locations)
+            {
+                var here = place.Code == Model.Location;
+                <a class="mat-tab@(here ? " is-active" : null)" href="/stock?location=@Uri.EscapeDataString(place.Code)&amp;view=all" aria-current="@(here ? "page" : null)" data-location="@place.Code">@place.Name</a>
+            }
+            <a class="mat-tab" href="/stock/Locations" data-stock-locations>@UiHtml.Icon("settings")<span>@L["stock.Locations.Title"]</span></a>
+        </nav>
+        <div class="mat-list">
+            <partial name="_BizViews" model="list.Views" />
+            <partial name="_MatToolbar" model="list.Toolbar" />
+            @if (list.Result.Items.Count == 0)
+            {
+                <partial name="_MatEmpty" model="@list.Empty("box", L["stock.Empty.Title"].Value, L["stock.Empty.Text"].Value, Model.CanCreateItems ? "/items/Edit" : null, L["items.New"].Value)" />
+            }
+            else
+            {
+                <partial name="_BizTable" model="table" />
+            }
+            <partial name="_MatPager" model="list.Pager" />
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" id="stock-latest">
+            <div class="mat-card__head">
+                <h2 class="mat-card__title mat-flex-grow">@L["stock.Latest.Title"]</h2>
+                <a href="/stock/Movements" data-stock-journal>@L["stock.Movements.Title"]</a>
+            </div>
+            @if (Model.Movements.Count == 0)
+            {
+                <div class="mat-card__body"><p class="mat-muted">@L["stock.Movements.Empty.Text"]</p></div>
+            }
+            else
+            {
+                <ul class="mat-itemlist">
+                    @foreach (var day in Model.Movements)
+                    {
+                        <li class="mat-itemlist__divider">@StockView.Day(day.Key)</li>
+                        @foreach (var m in day)
+                        {
+                            <li class="mat-item mat-item--wrap" data-movement="@m.Kind">
+                                <a class="mat-item__main" href="@StockView.ItemHref(m.ItemId)">
+                                    <span class="mat-item__body">
+                                        <span class="mat-item__title">@m.ItemName</span>
+                                        <span class="mat-item__text">@StockView.Kind(m.Kind) · @m.LocationName@(StockView.Reference(m) is { } reference ? " · " + reference : null)</span>
+                                    </span>
+                                    <span class="mat-item__end mat-nowrap">@StockView.Signed(m.Quantity, m.Unit)</span>
+                                </a>
+                            </li>
+                        }
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

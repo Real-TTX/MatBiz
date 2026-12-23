@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.ReorderModel
+@using MatBiz.Web.Areas.Stock.Pages
+@{
+    Layout = "_BizLayout";
+    var level = Model.Level!;
+    var href = StockView.ItemHref(level.ItemId);
+    ViewData["Title"] = L["stock.Reorder.Title"].Value;
+    ViewData["PageSub"] = level.ItemNumber + " \u00b7 " + level.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (level.ItemName, href), (L["stock.Reorder.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/stock";
+}
+<form class="mat-form" method="post" novalidate id="stock-reorder">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="ReorderLevel" label="@L["stock.Column.Reorder"]" value="@Model.ReorderLevel" inputmode="decimal" maxlength="24" hint="@L["stock.Field.Reorder.Hint"]" />
+            <mat-field name="TargetLevel" label="@L["stock.Field.Target"]" value="@Model.TargetLevel" inputmode="decimal" maxlength="24" hint="@L["stock.Field.Target.Hint"]" />
+        </div>
+    </div>
+    <mat-buttons save="@L["stock.Action.SaveOnly"].Value" back="@href" />
+</form>

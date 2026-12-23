@@ -1,0 +1,30 @@
+@model IReadOnlyList<MatBiz.Contracts.Stock.MovementDto>
+@inject MatBiz.Kernel.Records.IRecordLinks Links
+@using MatBiz.Web.Areas.Stock.Pages
+@* The latest movements of one item (its tab "Bestand"): day, kind, location, quantity, what is there afterwards, what it refers to. *@
+<mat-table caption="@L["stock.Movements.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["stock.Column.Kind"]</th>
+            <th scope="col">@L["stock.Column.Date"]</th>
+            <th scope="col">@L["stock.Column.Location"]</th>
+            <th scope="col" class="mat-num">@L["stock.Column.Quantity"]</th>
+            <th scope="col" class="mat-num">@L["stock.Column.Balance"]</th>
+            <th scope="col">@L["stock.Column.Reference"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var m in Model)
+        {
+            var href = StockView.Href(Links, m);
+            <tr data-movement="@m.Kind">
+                <td class="mat-table__primary" data-label="@L["stock.Column.Kind"]"><span class="@StockView.Tone(m.Kind)">@StockView.Kind(m.Kind)</span></td>
+                <td class="mat-nowrap" data-label="@L["stock.Column.Date"]">@StockView.Day(m.MovementDate)</td>
+                <td data-label="@L["stock.Column.Location"]">@m.LocationName</td>
+                <td class="mat-num" data-label="@L["stock.Column.Quantity"]">@StockView.Signed(m.Quantity)</td>
+                <td class="mat-num" data-label="@L["stock.Column.Balance"]">@StockView.Quantity(m.Balance)</td>
+                <td data-label="@L["stock.Column.Reference"]">@if (href is not null) { <a href="@href">@StockView.Reference(m)</a> } else { @(StockView.Reference(m) ?? "\u2013") }</td>
+            </tr>
+        }
+    </tbody>
+</mat-table>

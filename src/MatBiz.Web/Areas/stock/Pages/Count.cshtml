@@ -1,0 +1,28 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.CountModel
+@using MatBiz.Web.Areas.Stock.Pages
+@{
+    Layout = "_BizLayout";
+    var back = Model.Level is { } shown ? StockView.ItemHref(shown.ItemId) : "/stock";
+    ViewData["Title"] = L["stock.Count.Title"].Value;
+    ViewData["PageSub"] = L["stock.Count.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["stock.Count.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/stock";
+}
+<form class="mat-form" method="post" novalidate id="stock-count">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="item" kind="picker" label="@L["stock.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="StockView.Chosen(Model.Level)" picker="@StockFormPage.ItemSource"
+                       placeholder="@L["stock.Pick.Placeholder"]" hint="@(string.IsNullOrEmpty(Model.Places) ? null : Model.Places)" required full />
+            @if (Model.Locations.Count > 0)
+            {
+                <mat-field name="location" kind="select" label="@L["stock.Column.Location"]" value="@((Model.LocationId ?? Model.DefaultLocation)?.ToString("D"))" options="Model.Locations" />
+            }
+            <mat-field name="Counted" label="@L["stock.Column.Counted"]" value="@Model.Counted" inputmode="decimal" maxlength="24" required />
+            <mat-field name="Note" label="@L["stock.Field.Note"]" value="@Model.Note" maxlength="500" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["stock.Action.Save"].Value" back="@back" />
+</form>

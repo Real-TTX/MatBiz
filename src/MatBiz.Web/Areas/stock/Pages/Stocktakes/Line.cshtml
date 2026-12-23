@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Areas.Stock.Pages.Stocktakes.LineModel
+@using MatBiz.Web.Areas.Stock.Pages
+@using MatBiz.Web.Areas.Stock.Pages.Stocktakes
+@{
+    Layout = "_BizLayout";
+    var take = Model.Stocktake;
+    var line = Model.Line;
+    var back = EditModel.Href(take.Id);
+    var title = line?.ItemName ?? L["stock.Stocktakes.Add"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = line is null ? L["stock.Stocktakes.Add.Sub"].Value : line.ItemNumber + " \u00b7 " + L["stock.Stocktakes.Progress", take.Counted, take.Lines].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Stocktakes.Title"].Value, "/stock/Stocktakes"), (take.LocationName, back), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/stock";
+}
+<form class="mat-form" method="post" novalidate id="stocktake-line">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@take.Id" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (line is null)
+            {
+                <mat-field name="item" kind="picker" label="@L["stock.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="StockView.Chosen(Model.Level)" picker="@StockFormPage.ItemSource"
+                           placeholder="@L["stock.Pick.Placeholder"]" required full />
+            }
+            else
+            {
+                <input type="hidden" name="item" value="@line.ItemId" />
+                <dl class="mat-kv mat-field--full">
+                    <dt>@L["stock.Column.Expected"]</dt>
+                    <dd data-expected>@StockView.Quantity(line.Expected, line.Unit)</dd>
+                </dl>
+            }
+            <mat-field name="Counted" label="@L["stock.Column.Counted"]" value="@Model.Counted" inputmode="decimal" maxlength="24" autofocus="@(line is not null)" full />
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="true" data-count-next>@L["stock.Action.SaveNext"]</button>
+        <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="false" data-count-save>@L["stock.Action.SaveOnly"]</button>
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@back">@L["stock.Action.Back"]</a>
+    </div>
+</form>
