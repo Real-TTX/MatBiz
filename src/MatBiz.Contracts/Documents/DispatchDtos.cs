@@ -146,8 +146,8 @@ public sealed record DispatchProposalDto
 /// <summary>A mail with a document (<c>POST {id}/send</c>). What is null is taken from the proposal.</summary>
 /// <param name="To">The recipients, separated by comma or semicolon.</param>
 /// <param name="Cc">The copies; empty for none.</param>
-/// <param name="Subject">The subject.</param>
-/// <param name="Body">The text; <c>{Link}</c> in it stands for the link.</param>
+/// <param name="Subject">The subject; an empty one is refused (<c>required</c>).</param>
+/// <param name="Body">The text; <c>{Link}</c> in it stands for the link. An empty one is sent empty.</param>
 /// <param name="IncludeLink">Whether a link to the document goes with it; null for the setting of the company.</param>
 /// <param name="AttachFiles">Whether the files go with it; without them the link has to.</param>
 /// <param name="Attempt">

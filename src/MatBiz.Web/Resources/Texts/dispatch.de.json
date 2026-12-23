@@ -90,6 +90,7 @@
   "dispatch.Error.Cancelled": "Der Beleg ist storniert und wird nicht mehr versendet.",
   "dispatch.Error.NoMail": "Richte zuerst den Mailversand ein.",
   "dispatch.Error.NoAddress": "Trage eine Mailadresse ein.",
+  "dispatch.Error.NoSubject": "Trage einen Betreff ein.",
   "dispatch.Error.BadAddress": "„{0}“ ist keine Mailadresse.",
   "dispatch.Error.Nothing": "Schicke die Dateien oder den Link mit.",
   "dispatch.Error.NoPublicUrl": "Trage zuerst die öffentliche Adresse von MatBiz in den Einstellungen ein.",

@@ -46,6 +46,11 @@ internal static partial class DispatchText
 
         var line = Text.In(language, "doc.Mail.Link", url);
         var text = body.TrimEnd();
+        if (text.Length == 0)
+        {
+            return line;
+        }
+
         var last = text.LastIndexOf("\n\n", StringComparison.Ordinal);
         return last < 0 ? text + "\n\n" + line : text[..last] + "\n\n" + line + text[last..];
     }

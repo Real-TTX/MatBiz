@@ -129,13 +129,17 @@ public sealed class DocumentDispatchService
                  ?? throw new BizException("required", "dispatch.Error.NoAddress") { Field = nameof(DispatchInput.To) };
         var cc = Addresses(input.Cc ?? _settings.Get(CopyToSetting), nameof(DispatchInput.Cc));
         var text = await TextAsync(document, type, ct);
-        var subject = DispatchDocuments.Clean(input.Subject) ?? text.Subject;
+
+        // only what is null comes from the template: an empty field is what the person wants, and no mail goes without a subject
+        var subject = input.Subject is null
+            ? text.Subject
+            : DispatchDocuments.Clean(input.Subject) ?? throw new BizException("required", "dispatch.Error.NoSubject") { Field = nameof(DispatchInput.Subject) };
         if (subject.Length > MailLimits.SubjectLength)
         {
             throw new BizException("too_long", "dispatch.Error.TooLong", MailLimits.SubjectLength) { Field = nameof(DispatchInput.Subject) };
         }
 
-        var body = (DispatchDocuments.Clean(input.Body) ?? text.Body).ReplaceLineEndings("\n");
+        var body = (input.Body?.Trim() ?? text.Body).ReplaceLineEndings("\n");
         if (input.IncludeLink == true && !_shares.CanShare)
         {
             throw DocumentShareService.NoPublicUrl();

@@ -54,7 +54,7 @@ public sealed class SendModel(IServiceProvider services, DocumentDispatchService
             try
             {
                 // an empty field is what the person wants, not the proposal
-                var sent = await dispatches.SendAsync(Id, new DispatchInput(To ?? string.Empty, Cc ?? string.Empty, Subject, Body, IncludeLink, AttachFiles, Attempt), automatic: false, ct);
+                var sent = await dispatches.SendAsync(Id, new DispatchInput(To ?? string.Empty, Cc ?? string.Empty, Subject ?? string.Empty, Body ?? string.Empty, IncludeLink, AttachFiles, Attempt), automatic: false, ct);
                 Flash(T("dispatch.Send.Done", sent.To ?? string.Empty));
                 return Redirect(DispatchView.Href(Id));
             }
