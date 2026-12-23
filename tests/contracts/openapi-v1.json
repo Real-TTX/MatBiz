@@ -4609,6 +4609,266 @@
         }
       }
     },
+    "/api/apps/v1/sales/quotes/{id}/mail": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesQuotesByIdMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/quotes/{id}/send": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesQuotesByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/quotes/{id}/sent": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesQuotesByIdSent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/quotes/{id}/dispatches": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesQuotesByIdDispatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/quotes/{id}/shares": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesQuotesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesQuotesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/quotes/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.deleteSalesQuotesByIdSharesByShareId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/sales/orders": {
       "get": {
         "tags": [
@@ -5272,6 +5532,266 @@
         }
       }
     },
+    "/api/apps/v1/sales/orders/{id}/mail": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesOrdersByIdMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/orders/{id}/send": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesOrdersByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/orders/{id}/sent": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesOrdersByIdSent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/orders/{id}/dispatches": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesOrdersByIdDispatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/orders/{id}/shares": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesOrdersByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesOrdersByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/orders/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.deleteSalesOrdersByIdSharesByShareId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/sales/quotes/{id}/order": {
       "post": {
         "tags": [
@@ -5628,6 +6148,266 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/mail": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesDeliveriesByIdMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/send": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesDeliveriesByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/sent": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesDeliveriesByIdSent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/dispatches": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesDeliveriesByIdDispatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/shares": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesDeliveriesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesDeliveriesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.deleteSalesDeliveriesByIdSharesByShareId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
           }
         }
       }
@@ -6217,6 +6997,266 @@
                   "items": {
                     "$ref": "#/components/schemas/DocumentArtifactDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/mail": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/send": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/sent": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesByIdSent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/dispatches": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdDispatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/shares": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingInvoicesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingInvoicesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/invoices/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.deleteInvoicingInvoicesByIdSharesByShareId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
                 }
               }
             }
@@ -6880,6 +7920,266 @@
                   "items": {
                     "$ref": "#/components/schemas/DocumentArtifactDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/mail": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/send": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/sent": {
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesByIdSent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/dispatches": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdDispatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/shares": {
+      "get": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.getInvoicingCreditNotesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.postInvoicingCreditNotesByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/invoicing/credit-notes/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": [
+          "invoicing"
+        ],
+        "operationId": "invoicing.deleteInvoicingCreditNotesByIdSharesByShareId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
                 }
               }
             }
@@ -12075,6 +13375,301 @@
         },
         "description": "The answer of \u0060POST device/poll\u0060 once the person allowed the device: the key, given out exactly once."
       },
+      "DispatchAttachmentDto": {
+        "required": [
+          "fileName",
+          "contentType",
+          "length",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "description": "The name the customer sees (\u0060Rechnung-RE-2026-0431.pdf\u0060)."
+          },
+          "contentType": {
+            "type": "string",
+            "description": "Its type (\u0060application/pdf\u0060, \u0060application/xml\u0060)."
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its size in bytes.",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The hash of its bytes, the same as of the file stored at the issue."
+          }
+        },
+        "description": "A file that goes (or went) with a document: the stored bytes, named by their hash."
+      },
+      "DispatchChannel": {
+        "enum": [
+          "Mail",
+          "Post",
+          "Handover",
+          "Client"
+        ],
+        "description": "The way a document went to the customer (V-11)."
+      },
+      "DispatchDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id.",
+            "format": "uuid"
+          },
+          "channel": {
+            "description": "The way.",
+            "$ref": "#/components/schemas/DispatchChannel"
+          },
+          "state": {
+            "description": "What became of it.",
+            "$ref": "#/components/schemas/DispatchState"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipients of the mail; null for another way."
+          },
+          "cc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The copies."
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject of the mail."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The note of the one who noted it by hand."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispatchAttachmentDto"
+            },
+            "description": "What went with it."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it did not go out (yet), in words."
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often the mail was tried.",
+            "format": "int32"
+          },
+          "isAutomatic": {
+            "type": "boolean",
+            "description": "Whether MatBiz sent it by itself (a series of invoices, E-04)."
+          },
+          "mailId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The mail in the mail log; null for another way.",
+            "format": "uuid"
+          },
+          "shareId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The share whose link was in the mail; null for none.",
+            "format": "uuid"
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was asked for (UTC).",
+            "format": "date-time"
+          },
+          "sent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it went out (UTC); null while it did not.",
+            "format": "date-time"
+          }
+        },
+        "description": "A dispatch of a document: a mail, or a note that it went out another way."
+      },
+      "DispatchInput": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipients, separated by comma or semicolon."
+          },
+          "cc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The copies; empty for none."
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The subject."
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text; \u0060{Link}\u0060 in it stands for the link."
+          },
+          "includeLink": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether a link to the document goes with it; null for the setting of the company."
+          },
+          "attachFiles": {
+            "type": "boolean",
+            "description": "Whether the files go with it; without them the link has to.",
+            "default": true
+          },
+          "attempt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The int DispatchProposalDto.Attempt the person saw: a mail that was sent meanwhile refuses this one (\u0060mail_changed\u0060). Null sends only the first\r\nmail, or the next one after a failure (\u0060mail_sent\u0060, \u0060mail_unclear\u0060).",
+            "format": "int32"
+          }
+        },
+        "description": "A mail with a document (\u0060POST {id}/send\u0060). What is null is taken from the proposal."
+      },
+      "DispatchProposalDto": {
+        "required": [
+          "documentId",
+          "subject",
+          "body",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "description": "The document.",
+            "format": "uuid"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipients; null when neither the document nor its contact has an address."
+          },
+          "cc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The copies (the setting \u0060doc.mail.copyTo\u0060)."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject."
+          },
+          "body": {
+            "type": "string",
+            "description": "The text; \u0060{Link}\u0060 in it stands for the link."
+          },
+          "language": {
+            "type": "string",
+            "description": "The language of the document and of the text."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispatchAttachmentDto"
+            },
+            "description": "The files that go with it."
+          },
+          "canLink": {
+            "type": "boolean",
+            "description": "Whether a link can go with it: the installation has a public address."
+          },
+          "includeLink": {
+            "type": "boolean",
+            "description": "Whether a link goes with it when nobody says otherwise (the setting \u0060doc.mail.includeLink\u0060)."
+          },
+          "canMail": {
+            "type": "boolean",
+            "description": "Whether mails go out in the company at all."
+          },
+          "attempt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Which mail with the document this would be (1 for the first). Sent back in int? DispatchInput.Attempt it makes sure that two people or two clicks\r\nnever send the same mail twice.",
+            "format": "int32"
+          },
+          "last": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The mail before this one; null when there was none. While it waits no other one is sent.",
+                "$ref": "#/components/schemas/DispatchDto"
+              }
+            ]
+          }
+        },
+        "description": "What a mail with a document would be now (\u0060GET {id}/mail\u0060): recipients, subject and text from the template of its type in the language of the document."
+      },
+      "DispatchState": {
+        "enum": [
+          "Waiting",
+          "Sent",
+          "Failed",
+          "Unclear"
+        ],
+        "description": "What became of a dispatch."
+      },
       "DocumentActionDto": {
         "required": [
           "action",
@@ -13344,6 +14939,14 @@
           },
           "currency": {
             "type": "string"
+          },
+          "lastSentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it went to the customer last (V-11); null while it did not.",
+            "format": "date"
           },
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -15725,6 +17328,14 @@
           "currency": {
             "type": "string"
           },
+          "lastSentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it went to the customer last (V-11); null while it did not.",
+            "format": "date"
+          },
           "revision": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -16494,6 +18105,26 @@
           "Failed",
           null
         ]
+      },
+      "MarkSentInput": {
+        "required": [
+          "channel"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "description": "The way: DispatchChannel.Post, DispatchChannel.Handover or DispatchChannel.Client.",
+            "$ref": "#/components/schemas/DispatchChannel"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note (at most 500 characters); null for none."
+          }
+        },
+        "description": "A document that went out another way (\u0060POST {id}/sent\u0060)."
       },
       "MeCompanyChoiceDto": {
         "required": [
@@ -19412,6 +21043,151 @@
           "Credit"
         ],
         "description": "Where an open item stands (V-10)."
+      },
+      "ShareDto": {
+        "required": [
+          "id",
+          "documentId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id (not the token of the link).",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The document.",
+            "format": "uuid"
+          },
+          "state": {
+            "description": "Where it stands.",
+            "$ref": "#/components/schemas/ShareState"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The title above the document; null for its type and number."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The message to the reader."
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who it is for."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether it asks for a password."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The link; null for a person without the right to write the type (whoever has the link reads the document), for a share that does not work any more and\r\nwhile the installation has no public address."
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was made (UTC).",
+            "format": "date-time"
+          },
+          "expires": {
+            "type": "string",
+            "description": "Until when it works (UTC).",
+            "format": "date-time"
+          },
+          "revoked": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was revoked (UTC).",
+            "format": "date-time"
+          },
+          "viewCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How often the document was opened with it.",
+            "format": "int32"
+          },
+          "lastView": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was opened last (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "A share of a document."
+      },
+      "ShareInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The title above the document; null for its type and number."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A message to the reader; null for none."
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who it is for, only seen in the company; null for nobody in particular."
+          },
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How long it works (1 to 365); null for the setting \u0060doc.share.days\u0060.",
+            "format": "int32"
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A password the reader has to enter (at least 6 characters); null for none."
+          }
+        },
+        "description": "A new share of a document (\u0060POST {id}/shares\u0060)."
+      },
+      "ShareState": {
+        "enum": [
+          "Unknown",
+          "Active",
+          "Expired",
+          "Revoked",
+          "Cancelled"
+        ],
+        "description": "Where a share stands."
       },
       "StaffMeDto": {
         "required": [
