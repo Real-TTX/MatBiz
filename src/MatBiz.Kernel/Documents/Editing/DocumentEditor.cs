@@ -7,6 +7,7 @@ using MatBiz.Contracts.Items;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
@@ -31,6 +32,7 @@ internal sealed class DocumentEditor(
     IKernelSettings settings,
     ILineExtensions extensions,
     IModules modules,
+    ICompanyClock clock,
     IServiceProvider services) : IDocumentEditor
 {
     /// <summary>The setting that chooses among the prices of the sources: <see cref="PriceRuleSpecific"/> (the default) or <see cref="PriceRuleLowest"/>.</summary>
@@ -57,7 +59,7 @@ internal sealed class DocumentEditor(
     {
         Write(typeId);
         defaults ??= DocumentDefaults.None;
-        var today = Today();
+        var today = await clock.TodayAsync(ct);
         var term = (await terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
         return new DocumentInput
         {
@@ -382,7 +384,7 @@ internal sealed class DocumentEditor(
     {
         var original = await documents.GetAsync(appId, ct) ?? throw NotFound();
         Write(original.TypeId);
-        var today = Today();
+        var today = await clock.TodayAsync(ct);
         var input = DocumentInputs.From(original);
         return input with
         {
@@ -577,7 +579,7 @@ internal sealed class DocumentEditor(
     /// </summary>
     private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct, bool strict = false)
     {
-        var day = input.DocumentDate ?? Today();
+        var day = input.DocumentDate ?? await clock.TodayAsync(ct);
         ItemLine? line;
         try
         {
@@ -662,15 +664,6 @@ internal sealed class DocumentEditor(
     }
 
     private long Company() => Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");
-
-    /// <summary>Today in the time zone of the one who acts.</summary>
-    private DateOnly Today()
-    {
-        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var found)
-            ? found
-            : TimeZoneInfo.FindSystemTimeZoneById(BizActor.DefaultTimeZone);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(host.Clock.GetUtcNow(), zone).DateTime);
-    }
 
     private static BizException NotFound() => new("not_found", "doc.Error.NotFound");
 }

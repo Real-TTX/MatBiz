@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Lists;
 using MatBiz.Web.Lists;
@@ -55,7 +56,7 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
                 definition = definition with { Filters = [.. definition.Filters.Where(f => f.Options.Count > 0)] };
             }
 
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Service<Kernel.Hosting.IBizHost>().Clock.GetUtcNow(), Zone()).DateTime);
+            var today = await Service<ICompanyClock>().TodayAsync(ct);
             var page = await Documents.ListAsync(DocumentLists.Query(TypeId, state.Request, definition, today), ct);
             List = ListViews.Page(definition, state, DocumentLists.Result(page), Href);
             return Page();
@@ -65,7 +66,4 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
             return refused;
         }
     }
-
-    private TimeZoneInfo Zone() =>
-        TimeZoneInfo.TryFindSystemTimeZoneById(Actor.TimeZone, out var zone) ? zone : TimeZoneInfo.FindSystemTimeZoneById(Kernel.Hosting.BizActor.DefaultTimeZone);
 }

@@ -7,6 +7,7 @@ using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -341,5 +342,13 @@ public sealed class DocumentDraftTests(DocumentsFactory app)
         var traveller = TestActors.Admin(company) with { TimeZone = "Pacific/Pago_Pago" };
         var draft = await app.AsAsync(traveller, sp => sp.GetRequiredService<IDocuments>().CreateAsync(TestDocumentsModule.Note, DocumentsFactory.Input((1m, 1m)) with { PaymentTermDays = 14 }));
         Assert.Equal((new DateOnly(2026, 6, 15), new DateOnly(2026, 6, 29)), (draft.DocumentDate, draft.DueDate!.Value));
+
+        // the editor offers the same day, for a new document and for a copy
+        var (fresh, copy) = await app.AsAsync(traveller, async sp =>
+        {
+            var editor = sp.GetRequiredService<IDocumentEditor>();
+            return (await editor.NewAsync(TestDocumentsModule.Note, new DocumentDefaults(ValidDays: 30)), await editor.CopyAsync(draft.Id));
+        });
+        Assert.Equal((new DateOnly(2026, 6, 15), new DateOnly(2026, 7, 15), new DateOnly(2026, 6, 15)), (fresh.DocumentDate!.Value, fresh.ValidUntil!.Value, copy.DocumentDate!.Value));
     }
 }

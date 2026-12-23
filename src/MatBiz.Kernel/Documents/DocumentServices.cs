@@ -6,6 +6,7 @@ using MatBiz.Contracts.Rights;
 using MatBiz.Contracts.Settings;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Settings;
 using MatBiz.Kernel.Extensions;
@@ -68,6 +69,7 @@ internal static class DocumentServices
             sp.GetRequiredService<IKernelSettings>(),
             sp.GetRequiredService<ILineExtensions>(),
             sp.GetRequiredService<IModules>(),
+            sp.GetRequiredService<ICompanyClock>(),
             sp));
         services.TryAddScoped<IPaymentTerms>(sp => new PaymentTermService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));
