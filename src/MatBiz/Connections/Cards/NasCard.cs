@@ -53,7 +53,7 @@ internal sealed class NasCard(
         return Card(failed ? ConnectionState.Problem : ConnectionState.Connected, failed ? "connections.State.CheckFailed" : "connections.State.Connected", BackupHref, "connections.Open") with
         {
             Facts = Facts(nas, running, state, note),
-            Strip = running.Count > 0 || state.Days.Any(d => d.Status is not null) ? [.. state.Days.Select(d => Day(d, state.Days[^1].Day))] : [],
+            Strip = running.Count > 0 || state.Days.Any(d => d.Status is not null) ? [.. state.Days.Select(Day)] : [],
             Hint = last?.MessageKey is { } why ? Text.T(why) : running.Count == 0 ? Text.T("connections.Nas.NoPlan") : null,
             CanCheck = true,
             CheckHere = true,
@@ -167,7 +167,7 @@ internal sealed class NasCard(
         return facts;
     }
 
-    private static ConnectionDayDto Day(NasDay day, DateOnly today)
+    private static ConnectionDayDto Day(NasDay day)
     {
         var (state, key) = day.Status switch
         {
@@ -175,8 +175,8 @@ internal sealed class NasCard(
             BackupRunStatus.Failed => (ConnectionDayState.Failed, "connections.Nas.Day.Failed"),
             _ => (ConnectionDayState.None, "connections.Nas.Day.None"),
         };
-        var name = CultureInfo.GetCultureInfo(BizLanguages.Current).DateTimeFormat.GetAbbreviatedDayName(day.Day.DayOfWeek);
-        return new ConnectionDayDto(name, state, Text.T(key, UiDates.DayText(day.Day, today)));
+        var names = CultureInfo.GetCultureInfo(BizLanguages.Current).DateTimeFormat;
+        return new ConnectionDayDto(names.GetAbbreviatedDayName(day.Day.DayOfWeek), state, Text.T(key, names.GetDayName(day.Day.DayOfWeek)));
     }
 
     /// <summary>Which targets, as they are saved now: a check holds only for these.</summary>

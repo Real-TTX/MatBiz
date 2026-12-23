@@ -7,6 +7,7 @@ using MatBiz.Contracts.Connections;
 using MatBiz.Contracts.Devices;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Mail;
+using MatBiz.Host.Backup;
 using MatBiz.Host.Connections.Cards;
 using MatBiz.Host.Data;
 using MatBiz.Kernel.Audit;
@@ -229,7 +230,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         Assert.Contains(": gesichert<", card, StringComparison.Ordinal);
         Assert.Contains(": fehlgeschlagen<", card, StringComparison.Ordinal);
         Assert.Contains("Sicherung täglich um 02:30 Uhr auf \\\\nas\\matbiz", card, StringComparison.Ordinal);
-        Assert.Matches("Letzte Sicherung .+ · 3([.,]0)? MB", card);
+        Assert.Matches(@"Letzte Sicherung .+ · 3([.,]0)?\sMB", card);
         Assert.DoesNotContain("aufbewahrt", card, StringComparison.Ordinal);
         Assert.Contains($"href=\"/Settings/Backup/Targets/Edit?id={target.Id}\"", card, StringComparison.Ordinal);
 
@@ -238,7 +239,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         await CheckAsync(client, "nas");
         page = await client.AssertPageAsync(Overview);
         Says(page, "nas", "Connected", "Verbunden", "Geprüft ");
-        Assert.Matches("30 Sicherungen aufbewahrt · 5[.,]9 GB", Card(page, "nas"));
+        Assert.Matches(@"30 Sicherungen aufbewahrt · 5[.,]9\sGB", Card(page, "nas"));
 
         // it does not answer: in words of MatBiz, and what was counted stays
         app.Nas.Answers = false;

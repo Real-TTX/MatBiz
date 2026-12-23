@@ -63,7 +63,8 @@ internal static class HostConnectionServices
 
     /// <summary>
     /// The cards of what the core connects itself (C-10): MatIdentity, mail, NAS and the devices. The check of MatIdentity has an HTTP client of its own
-    /// with the rules of the one of MatCloud: no redirect, no cookies, no header in a log, an answer in time and of a size.
+    /// with the rules of the one of MatCloud: no redirect, no cookies, an answer in time and of a size. It logs nothing itself (an answer that is no HTTP would
+    /// stand in the message of its exception); the check logs what came out in the words of MatBiz.
     /// </summary>
     private static IServiceCollection AddCards(this IServiceCollection services)
     {
@@ -78,7 +79,7 @@ internal static class HostConnectionServices
                 UseCookies = false,
                 ConnectTimeout = TimeSpan.FromSeconds(5),
             })
-            .RedactLoggedHeaders(_ => true);
+            .RemoveAllLoggers();
         services.TryAddScoped<IdentityProbe>();
 
         services.AddConnectionCheck(IdentityCard.ConnectionId);

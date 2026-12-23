@@ -29,7 +29,7 @@ public enum ConnectionDayState
 /// <summary>A day of the strip of a card (C-10), its texts in the language of the reader.</summary>
 /// <param name="Name">Its short name (<c>Mo</c>).</param>
 /// <param name="State">What happened.</param>
-/// <param name="Text">The same in words, for the tip and for screen readers (<c>21. Dez.: gesichert</c>).</param>
+/// <param name="Text">The same in words, for the tip and for screen readers (<c>Montag: gesichert</c>).</param>
 public sealed record ConnectionDayDto(string Name, ConnectionDayState State, string Text);
 
 /// <summary>The button of a <see cref="ConnectionRowDto"/>: a form that asks first and then posts to a page of MatBiz.</summary>
