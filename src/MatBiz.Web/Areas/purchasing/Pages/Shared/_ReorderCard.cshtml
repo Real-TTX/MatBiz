@@ -15,13 +15,13 @@
                         <label class="mat-check" data-reorder-item="@line.ItemNumber">
                             <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.CanOrder" disabled="@(!Model.CanOrder)" />
                             <span class="mat-check__text">
-                                <strong class="mat-nowrap">@PurchasingView.Quantity(line.Quantity, line.Unit)</strong> @line.ItemName
+                                <span><strong>@line.ItemName</strong> · <span class="mat-nowrap">@PurchasingView.Quantity(line.Quantity, line.Unit)</span></span>
                                 <small class="mat-d-block mat-muted">@line.SupplierName · @L["purchasing.Reorder.Each", PurchasingView.Price(line.Price ?? 0m, line.Currency), line.Unit]</small>
                             </span>
                         </label>
                     }
                 </div>
-                <p class="mat-mt-3"><strong>@string.Join(" + ", Model.Totals.Select(t => L["purchasing.Reorder.Total", PurchasingView.Money(t.Net, t.Currency)].Value))</strong> · @(Model.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", Model.Suppliers])</p>
+                <p class="mat-mt-3"><strong>@L["purchasing.Reorder.Total", string.Join(" + ", Model.Totals.Select(t => PurchasingView.Money(t.Net, t.Currency)))]</strong> · @(Model.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", Model.Suppliers])</p>
                 @if (Model.CanOrder)
                 {
                     <button type="submit" class="mat-btn mat-btn--primary" data-reorder-do>@UiHtml.Icon("plus")<span>@L["purchasing.Reorder.Do"]</span></button>

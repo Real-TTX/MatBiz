@@ -268,6 +268,10 @@ async function tableFits(page, scope, view, check, name) {
       const tops = new Set();
       const texts = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
       while (texts.nextNode()) {
+        if (texts.currentNode.parentElement.closest('.mat-d-block')) {
+          continue; // a line of its own below the quantity: the number of an order (W-03)
+        }
+
         const range = document.createRange();
         range.selectNodeContents(texts.currentNode);
         [...range.getClientRects()].filter(r => r.width > 0).forEach(r => tops.add(Math.round(r.top / 8)));

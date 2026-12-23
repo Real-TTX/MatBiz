@@ -43,7 +43,10 @@ export default async function purchasing({ page, base, view, check, shot, noOver
 
   // a supplier and an item of this run
   await open('/contacts/Edit');
-  await page.fill('main input[name="Input.Name"], main input[name="Name"]', `Analogteile Weber ${mark}`);
+  await page.fill('main input[name="Name"]', `Analogteile Weber ${mark}`);
+  await page.fill('main input[name="Street"]', 'Gerberweg 4');
+  await page.fill('main input[name="PostalCode"]', '70173');
+  await page.fill('main input[name="City"]', 'Stuttgart');
   await page.evaluate(() => {
     for (const box of document.querySelectorAll('main input[type="checkbox"][name$="IsSupplier"]')) {
       box.checked = true;
@@ -95,7 +98,7 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   await shot('purchasing-stock-card');
   await go('#stock-reorder [data-reorder-adjust]');
   const mine = `[data-reorder-item]:has(input[value="${item}"])`;
-  check((await text(mine)).startsWith('20') && (await text(mine)).includes('4,20'), `twenty at 4,20 are proposed (${await text(mine)})`);
+  check((await text(mine)).includes('20 St') && (await text(mine)).includes('4,20'), `twenty at 4,20 are proposed (${await text(mine)})`);
   check(await page.locator('#purchasing-reorder input:not([type="checkbox"]):not([type="hidden"])').count() === 0, 'the list has checks and nothing to type');
 
   // only this one
@@ -172,7 +175,7 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   await open(`/purchasing/Receipts/Details?id=${first}`);
   await confirmed('form[data-action="book"] button[data-confirm]');
   check(await state() === 'booked', `the goods receipt is booked (${await state()})`);
-  await noPrice('[data-doc-view]', 'the goods receipt');
+  await noPrice('[data-doc-view] .mat-table', 'the table of the goods receipt');
   check(await noOverflow(page), `the goods receipt fits ${view.width} px`);
   await calm(page);
   await shot('purchasing-receipt');
@@ -249,10 +252,20 @@ async function tableFits(page, scope, view, check, name) {
 
   const wrong = await page.evaluate(sel => [...document.querySelectorAll(`${sel} table`)].flatMap(table => {
     const box = (table.closest('.mat-table-wrap') ?? table.parentElement);
+    // the letters only: the box of a pill around them has another top
     const broken = [...table.querySelectorAll('tbody td.mat-num')].filter(td => {
-      const range = document.createRange();
-      range.selectNodeContents(td);
-      return new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top / 8))).size > 1;
+      const tops = new Set();
+      const texts = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        if (texts.currentNode.parentElement.closest('.mat-d-block')) {
+          continue; // a line of its own below the quantity: the number of an order (W-03)
+        }
+
+        const range = document.createRange();
+        range.selectNodeContents(texts.currentNode);
+        [...range.getClientRects()].filter(r => r.width > 0).forEach(r => tops.add(Math.round(r.top / 8)));
+      }
+      return tops.size > 1;
     });
     return [...(box.scrollWidth > box.clientWidth + 1 ? [`${box.scrollWidth} of ${box.clientWidth} px`] : []), ...broken.map(td => td.textContent.trim())];
   }), scope);

@@ -16,7 +16,7 @@ public static class PurchasingView
         decimal.Round(price, 2) == price ? Money(price, currency) : DocumentFormat.Price(price, Language) + DocumentFormat.Nbsp + DocumentFormat.Symbol(currency);
 
     /// <summary>A quantity with its unit, never broken apart.</summary>
-    public static string Quantity(decimal quantity, string? unit = null) => DocumentFormat.QuantityUnit(quantity, unit, Language);
+    public static string Quantity(decimal quantity, string? unit = null) => (quantity < 0m ? "\u2212" : null) + DocumentFormat.QuantityUnit(Math.Abs(quantity), unit, Language);
 
     /// <summary>A day; a dash for none.</summary>
     public static string Day(DateOnly? day) => DocumentFormat.Date(day, Language);
