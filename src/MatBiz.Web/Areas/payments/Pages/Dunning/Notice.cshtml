@@ -1,0 +1,114 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Dunning.NoticeModel
+@using MatBiz.Contracts.Payments
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@{
+    Layout = "_BizLayout";
+    var n = Model.Notice;
+    var mail = PaymentView.Mail(n.Mail);
+    var levels = n.Items.Any(i => i.Level != n.Level);
+    ViewData["Title"] = n.LevelName + " " + n.Number;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { PaymentView.Day(n.Date), n.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Notices.Title"].Value, PaymentsModule.NoticePages), (n.Number, null) };
+    ViewData["ActiveHref"] = PaymentsModule.DunningPages;
+    ViewData["Width"] = "narrow";
+    string Money(decimal amount) => PaymentView.Money(amount, n.Currency);
+}
+@section TopActions {
+    @if (Model.MayOpen)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@PaymentView.Notice(n.Id)&amp;handler=Pdf" target="_blank" rel="noopener" data-notice-pdf>@UiHtml.Icon("download")<span>@L["payments.Notice.Pdf"]</span></a>
+    }
+}
+@if (n.Mail == DunningMailState.Waiting)
+{
+    <div class="mat-alert mat-alert--info" role="note" data-notice-mail="Waiting">@UiHtml.Icon(PaymentsModule.NoticeIcon)<div class="mat-alert__body">@L["payments.Notice.Waiting"] @n.MailError</div></div>
+}
+else if (n.Mail == DunningMailState.Failed)
+{
+    <div class="mat-alert mat-alert--danger" role="alert" data-notice-mail="Failed">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["payments.Notice.Failed"] @n.MailError</div></div>
+}
+else if (n.Mail == DunningMailState.Unclear)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" data-notice-mail="Unclear">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["payments.Notice.Unclear"]</div></div>
+}
+<div class="mat-card" data-notice="@n.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["payments.Notice.Asks"]</h2>
+        <span class="@mail.Css" data-notice="mail">@mail.Label</span>
+    </div>
+    <mat-table caption="@L["payments.Notice.Asks"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["payments.Column.Document"]</th>
+                <th scope="col">@L["payments.Column.Due"]</th>
+                @if (levels)
+                {
+                    <th scope="col">@L["payments.Column.Level"]</th>
+                }
+                <th scope="col" class="mat-num">@L["payments.Column.Open"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var i in n.Items)
+            {
+                <tr>
+                    <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Document"]"><a href="@PaymentView.Item(i.DocumentAppId)">@(i.DocumentNumber ?? "\u2013")</a></td>
+                    <td class="mat-nowrap" data-label="@L["payments.Column.Due"]">@PaymentView.Day(i.DueDate)</td>
+                    @if (levels)
+                    {
+                        <td data-label="@L["payments.Column.Level"]">@i.LevelName</td>
+                    }
+                    <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Open"]">@Money(i.Open)</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            @if (n.Credit != 0m)
+            {
+                <dt>@L["payments.Dunning.CreditUsed"]</dt>
+                <dd class="mat-num mat-nowrap">@Money(-n.Credit)</dd>
+            }
+            @if (n.Fee != 0m)
+            {
+                <dt>@L["payments.Column.Fee"]</dt>
+                <dd class="mat-num mat-nowrap" data-notice="fee">@Money(n.Fee)</dd>
+            }
+            @if (n.Interest != 0m)
+            {
+                <dt>@L["payments.Column.Interest"]</dt>
+                <dd class="mat-num mat-nowrap" data-notice="interest">@Money(n.Interest)</dd>
+            }
+            <dt><strong>@L["payments.Column.Total"]</strong></dt>
+            <dd class="mat-num mat-nowrap"><strong data-notice="total">@Money(n.Total)</strong></dd>
+            <dt>@L["payments.Column.PayUntil"]</dt>
+            <dd class="mat-num mat-nowrap">@PaymentView.Day(n.PayUntil)</dd>
+            @if (n.MailTo is { } to)
+            {
+                <dt>@L["payments.Notice.MailTo"]</dt>
+                <dd class="mat-num" data-notice="to">@to</dd>
+            }
+        </dl>
+    </div>
+</div>
+@if (n.CanSend)
+{
+    <form class="mat-form" method="post" asp-page-handler="Send" novalidate id="notice-send">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@n.Id" />
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.Notice.Send"]</h2></div>
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="To" type="email" label="@L["payments.Field.MailTo"]" value="@Model.To" maxlength="254" autocomplete="off" required full />
+            </div>
+        </div>
+        <mat-buttons save="@L["payments.Notice.SendDo"].Value" />
+    </form>
+}
+else
+{
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+}

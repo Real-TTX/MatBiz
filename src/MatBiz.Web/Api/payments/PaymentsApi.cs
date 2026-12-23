@@ -23,6 +23,7 @@ public sealed class PaymentsApi : IModuleApi
         ArgumentNullException.ThrowIfNull(module);
         Items(module);
         Payments(module);
+        Dunning(module);
     }
 
     private static void Items(RouteGroupBuilder module)
@@ -101,6 +102,54 @@ public sealed class PaymentsApi : IModuleApi
             .RequireRight(PaymentsModule.Record)
             .Produces<PaymentDto>(StatusCodes.Status201Created);
     }
+
+    /// <summary>
+    /// Levels, the proposal, the run over what a person confirmed, and its letters. A run sent twice writes nothing the second time: what is dunned is named under <c>leftOut</c>.
+    /// </summary>
+    private static void Dunning(RouteGroupBuilder module)
+    {
+        module.MapGet("/dunning/levels", (DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.LevelsAsync(ct))))
+            .RequireRight(PaymentsModule.Read)
+            .Produces<DunningLevelsDto>();
+
+        module.MapPut("/dunning/levels", (DunningLevelsDto input, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.SaveLevelsAsync(input.Levels ?? [], input.Revision, ct))))
+            .RequireRight(PaymentsModule.Manage)
+            .Produces<DunningLevelsDto>();
+
+        module.MapGet("/dunning/proposal", (DateOnly? asOf, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.ProposeAsync(asOf, ct))))
+            .RequireRight(PaymentsModule.Dunning)
+            .Produces<DunningProposalDto>();
+
+        module.MapPost("/dunning/runs", (DunningSelection input, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.RunAsync(input, ct))))
+            .RequireRight(PaymentsModule.Dunning)
+            .Produces<DunningRunDto>();
+
+        module.MapGet("/dunning/notices", (HttpRequest request, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.NoticesAsync(ListRequests.Read(request, dunning.ListDefinition(), pageSize: true), ct))))
+            .RequireRight(PaymentsModule.Read)
+            .Produces<PageResult<DunningNoticeDto>>();
+
+        module.MapGet("/dunning/notices/{id:guid}", (Guid id, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.NoticeAsync(id, ct) ?? throw NoNotice())))
+            .RequireRight(PaymentsModule.Read)
+            .Produces<DunningNoticeDetailDto>();
+
+        module.MapGet("/dunning/notices/{id:guid}/pdf", (Guid id, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            await dunning.NoticePdfAsync(id, ct) is { } file ? Results.File(file.Content, file.ContentType, file.FileName) : throw NoNotice()))
+            .RequireRight(PaymentsModule.Read)
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf");
+
+        module.MapPost("/dunning/notices/{id:guid}/send", (Guid id, DunningMailInput input, DunningService dunning, CancellationToken ct) => CompanyApi.Run(async () =>
+            Results.Ok(await dunning.SendAsync(id, input, ct))))
+            .RequireRight(PaymentsModule.Dunning)
+            .Produces<DunningNoticeDetailDto>();
+    }
+
+    private static BizException NoNotice() => new("not_found", "payments.Error.NoticeNotFound");
 
     /// <summary>Answers a booking with 201 and its address; one whose id is there already (a call that came twice) with 200 and what was booked then.</summary>
     private static async Task<IResult> BookAsync(PaymentService payments, Guid? id, Func<Task<PaymentDto>> book, CancellationToken ct)

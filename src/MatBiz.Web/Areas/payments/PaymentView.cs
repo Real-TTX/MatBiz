@@ -53,6 +53,9 @@ public static class PaymentView
     /// <summary>The page of an item: its document with everything booked on it.</summary>
     public static string Item(Guid document) => PaymentsModule.DocumentPage + "?id=" + document.ToString("D");
 
+    /// <summary>The page of a dunning letter.</summary>
+    public static string Notice(Guid id) => PaymentsModule.DunningPages + "/Notice?id=" + id.ToString("D");
+
     /// <summary>The page of a booking.</summary>
     public static string Payment(Guid id) => PaymentsModule.PaymentPages + "/Details?id=" + id.ToString("D");
 }

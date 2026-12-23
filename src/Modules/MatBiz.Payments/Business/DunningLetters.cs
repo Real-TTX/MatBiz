@@ -135,7 +135,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
         return JsonSerializer.Serialize(
             new LetterInput
             {
-                Title = draft.Level.Name,
+                Title = DunningDefaults.NameIn(draft.Level, language),
                 Number = number,
                 Language = language,
                 RecipientName = recipient.Name ?? draft.Items[0].Item.ContactName,
@@ -150,7 +150,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
                         i.Item.DocumentNumber ?? "\u2013",
                         Day(i.Item.DocumentDate),
                         Day(i.Item.DueDate),
-                        .. levels ? [i.Level.Name] : Array.Empty<string>(),
+                        .. levels ? [DunningDefaults.NameIn(i.Level, language)] : Array.Empty<string>(),
                         Money(i.Item.Open),
                         .. interest ? [Money(i.Interest)] : Array.Empty<string>(),
                     ]),
@@ -278,6 +278,9 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
                 throw new BizException("mail_sent", "payments.Error.MailSent");
             case DunningMailState.Unclear:
                 throw new BizException("mail_unclear", "payments.Error.MailUnclear");
+            case DunningMailState.Failed when (await DeliveryAsync(notice, ct))?.State is { } state and not MailDeliveryState.Failed:
+                // somebody sent that mail once more from the mail log
+                throw state == MailDeliveryState.Sent ? new BizException("mail_sent", "payments.Error.MailSent") : new BizException("mail_waiting", "payments.Error.MailWaiting");
         }
 
         if (notice.Items.All(i => i.OpenItem.Open <= 0m))
@@ -292,7 +295,8 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
             throw new BizException("mail_bad_address", "payments.Error.BadAddress") { Field = nameof(DunningMailInput.To) };
         }
 
-        var language = JsonSerializer.Deserialize<LetterInput>(notice.Letter, BizJson.Options)!.Language;
+        var letter = JsonSerializer.Deserialize<LetterInput>(notice.Letter, BizJson.Options)!;
+        var language = letter.Language;
         var company = await scope.Service<ICompanyReader>().CurrentAsync(ct);
         var text = await scope.Service<IMailTemplates>().RenderAsync(
             notice.MailTemplate,
@@ -300,7 +304,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Number"] = notice.Number,
-                ["Level"] = notice.LevelName,
+                ["Level"] = letter.Title,
                 ["Contact"] = notice.ContactName ?? string.Empty,
                 ["Invoices"] = string.Join(", ", notice.Items.OrderBy(i => i.Id).Select(i => i.OpenItem.DocumentNumber)),
                 ["Total"] = LetterFormat.Money(notice.Total, notice.Currency, language),

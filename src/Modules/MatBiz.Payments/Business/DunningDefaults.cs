@@ -16,6 +16,13 @@ internal static class DunningDefaults
     /// <summary>The template of <paramref name="level"/>.</summary>
     public static string TemplateOf(int level) => Templates[Math.Clamp(level, 1, Templates.Count) - 1];
 
+    /// <summary>The name of a level on a letter in <paramref name="language"/>: one the company left as it came is translated, its own name stays.</summary>
+    public static string NameIn(DunningLevel level, string language)
+    {
+        var key = "payments.Dunning.Level." + level.Level.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return level.Level <= Days.Length && BizLanguages.All.Any(l => Text.In(l, key) == level.Name) ? Text.In(language, key) : level.Name;
+    }
+
     /// <summary>Creates the levels, in the language of the company, when it never had any.</summary>
     public static async Task EnsureAsync(PaymentScope scope, CancellationToken ct)
     {

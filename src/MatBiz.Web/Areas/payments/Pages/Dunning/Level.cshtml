@@ -1,0 +1,29 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Dunning.LevelModel
+@using MatBiz.Payments
+@{
+    Layout = "_BizLayout";
+    var title = Model.Shown ?? L["payments.Level.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["payments.Level.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Levels.Title"].Value, PaymentsModule.LevelPages), (title, null) };
+    ViewData["ActiveHref"] = PaymentsModule.DunningPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="dunning-level">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Place" value="@Model.Place" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["payments.Field.LevelName"]" value="@Model.Name" maxlength="60" required full />
+            <mat-field name="DaysAfter" kind="number" label="@L[Model.Place == 1 ? "payments.Field.DaysAfterDue" : "payments.Field.DaysAfterLast"]" value="@Model.DaysAfter" min="0" max="365" required />
+            <mat-field name="PaymentDays" kind="number" label="@L["payments.Field.PaymentDays"]" value="@Model.PaymentDays" min="0" max="365" required />
+            <mat-field name="Fee" label="@L["payments.Field.Fee"]" value="@Model.Fee" inputmode="decimal" maxlength="12" />
+            <mat-field name="MailTemplate" kind="select" label="@L["payments.Field.MailTemplate"]" value="@Model.MailTemplate" options="MatBiz.Web.Areas.Payments.Pages.Dunning.LevelModel.Templates" />
+            <mat-field name="ChargeInterest" kind="switch" label="@L["payments.Field.ChargeInterest"]" hint="@L["payments.Field.ChargeInterest.Hint"]" value="@(Model.ChargeInterest ? "true" : "false")" full />
+            <mat-field name="LetterText" kind="textarea" label="@L["payments.Field.LetterText"]" hint="@L["payments.Field.LetterText.Hint"]" value="@Model.LetterText" maxlength="2000" rows="4" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["payments.Level.Save"].Value" back="@PaymentsModule.LevelPages" delete-handler="@(Model.MayDelete ? "Delete" : null)" delete-confirm="@L["payments.Level.DeleteConfirm"]" />
+</form>

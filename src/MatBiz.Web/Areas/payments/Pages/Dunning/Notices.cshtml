@@ -1,0 +1,40 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Dunning.NoticesModel
+@using MatBiz.Contracts.Payments
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    var run = Model.Has(PaymentsModule.Dunning);
+    ViewData["Title"] = L["payments.Notices.Title"].Value;
+    ViewData["PageSub"] = L["payments.Notices.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Dunning.Title"].Value, run ? PaymentsModule.DunningPages : null), (L["payments.Notices.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.DunningPages;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<DunningNoticeDto>("number", @<a href="@PaymentView.Notice(item.Id)">@item.Number</a>, mono: true),
+            BizTable.Column<DunningNoticeDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<DunningNoticeDto>("date", @<span class="mat-nowrap">@PaymentView.Day(item.Date)</span>),
+            BizTable.Column<DunningNoticeDto>("level", @<text>@item.LevelName</text>),
+            BizTable.Column<DunningNoticeDto>("payUntil", @<span class="mat-nowrap">@PaymentView.Day(item.PayUntil)</span>, hideOnPhone: true),
+            BizTable.Column<DunningNoticeDto>("total", @<span class="mat-nowrap">@PaymentView.Money(item.Total, item.Currency)</span>),
+            BizTable.Column<DunningNoticeDto>("mail", @<span class="@PaymentView.Mail(item.Mail).Css">@PaymentView.Mail(item.Mail).Label</span>),
+        ],
+        n => [new RowAction("eye", L["payments.Action.Open"].Value, PaymentView.Notice(n.Id))]);
+}
+<div class="mat-list" data-notices>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PaymentsModule.NoticeIcon, L["payments.Notices.Empty.Title"].Value, L["payments.Notices.Empty.Text"].Value, run ? PaymentsModule.DunningPages : null, run ? L["payments.Dunning.Title"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

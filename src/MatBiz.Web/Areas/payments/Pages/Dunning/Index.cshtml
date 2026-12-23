@@ -1,0 +1,92 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Dunning.IndexModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var contacts = Model.Proposal.Contacts;
+    ViewData["Title"] = L["payments.Dunning.Title"].Value;
+    ViewData["PageSub"] = L[contacts.Count == 0 ? "payments.Dunning.Sub.None" : "payments.Dunning.Sub"].Value;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.NoticePages" data-dunning-notices>@UiHtml.Icon(PaymentsModule.NoticeIcon)<span>@L["payments.Notices.Title"]</span></a>
+    <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.LevelPages" data-dunning-levels>@UiHtml.Icon("list")<span>@L["payments.Levels.Title"]</span></a>
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/payments.js" asp-append-version="true"></script>
+}
+@if (contacts.Count == 0)
+{
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("check", L["payments.Dunning.Empty.Title"].Value, L["payments.Dunning.Empty.Text"].Value, false, PaymentsModule.OpenItemPages, L["payments.OpenItems.Title"].Value))" />
+}
+else
+{
+    <form class="mat-form" method="post" novalidate id="dunning-run">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="AsOf" value="@DocumentFormat.Iso(Model.AsOf)" />
+        @foreach (var c in contacts)
+        {
+            var name = c.ContactName ?? c.Items[0].DocumentNumber ?? "\u2013";
+            <div class="mat-card" data-dunning-contact="@c.ContactAppId">
+                <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                    <h2 class="mat-card__title">@name</h2>
+                    <span class="mat-pill mat-pill--danger" data-dunning="level">@c.LevelName</span>
+                </div>
+                <div class="mat-card__body">
+                    <div class="mat-checks" role="group" aria-label="@name">
+                        @if (c.Items.Count > 1)
+                        {
+                            <label class="mat-check" data-check-all hidden>
+                                <input type="checkbox" />
+                                <span class="mat-check__text"><strong>@L["payments.Dunning.All"]</strong></span>
+                            </label>
+                        }
+                        @foreach (var i in c.Items)
+                        {
+                            <label class="mat-check">
+                                <input type="checkbox" name="Items" value="@i.ItemId" checked="@Model.Items.Contains(i.ItemId)" data-check-item />
+                                <span class="mat-check__text"><strong class="mat-mono">@i.DocumentNumber</strong> · <span class="mat-nowrap">@PaymentView.Money(i.Open, c.Currency)</span><br /><small class="mat-text-danger">@L["payments.New.Due", PaymentView.Day(i.DueDate)]</small>@if (i.Level != c.Level) { <small class="mat-muted"> · @i.LevelName</small> }</span>
+                            </label>
+                        }
+                    </div>
+                    @if (c.Total != c.Open || c.Credit != 0m || c.Items.Count > 1)
+                    {
+                        <dl class="mat-kv">
+                            @if (c.Credit != 0m)
+                            {
+                                <dt>@L["payments.Dunning.CreditUsed"]</dt>
+                                <dd class="mat-num mat-nowrap" data-dunning="credit">@PaymentView.Money(-c.Credit, c.Currency)</dd>
+                            }
+                            @if (c.Fee != 0m)
+                            {
+                                <dt>@L["payments.Column.Fee"]</dt>
+                                <dd class="mat-num mat-nowrap" data-dunning="fee">@PaymentView.Money(c.Fee, c.Currency)</dd>
+                            }
+                            @if (c.Interest != 0m)
+                            {
+                                <dt>@L["payments.Column.Interest"]</dt>
+                                <dd class="mat-num mat-nowrap" data-dunning="interest">@PaymentView.Money(c.Interest, c.Currency)</dd>
+                            }
+                            <dt><strong>@L["payments.Column.Total"]</strong></dt>
+                            <dd class="mat-num mat-nowrap"><strong data-dunning="total">@PaymentView.Money(c.Total, c.Currency)</strong></dd>
+                        </dl>
+                    }
+                </div>
+            </div>
+        }
+        @if (Model.MayMail)
+        {
+            <div class="mat-card">
+                <div class="mat-card__body">
+                    <mat-field name="Mail" kind="switch" label="@L["payments.Dunning.Mail"]" value="@(Model.Mail ? "true" : "false")" full />
+                </div>
+            </div>
+        }
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary" id="dunning-do">@UiHtml.Icon("check")<span>@L["payments.Dunning.Do"]</span></button>
+        </div>
+    </form>
+}
