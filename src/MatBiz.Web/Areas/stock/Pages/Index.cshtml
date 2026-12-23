@@ -14,10 +14,10 @@
         [
             BizTable.Column<StockRowDto>("item", @<text><a href="@StockView.ItemHref(item.ItemId)">@item.ItemName</a><span class="mat-hint mat-d-block">@item.ItemNumber · @item.Unit</span></text>),
             BizTable.Column<StockRowDto>("location", @<text>@(item.LocationName ?? "\u2013")</text>),
-            BizTable.Column<StockRowDto>("onHand", @<text>@StockView.Quantity(item.OnHand)</text>),
-            BizTable.Column<StockRowDto>("reserved", @<text>@StockView.Quantity(item.Reserved)</text>),
-            BizTable.Column<StockRowDto>("available", @<span class="@StockView.AvailableTone(item.Available, item.IsLow) mat-nowrap" data-available>@StockView.Quantity(item.Available)</span>),
-            BizTable.Column<StockRowDto>("reorder", @<text>@(item.ReorderLevel is { } level ? StockView.Quantity(level) : "\u2013")</text>),
+            BizTable.Column<StockRowDto>("onHand", @<text>@StockView.Quantity(item.OnHand)</text>, keepLabel: true),
+            BizTable.Column<StockRowDto>("reserved", @<text>@(item.Reserved == 0m ? "\u2013" : StockView.Quantity(item.Reserved))</text>, keepLabel: true),
+            BizTable.Column<StockRowDto>("available", @<span class="@StockView.AvailableTone(item.Available, item.IsLow) mat-nowrap" data-available>@StockView.Quantity(item.Available)</span>, keepLabel: true),
+            BizTable.Column<StockRowDto>("reorder", @<text>@(item.ReorderLevel is { } level ? StockView.Quantity(level) : "\u2013")</text>, hideOnPhone: true),
             BizTable.Column<StockRowDto>("value", @<span class="mat-nowrap">@StockView.Money(item.Value, sum.Currency)</span>),
         ]);
     var split = sum.Value is null ? [] : sum.Locations.Where(l => l.Value is not (null or 0m)).ToList();

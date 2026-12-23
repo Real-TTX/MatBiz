@@ -5,9 +5,11 @@ using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Stock;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Stock;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Stock;
 
@@ -31,6 +33,17 @@ public sealed class StockApiTests(StockFactory app)
             Assert.Equal(nameof(BookingInput.Quantity), (await refused.ProblemAsync(HttpStatusCode.UnprocessableEntity, "below_zero")).GetProperty("field").GetString(), ignoreCase: true);
         }
 
+        // the answer got lost and the client asks again: booked once
+        var key = Guid.NewGuid().ToString();
+        for (var turn = 0; turn < 2; turn++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Api + "bookings", UriKind.Relative)) { Content = JsonContent.Create(new { itemId = item.Id, quantity = -2m }) };
+            request.Headers.Add(ApiHeaders.IdempotencyKey, key);
+            using var answer = await client.SendAsync(request);
+            Assert.Equal((HttpStatusCode.Created, turn == 1), (answer.StatusCode, answer.Headers.Contains("Idempotent-Replayed")));
+            Assert.Equal(8m, (await answer.Content.ReadFromJsonAsync<MovementDto>(PageKit.Json))!.Balance);
+        }
+
         Assert.Equal(9m, (await client.PostJsonAsync<object, MovementDto>(Api + "counts", new { itemId = item.Id, counted = 9m })).Balance);
 
         // a location with an id the client chose: sent again it answers the same one
@@ -52,7 +65,7 @@ public sealed class StockApiTests(StockFactory app)
         Assert.Equal([("HL", 7m), ("WS", 2m)], level.Locations.Select(l => (l.Code, l.OnHand)));
         Assert.Equal((36m, 1), ((await client.GetJsonAsync<StockSummaryDto>(Api + "summary")).Value, (await client.GetJsonAsync<StockSummaryDto>(Api + "summary")).ItemsOnHand));
         Assert.Equal("WS", Assert.Single((await client.GetJsonAsync<PageResult<StockRowDto>>(Api + "levels?location=WS")).Items).LocationCode);
-        Assert.Equal(4, (await client.GetJsonAsync<PageResult<MovementDto>>($"{Api}movements?item={item.Id}")).Total);
+        Assert.Equal(5, (await client.GetJsonAsync<PageResult<MovementDto>>($"{Api}movements?item={item.Id}")).Total);
         Assert.Equal(2, (await client.GetJsonAsync<PageResult<MovementDto>>($"{Api}movements?kind=Transfer")).Matching);
         Assert.Empty((await client.GetJsonAsync<PageResult<ReservationDto>>(Api + "reservations")).Items);
         using (var missing = await client.GetAsync(new Uri(Api + "levels/" + Guid.NewGuid(), UriKind.Relative)))
@@ -216,6 +229,12 @@ public sealed class StockApiTests(StockFactory app)
         Assert.Null((await client.PostJsonAsync<object, MovementDto>(Api + "bookings", new { itemId = item.Id, quantity = 1m, unitCost = 1m })).UnitCost);
         Assert.Equal(43.21m, (await boss.GetJsonAsync<StockLevelDto>(Api + "levels/" + item.Id)).AverageCost);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri(Api + "levels?sort=value", UriKind.Relative))).StatusCode);
+
+        // other modules: a handler in the background gets the cost, one that works for this person does not
+        Task<StockLevelDto?> Read(BizActor actor) => app.AsAsync(actor, sp => sp.GetRequiredService<IStockReader>().LevelAsync(item.Id));
+        Assert.Equal(43.21m, (await Read(TestActors.System(company.Id)))?.AverageCost);
+        var read = await Read(staff);
+        Assert.Equal((4m, null, null), (read?.OnHand, read?.AverageCost, read?.Value));
 
         // no event says it: rules and webhooks read them without any right
         Assert.All(await app.EventsAsync(company.Id), e => Assert.DoesNotContain("43.21", e.Payload.GetRawText(), StringComparison.Ordinal));

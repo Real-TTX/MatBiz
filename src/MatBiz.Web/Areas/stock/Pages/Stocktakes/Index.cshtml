@@ -15,8 +15,8 @@
         [
             BizTable.Column<StocktakeDto>("location", @<text><a href="/stock/Stocktakes/Edit?id=@item.Id">@item.LocationName</a></text>),
             BizTable.Column<StocktakeDto>("date", @<span class="mat-nowrap">@StockView.Day(item.CountDate)</span>),
-            BizTable.Column<StocktakeDto>("counted", @<span class="mat-nowrap">@item.Counted / @item.Lines</span>),
-            BizTable.Column<StocktakeDto>("differences", @<text>@item.Differences</text>),
+            BizTable.Column<StocktakeDto>("counted", @<span class="mat-nowrap">@item.Counted / @item.Lines</span>, keepLabel: true),
+            BizTable.Column<StocktakeDto>("differences", @<text>@item.Differences</text>, keepLabel: true),
             BizTable.Column<StocktakeDto>("status", @<span class="@StockView.Tone(item.Status)">@StockView.Status(item.Status)</span>),
         ]);
 }

@@ -25,7 +25,7 @@
                     @for (var i = 0; i < Model.Columns.Count; i++)
                     {
                         var c = Model.Columns[i];
-                        <td data-label="@c.Header" data-column="@c.Key" class="@(c.Primary ? "mat-table__primary" : null) @(c.Numeric ? "mat-num" : null) @(c.Mono ? "mat-mono" : null) @(c.HideOnPhone ? "mat-hide-sm" : null)">@row.Cells[i]</td>
+                        <td data-label="@c.Header" data-column="@c.Key" class="@(c.Primary ? "mat-table__primary" : null) @(c.Numeric ? "mat-num" : null) @(c.Mono ? "mat-mono" : null) @(c.HideOnPhone ? "mat-hide-sm" : null) @(c.KeepLabel ? "mat-table__keep-label" : null)">@row.Cells[i]</td>
                     }
                     @if (Model.HasActions)
                     {

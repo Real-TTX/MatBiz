@@ -81,9 +81,9 @@
                 {
                     <tr data-location="@place.Code">
                         <td class="mat-table__primary" data-label="@L["stock.Column.Location"]">@place.Name</td>
-                        <td class="mat-num" data-label="@L["stock.Column.OnHand"]">@StockView.Quantity(place.OnHand)</td>
-                        <td class="mat-num" data-label="@L["stock.Column.Reserved"]">@StockView.Quantity(place.Reserved)</td>
-                        <td class="mat-num" data-label="@L["stock.Column.Available"]">@StockView.Quantity(place.Available)</td>
+                        <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.OnHand"]">@StockView.Quantity(place.OnHand)</td>
+                        <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.Reserved"]">@StockView.Quantity(place.Reserved)</td>
+                        <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.Available"]">@StockView.Quantity(place.Available)</td>
                     </tr>
                 }
             </tbody>

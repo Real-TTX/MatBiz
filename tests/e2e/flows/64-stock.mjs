@@ -59,7 +59,7 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
   const name = `Lautsprecherkabel ${mark}`;
   await open('/items/Edit');
   await page.fill('main input[name="Name"]', name);
-  await page.fill('main input[name="SalesPrice"]', '19,90');
+  await page.fill('main input[name="SalesPrice"]', '19.90');
   await go('main form button[type="submit"]:not([formaction])');
   const found = (await (await page.request.get(`${base}/stock?handler=Items&q=${encodeURIComponent(name)}`)).json()).items;
   check(found?.length === 1, `the picker finds the new item (${JSON.stringify(found)})`);
@@ -109,7 +109,8 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
 
   // a transfer into the new location
   await go('#stock-item-actions [data-stock-transfer]');
-  const target = await page.locator('#stock-transfer [name="to"] option', { hasText: mark }).getAttribute('value');
+  const target = await choice(page, '#stock-transfer [name="to"]', mark);
+  check(!!target, 'the new location can be chosen');
   await pick(page, '#stock-transfer [name="to"]', target);
   await page.fill('#stock-transfer [name="Quantity"]', '4');
   await calm(page);
@@ -157,6 +158,18 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
   await calm(page);
   await shot('stock-stocktakes');
 
+  // the new location is given up again: its goods go back, then nobody books there any more
+  await open(`/stock/Transfer?item=${item}`);
+  await pick(page, '#stock-transfer [name="from"]', target);
+  await pick(page, '#stock-transfer [name="to"]', await choice(page, '#stock-transfer [name="to"]', 'Hauptlager'));
+  await page.fill('#stock-transfer [name="Quantity"]', '3');
+  await go('#stock-transfer [data-stock-save]');
+  await open(`/stock/Locations/Edit?id=${target}`);
+  await page.uncheck('#stock-location [name="IsActive"][type="checkbox"]', { force: true });
+  await go('#stock-location button[type="submit"]:not([formaction])');
+  await open('/stock');
+  check(await page.locator(`#stock-locations [data-location="M-${mark}"]`).count() === 0, 'a location out of use is offered no more');
+
   // the journal knows all of it; the order goes, and lets go of its goods
   await open(`/stock/Movements?q=${encodeURIComponent(mark)}&view=all`);
   const journal = await text('main');
@@ -193,6 +206,16 @@ async function pick(page, selector, value) {
   }, [selector, value]);
 }
 
+/** The value behind the words `label` in a select or in a picker of MatUi. */
+async function choice(page, selector, label) {
+  return page.evaluate(([sel, words]) => {
+    const field = document.querySelector(sel);
+    const options = [...((field.closest('.mat-field') ?? field.parentElement).querySelectorAll('option, [data-value]'))];
+    const found = options.find(option => option.textContent.includes(words));
+    return found ? (found.getAttribute('data-value') ?? found.value ?? null) : null;
+  }, [selector, label]);
+}
+
 /** Top of the page, no caret, no toast over it (for a picture). */
 async function calm(page) {
   await page.evaluate(() => {
@@ -215,10 +238,16 @@ async function tableFits(page, scope, view, check, name) {
 
   const wrong = await page.evaluate(sel => [...document.querySelectorAll(`${sel} table`)].flatMap(table => {
     const box = (table.closest('.mat-table-wrap') ?? table.parentElement);
+    // the letters only: the box of a pill around them has another top
     const broken = [...table.querySelectorAll('tbody td.mat-num')].filter(td => {
-      const range = document.createRange();
-      range.selectNodeContents(td);
-      return new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top / 8))).size > 1;
+      const tops = new Set();
+      const texts = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(texts.currentNode);
+        [...range.getClientRects()].filter(r => r.width > 0).forEach(r => tops.add(Math.round(r.top / 8)));
+      }
+      return tops.size > 1;
     });
     return [...(box.scrollWidth > box.clientWidth + 1 ? [`${box.scrollWidth} of ${box.clientWidth} px`] : []), ...broken.map(td => td.textContent.trim())];
   }), scope);

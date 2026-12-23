@@ -102,9 +102,9 @@ else
                             }
                             <span class="mat-hint mat-d-block">@line.ItemNumber · @line.Unit</span>
                         </td>
-                        <td class="mat-num" data-label="@L["stock.Column.Expected"]">@StockView.Quantity(line.Expected)</td>
-                        <td class="mat-num" data-label="@L["stock.Column.Counted"]" data-counted>@(line.Counted is { } counted ? StockView.Quantity(counted) : "\u2013")</td>
-                        <td class="mat-num" data-label="@L["stock.Column.Difference"]">
+                        <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.Expected"]">@StockView.Quantity(line.Expected)</td>
+                        <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.Counted"]" data-counted>@(line.Counted is { } counted ? StockView.Quantity(counted) : "\u2013")</td>
+                        <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.Difference"]">
                             @if (line.Difference is not (null or 0m))
                             {
                                 <span class="mat-pill mat-pill--warn mat-nowrap">@StockView.Signed(line.Difference.Value)</span>

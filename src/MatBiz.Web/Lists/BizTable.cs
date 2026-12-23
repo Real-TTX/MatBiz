@@ -20,6 +20,9 @@ public sealed record BizColumn<T>(string Key, Func<T, IHtmlContent> Cell)
 
     /// <summary>Left out on a phone (the card shows the rest).</summary>
     public bool HideOnPhone { get; init; }
+
+    /// <summary>Keeps its heading in front of the value on a phone: a number that says nothing without its column (<c>mat-table__keep-label</c>).</summary>
+    public bool KeepLabel { get; init; }
 }
 
 /// <summary>A column of a drawn table.</summary>
@@ -29,7 +32,8 @@ public sealed record BizColumn<T>(string Key, Func<T, IHtmlContent> Cell)
 /// <param name="Mono">Monospaced.</param>
 /// <param name="HideOnPhone">Left out on a phone.</param>
 /// <param name="Primary">The main column (the name of the row).</param>
-public sealed record BizTableColumn(string Key, string Header, bool Numeric, bool Mono, bool HideOnPhone, bool Primary);
+/// <param name="KeepLabel">Keeps its heading in front of the value on a phone.</param>
+public sealed record BizTableColumn(string Key, string Header, bool Numeric, bool Mono, bool HideOnPhone, bool Primary, bool KeepLabel = false);
 
 /// <summary>A row of a drawn table: its cells in the order of the columns and its tools.</summary>
 public sealed record BizTableRow(IReadOnlyList<IHtmlContent> Cells, IReadOnlyList<RowAction> Actions);
@@ -81,11 +85,11 @@ public static class BizTable
         return new BizTableModel(
             ListViews.HtmlId(definition) + "-table",
             definition.Title,
-            [.. shown.Select(c => new BizTableColumn(c.Definition.Key, c.Definition.Title, c.Definition.Numeric, c.Draw!.Mono, c.Draw.HideOnPhone, c.Definition.Key == primary))],
+            [.. shown.Select(c => new BizTableColumn(c.Definition.Key, c.Definition.Title, c.Definition.Numeric, c.Draw!.Mono, c.Draw.HideOnPhone, c.Definition.Key == primary, c.Draw.KeepLabel))],
             [.. items.Select(item => new BizTableRow([.. shown.Select(c => c.Draw!.Cell(item))], actions?.Invoke(item) ?? []))]);
     }
 
     /// <summary>A column drawn by <paramref name="cell"/> (in a page: <c>BizTable.Column&lt;NoteDto&gt;("title", @&lt;a …&gt;@item.Title&lt;/a&gt;)</c>).</summary>
-    public static BizColumn<T> Column<T>(string key, Func<T, IHtmlContent> cell, bool mono = false, bool hideOnPhone = false) =>
-        new(key, cell) { Mono = mono, HideOnPhone = hideOnPhone };
+    public static BizColumn<T> Column<T>(string key, Func<T, IHtmlContent> cell, bool mono = false, bool hideOnPhone = false, bool keepLabel = false) =>
+        new(key, cell) { Mono = mono, HideOnPhone = hideOnPhone, KeepLabel = keepLabel };
 }

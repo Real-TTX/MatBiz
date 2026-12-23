@@ -22,7 +22,7 @@
                 <td class="mat-nowrap" data-label="@L["stock.Column.Date"]">@StockView.Day(m.MovementDate)</td>
                 <td data-label="@L["stock.Column.Location"]">@m.LocationName</td>
                 <td class="mat-num" data-label="@L["stock.Column.Quantity"]">@StockView.Signed(m.Quantity)</td>
-                <td class="mat-num" data-label="@L["stock.Column.Balance"]">@StockView.Quantity(m.Balance)</td>
+                <td class="mat-num mat-table__keep-label" data-label="@L["stock.Column.Balance"]">@StockView.Quantity(m.Balance)</td>
                 <td data-label="@L["stock.Column.Reference"]">@if (href is not null) { <a href="@href">@StockView.Reference(m)</a> } else { @(StockView.Reference(m) ?? "\u2013") }</td>
             </tr>
         }
