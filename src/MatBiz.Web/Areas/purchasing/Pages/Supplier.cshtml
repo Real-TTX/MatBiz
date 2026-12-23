@@ -1,0 +1,128 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.SupplierModel
+@using MatBiz.Domain.Documents
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var profile = Model.Profile;
+    var language = Model.Culture;
+    ViewData["Title"] = Model.Contact.Name;
+    ViewData["PageSub"] = Model.Contact.Number;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = Model.Head is null ? "/purchasing" : "/contacts?role=supplier";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+@if (profile.IsBlocked)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-supplier-blocked>
+        <div class="mat-alert__body">@L["purchasing.Supplier.BlockedBecause", profile.BlockReason ?? string.Empty]</div>
+    </div>
+}
+<div class="mat-card" id="purchasing-supplier">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["purchasing.Supplier.Title"]</h2>
+        @if (Model.CanManage)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/purchasing/SupplierEdit?id=@Model.Id" data-supplier-edit>@UiHtml.Icon("edit")<span>@L["purchasing.Action.Edit"]</span></a>
+        }
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["purchasing.Field.CustomerAccount"]</dt>
+            <dd>@(profile.CustomerAccount ?? "\u2013")</dd>
+            <dt>@L["purchasing.Field.PaymentTerm"]</dt>
+            <dd>@(profile.PaymentTermDays switch { null => L["purchasing.Supplier.UsualTerm"].Value, 0 => L["purchasing.Supplier.AtOnce"].Value, { } days => PurchasingView.Days(days) })</dd>
+        </dl>
+    </div>
+</div>
+@if (Model.OrderType is { } type)
+{
+    var states = type.States.ToDictionary(s => s.Key);
+    <div class="mat-card" id="purchasing-supplier-orders">
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["purchasing.Orders.Title"]</h2>
+            @if (type.CanWrite && !profile.IsBlocked)
+            {
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@(type.PagePath)/Edit?contact=@Model.Id" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", type.Name]</span></a>
+            }
+        </div>
+        @if (Model.Orders.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["purchasing.Supplier.NoOrders"]</p></div>
+        }
+        else
+        {
+            <mat-table caption="@L["purchasing.Orders.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["doc.List.Column.Number"]</th>
+                        <th scope="col">@L["doc.List.Column.Date"]</th>
+                        <th scope="col">@L["doc.List.Column.State"]</th>
+                        <th scope="col" class="mat-num">@L["purchasing.Column.Net"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Orders)
+                    {
+                        var state = states.GetValueOrDefault(d.State);
+                        <tr>
+                            <td class="mat-table__primary mat-mono" data-label="@L["doc.List.Column.Number"]"><a href="@(type.PagePath + (d.Phase == DocumentPhase.Draft && type.CanWrite ? "/Edit?id=" : "/Details?id=") + d.Id)">@(d.Number ?? L["doc.Editor.Draft"].Value)</a></td>
+                            <td class="mat-nowrap" data-label="@L["doc.List.Column.Date"]">@DocumentFormat.Date(d.DocumentDate, language)</td>
+                            <td data-label="@L["doc.List.Column.State"]"><span class="@DocumentFormat.Pill(state?.Tone ?? DocumentTone.Neutral)">@(state?.Label ?? d.State)</span></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["purchasing.Column.Net"]">@DocumentFormat.Money(d.NetTotal, d.Currency, language)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+            @if (Model.OrderCount > Model.Orders.Count)
+            {
+                <div class="mat-card__body"><a href="@(type.PagePath)?contact=@Model.Id">@L["purchasing.Supplier.AllOrders", Model.OrderCount]</a></div>
+            }
+        }
+    </div>
+}
+<div class="mat-card" id="purchasing-supplier-conditions">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["purchasing.Conditions.Title"]</h2>
+        @if (Model.CanManage)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/purchasing/Conditions/Edit?supplier=@Model.Id&amp;from=supplier" data-condition-new>@UiHtml.Icon("plus")<span>@L["purchasing.Conditions.New"]</span></a>
+        }
+    </div>
+    @if (Model.Conditions.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["purchasing.Supplier.NoConditions"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["purchasing.Conditions.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["purchasing.Column.Item"]</th>
+                    <th scope="col">@L["purchasing.Column.SupplierSku"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.Price"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.MinQuantity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model.Conditions)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["purchasing.Column.Item"]">
+                            @if (Model.CanManage) { <a href="@PurchasingView.ConditionHref(c.Id, "supplier")">@c.ItemName</a> } else { @c.ItemName }
+                            @if (c.IsPreferred) { <span class="mat-pill mat-pill--ok">@L["purchasing.Column.Preferred"]</span> }
+                            <span class="mat-hint mat-d-block">@c.ItemNumber</span>
+                        </td>
+                        <td data-label="@L["purchasing.Column.SupplierSku"]">@(c.SupplierSku ?? "\u2013")</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["purchasing.Column.Price"]">@PurchasingView.Price(c.Price, c.Currency)</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.MinQuantity"]">@PurchasingView.Quantity(c.MinQuantity, c.Unit)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

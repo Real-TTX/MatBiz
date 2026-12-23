@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
@@ -495,6 +496,62 @@ internal sealed partial class DocumentService
         var items = document.Lines.Where(l => l.Kind == DocumentLineKind.Item).OrderBy(l => l.Position).ToList();
         var ledger = await LedgerAsync(items.Select(l => l.AppId), target.Id, null, ct);
         return [.. items.Select(l => new DocumentOpenQuantity(l.AppId, l.Name, l.Quantity, ledger.Taken(l.AppId), ledger.Drafted(l.AppId), ledger.Open(l.AppId)))];
+    }
+
+    public async Task<IReadOnlyList<DocumentOpenLine>> OpenLinesAsync(OpenLinesQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var (type, target) = (Read(query.TypeId), Read(query.TargetTypeId));
+        var states = query.States.ToList();
+        var lines = db.Set<DocumentLine>().AsNoTracking()
+            .Where(l => l.Kind == DocumentLineKind.Item && l.Document!.TypeId == type.Id && l.Document.Kind == DocumentKind.Regular && states.Contains(l.Document.State));
+        if (query.ItemIds is { } wanted)
+        {
+            var items = wanted.Select(i => (Guid?)i).ToList();
+            lines = lines.Where(l => items.Contains(l.ItemAppId));
+        }
+
+        var found = await lines
+            .OrderBy(l => l.DocumentId).ThenBy(l => l.Position)
+            .Select(l => new
+            {
+                Document = new { l.Document!.AppId, l.Document.Number, l.Document.State, l.Document.Phase, l.Document.DocumentDate, l.Document.ContactAppId, l.Document.ContactName, l.Document.Fields },
+                l.AppId,
+                l.Position,
+                l.ItemAppId,
+                l.ItemNumber,
+                l.Name,
+                l.Unit,
+                l.Fields,
+                l.Quantity,
+            })
+            .ToListAsync(ct);
+        var ledger = await LedgerAsync(found.Select(l => l.AppId), target.Id, null, ct);
+        return
+        [
+            .. found.Select(l => new DocumentOpenLine
+            {
+                DocumentId = l.Document.AppId,
+                Number = l.Document.Number,
+                State = l.Document.State,
+                Phase = l.Document.Phase,
+                DocumentDate = l.Document.DocumentDate,
+                ContactId = l.Document.ContactAppId,
+                ContactName = l.Document.ContactName,
+                Fields = Read<Dictionary<string, JsonElement>>(l.Document.Fields) ?? [],
+                LineId = l.AppId,
+                Position = l.Position,
+                ItemId = l.ItemAppId,
+                ItemNumber = l.ItemNumber,
+                Name = l.Name,
+                Unit = l.Unit,
+                LineFields = Read<Dictionary<string, JsonElement>>(l.Fields) ?? [],
+                Quantity = l.Quantity,
+                Taken = ledger.Taken(l.AppId),
+                Drafted = ledger.Drafted(l.AppId),
+                Open = ledger.Open(l.AppId),
+            }),
+        ];
     }
 
     /// <summary>The ledger of <paramref name="lineIds"/> for documents of <paramref name="targetTypeId"/>, <paramref name="document"/> being the one at hand.</summary>

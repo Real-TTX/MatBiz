@@ -162,6 +162,9 @@ public sealed class FakeContactReader(EditorProbe probe) : IContactReader
     public Task<ContactRef?> FindAsync(Guid appId, CancellationToken ct = default) =>
         Task.FromResult(probe.Contacts.TryGetValue(appId, out var c) ? Ref(c) : null);
 
+    public Task<IReadOnlyList<ContactRef>> FindManyAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<ContactRef>>([.. probe.Contacts.Values.Where(c => appIds.Contains(c.AppId)).Select(Ref)]);
+
     public Task<IReadOnlyList<ContactRef>> SearchAsync(string? text, ContactRole? role = null, int max = 20, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<ContactRef>>([.. probe.Contacts.Values
             .Where(c => string.IsNullOrWhiteSpace(text) || c.Name.Contains(text, StringComparison.OrdinalIgnoreCase) || c.Number.Equals(text, StringComparison.OrdinalIgnoreCase))

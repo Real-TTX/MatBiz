@@ -3,9 +3,11 @@
 @using MatBiz.Web.Documents
 @*
     The head of a document that is only made from another one and moves goods (W-02, a delivery note): the buyer as a card (the one of the document before,
-    the form does not carry it), the dates, reference, subject and the fields of the type, then the address the goods go to as free fields.
+    the form does not carry it), the dates, reference, subject and the fields of the type, then the address the goods go to as free fields. Goods that come in
+    (W-03, a goods receipt) go to no address: they came.
 *@
 @{
+    var comesIn = Model.Type.Direction == MatBiz.Domain.Tax.TaxDirection.Input;
     var form = Model.Form;
     var d = Model.Stored ?? Model.Calculated;
 }
@@ -23,11 +25,25 @@
             </div>
         </div>
         <mat-field name="Input.DocumentDate" kind="date-picker" label="@L["doc.Head.DocumentDate"]" value="@form.DocumentDate" />
-        <mat-field name="Input.SupplyDate" kind="date-picker" label="@L["doc.Fact.DeliveryDate"]" value="@form.SupplyDate" placeholder="@L["doc.Head.DeliveryDate.AtIssue"]" optional />
+        <mat-field name="Input.SupplyDate" kind="date-picker" label="@L[comesIn ? "doc.Fact.ReceiptDate" : "doc.Fact.DeliveryDate"]" value="@form.SupplyDate" placeholder="@L[comesIn ? "doc.Head.ReceiptDate.AtIssue" : "doc.Head.DeliveryDate.AtIssue"]" optional />
         @foreach (var field in Model.Type.Fields)
         {
             var name = "Input.Fields[" + field.Key + "]";
             var value = form.Fields.GetValueOrDefault(field.Key);
+            if (Model.FieldChoices.TryGetValue(field.Key, out var choices))
+            {
+                if (choices.Count > 0)
+                {
+                    <mat-field name="@name" kind="select" label="@field.Label" value="@value" options="choices" />
+                }
+                else
+                {
+                    <input type="hidden" name="@name" value="@value" />
+                }
+
+                continue;
+            }
+
             switch (field.Type)
             {
                 case DocumentFieldType.Bool:
@@ -48,6 +64,8 @@
         <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" />
     </div>
 </div>
+@if (!comesIn)
+{
 <div class="mat-card" data-doc-shipping>
     <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Shipping"]</h2></div>
     <div class="mat-card__body mat-form__grid">
@@ -61,3 +79,4 @@
         <input type="hidden" name="Input.Shipping.Street2" value="@form.Shipping.Street2" />
     </div>
 </div>
+}

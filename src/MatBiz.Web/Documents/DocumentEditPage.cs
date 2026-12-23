@@ -750,6 +750,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         var drawn = DocumentFormBinder.FromInput(input, await Terms.ListAsync(ct), Language);
         (Input.ContactOf, Input.ContactId, Input.Contact, Input.Billing, Input.Shipping) = (drawn.ContactOf, drawn.ContactId, drawn.Contact, drawn.Billing, drawn.Shipping);
         (Input.TaxCase, Input.ExemptionReason, Input.Language, Input.DueDate) = (drawn.TaxCase, drawn.ExemptionReason, drawn.Language, drawn.DueDate);
+        Input.Fields = drawn.Fields;
         (Input.PaymentTerm, Input.TermShown, Input.PaymentTermDays, Input.CashDiscountPercent, Input.CashDiscountDays) =
             (drawn.PaymentTerm, drawn.TermShown, drawn.PaymentTermDays, drawn.CashDiscountPercent, drawn.CashDiscountDays);
 
@@ -951,6 +952,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 .GroupBy(p => p.LineId!.Value)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(p => p.Text).Distinct(StringComparer.Ordinal).ToList()),
             LineNotes = await LineNotesAsync(calculated, ct),
+            FieldChoices = await FieldChoicesAsync(ct),
             Margin = margin,
             MarginMissing = margin is null ? null : MissingCostText(margin.MissingCost),
             Successors = [.. types.Where(t => t.Predecessors.Contains(TypeId) && t.CanWrite)],

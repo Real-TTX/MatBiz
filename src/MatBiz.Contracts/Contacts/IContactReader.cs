@@ -14,6 +14,9 @@ public interface IContactReader
     /// <summary>A contact in short; null when there is none with this id in the company (or it is deleted).</summary>
     Task<ContactRef?> FindAsync(Guid appId, CancellationToken ct = default);
 
+    /// <summary>The contacts of <paramref name="appIds"/> that exist, in no particular order.</summary>
+    Task<IReadOnlyList<ContactRef>> FindManyAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default);
+
     /// <summary>
     /// Contacts whose name, number, e-mail, city or VAT id contains <paramref name="text"/> (empty: the first by name), only <see cref="ContactStatus.Active"/>
     /// ones, of <paramref name="role"/> when given, at most <paramref name="max"/>, by name.

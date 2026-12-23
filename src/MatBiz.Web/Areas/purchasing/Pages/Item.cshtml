@@ -1,0 +1,90 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.ItemModel
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Item.Name;
+    ViewData["PageSub"] = Model.Item.Number;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = Model.Head is null ? "/purchasing" : "/items";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+<div class="mat-card" id="purchasing-sources">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["purchasing.Sources.Title"]</h2>
+        @if (Model.CanManage && Model.Sources.Count > 0)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/purchasing/Conditions/Edit?item=@Model.Id&amp;from=item" data-condition-new>@UiHtml.Icon("plus")<span>@L["purchasing.Sources.Add"]</span></a>
+        }
+    </div>
+    @if (Model.Sources.Count == 0)
+    {
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["purchasing.Sources.Empty"]</p>
+            @if (Model.CanManage)
+            {
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <a class="mat-btn mat-btn--primary" href="/purchasing/Conditions/Edit?item=@Model.Id&amp;from=item" data-condition-new>@UiHtml.Icon("plus")<span>@L["purchasing.Sources.Add"]</span></a>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["purchasing.Sources.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["purchasing.Column.Supplier"]</th>
+                    <th scope="col">@L["purchasing.Column.SupplierSku"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.Price"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.MinQuantity"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.LeadTime"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model.Sources)
+                {
+                    <tr data-source="@c.SupplierNumber" data-preferred="@(c.IsPreferred ? "true" : null)">
+                        <td class="mat-table__primary" data-label="@L["purchasing.Column.Supplier"]">
+                            @if (Model.CanManage) { <a href="@PurchasingView.ConditionHref(c.Id, "item")">@c.SupplierName</a> } else { @c.SupplierName }
+                            @if (c.IsPreferred) { <span class="mat-pill mat-pill--ok">@L["purchasing.Column.Preferred"]</span> }
+                            @if (c.SupplierBlocked) { <span class="mat-pill mat-pill--error">@L["purchasing.Supplier.Blocked"]</span> }
+                        </td>
+                        <td data-label="@L["purchasing.Column.SupplierSku"]">@(c.SupplierSku ?? "\u2013")</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["purchasing.Column.Price"]">@PurchasingView.Price(c.Price, c.Currency)</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.MinQuantity"]">@PurchasingView.Quantity(c.MinQuantity, c.Unit)</td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.LeadTime"]">@PurchasingView.Days(c.LeadTimeDays)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>
+@if (Model.OnOrder is { } way)
+{
+    <div class="mat-card" id="purchasing-onorder">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.OnOrder.Title"]</h2></div>
+        <mat-table caption="@L["purchasing.OnOrder.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["purchasing.Column.Order"]</th>
+                    <th scope="col">@L["purchasing.Field.ExpectedDate"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.Quantity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in way.Orders)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["purchasing.Column.Order"]"><a href="/purchasing/Details?id=@o.OrderId">@o.Number</a></td>
+                        <td class="mat-nowrap" data-label="@L["purchasing.Field.ExpectedDate"]">@PurchasingView.Day(o.ExpectedDate)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["purchasing.Column.Quantity"]">@PurchasingView.Quantity(o.Quantity, Model.Item.UnitLabel)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}

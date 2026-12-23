@@ -19,6 +19,13 @@ public abstract class DocumentPageModel(IServiceProvider services) : UiPageModel
     /// <summary>The document type of the page (<c>sales.quote</c>).</summary>
     protected abstract string TypeId { get; }
 
+    /// <summary>
+    /// The choices of a field of the type that is no free text (W-03: the location of a goods receipt), by its key: value and name. A field with an empty
+    /// list is not shown at all. None by default.
+    /// </summary>
+    protected virtual Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> FieldChoicesAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<Choice>>>(new Dictionary<string, IReadOnlyList<Choice>>());
+
     /// <summary>The documents of the core.</summary>
     protected IDocuments Documents => Service<IDocuments>();
 

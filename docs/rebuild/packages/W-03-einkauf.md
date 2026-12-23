@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [W-01, V-01, V-05]
-status: offen
+status: in-arbeit
 ---
 
 # W-03 · Modul Einkauf

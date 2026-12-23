@@ -4,6 +4,7 @@ using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
@@ -34,6 +35,7 @@ internal sealed class DocumentEditor(
     ILineExtensions extensions,
     IModules modules,
     ICompanyClock clock,
+    IPurchaseReader purchasing,
     IServiceProvider services) : IDocumentEditor
 {
     /// <summary>The setting that chooses among the prices of the sources: <see cref="PriceRuleSpecific"/> (the default) or <see cref="PriceRuleLowest"/>.</summary>
@@ -69,6 +71,7 @@ internal sealed class DocumentEditor(
             ValidUntil = defaults.ValidDays is { } days and > 0 ? today.AddDays(days) : null,
             IntroText = defaults.IntroText,
             ClosingText = defaults.ClosingText,
+            Fields = defaults.Fields,
             PaymentTermDays = term?.NetDays ?? 0,
             CashDiscountPercent = term?.CashDiscountPercent ?? 0m,
             CashDiscountDays = term?.CashDiscountDays ?? 0,
@@ -110,9 +113,10 @@ internal sealed class DocumentEditor(
             Language = snapshot.Language,
         };
 
-        // the goods go to the billing address unless the contact has another one for shipping
+        // the goods go to the billing address unless the contact has another one for shipping; what a supplier sends goes to neither
+        var bought = type.Direction == TaxDirection.Input;
         var billing = Address(snapshot.Billing, snapshot, person);
-        var shipping = snapshot.Shipping.AppId == snapshot.Billing.AppId ? null : Address(snapshot.Shipping, snapshot, person);
+        var shipping = bought || snapshot.Shipping.AppId == snapshot.Billing.AppId ? null : Address(snapshot.Shipping, snapshot, person);
 
         var profile = await taxes.ForCompanyAsync(ct);
         var taxCase = snapshot.TaxCase is { Length: > 0 } own && profile.Case(own) is { } known && known.Direction == type.Direction
@@ -138,12 +142,21 @@ internal sealed class DocumentEditor(
         var first = input.ContactId is null;
         var untouched = !first || (input.PaymentTermDays == (standard?.NetDays ?? 0) && input.CashDiscountPercent == (standard?.CashDiscountPercent ?? 0m)
             && input.CashDiscountDays == (standard?.CashDiscountDays ?? 0));
-        var term = snapshot.PaymentTermDays is { } days
+
+        // what the contact has to pay us in is not what we have to pay a supplier in (W-03)
+        var supplier = bought ? await purchasing.SupplierAsync(contactId, ct) : null;
+        var ownDays = bought ? supplier?.PaymentTermDays : snapshot.PaymentTermDays;
+        if (type.Fields.Any(f => f.Key == PurchasingDocuments.CustomerAccount))
+        {
+            result = result with { Fields = WithField(input.Fields, PurchasingDocuments.CustomerAccount, supplier?.CustomerAccount) };
+        }
+
+        var term = ownDays is { } days
             ? list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault()
             : standard;
         return result with
         {
-            PaymentTermDays = untouched ? snapshot.PaymentTermDays ?? term?.NetDays ?? 0 : input.PaymentTermDays,
+            PaymentTermDays = untouched ? ownDays ?? term?.NetDays ?? 0 : input.PaymentTermDays,
             CashDiscountPercent = untouched ? term?.CashDiscountPercent ?? 0m : input.CashDiscountPercent,
             CashDiscountDays = untouched ? term?.CashDiscountDays ?? 0 : input.CashDiscountDays,
             DueDate = first ? input.DueDate : null,
@@ -157,13 +170,14 @@ internal sealed class DocumentEditor(
     public async Task<DocumentLineInput> ResolveLineAsync(string typeId, DocumentInput input, Guid itemId, decimal quantity, decimal? typed = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (Write(typeId).OnlyFromSource)
+        var type = Write(typeId);
+        if (type.OnlyFromSource)
         {
             throw new BizException("invalid", "doc.Error.OnlyFromSource") { Field = nameof(LineRequest.ItemId) };
         }
 
         var group = await PriceGroupAsync(input, ct);
-        var (line, offer) = await PriceAsync(input, input.PriceMode, itemId, quantity, group, ct, strict: true);
+        var (line, offer) = await PriceAsync(type.Direction, input, input.PriceMode, itemId, quantity, group, ct, strict: true);
         if (line is null)
         {
             throw new BizException("not_found", "doc.Error.ItemNotFound") { Field = nameof(LineRequest.ItemId) };
@@ -176,19 +190,23 @@ internal sealed class DocumentEditor(
             ItemNumber = line.Number,
             Name = line.Name,
             Description = line.Description,
-            Quantity = quantity,
+            Quantity = typed is null && offer?.MinQuantity is { } least && quantity > 0m && quantity < least ? least : quantity,
             Unit = string.IsNullOrWhiteSpace(line.UnitLabel) ? line.Unit : line.UnitLabel,
             UnitPrice = typed ?? offer?.Price ?? 0m,
             RateClass = line.RateClass,
             PriceSource = typed is null ? offer?.Label : null,
             PriceMissing = typed is null && offer is null,
+            Fields = offer?.Fields is { Count: > 0 } known
+                ? type.LineFields.Where(f => known.ContainsKey(f.Key)).ToDictionary(f => f.Key, f => JsonSerializer.SerializeToElement(known[f.Key]), StringComparer.Ordinal)
+                : null,
         };
     }
 
     public async Task<DocumentInput> RepriceAsync(string typeId, DocumentInput input, bool recognise = false, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (!Write(typeId).ShowPrices)
+        var type = Write(typeId);
+        if (!type.ShowPrices)
         {
             return input;
         }
@@ -212,7 +230,7 @@ internal sealed class DocumentEditor(
                 continue;
             }
 
-            var (found, offer) = await PriceAsync(input, input.PriceMode, item, line.Quantity, group, ct);
+            var (found, offer) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, ct);
             if (line.PriceSource is null)
             {
                 // a stored line whose price is what the item gives now counts as the item's (its source is not stored)
@@ -231,7 +249,8 @@ internal sealed class DocumentEditor(
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
-        if (!Write(typeId).ShowPrices)
+        var type = Write(typeId);
+        if (!type.ShowPrices)
         {
             // nobody sees a price here that could follow: the ones of the document before stay
             return new PricesFollowed(after, []);
@@ -280,14 +299,14 @@ internal sealed class DocumentEditor(
             }
 
             // a price typed by hand is not what the item gave before; it stays
-            var (_, then) = await PriceAsync(before, before.PriceMode, item, was.Quantity, groupBefore, ct);
+            var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, ct);
             if (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4))
             {
                 lines.Add(line);
                 continue;
             }
 
-            var (_, now) = await PriceAsync(after, after.PriceMode, item, line.Quantity, groupAfter, ct);
+            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, ct);
             if (now is null)
             {
                 // the item has no price under the new head (a price of the contact before): it stays, and the page says so
@@ -350,7 +369,8 @@ internal sealed class DocumentEditor(
     public async Task<PriceModeResult> SwitchPriceModeAsync(string typeId, DocumentInput input, PriceMode priceMode, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (!Write(typeId).ShowPrices)
+        var type = Write(typeId);
+        if (!type.ShowPrices)
         {
             return new PriceModeResult(input, []);
         }
@@ -379,10 +399,10 @@ internal sealed class DocumentEditor(
             if (line.Kind == DocumentLineKind.Item && line.ItemId is { } item && input.PriceMode != priceMode)
             {
                 // the item's price (marked, or equal to what the item gives in the old mode) is taken in the new mode; a missing item keeps the line
-                var (_, before) = await PriceAsync(input, input.PriceMode, item, line.Quantity, group, ct);
+                var (_, before) = await PriceAsync(type.Direction, input, input.PriceMode, item, line.Quantity, group, ct);
                 if (line.PriceSource is not null || (before is not null && Rounding.Commercial(before.Price, 4) == Rounding.Commercial(line.UnitPrice, 4)))
                 {
-                    var (_, after) = await PriceAsync(input, priceMode, item, line.Quantity, group, ct);
+                    var (_, after) = await PriceAsync(type.Direction, input, priceMode, item, line.Quantity, group, ct);
                     if (after is not null)
                     {
                         lines.Add(line with { UnitPrice = after.Price, PriceSource = after.Label });
@@ -529,7 +549,10 @@ internal sealed class DocumentEditor(
     public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var priced = Write(typeId).ShowPrices;
+        var type = Write(typeId);
+
+        // what is bought has no margin
+        var priced = type.ShowPrices && type.Direction == TaxDirection.Output;
         var itemLines = (input.Lines ?? []).Where(l => l.Kind == DocumentLineKind.Item && l.ItemId is not null).ToList();
         if (!priced || !Actor.Has(ItemRights.PurchasePrices) || !items.Available || itemLines.Count == 0)
         {
@@ -580,9 +603,9 @@ internal sealed class DocumentEditor(
 
     /// <summary>
     /// The item's line (null when the item is gone or the module is off) and the price that wins for it: the item's own (for everybody) and the offers of the price sources of the modules that are
-    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price.
+    /// on, chosen by <c>doc.priceRule</c>; null when nobody has a price. What is bought (<paramref name="direction"/>) never has the sales price.
     /// </summary>
-    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct, bool strict = false)
+    private async Task<(ItemLine? Line, PriceOffer? Offer)> PriceAsync(TaxDirection direction, DocumentInput input, PriceMode mode, Guid itemId, decimal quantity, string? group, CancellationToken ct, bool strict = false)
     {
         var day = input.DocumentDate ?? await clock.TodayAsync(ct);
         ItemLine? line;
@@ -602,7 +625,7 @@ internal sealed class DocumentEditor(
         }
 
         var offers = new List<PriceOffer>();
-        if (line.UnitPrice is { } own)
+        if (direction == TaxDirection.Output && line.UnitPrice is { } own)
         {
             // the label is the hint of the line: none for the sales price, "Sonderpreis" for a price of quantity, group or period
             offers.Add(new PriceOffer(own, ItemSource, line.FromTier ? Text.In(Actor.Language, "doc.Price.Tier") : string.Empty, PriceSpecificity.General));
@@ -615,7 +638,8 @@ internal sealed class DocumentEditor(
             var request = new PriceRequest(input.ContactId, itemId, quantity, day, mode, currency, group);
             foreach (var source in sources)
             {
-                if (await RecordParts.Make<IPriceSource>(services, source.Implementation).ResolveAsync(request, ct) is { } offer)
+                var prices = RecordParts.Make<IPriceSource>(services, source.Implementation);
+                if (prices.Direction == direction && await prices.ResolveAsync(request, ct) is { } offer)
                 {
                     offers.Add(offer);
                 }
@@ -648,6 +672,18 @@ internal sealed class DocumentEditor(
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers
+
+    private static Dictionary<string, JsonElement> WithField(IReadOnlyDictionary<string, JsonElement>? fields, string key, string? value)
+    {
+        var all = new Dictionary<string, JsonElement>(fields ?? new Dictionary<string, JsonElement>(), StringComparer.Ordinal);
+        all.Remove(key);
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            all[key] = JsonSerializer.SerializeToElement(value.Trim());
+        }
+
+        return all;
+    }
 
     private static DocumentAddressDto Address(ContactAddressRef address, ContactSnapshot contact, string? person) => new()
     {

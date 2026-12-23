@@ -48,6 +48,8 @@
   "audit.Record.items.image": "Picture",
   "audit.Record.items.price": "Price",
   "audit.Record.stock.setting": "Reorder level",
+  "audit.Record.purchasing.condition": "Purchase condition",
+  "audit.Record.purchasing.supplier": "Supplier",
   "audit.Record.kernel.attachment": "File",
   "audit.Record.kernel.documentLine": "Line",
   "audit.Record.kernel.documentShare": "Share",

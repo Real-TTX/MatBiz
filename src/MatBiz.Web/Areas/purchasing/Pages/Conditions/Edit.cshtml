@@ -1,0 +1,44 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Conditions.EditModel
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = L[stored is null ? "purchasing.Conditions.New" : "purchasing.Conditions.Edit"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = stored is null ? L["purchasing.Conditions.Edit.Sub"].Value : stored.ItemName + " \u00b7 " + stored.SupplierName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Orders.Title"].Value, "/purchasing"), (L["purchasing.Conditions.Title"].Value, "/purchasing/Conditions"), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/purchasing";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-from="@Model.From" novalidate id="purchasing-condition">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="From" value="@Model.From" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (stored is null)
+            {
+                <mat-field name="item" kind="picker" label="@L["purchasing.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.ChosenItem"
+                           picker="source-url=/purchasing/Conditions/Edit?handler=Items" placeholder="@L["purchasing.Pick.Item"]" required full />
+                <mat-field name="supplier" kind="picker" label="@L["purchasing.Column.Supplier"]" value="@Model.SupplierId?.ToString("D")" options="Model.ChosenSupplier"
+                           picker="source-url=/purchasing/Conditions/Edit?handler=Suppliers" placeholder="@L["purchasing.Pick.Supplier"]" required full />
+            }
+            <mat-field name="Price" label="@L["purchasing.Field.Price"]" value="@Model.Price" inputmode="decimal" maxlength="24" required />
+            <mat-field name="Currency" kind="picker" label="@L["purchasing.Column.Currency"]" value="@Model.Currency" options="PlaceChoices.Currencies(Model.Currency)" />
+            <mat-field name="MinQuantity" label="@L["purchasing.Column.MinQuantity"]" value="@Model.MinQuantity" inputmode="decimal" maxlength="24" />
+            <mat-field name="LeadTimeDays" label="@L["purchasing.Field.LeadTime"]" value="@Model.LeadTimeDays" inputmode="numeric" maxlength="3" />
+            <mat-field name="SupplierSku" label="@L["purchasing.Column.SupplierSku"]" value="@Model.SupplierSku" maxlength="100" full />
+            @if (stored?.IsPreferred == true)
+            {
+                <input type="hidden" name="IsPreferred" value="true" />
+                <p class="mat-muted mat-field--full" data-condition-preferred>@L["purchasing.Conditions.IsPreferred"]</p>
+            }
+            else
+            {
+                <mat-field name="IsPreferred" kind="switch" label="@L["purchasing.Field.Preferred"]" value="@(Model.IsPreferred ? "true" : "false")" hint="@L["purchasing.Field.Preferred.Hint"]" full />
+            }
+        </div>
+    </div>
+    <mat-buttons save="@L["purchasing.Action.Save"].Value" back="@Model.Back(Model.SupplierId, Model.ItemId)" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["purchasing.Conditions.DeleteConfirm"]" />
+</form>

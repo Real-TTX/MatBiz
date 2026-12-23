@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.SupplierEditModel
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    var href = PurchasingView.SupplierHref(Model.Id);
+    ViewData["Title"] = L["purchasing.Supplier.Title"].Value;
+    ViewData["PageSub"] = Model.Contact.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (Model.Contact.Name, href), (L["purchasing.Supplier.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = "/contacts?role=supplier";
+}
+<form class="mat-form" method="post" novalidate id="purchasing-supplier-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="CustomerAccount" label="@L["purchasing.Field.CustomerAccount"]" value="@Model.CustomerAccount" maxlength="100" hint="@L["purchasing.Field.CustomerAccount.Hint"]" />
+            <mat-field name="PaymentTermDays" label="@L["purchasing.Field.PaymentTermDays"]" value="@Model.PaymentTermDays" inputmode="numeric" maxlength="4" hint="@L["purchasing.Field.PaymentTermDays.Hint"]" />
+            <mat-field name="IsBlocked" kind="switch" label="@L["purchasing.Field.Blocked"]" value="@(Model.IsBlocked ? "true" : "false")" full />
+            <mat-field name="BlockReason" label="@L["purchasing.Field.BlockReason"]" value="@Model.BlockReason" maxlength="500" show-if="IsBlocked" show-value="true" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["purchasing.Action.Save"].Value" back="@href" />
+</form>

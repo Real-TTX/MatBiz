@@ -318,10 +318,11 @@
             timer = setTimeout(calculate, 150);
         };
 
-        // the answer for an item writes only what nobody changed since the question; quantity and discount are the person's
+        // the answer for an item writes only what nobody changed since the question; the quantity comes back as it was typed, or as the least one of a
+        // supplier, the discount is the person's
         const takeItem = async () => {
             const mine = ++choice;
-            const names = ['Name', 'Description', 'Unit', 'UnitPrice', 'RateClass'];
+            const names = ['Name', 'Description', 'Quantity', 'Unit', 'UnitPrice', 'RateClass'];
             const sent = Object.fromEntries(names.map(name => [name, field(name)?.value]));
             const ask = post(form, itemUrl);
             pending.add(ask);
@@ -345,6 +346,14 @@
                     const key = name.charAt(0).toLowerCase() + name.slice(1);
                     if (el && (!(name in sent) || el.value === sent[name])) {
                         setValue(el, answer.line[key] ?? '');
+                    }
+                }
+
+                // what is known for the fields of the type (the supplier's number of the item)
+                for (const [key, value] of Object.entries(answer.line.fields || {})) {
+                    const el = form.elements.namedItem('Line.Fields[' + key + ']');
+                    if (el instanceof HTMLInputElement) {
+                        setValue(el, value ?? '');
                     }
                 }
 

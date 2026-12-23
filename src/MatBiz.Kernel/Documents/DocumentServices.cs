@@ -74,6 +74,7 @@ internal static class DocumentServices
             sp.GetRequiredService<ILineExtensions>(),
             sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<ICompanyClock>(),
+            sp.GetRequiredService<Contracts.Purchasing.IPurchaseReader>(),
             sp));
         services.TryAddScoped<IPaymentTerms>(sp => new PaymentTermService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<ICompanyReader>()));

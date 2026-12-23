@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Conditions.IndexModel
+@using MatBiz.Contracts.Purchasing
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["purchasing.Conditions.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Conditions.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Orders.Title"].Value, "/purchasing"), (L["purchasing.Conditions.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/purchasing";
+    var list = Model.List;
+    var none = list.Result.Total == 0;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ConditionDto>("item", @<text>@if (Model.CanManage) { <a href="@PurchasingView.ConditionHref(item.Id)">@item.ItemName</a> } else { <a href="@PurchasingView.ItemHref(item.ItemId)">@item.ItemName</a> }<span class="mat-hint mat-d-block">@item.ItemNumber</span></text>),
+            BizTable.Column<ConditionDto>("supplier", @<text>@item.SupplierName@if (item.IsPreferred) { <text> </text><span class="mat-pill mat-pill--ok">@L["purchasing.Column.Preferred"]</span> }@if (item.SupplierBlocked) { <text> </text><span class="mat-pill mat-pill--error">@L["purchasing.Supplier.Blocked"]</span> }</text>),
+            BizTable.Column<ConditionDto>("sku", @<text>@(item.SupplierSku ?? "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<ConditionDto>("price", @<span class="mat-nowrap">@PurchasingView.Price(item.Price, item.Currency)</span>),
+            BizTable.Column<ConditionDto>("min", @<span class="mat-nowrap">@PurchasingView.Quantity(item.MinQuantity, item.Unit)</span>, keepLabel: true),
+            BizTable.Column<ConditionDto>("leadTime", @<span class="mat-nowrap">@PurchasingView.Days(item.LeadTimeDays)</span>, keepLabel: true),
+        ]);
+}
+@if (Model.CanManage && !none)
+{
+    @section TopActions {
+        <a class="mat-btn mat-btn--primary" href="/purchasing/Conditions/Edit" data-condition-new>@UiHtml.Icon("plus")<span>@L["purchasing.Conditions.New"]</span></a>
+    }
+}
+<div class="mat-list">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("tag", L["purchasing.Conditions.Empty.Title"].Value, L["purchasing.Conditions.Empty.Text"].Value, Model.CanManage ? "/purchasing/Conditions/Edit" : null, L["purchasing.Conditions.New"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -317,7 +317,7 @@ internal sealed class PrintDocumentBuilder(
                     Add(T("doc.Fact.SupplyPeriod"), T("doc.Fact.Period", fmt.Date(from), fmt.Date(to)));
                     break;
                 case PrintFacts.SupplyDate:
-                    Add(T(type.MovesGoods ? "doc.Fact.DeliveryDate" : "doc.Fact.SupplyDate"), fmt.Date(document.SupplyDate ?? document.SupplyDateTo));
+                    Add(T(!type.MovesGoods ? "doc.Fact.SupplyDate" : type.Direction == TaxDirection.Input ? "doc.Fact.ReceiptDate" : "doc.Fact.DeliveryDate"), fmt.Date(document.SupplyDate ?? document.SupplyDateTo));
                     break;
                 case PrintFacts.DueDate when type.ShowPrices && document.ValidUntil is null && AsksForPayment(document, type):
                     Add(T("doc.Fact.DueDate"), fmt.Date(document.DueDate));

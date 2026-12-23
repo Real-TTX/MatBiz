@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Purchasing (W-03, id "purchasing"): the kernel, EF Core and the texts of the build come from src/Modules/Directory.Build.props. -->
+
+</Project>

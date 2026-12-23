@@ -503,10 +503,12 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         // what the page drew stays the measure of what is saved (data of a module that is off is kept); an emptied quantity is named, never 1
         var taken = DocumentFormBinder.Line(resolved, Language);
         taken.Drawn = line.Drawn;
-        taken.Quantity = line.Quantity;
+
+        // the price of a supplier is for a least quantity (W-03): a smaller one becomes that
+        taken.Quantity = resolved.Quantity == quantity ? line.Quantity : DocumentFormat.Number(resolved.Quantity, Language);
         taken.DiscountPercent = line.DiscountPercent;
         taken.TaxCase = line.TaxCase;
-        taken.Fields = line.Fields;
+        taken.Fields = resolved.Fields is null ? line.Fields : new Dictionary<string, string?>(line.Fields.Concat(taken.Fields).GroupBy(f => f.Key).Select(g => g.Last()), StringComparer.Ordinal);
         taken.Ext = line.Ext;
         taken.SourceLineId = line.SourceLineId;
         return (taken, unknown);

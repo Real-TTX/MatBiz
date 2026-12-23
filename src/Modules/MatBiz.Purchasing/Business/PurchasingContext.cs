@@ -1,0 +1,76 @@
+using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
+using MatBiz.Contracts.Contacts;
+using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Purchasing;
+using MatBiz.Contracts.Stock;
+using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Settings;
+using MatBiz.Purchasing.Data;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Purchasing.Business;
+
+/// <summary>
+/// What the services of the module share in one call: the actor, the module's database, the documents of the core and the readers of the other modules,
+/// each taken when first needed.
+/// </summary>
+internal sealed class PurchasingContext(IServiceProvider services)
+{
+    public IBizHost Host { get; } = services.GetRequiredService<IBizHost>();
+
+    public PurchasingDbContext Db => field ??= services.GetRequiredService<PurchasingDbContext>();
+
+    public IDocuments Documents => field ??= services.GetRequiredService<IDocuments>();
+
+    public ISettingValues Settings => field ??= services.GetRequiredService<IModuleSettings<PurchasingModule>>();
+
+    /// <summary>The contacts, asked anew each time like the two below: the kernel answers with the module's or the empty reader.</summary>
+    public IContactReader Contacts => services.GetRequiredService<IContactReader>();
+
+    public IItemReader Items => services.GetRequiredService<IItemReader>();
+
+    public IStockReader Stock => services.GetRequiredService<IStockReader>();
+
+    public BizActor Actor => Host.Actor;
+
+    /// <summary>The actor's company.</summary>
+    /// <exception cref="BizException"><c>no_company</c>.</exception>
+    public long Company => Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");
+
+    /// <summary>Demands a right of the module and a company.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public void Demand(string right)
+    {
+        Actor.Demand(right);
+        _ = Company;
+    }
+
+    /// <summary>
+    /// The person who acts, able to read orders for as long as the result lives: whoever only books goods in works on an order whose prices nobody
+    /// shows him. What is read inside must leave without a price.
+    /// </summary>
+    public IDisposable ReadOrders() =>
+        Host.RunAs(Actor with { Rights = new HashSet<string>(Actor.Rights, StringComparer.Ordinal) { PurchasingRights.Read, PurchasingRights.Receive } });
+
+    /// <summary>Today in the company.</summary>
+    public Task<DateOnly> TodayAsync(CancellationToken ct) => services.GetRequiredService<ICompanyClock>().TodayAsync(ct);
+
+    /// <summary>The currency of the company.</summary>
+    public async Task<string> CurrencyAsync(CancellationToken ct) => (await services.GetRequiredService<ICompanyReader>().CurrentAsync(ct)).Currency;
+}
+
+/// <summary>The errors of the module: a code, a text of the catalogue and the field of the input it belongs to.</summary>
+internal static class PurchasingError
+{
+    public static BizException Of(string code, string key, string? field, params object[] args) => new(code, key, args) { Field = field };
+
+    /// <summary>The trimmed text, null for an empty one, refused when it is longer than <paramref name="max"/>.</summary>
+    public static string? Clean(string? text, int max, string field)
+    {
+        var clean = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        return clean is null || clean.Length <= max ? clean : throw Of("too_long", "purchasing.Error.TooLong", field, max);
+    }
+}

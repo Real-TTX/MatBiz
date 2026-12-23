@@ -22,6 +22,8 @@
   "search.Group.staff.employee": "Beschäftigte",
   "search.Group.stock.location": "Lagerorte",
   "search.Group.stock.stocktake": "Inventuren",
+  "search.Group.purchasing.order": "Bestellungen",
+  "search.Group.purchasing.receipt": "Wareneingänge",
   "search.Group.payments.payment": "Zahlungen",
   "search.Group.payments.dunningNotice": "Mahnungen"
 }

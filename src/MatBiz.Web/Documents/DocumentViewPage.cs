@@ -189,6 +189,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Panel = await PanelAsync(document, ct),
             Dispatch = type.CanBeSent && document.IssuedAt is not null && DocumentDispatchService.Latest(await Service<DocumentDispatchService>().ListAsync(Id, ct)) is { } last ? DispatchView.Line(last) : null,
             ShowsPaper = ShowsPaper,
+            FieldChoices = await FieldChoicesAsync(ct),
             RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(own ?? record, ct)],
             Tabs = await RecordView.TabsAsync(contributions, own ?? record, [new RecordTabDto("doc.view", type.Name, Icon, href)], attachments is null ? "doc.view" : "doc.attachments", ct),
         };

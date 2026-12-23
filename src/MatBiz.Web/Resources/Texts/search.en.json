@@ -22,6 +22,8 @@
   "search.Group.staff.employee": "Employees",
   "search.Group.stock.location": "Locations",
   "search.Group.stock.stocktake": "Stocktakes",
+  "search.Group.purchasing.order": "Purchase orders",
+  "search.Group.purchasing.receipt": "Goods receipts",
   "search.Group.payments.payment": "Payments",
   "search.Group.payments.dunningNotice": "Dunning letters"
 }

@@ -168,6 +168,9 @@ public sealed class DocumentEditorView
     /// <summary>The problems of each line (by its id), for the table: the page of the line shows them at their fields.</summary>
     public IReadOnlyDictionary<Guid, IReadOnlyList<string>> LineProblems { get; init; } = new Dictionary<Guid, IReadOnlyList<string>>();
 
+    /// <summary>The choices of the fields of the type that are no free text, by their key (<see cref="DocumentPageModel.FieldChoicesAsync"/>).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Choice>> FieldChoices { get; init; } = new Dictionary<string, IReadOnlyList<Choice>>();
+
     /// <summary>What the module notes at a line (by its id): it stops nothing.</summary>
     public IReadOnlyDictionary<Guid, string> LineNotes { get; init; } = new Dictionary<Guid, string>();
 
@@ -249,6 +252,9 @@ public sealed class DocumentDetailsView
     /// <summary>The handler that takes it over (<see cref="DocumentViewPage.SuccessorHandler"/>).</summary>
     public string SuccessorHandler { get; init; } = DocumentViewPage.DefaultSuccessorHandler;
 
+    /// <summary>The choices of the fields of the type that are no free text, by their key (<see cref="DocumentPageModel.FieldChoicesAsync"/>).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Choice>> FieldChoices { get; init; } = new Dictionary<string, IReadOnlyList<Choice>>();
+
     /// <summary>The attachments of the record, on its tab (<c>?tab=attachments</c>); null on the page of the document.</summary>
     public AttachmentsView? Attachments { get; init; }
 
@@ -290,6 +296,11 @@ public sealed class DocumentDetailsView
     {
         ArgumentNullException.ThrowIfNull(field);
         var value = Document.Fields[field.Key];
+        if (FieldChoices.TryGetValue(field.Key, out var choices))
+        {
+            return choices.FirstOrDefault(c => c.Value == value.ToString())?.Label ?? "\u2013";
+        }
+
         return (field.Type, value.ValueKind) switch
         {
             (DocumentFieldType.Date, System.Text.Json.JsonValueKind.String) when DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) =>

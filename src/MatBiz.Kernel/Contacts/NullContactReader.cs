@@ -12,6 +12,8 @@ public sealed class NullContactReader : IContactReader
 
     public Task<ContactRef?> FindAsync(Guid appId, CancellationToken ct = default) => Task.FromResult<ContactRef?>(null);
 
+    public Task<IReadOnlyList<ContactRef>> FindManyAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ContactRef>>([]);
+
     public Task<IReadOnlyList<ContactRef>> SearchAsync(string? text, ContactRole? role = null, int max = 20, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<ContactRef>>([]);
 

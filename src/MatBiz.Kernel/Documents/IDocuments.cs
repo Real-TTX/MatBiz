@@ -1,4 +1,6 @@
+using System.Text.Json;
 using MatBiz.Contracts.Documents;
+using MatBiz.Domain.Documents;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -94,6 +96,12 @@ public interface IDocuments
     /// <summary>How much of each item line of a document is taken, drafted and still open for documents of <paramref name="targetTypeId"/>.</summary>
     Task<IReadOnlyList<DocumentOpenQuantity>> OpenQuantitiesAsync(Guid appId, string targetTypeId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The item lines of every document of a type in some states with what is taken of each for another type (W-03: what purchase orders still expect), in
+    /// the order of the documents. The rights to read both types are needed; no price is among it. A few queries, however many documents there are.
+    /// </summary>
+    Task<IReadOnlyList<DocumentOpenLine>> OpenLinesAsync(OpenLinesQuery query, CancellationToken ct = default);
+
     /// <summary>Whether the stored content of an issued document still gives its hash.</summary>
     Task<DocumentVerificationDto> VerifyAsync(Guid appId, CancellationToken ct = default);
 
@@ -121,6 +129,64 @@ public interface IDocuments
 /// <param name="Number">The number of that one.</param>
 /// <param name="IsCountered">Whether <paramref name="DocumentId"/> takes it back; else it was made from it.</param>
 public sealed record DocumentOrigin(Guid DocumentId, Guid Id, string TypeId, string? Number, bool IsCountered);
+
+/// <summary>Which lines <see cref="IDocuments.OpenLinesAsync"/> reads.</summary>
+/// <param name="TypeId">The type of the documents.</param>
+/// <param name="TargetTypeId">The type of the documents that take from them.</param>
+/// <param name="States">Only documents in one of these states.</param>
+/// <param name="ItemIds">Only lines of these items; null for every item line.</param>
+public sealed record OpenLinesQuery(string TypeId, string TargetTypeId, IReadOnlyList<string> States, IReadOnlyCollection<Guid>? ItemIds = null);
+
+/// <summary>An item line of a document with what is taken of it (<see cref="IDocuments.OpenLinesAsync"/>).</summary>
+public sealed record DocumentOpenLine
+{
+    /// <summary>The document.</summary>
+    public required Guid DocumentId { get; init; }
+
+    /// <summary>Its number; null for a draft that has none.</summary>
+    public string? Number { get; init; }
+
+    /// <summary>Its state.</summary>
+    public required string State { get; init; }
+
+    public DocumentPhase Phase { get; init; }
+
+    public DateOnly DocumentDate { get; init; }
+
+    public Guid? ContactId { get; init; }
+
+    public string? ContactName { get; init; }
+
+    /// <summary>The fields of the type at the document.</summary>
+    public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    /// <summary>The line.</summary>
+    public required Guid LineId { get; init; }
+
+    public int Position { get; init; }
+
+    public Guid? ItemId { get; init; }
+
+    public string? ItemNumber { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    public string? Unit { get; init; }
+
+    /// <summary>The fields of the type at the line.</summary>
+    public IReadOnlyDictionary<string, JsonElement> LineFields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+    public decimal Quantity { get; init; }
+
+    /// <summary>Taken on issued documents.</summary>
+    public decimal Taken { get; init; }
+
+    /// <summary>Taken on drafts.</summary>
+    public decimal Drafted { get; init; }
+
+    /// <summary>What may still be taken.</summary>
+    public decimal Open { get; init; }
+}
 
 /// <summary>Which issued documents <see cref="IDocuments.IssuedAsync"/> reads.</summary>
 /// <param name="TypeIds">The document types.</param>

@@ -74,6 +74,8 @@
   "doc.Error.SourceRequired": "This document is made from an order. Open the order and create it there.",
   "doc.Error.OnlyFromSource": "Only lines of the order go here. You can add a text.",
   "doc.Fact.DeliveryDate": "Delivery date",
+  "doc.Fact.ReceiptDate": "Date received",
+  "doc.Head.ReceiptDate.AtIssue": "Day of booking",
   "doc.Head.DeliveryDate.AtIssue": "Day of issue",
   "doc.List.Empty.Source": "Open an order and create the first one there.",
   "doc.Error.Dpi": "The resolution lies between {0} and {1} dpi.",

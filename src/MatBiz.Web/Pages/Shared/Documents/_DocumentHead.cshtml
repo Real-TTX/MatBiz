@@ -74,8 +74,12 @@
             @if (Model.Addresses.Count > 1)
             {
                 <mat-field name="Input.BillingChoice" kind="select" label="@L["doc.Head.Billing"]" value="@form.BillingChoice" options="Model.Addresses" />
-                <mat-field name="Input.ShippingChoice" kind="select" label="@L["doc.Head.Shipping"]" value="@form.ShippingChoice"
-                           options="@(new List<Choice> { new(DocumentEditPage.SameChoice, L["doc.Head.Shipping.Same"].Value) }.Concat(Model.Addresses))" />
+                @* what is bought goes to no address of the supplier (W-03) *@
+                @if (Model.Type.Direction == MatBiz.Domain.Tax.TaxDirection.Output)
+                {
+                    <mat-field name="Input.ShippingChoice" kind="select" label="@L["doc.Head.Shipping"]" value="@form.ShippingChoice"
+                               options="@(new List<Choice> { new(DocumentEditPage.SameChoice, L["doc.Head.Shipping.Same"].Value) }.Concat(Model.Addresses))" />
+                }
             }
             @if (invoiceEmail)
             {

@@ -48,6 +48,8 @@
   "audit.Record.items.image": "Bild",
   "audit.Record.items.price": "Preis",
   "audit.Record.stock.setting": "Meldebestand",
+  "audit.Record.purchasing.condition": "Einkaufskondition",
+  "audit.Record.purchasing.supplier": "Lieferant",
   "audit.Record.kernel.attachment": "Datei",
   "audit.Record.kernel.documentLine": "Position",
   "audit.Record.kernel.documentShare": "Freigabe",

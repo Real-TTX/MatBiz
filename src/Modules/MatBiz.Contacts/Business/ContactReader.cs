@@ -21,6 +21,12 @@ internal sealed class ContactReader(IBizHost host, ContactsDbContext db) : ICont
     public async Task<ContactRef?> FindAsync(Guid appId, CancellationToken ct = default) =>
         host.Actor.CompanyId is null ? null : await db.Contact.AsNoTracking().Where(c => c.AppId == appId).Select(Ref).FirstOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<ContactRef>> FindManyAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(appIds);
+        return host.Actor.CompanyId is null || appIds.Count == 0 ? [] : await db.Contact.AsNoTracking().Where(c => appIds.Contains(c.AppId)).Select(Ref).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<ContactRef>> SearchAsync(string? text, ContactRole? role = null, int max = 20, CancellationToken ct = default)
     {
         if (host.Actor.CompanyId is null)

@@ -19,6 +19,9 @@
     var position = 0;
     var priced = Model.Type.ShowPrices;
 
+    // what comes from a supplier goes to no address of the supplier (W-03)
+    var bought = Model.Type.Direction == MatBiz.Domain.Tax.TaxDirection.Input;
+
     // what another module offers as the next step stands above what the document itself can do
     var next = Model.RecordActions.Where(a => a.Tone == MatBiz.Contracts.Records.RecordTone.Primary).ToList();
     var offered = Model.RecordActions.Except(next).ToList();
@@ -69,7 +72,7 @@
                         <dt>@L["doc.Head.Billing"]</dt>
                         <dd>@Address(d.BillingAddress)</dd>
                     }
-                    @if (d.ShippingAddress is not null || !priced)
+                    @if (!bought && (d.ShippingAddress is not null || !priced))
                     {
                         <dt>@L["doc.Head.Shipping"]</dt>
                         <dd>@Address(d.ShippingAddress ?? d.BillingAddress)</dd>
@@ -78,7 +81,7 @@
                     <dd>@DocumentFormat.Date(d.DocumentDate, language)</dd>
                     @if (d.SupplyDate is { } supply)
                     {
-                        <dt>@L[priced ? "doc.Head.SupplyDate" : "doc.Fact.DeliveryDate"]</dt>
+                        <dt>@L[priced ? "doc.Head.SupplyDate" : bought ? "doc.Fact.ReceiptDate" : "doc.Fact.DeliveryDate"]</dt>
                         <dd>@DocumentFormat.Date(supply, language)</dd>
                     }
                     @if (d.ValidUntil is { } until)
@@ -118,7 +121,7 @@
                         <dt>@L["doc.Head.Subject"]</dt>
                         <dd>@subject</dd>
                     }
-                    @foreach (var field in Model.Type.Fields.Where(f => f.Type != DocumentFieldType.Date && d.Fields.ContainsKey(f.Key)))
+                    @foreach (var field in Model.Type.Fields.Where(f => f.Type != DocumentFieldType.Date && d.Fields.ContainsKey(f.Key) && !(Model.FieldChoices.TryGetValue(f.Key, out var offered) && offered.Count == 0)))
                     {
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using MatBiz.Domain;
+using MatBiz.Domain.Tax;
 
 namespace MatBiz.Contracts.Documents;
 
@@ -15,6 +17,9 @@ public sealed record DocumentDefaults(PriceMode PriceMode = PriceMode.Net, int? 
 {
     /// <summary>Net prices, nothing else.</summary>
     public static DocumentDefaults None { get; } = new();
+
+    /// <summary>The fields of the type a new document starts with (W-03: where the goods of an order go); null for none.</summary>
+    public IReadOnlyDictionary<string, JsonElement>? Fields { get; init; }
 }
 
 /// <summary>The margin of a document (V-05): its net total less quantity times purchase price of its items.</summary>
@@ -86,7 +91,14 @@ public sealed record PriceRequest(Guid? ContactId, Guid ItemId, decimal Quantity
 /// <param name="Source">The key of the source (<c>&lt;module&gt;.&lt;name&gt;</c>).</param>
 /// <param name="Label">What the editor shows beside the price (<c>Rahmenvertrag 2026</c>), in the language of the one who acts.</param>
 /// <param name="Specificity">For the contact, its group or everybody.</param>
-public sealed record PriceOffer(decimal Price, string Source, string Label, PriceSpecificity Specificity);
+public sealed record PriceOffer(decimal Price, string Source, string Label, PriceSpecificity Specificity)
+{
+    /// <summary>The least quantity the price is for (W-03: a supplier delivers no less): a new line takes at least that; null for none.</summary>
+    public decimal? MinQuantity { get; init; }
+
+    /// <summary>What the source knows for the fields of the line (<c>LineFields</c> of the type; W-03: the supplier's number of the item); null for nothing.</summary>
+    public IReadOnlyDictionary<string, string>? Fields { get; init; }
+}
 
 /// <summary>
 /// A source of prices of another module (V-05; E-15 brings the first, contract prices): the document editor asks every source of the modules that
@@ -95,6 +107,9 @@ public sealed record PriceOffer(decimal Price, string Source, string Label, Pric
 /// </summary>
 public interface IPriceSource
 {
+    /// <summary>The documents the source has prices for: sales (the default) or purchases. The others never ask it.</summary>
+    TaxDirection Direction => TaxDirection.Output;
+
     /// <summary>The price of <paramref name="request"/>; null when the source has none.</summary>
     Task<PriceOffer?> ResolveAsync(PriceRequest request, CancellationToken ct = default);
 }

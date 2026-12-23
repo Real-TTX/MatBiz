@@ -74,6 +74,8 @@
   "doc.Error.SourceRequired": "Dieser Beleg entsteht aus einem Auftrag. Öffne ihn und leg ihn dort an.",
   "doc.Error.OnlyFromSource": "Hier stehen nur Positionen des Auftrags. Einen Text kannst du hinzufügen.",
   "doc.Fact.DeliveryDate": "Lieferdatum",
+  "doc.Fact.ReceiptDate": "Eingangsdatum",
+  "doc.Head.ReceiptDate.AtIssue": "Tag der Buchung",
   "doc.Head.DeliveryDate.AtIssue": "Tag der Ausstellung",
   "doc.List.Empty.Source": "Öffne einen Auftrag und leg dort den ersten an.",
   "doc.Error.Dpi": "Die Auflösung liegt zwischen {0} und {1} dpi.",
