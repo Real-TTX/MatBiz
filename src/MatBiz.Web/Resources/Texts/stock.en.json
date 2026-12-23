@@ -19,6 +19,7 @@
   "stock.Setting.BookSales": "Reserve and issue goods of orders",
   "stock.Setting.BookSales.Hint": "A confirmed order holds its goods.",
   "stock.Setting.IssueOn": "Issue goods",
+  "stock.Setting.IssueOn.Delivery": "When the delivery note is issued",
   "stock.Setting.IssueOn.Order": "When the order is completed",
   "stock.Setting.Valuation": "Stock value",
   "stock.Setting.Valuation.Average": "Moving average",

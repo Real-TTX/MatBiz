@@ -111,7 +111,7 @@
                                     <a class="mat-item__main" href="@StockView.ItemHref(m.ItemId)">
                                         <span class="mat-item__body">
                                             <span class="mat-item__title">@m.ItemName</span>
-                                            <span class="mat-item__text">@StockView.Kind(m.Kind) · @m.LocationName@(StockView.Reference(m) is { } reference ? " · " + reference : null)</span>
+                                            <span class="mat-item__text">@StockView.Kind(m.Kind) · @m.LocationName@(StockView.Reference(Model.Links, m) is { } reference ? " · " + reference : null)</span>
                                         </span>
                                         <span class="mat-item__end mat-nowrap">@StockView.Signed(m.Quantity, m.Unit)</span>
                                     </a>

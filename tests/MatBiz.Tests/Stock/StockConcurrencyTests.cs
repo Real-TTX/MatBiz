@@ -97,6 +97,7 @@ public sealed class StockConcurrencyTests(StockFactory app)
     public async Task An_event_two_workers_deliver_at_once_books_once()
     {
         var (company, admin) = await app.CompanyAsync("Zwei Arbeiter");
+        await app.IssueOnOrderAsync(company.Id);
         var item = await app.ItemAsync(admin);
         await app.BookAsync(admin, item.Id, 50m);
         for (var round = 0; round < 3; round++)

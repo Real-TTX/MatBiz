@@ -43,8 +43,11 @@ public sealed class StockModule : BizModule
     /// <summary>Whether confirmed orders hold goods and completed ones book them out.</summary>
     public const string BookSales = "stock.bookSales";
 
-    /// <summary>What takes the goods of an order out of the stock (W-02 adds the delivery note).</summary>
+    /// <summary>What takes the goods of an order out of the stock: its delivery notes or the completed order, never both.</summary>
     public const string IssueOn = "stock.issueOn";
+
+    /// <summary>The value of <see cref="IssueOn"/>: the issued delivery note (W-02, the default).</summary>
+    public const string IssueOnDelivery = "delivery";
 
     /// <summary>The value of <see cref="IssueOn"/>: the completed order.</summary>
     public const string IssueOnOrder = "order";
@@ -113,8 +116,8 @@ public sealed class StockModule : BizModule
         })
         .Setting(new SettingDefinition(IssueOn, "stock.Setting.IssueOn", SettingType.Select)
         {
-            Default = IssueOnOrder,
-            Options = [new SettingOption(IssueOnOrder, "stock.Setting.IssueOn.Order")],
+            Default = IssueOnDelivery,
+            Options = [new SettingOption(IssueOnDelivery, "stock.Setting.IssueOn.Delivery"), new SettingOption(IssueOnOrder, "stock.Setting.IssueOn.Order")],
             Group = "stock.Setting.Group.Orders",
         })
         .Setting(new SettingDefinition(Valuation, "stock.Setting.Valuation", SettingType.Select)
@@ -128,6 +131,8 @@ public sealed class StockModule : BizModule
         .On<StockEventHandler>(SalesEvents.OrderConfirmed)
         .On<StockEventHandler>(SalesEvents.OrderCompleted)
         .On<StockEventHandler>(SalesEvents.OrderCancelled)
+        .On<DeliveryHandler>(SalesEvents.DeliveryIssued)
+        .On<DeliveryHandler>(SalesEvents.DeliveryCancelled)
         .On<StockItemHandler>(ItemUpdatedEvent)
         .On<StockModuleHandler>(ModuleEvents.Enabled)
         .RecordType(LocationType, "stock.Record.Location", "pin", "/stock/Locations/Edit?id={id}", Manage)
@@ -148,6 +153,7 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new StockReader(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockBookingService(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new StockEventHandler(sp.GetRequiredService<OrderStock>()));
+        services.AddScoped(sp => new DeliveryHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new StockItemHandler(sp.GetRequiredService<OrderStock>()));
         services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>()));
         services.AddList(StockLists.Levels, "/stock", (sp, ct) => sp.GetRequiredService<StockService>().ListDefinitionAsync(ct));

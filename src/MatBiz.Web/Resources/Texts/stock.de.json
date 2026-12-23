@@ -19,6 +19,7 @@
   "stock.Setting.BookSales": "Aufträge reservieren und abbuchen",
   "stock.Setting.BookSales.Hint": "Ein bestätigter Auftrag hält seine Ware zurück.",
   "stock.Setting.IssueOn": "Ware abbuchen",
+  "stock.Setting.IssueOn.Delivery": "Wenn der Lieferschein ausgestellt ist",
   "stock.Setting.IssueOn.Order": "Wenn der Auftrag abgeschlossen ist",
   "stock.Setting.Valuation": "Lagerwert",
   "stock.Setting.Valuation.Average": "Gleitender Durchschnitt",

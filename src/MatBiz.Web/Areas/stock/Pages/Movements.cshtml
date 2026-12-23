@@ -21,7 +21,7 @@
             BizTable.Column<MovementDto>("location", @<text>@item.LocationName</text>),
             BizTable.Column<MovementDto>("quantity", @<span class="mat-nowrap">@StockView.Signed(item.Quantity, item.Unit)</span>),
             BizTable.Column<MovementDto>("balance", @<span class="mat-nowrap">@StockView.Quantity(item.Balance)</span>, keepLabel: true),
-            BizTable.Column<MovementDto>("reference", @<text>@if (StockView.Href(Model.Links, item) is { } href) { <a href="@href">@StockView.Reference(item)</a> } else { @(StockView.Reference(item) ?? "\u2013") }@if (StockView.Note(item) is { } note) { <span class="mat-hint mat-d-block">@note</span> }</text>),
+            BizTable.Column<MovementDto>("reference", @<text>@if (StockView.Href(Model.Links, item) is { } href) { <a href="@href">@StockView.Reference(Model.Links, item)</a> } else { @(StockView.Reference(Model.Links, item) ?? "\u2013") }@if (StockView.Note(item) is { } note) { <span class="mat-hint mat-d-block">@note</span> }</text>),
             BizTable.Column<MovementDto>("cost", @<span class="mat-nowrap">@StockView.Money(item.UnitCost, Model.Currency)</span>, keepLabel: true),
         ]);
 }

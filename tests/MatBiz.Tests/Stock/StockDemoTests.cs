@@ -22,7 +22,7 @@ public sealed class StockDemoTests
         Assert.Contains("A-00142 48/24/24", before);
         Assert.Contains("A-00063 2/3/-1", before);
         var sum = await StockAsync(s => s.SummaryAsync());
-        Assert.Equal((3, 1, 1), (sum.Locations.Count, sum.Shortages, sum.ReservedOrders));
+        Assert.Equal((3, 1, 2), (sum.Locations.Count, sum.Shortages, sum.ReservedOrders));
         Assert.True(sum.BelowReorderLevel >= 1);
         Assert.True(sum.Value > 0m);
         var journal = await StockAsync(s => s.MovementsAsync(ListRequest.Default with { PageSize = 100 }));

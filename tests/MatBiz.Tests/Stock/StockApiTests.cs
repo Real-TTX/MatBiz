@@ -137,6 +137,7 @@ public sealed class StockApiTests(StockFactory app)
     public async Task Order_numbers_are_seen_only_with_the_right_to_read_orders()
     {
         var (company, admin) = await app.CompanyAsync("Auftragsnummern");
+        await app.IssueOnOrderAsync(company.Id);
         var (main, north) = await app.TwoLocationsAsync(admin);
         var item = await app.ItemAsync(admin);
         await app.BookAsync(admin, item.Id, 10m);

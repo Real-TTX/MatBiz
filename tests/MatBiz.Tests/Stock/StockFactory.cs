@@ -145,6 +145,13 @@ public sealed class StockFactory : BizFactory
     public Task DeliverAsync(TestCompany company, EventEnvelope envelope) =>
         AsAsync(TestActors.System(company?.Id ?? throw new ArgumentNullException(nameof(company))), sp => sp.GetRequiredService<StockEventHandler>().HandleAsync(envelope, CancellationToken.None));
 
+    /// <summary>Delivers an event of a delivery note to the stock once more, as the dispatcher does.</summary>
+    public Task DeliverGoodsAsync(TestCompany company, EventEnvelope envelope) =>
+        AsAsync(TestActors.System(company?.Id ?? throw new ArgumentNullException(nameof(company))), sp => sp.GetRequiredService<DeliveryHandler>().HandleAsync(envelope, CancellationToken.None));
+
+    /// <summary>Completed orders take the goods out from now on (W-01), delivery notes nothing.</summary>
+    public Task IssueOnOrderAsync(long company) => SetAsync(company, (StockModule.IssueOn, StockModule.IssueOnOrder));
+
     /// <summary>The events of the module in the outbox of <paramref name="company"/>, oldest first.</summary>
     public Task<List<(string Type, JsonElement Payload)>> EventsAsync(long company, string? type = null) => DbAsync(company, async db =>
         (await db.OutboxMessage.AsNoTracking().Where(m => m.CompanyId == company && (type == null || m.Type == type)).OrderBy(m => m.Id).Select(m => new { m.Type, m.Payload }).ToListAsync())

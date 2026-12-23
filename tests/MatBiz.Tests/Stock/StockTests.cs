@@ -22,6 +22,7 @@ public sealed class StockTests(StockFactory app)
     public async Task Purchasing_brings_goods_in_sales_reserves_and_takes_them_out()
     {
         var (company, admin) = await app.CompanyAsync("Lager A");
+        await app.IssueOnOrderAsync(company.Id);
         var fender = await app.ItemAsync(admin, "Fender 60 cm");
         var service = await app.ServiceAsync(admin);
         await app.StockAsync(admin, s => s.SetReorderLevelAsync(fender.Id, new ReorderInput { ReorderLevel = 5m, TargetLevel = 20m }));

@@ -68,13 +68,18 @@ public static class StockView
     /// <summary>The word of the status of a stocktake.</summary>
     public static string Status(StocktakeStatus status) => Text.T("stock.Status." + status);
 
-    /// <summary>What a movement refers to: the other location of a transfer (<c>nach Werkstatt</c>), the document, else its note.</summary>
-    public static string? Reference(MovementDto movement)
+    /// <summary>What a movement refers to: the other location of a transfer (<c>nach Werkstatt</c>), the document with its kind (<c>Lieferschein LS-2026-0001</c>), else its note.</summary>
+    public static string? Reference(IRecordLinks links, MovementDto movement)
     {
+        ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(movement);
-        return movement.Kind == StockMovementKind.Transfer && movement.ReferenceType == StockModule.LocationType
-            ? Text.T(movement.Quantity < 0m ? "stock.Reference.To" : "stock.Reference.From", movement.ReferenceLabel ?? string.Empty)
-            : movement.ReferenceLabel ?? movement.Note;
+        return movement switch
+        {
+            { Kind: StockMovementKind.Transfer, ReferenceType: StockModule.LocationType } =>
+                Text.T(movement.Quantity < 0m ? "stock.Reference.To" : "stock.Reference.From", movement.ReferenceLabel ?? string.Empty),
+            { ReferenceLabel: { } label } => links.TypeOf(movement.ReferenceType) is { } type ? type.Label + " " + label : label,
+            _ => movement.Note,
+        };
     }
 
     /// <summary>The note of a movement that refers to something: it stands below that. Without a reference it is the reference already.</summary>

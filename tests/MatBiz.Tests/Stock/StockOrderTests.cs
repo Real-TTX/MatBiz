@@ -21,6 +21,7 @@ public sealed class StockOrderTests(StockFactory app)
     public async Task An_event_delivered_twice_books_once()
     {
         var (company, admin) = await app.CompanyAsync("Doppelt");
+        await app.IssueOnOrderAsync(company.Id);
         var item = await app.ItemAsync(admin);
         await app.BookAsync(admin, item.Id, 3m);
         var order = await app.ConfirmedAsync(admin, (item, 2m));
@@ -61,7 +62,8 @@ public sealed class StockOrderTests(StockFactory app)
     [DatabaseFact]
     public async Task A_completed_order_may_take_a_location_below_zero()
     {
-        var (_, admin) = await app.CompanyAsync("Unter null");
+        var (company, admin) = await app.CompanyAsync("Unter null");
+        await app.IssueOnOrderAsync(company.Id);
         var item = await app.ItemAsync(admin);
         await app.BookAsync(admin, item.Id, 1m);
         await app.ActAsync(admin, await app.ConfirmedAsync(admin, (item, 4m)), OrderActions.Complete);
@@ -75,6 +77,7 @@ public sealed class StockOrderTests(StockFactory app)
     public async Task Without_the_setting_orders_book_nothing()
     {
         var (company, admin) = await app.CompanyAsync("Ohne Auftraege");
+        await app.IssueOnOrderAsync(company.Id);
         var item = await app.ItemAsync(admin);
         await app.BookAsync(admin, item.Id, 5m);
         await app.SetAsync(company.Id, (StockModule.BookSales, "false"));
@@ -202,6 +205,7 @@ public sealed class StockOrderTests(StockFactory app)
     public async Task The_reservation_stays_at_the_location_it_was_made_and_the_goods_leave_from_there()
     {
         var (company, admin) = await app.CompanyAsync("Ort");
+        await app.IssueOnOrderAsync(company.Id);
         var (main, north) = await app.TwoLocationsAsync(admin);
         var item = await app.ItemAsync(admin);
         await app.BookAsync(admin, item.Id, 5m, location: main.Id);
@@ -223,6 +227,7 @@ public sealed class StockOrderTests(StockFactory app)
     {
         // as beside a running app: it hears of the completed order before the seeder of the stock had its turn
         var (company, admin) = await app.CompanyAsync("Demo");
+        await app.IssueOnOrderAsync(company.Id);
         var item = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Number = "A-00142", Name = "Kabel", SalesPrice = 10m }));
         await app.ActAsync(admin, await app.ConfirmedAsync(admin, (item, 2m)), OrderActions.Complete);
         await app.DispatchAsync();
