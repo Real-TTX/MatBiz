@@ -277,7 +277,8 @@ public sealed class DocumentDispatchService
             return;
         }
 
-        row.State = sent ? DispatchState.Sent : mail.Unclear ? DispatchState.Unclear : DispatchState.Failed;
+        // a later attempt that surely failed does not say that the first one never arrived
+        row.State = sent ? DispatchState.Sent : mail.Unclear || row.State == DispatchState.Unclear ? DispatchState.Unclear : DispatchState.Failed;
         row.Attempts = mail.Attempt;
         row.Error = sent ? null : mail.Error;
         if (sent)

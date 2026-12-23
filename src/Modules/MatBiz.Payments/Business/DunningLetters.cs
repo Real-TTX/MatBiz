@@ -433,7 +433,8 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
         await ledger.HoldNoticeAsync(id, ct);
         if (await Db.DunningNotice.FirstOrDefaultAsync(n => n.AppId == id, ct) is { } notice && notice.MailAppId == delivery && notice.MailState != DunningMailState.Sent)
         {
-            notice.MailState = state;
+            // a later attempt that surely failed does not say that the first one never arrived
+            notice.MailState = state == DunningMailState.Failed && notice.MailState == DunningMailState.Unclear ? DunningMailState.Unclear : state;
             await Db.SaveChangesAsync(ct);
         }
 
