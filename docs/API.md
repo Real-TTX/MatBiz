@@ -216,19 +216,23 @@ Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/o
 
 | Weg | |
 |---|---|
-| `GET {id}/mail` | was eine Mail jetzt wäre (`DispatchProposalDto`): Empfänger, Betreff und Text in der Sprache des Belegs, Anhänge, `attempt`, letzte Mail (`last`), `canMail`, `canLink` |
-| `POST {id}/send` | stellt die Mail in die Warteschlange (`DispatchInput`; was fehlt, kommt aus dem Vorschlag). Angehängt wird, was beim Ausstellen abgelegt wurde: das PDF, bei einer XRechnung zuerst das XML |
+| `GET {id}/mail` | was eine Mail jetzt wäre (`DispatchProposalDto`): Empfänger, Betreff und Text in der Sprache des Belegs, Anhänge, `attempt`, die Mail, auf die es ankommt (`last`: eine wartende, sonst die neueste gesendete oder unklare, sonst die neueste), `canMail`, `canLink`, `recipientFixed` |
+| `POST {id}/send` | stellt die Mail in die Warteschlange (`DispatchInput`; was fehlt, kommt aus dem Vorschlag, ein leerer Text bleibt leer, ein leerer Betreff ist `422 required`). Angehängt wird, was beim Ausstellen abgelegt wurde: das PDF, bei einer XRechnung zuerst das XML |
 | `POST {id}/sent` | vermerkt einen Versand ohne MatBiz (`channel`: `Post`, `Handover`, `Client`; `note`) |
 | `GET {id}/dispatches` | alle Versuche, der neueste zuerst: `state` `Waiting`, `Sent`, `Failed` (mit `error`), `Unclear` |
-| `GET {id}/shares`, `POST {id}/shares` | die Freigabelinks (`ShareInput`: 1 bis 365 Tage, Kennwort ab 6 Zeichen); `url` steht nur mit Schreibrecht und nur an einem gültigen Link |
+| `GET {id}/shares`, `POST {id}/shares` | die Freigabelinks (`ShareInput`: 1 bis 365 Tage, Kennwort ab 6 Zeichen); `url` steht nur mit Schreibrecht, nur an einem gültigen Link und nie für jemanden, der die Preise auf dem Papier nicht sehen darf |
 | `DELETE {id}/shares/{shareId}` | zieht den Link zurück, die Antwort ist die Freigabe |
 
 - Nie zweimal dieselbe Mail: Der Client schickt `attempt` aus `GET {id}/mail` zurück. Wartet schon eine, ist die Antwort `422 mail_waiting`; ging inzwischen
-  eine andere hinaus, `mail_changed`. Ohne `attempt` geht nur die erste Mail und eine nach `Failed` (sonst `mail_sent`, `mail_unclear`). `Unclear`: Ob die
-  Mail ankam, weiß niemand; sie geht nie von selbst noch einmal hinaus.
-- `firstSentDate` und `lastSentDate` am Beleg setzt erst die Mail, die wirklich hinausging, oder `sent`; beide stehen nicht im Hash, erhöhen aber `revision`.
+  eine andere hinaus, `mail_changed`. Ohne `attempt` geht nur eine Mail hinaus, solange keine des Belegs gesendet oder unklar ist (sonst `mail_sent`,
+  `mail_unclear`). `Unclear`: Ob die Mail ankam, weiß niemand; das bleibt so, bis sie sicher hinausging, und von selbst geht sie nie noch einmal hinaus.
+- Wird der Beleg storniert, während seine Mail wartet, geht sie nicht mehr hinaus (`Failed`).
+- `recipientFixed`: Das Papier zeigt Preise, die der Aufrufer nicht sehen darf (Lieferschein, W-02). Er sendet es nur an die vorgeschlagenen Adressen, jede andere ist
+  `422 recipient_fixed`; einen Link legt er nicht an (`403`).
+- `firstSentDate` und `lastSentDate` am Beleg setzt erst die Mail, die wirklich hinausging (mit ihrem Tag in der Zeitzone der Firma), oder `sent`; beide stehen nicht im Hash, erhöhen aber `revision`.
 - Ein Link braucht die öffentliche Adresse der Installation (`422 public_url_missing`). Weitere Codes: `mail_not_configured`, `mail_bad_address`, `nothing_to_send`.
 - Die Seite `/s/{token}` hinter dem Link braucht keine Anmeldung und gehört nicht zur Client-API. Ihr Token steht in keinem Ereignis und in keiner Änderung.
+  Sie zeigt höchstens die ersten zehn Seiten als Bild, das PDF hat alle.
 
 ## Endpunkte der Module
 

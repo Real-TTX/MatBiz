@@ -143,13 +143,19 @@ Belegkopf: `FirstSentDate`, `LastSentDate` liegen seit V-04 am Beleg; hier keine
 
 - **Ein Klick stellt nie aus und mailt.** „Senden" und „Freigeben" erscheinen erst am ausgestellten Beleg; beim Angebot nach „Als versendet markieren".
 - **Nie zweimal.** Senden und das Ergebnis einer Mail sperren die Zeile des Belegs. Der Vorschlag nennt die Nummer der nächsten Mail (`Attempt`), das Formular schickt
-  sie zurück: Eine wartende Mail sperrt (`mail_waiting`), eine überholte Nummer auch (`mail_changed`). Ohne Nummer und automatisch geht nur die erste Mail und
-  eine nach einem klaren Fehler.
-- **Vierter Zustand `Unclear`** (`MailEvent.Unclear`, wie bei den Mahnschreiben): Ob die Mail ankam, weiß niemand. Die Seite sagt es in einem Satz, von selbst geht nichts
-  mehr hinaus; ein Mensch darf nach diesem Satz noch einmal senden.
+  sie zurück: Eine wartende Mail sperrt (`mail_waiting`), eine überholte Nummer auch (`mail_changed`). Ohne Nummer und automatisch geht nur eine Mail hinaus,
+  solange keine des Belegs gesendet oder unklar ist: Es zählen alle, denn eine ältere lässt sich im Mailprotokoll noch einmal senden.
+- **Storniert, während die Mail wartet:** Vor jedem Versuch fragt `MailService` die Prüfung der Datensatzart (`IMailCheck`); ein stornierter Beleg geht nicht mehr hinaus.
+- **Vierter Zustand `Unclear`** (`MailEvent.Unclear`, wie bei den Mahnschreiben): Ob die Mail ankam, weiß niemand. Das bleibt so, bis sie sicher hinausging. Die Seite sagt es in einem Satz, von
+  selbst geht nichts mehr hinaus; ein Mensch darf nach diesem Satz noch einmal senden.
 - **`FirstSentDate`, `LastSentDate` und das Ereignis** kommen erst, wenn die Mail wirklich hinausging (`MailEvents.Sent`) oder jemand den Versand vermerkt, nicht beim Einreihen.
+  Es zählt der Tag, an dem sie hinausging, in der Zeitzone der Firma.
 - **Anhänge** liest der Kern als System, nachdem das Schreibrecht geprüft ist: Der Kunde bekommt das ganze Papier, auch wenn der Absender keine Preise oder Aufträge sieht.
   Bei der XRechnung steht das XML zuerst, es ist die Rechnung.
+- **Preise auf dem Papier (W-02):** Wer sie auf genau diesem abgelegten Papier nicht sehen darf, bekommt keinen Link dazu und sendet es nur an den Kunden und die feste Kopie
+  (`recipient_fixed`, `DispatchProposalDto.RecipientFixed`).
+- **Bilder für Fremde:** Die Seite zeigt höchstens zehn Seiten (`DocumentShareService.SharedPages`). Ein Beleg wird einmal gezeichnet und im Speicher behalten (64 MB), höchstens
+  zwei zugleich; Link, Kennwort und Zustand werden vor jedem Bild geprüft. Dafür hat `DocumentPdf` jetzt `RenderPages` (`MatBiz.Rendering` 0.8.0).
 - **Ohne öffentliche Adresse gibt es keinen Link**, auch keinen angelegten (`public_url_missing`). Die Seite sagt, was einzutragen ist.
 - **`PageAsync` und `FileAsync` nehmen das Ticket** statt eines eigenen `ValidateTicket`: So kann kein Aufrufer das Kennwort vergessen. Das Ticket hängt am Link und am Hash
   seines Kennworts.
@@ -158,7 +164,7 @@ Belegkopf: `FirstSentDate`, `LastSentDate` liegen seit V-04 am Beleg; hier keine
 - **Zurückziehen** dürfen das Schreibrecht der Belegart und `kernel.company.manage` (Liste `/company/shares`). Diese Liste zeigt keinen Link.
 - **Ereignisse** nennen das Recht `kernel.events.read`, weil sie Belege mehrerer Module betreffen, und nie den Token.
 - **Eigene Seiten** `/doc/Sent` (von Hand vermerken) und `/doc/Dispatch` (Reiter „Versand" mit Versuchen und Freigaben). Dafür bekommen Datensätze, die Belege sind, Reiter und
-  Aktionen von `kernel.document` auf jeder Seite.
+  Aktionen von `kernel.document` auf jeder Seite; auch „Anhänge" kommt jetzt von dort.
 - **`IBizHost.PublicLayout`** (`_LayoutPublic`): das Layout für Leser ohne Konto, ohne Menü und ohne installierbare App. Der Service Worker behält weder `/s/…` noch `/doc/Dispatch`.
 - **Demodaten** gibt es keine: Ein Versand ohne Mailweg und ein Link ohne öffentliche Adresse wären erfunden.
 

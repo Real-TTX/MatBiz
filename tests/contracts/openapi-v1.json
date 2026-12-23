@@ -13545,14 +13545,14 @@
               "null",
               "string"
             ],
-            "description": "The subject."
+            "description": "The subject; an empty one is refused (\u0060required\u0060)."
           },
           "body": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The text; \u0060{Link}\u0060 in it stands for the link."
+            "description": "The text; \u0060{Link}\u0060 in it stands for the link. An empty one is sent empty."
           },
           "includeLink": {
             "type": [
@@ -13573,7 +13573,7 @@
               "integer",
               "string"
             ],
-            "description": "The int DispatchProposalDto.Attempt the person saw: a mail that was sent meanwhile refuses this one (\u0060mail_changed\u0060). Null sends only the first\r\nmail, or the next one after a failure (\u0060mail_sent\u0060, \u0060mail_unclear\u0060).",
+            "description": "The int DispatchProposalDto.Attempt the person saw: a mail that was sent meanwhile refuses this one (\u0060mail_changed\u0060). Null sends only while no\r\nmail of the document went out or is unclear (\u0060mail_sent\u0060, \u0060mail_unclear\u0060).",
             "format": "int32"
           }
         },
@@ -13638,6 +13638,10 @@
             "type": "boolean",
             "description": "Whether mails go out in the company at all."
           },
+          "recipientFixed": {
+            "type": "boolean",
+            "description": "Whether the mail goes to string? DispatchProposalDto.To and string? DispatchProposalDto.Cc as they stand here and to nobody else: the paper shows prices the person may not see."
+          },
           "attempt": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -13653,7 +13657,7 @@
                 "type": "null"
               },
               {
-                "description": "The mail before this one; null when there was none. While it waits no other one is sent.",
+                "description": "The mail that decides whether another one follows: one that waits (no other one is sent meanwhile), else the newest that went out or is unclear, else the newest that\r\nfailed; null when there was none.",
                 "$ref": "#/components/schemas/DispatchDto"
               }
             ]
@@ -21095,7 +21099,7 @@
               "null",
               "string"
             ],
-            "description": "The link; null for a person without the right to write the type (whoever has the link reads the document), for a share that does not work any more and\r\nwhile the installation has no public address."
+            "description": "The link; null for a person without the right to write the type or to see the prices on the paper (whoever has the link reads the document), for a share that does\r\nnot work any more and while the installation has no public address."
           },
           "created": {
             "type": "string",
