@@ -21,7 +21,10 @@
                     <mat-field name="contact" kind="picker" label="@L["payments.Field.Contact"]" options="Array.Empty<Choice>()" picker="source-url=/contacts?handler=Pick" required full />
                 </div>
             </div>
-            <mat-buttons save="@L["payments.Next"].Value" back="@PaymentsModule.PaymentPages" />
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("arrow-right")<span>@L["payments.Next"]</span></button>
+                <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.PaymentPages">@UiHtml.Icon("back")<span>@L["payments.Back"]</span></a>
+            </div>
         </form>
     }
     else
@@ -74,35 +77,27 @@ else if (Model.Proposal is { } proposal)
         {
             <div class="mat-card">
                 <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.New.Settles"]</h2></div>
-                <mat-table caption="@L["payments.New.Settles"]">
-                    <thead>
-                        <tr>
-                            <th scope="col">@L["payments.Column.Document"]</th>
-                            <th scope="col" class="mat-num">@L["payments.Column.Open"]</th>
-                            <th scope="col" class="mat-num">@L["payments.Column.Paid"]</th>
-                            <th scope="col" class="mat-num">@L["payments.Column.Discount"]</th>
-                            <th scope="col" class="mat-num">@L["payments.Column.Left"]</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+                <div class="mat-card__body">
+                    <dl class="mat-kv">
                         @foreach (var a in proposal.Items)
                         {
-                            <tr data-proposal-item="@a.Item.DocumentNumber">
-                                <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Document"]">
-                                    @a.Item.DocumentNumber
-                                    @if (a.Amount > 0m || a.Discount > 0m)
-                                    {
-                                        <input type="hidden" name="Split" value="@MatBiz.Web.Areas.Payments.Pages.Payments.NewModel.Write(a)" />
-                                    }
-                                </td>
-                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Open"]">@PaymentView.Money(a.Item.Open, a.Item.Currency)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Paid"]">@PaymentView.Money(a.Amount, a.Item.Currency)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Discount"]">@(a.Discount == 0m ? "\u2013" : PaymentView.Money(a.Discount, a.Item.Currency))</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Left"]">@PaymentView.Money(a.Item.Open - a.Amount - a.Discount, a.Item.Currency)</td>
-                            </tr>
+                            var left = a.Item.Open - a.Amount - a.Discount;
+                            <dt class="mat-mono">@a.Item.DocumentNumber</dt>
+                            <dd data-proposal-item="@a.Item.DocumentNumber">
+                                <strong class="mat-nowrap">@PaymentView.Money(a.Amount, a.Item.Currency)</strong>
+                                @if (a.Discount > 0m)
+                                {
+                                    <span class="mat-nowrap">· @L["payments.New.Discount", PaymentView.Money(a.Discount, a.Item.Currency)]</span>
+                                }
+                                <br /><small class="mat-muted">@(left == 0m ? L["payments.New.Settled"] : L["payments.New.Left", PaymentView.Money(left, a.Item.Currency)])</small>
+                                @if (a.Amount > 0m || a.Discount > 0m)
+                                {
+                                    <input type="hidden" name="Split" value="@MatBiz.Web.Areas.Payments.Pages.Payments.NewModel.Write(a)" />
+                                }
+                            </dd>
                         }
-                    </tbody>
-                </mat-table>
+                    </dl>
+                </div>
                 @if (proposal.Items.Sum(i => i.Discount) is > 0m and var discount)
                 {
                     <div class="mat-card__body">
@@ -157,6 +152,9 @@ else
                 </div>
             </div>
         }
-        <mat-buttons save="@L["payments.Next"].Value" back="@Model.BackHref" />
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("arrow-right")<span>@L["payments.Next"]</span></button>
+            <a class="mat-btn mat-btn--secondary" href="@Model.BackHref">@UiHtml.Icon("back")<span>@L["payments.Back"]</span></a>
+        </div>
     </form>
 }

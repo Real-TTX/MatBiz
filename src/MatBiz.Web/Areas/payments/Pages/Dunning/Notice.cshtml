@@ -70,26 +70,26 @@ else if (n.Mail == DunningMailState.Unclear)
             @if (n.Credit != 0m)
             {
                 <dt>@L["payments.Dunning.CreditUsed"]</dt>
-                <dd class="mat-num mat-nowrap">@Money(-n.Credit)</dd>
+                <dd class="mat-nowrap">@Money(n.Credit)</dd>
             }
             @if (n.Fee != 0m)
             {
                 <dt>@L["payments.Column.Fee"]</dt>
-                <dd class="mat-num mat-nowrap" data-notice="fee">@Money(n.Fee)</dd>
+                <dd class="mat-nowrap" data-notice="fee">@Money(n.Fee)</dd>
             }
             @if (n.Interest != 0m)
             {
                 <dt>@L["payments.Column.Interest"]</dt>
-                <dd class="mat-num mat-nowrap" data-notice="interest">@Money(n.Interest)</dd>
+                <dd class="mat-nowrap" data-notice="interest">@Money(n.Interest)</dd>
             }
             <dt><strong>@L["payments.Column.Total"]</strong></dt>
-            <dd class="mat-num mat-nowrap"><strong data-notice="total">@Money(n.Total)</strong></dd>
+            <dd class="mat-nowrap"><strong data-notice="total">@Money(n.Total)</strong></dd>
             <dt>@L["payments.Column.PayUntil"]</dt>
-            <dd class="mat-num mat-nowrap">@PaymentView.Day(n.PayUntil)</dd>
+            <dd class="mat-nowrap">@PaymentView.Day(n.PayUntil)</dd>
             @if (n.MailTo is { } to)
             {
                 <dt>@L["payments.Notice.MailTo"]</dt>
-                <dd class="mat-num" data-notice="to">@to</dd>
+                <dd data-notice="to">@to</dd>
             }
         </dl>
     </div>

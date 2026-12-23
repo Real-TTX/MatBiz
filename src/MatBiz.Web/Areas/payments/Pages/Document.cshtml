@@ -31,7 +31,7 @@
 <div class="mat-card" data-open-item="@item.Id">
     <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
         <h2 class="mat-card__title">@L["payments.Document.Title"]</h2>
-        <span>
+        <span class="mat-d-flex mat-flex-wrap mat-justify-end mat-gap-1">
             <span class="@state.Css" data-item="state">@state.Label</span>
             @if (item.Block is not null)
             {
@@ -42,43 +42,43 @@
     <div class="mat-card__body">
         <dl class="mat-kv">
             <dt>@L["payments.Column.Amount"]</dt>
-            <dd class="mat-num mat-nowrap" data-item="amount">@Money(item.Amount)</dd>
+            <dd class="mat-nowrap" data-item="amount">@Money(item.Amount)</dd>
             @if (item.Credited != 0m)
             {
                 <dt>@L["payments.Column.Credited"]</dt>
-                <dd class="mat-num mat-nowrap" data-item="credited">@Money(-item.Credited)</dd>
+                <dd class="mat-nowrap" data-item="credited">@Money(-item.Credited)</dd>
             }
             @if (item.Paid != 0m)
             {
                 <dt>@L["payments.Column.Paid"]</dt>
-                <dd class="mat-num mat-nowrap" data-item="paid">@Money(-item.Paid)</dd>
+                <dd class="mat-nowrap" data-item="paid">@Money(-item.Paid)</dd>
             }
             @if (item.Discount != 0m)
             {
                 <dt>@L["payments.Column.Discount"]</dt>
-                <dd class="mat-num mat-nowrap" data-item="discount">@Money(-item.Discount)</dd>
+                <dd class="mat-nowrap" data-item="discount">@Money(-item.Discount)</dd>
             }
             @if (item.WrittenOff != 0m)
             {
                 <dt>@L["payments.Column.WrittenOff"]</dt>
-                <dd class="mat-num mat-nowrap" data-item="written-off">@Money(-item.WrittenOff)</dd>
+                <dd class="mat-nowrap" data-item="written-off">@Money(-item.WrittenOff)</dd>
             }
             @if (item.Offset != 0m)
             {
                 <dt>@L["payments.Column.Offset"]</dt>
-                <dd class="mat-num mat-nowrap" data-item="offset">@Money(-item.Offset)</dd>
+                <dd class="mat-nowrap" data-item="offset">@Money(-item.Offset)</dd>
             }
             <dt><strong>@L[item.Open < 0m ? "payments.Column.Credit" : "payments.Column.Open"]</strong></dt>
-            <dd class="mat-num mat-nowrap"><strong data-item="open">@Money(Math.Abs(item.Open))</strong></dd>
+            <dd class="mat-nowrap"><strong data-item="open">@Money(Math.Abs(item.Open))</strong></dd>
             @if (item.DueDate is not null && item.Amount > 0m)
             {
                 <dt>@L["payments.Column.Due"]</dt>
-                <dd class="mat-num mat-nowrap @(item.Overdue ? "mat-text-danger" : null)">@PaymentView.Day(item.DueDate)</dd>
+                <dd class="mat-nowrap @(item.Overdue ? "mat-text-danger" : null)">@PaymentView.Day(item.DueDate)</dd>
             }
             @if (item.DiscountPercent > 0m && item.DiscountUntil is { } until && item.Open > 0m)
             {
                 <dt>@L["payments.Document.DiscountUntil", MatBiz.Web.Documents.DocumentFormat.PercentSign(item.DiscountPercent, MatBiz.Kernel.Texts.BizLanguages.Current)]</dt>
-                <dd class="mat-num mat-nowrap">@PaymentView.Day(until)</dd>
+                <dd class="mat-nowrap">@PaymentView.Day(until)</dd>
             }
             @if (item.Block is { } block)
             {
@@ -86,6 +86,10 @@
                 <dd data-item="block">@block.Reason@(block.Until is { } last ? " \u00b7 " + L["payments.Block.Until", PaymentView.Day(last)].Value : string.Empty)</dd>
             }
         </dl>
+    </div>
+    @if (item.Open != 0m && (Model.Has(PaymentsModule.Record) || Model.Has(PaymentsModule.Manage)))
+    {
+    <div class="mat-card__foot">
         <div class="mat-btn-row mat-btn-row--plain">
             @if (item.Open > 0m && Model.Has(PaymentsModule.Record))
             {
@@ -101,10 +105,7 @@
             }
             @if (Model.Has(PaymentsModule.Manage))
             {
-                @if (item.Open != 0m)
-                {
-                    <a class="mat-btn mat-btn--secondary" href="/payments/WriteOff?item=@item.Id" data-item-write-off>@UiHtml.Icon("x-circle")<span>@L["payments.Action.WriteOff"]</span></a>
-                }
+                <a class="mat-btn mat-btn--secondary" href="/payments/WriteOff?item=@item.Id" data-item-write-off>@UiHtml.Icon("x-circle")<span>@L["payments.Action.WriteOff"]</span></a>
                 @if (item.Open > 0m)
                 {
                     <a class="mat-btn mat-btn--secondary" href="/payments/Block?item=@item.Id" data-item-block>@UiHtml.Icon("lock")<span>@L["payments.Block.Title"]</span></a>
@@ -112,6 +113,7 @@
             }
         </div>
     </div>
+    }
 </div>
 @if (family.Count > 1)
 {

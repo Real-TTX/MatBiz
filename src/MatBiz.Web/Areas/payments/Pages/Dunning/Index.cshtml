@@ -33,7 +33,7 @@ else
             <div class="mat-card" data-dunning-contact="@c.ContactAppId">
                 <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
                     <h2 class="mat-card__title">@name</h2>
-                    <span class="mat-pill mat-pill--danger" data-dunning="level">@c.LevelName</span>
+                    <span class="@DocumentFormat.Pill(MatBiz.Contracts.Documents.DocumentTone.Danger)" data-dunning="level">@c.LevelName</span>
                 </div>
                 <div class="mat-card__body">
                     <div class="mat-checks" role="group" aria-label="@name">
@@ -54,24 +54,24 @@ else
                     </div>
                     @if (c.Total != c.Open || c.Credit != 0m || c.Items.Count > 1)
                     {
-                        <dl class="mat-kv">
+                        <dl class="mat-kv mat-mt-5">
                             @if (c.Credit != 0m)
                             {
                                 <dt>@L["payments.Dunning.CreditUsed"]</dt>
-                                <dd class="mat-num mat-nowrap" data-dunning="credit">@PaymentView.Money(-c.Credit, c.Currency)</dd>
+                                <dd class="mat-nowrap" data-dunning="credit">@PaymentView.Money(c.Credit, c.Currency)</dd>
                             }
                             @if (c.Fee != 0m)
                             {
                                 <dt>@L["payments.Column.Fee"]</dt>
-                                <dd class="mat-num mat-nowrap" data-dunning="fee">@PaymentView.Money(c.Fee, c.Currency)</dd>
+                                <dd class="mat-nowrap" data-dunning="fee">@PaymentView.Money(c.Fee, c.Currency)</dd>
                             }
                             @if (c.Interest != 0m)
                             {
                                 <dt>@L["payments.Column.Interest"]</dt>
-                                <dd class="mat-num mat-nowrap" data-dunning="interest">@PaymentView.Money(c.Interest, c.Currency)</dd>
+                                <dd class="mat-nowrap" data-dunning="interest">@PaymentView.Money(c.Interest, c.Currency)</dd>
                             }
                             <dt><strong>@L["payments.Column.Total"]</strong></dt>
-                            <dd class="mat-num mat-nowrap"><strong data-dunning="total">@PaymentView.Money(c.Total, c.Currency)</strong></dd>
+                            <dd class="mat-nowrap"><strong data-dunning="total">@PaymentView.Money(c.Total, c.Currency)</strong></dd>
                         </dl>
                     }
                 </div>
