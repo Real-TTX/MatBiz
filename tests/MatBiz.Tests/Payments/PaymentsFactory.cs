@@ -8,7 +8,9 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
+using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Settings;
+using MatBiz.Payments;
 using MatBiz.Payments.Business;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Mail;
@@ -36,6 +38,9 @@ public sealed class PaymentsFactory : InvoicingFactory
             services.AddSingleton<PeriodProbe>();
             services.AddSingleton<TestMailTransport>();
             services.AddScoped<IMailTransport>(sp => sp.GetRequiredService<TestMailTransport>());
+            var numbers = services.Last(s => s.ServiceType == typeof(INumbers));
+            services.AddScoped<INumbers>(sp => new TestNumbers(
+                (INumbers)(numbers.ImplementationFactory?.Invoke(sp) ?? ActivatorUtilities.CreateInstance(sp, numbers.ImplementationType!)), sp.GetRequiredService<PeriodProbe>(), sp.GetRequiredService<IBizHost>()));
             services.AddScoped<IPeriodLocks>(sp => new TestPeriodLocks(sp.GetRequiredService<PeriodProbe>(), sp.GetRequiredService<IBizHost>()));
         })
     {
@@ -43,6 +48,9 @@ public sealed class PaymentsFactory : InvoicingFactory
 
     /// <summary>The last closed day of a company.</summary>
     public ConcurrentDictionary<long, DateOnly> Locks => Services.GetRequiredService<PeriodProbe>().Until;
+
+    /// <summary>The place (from 1) of the dunning letter of a company that finds no number: the base of the data is gone for a moment.</summary>
+    public ConcurrentDictionary<long, int> FailingNumbers => Services.GetRequiredService<PeriodProbe>().FailingNumbers;
 
     /// <summary>The way for mails, in memory.</summary>
     public TestMailTransport Transport => Services.GetRequiredService<TestMailTransport>();
@@ -138,6 +146,7 @@ public sealed class PaymentsFactory : InvoicingFactory
 
         // an item never goes below what is owed as long as its invoice is open: a credit note is used up by its own invoice first
         Assert.True(detail.Family[0].Open <= 0m || detail.Family.Skip(1).All(n => n.Open == 0m), "a credit note is left beside an open invoice");
+        Assert.False(detail.Family.Any(i => i.Open > 0m) && detail.Family.Any(i => i.Open < 0m), "an invoice and its credit notes are owed in both directions");
         return detail;
     }
 
@@ -153,10 +162,34 @@ public sealed class PaymentsCollection : ICollectionFixture<PaymentsFactory>
     public const string Name = "payments";
 }
 
-/// <summary>The last closed day per company.</summary>
+/// <summary>The last closed day per company, and the letter that fails.</summary>
 public sealed class PeriodProbe
 {
     public ConcurrentDictionary<long, DateOnly> Until { get; } = new();
+
+    public ConcurrentDictionary<long, int> FailingNumbers { get; } = new();
+}
+
+/// <summary>The numbers of the kernel; the one a test names fails once.</summary>
+internal sealed class TestNumbers(INumbers inner, PeriodProbe probe, IBizHost host) : INumbers
+{
+    public Task<string> NextAsync(BizDbContext db, string range, DateOnly date, CancellationToken ct = default)
+    {
+        if (range == PaymentsModule.NoticeRange && host.Actor.CompanyId is { } company && probe.FailingNumbers.TryGetValue(company, out var left))
+        {
+            if (left == 1)
+            {
+                probe.FailingNumbers.TryRemove(company, out _);
+                throw new InvalidOperationException("The database is gone.");
+            }
+
+            probe.FailingNumbers[company] = left - 1;
+        }
+
+        return inner.NextAsync(db, range, date, ct);
+    }
+
+    public Task<string> PeekAsync(string range, DateOnly date, CancellationToken ct = default) => inner.PeekAsync(range, date, ct);
 }
 
 /// <summary>Closed months as a test says.</summary>

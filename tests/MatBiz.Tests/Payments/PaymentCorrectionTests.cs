@@ -169,10 +169,13 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
         List<DocumentDto> invoices = [];
         for (var i = 0; i < 3; i++)
         {
-            invoices.Add(await app.InvoiceForAsync(admin, contact, d => d with { CashDiscountPercent = 2m, CashDiscountDays = 10 }, Line("Kabel", 6m, 17.77m + (i * 9.13m))));
+            // the second one has a deduction, whose credit note alone is above zero
+            DocumentLineInput[] lines = i == 1 ? [Line("Kabel", 6m, 17.77m + (i * 9.13m)), Line("Abzug", -1m, 20m)] : [Line("Kabel", 6m, 17.77m + (i * 9.13m))];
+            invoices.Add(await app.InvoiceForAsync(admin, contact, d => d with { CashDiscountPercent = 2m, CashDiscountDays = 10 }, lines));
         }
 
         var left = invoices.ToDictionary(i => i.Id, _ => 6);
+        var deducted = false;
         List<Guid> booked = [];
         for (var step = 0; step < 40; step++)
         {
@@ -190,8 +193,16 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
                     booked.Add((await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = proposal.Amount, Allocations = proposal.ToAllocations() }))).Id);
                     break;
                 case 3 when left[invoice.Id] > 1:
+                    if (invoice == invoices[1] && left[invoice.Id] < 6 && !deducted)
+                    {
+                        deducted = true;
+                        var above = await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 0m, 1m));
+                        Assert.Equal(23.80m, above.Totals.Payable);
+                        break;
+                    }
+
                     left[invoice.Id]--;
-                    await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
+                    await app.IssueAsync(admin, await (invoice == invoices[1] ? app.CreditAsync(admin, invoice, 1m, 0m) : app.CreditAsync(admin, invoice, 1m)));
                     break;
                 case 4 when credit is not null:
                     var open = new List<OpenItemDto>();
@@ -218,6 +229,7 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
         }
 
         // everything at the end, one after the other: cancelled, and what came in goes back
+        Assert.True(deducted, "the deduction was never credited");
         foreach (var invoice in invoices)
         {
             await app.AgreeAsync(admin, invoice.Id);

@@ -29,6 +29,22 @@ public sealed class DunningRulesTests
     }
 
     [Fact]
+    public void The_next_letter_comes_after_the_days_to_pay_of_the_one_before()
+    {
+        var letter = Due.AddDays(10);
+        DunningStep[] steps = [new(1, 7, PaymentDays: 14), new(2, 14, PaymentDays: 30), new(3, 14)];
+        Assert.Null(DunningRules.Next(letter.AddDays(14), Due, 1, letter, steps));
+        Assert.Equal(2, DunningRules.Next(letter.AddDays(15), Due, 1, letter, steps)?.Level);
+        Assert.Null(DunningRules.Next(letter.AddDays(30), Due, 2, letter, steps));
+        Assert.Equal(3, DunningRules.Next(letter.AddDays(31), Due, 2, letter, steps)?.Level);
+
+        // the first level and an invoice without a letter wait for the due date alone; a level that is gone has no days
+        Assert.Equal(1, DunningRules.Next(Due.AddDays(7), Due, 0, null, steps)?.Level);
+        Assert.Equal(2, DunningRules.Next(Due.AddDays(14), Due, 1, null, steps)?.Level);
+        Assert.Equal(3, DunningRules.Next(letter.AddDays(14), Due, 2, letter, [steps[0], steps[2]])?.Level);
+    }
+
+    [Fact]
     public void Nothing_is_due_without_a_due_date_or_before_it()
     {
         Assert.Null(DunningRules.Next(Due.AddDays(400), null, 0, null, Steps));

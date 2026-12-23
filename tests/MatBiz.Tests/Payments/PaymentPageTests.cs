@@ -51,10 +51,10 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
         Assert.Equal(2, split.Count);
         Assert.Equal(357m, (await app.ItemsAsync(admin, i => i.SummaryAsync())).Sums[0].Receivable);
 
-        // booked, and the same form sent once more leads to the same booking
-        for (var i = 0; i < 2; i++)
+        // booked, and the same form sent once more leads to the same booking and says that nothing new was booked, also with another amount
+        foreach (var amount in new[] { "352,24", "360,00" })
         {
-            using var booked = await PostAsync(client, $"{New}?item={item}", new Dictionary<string, string>(fields) { ["Discount"] = "true" }, null, [item, other], split);
+            using var booked = await PostAsync(client, $"{New}?item={item}", new Dictionary<string, string>(fields) { ["Discount"] = "true", ["Amount"] = amount }, null, [item, other], split);
             Assert.Equal(HttpStatusCode.Redirect, booked.StatusCode);
             Assert.EndsWith("/payments/Payments/Details?id=" + key, booked.Headers.Location!.ToString(), StringComparison.Ordinal);
         }
@@ -62,6 +62,7 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
         Assert.Equal(0m, (await app.AgreeAsync(admin, first.Id)).Open);
         Assert.Equal(0m, (await app.AgreeAsync(admin, second.Id)).Open);
         page = await client.AssertPageAsync("/payments/Payments/Details?id=" + key, "Zahlungseingang");
+        Assert.Contains("Das ist schon gebucht.", page, StringComparison.Ordinal);
         Assert.Contains(first.Number!, page, StringComparison.Ordinal);
         Assert.Contains("data-payment-reverse", page, StringComparison.Ordinal);
         Assert.Contains("Sammler", await client.AssertPageAsync("/payments/Payments"), StringComparison.Ordinal);
