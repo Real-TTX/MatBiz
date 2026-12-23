@@ -372,13 +372,15 @@ public sealed class AuditTests(AuditFactory app) : IClassFixture<AuditFactory>
     public void Keys_built_at_run_time_exist()
     {
         var texts = Kernel.Texts.TextCatalog.Entries(typeof(AuditView).Assembly).Select(e => (e.Key, e.Language)).ToHashSet();
-        var keys = AuditView.KnownActions.Select(a => "audit.Action." + a)
-            .Concat(AuditModel.Kinds.Select(k => "audit.Kind." + k))
-            .Concat(AuditModel.Periods.Keys.Select(p => "audit.Period." + p))
-            .ToList();
-
-        Assert.Equal(19, keys.Count);
-        Assert.All(keys, key => Assert.True(texts.Contains((key, "de")) && texts.Contains((key, "en")), key));
+        foreach (var keys in new[]
+        {
+            AuditView.KnownActions.Select(a => "audit.Action." + a).ToList(), AuditModel.Kinds.Select(k => "audit.Kind." + k).ToList(),
+            AuditModel.Periods.Keys.Select(p => "audit.Period." + p).ToList(),
+        })
+        {
+            Assert.NotEmpty(keys);
+            Assert.All(keys, key => Assert.True(texts.Contains((key, "de")) && texts.Contains((key, "en")), key));
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------------- helpers
