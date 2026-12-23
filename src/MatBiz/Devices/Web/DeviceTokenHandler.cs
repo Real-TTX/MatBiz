@@ -90,8 +90,7 @@ internal static class ClientApiGuard
         var actor = context.HttpContext.RequestServices.GetRequiredService<IBizHost>().Actor;
         if (actor.PersonId is null && !actor.IsAdmin && actor.Channel != BizChannel.Key)
         {
-            context.HttpContext.Response.Headers.WWWAuthenticate = "Bearer";
-            return ApiProblems.Result(ApiCodes.Unauthorized, Kernel.Texts.Text.T("api.Error.Unauthorized"));
+            return ApiProblems.Unauthorized(context.HttpContext);
         }
 
         return await next(context);

@@ -46,10 +46,8 @@ internal static class DeviceSignInApi
             .WithTags("kernel")
             .Produces<DeviceTokenDto>();
 
-        api.MapDelete("/device", async (DeviceService devices, CancellationToken ct) =>
-            await devices.DisconnectCurrentAsync(ct)
-                ? Results.NoContent()
-                : ApiProblems.Result(ApiCodes.Unauthorized, Text.T("api.Error.Unauthorized")))
+        api.MapDelete("/device", async (HttpContext http, DeviceService devices, CancellationToken ct) =>
+            await devices.DisconnectCurrentAsync(ct) ? Results.NoContent() : ApiProblems.Unauthorized(http))
             .WithName("device.disconnect")
             .WithTags("kernel");
 

@@ -223,6 +223,15 @@ public sealed class DeviceSignInTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task Without_a_device_there_is_nothing_to_disconnect_and_the_answer_names_the_scheme()
+    {
+        var company = await app.CreateCompanyAsync("Geraet");
+        using var refused = await app.ClientAs(TestActors.Admin(company.Id)).DeleteAsync(new Uri(ClientKit.Api + "device", UriKind.Relative));
+        await refused.ProblemAsync(HttpStatusCode.Unauthorized, ApiCodes.Unauthorized);
+        Assert.Equal("Bearer", Assert.Single(refused.Headers.WwwAuthenticate).Scheme);
+    }
+
+    [DatabaseFact]
     public async Task Neither_a_token_nor_a_device_code_is_stored_in_plain_text()
     {
         var account = await app.CreateAccountAsync();

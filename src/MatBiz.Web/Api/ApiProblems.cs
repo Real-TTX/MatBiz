@@ -48,6 +48,14 @@ public static class ApiProblems
             extensions: Extensions(code, field, current, more));
     }
 
+    /// <summary>The <c>401</c> of an endpoint of the client API; it says <c>WWW-Authenticate: Bearer</c> like every other one.</summary>
+    public static IResult Unauthorized(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        http.Response.Headers.WWWAuthenticate = "Bearer";
+        return Result(ApiCodes.Unauthorized, Text.T("api.Error.Unauthorized"));
+    }
+
     /// <summary>What a rule of a service said: its code, its text, its field; a conflict with the revision stored now.</summary>
     public static IResult FromException(BizException exception, object? current = null)
     {
