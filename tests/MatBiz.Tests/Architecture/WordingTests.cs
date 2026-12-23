@@ -21,8 +21,8 @@ public sealed partial class WordingTests
     /// <summary>The files that do not speak to the person at the screen: <c>doc</c> is the paper for a customer.</summary>
     private static readonly HashSet<string> NotSpokenToYou = ["doc"];
 
-    /// <summary>The texts of other files that go to a customer: the dunning letter and the mails it goes out with (V-10).</summary>
-    private static readonly string[] ToCustomers = ["payments.Letter.", "payments.Template."];
+    /// <summary>The texts of other files that go to a customer: the dunning letter and the mails it goes out with (V-10), and the mails of the documents (V-11).</summary>
+    private static readonly string[] ToCustomers = ["payments.Letter.", "payments.Template.", "invoicing.Mail.", "sales.Mail."];
 
     [Fact]
     public void German_says_du() =>

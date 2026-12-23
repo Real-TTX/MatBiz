@@ -12,11 +12,13 @@ using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Settings;
 using MatBiz.Payments;
 using MatBiz.Payments.Business;
+using MatBiz.Tests.Backup;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Mail;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Tests.Payments;
 
@@ -37,6 +39,8 @@ public sealed class PaymentsFactory : InvoicingFactory
         {
             services.AddSingleton<PeriodProbe>();
             services.AddSingleton<TestMailTransport>();
+            services.AddSingleton<CapturedLog>();
+            services.AddSingleton<ILoggerProvider>(sp => sp.GetRequiredService<CapturedLog>());
             services.AddScoped<IMailTransport>(sp => sp.GetRequiredService<TestMailTransport>());
             var numbers = services.Last(s => s.ServiceType == typeof(INumbers));
             services.AddScoped<INumbers>(sp => new TestNumbers(
@@ -54,6 +58,9 @@ public sealed class PaymentsFactory : InvoicingFactory
 
     /// <summary>The way for mails, in memory.</summary>
     public TestMailTransport Transport => Services.GetRequiredService<TestMailTransport>();
+
+    /// <summary>What the app logs, at the levels of its own settings.</summary>
+    public CapturedLog Log => Services.GetRequiredService<CapturedLog>();
 
     /// <summary>Runs <paramref name="action"/> with the dunning as <paramref name="actor"/>.</summary>
     public Task<T> DunAsync<T>(BizActor actor, Func<DunningService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<DunningService>()));
