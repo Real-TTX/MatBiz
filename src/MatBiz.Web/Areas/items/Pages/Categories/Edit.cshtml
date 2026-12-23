@@ -10,7 +10,7 @@
     ViewData["Width"] = "narrow";
     ViewData["ActiveHref"] = "/items";
 }
-<form class="mat-form" method="post" asp-page-handler="" novalidate>
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Shown" value="@Model.Shown" />

@@ -11,7 +11,7 @@
     ViewData["Width"] = "narrow";
 }
 @* the empty handler: the page may have come from another one, and the browser would send to that again *@
-<form class="mat-form" method="post" asp-page-handler="" novalidate id="payment-block">
+<form class="mat-form" method="post" asp-page-handler="" asp-route-item="@Model.Item" asp-route-contact="@Model.Contact" novalidate id="payment-block">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Item" value="@Model.Item" />
     <input type="hidden" name="Contact" value="@Model.Contact" />

@@ -10,7 +10,7 @@
     ViewData["Crumbs"] = new List<(string, string?)> { (L["doc.Terms.Settings"].Value, "/Settings"), (L["doc.Terms.Title"].Value, "/Settings/PaymentTerms"), (title, null) };
     ViewData["Width"] = "narrow";
 }
-<form class="mat-form" method="post" asp-page-handler="" novalidate id="term-form">
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="term-form">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

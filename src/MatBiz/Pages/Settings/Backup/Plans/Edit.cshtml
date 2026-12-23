@@ -17,7 +17,7 @@
         <div class="mat-alert__body">@L["backup.Plans.NoTarget"] <a href="/Settings/Backup/Targets/Edit">@L["backup.Index.FirstTarget"]</a></div>
     </div>
 }
-<form id="plan-form" class="mat-form" method="post" asp-page-handler="" novalidate>
+<form id="plan-form" class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-targetid="@Model.TargetId" novalidate>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

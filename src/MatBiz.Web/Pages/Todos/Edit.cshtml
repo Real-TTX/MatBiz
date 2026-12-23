@@ -61,7 +61,7 @@
 }
 else
 {
-    <form class="mat-form" method="post" asp-page-handler="" id="todo-form" novalidate>
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" id="todo-form" novalidate>
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <input type="hidden" name="Id" value="@Model.Id" />
         <input type="hidden" name="Revision" value="@Model.Revision" />
