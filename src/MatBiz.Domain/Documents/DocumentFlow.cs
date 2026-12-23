@@ -18,6 +18,7 @@ public sealed record DocumentState(string Key, DocumentPhase Phase, string Label
 /// <param name="RequiresReason">Whether the one who acts must give a reason (stored as the reason of the state).</param>
 /// <param name="Permission">The right it needs; null takes the right of the document type (write, or issue for <see cref="DocumentEffect.Issue"/>).</param>
 /// <param name="LabelKey">The text key of the button; null shows the action.</param>
+/// <param name="OffersReason">Whether the pages ask for a reason that may stay empty (one that must be given says <paramref name="RequiresReason"/>).</param>
 public sealed record DocumentTransition(
     string Action,
     string From,
@@ -25,7 +26,8 @@ public sealed record DocumentTransition(
     DocumentEffect Effect = DocumentEffect.None,
     bool RequiresReason = false,
     string? Permission = null,
-    string? LabelKey = null);
+    string? LabelKey = null,
+    bool OffersReason = false);
 
 /// <summary>
 /// The states and transitions of a document type, checked: every state has a phase and a unique key, there is exactly one state of phase

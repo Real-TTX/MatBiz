@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Angebote & Aufträge" (id "sales", V-06). Quotes and orders are documents of the kernel: the module has no schema, no DbContext
+       and no use for the packages src/Modules/Directory.Build.props gives every module for them. -->
+  <ItemGroup>
+    <PackageReference Remove="Microsoft.EntityFrameworkCore" />
+    <PackageReference Remove="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Remove="Microsoft.EntityFrameworkCore.Design" />
+    <PackageReference Remove="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+</Project>

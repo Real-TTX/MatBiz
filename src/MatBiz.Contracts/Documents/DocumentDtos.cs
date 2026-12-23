@@ -392,7 +392,8 @@ public sealed record DocumentProblemDto(string Code, string? Field, Guid? LineId
 /// <param name="Label">Its name in the language of the one who acts.</param>
 /// <param name="Effect">What it does besides the state.</param>
 /// <param name="RequiresReason">Whether it needs a reason.</param>
-public sealed record DocumentActionDto(string Action, string Label, DocumentEffect Effect, bool RequiresReason);
+/// <param name="OffersReason">Whether a client asks for a reason that may stay empty.</param>
+public sealed record DocumentActionDto(string Action, string Label, DocumentEffect Effect, bool RequiresReason, bool OffersReason = false);
 
 /// <summary>A document with its lines, totals, notes, problems and the actions allowed now.</summary>
 public sealed record DocumentDto

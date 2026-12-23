@@ -109,8 +109,3 @@ public sealed record SalesDocumentEventLine
     /// <summary>Quantity times price less the discount of the line, in the price mode of the document.</summary>
     public decimal Amount { get; init; }
 }
-
-/// <summary>What <c>POST quotes/{appId}/order</c> takes: nothing for everything that is open, or lines of the quote with their quantities.</summary>
-/// <param name="Lines">The lines of the quote and how much of each; null or empty for everything still open.</param>
-/// <param name="Id">The id the order gets, chosen by the client: asked twice with the same id, the first order is answered again.</param>
-public sealed record QuoteToOrderInput(IReadOnlyList<Documents.SuccessorLineInput>? Lines = null, Guid? Id = null);

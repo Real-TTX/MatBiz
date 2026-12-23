@@ -12,14 +12,7 @@
     var href = Model.Href;
     var language = Model.Language;
     string Open(DocumentListItem d) => href + (d.Phase == DocumentPhase.Draft && Model.Type.CanWrite ? "/Edit?id=" : "/Details?id=") + d.Id;
-    string Tone(string state) => Model.States.TryGetValue(state, out var s) ? s.Tone switch
-    {
-        DocumentTone.Info => "mat-pill mat-pill--info",
-        DocumentTone.Success => "mat-pill mat-pill--ok",
-        DocumentTone.Warning => "mat-pill mat-pill--warn",
-        DocumentTone.Danger => "mat-pill mat-pill--error",
-        _ => "mat-pill mat-pill--plain",
-    } : "mat-pill mat-pill--plain";
+    string Tone(string state) => DocumentFormat.Pill(Model.States.TryGetValue(state, out var s) ? s.Tone : DocumentTone.Neutral);
     string StateLabel(string state) => Model.States.TryGetValue(state, out var s) ? s.Label : state;
     var table = BizTable.Of(
         list,

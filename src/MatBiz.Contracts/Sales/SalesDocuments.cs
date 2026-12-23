@@ -1,3 +1,5 @@
+using MatBiz.Contracts.Documents;
+
 namespace MatBiz.Contracts.Sales;
 
 /// <summary>
@@ -15,6 +17,11 @@ public static class SalesDocuments
     /// <summary>The field of the head of an order for the day the customer wants it (a date, <c>DocumentDto.Fields</c>).</summary>
     public const string DeliveryDate = "deliveryDate";
 }
+
+/// <summary>What <c>POST quotes/{appId}/order</c> takes: nothing for everything that is open, or lines of the quote with their quantities.</summary>
+/// <param name="Lines">The lines of the quote and how much of each; null or empty for everything still open.</param>
+/// <param name="Id">The id the order gets, chosen by the client: asked twice with the same id, the first order is answered again.</param>
+public sealed record QuoteToOrderInput(IReadOnlyList<SuccessorLineInput>? Lines = null, Guid? Id = null);
 
 /// <summary>The states of a quote.</summary>
 public static class QuoteStates

@@ -1,4 +1,5 @@
 using System.Globalization;
+using MatBiz.Domain.Documents;
 
 namespace MatBiz.Web.Documents;
 
@@ -16,6 +17,16 @@ public static class DocumentFormat
     /// <summary>The culture of <paramref name="language"/> (English with the euro: <c>en-IE</c>).</summary>
     public static CultureInfo Culture(string? language) =>
         CultureInfo.GetCultureInfo(language is not null && language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en-IE" : "de-DE");
+
+    /// <summary>The classes of the pill of a state in its <paramref name="tone"/>.</summary>
+    public static string Pill(DocumentTone tone) => tone switch
+    {
+        DocumentTone.Info => "mat-pill mat-pill--info",
+        DocumentTone.Success => "mat-pill mat-pill--ok",
+        DocumentTone.Warning => "mat-pill mat-pill--warn",
+        DocumentTone.Danger => "mat-pill mat-pill--error",
+        _ => "mat-pill mat-pill--plain",
+    };
 
     /// <summary>The sign of a currency (<c>€</c> for EUR, else the code).</summary>
     public static string Symbol(string? currency) => currency?.ToUpperInvariant() switch

@@ -1,0 +1,65 @@
+@page
+@model MatBiz.Web.Areas.Sales.Pages.ContactModel
+@using MatBiz.Contracts.Documents
+@using MatBiz.Domain.Documents
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+    var language = Model.Language;
+}
+<partial name="_RecordHead" model="Model.Head" />
+@foreach (var kind in Model.Kinds)
+{
+    var type = kind.Type;
+    var states = type.States.ToDictionary(s => s.Key);
+    string Open(DocumentListItem d) => type.PagePath + (d.Phase == DocumentPhase.Draft && type.CanWrite ? "/Edit?id=" : "/Details?id=") + d.Id;
+    string Tone(string state) => DocumentFormat.Pill(states.TryGetValue(state, out var s) ? s.Tone : DocumentTone.Neutral);
+    <div class="mat-card" data-sales-contact="@type.Id">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title">@L[type.Id == MatBiz.Contracts.Sales.SalesDocuments.Quote ? "sales.Quotes.Title" : "sales.Orders.Title"]</h2>
+            @if (type.CanWrite)
+            {
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@(type.PagePath)/Edit?contact=@Model.Id" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", type.Name]</span></a>
+            }
+        </div>
+        @if (kind.Items.Count == 0)
+        {
+            <div class="mat-card__body">
+                <p class="mat-muted">@L["doc.List.Empty.Title", type.Name]</p>
+            </div>
+        }
+        else
+        {
+            <mat-table caption="@type.Name">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["doc.List.Column.Number"]</th>
+                        <th scope="col">@L["doc.List.Column.Date"]</th>
+                        <th scope="col">@L["doc.List.Column.State"]</th>
+                        <th scope="col" class="mat-num">@L["doc.List.Column.Gross"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in kind.Items)
+                    {
+                        <tr>
+                            <td class="mat-table__primary mat-mono" data-label="@L["doc.List.Column.Number"]"><a href="@Open(d)">@(d.Number ?? L["doc.Editor.Draft"].Value)</a></td>
+                            <td data-label="@L["doc.List.Column.Date"]">@DocumentFormat.Date(d.DocumentDate, language)</td>
+                            <td data-label="@L["doc.List.Column.State"]"><span class="@Tone(d.State)">@(states.TryGetValue(d.State, out var s) ? s.Label : d.State)</span></td>
+                            <td class="mat-num" data-label="@L["doc.List.Column.Gross"]">@DocumentFormat.Money(d.GrossTotal, d.Currency, language)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+            @if (kind.Count > kind.Items.Count)
+            {
+                <div class="mat-card__body">
+                    <a href="@(type.PagePath)?contact=@Model.Id">@L["sales.Contact.All", kind.Count]</a>
+                </div>
+            }
+        }
+    </div>
+}

@@ -190,16 +190,20 @@ public static partial class ArchitectureRules
             .Where(a => TypeReferences(a).Any(t => t.FullName == EInvoiceWriterName))
             .Select(a => $"{Layers.Name(a)} uses {EInvoiceWriterName}")];
 
-    /// <summary>Every module folder has <c>Models/</c>, <c>Data/</c> and <c>Business/</c>, and no pages: no <c>.cshtml</c>, no <c>.razor</c>, no <c>wwwroot</c>.</summary>
+    /// <summary>
+    /// Every module folder has <c>Business/</c> and no pages: no <c>.cshtml</c>, no <c>.razor</c>, no <c>wwwroot</c>. A module with tables has
+    /// <c>Models/</c> and <c>Data/</c> too; one whose records are documents of the kernel (V-06) has neither.
+    /// </summary>
     public static IReadOnlyList<string> ModuleFolders(IEnumerable<string> moduleFolders)
     {
         var violations = new List<string>();
         foreach (var folder in moduleFolders)
         {
             var where = Repo.Relative(folder);
-            violations.AddRange(new[] { "Models", "Data", "Business" }
-                .Where(f => !Directory.Exists(Path.Combine(folder, f)))
-                .Select(f => $"{where}: the folder {f}/ is missing"));
+            var has = new[] { "Models", "Data", "Business" }.ToDictionary(f => f, f => Directory.Exists(Path.Combine(folder, f)));
+            violations.AddRange(has
+                .Where(f => !f.Value && (f.Key == "Business" || has["Models"] || has["Data"]))
+                .Select(f => $"{where}: the folder {f.Key}/ is missing"));
             violations.AddRange(Repo.SourceFiles(folder, ".cshtml", ".razor").Select(f => $"{Repo.Relative(f)}: a page in a module"));
             if (Directory.Exists(Path.Combine(folder, "wwwroot")))
             {

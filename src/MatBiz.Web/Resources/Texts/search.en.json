@@ -12,6 +12,8 @@
   "search.Group.documents.document": "Documents",
   "search.Group.items.item": "Items",
   "search.Group.kernel.todo": "Tasks",
+  "search.Group.sales.order": "Orders",
+  "search.Group.sales.quote": "Quotes",
   "search.Group.sample.note": "Notes",
   "search.Group.staff.absence": "Absences",
   "search.Group.staff.employee": "Employees"

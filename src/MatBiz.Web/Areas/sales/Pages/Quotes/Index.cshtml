@@ -1,0 +1,14 @@
+@page
+@model MatBiz.Web.Areas.Sales.Pages.Quotes.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["sales.Quotes.Title"].Value;
+    ViewData["PageSub"] = L["sales.Quotes.Sub"].Value;
+}
+@section TopActions {
+    @if (Model.Type.CanWrite && Model.List.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@(Model.Href)/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["doc.List.New", Model.Type.Name]</span></a>
+    }
+}
+<partial name="/Pages/Shared/Documents/_DocumentList.cshtml" model="Model" />
