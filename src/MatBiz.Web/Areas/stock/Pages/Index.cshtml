@@ -93,27 +93,42 @@
                 <h2 class="mat-card__title mat-flex-grow">@L["stock.Latest.Title"]</h2>
                 <a href="/stock/Movements" data-stock-journal>@L["stock.Movements.Title"]</a>
             </div>
-            @if (Model.Movements.Count == 0)
+            @if (Model.News.Count == 0)
             {
                 <div class="mat-card__body"><p class="mat-muted">@L["stock.Movements.Empty.Text"]</p></div>
             }
             else
             {
                 <ul class="mat-itemlist">
-                    @foreach (var day in Model.Movements)
+                    @foreach (var day in Model.News)
                     {
                         <li class="mat-itemlist__divider">@StockView.Day(day.Key)</li>
-                        @foreach (var m in day)
+                        @foreach (var news in day)
                         {
-                            <li class="mat-item mat-item--wrap" data-movement="@m.Kind">
-                                <a class="mat-item__main" href="@StockView.ItemHref(m.ItemId)">
-                                    <span class="mat-item__body">
-                                        <span class="mat-item__title">@m.ItemName</span>
-                                        <span class="mat-item__text">@StockView.Kind(m.Kind) · @m.LocationName@(StockView.Reference(m) is { } reference ? " · " + reference : null)</span>
-                                    </span>
-                                    <span class="mat-item__end mat-nowrap">@StockView.Signed(m.Quantity, m.Unit)</span>
-                                </a>
-                            </li>
+                            if (news.Movement is { } m)
+                            {
+                                <li class="mat-item mat-item--wrap" data-movement="@m.Kind">
+                                    <a class="mat-item__main" href="@StockView.ItemHref(m.ItemId)">
+                                        <span class="mat-item__body">
+                                            <span class="mat-item__title">@m.ItemName</span>
+                                            <span class="mat-item__text">@StockView.Kind(m.Kind) · @m.LocationName@(StockView.Reference(m) is { } reference ? " · " + reference : null)</span>
+                                        </span>
+                                        <span class="mat-item__end mat-nowrap">@StockView.Signed(m.Quantity, m.Unit)</span>
+                                    </a>
+                                </li>
+                            }
+                            else if (news.Reservation is { } r)
+                            {
+                                <li class="mat-item mat-item--wrap" data-reservation="@r.OrderNumber">
+                                    <a class="mat-item__main" href="@StockView.ItemHref(r.ItemId)">
+                                        <span class="mat-item__body">
+                                            <span class="mat-item__title">@r.ItemName</span>
+                                            <span class="mat-item__text">@L["stock.Column.Reserved"] · @r.LocationName · @r.OrderNumber</span>
+                                        </span>
+                                        <span class="mat-item__end mat-nowrap">@StockView.Quantity(r.Quantity, r.Unit)</span>
+                                    </a>
+                                </li>
+                            }
                         }
                     }
                 </ul>

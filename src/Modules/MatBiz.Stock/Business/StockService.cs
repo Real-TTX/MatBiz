@@ -11,6 +11,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Stock.Business;
 
+/// <summary>One of the latest things that happened to the stock: a line of the journal, or goods an order holds since that day.</summary>
+/// <param name="Day">The day, in the company.</param>
+/// <param name="Movement">The line of the journal; null for a reservation.</param>
+/// <param name="Reservation">What an order holds; null for a line of the journal.</param>
+public sealed record StockNews(DateOnly Day, MovementDto? Movement, ReservationDto? Reservation);
+
 /// <summary>
 /// The stock of the actor's company for people (W-01, port of generation 2's <c>StockService</c>): what is there, what is reserved, the journal, and
 /// everything booked by hand: receipts, issues, transfers, counts, reorder levels. Nothing booked by hand takes a location below zero. What goods
@@ -220,6 +226,21 @@ public sealed class StockService
             ct);
         var units = await UnitsAsync(page.Items.Select(r => r.ItemId), ct);
         return new PageResult<ReservationDto>([.. page.Items.Select(r => r with { Unit = units.GetValueOrDefault(r.ItemId, string.Empty) })], page.Total, page.Matching, page.Page, page.PageSize);
+    }
+
+    /// <summary>The latest that happened, the newest first: lines of the journal and what orders hold since (a reservation never stands in the journal).</summary>
+    /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
+    public async Task<IReadOnlyList<StockNews>> LatestAsync(int count, CancellationToken ct = default)
+    {
+        var movements = await MovementsAsync(ListRequest.Default with { PageSize = count }, null, ct);
+        var reservations = await ReservationsAsync(ListRequest.Default with { PageSize = count, Sort = StockLists.ReservedSort, Descending = true }, null, ct);
+        var day = await _context.DaysAsync(ct);
+        return
+        [
+            .. movements.Items.Select(m => (m.Booked, News: new StockNews(m.MovementDate, m, null)))
+                .Concat(reservations.Items.Select(r => (Booked: r.Reserved, News: new StockNews(day(r.Reserved), null, r))))
+                .OrderByDescending(n => n.News.Day).ThenByDescending(n => n.Booked).Take(count).Select(n => n.News),
+        ];
     }
 
     // ------------------------------------------------------------------------------------------------------------- booking by hand

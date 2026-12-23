@@ -53,6 +53,7 @@
   "stock.Sort.Value": "Value",
   "stock.Sort.Date": "Date",
   "stock.Sort.Order": "Order",
+  "stock.Sort.Reserved": "Reserved on",
   "stock.Sort.Location": "Location",
   "stock.Column.Item": "Item",
   "stock.Column.Items": "Items",

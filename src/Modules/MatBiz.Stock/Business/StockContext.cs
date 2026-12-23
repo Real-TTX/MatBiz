@@ -3,6 +3,7 @@ using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Items;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Extensions;
+using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Settings;
@@ -55,6 +56,13 @@ internal sealed class StockContext(IServiceProvider services)
 
     /// <summary>Today in the company.</summary>
     public Task<DateOnly> TodayAsync(CancellationToken ct) => services.GetRequiredService<ICompanyClock>().TodayAsync(ct);
+
+    /// <summary>The day of a moment (UTC) in the company.</summary>
+    public async Task<Func<DateTime, DateOnly>> DaysAsync(CancellationToken ct)
+    {
+        var zone = (await services.GetRequiredService<ICompanyReader>().CurrentAsync(ct)).TimeZone;
+        return moment => DateOnly.FromDateTime(HomeClock.Local(new DateTimeOffset(DateTime.SpecifyKind(moment, DateTimeKind.Utc)), zone));
+    }
 
     /// <summary>The currency of the company.</summary>
     public async Task<string> CurrencyAsync(CancellationToken ct) =>

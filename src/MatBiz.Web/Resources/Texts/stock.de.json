@@ -53,6 +53,7 @@
   "stock.Sort.Value": "Wert",
   "stock.Sort.Date": "Datum",
   "stock.Sort.Order": "Auftrag",
+  "stock.Sort.Reserved": "Reserviert am",
   "stock.Sort.Location": "Lagerort",
   "stock.Column.Item": "Artikel",
   "stock.Column.Items": "Artikel",

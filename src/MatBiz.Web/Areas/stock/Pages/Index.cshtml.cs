@@ -21,7 +21,7 @@ namespace MatBiz.Web.Areas.Stock.Pages;
 [RequireRight(StockModule.Read)]
 public sealed class IndexModel(StockService stock, SavedViewService views, ITransfers transfers, IRecordLinks links, IBizHost host) : PageModel
 {
-    /// <summary>How many movements the page shows.</summary>
+    /// <summary>How many movements and reservations the page shows.</summary>
     public const int Latest = 8;
 
     /// <summary>How many items a picker offers at once.</summary>
@@ -34,8 +34,8 @@ public sealed class IndexModel(StockService stock, SavedViewService views, ITran
 
     public StockSummaryDto Summary { get; private set; } = null!;
 
-    /// <summary>The latest movements, by the day they count for.</summary>
-    public IReadOnlyList<IGrouping<DateOnly, MovementDto>> Movements { get; private set; } = [];
+    /// <summary>The latest movements and reservations, by day.</summary>
+    public IReadOnlyList<IGrouping<DateOnly, StockNews>> News { get; private set; } = [];
 
     /// <summary>The code of the location the list shows; null for all of them.</summary>
     public string? Location { get; private set; }
@@ -53,7 +53,7 @@ public sealed class IndexModel(StockService stock, SavedViewService views, ITran
         var state = await views.ApplyAsync(ListRequests.Read(Request, definition), definition, ct);
         var result = await stock.ListAsync(state.Request, ct);
         Summary = await stock.SummaryAsync(ct);
-        Movements = [.. (await stock.MovementsAsync(ListRequest.Default with { PageSize = Latest }, null, ct)).Items.GroupBy(m => m.MovementDate)];
+        News = [.. (await stock.LatestAsync(Latest, ct)).GroupBy(n => n.Day)];
         Location = state.Request.Filters.GetValueOrDefault(LocationFilter);
         List = ListViews.Page(definition, state, result, "/stock", await ListExport.HrefAsync(transfers, definition.Id, state.Request, ct));
     }

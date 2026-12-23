@@ -35,6 +35,10 @@ public sealed class StockPageTests(StockFactory app)
         Assert.Contains("Plattenspieler", home, StringComparison.Ordinal);
         Assert.Contains("data-available>3<", home, StringComparison.Ordinal);
         Assert.Contains("/transfer/export?type=stock.levels", home, StringComparison.Ordinal);
+
+        // the card of the latest shows the receipt and what the order holds
+        Assert.Contains("data-movement=\"Receipt\"", home, StringComparison.Ordinal);
+        Assert.Contains($"data-reservation=\"{order.Number}\"", home, StringComparison.Ordinal);
         Assert.DoesNotContain("Lager Nord</td>", await client.AssertPageAsync("/stock?location=HL&view=all"), StringComparison.Ordinal);
 
         // the tab "Bestand" of the item, with the way to the order

@@ -25,6 +25,9 @@ internal static class StockLists
     /// <summary>The filter of the stocks by what is up with them.</summary>
     public const string ShowFilter = "show";
 
+    /// <summary>The order of the reservations by when they were made.</summary>
+    public const string ReservedSort = "reserved";
+
     /// <summary>The filter of the journal: the kind of movement.</summary>
     public const string KindFilter = "kind";
 
@@ -147,6 +150,7 @@ internal static class StockLists
             SortSpec<StockReservation>.By("order", "stock.Sort.Order", r => r.OrderNumber),
             SortSpec<StockReservation>.By("name", "stock.Sort.Name", r => r.ItemName),
             SortSpec<StockReservation>.By("number", "stock.Sort.Number", r => r.ItemNumber),
+            SortSpec<StockReservation>.By(ReservedSort, "stock.Sort.Reserved", r => r.CreateDate),
         ],
         DefaultSort = "order",
         PageSize = 50,
