@@ -19,7 +19,7 @@ public sealed class LetterTests
 
     [Theory]
     [InlineData(DocumentDesigns.Classic)]
-    [InlineData(DocumentDesigns.Minimal)]
+    [InlineData(DocumentDesigns.Lines)]
     public void The_address_stands_in_the_window_of_the_envelope(string design)
     {
         using var document = PdfDocument.Open(LetterPdf.Render(Letter(), Samples.Stationery(design: design)));

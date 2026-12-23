@@ -75,6 +75,7 @@ internal sealed class DunningNotice : CompanyEntity
 
     public decimal Fee { get; set; }
 
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Interest { get; set; }
 
     [AuditRight(PaymentScope.ReadInvoices)]
@@ -132,6 +133,7 @@ internal sealed class DunningNoticeItem : CompanyEntity, IAuditChild, INotInChan
     [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Open { get; set; }
 
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Interest { get; set; }
 
     public RecordRef AuditRoot => new(PaymentsNames.NoticeRecord, DunningNotice.AppId);

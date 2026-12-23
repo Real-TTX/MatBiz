@@ -5,6 +5,7 @@ using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
+using MatBiz.Contracts.Todos;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Todos;
@@ -332,8 +333,8 @@ public sealed class DunningTests(PaymentsFactory app)
         await app.Services.GetRequiredService<TodoRefresher>().RefreshAsync(company);
         Assert.Empty(await PointsAsync(admin));
 
-        async Task<List<Contracts.Todos.TodoDto>> PointsAsync(BizActor actor) =>
-            [.. (await app.AsAsync(actor, sp => sp.GetRequiredService<ITodos>().ListAsync(new ListRequest { PageSize = 100 }))).Items.Where(t => t.Key == DunningTodoSource.Key)];
+        async Task<List<TodoDto>> PointsAsync(BizActor actor) =>
+            [.. (await app.AsAsync(actor, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery()))).Items.Where(t => t.Key == DunningTodoSource.Key)];
     }
 
     [DatabaseFact]

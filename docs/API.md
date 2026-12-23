@@ -287,6 +287,43 @@ stornieren, gutschreiben), `.export`. Die Nummer kommt beim Ausstellen.
   Gutschriften zusammen würden die Rechnung erhöhen: ein Abzug geht erst nach seiner Ware zurück); als Problem am Beleg `invoice_negative` und
   `invoice_without_quantity` (sperren), `seller_tax_id_missing`, `seller_address_missing`, `discount_exceeds_source`, `discount_left` (Hinweise).
 
+### `payments` (Zahlungen und Mahnwesen, V-10)
+
+Unter `/api/apps/v1/payments` (Modul `payments`; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `payments.read`, `.record` (erfassen,
+zuordnen, verrechnen, zurückzahlen, stornieren), `.dunning` (Mahnlauf, senden), `.manage` (Mahnstufen, Sperren, ausbuchen). Posten, ihre Beträge und die
+Mahnungen brauchen dazu `invoicing.read` (sonst `403`), Namen von Kunden `contacts.read` (sonst `null`).
+
+Zu jeder ausgestellten Rechnung und Gutschrift gehört ein Posten über `payable` ihres Belegs (eine Gutschrift ist negativ und wird zuerst mit ihrer eigenen
+Rechnung verrechnet). Eine Buchung wird nie geändert und nie gelöscht: was falsch ist, wird storniert und neu gebucht. Kein Posten wird mehr bezahlt, als offen
+ist. Jede Buchung nimmt eine selbst gewählte `id`: neu ist `201` mit `Location`, dieselbe `id` noch einmal `200` mit der ersten Buchung.
+
+| Weg | Was |
+|---|---|
+| `GET open-items` | Liste (K-12): `status` (`open`, `overdue`, `credit`, `blocked`, `settled`), `contact`, `q`, `sort` (`due`, `date`, `number`, `contact`, `open`) |
+| `GET open-items/summary?contact=` | Summen je Währung: offen, überfällig, Guthaben, nicht zugeordnet |
+| `GET open-items/{id}`, `GET open-items/of/{documentId}` | ein Posten mit seinen Buchungen, Gutschriften und Mahnungen |
+| `PUT open-items/{id}/block` | Mahnsperre setzen oder aufheben (`{ "blocked", "until", "reason" }`, `payments.manage`) |
+| `POST open-items/{id}/write-off` | ausbuchen (`amount` leer: der Rest; `payments.manage`) |
+| `POST open-items/offset` | ein Guthaben mit einer anderen Rechnung desselben Kunden verrechnen |
+| `GET payments/proposal?contact=&amount=&date=&item=&item=` | wie sich eine Zahlung verteilt (älteste Fälligkeit zuerst) und welches Skonto sie zulässt; bucht nichts |
+| `GET/POST payments`, `GET payments/{id}` | Buchungen lesen; eine Zahlung erfassen, `allocations` je Posten mit `amount` und `discount`; was übrig ist, bleibt „nicht zugeordnet" |
+| `POST payments/{id}/allocate` | den Rest einer Zahlung einer Rechnung zuordnen |
+| `POST payments/refund` | ein Guthaben (`itemId`) oder den Rest einer Zahlung (`paymentId`) zurückzahlen |
+| `POST payments/{id}/reverse` | stornieren (`reason` Pflicht): eine Gegenbuchung, die Rechnung ist wieder offen |
+| `GET/PUT dunning/levels` | alle Mahnstufen auf einmal, in ihrer Reihenfolge, mit einer `revision` für alle (`409` bei einer Änderung dazwischen) |
+| `GET dunning/proposal?asOf=` | der Mahnlauf als Vorschlag: ein Schreiben je Kunde und Währung; speichert nichts |
+| `POST dunning/runs` | `{ "itemIds", "asOf", "sendMail" }`: schreibt die Mahnungen der gewählten Posten, so wie sie jetzt offen sind → `notices`, `leftOut` (inzwischen bezahlt, gesperrt oder gemahnt), `notSent` |
+| `GET dunning/notices`, `…/{id}`, `…/{id}/pdf` | die Mahnungen (`mail`, `contact`, `q`), eine davon, ihr PDF (braucht `contacts.read`) |
+| `POST dunning/notices/{id}/send` | per Mail senden (`to` leer: die Adresse des Kunden) |
+
+- Skonto nur, wenn der Zahltag in der Frist liegt (`payments.discount.graceDays` Tage länger) und der ganze Rest damit erledigt ist.
+- `mail` einer Mahnung: `None`, `Waiting` (geht von selbst hinaus), `Sent`, `Failed` (darf noch einmal), `Unclear` (vielleicht angekommen: wird nie noch einmal
+  gesendet).
+- Gebühr und Zinsen stehen nur auf der Mahnung; `open` der Rechnung ändern sie nicht.
+- Codes: `period_locked`, `exceeds_open`, `exceeds_payment`, `nothing_open`, `nothing_left`, `no_credit`, `contact_mismatch`, `currency_mismatch`, `contact_required`,
+  `discount_late`, `discount_rest`, `discount_too_high`, `already_reversed`, `payment_refunded`, `item_not_found`; beim Mahnen `outdated` (der Vorschlag ist nicht von heute),
+  `mail_waiting`, `mail_sent`, `mail_unclear`, `mail_not_configured`, `mail_bad_address`.
+
 ### `stock` (Lager & Bestand, W-01)
 
 Lagerorte, Bestand je Artikel und Lagerort, Journal, Reservierungen aus Aufträgen, Meldebestand, Inventur. Rechte `stock.read`, `stock.book`
