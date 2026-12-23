@@ -15,16 +15,19 @@ namespace MatBiz.Sales.Business;
 
 /// <summary>
 /// The demo data of the module for „Klangwerk HiFi GmbH": the quote of the mockup for „Café Elbblick" as a draft (6.480,00 gross), two quotes that
-/// are sent (one ends in a few days), two that became orders (one open, one confirmed) and one completed order. It writes only into a company
-/// without quotes and orders.
+/// are sent (one ends in a few days), two that became orders (one open, one confirmed), one completed order and one that is partly delivered (W-02).
+/// It writes only into a company without quotes and orders.
 /// </summary>
-public sealed class SalesDemo(SalesService sales, SalesDefaults defaults, IDocuments documents, IDocumentEditor editor, IItemReader items, NumberRangeService ranges, IBizHost host) : IDemoData
+public sealed class SalesDemo(SalesService sales, DeliveryService deliveries, SalesDefaults defaults, IDocuments documents, IDocumentEditor editor, IItemReader items, NumberRangeService ranges, IBizHost host) : IDemoData
 {
     /// <summary>The number of the first quote of the demo; the mockup's is the fifth (<c>AN-2026-0193</c>).</summary>
     public const long FirstQuote = 189;
 
     /// <summary>The number of the first order of the demo.</summary>
     public const long FirstOrder = 112;
+
+    /// <summary>The number of the first delivery note of the demo.</summary>
+    public const long FirstDelivery = 204;
 
     /// <summary>The customer of the mockup.</summary>
     public const string CafeElbblick = "Caf\u00e9 Elbblick";
@@ -43,6 +46,7 @@ public sealed class SalesDemo(SalesService sales, SalesDefaults defaults, IDocum
 
         await ranges.SetNextAsync(SalesDocuments.Quote, FirstQuote, ct);
         await ranges.SetNextAsync(SalesDocuments.Order, FirstOrder, ct);
+        await ranges.SetNextAsync(SalesDocuments.Delivery, FirstDelivery, ct);
 
         // numbers count per year: everything of the demo lies in the year of today
         DateOnly Ago(int days) => context.Today.AddDays(-days) is var day && day.Year == context.Today.Year ? day : new DateOnly(context.Today.Year, 1, 1);
@@ -67,6 +71,27 @@ public sealed class SalesDemo(SalesService sales, SalesDefaults defaults, IDocum
 
         await SendAsync(office, ct);
         await sales.ToOrderAsync(office.Id, ct: ct);
+
+        var parts = await OrderAsync(context, "Nordlicht Audio GmbH", "Showroom", Ago(9), context.Today.AddDays(5), [("A-00045", 2m, 0m), ("A-00118", 4m, 0m)], ct);
+        parts = await documents.TransitionAsync(parts.Id, OrderActions.Confirm, parts.Revision, ct: ct);
+        await DeliverHalfAsync(parts, Ago(2), ct);
+    }
+
+    /// <summary>A delivery note with half of the order, issued; the rest stays open.</summary>
+    private async Task DeliverHalfAsync(DocumentDto order, DateOnly day, CancellationToken ct)
+    {
+        var half = order.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => new SuccessorLineInput(l.Id, Math.Ceiling(l.Quantity / 2m))).ToList();
+        if (half.Count == 0)
+        {
+            return;
+        }
+
+        var delivery = await deliveries.CreateFromOrderAsync(order.Id, half, ct: ct);
+        delivery = await deliveries.UpdateAsync(
+            delivery.Id,
+            new DeliveryInput { DocumentDate = day, DeliveryDate = day, Subject = delivery.Subject, ShippingMethod = T("Showroom.Shipping"), Packages = 3m, Weight = 38.5m, Revision = delivery.Revision },
+            ct: ct);
+        await deliveries.IssueAsync(delivery.Id, delivery.Revision, ct);
     }
 
     /// <summary>The quote of the mockup (docs/rebuild/mockups/png/04-beleg.png), sum by sum.</summary>

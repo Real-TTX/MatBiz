@@ -36,8 +36,8 @@ public sealed class SalesDemoTests
 
         var before = await StatesAsync();
         Assert.Equal(
-            ["sales.order AU-2026-0112 completed", "sales.order AU-2026-0113 confirmed", "sales.order AU-2026-0114 open", "sales.quote AN-2026-0189 accepted", "sales.quote AN-2026-0190 sent",
-                "sales.quote AN-2026-0191 accepted", "sales.quote AN-2026-0192 sent", "sales.quote AN-2026-0193 draft"],
+            ["sales.delivery LS-2026-0204 issued", "sales.order AU-2026-0112 completed", "sales.order AU-2026-0113 confirmed", "sales.order AU-2026-0114 open", "sales.order AU-2026-0115 partlyDelivered",
+                "sales.quote AN-2026-0189 accepted", "sales.quote AN-2026-0190 sent", "sales.quote AN-2026-0191 accepted", "sales.quote AN-2026-0192 sent", "sales.quote AN-2026-0193 draft"],
             before);
         await seeder.RunAsync();
         Assert.Equal(before, await StatesAsync());
@@ -45,7 +45,7 @@ public sealed class SalesDemoTests
         async Task<List<string>> StatesAsync()
         {
             var all = new List<string>();
-            foreach (var type in new[] { SalesDocuments.Order, SalesDocuments.Quote })
+            foreach (var type in new[] { SalesDocuments.Order, SalesDocuments.Quote, SalesDocuments.Delivery })
             {
                 all.AddRange((await DocsAsync(d => d.ListAsync(new DocumentQuery(type)))).Items.Select(i => $"{i.TypeId} {i.Number} {i.State}"));
             }

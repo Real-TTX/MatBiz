@@ -14,8 +14,23 @@ public static class SalesDocuments
     /// <summary>The document type (and kind of record) of an order.</summary>
     public const string Order = "sales.order";
 
+    /// <summary>The document type (and kind of record) of a delivery note (W-02). It carries no prices, for nobody.</summary>
+    public const string Delivery = "sales.delivery";
+
     /// <summary>The field of the head of an order for the day the customer wants it (a date, <c>DocumentDto.Fields</c>).</summary>
     public const string DeliveryDate = "deliveryDate";
+
+    /// <summary>The field of the head of a delivery note for the way it goes (a text).</summary>
+    public const string ShippingMethod = "shippingMethod";
+
+    /// <summary>The field of the head of a delivery note for the number of the parcel (a text).</summary>
+    public const string TrackingNumber = "trackingNumber";
+
+    /// <summary>The field of the head of a delivery note for the number of packages (a number).</summary>
+    public const string Packages = "packages";
+
+    /// <summary>The field of the head of a delivery note for its weight in kilograms (a number).</summary>
+    public const string Weight = "weight";
 }
 
 /// <summary>What <c>POST quotes/{appId}/order</c> takes: nothing for everything that is open, or lines of the quote with their quantities.</summary>
@@ -61,6 +76,12 @@ public static class OrderStates
     /// <summary>Agreed with the customer; it is fixed.</summary>
     public const string Confirmed = "confirmed";
 
+    /// <summary>A part of it is delivered (W-02); its delivery notes set this state, no action does.</summary>
+    public const string PartlyDelivered = "partlyDelivered";
+
+    /// <summary>Everything is delivered (W-02); its delivery notes set this state, no action does.</summary>
+    public const string Delivered = "delivered";
+
     /// <summary>Done.</summary>
     public const string Completed = "completed";
 
@@ -74,9 +95,32 @@ public static class OrderActions
     /// <summary>Open to confirmed: fixes the order.</summary>
     public const string Confirm = "confirm";
 
-    /// <summary>Confirmed to completed.</summary>
+    /// <summary>Confirmed, partly delivered or delivered to completed.</summary>
     public const string Complete = "complete";
 
     /// <summary>Open or confirmed to cancelled (needs a reason).</summary>
+    public const string Cancel = "cancel";
+}
+
+/// <summary>The states of a delivery note.</summary>
+public static class DeliveryStates
+{
+    /// <summary>Being written: it can still be changed.</summary>
+    public const string Draft = "draft";
+
+    /// <summary>The goods are on their way; it is fixed.</summary>
+    public const string Issued = "issued";
+
+    /// <summary>Taken back: its quantities are open again on the order.</summary>
+    public const string Cancelled = "cancelled";
+}
+
+/// <summary>The actions of a delivery note.</summary>
+public static class DeliveryActions
+{
+    /// <summary>Draft to issued: fixes the delivery note and gives it its number.</summary>
+    public const string Issue = "issue";
+
+    /// <summary>Issued to cancelled (needs a reason).</summary>
     public const string Cancel = "cancel";
 }

@@ -1,0 +1,8 @@
+@page
+@model MatBiz.Web.Areas.Sales.Pages.Deliveries.IndexModel
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["sales.Deliveries.Title"].Value;
+    ViewData["PageSub"] = L["sales.Deliveries.Sub"].Value;
+}
+<partial name="/Pages/Shared/Documents/_DocumentList.cshtml" model="Model" />

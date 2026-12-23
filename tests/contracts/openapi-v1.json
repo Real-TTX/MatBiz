@@ -5319,6 +5319,319 @@
         }
       }
     },
+    "/api/apps/v1/sales/deliveries": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesDeliveries",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "openFor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/orders/{id}/deliveries": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesOrdersByIdDeliveries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OrderToDeliveryInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesDeliveriesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.putSalesDeliveriesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.deleteSalesDeliveriesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/actions/{action}": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.postSalesDeliveriesByIdActionsByAction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/sales/deliveries/{id}/pdf": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "sales.getSalesDeliveriesByIdPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/invoicing/invoices": {
       "post": {
         "tags": [
@@ -6618,754 +6931,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceBalanceDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsOpenItems",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfOpenItemDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items/summary": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsOpenItemsSummary",
-        "parameters": [
-          {
-            "name": "contact",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenItemSummaryDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items/{id}": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsOpenItemsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenItemDetailDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items/of/{documentId}": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsOpenItemsOfByDocumentId",
-        "parameters": [
-          {
-            "name": "documentId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenItemDetailDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items/{id}/block": {
-      "put": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.putPaymentsOpenItemsByIdBlock",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DunningBlockInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenItemDetailDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items/{id}/write-off": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsOpenItemsByIdWriteOff",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WriteOffInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/open-items/offset": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsOpenItemsOffset",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OffsetInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsPayments",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfPaymentDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsPayments",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PaymentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments/proposal": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsPaymentsProposal",
-        "parameters": [
-          {
-            "name": "contact",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "amount",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-              "type": [
-                "number",
-                "string"
-              ],
-              "format": "double"
-            }
-          },
-          {
-            "name": "date",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "item",
-            "in": "query",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              }
-            }
-          },
-          {
-            "name": "currency",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentProposalDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments/refund": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsPaymentsRefund",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefundInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments/{id}": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsPaymentsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments/{id}/allocate": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsPaymentsByIdAllocate",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AllocateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments/{id}/fee": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsPaymentsByIdFee",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FeeInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/payments/{id}/reverse": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsPaymentsByIdReverse",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaymentDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/levels": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsDunningLevels",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DunningLevelsDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.putPaymentsDunningLevels",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DunningLevelsDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DunningLevelsDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/proposal": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsDunningProposal",
-        "parameters": [
-          {
-            "name": "asOf",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DunningProposalDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/runs": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsDunningRuns",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DunningSelection"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DunningRunDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/notices": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsDunningNotices",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfDunningNoticeDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/notices/{id}": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsDunningNoticesById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DunningNoticeDetailDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/notices/{id}/pdf": {
-      "get": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.getPaymentsDunningNoticesByIdPdf",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/payments/dunning/notices/{id}/send": {
-      "post": {
-        "tags": [
-          "payments"
-        ],
-        "operationId": "payments.postPaymentsDunningNoticesByIdSend",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DunningMailInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DunningNoticeDetailDto"
                 }
               }
             }
@@ -10105,137 +9670,6 @@
         ],
         "description": "The kind of a further address of a contact (the main address is on the contact itself)."
       },
-      "AllocateInput": {
-        "required": [
-          "allocations"
-        ],
-        "type": "object",
-        "properties": {
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AllocationInput"
-            },
-            "description": "What goes where."
-          },
-          "date": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it is booked; null for today. Whether cash discount holds depends on the day of the payment.",
-            "format": "date"
-          },
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
-            "format": "uuid"
-          }
-        },
-        "description": "What was left of a payment goes to items."
-      },
-      "AllocationDto": {
-        "required": [
-          "itemId",
-          "documentAppId",
-          "documentType",
-          "documentNumber",
-          "kind",
-          "amount",
-          "taxes"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "description": "The item.",
-            "format": "uuid"
-          },
-          "documentAppId": {
-            "type": "string",
-            "description": "Its document.",
-            "format": "uuid"
-          },
-          "documentType": {
-            "type": "string",
-            "description": "The type of the document."
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its number."
-          },
-          "kind": {
-            "description": "What was booked.",
-            "$ref": "#/components/schemas/AllocationKind"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "How much of the item it settled; negative when it opened it again or used up a credit.",
-            "format": "double"
-          },
-          "taxes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaxPart"
-            },
-            "description": "For cash discount and write-offs: the parts per tax case and rate, adding up to Amount; else empty."
-          }
-        },
-        "description": "What a booking did to one item."
-      },
-      "AllocationInput": {
-        "required": [
-          "itemId",
-          "amount"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "description": "The item.",
-            "format": "uuid"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The money: above zero, at most what is open.",
-            "format": "double"
-          },
-          "discount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount that settles the rest of it: only within its period and only when nothing stays open.",
-            "format": "double",
-            "default": 0
-          }
-        },
-        "description": "What of a payment goes to one item."
-      },
-      "AllocationKind": {
-        "enum": [
-          "Payment",
-          "CashDiscount",
-          "Offset",
-          "WriteOff"
-        ],
-        "description": "What a booking did to an item."
-      },
       "BankAccountInput": {
         "required": [
           "id",
@@ -11212,6 +10646,440 @@
         ],
         "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (\u0060Select\u0060)."
       },
+      "DeliveryDto": {
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number (\u0060LS-2026-0204\u0060); null for a draft whose number is taken at the issue."
+          },
+          "state": {
+            "type": "string",
+            "description": "The state (DeliveryStates)."
+          },
+          "stateLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the state in the language of the one who acts."
+          },
+          "stateReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it was cancelled."
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DocumentPhase"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the goods are delivered; the issue fills a missing one with the date of the document.",
+            "format": "date"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The order it was made from; null for whoever may not read orders.",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of that order; null for whoever may not read orders (the paper for the customer names it)."
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shippingAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where the goods go; null: to the billing address.",
+                "$ref": "#/components/schemas/DocumentAddressDto"
+              }
+            ]
+          },
+          "shippingMethod": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The way it goes (\u0022Paket\u0022, \u0022Spedition\u0022)."
+          },
+          "trackingNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the parcel."
+          },
+          "packages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The number of packages.",
+            "format": "double"
+          },
+          "weight": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The weight in kilograms.",
+            "format": "double"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference of the customer."
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "introText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language of the paper."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryLineDto"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentProblemDto"
+            },
+            "description": "What is still wrong with it, for the one who acts."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentActionDto"
+            },
+            "description": "The actions the one who acts may take now."
+          },
+          "issuedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A delivery note (W-02). It has no prices: who reads it sees what was delivered, not what it costs."
+      },
+      "DeliveryInput": {
+        "type": "object",
+        "properties": {
+          "documentDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The date of the document; null keeps it.",
+            "format": "date"
+          },
+          "deliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the goods are delivered.",
+            "format": "date"
+          },
+          "shippingAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where the goods go; null keeps the address.",
+                "$ref": "#/components/schemas/DocumentAddressDto"
+              }
+            ]
+          },
+          "shippingMethod": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trackingNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "packages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "weight": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "introText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closingText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language of the paper; null keeps it."
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DeliveryLineInput"
+            },
+            "description": "The lines in their order; one that is missing is taken off. Null keeps the lines as they are."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; \u0060If-Match\u0060 says the same.",
+            "format": "int64"
+          }
+        },
+        "description": "What a client sends to change a draft: the whole head (what is missing is cleared) and, when given, the lines."
+      },
+      "DeliveryLineDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place of the line, from 1.",
+            "format": "int32"
+          },
+          "kind": {
+            "description": "An item or a line of text.",
+            "$ref": "#/components/schemas/DocumentLineKind"
+          },
+          "orderLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of the order it delivers; null for a line of text, and for whoever may not read orders.",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A line of a delivery note."
+      },
+      "DeliveryLineInput": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of the delivery note; null for a new line of text.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How much of it is delivered, at most what is open on the order. A line of text has none.",
+            "format": "double"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its text; null keeps it."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A longer text under it; null keeps it, an empty one clears it."
+          }
+        },
+        "description": "A line in a DeliveryInput."
+      },
       "DeliveryState": {
         "enum": [
           "Pending",
@@ -11628,6 +11496,10 @@
             ],
             "description": "Its gross total.",
             "format": "double"
+          },
+          "hasPrices": {
+            "type": "boolean",
+            "description": "Whether the type shows prices; without them (a delivery note) decimal DocumentChainItem.Gross is 0 and says nothing."
           }
         },
         "description": "A document in the chain of another one."
@@ -13322,750 +13194,6 @@
         },
         "description": "A step of a dry run: what the action would do, in words."
       },
-      "DunningBlockDto": {
-        "required": [
-          "until",
-          "reason",
-          "ofContact"
-        ],
-        "type": "object",
-        "properties": {
-          "until": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last day it holds; null until it is lifted.",
-            "format": "date"
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why."
-          },
-          "ofContact": {
-            "type": "boolean",
-            "description": "It is a block of the whole contact."
-          }
-        },
-        "description": "A dunning block."
-      },
-      "DunningBlockInput": {
-        "required": [
-          "blocked"
-        ],
-        "type": "object",
-        "properties": {
-          "blocked": {
-            "type": "boolean",
-            "description": "True sets it, false lifts it."
-          },
-          "until": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last day it holds; null until it is lifted.",
-            "format": "date"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why (needed to set it)."
-          }
-        },
-        "description": "Sets or lifts a dunning block."
-      },
-      "DunningCandidateDto": {
-        "required": [
-          "currency",
-          "levelName"
-        ],
-        "type": "object",
-        "properties": {
-          "contactAppId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The contact; null for invoices written without one (each is a letter of its own).",
-            "format": "uuid"
-          },
-          "contactNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its name; null without the right to read contacts."
-          },
-          "currency": {
-            "type": "string"
-          },
-          "level": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The level of the letter: the highest its items get.",
-            "format": "int32"
-          },
-          "levelName": {
-            "type": "string"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the letter asks for of the invoices.",
-            "format": "double"
-          },
-          "credit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the company owes the contact and was taken off.",
-            "format": "double"
-          },
-          "fee": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "interest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Everything the letter asks for.",
-            "format": "double"
-          },
-          "payUntil": {
-            "type": "string",
-            "description": "The day until which it is to be paid.",
-            "format": "date"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningCandidateItemDto"
-            }
-          }
-        },
-        "description": "The letter one contact would get."
-      },
-      "DunningCandidateItemDto": {
-        "required": [
-          "itemId",
-          "documentAppId",
-          "documentNumber",
-          "documentDate",
-          "dueDate",
-          "level",
-          "levelName",
-          "open",
-          "interest"
-        ],
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "description": "The item.",
-            "format": "uuid"
-          },
-          "documentAppId": {
-            "type": "string",
-            "description": "The invoice.",
-            "format": "uuid"
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its number."
-          },
-          "documentDate": {
-            "type": "string",
-            "description": "Its date.",
-            "format": "date"
-          },
-          "dueDate": {
-            "type": "string",
-            "description": "The day it was due.",
-            "format": "date"
-          },
-          "level": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The level it gets.",
-            "format": "int32"
-          },
-          "levelName": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is asked for of it: what is open less the credit taken off.",
-            "format": "double"
-          },
-          "interest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The interest on that.",
-            "format": "double"
-          }
-        },
-        "description": "An invoice in a dunning letter."
-      },
-      "DunningLevelDto": {
-        "required": [
-          "level",
-          "name",
-          "daysAfter",
-          "fee",
-          "chargeInterest",
-          "paymentDays",
-          "mailTemplate"
-        ],
-        "type": "object",
-        "properties": {
-          "level": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Its place, from 1.",
-            "format": "int32"
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name: the title of the letter and the state of an invoice."
-          },
-          "daysAfter": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The days after the due date for the first level, after the letter before for every other one.",
-            "format": "int32"
-          },
-          "fee": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The fee of its letter.",
-            "format": "double"
-          },
-          "chargeInterest": {
-            "type": "boolean",
-            "description": "Whether an invoice that gets this level is charged interest (at \u0060payments.dunning.interestPercent\u0060); in a letter over several levels each by its own."
-          },
-          "paymentDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The days to pay the letter gives.",
-            "format": "int32"
-          },
-          "mailTemplate": {
-            "type": "string",
-            "description": "The key of the mail template."
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The text of the letter for customers in the language of the company; null for the text of MatBiz, which every other customer gets in their language."
-          }
-        },
-        "description": "A dunning level of the company."
-      },
-      "DunningLevelsDto": {
-        "required": [
-          "levels",
-          "revision"
-        ],
-        "type": "object",
-        "properties": {
-          "levels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningLevelDto"
-            },
-            "description": "The levels, the first one first."
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Rises with every change of any level.",
-            "format": "int64"
-          }
-        },
-        "description": "The dunning levels of the company with their revision."
-      },
-      "DunningMailInput": {
-        "type": "object",
-        "properties": {
-          "to": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The address; null for that of the contact."
-          }
-        },
-        "description": "Sends a letter by mail."
-      },
-      "DunningMailState": {
-        "enum": [
-          "None",
-          "Waiting",
-          "Sent",
-          "Failed",
-          "Unclear"
-        ],
-        "description": "Where the mail of a letter stands."
-      },
-      "DunningNoticeDetailDto": {
-        "required": [
-          "id",
-          "number",
-          "levelName",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "credit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the company owed the contact and was taken off.",
-            "format": "double"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningCandidateItemDto"
-            },
-            "description": "The invoices it names."
-          },
-          "email": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The address a mail would go to; null when the contact has none or without the right to read contacts."
-          },
-          "mailError": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why the mail did not go out, or what it waits for; it may name the address, so null without the right to read contacts."
-          },
-          "canSend": {
-            "type": "boolean",
-            "description": "Whether a mail may be sent now: there is a way for mail, none is on its way, went out or is unclear, and what the letter asks for is still open."
-          },
-          "changed": {
-            "type": "boolean",
-            "description": "Whether a letter of now would ask for less for its invoices (something was paid or credited since then): it is not sent any more, the next run asks for what is open."
-          },
-          "isLast": {
-            "type": "boolean",
-            "description": "Of a letter with \u0060changed\u0060: whether no run asks for its invoices again, for they have the last level."
-          },
-          "hasPdf": {
-            "type": "boolean",
-            "description": "Whether the PDF is stored."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "number": {
-            "type": "string"
-          },
-          "contactAppId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the contact; null without the right to read contacts."
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "level": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "levelName": {
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it asks for of the invoices.",
-            "format": "double"
-          },
-          "fee": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "interest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "payUntil": {
-            "type": "string",
-            "format": "date"
-          },
-          "mail": {
-            "description": "Where its mail stands.",
-            "$ref": "#/components/schemas/DunningMailState"
-          },
-          "mailTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The address the mail went to; null for none or without the right to read contacts."
-          }
-        },
-        "description": "A dunning letter with its invoices."
-      },
-      "DunningNoticeDto": {
-        "required": [
-          "id",
-          "number",
-          "levelName",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "number": {
-            "type": "string"
-          },
-          "contactAppId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the contact; null without the right to read contacts."
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "level": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "levelName": {
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it asks for of the invoices.",
-            "format": "double"
-          },
-          "fee": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "interest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "payUntil": {
-            "type": "string",
-            "format": "date"
-          },
-          "mail": {
-            "description": "Where its mail stands.",
-            "$ref": "#/components/schemas/DunningMailState"
-          },
-          "mailTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The address the mail went to; null for none or without the right to read contacts."
-          }
-        },
-        "description": "A dunning letter in a list."
-      },
-      "DunningNoticeRefDto": {
-        "required": [
-          "id",
-          "number",
-          "date",
-          "levelName",
-          "mail"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The letter.",
-            "format": "uuid"
-          },
-          "number": {
-            "type": "string",
-            "description": "Its number."
-          },
-          "date": {
-            "type": "string",
-            "description": "Its day.",
-            "format": "date"
-          },
-          "levelName": {
-            "type": "string",
-            "description": "The name of its level."
-          },
-          "mail": {
-            "description": "Where its mail stands.",
-            "$ref": "#/components/schemas/DunningMailState"
-          }
-        },
-        "description": "A dunning letter named at an item."
-      },
-      "DunningProposalDto": {
-        "required": [
-          "asOf",
-          "contacts"
-        ],
-        "type": "object",
-        "properties": {
-          "asOf": {
-            "type": "string",
-            "description": "The day it is for.",
-            "format": "date"
-          },
-          "contacts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningCandidateDto"
-            },
-            "description": "One letter each, by name."
-          }
-        },
-        "description": "What a dunning run would write, contact by contact; nothing is stored."
-      },
-      "DunningRunDto": {
-        "required": [
-          "notices",
-          "leftOut",
-          "notSent"
-        ],
-        "type": "object",
-        "properties": {
-          "notices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningNoticeDto"
-            },
-            "description": "The letters it wrote."
-          },
-          "leftOut": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The numbers of the chosen invoices that are no longer due (paid, blocked or dunned in the meantime)."
-          },
-          "notSent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many letters could not go out by mail and are there to print.",
-            "format": "int32"
-          },
-          "alreadyDunned": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Those of IReadOnlyList\u0026lt;string\u0026gt; DunningRunDto.LeftOut that already have a letter of today: the same run came twice."
-          },
-          "failed": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The numbers of the chosen invoices whose letter could not be written: they are still due, and the next run takes them again."
-          }
-        },
-        "description": "What a run did."
-      },
-      "DunningSelection": {
-        "required": [
-          "itemIds"
-        ],
-        "type": "object",
-        "properties": {
-          "itemIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "The items to dun. What is no longer due when the run is confirmed is left out and named in the answer."
-          },
-          "asOf": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day of the proposal the person saw; it must be today (null for today).",
-            "format": "date"
-          },
-          "sendMail": {
-            "type": "boolean",
-            "description": "Whether the letters go out by mail where that is possible; else they are only written. Needs the right to read contacts, as sending one letter does.",
-            "default": false
-          }
-        },
-        "description": "What a person confirmed of a proposal."
-      },
       "EInvoiceFormat": {
         "enum": [
           "None",
@@ -14350,46 +13478,6 @@
           }
         },
         "description": "What makes an employee: to create one (the server gives the personnel number), to change one, and the revision to delete one."
-      },
-      "FeeInput": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "How much; null for everything that is left.",
-            "format": "double"
-          },
-          "noticeId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The letter that asked for it, when it is known.",
-            "format": "uuid"
-          },
-          "date": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it is booked; null for today.",
-            "format": "date"
-          },
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
-            "format": "uuid"
-          }
-        },
-        "description": "What was left of a payment is the fee or the interest of a dunning letter."
       },
       "FiledDocumentDto": {
         "required": [
@@ -14889,13 +13977,6 @@
             "description": "The dunning level (V-10); zero for none.",
             "format": "int32"
           },
-          "dunningName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of that level (\u0022Zahlungserinnerung\u0022) while something is open; null for none."
-          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -15107,78 +14188,6 @@
           }
         },
         "description": "How many invoices are where, and what is open per currency: the counts of the views of the list, the tile and the badge of the menu."
-      },
-      "ItemBookingDto": {
-        "required": [
-          "paymentId",
-          "itemId",
-          "kind",
-          "allocationKind",
-          "date",
-          "amount",
-          "reference",
-          "method",
-          "isReversal",
-          "isReversed"
-        ],
-        "type": "object",
-        "properties": {
-          "paymentId": {
-            "type": "string",
-            "description": "The booking (a payment, a refund, an offset \u2026).",
-            "format": "uuid"
-          },
-          "itemId": {
-            "type": "string",
-            "description": "The item of the family it went to.",
-            "format": "uuid"
-          },
-          "kind": {
-            "description": "What it is.",
-            "$ref": "#/components/schemas/PaymentKind"
-          },
-          "allocationKind": {
-            "description": "What it did to the item.",
-            "$ref": "#/components/schemas/AllocationKind"
-          },
-          "date": {
-            "type": "string",
-            "description": "Its day.",
-            "format": "date"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it settled (negative when it opened the item again).",
-            "format": "double"
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its reference, or the reason."
-          },
-          "method": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the method; null for none."
-          },
-          "isReversal": {
-            "type": "boolean",
-            "description": "It takes back another booking."
-          },
-          "isReversed": {
-            "type": "boolean",
-            "description": "It was taken back."
-          }
-        },
-        "description": "A booking as it stands at an item."
       },
       "ItemImageOrderInput": {
         "required": [
@@ -16175,484 +15184,29 @@
         },
         "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
       },
-      "OffsetInput": {
-        "required": [
-          "creditItemId",
-          "itemId"
-        ],
+      "OrderToDeliveryInput": {
         "type": "object",
         "properties": {
-          "creditItemId": {
-            "type": "string",
-            "description": "The item the company owes.",
-            "format": "uuid"
-          },
-          "itemId": {
-            "type": "string",
-            "description": "The open item.",
-            "format": "uuid"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+          "lines": {
             "type": [
               "null",
-              "number",
-              "string"
+              "array"
             ],
-            "description": "How much; null for as much as both allow.",
-            "format": "double"
-          },
-          "date": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day; null for today.",
-            "format": "date"
+            "items": {
+              "$ref": "#/components/schemas/SuccessorLineInput"
+            },
+            "description": "The lines of the order and how much of each; null or empty for everything still open."
           },
           "id": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
+            "description": "The id the delivery note gets, chosen by the client: asked twice with the same id, the first one is answered again.",
             "format": "uuid"
           }
         },
-        "description": "Offsets a credit with an open invoice of the same contact."
-      },
-      "OpenItemDetailDto": {
-        "required": [
-          "item",
-          "family",
-          "open",
-          "bookings",
-          "notices"
-        ],
-        "type": "object",
-        "properties": {
-          "item": {
-            "$ref": "#/components/schemas/OpenItemDto"
-          },
-          "family": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OpenItemDto"
-            },
-            "description": "The invoice and its credit notes, the item itself included, the invoice first."
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is open of all of them: what the invoice shows as open.",
-            "format": "double"
-          },
-          "bookings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemBookingDto"
-            },
-            "description": "What was booked on them, the newest first."
-          },
-          "notices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningNoticeRefDto"
-            },
-            "description": "The dunning letters that name the item, the newest first."
-          }
-        },
-        "description": "An item with everything booked on it and the items of its credit notes (of a credit note: its invoice)."
-      },
-      "OpenItemDto": {
-        "required": [
-          "id",
-          "documentAppId",
-          "documentType",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The item.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Rises with every change.",
-            "format": "int64"
-          },
-          "documentAppId": {
-            "type": "string",
-            "description": "The invoice or the credit note.",
-            "format": "uuid"
-          },
-          "documentType": {
-            "type": "string",
-            "description": "\u0060invoicing.invoice\u0060 or \u0060invoicing.creditNote\u0060."
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its number."
-          },
-          "counterOfAppId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The invoice a credit note takes back; null for an invoice.",
-            "format": "uuid"
-          },
-          "contactAppId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The contact; null for a document written without one.",
-            "format": "uuid"
-          },
-          "contactNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the contact; null without the right to read contacts."
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the contact as the document has it; null without the right to read contacts."
-          },
-          "documentDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the document asks for: its payable amount, cash rounding included.",
-            "format": "double"
-          },
-          "paid": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The money received for it less the money given back.",
-            "format": "double"
-          },
-          "discount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount taken.",
-            "format": "double"
-          },
-          "writtenOff": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What was written off.",
-            "format": "double"
-          },
-          "offset": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What was offset with other invoices.",
-            "format": "double"
-          },
-          "credited": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the invoice and its own credit notes settled of each other.",
-            "format": "double"
-          },
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What is still open; negative when the company owes it.",
-            "format": "double"
-          },
-          "state": {
-            "description": "Where it stands.",
-            "$ref": "#/components/schemas/SettlementState"
-          },
-          "cancelled": {
-            "type": "boolean",
-            "description": "The invoice was taken back completely."
-          },
-          "overdue": {
-            "type": "boolean",
-            "description": "Something is open and the due day is over."
-          },
-          "discountPercent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount in percent; zero for none.",
-            "format": "double"
-          },
-          "discountUntil": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last day of the cash discount.",
-            "format": "date"
-          },
-          "dunningLevel": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The dunning level; zero for none.",
-            "format": "int32"
-          },
-          "dunningName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the dunning level; null for none."
-          },
-          "lastDunningDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day of the last letter.",
-            "format": "date"
-          },
-          "block": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The dunning block of the item or of its contact; null when it is not blocked today.",
-                "$ref": "#/components/schemas/DunningBlockDto"
-              }
-            ]
-          }
-        },
-        "description": "An open item (V-10): what an issued invoice still asks for, or what a credit note still gives back. The amounts of an invoice are positive, those of a\r\ncredit note negative. decimal OpenItemDto.Open = decimal OpenItemDto.Amount \u2212 decimal OpenItemDto.Paid \u2212 decimal OpenItemDto.Discount \u2212 decimal OpenItemDto.WrittenOff \u2212\r\ndecimal OpenItemDto.Offset \u2212 decimal OpenItemDto.Credited."
-      },
-      "OpenItemSumDto": {
-        "required": [
-          "currency",
-          "receivable",
-          "overdue",
-          "credit",
-          "unallocated",
-          "overdueCount"
-        ],
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "description": "The currency."
-          },
-          "receivable": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the contacts owe.",
-            "format": "double"
-          },
-          "overdue": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of it is overdue.",
-            "format": "double"
-          },
-          "credit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the company owes the contacts (above zero).",
-            "format": "double"
-          },
-          "unallocated": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Money received that belongs to no invoice yet.",
-            "format": "double"
-          },
-          "overdueCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many items are overdue.",
-            "format": "int32"
-          }
-        },
-        "description": "What is open in one currency."
-      },
-      "OpenItemSummaryDto": {
-        "required": [
-          "open",
-          "overdue",
-          "credits",
-          "sums"
-        ],
-        "type": "object",
-        "properties": {
-          "open": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many items are open (credits too).",
-            "format": "int32"
-          },
-          "overdue": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many of them are overdue.",
-            "format": "int32"
-          },
-          "credits": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many the company owes.",
-            "format": "int32"
-          },
-          "sums": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OpenItemSumDto"
-            },
-            "description": "The amounts per currency, the one with the most items first."
-          }
-        },
-        "description": "What is open, per currency, and the counts of the fixed views."
-      },
-      "PageResultOfDunningNoticeDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DunningNoticeDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
+        "description": "What \u0060POST orders/{id}/deliveries\u0060 takes: nothing for everything that is open, or lines of the order with their quantities."
       },
       "PageResultOfInvoiceListItem": {
         "required": [
@@ -16733,136 +15287,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MovementDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
-      },
-      "PageResultOfOpenItemDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OpenItemDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
-      },
-      "PageResultOfPaymentDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaymentDto"
             },
             "description": "The rows of this page."
           },
@@ -17239,297 +15663,6 @@
         },
         "description": "One page of a list."
       },
-      "PaymentDto": {
-        "required": [
-          "id",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/PaymentKind"
-          },
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The money: above zero when it came in, below when it was given back, zero when none moved.",
-            "format": "double"
-          },
-          "fee": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of a payment was booked as dunning fee or interest (PaymentKind.Fee); below zero when that is taken back, zero for every other booking.",
-            "format": "double"
-          },
-          "noticeId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The dunning letter that asked for the decimal PaymentDto.Fee; null when none was named or without the right to read invoices.",
-            "format": "uuid"
-          },
-          "noticeNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of that letter."
-          },
-          "currency": {
-            "type": "string"
-          },
-          "method": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the method; null for none."
-          },
-          "methodName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the method."
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The reference."
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The reason of a reversal or a write-off."
-          },
-          "contactAppId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the contact; null without the right to read contacts."
-          },
-          "unallocated": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of a payment belongs to no invoice yet.",
-            "format": "double"
-          },
-          "reversesId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The booking this one takes back; null when it is none.",
-            "format": "uuid"
-          },
-          "reversedById": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The booking that took this one back; null when it stands.",
-            "format": "uuid"
-          },
-          "originId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The payment whose rest this one used (an allocation, a refund, a fee); null for none.",
-            "format": "uuid"
-          },
-          "source": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Who booked it when it was no person at a page: \u0060bank\u0060, \u0060pos\u0060; null for a page or the API."
-          },
-          "canReverse": {
-            "type": "boolean",
-            "description": "Whether the one who asks may take it back now."
-          },
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AllocationDto"
-            },
-            "description": "What it did to which item."
-          }
-        },
-        "description": "A booking."
-      },
-      "PaymentInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
-            "format": "uuid"
-          },
-          "date": {
-            "type": "string",
-            "description": "The day the money came in; not after today.",
-            "format": "date"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "How much: above zero, two places.",
-            "format": "double"
-          },
-          "method": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the method (value list \u0060payments.method\u0060); null for none."
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The reference (at most 300 characters)."
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The contact; needed when something of the payment goes to no invoice.",
-            "format": "uuid"
-          },
-          "currency": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The currency; null for that of the items, else of the company."
-          },
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AllocationInput"
-            },
-            "description": "What goes to which item; the rest stays at the payment and can go to an invoice later."
-          }
-        },
-        "description": "A payment a customer made."
-      },
-      "PaymentKind": {
-        "enum": [
-          "Receipt",
-          "Refund",
-          "Allocation",
-          "Offset",
-          "WriteOff",
-          "Cancellation",
-          "Opening",
-          "Fee"
-        ],
-        "description": "What a booking of the module \u0060payments\u0060 is. None is ever changed or deleted: a reversal takes it back with the other sign."
-      },
-      "PaymentProposalDto": {
-        "required": [
-          "contactId",
-          "currency",
-          "date",
-          "amount",
-          "items",
-          "rest"
-        ],
-        "type": "object",
-        "properties": {
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The contact.",
-            "format": "uuid"
-          },
-          "currency": {
-            "type": "string",
-            "description": "The currency."
-          },
-          "date": {
-            "type": "string",
-            "description": "The day of the payment.",
-            "format": "date"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The amount.",
-            "format": "double"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProposedAllocationDto"
-            },
-            "description": "The open items of the contact, the oldest due first, with what of the amount would go to each."
-          },
-          "rest": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What would belong to no invoice.",
-            "format": "double"
-          }
-        },
-        "description": "What a payment could settle: a proposal, nothing is booked."
-      },
       "PaymentTermDto": {
         "required": [
           "id",
@@ -17811,48 +15944,6 @@
         },
         "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
       },
-      "ProposedAllocationDto": {
-        "required": [
-          "item",
-          "amount",
-          "discount",
-          "discountAllowed"
-        ],
-        "type": "object",
-        "properties": {
-          "item": {
-            "$ref": "#/components/schemas/OpenItemDto"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What of the money would go to it.",
-            "format": "double"
-          },
-          "discount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The cash discount that would settle the rest.",
-            "format": "double"
-          },
-          "discountAllowed": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The most cash discount it allows on that day.",
-            "format": "double"
-          }
-        },
-        "description": "An item of a proposal."
-      },
       "QuoteToOrderInput": {
         "type": "object",
         "properties": {
@@ -17895,68 +15986,6 @@
           }
         },
         "description": "A pointer to one record of any module: its type (\u0060sales.invoice\u0060, \u0060contacts.contact\u0060) and its id."
-      },
-      "RefundInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
-            "format": "uuid"
-          },
-          "itemId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The item (a credit note, an invoice paid too much).",
-            "format": "uuid"
-          },
-          "paymentId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The payment whose rest is given back.",
-            "format": "uuid"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "How much; null for everything.",
-            "format": "double"
-          },
-          "date": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day; null for today.",
-            "format": "date"
-          },
-          "method": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the method."
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The reference."
-          }
-        },
-        "description": "Money given back: for an item the company owes, or what is left of a payment. Exactly one of the two."
       },
       "ReorderInput": {
         "type": "object",
@@ -18064,30 +16093,6 @@
           }
         },
         "description": "Goods a confirmed order holds. Which order is there only for whoever may read orders (\u0060sales.orders.read\u0060); else its fields are null."
-      },
-      "ReverseInput": {
-        "required": [
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why."
-          },
-          "date": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day; null for today.",
-            "format": "date"
-          }
-        },
-        "description": "Takes a booking back."
       },
       "RoleInput": {
         "type": "object",
@@ -18628,15 +16633,6 @@
           }
         },
         "description": "What a form or a client saves on one level. A key that is not in IReadOnlyDictionary\u0026lt;string, string?\u0026gt;? SettingsInput.Values stays as it is; an empty value means \u0022the value of the\r\ninstallation\u0022 on the level of a company and \u0022the default\u0022 on the level of the installation; an empty secret keeps what it had."
-      },
-      "SettlementState": {
-        "enum": [
-          "Open",
-          "Partial",
-          "Settled",
-          "Credit"
-        ],
-        "description": "Where an open item stands (V-10)."
       },
       "StaffMeDto": {
         "required": [
@@ -19569,59 +17565,6 @@
           null
         ]
       },
-      "TaxPart": {
-        "required": [
-          "taxCase",
-          "percent",
-          "net",
-          "tax",
-          "gross"
-        ],
-        "type": "object",
-        "properties": {
-          "taxCase": {
-            "type": "string",
-            "description": "The key of the tax case (\u0060TaxCases\u0060)."
-          },
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The rate.",
-            "format": "double"
-          },
-          "net": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The net amount.",
-            "format": "double"
-          },
-          "tax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The tax on it.",
-            "format": "double"
-          },
-          "gross": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Both.",
-            "format": "double"
-          }
-        },
-        "description": "An amount at one tax case and rate: of a document, or the part of a cash discount that belongs to it."
-      },
       "TodoInput": {
         "required": [
           "title"
@@ -20132,49 +18075,6 @@
         },
         "description": "A piece of working time entered afterwards or corrected: the end after the start, the day not in the future."
       },
-      "WriteOffInput": {
-        "required": [
-          "amount",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "How much; null for everything open. Above zero, also for a credit.",
-            "format": "double"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Why."
-          },
-          "date": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day; null for today.",
-            "format": "date"
-          },
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
-            "format": "uuid"
-          }
-        },
-        "description": "Writes off what is left of an item."
-      },
       "YearSummaryDto": {
         "required": [
           "employeeId",
@@ -20301,9 +18201,6 @@
     },
     {
       "name": "invoicing"
-    },
-    {
-      "name": "payments"
     },
     {
       "name": "stock"

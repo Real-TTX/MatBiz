@@ -19,12 +19,22 @@ public sealed class SalesFlowTests
         var order = SalesModule.SalesOrder.Flow;
         Assert.Equal([OrderActions.Confirm, OrderActions.Cancel], Actions(order, OrderStates.Open));
         Assert.Equal([OrderActions.Complete, OrderActions.Cancel], Actions(order, OrderStates.Confirmed));
+
+        // what is delivered says the delivery notes: the order can only be completed then (W-02)
+        Assert.All([OrderStates.PartlyDelivered, OrderStates.Delivered], s => Assert.Equal([OrderActions.Complete], Actions(order, s)));
         Assert.Empty(Actions(order, OrderStates.Completed));
         Assert.Empty(Actions(order, OrderStates.Cancelled));
 
         // only the first state of each can be changed; a rejection may say why, a cancellation must
         Assert.Equal([QuoteStates.Draft, OrderStates.Open], SalesModule.Quote.States.Concat(SalesModule.SalesOrder.States).Where(s => s.Phase == DocumentPhase.Draft).Select(s => s.Key));
         Assert.True(quote.Find(QuoteStates.Sent, QuoteActions.Reject) is { RequiresReason: false, OffersReason: true });
+
+        // a delivery note is issued and taken back, nothing else (W-02)
+        var delivery = SalesModule.Delivery.Flow;
+        Assert.Equal([DeliveryActions.Issue], Actions(delivery, DeliveryStates.Draft));
+        Assert.Equal([DeliveryActions.Cancel], Actions(delivery, DeliveryStates.Issued));
+        Assert.Empty(Actions(delivery, DeliveryStates.Cancelled));
+        Assert.True(delivery.Find(DeliveryStates.Issued, DeliveryActions.Cancel) is { RequiresReason: true, Effect: DocumentEffect.Cancel });
         Assert.All([OrderStates.Open, OrderStates.Confirmed], s => Assert.True(order.Find(s, OrderActions.Cancel) is { RequiresReason: true, Effect: DocumentEffect.Cancel }));
     }
 

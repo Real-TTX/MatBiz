@@ -1,0 +1,16 @@
+@page
+@model MatBiz.Web.Areas.Sales.Pages.Deliveries.EditModel
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    var title = view.Stored is { } stored ? view.Type.Name + " " + (stored.Number ?? L["doc.Editor.Draft"].Value) : L["doc.Editor.New", view.Type.Name].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = view.Stored?.Subject ?? L["sales.Deliveries.Edit.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["sales.Deliveries.Title"].Value, view.ListHref), (title, null) };
+    ViewData["Width"] = "wide";
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/documents.js" asp-append-version="true"></script>
+}
+<div class="mat-alert mat-alert--info" role="status" data-doc-notice hidden="@(Model.Notice is null)">@Model.Notice</div>
+<partial name="/Pages/Shared/Documents/_DocumentEditor.cshtml" model="view" />

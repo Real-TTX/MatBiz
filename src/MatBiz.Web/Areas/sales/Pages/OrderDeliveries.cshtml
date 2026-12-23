@@ -1,0 +1,95 @@
+@page
+@model MatBiz.Web.Areas.Sales.Pages.OrderDeliveriesModel
+@using MatBiz.Domain.Documents
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/sales/Orders";
+    var language = Model.Language;
+    var drafted = Model.Lines.Any(l => l.Drafted != 0m);
+    string Amount(decimal quantity, string? unit) => DocumentFormat.QuantityUnit(quantity, unit, language);
+}
+<partial name="_RecordHead" model="Model.Head" />
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+<div class="mat-card" data-order-open>
+    <div class="mat-card__head">
+        <h2 class="mat-card__title">@L["sales.Delivery.Lines"]</h2>
+        @if (Model.CanCreate)
+        {
+            <form method="post" asp-page-handler="Create" asp-route-id="@Model.Id">
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-delivery-new>@UiHtml.Icon("plus")<span>@L["sales.Delivery.New"]</span></button>
+            </form>
+        }
+    </div>
+    <mat-table caption="@L["sales.Delivery.Lines"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["doc.Line.Name"]</th>
+                <th scope="col" class="mat-num">@L["sales.Delivery.Ordered"]</th>
+                <th scope="col" class="mat-num">@L["sales.Delivery.Delivered"]</th>
+                @if (drafted)
+                {
+                    <th scope="col" class="mat-num">@L["sales.Delivery.Drafted"]</th>
+                }
+                <th scope="col" class="mat-num">@L["sales.Delivery.Open"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Model.Lines)
+            {
+                <tr data-order-line="@line.OrderLineId">
+                    <td class="mat-table__primary" data-label="@L["doc.Line.Name"]">
+                        <div class="mat-text-start">
+                            <span>@line.Name</span>
+                            @if (line.ItemNumber is { Length: > 0 } number)
+                            {
+                                <div class="mat-small mat-text-muted mat-mono mat-nowrap">@number</div>
+                            }
+                        </div>
+                    </td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["sales.Delivery.Ordered"]">@Amount(line.Ordered, line.Unit)</td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["sales.Delivery.Delivered"]" data-delivered>@Amount(line.Delivered, line.Unit)</td>
+                    @if (drafted)
+                    {
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["sales.Delivery.Drafted"]">@Amount(line.Drafted, line.Unit)</td>
+                    }
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["sales.Delivery.Open"]" data-open><strong>@Amount(line.Open, line.Unit)</strong></td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+</div>
+<div class="mat-card" data-order-deliveries>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["sales.Deliveries.Title"]</h2></div>
+    @if (Model.Deliveries.Count == 0)
+    {
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["doc.List.Empty.Title", L["sales.Delivery"].Value]</p>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["sales.Deliveries.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["doc.List.Column.Number"]</th>
+                    <th scope="col">@L["doc.List.Column.Date"]</th>
+                    <th scope="col">@L["doc.List.Column.State"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model.Deliveries)
+                {
+                    var state = Model.States.GetValueOrDefault(d.State);
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["doc.List.Column.Number"]"><a href="/sales/Deliveries/@(d.Phase == DocumentPhase.Draft && Model.CanWrite ? "Edit" : "Details")?id=@d.Id">@(d.Number ?? L["doc.Editor.Draft"].Value)</a></td>
+                        <td class="mat-nowrap" data-label="@L["doc.List.Column.Date"]">@DocumentFormat.Date(d.DocumentDate, language)</td>
+                        <td data-label="@L["doc.List.Column.State"]"><span class="@DocumentFormat.Pill(state?.Tone ?? DocumentTone.Neutral)">@(state?.Label ?? d.State)</span></td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>

@@ -2,7 +2,7 @@ using MatBiz.Domain;
 
 namespace MatBiz.Contracts.Sales;
 
-/// <summary>The events of the module sales, all of version 1 with <see cref="SalesDocumentEvent"/>.</summary>
+/// <summary>The events of the module sales, all of version 1; those of quotes and orders with <see cref="SalesDocumentEvent"/>.</summary>
 public static class SalesEvents
 {
     /// <summary>A quote went to the customer.</summary>
@@ -22,6 +22,12 @@ public static class SalesEvents
 
     /// <summary>An order was given up, before or after it was confirmed.</summary>
     public const string OrderCancelled = "sales.order.cancelled";
+
+    /// <summary>A delivery note was issued: the goods are on their way (<see cref="DeliveryIssuedEvent"/>).</summary>
+    public const string DeliveryIssued = "sales.delivery.issued";
+
+    /// <summary>A delivery note was cancelled: its goods are back (<see cref="DeliveryCancelledEvent"/>).</summary>
+    public const string DeliveryCancelled = "sales.delivery.cancelled";
 }
 
 /// <summary>

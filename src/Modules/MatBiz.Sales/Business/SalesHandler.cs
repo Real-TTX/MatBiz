@@ -9,8 +9,8 @@ using MatBiz.Kernel.Documents;
 namespace MatBiz.Sales.Business;
 
 /// <summary>
-/// What follows from a transition of a quote or an order: its event in the outbox, in the transaction of the change. A confirmed order something
-/// was already made from is not cancelled.
+/// What follows from a transition of a quote, an order or a delivery note: its event in the outbox, in the transaction of the change. A confirmed order or
+/// an issued delivery note something was already made from is not cancelled. A delivery note moves its order to partly delivered, delivered or back (W-02).
 /// </summary>
 public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
 {
@@ -21,6 +21,11 @@ public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
     {
         ArgumentNullException.ThrowIfNull(context);
         var action = context.Transition.Action;
+        if (context.Type.Id == SalesDocuments.Delivery)
+        {
+            await DeliveryAsync(context, ct);
+            return;
+        }
 
         // a draft made from the order is none: it cannot be issued any more once the order is cancelled
         if (context.Type.Id == SalesDocuments.Order && action == OrderActions.Cancel && await documents.HasSuccessorsAsync(context.Document.Id, ct))
@@ -43,6 +48,64 @@ public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
             context.Publish(name, EventOf(context.Document, context.Sources, context.Reason));
         }
     }
+
+    private async Task DeliveryAsync(DocumentTransitionContext context, CancellationToken ct)
+    {
+        var document = context.Document;
+        var cancelled = context.Transition.Action == DeliveryActions.Cancel;
+        if (cancelled && await documents.HasSuccessorsAsync(document.Id, ct))
+        {
+            // what was billed is billed: the credit note first, then the goods come back
+            throw new BizException(HasSuccessors, "sales.Error.DeliveryInvoiced");
+        }
+
+        var order = await context.SourceAsync(context.Sources is [var one] ? one : throw new InvalidOperationException($"The delivery note {document.Id} has no order."), ct);
+
+        // a completed order stays completed when a draft that was left over goes out; a delivery that is taken back opens it again, for it is to be delivered anew
+        if (order.Phase == DocumentPhase.Issued && (cancelled || order.State != OrderStates.Completed))
+        {
+            await context.MoveSourceAsync(order.Id, StateOf(order.Lines), ct);
+        }
+
+        IReadOnlyList<DeliveryEventLine> lines =
+        [
+            .. document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineId is not null)
+                .Select(l => new DeliveryEventLine { OrderLineId = l.SourceLineId!.Value, ItemId = l.ItemId, Quantity = l.Quantity, Unit = l.Unit }),
+        ];
+        if (cancelled)
+        {
+            context.Publish(SalesEvents.DeliveryCancelled, new DeliveryCancelledEvent
+            {
+                DeliveryId = document.Id,
+                Number = document.Number,
+                OrderId = order.Id,
+                OrderNumber = order.Number,
+                ContactName = document.Contact?.Name,
+                DeliveryDate = document.SupplyDate,
+                Reason = context.Reason,
+                Lines = lines,
+            });
+        }
+        else
+        {
+            context.Publish(SalesEvents.DeliveryIssued, new DeliveryIssuedEvent
+            {
+                DeliveryId = document.Id,
+                Number = document.Number,
+                OrderId = order.Id,
+                OrderNumber = order.Number,
+                ContactName = document.Contact?.Name,
+                DeliveryDate = document.SupplyDate,
+                Lines = lines,
+            });
+        }
+    }
+
+    /// <summary>The state of an order by what is delivered of its lines: nothing, a part, or all of every line.</summary>
+    internal static string StateOf(IReadOnlyList<DocumentSourceLine> lines) =>
+        lines.All(l => l.Taken == 0m) ? OrderStates.Confirmed
+        : lines.All(l => l.Quantity >= 0m ? l.Taken >= l.Quantity : l.Taken <= l.Quantity) ? OrderStates.Delivered
+        : OrderStates.PartlyDelivered;
 
     internal static SalesDocumentEvent EventOf(DocumentDto document, IReadOnlyList<Guid> sources, string? reason) => new()
     {
