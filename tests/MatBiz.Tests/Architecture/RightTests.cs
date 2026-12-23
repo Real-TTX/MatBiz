@@ -33,6 +33,9 @@ public sealed class RightTests
         "staff/Absences",
         "staff/Absences/Index",
         "staff/Absences/Edit",
+
+        // sales (V-06): the tab of a contact shows quotes and orders, each for its own right; without either the page answers 403 (SalesPageTests)
+        "sales/Contact",
     ];
 
     [Fact]

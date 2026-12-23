@@ -14,7 +14,7 @@ public sealed class ModuleTests
             Path.Combine(Repo.Kernel, "MatBiz.Kernel.csproj")));
 
     [Fact]
-    public void A_module_has_the_three_folders_and_no_pages() =>
+    public void A_module_has_its_folders_and_no_pages() =>
         Expect.None(ArchitectureRules.ModuleFolders(Repo.ModuleProjects().Select(p => Path.GetDirectoryName(p)!)));
 
     [Fact]

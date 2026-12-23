@@ -48,6 +48,36 @@ public sealed class ArchitectureRulesTests
             ],
             ArchitectureRules.BoundToTheRouteValuePage([typeof(AlwaysFirstPage)]));
 
+    /// <summary>A module without tables (V-06) has neither <c>Models/</c> nor <c>Data/</c>; one of the two alone is a mistake, and so is a page.</summary>
+    [Fact]
+    public void A_module_without_its_folders_or_with_a_page_is_reported()
+    {
+        var root = Directory.CreateTempSubdirectory("mbz-folders-").FullName;
+        try
+        {
+            string Module(string name, params string[] folders)
+            {
+                foreach (var folder in folders)
+                {
+                    Directory.CreateDirectory(Path.Combine(root, name, folder));
+                }
+
+                return Path.Combine(root, name);
+            }
+
+            Assert.Empty(ArchitectureRules.ModuleFolders([Module("Tables", "Models", "Data", "Business"), Module("Documents", "Business")]));
+            Assert.EndsWith("Half: the folder Data/ is missing", Assert.Single(ArchitectureRules.ModuleFolders([Module("Half", "Models", "Business")])), StringComparison.Ordinal);
+            Assert.EndsWith("Empty: the folder Business/ is missing", Assert.Single(ArchitectureRules.ModuleFolders([Module("Empty", "Other")])), StringComparison.Ordinal);
+            var paged = Module("Paged", "Business");
+            File.WriteAllText(Path.Combine(paged, "Business", "Index.cshtml"), "@page");
+            Assert.EndsWith(": a page in a module", Assert.Single(ArchitectureRules.ModuleFolders([paged])), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void Each_rule_reports_only_its_own_bad_types()
     {

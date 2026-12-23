@@ -44,7 +44,7 @@ internal sealed class OpenQuotesTile(SalesService sales) : ITile
         return new TileDto(Id, TileKind.Kpi, context.Text("sales.Tile.OpenQuotes"))
         {
             Icon = SalesModule.QuoteIcon,
-            Href = "/sales/Quotes?status=" + QuoteStates.Sent,
+            Href = "/sales/Quotes?state=" + QuoteStates.Sent,
             Kpi = new KpiTile(context.Money(own?.Net ?? 0m), Note: others.Count == 0 ? note : note + " \u00b7 " + string.Join(" \u00b7 ", others)) { RawValue = own?.Net ?? 0m },
         };
     }

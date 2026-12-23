@@ -102,7 +102,7 @@
         <div class="mat-card" data-doc-next>
             <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
                 <h2 class="mat-card__title">@L["doc.Side.Next"]</h2>
-                <span class="mat-pill" data-doc-state="@d.State">@(d.StateLabel ?? d.State)</span>
+                <span class="@DocumentFormat.Pill(Model.Type.States.FirstOrDefault(s => s.Key == d.State)?.Tone ?? DocumentTone.Neutral)" data-doc-state="@d.State">@(d.StateLabel ?? d.State)</span>
             </div>
             <div class="mat-card__body mat-stack">
                 @if (d.Phase == DocumentPhase.Draft && Model.Type.CanWrite)
