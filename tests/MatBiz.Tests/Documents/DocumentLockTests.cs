@@ -95,6 +95,8 @@ public sealed class DocumentLockTests(DocumentsFactory app)
     {
         for (var round = 0; round < 600 && !call.IsCompleted; round++)
         {
+            // inside a transaction PostgreSQL keeps the first list of connections; a later one would never be seen
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_stat_clear_snapshot()");
             if (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0").SingleAsync() > 0)
             {
                 return;
