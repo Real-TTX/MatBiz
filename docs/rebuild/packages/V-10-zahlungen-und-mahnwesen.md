@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-09, K-20]
-status: offen
+status: in-arbeit
 ---
 
 # V-10 · Modul Zahlungen & Mahnwesen

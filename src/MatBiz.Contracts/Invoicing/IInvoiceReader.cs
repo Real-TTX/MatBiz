@@ -39,6 +39,9 @@ public interface IInvoiceReader
     /// </summary>
     Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default);
 
+    /// <summary>The issued credit notes of an invoice in the order they were issued, also the one that cancelled it; empty for none.</summary>
+    Task<IReadOnlyList<IssuedInvoiceDto>> CreditNotesAsync(Guid invoiceId, CancellationToken ct = default);
+
     /// <summary>
     /// The invoices with an open amount now, overpaid ones too (negative), dated until <paramref name="asOf"/> (null for all), in the order they were
     /// issued. An invoice whose credit notes took back everything and of which nothing was paid is not among them.

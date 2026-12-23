@@ -1,0 +1,14 @@
+namespace MatBiz.Contracts.Tax;
+
+/// <summary>
+/// The months that are closed for good (S-03, module <c>tax</c>), for modules whose bookings are no documents (payments, V-10): a booking dated in a closed
+/// month is refused with <c>period_locked</c>. While <c>tax</c> is off the kernel's empty implementation answers: nothing is locked.
+/// </summary>
+public interface IPeriodLocks
+{
+    /// <summary>The last day that is locked in the company of the actor; null when nothing is.</summary>
+    Task<DateOnly?> LockedUntilAsync(CancellationToken ct = default);
+
+    /// <summary>Whether <paramref name="date"/> lies in a locked month.</summary>
+    Task<bool> IsLockedAsync(DateOnly date, CancellationToken ct = default);
+}

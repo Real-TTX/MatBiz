@@ -71,6 +71,11 @@ public static class KernelServices
         // V-09: what payments, tax and reports read of the invoices while the module invoicing is off
         services.AddContractFallback<Contracts.Invoicing.IInvoiceReader, NullInvoiceReader>();
 
+        // V-10: how money is booked and what is open while the module payments is off; what is locked while tax is (S-03)
+        services.AddContractFallback<Contracts.Payments.IPaymentBooking, NullPaymentBooking>();
+        services.AddContractFallback<Contracts.Payments.IReceivablesReader, NullReceivablesReader>();
+        services.AddContractFallback<Contracts.Tax.IPeriodLocks, NullPeriodLocks>();
+
         // V-01: what other modules read of the contacts while the module contacts is off
         services.AddContractFallback<Contracts.Contacts.IContactReader, Contacts.NullContactReader>();
 

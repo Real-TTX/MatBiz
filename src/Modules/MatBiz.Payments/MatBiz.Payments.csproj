@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Zahlungen" (id "payments", V-10): the open items of the issued invoices, what was paid, offset and written off, and the dunning. -->
+
+</Project>

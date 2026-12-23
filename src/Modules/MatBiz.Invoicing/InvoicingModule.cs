@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
 using MatBiz.Domain;
@@ -99,6 +100,7 @@ public sealed class InvoicingModule : BizModule
         .Event<InvoiceEvent>(InvoicingEvents.InvoiceCancelled, 1, "invoicing.Event.InvoiceCancelled")
         .Event<InvoiceEvent>(InvoicingEvents.InvoicePaid, 1, "invoicing.Event.InvoicePaid")
         .Event<InvoiceEvent>(InvoicingEvents.CreditNoteIssued, 1, "invoicing.Event.CreditNoteIssued")
+        .On<BalanceHandler>(PaymentsEvents.ItemChanged)
         .Database<InvoicingDbContext>()
         .Provides<IInvoiceReader, InvoiceReader>()
         .DocumentType<InvoicingHandler>(Invoice)

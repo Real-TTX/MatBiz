@@ -12,5 +12,7 @@ public sealed class NullInvoiceReader : IInvoiceReader
     public Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<IssuedInvoiceDto>>([]);
 
+    public Task<IReadOnlyList<IssuedInvoiceDto>> CreditNotesAsync(Guid invoiceId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<IssuedInvoiceDto>>([]);
+
     public Task<IReadOnlyList<IssuedInvoiceDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<IssuedInvoiceDto>>([]);
 }

@@ -24,6 +24,24 @@ internal sealed class InvoiceReader(IBizHost host, InvoicingDbContext db, IDocum
     public Task<IReadOnlyList<IssuedInvoiceDto>> IssuedAsync(DateOnly from, DateOnly to, InvoiceDateKind by = InvoiceDateKind.InvoiceDate, CancellationToken ct = default) =>
         ReadAsync(new IssuedDocumentQuery(Both, from, to, by == InvoiceDateKind.SupplyDate), ct);
 
+    public async Task<IReadOnlyList<IssuedInvoiceDto>> CreditNotesAsync(Guid invoiceId, CancellationToken ct = default)
+    {
+        if (host.Actor.CompanyId is not { } company)
+        {
+            return [];
+        }
+
+        List<Guid> notes;
+        using (host.RunAs(BizActor.System(company)))
+        {
+            notes = await documents.GetAsync(invoiceId, ct) is { } invoice && invoice.TypeId == InvoicingDocuments.Invoice
+                ? [.. (await documents.ChainAsync(invoiceId, ct)).Counters.Select(c => c.Id)]
+                : [];
+        }
+
+        return notes.Count == 0 ? [] : await ReadAsync(new IssuedDocumentQuery([InvoicingDocuments.CreditNote], Ids: notes), ct);
+    }
+
     public async Task<IReadOnlyList<IssuedInvoiceDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default)
     {
         if (host.Actor.CompanyId is null)
