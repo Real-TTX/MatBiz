@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-06, V-08]
-status: in-arbeit
+status: fertig
 ---
 
 # V-09 · Modul Rechnungen
@@ -117,18 +117,18 @@ Die Rechnung liegt im Belegkern. Zusatzfelder der Belegart: `ServiceDate`, `Serv
 
 ## Fertig, wenn
 
-- [ ] Beide Tests aus `InvoicingTests` (Generation 2) sind übernommen und laufen gegen die neue API; der Zahlungsteil geht zu V-10.
-- [ ] Tests `An_order_is_invoiced_in_parts_and_never_more_than_ordered`, `A_cancelled_invoice_frees_its_order_lines_again`,
+- [x] Beide Tests aus `InvoicingTests` (Generation 2) sind übernommen und laufen gegen die neue API; der Zahlungsteil geht zu V-10.
+- [x] Tests `An_order_is_invoiced_in_parts_and_never_more_than_ordered`, `A_cancelled_invoice_frees_its_order_lines_again`,
       `A_partial_credit_note_never_exceeds_what_was_invoiced`, `An_empty_draft_is_not_issued`.
-- [ ] Test `Issuing_publishes_the_amounts_per_tax_case_and_rate` (zwei Sätze, Summe der `Taxes` gleich Netto und Steuer des Belegs).
-- [ ] Tests `The_draft_takes_the_e_invoice_format_from_the_contact`, `An_issued_invoice_has_pdf_and_xml` (über `IDocumentOutput`),
+- [x] Test `Issuing_publishes_the_amounts_per_tax_case_and_rate` (zwei Sätze, Summe der `Taxes` gleich Netto und Steuer des Belegs).
+- [x] Tests `The_draft_takes_the_e_invoice_format_from_the_contact`, `An_issued_invoice_has_pdf_and_xml` (über `IDocumentOutput`),
       `An_older_balance_does_not_overwrite_a_newer_one`, `A_paid_balance_publishes_paid_once`.
-- [ ] API-Tests: `PUT` mit alter `revision` antwortet `409` mit dem aktuellen Stand; `POST` mit gleichem `Idempotency-Key` legt einmal
+- [x] API-Tests: `PUT` mit alter `revision` antwortet `409` mit dem aktuellen Stand; `POST` mit gleichem `Idempotency-Key` legt einmal
       an; Modul aus ergibt 404 `module_off`; ohne `invoicing.issue` 403; `GET changes` nennt die Rechnung; Vertragstest aktualisiert.
-- [ ] `IInvoiceReader.IssuedAsync` liefert Rechnungen und Gutschriften eines Zeitraums mit Vorzeichen; mit ausgeschaltetem Modul leer.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): Entwurf mit zwei Positionen, ausstellen, Vorschau zeigt Nummer und „gültig",
+- [x] `IInvoiceReader.IssuedAsync` liefert Rechnungen und Gutschriften eines Zeitraums mit Vorzeichen; mit ausgeschaltetem Modul leer.
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): Entwurf mit zwei Positionen, ausstellen, Vorschau zeigt Nummer und „gültig",
       PDF und XML laden, stornieren; die Liste ist bei 390 px bedienbar.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -157,6 +157,9 @@ Die Rechnung liegt im Belegkern. Zusatzfelder der Belegart: `ServiceDate`, `Serv
   Firma, wie bei Angebot und Auftrag. Dazu gekommen ist `invoicing.priceMode` (netto oder brutto für neue Rechnungen).
 - **Abweichung eigene Felder (K-10):** Kein Beleg hat sie bisher; das gehört in den Belegkern und gilt dann für alle Arten. Offen.
 - **Abweichung „Rechnung erstellen":** Am Auftrag heißt der Knopf wie bei jeder Belegart „Als Rechnung übernehmen" (Kern, `Predecessors`).
+- **Papier der Rechnung:** nennt „Fällig am" bei den Angaben (im Mockup nur im Text). Am Fakt `DueDate` hängen im Kern der Satz „Bitte überweisen Sie …"
+  und der Schweizer Zahlteil. Eine Gutschrift bittet nicht um Geld.
+- **Ansicht eines Belegs mit Papier** (`ShowsPaper`; bisher nur Rechnung und Gutschrift): Die erste Seite steht unter dem Kopf, darunter die Positionen.
 - **Vorschau der Liste:** die Detailseite. In `Areas/invoicing/Pages/Invoices/Index.cshtml` steht, wo `mat-split` (U-03) hinkommt.
 
 ### Was offen ist
@@ -198,4 +201,6 @@ der Teile deshalb je Satz um einzelne Cent von der des Auftrags abweichen. Die T
   erscheint in `GET changes` als `kernel.document`.
 - **S-01, S-02, C-07, E-11, W-05:** `IInvoiceReader.IssuedAsync` nennt auch später stornierte Rechnungen; ihr Gegenbeleg steht mit Minus daneben. Der Leser
   prüft kein Recht, das tut, wer ihn ruft.
+- **Kontakte:** Heißt eine Rechnungsanschrift nur „Buchhaltung", fehlt auf der Rechnung der Name des Kunden: Der Kern druckt den Namen der Anschrift, wie
+  er ist. In den Demodaten steht „Buchhaltung" jetzt als Zusatz. Ein Hinweis beim Erfassen der Anschrift fehlt. Offen.
 - **B-02, B-03, B-04** nennen `invoicing.paymentTermDays`: Es sind die Zahlungsbedingungen der Firma.
