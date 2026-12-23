@@ -7,8 +7,8 @@ namespace MatBiz.Domain.Tests.Documents;
 /// A chain that fails names its seed and every document that led there; <c>MatBiz.Tests</c> walks some of them through the server.
 /// Of the first 100000 seeds 13 are off by 3 cents or more, with drafts 12: each has a document or a correction whose goods and deductions nearly
 /// cancel, so that a cent of its discount weighs 11 to 500 times on a part of it (V-04). None of them bills a piece twice, and none is among the
-/// seeds here (the first one is 18261, with drafts 1282 and then 18709). With drafts of bills too, 12 of the seeds from 7000 to 106999 are off by
-/// more than 2 cents, by 9 at most, for the same reason (11870 and then 24377).
+/// seeds here (the first one is 18261, with drafts 1282 and then 18709). With drafts of bills too, 16 of the seeds from 12000 to 111999 are off by
+/// 3 cents or more, by 50 at most, for the same reason (24377 is the first one).
 /// </summary>
 public sealed class ChainWalkTests
 {
@@ -27,7 +27,7 @@ public sealed class ChainWalkTests
     /// of another bill, and what a reduced one has too much the next one has less.
     /// </summary>
     [Fact]
-    public Task Drafts_of_bills_move_no_discount_of_another_bill() => WalkAsync(first: 12000, seeds: 4000, WalkDrafts.Bills, documents: 23846);
+    public Task Drafts_of_bills_move_no_discount_of_another_bill() => WalkAsync(first: 12000, seeds: 4000, WalkDrafts.Bills, documents: 23907);
 
     /// <summary>Walks <paramref name="seeds"/>; <paramref name="documents"/> is how many they wrote when this was written: they still write about as many.</summary>
     private static async Task WalkAsync(int first, int seeds, WalkDrafts drafts, int documents)

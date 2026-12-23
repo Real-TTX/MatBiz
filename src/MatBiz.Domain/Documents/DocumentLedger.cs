@@ -121,19 +121,21 @@ public sealed class DocumentLedger
     /// The chain as the discount of a document sees it (<see cref="DiscountShare"/>), <paramref name="lines"/> being its item lines: without the
     /// drafts made from it that are wrong, their pieces and with them their money. A draft is wrong when it has more than the issued documents
     /// leave of a line it goes back to, up to the document at hand (100 pieces of an order of 10, whose quote has 1000), or none of the pieces
-    /// of the document: typed over or turned around by hand, its amount belongs to another quantity than the one it shows. Only the discount
-    /// leaves it out; what is open is asked of this ledger, where every draft counts. In the new one nothing is taken yet (<see cref="Take"/>).
+    /// of the document: typed over or turned around by hand, its amount belongs to another quantity than the one it shows. When drafts have too
+    /// much of a line only together, one of them is wrong and nobody can tell which: all that hold pieces of it are left out. Only the
+    /// discount leaves them out; what is open is asked of this ledger, where every draft counts. In the new one nothing is taken yet
+    /// (<see cref="Take"/>).
     /// </summary>
     public DocumentLedger ForDiscount(IReadOnlySet<Guid> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var wrong = _lines.Values
+        var pieces = _lines.Values
             .Where(l => l.Phase == DocumentPhase.Draft && l.Kind == DocumentKind.Regular && l.TypeId == _targetTypeId)
-            .SelectMany(l => Way(l).Select(before => (l.Document, Before: before, Size: before.Size(l.Quantity))))
-            .GroupBy(t => t.Document)
-            .Where(d => d.All(t => t.Size == 0m) || d.GroupBy(t => t.Before).Any(l => l.Sum(t => t.Size) > Left(l.Key)))
-            .Select(d => d.Key)
-            .ToHashSet();
+            .SelectMany(l => Way(l).Select((before, step) => new DraftPieces(l.Document, before, step == 0, before.Size(l.Quantity))))
+            .ToList();
+        var wrong = pieces.GroupBy(p => p.Document).Where(d => d.All(p => p.Size == 0m) || TooMany(d).Any()).Select(d => d.Key).ToHashSet();
+        var together = TooMany(pieces.Where(p => !wrong.Contains(p.Document))).SelectMany(l => l.Where(p => p.Size > 0m)).Select(p => p.Document).ToList();
+        wrong.UnionWith(together);
         return new DocumentLedger(_lines.Values.Where(l => !wrong.Contains(l.Document)), _targetTypeId, _document);
 
         // the lines before a line up to the one of the document at hand; none when it does not go back there
@@ -143,8 +145,16 @@ public sealed class DocumentLedger
             return path[..(path.FindIndex(e => lines.Contains(e.Line.Id)) + 1)];
         }
 
-        // what the issued documents leave of a line, counter documents of its own document among them
-        static decimal Left(Entry line) => line.Size(line.Line.Quantity + line.Countered - line.CounterDrafted - line.Taken);
+        // the lines of which some drafts have more than the issued documents leave
+        static IEnumerable<IGrouping<Entry, DraftPieces>> TooMany(IEnumerable<DraftPieces> pieces) =>
+            pieces.GroupBy(p => p.Before).Where(l => l.Sum(p => p.Size) > Left(l.Key, l.All(p => p.Direct)));
+
+        // counter documents of the line count for what is taken from it directly; what was delivered before them still stands, as in Open
+        static decimal Left(Entry line, bool direct)
+        {
+            var left = line.Size(line.Line.Quantity + line.Countered - line.CounterDrafted - line.Taken);
+            return direct ? left : Math.Max(left, line.Size(line.Standing - line.Taken));
+        }
     }
 
     /// <summary>What may still be taken back of a line of an original: its quantity less its counter documents, drafts too, but for <paramref name="document"/>.</summary>
@@ -240,6 +250,9 @@ public sealed class DocumentLedger
         entry.Used = entry.Taken + entry.Drafted;
         return entry;
     }
+
+    /// <summary>What a line of a draft has of a line it goes back to, made from it directly or through others.</summary>
+    private sealed record DraftPieces(Guid Document, Entry Before, bool Direct, decimal Size);
 
     private sealed class Entry(ChainLine line)
     {

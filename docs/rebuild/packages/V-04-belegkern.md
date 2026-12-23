@@ -274,11 +274,13 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     Heben sich Ware und Abzug eines Auftrags fast auf (354,00 und −356,00), kann ein Teil davon um einige Cent abweichen, denn der Rabatt des
     Auftrags steht auf ganze Cent; als Ganzes berechnet stimmt er. Von 100.000 zufälligen Ketten weichen deshalb 13 um 3 Cent oder mehr ab,
     im schlimmsten Fall um 62, mit Entwürfen von Gegenbelegen dazwischen 12, im schlimmsten Fall um 27. Liegen auch Entwürfe von Rechnungen
-    dazwischen, sind es 12 mit mehr als 2 Cent, im schlimmsten Fall 9.
+    dazwischen, sind es 16, im schlimmsten Fall um 50.
   - Eine falsche Menge in einem Entwurf verschiebt keinen Rabatt eines anderen Belegs (R-06). Der Entwurf eines Nachfolgers zählt für den Rabatt
     der anderen mit Stücken und Betrag, oder mit keinem von beiden: dann, wenn er mehr hat, als die festgeschriebenen Belege von einer Position
     lassen, aus der er kommt (auch auf dem Weg über einen Beleg dazwischen: 100 Stück aus einem Auftrag über 10, dessen Angebot 1000 hat), oder
-    wenn er kein Stück des Belegs hält, weil er umgedreht ist (`DocumentLedger.ForDiscount`). Für die offenen Mengen zählt er weiter wie bisher.
+    wenn er kein Stück des Belegs hält, weil er umgedreht ist (`DocumentLedger.ForDiscount`). Haben Entwürfe erst zusammen zu viel von einer
+    Position, zählt keiner von ihnen, denn welcher falsch ist, sieht man ihnen nicht an. Was vor einer Korrektur des Auftrags geliefert ist, steht
+    weiter; ein Entwurf darüber ist richtig. Für die offenen Mengen zählt jeder Entwurf weiter wie bisher.
     Auf weniger Stücke geändert ist ein Entwurf richtig: Er behält seinen Betrag und wird damit ausgestellt, und die nächsten Teile desselben
     Belegs bekommen entsprechend weniger.
   - Ein Beleg mit einem Betragsrabatt wird nur allein übernommen, sonst `sources_differ` mit dem Text zum Rabatt. Der Betrag gehört zu einem

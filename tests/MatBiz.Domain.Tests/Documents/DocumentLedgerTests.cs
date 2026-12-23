@@ -191,6 +191,42 @@ public sealed class DocumentLedgerTests
     }
 
     [Fact]
+    public void A_draft_of_what_was_delivered_before_a_correction_is_right()
+    {
+        // 10 ordered and delivered, then 4 of the order taken back: the delivery stands, and a bill of its 10 pieces counts for the discount of the order
+        var order = Line("order", null, 10m);
+        var slip = Line("slip", order, 10m);
+        Back(order, 4m);
+        Draft(slip, 10m);
+        Assert.Equal(10m, Counted(order));
+
+        // of an order without a delivery only the 6 are left that the correction left
+        var other = Line("order", null, 10m);
+        Back(other, 4m);
+        Draft(other, 10m);
+        Assert.Equal(0m, Counted(other));
+    }
+
+    [Fact]
+    public void Drafts_with_too_many_pieces_only_together_are_all_left_out()
+    {
+        // two bills of 5 pieces each, 10 typed into the second: it fits the line of 10, but not beside the first. A third draft has none of them
+        var line = Line("order", null, 10m);
+        var second = Line("order", null, 10m);
+        Draft(line, 5m);
+        Draft(second, 5m);
+        Assert.Equal((5m, 5m), (Counted(line), Counted(second)));
+        Draft(line, 10m);
+        Assert.Equal((0m, 5m), (Counted(line), Counted(second)));
+
+        // one that is wrong by itself takes no others with it
+        var third = Line("order", null, 10m);
+        Draft(third, 5m);
+        Draft(third, 100m);
+        Assert.Equal(5m, Counted(third));
+    }
+
+    [Fact]
     public void Drafts_count_and_the_document_at_hand_does_not()
     {
         var note = Line("note", null, 10m);
@@ -201,6 +237,13 @@ public sealed class DocumentLedgerTests
         Assert.Equal(10m, new DocumentLedger(_lines, "bill", draft.Document).Open(note));
         Assert.Equal((false, 0m), (ledger.Knows(Guid.NewGuid()), ledger.Open(Guid.NewGuid())));
     }
+
+    /// <summary>What the bills have of a line, as the discount of its document counts them.</summary>
+    private decimal Counted(Guid line) => new DocumentLedger(_lines, "bill").ForDiscount(new HashSet<Guid> { line }).Used(line);
+
+    /// <summary>A draft of a bill with one line.</summary>
+    private void Draft(Guid before, decimal quantity) =>
+        _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = before, Quantity = quantity, Document = Guid.NewGuid(), TypeId = "bill" });
 
     private Guid Line(string type, Guid? before, decimal quantity) => Add(type, before, quantity, DocumentKind.Regular);
 

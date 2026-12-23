@@ -290,7 +290,8 @@ internal sealed class ChainWalk
 
     /// <summary>
     /// A draft of a bill: as it is made, one of its lines typed over with more than its source ever had, the whole turned around, or one of its
-    /// lines reduced. The first ones are set right again later, the reduced one stays.
+    /// lines reduced. The first ones are set right again later, the reduced one stays. Typed over with a quantity that fits the line, but not beside
+    /// the other drafts there, it is set right as soon as another bill is made: with one of the others gone it would be right as it is.
     /// </summary>
     private async Task BillDraftAsync()
     {
@@ -308,6 +309,17 @@ internal sealed class ChainWalk
             var size = Math.Abs(line.Quantity);
             var most = source.Lines.Single(l => l.Id == line.Before).Size;
             var kind = _random.Next(4);
+            if (kind == 1 && _random.Next(2) == 0 && TooManyTogether(source, source.Lines.Single(l => l.Id == line.Before)) is { } typed)
+            {
+                var (over, wrong) = await _book.ByHandAsync(made, new Dictionary<Guid, decimal> { [line.Id] = Math.Sign(line.Quantity) * typed });
+                Hold(wrong, "too many pieces beside the other drafts");
+                Log.Add($"bill draft {++_numbers} from [{source.Number}] [{Quantities(source, made)}] for a moment [{Quantities(source, over)}] discount {Text(made.DiscountAmount)}");
+                await BillAsync(all: false);
+                (made, _) = await _book.ByHandAsync(over, made.Lines.ToDictionary(l => l.Id, l => l.Quantity));
+                _bills.Add(new BillDraft(source, made, made, _numbers));
+                return;
+            }
+
             Dictionary<Guid, decimal>? byHand = kind switch
             {
                 1 => new() { [line.Id] = Math.Sign(line.Quantity) * (most + (_step * _random.Next(1, (int)(9m * most / _step) + 1))) },
@@ -329,6 +341,14 @@ internal sealed class ChainWalk
             Log.Add($"bill draft {bill.Number} from [{source.Number}] [{Quantities(source, made)}] now [{Quantities(source, bill.Now)}] discount {Text(made.DiscountAmount)}");
             return;
         }
+    }
+
+    /// <summary>A quantity that is left of a line after the issued bills, but not beside the drafts that are there, each as it was made; null for none.</summary>
+    private decimal? TooManyTogether(Paper source, Position line)
+    {
+        var left = line.Left - Billed(line);
+        var others = _bills.Where(b => b.Source == source && b.Now == b.Right).SelectMany(b => b.Now.Lines).Where(l => l.Before == line.Id).Sum(l => Math.Abs(l.Quantity));
+        return others == 0m || others > left ? null : left - (_step * _random.Next(0, (int)(others / _step)));
     }
 
     /// <summary>

@@ -48,8 +48,8 @@ keines anderen Belegs mehr, und zwei Leute, die zugleich an derselben Kette arbe
 ## Fertig, wenn
 
 - [x] Beide Beispiele stehen als Test mit Datenbank (`DocumentChainTests.A_wrong_draft_of_a_bill_moves_no_discount_of_another`).
-- [x] `ChainWalk` geht 4000 eigene Ketten mit Entwürfen von Rechnungen (überschrieben, umgedreht, verringert) auf 2 Cent durch, 6 weitere der Kern
-      mit Datenbank.
+- [x] `ChainWalk` geht 4000 eigene Ketten mit Entwürfen von Rechnungen (überschrieben, auch so, dass die Menge nur neben den anderen Entwürfen zu
+      groß ist, umgedreht, verringert) auf 2 Cent durch, 6 weitere der Kern mit Datenbank.
 - [x] Wer eine Kette ändert, wartet auf ihren ersten Beleg, an allen fünf Stellen; die Rechnung neben der Stornierung bekommt 100,00
       (`DocumentLockTests`).
 - [x] Die neuen Tests fallen durch, wenn man die Regel, den Weg über Belege dazwischen oder die Sperre herausnimmt.
@@ -60,8 +60,17 @@ keines anderen Belegs mehr, und zwei Leute, die zugleich an derselben Kette arbe
   er zurückgeht, oder wenn er kein Stück des Belegs hält. Geprüft wird jede Position auf dem Weg bis zum Beleg, um dessen Rabatt es geht. Nur diesen
   selbst zu fragen reicht nicht: Aus einem Angebot über 9 kommt ein Auftrag über 4 und daraus ein Entwurf über 2, in den jemand 7 tippt; 7 passen
   in das Angebot, aber nicht in den Auftrag. Das haben die zufälligen Ketten gefunden.
-- **Was bleibt:** Ist von mehreren Positionen eines Entwurfs nur eine umgedreht, zählt er mit den übrigen Stücken und seinem ganzen Betrag. Das ist
-  derselbe Fall wie eine verringerte Menge.
+- **Zusammen zu viel:** Zwei Entwürfe nehmen je 5 von 10 Stück, in einen werden 10 getippt. Allein passen die 10 in die Position, neben dem anderen
+  nicht. Dann zählt keiner der Entwürfe, die Stücke dieser Position halten. Ein Entwurf, der schon allein falsch ist, nimmt keinen anderen mit.
+- **Geliefert vor einer Korrektur:** 10 bestellt, 10 geliefert, dann 4 vom Auftrag zurückgenommen. Die Lieferung steht, also ist eine Rechnung über
+  ihre 10 Stück richtig, wie bei den offenen Mengen (`Standing`). Für Entwürfe unmittelbar aus dem Auftrag gelten die 6.
+- **Was bleibt:**
+  - Ist von mehreren Positionen eines Entwurfs nur eine umgedreht, zählt er mit den übrigen Stücken und seinem ganzen Betrag. Das ist derselbe
+    Fall wie eine verringerte Menge.
+  - Eine überschriebene Menge, die in die Position passt und nur wegen etwas anderem zu viel ist, zählt weiter: neben dem Entwurf einer Korrektur
+    (Auftrag über 10, Korrekturentwurf über 5, Rechnungsentwurf 5 → 10), oder weil erst ein Beleg weiter vorn nichts mehr hat (die Hälfte des
+    Angebots ist schon unmittelbar berechnet, der Entwurf aus dem Auftrag geht von 5 auf 10). Mit 2 × (10 × 100,00) abzüglich 200,00 bekommt die
+    zweite Position dann 150,00 statt 100,00, solange der Fehler im Entwurf steht.
 - **Sperre:** eine Abfrage mit `WITH RECURSIVE` über `DocumentLink`, die die Vorgänger findet und in der Reihenfolge der Datenbank-Id sperrt. Die Menge
   der Vorgänger kann sich dazwischen nicht ändern: `SaveWithLinksAsync` schreibt die Verknüpfungen in derselben Transaktion wie den Beleg, nur aus
   festgeschriebenen Quellen, und nur `DeleteDraftAsync` entfernt welche, die des gelöschten Entwurfs, aus dem nichts entstanden sein kann.

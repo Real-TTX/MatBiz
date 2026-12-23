@@ -734,6 +734,16 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         var right = await app.IssueAsync(company, await ByHandAsync(typed, 10m, wrong: false));
         Assert.Equal((100m, 900m), (right.DiscountAmount!.Value, right.Totals.Net));
 
+        // two bills of 5 pieces of the first line with 50.00 each, 10 typed into one of them: it fits the line, but not beside the other
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m), (10m, 100m)) with { DiscountAmount = 200m });
+        var one = await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 5m));
+        var two = await ByHandAsync(await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 5m)), 10m, wrong: true);
+        await BilledAsync(note, 10m, 100m, 900m);
+        foreach (var half in new[] { await ByHandAsync(two, 5m, wrong: false), one })
+        {
+            Assert.Equal((50m, 450m), ((await app.IssueAsync(company, half)).DiscountAmount!.Value, half.Totals.Net));
+        }
+
         // 5 of 10 pieces less 100.00, turned around: all 10 are open, and whoever bills them has the whole discount
         note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
         var turned = await ByHandAsync(await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 5m)), -5m, wrong: true);

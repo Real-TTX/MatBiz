@@ -16,8 +16,9 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
     [DatabaseFact]
     public async Task The_server_writes_the_documents_the_rules_ask_for()
     {
-        // in the last ones a draft of a bill is typed over (1418, 409, 266), turned around (1418, 409, 727) or reduced (260, 938) while others are made
-        foreach (var seed in Enumerable.Range(0, 14).Concat([260, 266, 409, 727, 938, 1418]))
+        // in the last ones a draft of a bill is reduced (260), typed over (821, 1036), too much beside another one (341) or turned around (727, 857)
+        // while others are made
+        foreach (var seed in Enumerable.Range(0, 14).Concat([260, 341, 727, 821, 857, 1036]))
         {
             var drafts = seed switch { < 8 => WalkDrafts.None, < 14 => WalkDrafts.Counters, _ => WalkDrafts.Bills };
             var rules = await ChainWalk.RunAsync(new RuleBook(), seed, drafts: drafts);
