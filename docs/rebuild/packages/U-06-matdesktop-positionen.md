@@ -6,7 +6,7 @@ lane: matdesktop
 repo: MatDesign
 size: S
 depends: [U-05]
-status: offen
+status: fertig
 ---
 
 # U-06 · MatDesktop: Liste mit Detail

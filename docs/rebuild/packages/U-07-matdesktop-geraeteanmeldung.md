@@ -6,7 +6,7 @@ lane: matdesktop
 repo: MatDesign
 size: M
 depends: [K-16]
-status: offen
+status: fertig
 ---
 
 # U-07 · MatDesktop: Geräte-Anmeldung und Schlüsselablage
