@@ -210,6 +210,89 @@ public sealed class DeliveryInvoicingReviewTests(InvoicingFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_day_of_supply_stays_when_own_lines_take_the_place_of_a_delivery()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var (early, late) = (new DateOnly(2026, 6, 3), new DateOnly(2026, 6, 10));
+        var order = await app.OrderAsync(admin, null, Line("Lautsprecher", 10m, 100m));
+        var first = await ShipOnAsync(admin, order, early, 4m);
+        var draft = await BillAsync(admin, first.Id);
+        var invoice = await app.IssueAsync(admin, await WithLinesAsync(admin, draft.Id, _ => [Line("Pauschale", 1m, 500m)]));
+        Assert.Equal((500m, early, null), (invoice.Totals.Net, invoice.SupplyDate, invoice.SupplyDateTo));
+        Assert.Contains("03.06.2026", Squeezed(await app.PaperAsync(admin, invoice.Id)), StringComparison.Ordinal);
+        Assert.Equal([first.Id], await DeliveriesOfAsync(admin, invoice.Id));
+
+        // of two the one that is cancelled goes, and the bill says when the other one came
+        var (second, third) = (await ShipOnAsync(admin, order, early, 2m), await ShipOnAsync(admin, order, late, 4m));
+        draft = await BillAsync(admin, second.Id, third.Id);
+        await app.TakeBackAsync(admin, second.Id);
+        invoice = await app.IssueAsync(admin, await WithLinesAsync(admin, draft.Id, _ => [Line("Pauschale", 1m, 500m)]));
+        Assert.Equal((late, null), (invoice.SupplyDate, invoice.SupplyDateTo));
+        Assert.Equal([third.Id], await DeliveriesOfAsync(admin, invoice.Id));
+    }
+
+    [DatabaseFact]
+    public async Task A_delivery_with_nothing_on_the_invoice_is_not_named()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var (early, late) = (new DateOnly(2026, 6, 3), new DateOnly(2026, 6, 10));
+        var order = await app.OrderAsync(admin, null, Line("Lautsprecher", 10m, 100m));
+        var (first, second) = (await ShipOnAsync(admin, order, early, 4m), await ShipOnAsync(admin, order, late, 6m));
+        var draft = await BillAsync(admin, first.Id, second.Id);
+        var invoice = await app.IssueAsync(admin, await WithLinesAsync(admin, draft.Id, lines => [lines[0], lines[1] with { Quantity = 0m }]));
+        Assert.Equal((400m, early, null), (invoice.Totals.Net, invoice.SupplyDate, invoice.SupplyDateTo));
+        Assert.Equal([first.Id], await DeliveriesOfAsync(admin, invoice.Id));
+        Assert.Equal(6m, await OpenAsync(admin, second.Id));
+    }
+
+    [DatabaseFact]
+    public async Task An_order_is_cancelled_when_its_only_delivery_was_credited_and_taken_back()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var order = await app.OrderAsync(admin, null, Line("Lautsprecher", 10m, 100m));
+        var delivery = await app.ShipAsync(admin, order);
+        var draft = await BillAsync(admin, delivery.Id);
+        var invoice = await app.IssueAsync(admin, await WithLinesAsync(admin, draft.Id, lines => [.. lines, Line("Versand", 1m, 9.90m)]));
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 10m));
+        Assert.Equal("has_successors", await CodeAsync(() => CancelOrderAsync(admin, order.Id)));
+
+        // the shipping stays billed, the goods are back
+        await app.TakeBackAsync(admin, delivery.Id);
+        Assert.Equal(InvoiceStates.Issued, (await app.GetAsync(admin, invoice.Id)).State);
+        Assert.Equal(OrderStates.Cancelled, (await CancelOrderAsync(admin, order.Id)).State);
+    }
+
+    [DatabaseFact]
+    public async Task What_an_invoice_keeps_of_the_discount_is_not_given_again_with_a_new_delivery()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+
+        // the shipping of the first invoice keeps 0.49 of the 50.00
+        var order = await app.OrderAsync(admin, i => i with { DiscountAmount = 50m }, Line("Lautsprecher", 10m, 100m));
+        await CreditedAsync(order, 9.90m, 959.90m, -950.49m);
+        var bill = await BillAsync(admin, (await app.ShipAsync(admin, order)).Id);
+        Assert.Equal((49.51m, 950.49m), (bill.DiscountAmount, bill.Totals.Net));
+
+        // 16.67 of it, and the goods come anew in two parts
+        order = await app.OrderAsync(admin, i => i with { DiscountAmount = 50m }, Line("Lautsprecher", 10m, 100m));
+        await CreditedAsync(order, 500m, 1450m, -966.67m);
+        var part = await BillAsync(admin, (await app.ShipAsync(admin, order, 4m)).Id);
+        var rest = await BillAsync(admin, (await app.ShipAsync(admin, order)).Id);
+        Assert.Equal((3.33m, 30m), (part.DiscountAmount, rest.DiscountAmount));
+
+        // delivered and billed with an own line for the shipping, the goods credited, the delivery taken back
+        async Task CreditedAsync(DocumentDto from, decimal shipping, decimal billed, decimal credited)
+        {
+            var delivery = await app.ShipAsync(admin, from);
+            var draft = await BillAsync(admin, delivery.Id);
+            var invoice = await app.IssueAsync(admin, await WithLinesAsync(admin, draft.Id, lines => [.. lines, Line("Versand", 1m, shipping)]));
+            var credit = await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 10m));
+            Assert.Equal((billed, credited), (invoice.Totals.Net, credit.Totals.Net));
+            await app.TakeBackAsync(admin, delivery.Id);
+        }
+    }
+
+    [DatabaseFact]
     public async Task The_paper_and_the_e_invoice_name_the_customer_before_another_name_of_the_address()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
@@ -409,6 +492,16 @@ public sealed class DeliveryInvoicingReviewTests(InvoicingFactory app)
         input = input with { Lines = [.. input.Lines!.Skip(1)] };
         return await app.DocsAsync(actor, d => d.UpdateAsync(draft, supply is null ? input : input with { SupplyDate = supply, SupplyDateTo = null }, now.Revision));
     }
+
+    /// <summary>The draft with other lines, as the editor stores it.</summary>
+    private async Task<DocumentDto> WithLinesAsync(BizActor actor, Guid draft, Func<List<DocumentLineInput>, List<DocumentLineInput>> change)
+    {
+        var now = await app.GetAsync(actor, draft);
+        var input = DocumentInputs.From(now);
+        return await app.DocsAsync(actor, d => d.UpdateAsync(draft, input with { Lines = change([.. input.Lines!]) }, now.Revision));
+    }
+
+    private async Task<DocumentDto> CancelOrderAsync(BizActor actor, Guid order) => await app.ActAsync(actor, await app.GetAsync(actor, order), OrderActions.Cancel, "Weg");
 
     private Task<bool> DeleteAsync(BizActor actor, Guid draft) => app.DocsAsync(actor, async d =>
     {

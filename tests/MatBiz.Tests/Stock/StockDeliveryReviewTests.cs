@@ -199,6 +199,27 @@ public sealed class StockDeliveryReviewTests(StockFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_completed_order_takes_in_what_comes_back_beside_the_goods_that_were_delivered()
+    {
+        var (company, admin) = await app.CompanyAsync("Tausch");
+        var (item, swap) = (await app.ItemAsync(admin), await app.ItemAsync(admin, "Tauschgeraet"));
+        await app.BookAsync(admin, item.Id, 20m);
+        await app.BookAsync(admin, swap.Id, 20m);
+        var orders = new[] { await app.ConfirmedAsync(admin, (item, 10m), (item, -2m)), await app.ConfirmedAsync(admin, (swap, 5m), (swap, -5m)) };
+        await app.ShipAsync(admin, orders[0], 10m);
+        await app.ShipAsync(admin, orders[1], 5m);
+        await app.DispatchAsync();
+        Assert.Equal((10m, 15m), ((await FiguresAsync(admin, item.Id)).OnHand, (await FiguresAsync(admin, swap.Id)).OnHand));
+
+        // the setting changes in between: the order takes in what no delivery note did
+        await app.IssueOnOrderAsync(company.Id);
+        await CompleteAsync(admin, orders[0].Id);
+        await CompleteAsync(admin, orders[1].Id);
+        await app.DispatchAsync();
+        Assert.Equal(((12m, 0m), (20m, 0m)), (await FiguresAsync(admin, item.Id), await FiguresAsync(admin, swap.Id)));
+    }
+
+    [DatabaseFact]
     public async Task The_journal_says_the_word_of_a_stocktake_once()
     {
         var (_, admin) = await app.CompanyAsync("Inventur");
