@@ -71,9 +71,9 @@ public interface IDocuments
     Task<DocumentChainDto> ChainAsync(Guid appId, CancellationToken ct = default);
 
     /// <summary>
-    /// Where documents come from, one level back: what each was made from and, for a counter document, the document it takes back, with their numbers. Of
-    /// any type, also one the one who acts may not read or whose module is off, for a paper names them anyway: a module puts them into its events and
-    /// facts; a page links only what <see cref="ChainAsync"/> shows.
+    /// Where documents come from: what each was made from, back to the first one (the nearest first: an invoice names its delivery notes, then their order),
+    /// and, for a counter document, the document it takes back, with their numbers. Of any type, also one the one who acts may not read or whose module is
+    /// off, for a paper names them anyway: a module puts them into its events and facts; a page links only what <see cref="ChainAsync"/> shows.
     /// </summary>
     Task<IReadOnlyList<DocumentOrigin>> OriginsAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default);
 

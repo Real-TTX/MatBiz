@@ -176,7 +176,7 @@ internal sealed class PrintDocumentBuilder(
             Language = culture,
             Currency = document.Currency,
             Facts = Facts(document, type, counterOf, sources, profile, labels, fmt, T),
-            RecipientLines = Recipient(document, company.Country),
+            RecipientLines = Recipient(document, type, company.Country),
             Subject = Clean(document.Subject),
             IntroText = Clean(document.IntroText),
             Lines = await LinesAsync(document, type, ct),
@@ -186,7 +186,7 @@ internal sealed class PrintDocumentBuilder(
             Terms = terms,
             ClosingText = Clean(document.ClosingText),
             Stamp = draft ? labels.Draft : null,
-            ShowPrices = type.ShowPrices,
+            ShowPrices = type.ShowPrices || type.PaperPrices,
             SwissQrBill = bill,
             TaxName = profile.TaxNameKey is { } taxName ? TaxTexts.Get(taxName, language) : null,
         };
@@ -317,7 +317,7 @@ internal sealed class PrintDocumentBuilder(
                     Add(T("doc.Fact.SupplyPeriod"), T("doc.Fact.Period", fmt.Date(from), fmt.Date(to)));
                     break;
                 case PrintFacts.SupplyDate:
-                    Add(T("doc.Fact.SupplyDate"), fmt.Date(document.SupplyDate ?? document.SupplyDateTo));
+                    Add(T(type.MovesGoods ? "doc.Fact.DeliveryDate" : "doc.Fact.SupplyDate"), fmt.Date(document.SupplyDate ?? document.SupplyDateTo));
                     break;
                 case PrintFacts.DueDate when type.ShowPrices && document.ValidUntil is null && AsksForPayment(document, type):
                     Add(T("doc.Fact.DueDate"), fmt.Date(document.DueDate));
@@ -366,10 +366,12 @@ internal sealed class PrintDocumentBuilder(
 
     /// <summary>
     /// The address in the window: the billing address of the snapshot, the country in capitals when it is not the company's. An address without a name
-    /// or a country takes the contact's, as the e-invoice does (<see cref="EInvoiceDataBuilder"/>): paper and XML name the same buyer.
+    /// or a country takes the contact's, as the e-invoice does (<see cref="EInvoiceDataBuilder"/>): paper and XML name the same buyer. A paper that goes
+    /// with the goods (W-02: they move and it shows no prices) names where they go: the shipping address, when there is one.
     /// </summary>
-    private static List<string> Recipient(DocumentDto document, string companyCountry) => Recipient(
-        document.BillingAddress, document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson, document.Contact?.Country, companyCountry);
+    private static List<string> Recipient(DocumentDto document, DocumentTypeDefinition type, string companyCountry) => Recipient(
+        type.MovesGoods && !type.ShowPrices ? document.ShippingAddress ?? document.BillingAddress : document.BillingAddress,
+        document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson, document.Contact?.Country, companyCountry);
 
     /// <summary>The lines in the window: an address, under the name of the contact when it has none of its own; the country only when it is another one than the company's.</summary>
     internal static List<string> Recipient(DocumentAddressDto? address, string? name, string? nameLine2, string? person, string? contactCountry, string companyCountry)

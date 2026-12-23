@@ -12,6 +12,12 @@ internal interface IDocumentOrigins
 {
     /// <summary>The lines of the documents before <paramref name="appId"/>, by the id of the line; empty for a document that is not stored.</summary>
     Task<IReadOnlyDictionary<Guid, LineOrigin>> LinesBeforeAsync(Guid appId, CancellationToken ct);
+
+    /// <summary>
+    /// The draft <paramref name="appId"/> with its prices, when its type shows none but a setting puts them on the paper and the one who acts may see them
+    /// there (<see cref="DocumentTypeDefinition.PaperPricesPermission"/>); null for every other document: its paper is what <see cref="IDocuments.GetAsync"/> gives.
+    /// </summary>
+    Task<DocumentDto?> PaperAsync(Guid appId, CancellationToken ct);
 }
 
 /// <summary>A line of a document before the one at hand.</summary>
@@ -69,13 +75,33 @@ internal sealed partial class DocumentService : IDocumentOrigins
         }
 
         var documents = db.Set<Document>().AsNoTracking();
-        var before = await (
-            from link in db.Set<DocumentLink>().AsNoTracking()
-            join document in documents on link.ToDocumentId equals document.Id
-            join source in documents on link.FromDocumentId equals source.Id
-            where link.Kind == DocumentLinkKind.Successor && ids.Contains(document.AppId)
-            orderby source.Id
-            select new { Document = document.AppId, source.AppId, source.TypeId, source.Number }).ToListAsync(ct);
+        var found = new List<DocumentOrigin>();
+
+        // level by level: which of the documents asked for a document stands for
+        var level = (await documents.Where(d => ids.Contains(d.AppId)).Select(d => new { d.Id, d.AppId }).ToListAsync(ct)).ToDictionary(d => d.Id, d => new HashSet<Guid> { d.AppId });
+        var seen = new HashSet<(Guid, long)>();
+        for (var depth = 0; level.Count > 0 && depth < 32; depth++)
+        {
+            var at = level.Keys.ToList();
+            var before = await (
+                from link in db.Set<DocumentLink>().AsNoTracking()
+                join source in documents on link.FromDocumentId equals source.Id
+                where link.Kind == DocumentLinkKind.Successor && at.Contains(link.ToDocumentId)
+                orderby source.Id
+                select new { Document = link.ToDocumentId, source.Id, source.AppId, source.TypeId, source.Number }).ToListAsync(ct);
+            var next = new Dictionary<long, HashSet<Guid>>();
+            foreach (var source in before)
+            {
+                foreach (var asked in level[source.Document].Where(a => seen.Add((a, source.Id))))
+                {
+                    found.Add(new DocumentOrigin(asked, source.AppId, source.TypeId, source.Number, false));
+                    (next.TryGetValue(source.Id, out var known) ? known : next[source.Id] = []).Add(asked);
+                }
+            }
+
+            level = next;
+        }
+
         var countered = await (
             from document in documents
             join original in documents on document.CounterOfAppId equals original.AppId
@@ -83,7 +109,7 @@ internal sealed partial class DocumentService : IDocumentOrigins
             select new { Document = document.AppId, original.AppId, original.TypeId, original.Number }).ToListAsync(ct);
         return
         [
-            .. before.Select(b => new DocumentOrigin(b.Document, b.AppId, b.TypeId, b.Number, false)),
+            .. found,
             .. countered.Select(c => new DocumentOrigin(c.Document, c.AppId, c.TypeId, c.Number, true)),
         ];
     }

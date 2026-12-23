@@ -591,6 +591,12 @@ public sealed record DocumentQuery(
 
     /// <summary>Only documents of this kind (a cancellation, a correction).</summary>
     public DocumentKind? Kind { get; init; }
+
+    /// <summary>
+    /// Only issued documents with a line that still has something open for this document type (W-02: delivery notes without an invoice); the right to
+    /// read documents of that type is needed.
+    /// </summary>
+    public string? OpenFor { get; init; }
 }
 
 /// <summary>How many documents match a query and what they add up to, per currency (<c>IDocuments.SummaryAsync</c>).</summary>
@@ -642,7 +648,11 @@ public sealed record DocumentPage(IReadOnlyList<DocumentListItem> Items, int Tot
 /// <param name="Phase">Its phase.</param>
 /// <param name="DocumentDate">Its date.</param>
 /// <param name="Gross">Its gross total.</param>
-public sealed record DocumentChainItem(Guid Id, string TypeId, DocumentKind Kind, string? Number, string State, DocumentPhase Phase, DateOnly DocumentDate, decimal Gross);
+public sealed record DocumentChainItem(Guid Id, string TypeId, DocumentKind Kind, string? Number, string State, DocumentPhase Phase, DateOnly DocumentDate, decimal Gross)
+{
+    /// <summary>Whether the type shows prices; without them (a delivery note) <see cref="Gross"/> is 0 and says nothing.</summary>
+    public bool HasPrices { get; init; } = true;
+}
 
 /// <summary>The chain of a document: the documents before it (all levels), after it (all levels) and the counter documents of it.</summary>
 /// <param name="Predecessors">The documents it was made from, nearest first.</param>
@@ -727,7 +737,8 @@ public sealed record DocumentTypeDto
 
     public NumberAt NumberAt { get; init; }
 
-    public bool ShowPrices { get; init; }
+    /// <summary>Whether its documents show prices. Without them (a delivery note) every price, discount and amount of a document is 0 for everybody.</summary>
+    public bool ShowPrices { get; init; } = true;
 
     public bool MovesGoods { get; init; }
 
@@ -762,6 +773,9 @@ public sealed record DocumentTypeDto
 
     /// <summary>Whether its documents fall due (an invoice).</summary>
     public bool HasDueDate { get; init; } = true;
+
+    /// <summary>Whether its documents are only made from another one (a delivery note from an order): no empty one, and no item line of its own.</summary>
+    public bool OnlyFromSource { get; init; }
 
     /// <summary>The kind of record its documents are for other modules (<c>sales.order</c>): search, attachments, tabs and actions; null for none.</summary>
     public string? RecordType { get; init; }

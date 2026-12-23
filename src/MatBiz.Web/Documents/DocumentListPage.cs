@@ -26,6 +26,9 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
     /// <summary>The address of the list (and of its editor: <c>…/Edit</c>, view: <c>…/Details</c>).</summary>
     public string Href { get; private set; } = string.Empty;
 
+    /// <summary>The filters of the module beside those of every document (<see cref="DocumentLists.OpenFilter"/>); the same ones it registers its list with.</summary>
+    protected virtual IReadOnlyList<Contracts.Lists.FilterDefinitionDto> Filters(IReadOnlyList<DocumentTypeDto> types) => [];
+
     /// <summary>The names of the states of the type.</summary>
     public IReadOnlyDictionary<string, DocumentStateDto> States { get; private set; } = new Dictionary<string, DocumentStateDto>();
 
@@ -43,12 +46,13 @@ public abstract class DocumentListPage(IServiceProvider services) : DocumentPage
             States = type.States.ToDictionary(s => s.Key);
 
             // the contact of the address or of the saved view filters, also one nobody knows (then nothing is found); its name is offered
-            var definition = DocumentLists.Definition(type, Language);
+            var more = Filters(await Documents.TypesAsync(ct));
+            var definition = DocumentLists.Definition(type, Language, more: more);
             var state = await Service<SavedViewService>().ApplyAsync(ListRequests.Read(Request, definition), definition, ct);
             if (Guid.TryParse(state.Request.Filters.GetValueOrDefault(DocumentLists.ContactFilter), out var chosen))
             {
                 var found = Service<IContactReader>().Available ? await Service<IContactReader>().FindAsync(chosen, ct) : null;
-                definition = DocumentLists.Definition(type, Language, (chosen, found?.Name ?? T("doc.List.UnknownContact")));
+                definition = DocumentLists.Definition(type, Language, (chosen, found?.Name ?? T("doc.List.UnknownContact")), more);
             }
             else
             {

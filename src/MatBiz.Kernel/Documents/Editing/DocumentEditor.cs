@@ -157,7 +157,11 @@ internal sealed class DocumentEditor(
     public async Task<DocumentLineInput> ResolveLineAsync(string typeId, DocumentInput input, Guid itemId, decimal quantity, decimal? typed = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        Write(typeId);
+        if (Write(typeId).OnlyFromSource)
+        {
+            throw new BizException("invalid", "doc.Error.OnlyFromSource") { Field = nameof(LineRequest.ItemId) };
+        }
+
         var group = await PriceGroupAsync(input, ct);
         var (line, offer) = await PriceAsync(input, input.PriceMode, itemId, quantity, group, ct, strict: true);
         if (line is null)
@@ -184,7 +188,11 @@ internal sealed class DocumentEditor(
     public async Task<DocumentInput> RepriceAsync(string typeId, DocumentInput input, bool recognise = false, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        Write(typeId);
+        if (!Write(typeId).ShowPrices)
+        {
+            return input;
+        }
+
         var group = await PriceGroupAsync(input, ct);
         var agreed = await AgreedAsync(input, ct);
         var lines = new List<DocumentLineInput>();
@@ -223,7 +231,12 @@ internal sealed class DocumentEditor(
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
-        Write(typeId);
+        if (!Write(typeId).ShowPrices)
+        {
+            // nobody sees a price here that could follow: the ones of the document before stay
+            return new PricesFollowed(after, []);
+        }
+
         if (before.ContactId == after.ContactId && before.DocumentDate == after.DocumentDate && before.PriceMode == after.PriceMode
             && string.Equals(before.Currency, after.Currency, StringComparison.OrdinalIgnoreCase))
         {
@@ -337,7 +350,11 @@ internal sealed class DocumentEditor(
     public async Task<PriceModeResult> SwitchPriceModeAsync(string typeId, DocumentInput input, PriceMode priceMode, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        Write(typeId);
+        if (!Write(typeId).ShowPrices)
+        {
+            return new PriceModeResult(input, []);
+        }
+
         var group = await PriceGroupAsync(input, ct);
         var lines = new List<DocumentLineInput>();
         var kept = new List<Guid>();
@@ -388,7 +405,11 @@ internal sealed class DocumentEditor(
     public async Task<DocumentInput> CopyAsync(Guid appId, CancellationToken ct = default)
     {
         var original = await documents.GetAsync(appId, ct) ?? throw NotFound();
-        Write(original.TypeId);
+        if (Write(original.TypeId).OnlyFromSource)
+        {
+            throw new BizException("source_required", "doc.Error.SourceRequired");
+        }
+
         var today = await clock.TodayAsync(ct);
         var input = DocumentInputs.From(original);
         return input with
@@ -508,9 +529,9 @@ internal sealed class DocumentEditor(
     public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        Write(typeId);
+        var priced = Write(typeId).ShowPrices;
         var itemLines = (input.Lines ?? []).Where(l => l.Kind == DocumentLineKind.Item && l.ItemId is not null).ToList();
-        if (!Actor.Has(ItemRights.PurchasePrices) || !items.Available || itemLines.Count == 0)
+        if (!priced || !Actor.Has(ItemRights.PurchasePrices) || !items.Available || itemLines.Count == 0)
         {
             return null;
         }

@@ -112,6 +112,12 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         // the problems of the line show in the table of the document and on its page
         var savedId = LineId ?? saved.Lines.Select(l => l.Id).Except(document.Lines.Select(l => l.Id)).FirstOrDefault();
         Flash(T("doc.Line.Saved"));
+        if (type.OnlyFromSource)
+        {
+            // its lines come from the document before: the next one is the next line there is
+            return Redirect(next && NextLine(saved, savedId) is { } following ? Request.Path + "?id=" + saved.Id + "&line=" + following : DocumentHref(type, saved.Id, savedId));
+        }
+
         return Redirect(next
             ? Request.Path + "?id=" + saved.Id + "&new=" + (Line.IsText ? "text" : "item")
             : DocumentHref(type, saved.Id, savedId));
@@ -252,6 +258,12 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
                 }
 
                 return Redirect(ListHref(type) + "/Details?id=" + document.Id);
+            }
+
+            if (type.OnlyFromSource && LineId is null && !string.Equals(New, "text", StringComparison.OrdinalIgnoreCase))
+            {
+                FlashError(T("doc.Error.OnlyFromSource"));
+                return Redirect(DocumentHref(type, document.Id, null));
             }
 
             if (LineId is { } lineId && document.Lines.All(l => l.Id != lineId))
@@ -429,6 +441,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             Form = Line,
             LineId = LineId,
             Position = place,
+            NextLine = NextLine(document, LineId),
             New = LineId is null ? (Line.IsText ? "text" : "item") : null,
             Revision = Revision,
             Language = Language,
@@ -512,6 +525,10 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         calculated?.Lines.FirstOrDefault(l => l.Id == id) is { Kind: DocumentLineKind.Item } line
             ? DocumentFormat.Money(line.Amount, calculated.Currency, Language)
             : string.Empty;
+
+    /// <summary>The line after <paramref name="line"/> in the document; null after the last one and for a new line.</summary>
+    private static Guid? NextLine(DocumentDto document, Guid? line) =>
+        line is null ? null : document.Lines.SkipWhile(l => l.Id != line).Skip(1).Select(l => (Guid?)l.Id).FirstOrDefault();
 
     private DocumentLineInput NewLine() => string.Equals(New, "text", StringComparison.OrdinalIgnoreCase)
         ? new DocumentLineInput { Kind = DocumentLineKind.Text }

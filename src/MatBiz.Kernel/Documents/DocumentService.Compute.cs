@@ -60,6 +60,10 @@ internal sealed partial class DocumentService
         {
             input = await AsOriginalAsync(document, input, ct);
         }
+        else if (!type.ShowPrices || type.OnlyFromSource)
+        {
+            input = AsStored(document, input, type);
+        }
 
         Check(input.Lines is null || input.Lines.Count <= MaxLines, nameof(DocumentInput.Lines), "doc.Error.TooManyLines", MaxLines);
         Check((input.DiscountPercent ?? 0m) == 0m || (input.DiscountAmount ?? 0m) == 0m, nameof(DocumentInput.DiscountAmount), "doc.Error.DiscountBoth");
@@ -251,7 +255,7 @@ internal sealed partial class DocumentService
         if (document.Kind == DocumentKind.Regular)
         {
             cases.Add((document.TaxCase, null));
-            if (profile.Case(document.TaxCase) is { } headCase && headCase.Requires.HasFlag(TaxRequirement.LineOnly))
+            if (type.ShowPrices && profile.Case(document.TaxCase) is { } headCase && headCase.Requires.HasFlag(TaxRequirement.LineOnly))
             {
                 Add(problems, Codes.TaxLineOnly, nameof(DocumentInput.TaxCase), null);
             }
@@ -283,7 +287,11 @@ internal sealed partial class DocumentService
                 SetDecision(line, decided.Value);
                 if (decided.Problem is { } problem)
                 {
-                    Add(problems, problem.Code, "Lines." + problem.Field, line.AppId);
+                    // on a document without prices nobody sees or mends the tax: the bill made from it asks
+                    if (type.ShowPrices)
+                    {
+                        Add(problems, problem.Code, "Lines." + problem.Field, line.AppId);
+                    }
                 }
                 else if (line.TaxCaseOwn)
                 {
@@ -295,7 +303,7 @@ internal sealed partial class DocumentService
             Check(Math.Abs(line.Amount) <= MaxAmount, "Lines", "doc.Error.AmountTooLarge");
         }
 
-        foreach (var (caseKey, lineId) in cases.Where(c => c.Case is not null).DistinctBy(c => c.Case))
+        foreach (var (caseKey, lineId) in cases.Where(c => c.Case is not null && type.ShowPrices).DistinctBy(c => c.Case))
         {
             foreach (var problem in TaxEngine.Check(profile, caseKey, situation, document.ExemptionReason))
             {
@@ -335,9 +343,11 @@ internal sealed partial class DocumentService
             Add(problems, Codes.ContactMissing, nameof(DocumentInput.Contact), null);
         }
 
-        if (string.IsNullOrWhiteSpace(address?.City))
+        // goods go to the address for shipping, when there is one
+        var toShipping = type.MovesGoods && !type.ShowPrices && !string.IsNullOrWhiteSpace(document.ShippingAddress);
+        if (string.IsNullOrWhiteSpace((toShipping ? Read<DocumentAddressDto>(document.ShippingAddress) : address)?.City))
         {
-            Add(problems, Codes.AddressMissing, nameof(DocumentInput.BillingAddress), null);
+            Add(problems, Codes.AddressMissing, type.MovesGoods && !type.ShowPrices ? nameof(DocumentInput.ShippingAddress) : nameof(DocumentInput.BillingAddress), null);
         }
 
         await CountryNoticesAsync(document, type, profile, party, address, totals, problems, ct);
@@ -348,7 +358,7 @@ internal sealed partial class DocumentService
             RequiredFields(problems, line.Fields, type.LineFields, line.AppId, "Lines.Fields");
         }
 
-        await QuantityProblemsAsync(document, problems, ct);
+        await QuantityProblemsAsync(document, type, problems, ct);
         await DiscountNoticesAsync(document, type, problems, ct);
 
         // the extensions of lines of the modules that are on (K-13): their data lie at the line by their id
@@ -438,7 +448,7 @@ internal sealed partial class DocumentService
     /// still has, a line of a successor never takes more than its source line has open for the type after the lines before it. A document whose
     /// source was cancelled in the meantime is not issued.
     /// </summary>
-    private async Task QuantityProblemsAsync(Document document, List<DocumentProblemDto> problems, CancellationToken ct)
+    private async Task QuantityProblemsAsync(Document document, DocumentTypeDefinition type, List<DocumentProblemDto> problems, CancellationToken ct)
     {
         var sourced = document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.SourceLineAppId is not null).OrderBy(l => l.Position).ToList();
         if (document.Kind == DocumentKind.Regular)
@@ -459,7 +469,7 @@ internal sealed partial class DocumentService
                 }
 
                 var open = ledger.Open(source);
-                if (Exceeds(line.Quantity, open))
+                if (TooMuch(line.Quantity, open, type))
                 {
                     Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
                 }
@@ -498,7 +508,11 @@ internal sealed partial class DocumentService
 
     // ------------------------------------------------------------------------------------------------------------- record → DTO
 
-    private DocumentDto ToDto(Document document, DocumentTypeDefinition type, IReadOnlyList<DocumentProblemDto> problems)
+    /// <summary>The document as everybody gets it: without its prices when the type shows none.</summary>
+    private DocumentDto ToDto(Document document, DocumentTypeDefinition type, IReadOnlyList<DocumentProblemDto> problems) =>
+        type.ShowPrices ? Priced(document, type, problems) : WithoutPrices(Priced(document, type, problems));
+
+    private DocumentDto Priced(Document document, DocumentTypeDefinition type, IReadOnlyList<DocumentProblemDto> problems)
     {
         var language = document.Language;
         var taxLines = Read<List<TaxLine>>(document.TaxLines) ?? [];
@@ -638,6 +652,7 @@ internal sealed partial class DocumentService
         HasSupplyDate = d.HasSupplyDate,
         HasValidUntil = d.HasValidUntil,
         HasDueDate = d.HasDueDate,
+        OnlyFromSource = d.OnlyFromSource,
         RecordType = d.RecordType,
     };
 

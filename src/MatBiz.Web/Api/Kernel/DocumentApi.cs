@@ -54,10 +54,11 @@ public static class DocumentApi
     /// and what helps to write one (V-05, nothing is saved): <c>POST prepare</c> (<see cref="PrepareInput"/> → <see cref="DocumentInput"/>, with
     /// <paramref name="defaults"/>, asked for every request: a module reads them from its settings), <c>POST line</c> (<see cref="LineRequest"/> → <see cref="DocumentLineInput"/>) and <c>POST price-mode</c>
     /// (<see cref="PriceModeInput"/> → <see cref="PriceModeResult"/>), all three with the right to write the type. A module with a list of its own
-    /// under the same address (V-09: invoices and credit notes in one) says <paramref name="list"/> false.
+    /// under the same address (V-09: invoices and credit notes in one) says <paramref name="list"/> false; one whose documents mostly lead to one other
+    /// type (W-02: an order to its delivery notes) names it as <paramref name="openFor"/>: what <c>open-quantities</c> means without a <c>target</c>.
     /// </summary>
     /// <exception cref="InvalidOperationException">No installed module declares <paramref name="typeId"/>, or it belongs to another module.</exception>
-    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, Func<IServiceProvider, DocumentDefaults>? defaults = null, bool list = true)
+    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, Func<IServiceProvider, DocumentDefaults>? defaults = null, bool list = true, string? openFor = null)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
@@ -173,12 +174,8 @@ public static class DocumentApi
         group.MapGet("/{id:guid}/open-quantities", (Guid id, string? target, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
         {
             _ = await OfTypeAsync(documents, id, typeId, ct) ?? throw NotFound();
-            if (string.IsNullOrWhiteSpace(target))
-            {
-                throw new BizException("required", "doc.Error.TargetRequired") { Field = "target" };
-            }
-
-            return Results.Ok(await documents.OpenQuantitiesAsync(id, target, ct));
+            var wanted = string.IsNullOrWhiteSpace(target) ? openFor : target;
+            return Results.Ok(await documents.OpenQuantitiesAsync(id, wanted ?? throw new BizException("required", "doc.Error.TargetRequired") { Field = "target" }, ct));
         }))
             .RequireRight(type.ReadPermission)
             .Produces<List<DocumentOpenQuantity>>();

@@ -5,13 +5,15 @@
     and the side (next step, margin, preview) stand side by side, the lines to read take the whole width below them (each has its own page), then
     texts and totals side by side, the buttons and the history; narrower everything stands one below the other. Without the script every change is
     a button that posts the form; documents.js sends the form to ?handler=Calculate after a change and writes amounts, totals and problems into the
-    page (data-doc-*). Intro and closing text carry data-doc-text (suggestions of texts, C-06).
+    page (data-doc-*). Intro and closing text carry data-doc-text (suggestions of texts, C-06). A document that is only made from another one has the
+    head of _DocumentGoodsHead, a type without prices no totals (W-02).
 *@
 @{
     var form = Model.Form;
     var isNew = Model.Stored is null;
     var back = isNew ? Model.ListHref : Model.ListHref + "/Details?id=" + Model.Stored!.Id;
     string? Error(string name) => ViewData.ModelState[name]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var headPartial = Model.IsCounter ? "_DocumentCounterHead" : Model.Type.OnlyFromSource ? "_DocumentGoodsHead" : "_DocumentHead";
 }
 <form class="mat-cols" method="post" novalidate id="doc-form" asp-page-handler="Save"
       data-doc-editor data-calc-url="@(Model.Href)?handler=Calculate" data-doc-unsaved="@(Model.Unsaved ? "true" : "false")">
@@ -41,7 +43,7 @@
     <input type="hidden" name="Input.BillingChoiceShown" value="@form.BillingChoiceShown" />
     <input type="hidden" name="Input.ShippingChoiceShown" value="@form.ShippingChoiceShown" />
     <div class="mat-col-12 mat-col-lg-8 mat-stack">
-        <partial name="/Pages/Shared/Documents/@(Model.IsCounter ? "_DocumentCounterHead" : "_DocumentHead").cshtml" model="Model" />
+        <partial name="/Pages/Shared/Documents/@(headPartial).cshtml" model="Model" />
     </div>
     <aside class="mat-col-12 mat-col-lg-4 mat-stack" aria-label="@L["doc.Side.Label"]">
         <partial name="/Pages/Shared/Documents/_DocumentSide.cshtml" model="Model" />
@@ -49,7 +51,7 @@
     <div class="mat-col-12">
         <partial name="/Pages/Shared/Documents/_DocumentLines.cshtml" model="Model" />
     </div>
-    <div class="mat-col-12 mat-col-lg-7">
+    <div class="mat-col-12@(Model.Type.ShowPrices ? " mat-col-lg-7" : string.Empty)">
         <div class="mat-card mat-h-100">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Editor.Texts"]</h2></div>
             <div class="mat-card__body mat-form">
@@ -66,13 +68,19 @@
             </div>
         </div>
     </div>
-    <div class="mat-col-12 mat-col-lg-5">
-        <partial name="/Pages/Shared/Documents/_DocumentTotals.cshtml" model="Model" />
-    </div>
+    @if (Model.Type.ShowPrices)
+    {
+        <div class="mat-col-12 mat-col-lg-5">
+            <partial name="/Pages/Shared/Documents/_DocumentTotals.cshtml" model="Model" />
+        </div>
+    }
     <div class="mat-col-12">
         <mat-buttons save="@L["doc.Editor.Save"]" back="@back" delete-handler="@(isNew ? null : "Delete")" delete-confirm="@L["doc.Editor.DeleteConfirm"]">
-            <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(Model.Href)?handler=Preview" data-doc-preview>@UiHtml.Icon("eye")<span>@L["doc.Editor.Preview"]</span></button>
-            <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(Model.Href)?handler=Calculate" data-doc-calc-button>@UiHtml.Icon("refresh")<span>@L["doc.Editor.Calculate"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--collapse" formaction="@(Model.Href)?handler=Preview" data-doc-preview>@UiHtml.Icon("eye")<span>@L["doc.Editor.Preview"]</span></button>
+            @if (Model.Type.ShowPrices)
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(Model.Href)?handler=Calculate" data-doc-calc-button>@UiHtml.Icon("refresh")<span>@L["doc.Editor.Calculate"]</span></button>
+            }
         </mat-buttons>
     </div>
     @if (Model.History is { } history)

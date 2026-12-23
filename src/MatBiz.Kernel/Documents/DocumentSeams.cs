@@ -24,6 +24,24 @@ public interface IDocumentValidator
 /// <param name="Phase">Its phase now.</param>
 public sealed record DocumentSource(Guid Id, string TypeId, string State, DocumentPhase Phase);
 
+/// <summary>
+/// A document the one at hand was made from, as it stands once the transition is saved (<see cref="DocumentTransitionContext.SourceAsync"/>), whatever the
+/// one who acts may read.
+/// </summary>
+/// <param name="Id">The document.</param>
+/// <param name="TypeId">Its type.</param>
+/// <param name="Number">Its number.</param>
+/// <param name="State">Its state.</param>
+/// <param name="Phase">Its phase.</param>
+/// <param name="Lines">Its item lines with what issued documents of the type at hand took of them.</param>
+public sealed record DocumentSourceState(Guid Id, string TypeId, string? Number, string State, DocumentPhase Phase, IReadOnlyList<DocumentSourceLine> Lines);
+
+/// <summary>An item line in a <see cref="DocumentSourceState"/>.</summary>
+/// <param name="Id">The line.</param>
+/// <param name="Quantity">Its quantity.</param>
+/// <param name="Taken">What issued documents took of it, with the transition; more than <paramref name="Quantity"/> when the type allows more.</param>
+public sealed record DocumentSourceLine(Guid Id, decimal Quantity, decimal Taken);
+
 /// <summary>What a validator sees: the document as it will be saved (lines, totals, problems of the core so far) and its type.</summary>
 public sealed class DocumentValidationContext
 {
@@ -148,6 +166,31 @@ public sealed class DocumentTransitionContext
     /// <summary>The documents this one was made from (its predecessors, one level), whose state the handler may want to follow.</summary>
     public IReadOnlyList<Guid> Sources { get; }
 
+    internal Func<Guid, CancellationToken, Task<DocumentSourceState>>? ReadSource { get; init; }
+
+    internal Func<Guid, string, CancellationToken, Task>? MoveSource { get; init; }
+
+    /// <summary>
+    /// One of <see cref="Sources"/> as it stands with this transition: its state, and what is taken of its lines (a delivery note moves its order to
+    /// "delivered", W-02). The transition holds its row, so nobody changes it meanwhile.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="source"/> is none of <see cref="Sources"/>.</exception>
+    public Task<DocumentSourceState> SourceAsync(Guid source, CancellationToken ct = default) =>
+        (ReadSource ?? throw new InvalidOperationException("The context has no documents before."))(Known(source), ct);
+
+    /// <summary>
+    /// Gives one of <see cref="Sources"/> another state of the same phase, saved with the change; the one who acts needs no right on it, and no
+    /// transition is heard for it. The state it has already changes nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="source"/> is none of <see cref="Sources"/>, or its type has no such state in its phase.</exception>
+    public Task MoveSourceAsync(Guid source, string state, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(state);
+        return (MoveSource ?? throw new InvalidOperationException("The context has no documents before."))(Known(source), state, ct);
+    }
+
+    private Guid Known(Guid source) => Sources.Contains(source) ? source : throw new ArgumentException($"{source} is no document before {Document.Id}.", nameof(source));
+
     /// <summary>The counter document that was just issued, when it is what this is about (<see cref="CounterAction"/>, <see cref="CounterPartAction"/>); else null.</summary>
     public DocumentDto? Counter { get; }
 
@@ -261,7 +304,11 @@ public interface IDocumentIssueStep
 /// <param name="Document">The document as it will be saved (number, seller, hash).</param>
 /// <param name="Connection">The connection of the transaction.</param>
 /// <param name="Transaction">The transaction of the issue.</param>
-public sealed record DocumentIssueContext(DocumentTypeDefinition Type, DocumentDto Document, DbConnection Connection, DbTransaction Transaction);
+public sealed record DocumentIssueContext(DocumentTypeDefinition Type, DocumentDto Document, DbConnection Connection, DbTransaction Transaction)
+{
+    /// <summary>The document as the paper shows it: with its prices when a setting puts them there (<see cref="DocumentTypeDefinition.PaperPricesSetting"/>); only for the step that draws it.</summary>
+    internal DocumentDto Paper { get; init; } = Document;
+}
 
 /// <summary>Data of a company laid over its tax profile (<see cref="ITaxProfileSource"/>).</summary>
 /// <param name="Rates">Rates to add or replace (country, class and start).</param>

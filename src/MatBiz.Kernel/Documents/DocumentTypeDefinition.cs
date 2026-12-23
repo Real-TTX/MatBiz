@@ -49,8 +49,42 @@ public sealed record DocumentTypeDefinition
     /// <summary>When the number is taken: at the issue (gapless, the default) or when the draft is made.</summary>
     public NumberAt NumberAt { get; init; } = NumberAt.Issued;
 
-    /// <summary>Whether the paper shows prices (a delivery note does not).</summary>
+    /// <summary>A setting of the module that says <see cref="NumberAt"/> for the company (its values are the names of <see cref="Domain.Documents.NumberAt"/>); null for none.</summary>
+    public string? NumberAtSetting { get; init; }
+
+    /// <summary>
+    /// Whether documents of the type show prices (a delivery note does not, W-02). Without them no price, discount, tax or amount of a document leaves
+    /// the core, for nobody: not in a DTO, a list, the chain or the audit log, and an input cannot name one. The core keeps what the document before
+    /// had, so a bill made from it has the agreed prices.
+    /// </summary>
     public bool ShowPrices { get; init; } = true;
+
+    /// <summary>
+    /// A setting of the module (yes or no) that puts prices on the paper of a type without <see cref="ShowPrices"/>, for customers who want them; null
+    /// for none. Who does not have <see cref="PaperPricesPermission"/> gets the paper without them all the same.
+    /// </summary>
+    public string? PaperPricesSetting { get; init; }
+
+    /// <summary>The right to see the prices <see cref="PaperPricesSetting"/> puts on the paper.</summary>
+    public string? PaperPricesPermission { get; init; }
+
+    /// <summary>Whether <paramref name="actor"/> may see the prices on the paper of the type, when there are any.</summary>
+    internal bool ReadsPaperPrices(Hosting.BizActor actor) => ShowPrices || PaperPricesPermission is not { } right || actor.Has(right);
+
+    /// <summary>Whether the paper shows prices in this company: <see cref="ShowPrices"/>, or <see cref="PaperPricesSetting"/> is on.</summary>
+    internal bool PaperPrices { get; init; }
+
+    /// <summary>
+    /// Whether documents of the type are only made from another one (<see cref="Predecessors"/>): no empty document, no item line of its own, and buyer,
+    /// item and unit stay those of the document before.
+    /// </summary>
+    public bool OnlyFromSource { get; init; }
+
+    /// <summary>A setting of the module (yes or no) that lets a line take more than its source line has open; null: never.</summary>
+    public string? AllowOverSetting { get; init; }
+
+    /// <summary>Whether a line may take more than its source line has open in this company (<see cref="AllowOverSetting"/>).</summary>
+    internal bool AllowOver { get; init; }
 
     /// <summary>Whether the document moves goods (delivery note, goods receipt); extensions of lines ask it (K-13).</summary>
     public bool MovesGoods { get; init; }
@@ -158,6 +192,11 @@ public sealed record DocumentTypeDefinition
         if (string.IsNullOrWhiteSpace(ApiSegment) || !ApiSegment.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
         {
             problems.Add($"The document type '{Id}' needs an API segment of lower case letters, digits and dashes.");
+        }
+
+        if (PaperPricesSetting is not null && PaperPricesPermission is null)
+        {
+            problems.Add($"The document type '{Id}' needs a right for the prices its setting puts on the paper.");
         }
 
         problems.AddRange(DocumentFlow.Problems(States, Transitions, CancelledState).Select(p => $"The document type '{Id}': {p}"));

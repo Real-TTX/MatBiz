@@ -45,6 +45,10 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
     /// <summary>What a new document starts with (price mode, validity, texts); net and nothing else unless the module says otherwise.</summary>
     protected virtual DocumentDefaults Defaults => DocumentDefaults.None;
 
+    /// <summary>A note of the module under a line of the table (W-02: less in stock than the line takes), by the line; it stops nothing.</summary>
+    protected virtual Task<IReadOnlyDictionary<Guid, string>> LineNotesAsync(DocumentDto document, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+
     /// <summary>The document; empty for a new one.</summary>
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -78,6 +82,12 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         if (!type.CanWrite)
         {
             return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        if (Id is null && type.OnlyFromSource)
+        {
+            FlashError(T("doc.Error.SourceRequired"));
+            return Redirect(ListHref(type));
         }
 
         try
@@ -940,6 +950,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 .Where(p => p.LineId is not null)
                 .GroupBy(p => p.LineId!.Value)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(p => p.Text).Distinct(StringComparer.Ordinal).ToList()),
+            LineNotes = await LineNotesAsync(calculated, ct),
             Margin = margin,
             MarginMissing = margin is null ? null : MissingCostText(margin.MissingCost),
             Successors = [.. types.Where(t => t.Predecessors.Contains(TypeId) && t.CanWrite)],

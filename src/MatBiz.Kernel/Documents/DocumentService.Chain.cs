@@ -165,7 +165,7 @@ internal sealed partial class DocumentService
                 }
 
                 var open = ledger.Open(line.LineId);
-                if (Exceeds(quantity, open))
+                if (TooMuch(quantity, open, type))
                 {
                     throw new BizException(Codes.QuantityExceedsOpen, "doc.Problem.quantity_exceeds_open", Format(open)) { Field = nameof(SuccessorInput.Lines) };
                 }
@@ -194,6 +194,11 @@ internal sealed partial class DocumentService
 
         var successor = await NewAsync(type, input.Id, ct);
         CopyHead(first, successor, type);
+        if (type.ShowPrices && Unpriced([first.TypeId]).Count > 0 && sources.Any(s => s.ShippingAddress != first.ShippingAddress))
+        {
+            // a bill of deliveries to several places names none of them
+            successor.ShippingAddress = null;
+        }
 
         // sources with different Leitweg-IDs give none (a source without one counts as its contact's): the rule of the e-invoice asks for it (V-08)
         if (sources.Select(s => s.BuyerReference ?? Clean(Read<DocumentPartyDto>(s.Contact)?.BuyerReference)).Distinct(StringComparer.Ordinal).Count() > 1)
@@ -224,12 +229,17 @@ internal sealed partial class DocumentService
         successor.DueDate = DocumentMath.DueDate(successor.DocumentDate, successor.PaymentTermDays);
         successor.Fields = KeepFields(first.Fields, type.Fields);
 
+        // a text of the order that stands on several of its delivery notes comes once
         var position = 0;
+        var texts = new Dictionary<(string, string?), long>();
         foreach (var line in lines)
         {
             if (line.Kind == DocumentLineKind.Text)
             {
-                successor.Lines.Add(CopyLine(line, successor, ++position, 0m, type));
+                if (texts.TryAdd((line.Name, line.Description), line.DocumentId) || texts[(line.Name, line.Description)] == line.DocumentId)
+                {
+                    successor.Lines.Add(CopyLine(line, successor, ++position, 0m, type));
+                }
             }
             else if (wanted.TryGetValue(line.AppId, out var quantity))
             {
@@ -314,9 +324,17 @@ internal sealed partial class DocumentService
 
         // number and total of a document only for someone who may open it
         var readable = types.On(Actor.CompanyId).Where(t => Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id).ToList();
+        var unpriced = Unpriced(readable);
         var items = await db.Set<Document>().AsNoTracking()
             .Where(d => ids.Contains(d.Id) && readable.Contains(d.TypeId))
-            .Select(d => new { d.Id, Item = new DocumentChainItem(d.AppId, d.TypeId, d.Kind, d.Number, d.State, d.Phase, d.DocumentDate, d.GrossTotal) })
+            .Select(d => new
+            {
+                d.Id,
+                Item = new DocumentChainItem(d.AppId, d.TypeId, d.Kind, d.Number, d.State, d.Phase, d.DocumentDate, unpriced.Contains(d.TypeId) ? 0m : d.GrossTotal)
+                {
+                    HasPrices = !unpriced.Contains(d.TypeId),
+                },
+            })
             .ToDictionaryAsync(x => x.Id, x => x.Item, ct);
         return new DocumentChainDto(Pick(predecessors), Pick(successors), Pick(counters));
 
@@ -403,6 +421,10 @@ internal sealed partial class DocumentService
     /// <summary>Whether <paramref name="quantity"/> is more than <paramref name="open"/> or goes the other way.</summary>
     private static bool Exceeds(decimal quantity, decimal open) => quantity != 0m && (Math.Sign(quantity) != Math.Sign(open) || Math.Abs(quantity) > Math.Abs(open));
 
+    /// <summary>Whether a line of <paramref name="type"/> may not take <paramref name="quantity"/> while <paramref name="open"/> is left; a type that allows more only refuses the other direction.</summary>
+    private static bool TooMuch(decimal quantity, decimal open, DocumentTypeDefinition type) =>
+        type.AllowOver ? quantity < 0m && open >= 0m : Exceeds(quantity, open);
+
     /// <summary>
     /// The quantity a person asks for of a line, with the sign of the line: 1 and -1 both mean one piece of a deduction. Null for nothing and
     /// for a negative quantity of a normal line.
@@ -456,13 +478,18 @@ internal sealed partial class DocumentService
         return ToDto(document, type, problems);
     }
 
-    private static void CopyHead(Document from, Document to, DocumentTypeDefinition type)
+    private void CopyHead(Document from, Document to, DocumentTypeDefinition type)
     {
+        var priced = types.Find(from.TypeId)?.Definition.ShowPrices ?? true;
         to.ContactAppId = from.ContactAppId;
         to.Contact = from.Contact;
         to.ContactName = from.ContactName;
         to.BillingAddress = from.BillingAddress;
-        to.ShippingAddress = from.ShippingAddress;
+
+        // goods always say where they go; the bill made from them names that address only when it is another one
+        to.ShippingAddress = priced == type.ShowPrices ? from.ShippingAddress
+            : priced ? from.ShippingAddress ?? (type.MovesGoods ? from.BillingAddress : null)
+            : from.ShippingAddress == from.BillingAddress ? null : from.ShippingAddress;
         to.Currency = from.Currency;
         to.PriceMode = from.PriceMode;
         to.TaxCase = from.TaxCase;
@@ -475,8 +502,10 @@ internal sealed partial class DocumentService
         to.CashDiscountPercent = from.CashDiscountPercent;
         to.CashDiscountDays = from.CashDiscountDays;
         to.Subject = from.Subject;
-        to.IntroText = from.IntroText;
-        to.ClosingText = from.ClosingText;
+
+        // the texts around the lines of an order speak of prices and terms, those of a delivery note of the goods: one starts without those of the other
+        to.IntroText = priced == type.ShowPrices ? from.IntroText : null;
+        to.ClosingText = priced == type.ShowPrices ? from.ClosingText : null;
         to.Language = from.Language;
         to.Fields = from.Fields;
     }

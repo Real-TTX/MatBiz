@@ -38,6 +38,16 @@ public interface IAuditChild
 }
 
 /// <summary>
+/// A record that decides for itself which of its fields the audit log names (<see cref="Data.NoAuditAttribute"/> decides for all records of a kind): a
+/// delivery note keeps the prices of its order, but its history shows none (W-02).
+/// </summary>
+public interface IAuditSelective
+{
+    /// <summary>Whether changes of <paramref name="field"/> (the name of the property) go into the log.</summary>
+    bool IsAudited(string field);
+}
+
+/// <summary>
 /// Where a <see cref="Data.BizDbContext"/> sends what changed: in the transaction of the change, on its connection, so a change that is rolled
 /// back leaves no entry. The kernel's one writes <c>kernel.AuditLog</c>.
 /// </summary>

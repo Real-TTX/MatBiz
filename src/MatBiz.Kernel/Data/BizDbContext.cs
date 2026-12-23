@@ -648,7 +648,8 @@ public abstract class BizDbContext : DbContext
             // a foreign key is an inner id (it never leaves the server; IAuditChild names the main record instead)
             if (CommonColumns.Contains(name)
                 || property.Metadata.IsForeignKey()
-                || property.Metadata.PropertyInfo?.IsDefined(typeof(NoAuditAttribute), inherit: true) == true)
+                || property.Metadata.PropertyInfo?.IsDefined(typeof(NoAuditAttribute), inherit: true) == true
+                || (entry.Entity is IAuditSelective selective && !selective.IsAudited(name)))
             {
                 continue;
             }

@@ -8,6 +8,7 @@
     what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums. With ShowsPaper the first page
     of the paper stands under the head. A draft says above everything what is still missing or worth a look before the issue; the module may add a card to the
     side (Panel). Amounts, percents and quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
+    A type without prices (W-02: a delivery note) shows none, nor tax, terms and sums; goods show where they go.
 *@
 @{
     var d = Model.Document;
@@ -16,6 +17,11 @@
         ? "\u2013"
         : string.Join(", ", new[] { a.Name, a.Street, string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s))), a.Country == Model.HomeCountry ? null : PlaceChoices.CountryName(a.Country) }.Where(s => !string.IsNullOrWhiteSpace(s)));
     var position = 0;
+    var priced = Model.Type.ShowPrices;
+
+    // what another module offers as the next step stands above what the document itself can do
+    var next = Model.RecordActions.Where(a => a.Tone == MatBiz.Contracts.Records.RecordTone.Primary).ToList();
+    var offered = Model.RecordActions.Except(next).ToList();
     string Problem(DocumentProblemDto p) => p.LineId is { } line && d.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList().FindIndex(l => l.Id == line) is >= 0 and var at
         ? L["doc.View.Problem.Line", at + 1, p.Text].Value
         : p.Text;
@@ -57,18 +63,21 @@
                         <dt>@L["doc.Head.Person"]</dt>
                         <dd>@person</dd>
                     }
-                    <dt>@L["doc.Head.Billing"]</dt>
-                    <dd>@Address(d.BillingAddress)</dd>
-                    @if (d.ShippingAddress is not null)
+                    @if (priced)
+                    {
+                        <dt>@L["doc.Head.Billing"]</dt>
+                        <dd>@Address(d.BillingAddress)</dd>
+                    }
+                    @if (d.ShippingAddress is not null || !priced)
                     {
                         <dt>@L["doc.Head.Shipping"]</dt>
-                        <dd>@Address(d.ShippingAddress)</dd>
+                        <dd>@Address(d.ShippingAddress ?? d.BillingAddress)</dd>
                     }
                     <dt>@L["doc.Head.DocumentDate"]</dt>
                     <dd>@DocumentFormat.Date(d.DocumentDate, language)</dd>
                     @if (d.SupplyDate is { } supply)
                     {
-                        <dt>@L["doc.Head.SupplyDate"]</dt>
+                        <dt>@L[priced ? "doc.Head.SupplyDate" : "doc.Fact.DeliveryDate"]</dt>
                         <dd>@DocumentFormat.Date(supply, language)</dd>
                     }
                     @if (d.ValidUntil is { } until)
@@ -86,15 +95,18 @@
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
                     }
-                    @if (!Model.Type.HasDueDate)
+                    @if (!Model.Type.HasDueDate && priced)
                     {
                         <dt>@L["doc.Head.PaymentTerm"]</dt>
                         <dd data-doc-term>@Model.TermText()</dd>
                     }
-                    <dt>@L["doc.Head.TaxCase"]</dt>
-                    <dd>@(d.TaxCase is { } taxCase ? TaxTexts.Get(TaxTexts.CaseName(taxCase), language) : "\u2013")</dd>
-                    <dt>@L["doc.Head.PriceMode"]</dt>
-                    <dd>@(d.PriceMode == MatBiz.Domain.PriceMode.Gross ? L["doc.Head.PriceMode.Gross"] : L["doc.Head.PriceMode.Net"])</dd>
+                    @if (priced)
+                    {
+                        <dt>@L["doc.Head.TaxCase"]</dt>
+                        <dd>@(d.TaxCase is { } taxCase ? TaxTexts.Get(TaxTexts.CaseName(taxCase), language) : "\u2013")</dd>
+                        <dt>@L["doc.Head.PriceMode"]</dt>
+                        <dd>@(d.PriceMode == MatBiz.Domain.PriceMode.Gross ? L["doc.Head.PriceMode.Gross"] : L["doc.Head.PriceMode.Net"])</dd>
+                    }
                     @if (d.Reference is { Length: > 0 } reference)
                     {
                         <dt>@L["doc.Head.Reference"]</dt>
@@ -149,10 +161,14 @@
                 {
                     <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=xml" data-doc-xml>@UiHtml.Icon("file-text")<span>@L["doc.Head.EInvoice"]</span></a>
                 }
-                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler)" />
-                @if (Model.RecordActions.Count > 0)
+                @if (next.Count > 0)
                 {
-                    <partial name="_RecordActions" model="Model.RecordActions" />
+                    <partial name="_RecordActions" model="next" />
+                }
+                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler)" />
+                @if (offered.Count > 0)
+                {
+                    <partial name="_RecordActions" model="offered" />
                 }
             </div>
         </div>
@@ -169,10 +185,13 @@
                     <th scope="col">@L["doc.Line.Position"]</th>
                     <th scope="col">@L["doc.Line.Item"]</th>
                     <th scope="col" class="mat-num">@L["doc.Line.Quantity"]</th>
-                    <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
-                    <th scope="col" class="mat-num">@L["doc.Line.Discount"]</th>
-                    <th scope="col">@L["doc.Line.Rate"]</th>
-                    <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                    @if (priced)
+                    {
+                        <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
+                        <th scope="col" class="mat-num">@L["doc.Line.Discount"]</th>
+                        <th scope="col">@L["doc.Line.Rate"]</th>
+                        <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                    }
                 </tr>
             </thead>
             <tbody>
@@ -183,7 +202,7 @@
                     {
                         <tr>
                             <td data-label="@L["doc.Line.Position"]">@UiHtml.Icon("type")</td>
-                            <td colspan="6" data-label="@L["doc.Line.Text"]">@line.Name</td>
+                            <td colspan="@(priced ? 6 : 2)" data-label="@L["doc.Line.Text"]">@line.Name</td>
                         </tr>
                         continue;
                     }
@@ -206,10 +225,13 @@
                             </div>
                         </td>
                         <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, language)</td>
-                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]">@DocumentFormat.Money(line.UnitPrice, d.Currency, language)</td>
-                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Discount"]">@(line.DiscountPercent == 0m ? "\u2013" : DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
-                        <td class="mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
-                        <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]"><strong>@DocumentFormat.Money(line.Amount, d.Currency, language)</strong></td>
+                        @if (priced)
+                        {
+                            <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]">@DocumentFormat.Money(line.UnitPrice, d.Currency, language)</td>
+                            <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Discount"]">@(line.DiscountPercent == 0m ? "\u2013" : DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
+                            <td class="mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
+                            <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]"><strong>@DocumentFormat.Money(line.Amount, d.Currency, language)</strong></td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -222,16 +244,28 @@
             <div class="mat-card__body"><partial name="_History" model="history" /></div>
         </div>
     }
-    <div class="mat-col-12 mat-col-lg-5 mat-stack@(Model.History is null ? " mat-col-start-lg-8" : string.Empty)">
-        <div class="mat-card">
-            <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
-            <div class="mat-card__body">
-                <partial name="/Pages/Shared/Documents/_DocumentSums.cshtml" model="Model.Totals" />
-                @if (d.ClosingText is { Length: > 0 } closing)
-                {
-                    <p class="mat-mt-4">@closing</p>
-                }
+    @if (priced)
+    {
+        <div class="mat-col-12 mat-col-lg-5 mat-stack@(Model.History is null ? " mat-col-start-lg-8" : string.Empty)">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
+                <div class="mat-card__body">
+                    <partial name="/Pages/Shared/Documents/_DocumentSums.cshtml" model="Model.Totals" />
+                    @if (d.ClosingText is { Length: > 0 } closing)
+                    {
+                        <p class="mat-mt-4">@closing</p>
+                    }
+                </div>
             </div>
         </div>
-    </div>
+    }
+    else if (d.ClosingText is { Length: > 0 } closing)
+    {
+        <div class="mat-col-12 mat-col-lg-5 mat-stack">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.ClosingText"]</h2></div>
+                <div class="mat-card__body"><p>@closing</p></div>
+            </div>
+        </div>
+    }
 </div>

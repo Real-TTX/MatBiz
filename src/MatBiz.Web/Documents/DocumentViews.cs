@@ -168,6 +168,9 @@ public sealed class DocumentEditorView
     /// <summary>The problems of each line (by its id), for the table: the page of the line shows them at their fields.</summary>
     public IReadOnlyDictionary<Guid, IReadOnlyList<string>> LineProblems { get; init; } = new Dictionary<Guid, IReadOnlyList<string>>();
 
+    /// <summary>What the module notes at a line (by its id): it stops nothing.</summary>
+    public IReadOnlyDictionary<Guid, string> LineNotes { get; init; } = new Dictionary<Guid, string>();
+
     /// <summary>The page of the lines of the type (<c>/sample/Notes/Line</c>).</summary>
     public required string LinePage { get; init; }
 
@@ -342,6 +345,12 @@ public sealed class DocumentLineView
 
     /// <summary>Whether the document takes another one back: its lines have text and quantity only (V-09).</summary>
     public bool IsCounter => Document.Kind != DocumentKind.Regular;
+
+    /// <summary>The line after this one, on a document whose lines come from another one (W-02): "Speichern und nächste" opens it. Null after the last.</summary>
+    public Guid? NextLine { get; init; }
+
+    /// <summary>Whether "Speichern und nächste" leads somewhere: to a new line, or to the next one of the document it was made from.</summary>
+    public bool HasNext => !IsCounter && (!Type.OnlyFromSource || NextLine is not null);
 
     /// <summary>Where the price came from (a special price, a source, the person); null for the sales price or without a price.</summary>
     public string? PriceHint { get; init; }

@@ -137,9 +137,10 @@ internal sealed partial class DocumentService
         if (transition.Effect == DocumentEffect.Issue)
         {
             // PDF and XML (V-07, V-08) and whatever else must exist with an issued document: a failure leaves a draft and the number unused
+            var issue = new DocumentIssueContext(type, dto, connection, dbTransaction) { Paper = type.PaperPrices ? Priced(document, type, []) : dto };
             foreach (var step in RecordParts.Of<DocumentIssueStepDefinition>(modules, RequireCompany(), d => d.ModuleId))
             {
-                await RecordParts.Make<IDocumentIssueStep>(services, step.Implementation).OnIssuingAsync(new DocumentIssueContext(type, dto, connection, dbTransaction), ct);
+                await RecordParts.Make<IDocumentIssueStep>(services, step.Implementation).OnIssuingAsync(issue, ct);
             }
         }
 
@@ -331,7 +332,11 @@ internal sealed partial class DocumentService
             .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => d.AppId)
             .ToListAsync(ct);
         var handler = RecordParts.Make<IDocumentTypeHandler>(services, handlerType);
-        var context = new DocumentTransitionContext(type, dto, transition, reason, sources, connection, transaction, db.Publish, counter);
+        var context = new DocumentTransitionContext(type, dto, transition, reason, sources, connection, transaction, db.Publish, counter)
+        {
+            ReadSource = (source, token) => SourceStateAsync(document, type, source, token),
+            MoveSource = MoveSourceAsync,
+        };
         await (transition.Action == DocumentTransitionContext.CounterPartAction ? handler.OnPartCounteredAsync(context, ct) : handler.OnTransitionAsync(context, ct));
         return context;
     }

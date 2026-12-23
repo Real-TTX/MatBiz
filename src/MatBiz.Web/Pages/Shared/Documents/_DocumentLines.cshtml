@@ -6,7 +6,8 @@
     number (a button that saves the head and opens the page of the line), quantity, unit, unit price, discount, rate, amount; a card each on the phone (td[data-label]).
     The problems of a line stand under its text. A line moves with its buttons; below the table "Position hinzufügen" and "Text hinzufügen". Every
     button here posts the head first (handlers MoveLine and AddLine of the page), so nothing typed in the head is lost. A document that takes another
-    one back (Model.IsCounter) has the lines of the original only.
+    one back (Model.IsCounter) has the lines of the original only, one that is only made from another document (Type.OnlyFromSource, W-02) its lines and
+    texts of its own; a type without prices shows none. LineNotes are what the module notes at a line.
 *@
 @{
     var href = Model.Href;
@@ -17,6 +18,7 @@
     var currency = Model.Calculated.Currency;
     var language = Model.Language;
     var position = 0;
+    var priced = Model.Type.ShowPrices;
 }
 <div class="mat-card mat-card--flush" data-doc-lines-card>
     <div class="mat-card__head mat-d-flex mat-items-center mat-gap-3">
@@ -37,10 +39,13 @@
                         <th scope="col">@L["doc.Line.Name"]</th>
                         <th scope="col" class="mat-num">@L["doc.Line.Quantity"]</th>
                         <th scope="col">@L["doc.Line.Unit"]</th>
-                        <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
-                        <th scope="col" class="mat-num">@L["doc.Line.Discount"]</th>
-                        <th scope="col" class="mat-num">@L["doc.Line.Rate"]</th>
-                        <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                        @if (priced)
+                        {
+                            <th scope="col" class="mat-num">@L["doc.Line.UnitPrice"]</th>
+                            <th scope="col" class="mat-num">@L["doc.Line.Discount"]</th>
+                            <th scope="col" class="mat-num">@L["doc.Line.Rate"]</th>
+                            <th scope="col" class="mat-num">@L["doc.Line.Amount"]</th>
+                        }
                         <th scope="col"><span class="mat-sr-only">@L["doc.Line.Order"]</span></th>
                     </tr>
                 </thead>
@@ -59,7 +64,7 @@
                         <tr id="line-@line.Id" data-doc-line-id="@line.Id">
                             @* not on the phone: the card has no column of numbers, and the order says it *@
                             <td class="mat-num mat-hide-sm" data-label="@L["doc.Line.Position"]">@(isText ? string.Empty : Model.Number(position))</td>
-                            <td class="mat-table__primary" data-label="@(isText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Name"].Value)" colspan="@(isText ? 7 : 1)">
+                            <td class="mat-table__primary" data-label="@(isText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Name"].Value)" colspan="@(isText ? (priced ? 7 : 3) : 1)">
                                 @* one block, so that the card of the phone keeps text, number and problems together *@
                                 <div class="mat-text-start">
                                     @if (stored)
@@ -80,16 +85,23 @@
                                     {
                                         <div class="mat-error">@problem</div>
                                     }
+                                    @if (Model.LineNotes.TryGetValue(line.Id, out var note))
+                                    {
+                                        <div class="mat-small" data-doc-line-note><span class="mat-pill mat-pill--warn">@note</span></div>
+                                    }
                                 </div>
                             </td>
                             @if (!isText)
                             {
                                 <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Quantity"]">@DocumentFormat.QuantityText(line.Quantity, language)</td>
                                 <td data-label="@L["doc.Line.Unit"]">@line.Unit</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]" data-doc-unit-price>@DocumentFormat.Money(line.UnitPrice, currency, language)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Discount"]">@(line.DiscountPercent == 0m ? string.Empty : DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
-                                <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]" data-doc-amount>@Model.AmountOf(i)</td>
+                                @if (priced)
+                                {
+                                    <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]" data-doc-unit-price>@DocumentFormat.Money(line.UnitPrice, currency, language)</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Discount"]">@(line.DiscountPercent == 0m ? string.Empty : DocumentFormat.PercentSign(line.DiscountPercent, language))</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Rate"]">@DocumentFormat.PercentSign(line.TaxPercent, language)</td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Amount"]" data-doc-amount>@Model.AmountOf(i)</td>
+                                }
                             }
                             @* an empty cell is left out of the card on the phone (MatUi: td:empty in a row with a primary cell) *@
                             @if (!stored || lines.Count < 2)
@@ -114,7 +126,10 @@
     @if (!Model.IsCounter)
     {
         <div class="mat-card__foot mat-btn-row mat-btn-row--plain">
-            <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(href)?handler=AddLine&amp;kind=item" data-doc-add>@UiHtml.Icon("plus")<span>@L["doc.Lines.Add"]</span></button>
+            @if (!Model.Type.OnlyFromSource)
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(href)?handler=AddLine&amp;kind=item" data-doc-add>@UiHtml.Icon("plus")<span>@L["doc.Lines.Add"]</span></button>
+            }
             <button type="submit" class="mat-btn mat-btn--ghost" formaction="@(href)?handler=AddLine&amp;kind=text" data-doc-add-text>@UiHtml.Icon("type")<span>@L["doc.Lines.AddText"]</span></button>
         </div>
     }

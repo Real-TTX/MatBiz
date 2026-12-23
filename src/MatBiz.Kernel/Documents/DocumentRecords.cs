@@ -17,8 +17,18 @@ namespace MatBiz.Kernel.Documents;
 /// the state fields change (<see cref="DocumentGuard"/>).
 /// </summary>
 [RecordType(DocumentRecord.Type)]
-internal sealed class Document : CompanyEntity
+internal sealed class Document : CompanyEntity, IAuditSelective
 {
+    /// <summary>What the audit log does not name of a document whose type shows no prices, and of its lines: who reads its history reads no price there either.</summary>
+    internal static readonly System.Collections.Frozen.FrozenSet<string> PriceFields = System.Collections.Frozen.FrozenSet.ToFrozenSet(
+    [
+        nameof(Currency), nameof(PriceMode), nameof(TaxCase), nameof(ExemptionReason), nameof(DiscountPercent), nameof(DiscountAmount), nameof(DiscountLabel),
+        nameof(PaymentTermDays), nameof(CashDiscountPercent), nameof(CashDiscountDays), nameof(LinesTotal), nameof(DiscountTotal), nameof(NetTotal),
+        nameof(TaxTotal), nameof(GrossTotal), nameof(TaxLines), nameof(DocumentLine.UnitPrice), nameof(DocumentLine.Amount), nameof(DocumentLine.TaxCaseOwn),
+        nameof(DocumentLine.RateClass), nameof(DocumentLine.TaxPercent), nameof(DocumentLine.TaxCategory), nameof(DocumentLine.TaxExemptionCode),
+        nameof(DocumentLine.TaxNoteKey), nameof(DocumentLine.TaxSelfAssessed),
+    ], StringComparer.Ordinal);
+
     public const int KeyLength = 100;
 
     public const int TextLength = 200;
@@ -132,10 +142,15 @@ internal sealed class Document : CompanyEntity
 
     /// <summary>Whether the document is fixed: issued or cancelled.</summary>
     public bool IsFixed => Phase != DocumentPhase.Draft;
+
+    /// <summary>Whether its type shows no prices (<see cref="DocumentTypeDefinition.ShowPrices"/>); no column, the service says it when it makes or loads the document.</summary>
+    internal bool WithoutPrices { get; set; }
+
+    public bool IsAudited(string field) => !WithoutPrices || !PriceFields.Contains(field);
 }
 
 /// <summary>A line of a document, table <c>kernel.DocumentLine</c>: the tax decision is stored as a snapshot. Its changes show in the history of the document.</summary>
-internal sealed class DocumentLine : CompanyEntity, IAuditChild, INotInChangeLog
+internal sealed class DocumentLine : CompanyEntity, IAuditChild, IAuditSelective, INotInChangeLog
 {
     public long DocumentId { get; set; }
 
@@ -181,6 +196,8 @@ internal sealed class DocumentLine : CompanyEntity, IAuditChild, INotInChangeLog
 
     public decimal Amount { get; set; }
 
+    /// <summary>The line it was made from; a key, so the history does not show it.</summary>
+    [NoAudit]
     public Guid? SourceLineAppId { get; set; }
 
     public string? Fields { get; set; }
@@ -188,6 +205,8 @@ internal sealed class DocumentLine : CompanyEntity, IAuditChild, INotInChangeLog
     public string? Extensions { get; set; }
 
     public RecordRef AuditRoot => new(DocumentRecord.Type, Document?.AppId ?? Guid.Empty);
+
+    public bool IsAudited(string field) => Document?.IsAudited(field) != false;
 
     /// <summary>The stored tax decision; null for a line of text or a line the engine could not decide.</summary>
     public TaxDecision? Decision =>
@@ -276,6 +295,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.HasIndex(x => new { x.CompanyId, x.TypeId, x.State, x.DocumentDate });
         builder.HasIndex(x => new { x.CompanyId, x.ContactAppId });
         builder.HasIndex(x => x.CounterOfAppId);
+        builder.Ignore(x => x.WithoutPrices);
         builder.HasMany(x => x.Lines).WithOne(x => x.Document).HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.ClientCascade);
     }
 }

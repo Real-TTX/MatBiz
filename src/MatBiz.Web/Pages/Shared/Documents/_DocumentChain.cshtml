@@ -3,7 +3,7 @@
 @using MatBiz.Web.Documents
 @*
     The chain of a document (IDocuments.ChainAsync): the documents it was made from, those made from it and those that take it back, each with
-    type, number, state, date and gross, a link to its page where its type has pages.
+    type, number, state, date and (when its type shows prices) gross, a link to its page where its type has pages.
 *@
 @{
     var chain = Model.Chain;
@@ -41,7 +41,7 @@
                                 {
                                     <span>@label</span>
                                 }
-                                <small>@DocumentFormat.Date(item.DocumentDate, Model.Language) · @state · @DocumentFormat.Money(item.Gross, Model.Document.Currency, Model.Language)</small>
+                                <small>@DocumentFormat.Date(item.DocumentDate, Model.Language) · @state@(item.HasPrices ? " \u00b7 " + DocumentFormat.Money(item.Gross, Model.Document.Currency, Model.Language) : string.Empty)</small>
                             </span>
                         </li>
                     }

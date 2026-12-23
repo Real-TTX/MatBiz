@@ -49,7 +49,7 @@ internal sealed partial class DocumentService(
         [
             .. types.On(company)
                 .Where(t => Actor.Has(t.Definition.ReadPermission))
-                .Select(t => TypeDto(t.Definition)),
+                .Select(t => TypeDto(Settled(t.Definition))),
         ];
         return Task.FromResult(list);
     }
@@ -58,6 +58,7 @@ internal sealed partial class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(query);
         var types = ReadAll(query);
+        var unpriced = Unpriced(types);
         var page = (query.Page ?? new PageQuery()).Normalized();
         var all = db.Set<Document>().AsNoTracking().Where(d => types.Contains(d.TypeId));
         var matching = Matching(all, query);
@@ -69,7 +70,7 @@ internal sealed partial class DocumentService(
             DocumentSorts.Number => descending
                 ? matching.OrderBy(d => d.Number == null).ThenByDescending(d => d.Number).ThenByDescending(d => d.Id)
                 : matching.OrderBy(d => d.Number == null).ThenBy(d => d.Number).ThenBy(d => d.Id),
-            DocumentSorts.Gross => descending
+            DocumentSorts.Gross when unpriced.Count == 0 => descending
                 ? matching.OrderByDescending(d => d.GrossTotal).ThenByDescending(d => d.Id)
                 : matching.OrderBy(d => d.GrossTotal).ThenBy(d => d.Id),
             DocumentSorts.Due => descending
@@ -95,8 +96,8 @@ internal sealed partial class DocumentService(
                 ContactId = d.ContactAppId,
                 ContactName = d.ContactName,
                 Subject = d.Subject,
-                NetTotal = d.NetTotal,
-                GrossTotal = d.GrossTotal,
+                NetTotal = unpriced.Contains(d.TypeId) ? 0m : d.NetTotal,
+                GrossTotal = unpriced.Contains(d.TypeId) ? 0m : d.GrossTotal,
                 Currency = d.Currency,
                 Revision = d.Revision,
                 Updated = d.UpdateDate,
@@ -109,9 +110,11 @@ internal sealed partial class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(query);
         var types = ReadAll(query);
+        var unpriced = Unpriced(types);
         var sums = await Matching(db.Set<Document>().AsNoTracking().Where(d => types.Contains(d.TypeId)), query)
+            .Select(d => new { d.Currency, Net = unpriced.Contains(d.TypeId) ? 0m : d.NetTotal, Gross = unpriced.Contains(d.TypeId) ? 0m : d.GrossTotal })
             .GroupBy(d => d.Currency)
-            .Select(g => new { Currency = g.Key, Count = g.Count(), Net = g.Sum(d => d.NetTotal), Gross = g.Sum(d => d.GrossTotal) })
+            .Select(g => new { Currency = g.Key, Count = g.Count(), Net = g.Sum(d => d.Net), Gross = g.Sum(d => d.Gross) })
             .ToListAsync(ct);
         return new DocumentSummaryDto(
             sums.Sum(s => s.Count),
@@ -119,17 +122,28 @@ internal sealed partial class DocumentService(
     }
 
     /// <summary>The documents of <paramref name="matching"/> that match <paramref name="query"/> (its page and order do not matter here).</summary>
-    private static IQueryable<Document> Matching(IQueryable<Document> matching, DocumentQuery query)
+    private IQueryable<Document> Matching(IQueryable<Document> matching, DocumentQuery query)
     {
+        if (query.OpenFor is { } target)
+        {
+            matching = OpenFor(matching, target);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
+            var bySource = types.All.Select(t => t.Definition).Where(t => t.OnlyFromSource && (t.Id == query.TypeId || query.AlsoTypes.Contains(t.Id))).Select(t => t.Id).ToList();
+            var readable = types.On(Actor.CompanyId).Where(t => Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id).ToList();
             foreach (var word in query.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 var pattern = "%" + word.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
                 matching = matching.Where(d => EF.Functions.ILike(d.Number ?? string.Empty, pattern)
                     || EF.Functions.ILike(d.Subject ?? string.Empty, pattern)
                     || EF.Functions.ILike(d.Reference ?? string.Empty, pattern)
-                    || EF.Functions.ILike(d.ContactName ?? string.Empty, pattern));
+                    || EF.Functions.ILike(d.ContactName ?? string.Empty, pattern)
+
+                    // a delivery note is looked for by the number of its order, by whoever may read orders
+                    || (bySource.Contains(d.TypeId) && db.Set<DocumentLink>().Any(l => l.Kind == DocumentLinkKind.Successor && l.ToDocumentId == d.Id
+                        && db.Set<Document>().Any(s => s.Id == l.FromDocumentId && readable.Contains(s.TypeId) && EF.Functions.ILike(s.Number ?? string.Empty, pattern)))));
             }
         }
 
@@ -182,7 +196,15 @@ internal sealed partial class DocumentService(
     }
 
     /// <summary>The types a query names, each of them on and open to the one who acts.</summary>
-    private List<string> ReadAll(DocumentQuery query) => [.. new[] { query.TypeId }.Concat(query.AlsoTypes ?? []).Distinct(StringComparer.Ordinal).Select(id => Read(id).Id)];
+    private List<string> ReadAll(DocumentQuery query)
+    {
+        if (query.OpenFor is not null)
+        {
+            Read(query.OpenFor);
+        }
+
+        return [.. new[] { query.TypeId }.Concat(query.AlsoTypes ?? []).Distinct(StringComparer.Ordinal).Select(id => Read(id).Id)];
+    }
 
     public async Task<IReadOnlyList<DocumentDto>> IssuedAsync(IssuedDocumentQuery query, CancellationToken ct = default)
     {
@@ -240,6 +262,11 @@ internal sealed partial class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = Write(typeId);
+        if (type.OnlyFromSource)
+        {
+            throw new BizException("source_required", "doc.Error.SourceRequired") { Field = nameof(SuccessorInput.Sources) };
+        }
+
         await RequireFreeIdAsync(input.Id, ct);
         var document = await NewAsync(type, input.Id, ct);
         input = await WithOwnLineIdsAsync(document, input, ct);
@@ -374,6 +401,7 @@ internal sealed partial class DocumentService(
     {
         AppId = id is { } given && given != Guid.Empty ? given : Guid.CreateVersion7(),
         TypeId = type.Id,
+        WithoutPrices = !type.ShowPrices,
         Kind = DocumentKind.Regular,
         Phase = DocumentPhase.Draft,
         State = type.Flow.Initial.Key,
@@ -431,6 +459,9 @@ internal sealed partial class DocumentService(
         var document = await (tracking ? query : query.AsNoTracking()).FirstOrDefaultAsync(d => d.AppId == appId, ct);
         if (document is not null)
         {
+            // the audit log of a type without prices names none
+            document.WithoutPrices = types.Find(document.TypeId)?.Definition.ShowPrices == false;
+
             // the history of a line names its document (also for lines loaded without tracking)
             foreach (var line in document.Lines)
             {
@@ -444,7 +475,7 @@ internal sealed partial class DocumentService(
     /// <summary>The type, when its module is on and the one who acts may read it.</summary>
     private DocumentTypeDefinition Read(string? typeId)
     {
-        var type = types.Require(typeId, RequireCompany()).Definition;
+        var type = Settled(types.Require(typeId, RequireCompany()).Definition);
         Actor.Demand(type.ReadPermission);
         return type;
     }

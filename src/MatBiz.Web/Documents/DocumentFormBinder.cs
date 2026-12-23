@@ -178,6 +178,30 @@ public static class DocumentFormBinder
         var untouched = form.DueShown is null ? stored is null || dueDate == stored.DueDate : (form.DueDate ?? string.Empty) == (Shown(form.DueShown) ?? string.Empty);
         var dropped = (termChanged || dateChanged) && untouched && dueDate is not null;
         input = input with { DueDate = dropped ? null : dueDate };
+        if (type.OnlyFromSource)
+        {
+            // the form of a document that is only made from another one does not carry the buyer: it is the one of that document
+            input = input with { ContactId = basis.ContactId, Contact = basis.Contact, BillingAddress = basis.BillingAddress, BuyerReference = basis.BuyerReference };
+        }
+
+        if (!type.ShowPrices)
+        {
+            // nor does one without prices carry what belongs to them
+            input = input with
+            {
+                Currency = basis.Currency,
+                PriceMode = basis.PriceMode,
+                TaxCase = basis.TaxCase,
+                ExemptionReason = basis.ExemptionReason,
+                DiscountPercent = basis.DiscountPercent,
+                DiscountAmount = basis.DiscountAmount,
+                DiscountLabel = basis.DiscountLabel,
+                PaymentTermDays = basis.PaymentTermDays,
+                CashDiscountPercent = basis.CashDiscountPercent,
+                CashDiscountDays = basis.CashDiscountDays,
+            };
+        }
+
         return new DocumentBinding(input, errors.List)
         {
             ContactChanged = contactChanged,

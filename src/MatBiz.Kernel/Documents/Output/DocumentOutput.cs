@@ -4,6 +4,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Rendering;
 using MatBiz.Rendering.EInvoicing;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +45,7 @@ internal static class DocumentFileNames
 }
 
 /// <summary><see cref="IDocumentOutput"/> over <see cref="IDocuments"/> (rights, module), <see cref="PrintDocumentBuilder"/> and the stored files.</summary>
-internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types, PrintDocumentBuilder builder, KernelDbContext db) : IDocumentOutput
+internal sealed class DocumentOutput(IBizHost host, IDocuments documents, IDocumentOrigins origins, IDocumentTypes types, PrintDocumentBuilder builder, KernelDbContext db) : IDocumentOutput
 {
     public const string PdfType = "application/pdf";
 
@@ -56,9 +57,14 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
         var document = await ReadAsync(appId, ct);
         if (NeverIssued(document))
         {
-            var model = await builder.BuildAsync(document, TypeOf(document), ct);
-            var bytes = DocumentPdf.Render(model.Document, model.Stationery);
-            return new DocumentFile(DocumentFileNames.Of(model.Document, ".pdf"), PdfType, bytes, Hash(bytes));
+            var model = await DraftAsync(document, ct);
+            return Drawn(model.Document, model.Stationery);
+        }
+
+        if (!TypeOf(document).ReadsPaperPrices(host.Actor) && await StoredAsync(appId, ct) is { Document.ShowPrices: true } stored)
+        {
+            // the stored paper shows prices (a setting of the type) this person may not see: the same paper without them, drawn from the stored model
+            return Drawn(WithoutPrices(stored.Document), stored.Stationery);
         }
 
         var pdf = await ArtifactAsync(appId, DocumentArtifactKind.Pdf, ct) ?? throw NoFile();
@@ -93,12 +99,16 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
         PrintStationery stationery;
         if (NeverIssued(document))
         {
-            var model = await builder.BuildAsync(document, TypeOf(document), ct);
+            var model = await DraftAsync(document, ct);
             (print, stationery) = (model.Document, model.Stationery);
         }
         else
         {
             (print, stationery) = await StoredAsync(appId, ct);
+            if (!TypeOf(document).ReadsPaperPrices(host.Actor))
+            {
+                print = WithoutPrices(print);
+            }
         }
 
         var image = DocumentPdf.RenderPage(print, stationery, page, dpi, ct);
@@ -116,6 +126,30 @@ internal sealed class DocumentOutput(IDocuments documents, IDocumentTypes types,
             .Select(a => new DocumentArtifactDto(a.Kind, a.Profile, a.FileName, a.Length, a.Sha256))
             .ToListAsync(ct);
     }
+
+    /// <summary>The model of a document that was never issued, for the one who acts: with prices only when its paper shows them and they may see them.</summary>
+    private async Task<PrintModel> DraftAsync(DocumentDto document, CancellationToken ct)
+    {
+        var type = TypeOf(document);
+        var paper = type.PaperPricesSetting is null ? null : await origins.PaperAsync(document.Id, ct);
+        return await builder.BuildAsync(paper ?? document, type with { PaperPrices = paper is not null }, ct);
+    }
+
+    /// <summary>A paper as it is drawn now.</summary>
+    private static DocumentFile Drawn(PrintDocument print, PrintStationery stationery)
+    {
+        var bytes = DocumentPdf.Render(print, stationery);
+        return new DocumentFile(DocumentFileNames.Of(print, ".pdf"), PdfType, bytes, Hash(bytes));
+    }
+
+    /// <summary>A print model without anything that says what the document costs.</summary>
+    private static PrintDocument WithoutPrices(PrintDocument print) => print with
+    {
+        ShowPrices = false,
+        Totals = new PrintTotals(),
+        TaxNotes = [],
+        Lines = [.. print.Lines.Select(l => l with { UnitPrice = 0m, DiscountPercent = 0m, TaxPercent = 0m, Amount = 0m })],
+    };
 
     /// <summary>The print model stored at the issue, with the logo of that day.</summary>
     private async Task<(PrintDocument Document, PrintStationery Stationery)> StoredAsync(Guid appId, CancellationToken ct)
@@ -160,7 +194,7 @@ internal sealed class PdfIssueStep(KernelDbContext db, PrintDocumentBuilder buil
     public async Task OnIssuingAsync(DocumentIssueContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var model = await builder.BuildAsync(context.Document, context.Type, ct);
+        var model = await builder.BuildAsync(context.Paper, context.Type, ct);
 
         // ZUGFeRD (V-08): a PDF/A-3 with the XML the EInvoiceIssueStep stored just before; an XRechnung keeps the PDF as a copy to read
         var zugferd = context.Type.SupportsEInvoice && context.Document.EInvoiceFormat == EInvoiceFormat.Zugferd;

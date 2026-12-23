@@ -1,0 +1,63 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@*
+    The head of a document that is only made from another one and moves goods (W-02, a delivery note): the buyer as a card (the one of the document before,
+    the form does not carry it), the dates, reference, subject and the fields of the type, then the address the goods go to as free fields.
+*@
+@{
+    var form = Model.Form;
+    var d = Model.Stored ?? Model.Calculated;
+}
+<div class="mat-card" data-doc-head>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Title"]</h2></div>
+    <div class="mat-card__body mat-form__grid">
+        <div class="mat-field--full mat-d-flex mat-gap-3 mat-items-start" data-doc-card>
+            <span class="mat-avatar" aria-hidden="true">@UiHtml.Initials(d.Contact?.Name ?? "?")</span>
+            <div>
+                <strong>@(d.Contact?.Name ?? "\u2013")</strong>
+                @if (d.Contact?.Number is { Length: > 0 } number)
+                {
+                    <div class="mat-small mat-text-muted mat-mono">@number</div>
+                }
+            </div>
+        </div>
+        <mat-field name="Input.DocumentDate" kind="date-picker" label="@L["doc.Head.DocumentDate"]" value="@form.DocumentDate" />
+        <mat-field name="Input.SupplyDate" kind="date-picker" label="@L["doc.Fact.DeliveryDate"]" value="@form.SupplyDate" placeholder="@L["doc.Head.DeliveryDate.AtIssue"]" optional />
+        @foreach (var field in Model.Type.Fields)
+        {
+            var name = "Input.Fields[" + field.Key + "]";
+            var value = form.Fields.GetValueOrDefault(field.Key);
+            switch (field.Type)
+            {
+                case DocumentFieldType.Bool:
+                    <mat-field name="@name" kind="switch" label="@field.Label" value="@value" />
+                    break;
+                case DocumentFieldType.Date:
+                    <mat-field name="@name" kind="date-picker" label="@field.Label" value="@value" optional="@(!field.Required)" />
+                    break;
+                case DocumentFieldType.Number:
+                    <mat-field name="@name" label="@field.Label" value="@value" inputmode="decimal" maxlength="30" />
+                    break;
+                default:
+                    <mat-field name="@name" label="@field.Label" value="@value" maxlength="1000" />
+                    break;
+            }
+        }
+        <mat-field name="Input.Reference" label="@L["doc.Head.Reference"]" value="@form.Reference" maxlength="200" />
+        <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" />
+    </div>
+</div>
+<div class="mat-card" data-doc-shipping>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Shipping"]</h2></div>
+    <div class="mat-card__body mat-form__grid">
+        <mat-field name="Input.Shipping.Name" label="@L["doc.Head.AddressName"]" value="@form.Shipping.Name" maxlength="200" />
+        <mat-field name="Input.Shipping.NameLine2" label="@L["doc.Head.AddressName2"]" value="@form.Shipping.NameLine2" maxlength="200" />
+        <mat-field name="Input.Shipping.ContactPerson" label="@L["doc.Head.Person"]" value="@form.Shipping.ContactPerson" maxlength="200" />
+        <mat-field name="Input.Shipping.Street" label="@L["doc.Head.Street"]" value="@form.Shipping.Street" maxlength="200" />
+        <mat-field name="Input.Shipping.PostalCode" label="@L["doc.Head.PostalCode"]" value="@form.Shipping.PostalCode" maxlength="20" />
+        <mat-field name="Input.Shipping.City" label="@L["doc.Head.City"]" value="@form.Shipping.City" maxlength="100" />
+        <mat-field name="Input.Shipping.Country" kind="picker" label="@L["doc.Head.Country"]" value="@form.Shipping.Country" options="PlaceChoices.Countries(form.Shipping.Country)" />
+        <input type="hidden" name="Input.Shipping.Street2" value="@form.Shipping.Street2" />
+    </div>
+</div>

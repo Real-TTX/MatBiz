@@ -5,7 +5,8 @@
 @using MatBiz.Web.Lists
 @*
     The list of the documents of a type (V-05, K-12): saved views, toolbar (search, filters state, contact, period; orders date, number, amount),
-    the table (number, date, contact, state, net, gross; a draft opens in the editor, everything else in its view), pager, "Neu".
+    the table (number, date, contact, state, net, gross; a draft opens in the editor, everything else in its view), pager, "Neu" (not for a type that is only made
+    from another document). A type without prices has no amounts: its definition does not name their columns.
 *@
 @{
     var list = Model.List;
@@ -31,7 +32,7 @@
     <partial name="_MatToolbar" model="list.Toolbar" />
     @if (list.Result.Items.Count == 0)
     {
-        <partial name="_MatEmpty" model="@list.Empty("file-text", L["doc.List.Empty.Title", Model.Type.Name].Value, L["doc.List.Empty.Text"].Value, Model.Type.CanWrite ? href + "/Edit" : null, L["doc.List.New", Model.Type.Name].Value)" />
+        <partial name="_MatEmpty" model="@list.Empty("file-text", L["doc.List.Empty.Title", Model.Type.Name].Value, L[Model.Type.OnlyFromSource ? "doc.List.Empty.Source" : "doc.List.Empty.Text"].Value, Model.Type is { CanWrite: true, OnlyFromSource: false } ? href + "/Edit" : null, L["doc.List.New", Model.Type.Name].Value)" />
     }
     else
     {
