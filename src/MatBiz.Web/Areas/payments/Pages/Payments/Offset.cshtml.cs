@@ -66,7 +66,7 @@ public sealed class OffsetModel(PaymentService payments, OpenItemService items, 
 
         if (credit.Open >= 0m)
         {
-            return Redirect(PaymentView.Item(credit.DocumentAppId));
+            return Leave(PaymentView.Item(credit.DocumentAppId));
         }
 
         CreditItem = credit;

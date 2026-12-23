@@ -2,6 +2,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
+using MatBiz.Payments.Business;
 
 namespace MatBiz.Payments.Models;
 
@@ -47,10 +48,13 @@ internal sealed class DunningNotice : CompanyEntity
 
     public string Number { get; set; } = string.Empty;
 
+    [NoAudit]
     public Guid? ContactAppId { get; set; }
 
+    [AuditRight(PaymentScope.ReadContacts)]
     public string? ContactNumber { get; set; }
 
+    [AuditRight(PaymentScope.ReadContacts)]
     public string? ContactName { get; set; }
 
     public DateOnly NoticeDate { get; set; }
@@ -62,15 +66,18 @@ internal sealed class DunningNotice : CompanyEntity
     public string Currency { get; set; } = string.Empty;
 
     /// <summary>What it asks for of the invoices.</summary>
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Open { get; set; }
 
     /// <summary>The credit of the contact that was taken off.</summary>
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Credit { get; set; }
 
     public decimal Fee { get; set; }
 
     public decimal Interest { get; set; }
 
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Total { get; set; }
 
     public DateOnly PayUntil { get; set; }
@@ -95,6 +102,7 @@ internal sealed class DunningNotice : CompanyEntity
     public DunningMailState MailState { get; set; }
 
     /// <summary>The address the mail goes to.</summary>
+    [AuditRight(PaymentScope.ReadContacts)]
     public string? MailTo { get; set; }
 
     /// <summary>How often a mail was asked for: the key of the next one, so no click sends the same twice.</summary>
@@ -121,6 +129,7 @@ internal sealed class DunningNoticeItem : CompanyEntity, IAuditChild, INotInChan
     public string LevelName { get; set; } = string.Empty;
 
     /// <summary>What was asked for of it.</summary>
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Open { get; set; }
 
     public decimal Interest { get; set; }

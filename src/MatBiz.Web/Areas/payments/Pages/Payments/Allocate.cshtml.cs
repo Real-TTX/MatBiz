@@ -65,7 +65,7 @@ public sealed class AllocateModel(PaymentService payments, OpenItemService items
 
         if (payment.Unallocated <= 0m)
         {
-            return Redirect(PaymentView.Payment(Id));
+            return Leave(PaymentView.Payment(Id));
         }
 
         Payment = payment;

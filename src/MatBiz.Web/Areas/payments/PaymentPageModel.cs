@@ -44,6 +44,17 @@ public abstract class PaymentPageModel(IBizHost host) : UiPageModel
         return null;
     }
 
+    /// <summary>Leads on to <paramref name="href"/> because there is nothing to do here any more; what a service refused goes along and is said there.</summary>
+    protected RedirectResult Leave(string href)
+    {
+        if (ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault() is { } error)
+        {
+            FlashError(error.ErrorMessage);
+        }
+
+        return Redirect(href);
+    }
+
     /// <summary>
     /// Runs <paramref name="action"/>; what it refuses is shown at its field and the form comes again (<paramref name="again"/>). A form sent twice leads where the
     /// first one went (<paramref name="twice"/>).

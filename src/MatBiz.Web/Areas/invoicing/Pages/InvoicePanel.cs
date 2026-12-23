@@ -1,5 +1,6 @@
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Payments;
 using MatBiz.Domain.Documents;
 using MatBiz.Invoicing.Business;
 using MatBiz.Kernel.Companies;
@@ -28,6 +29,9 @@ public sealed record InvoicePanel
     /// <summary>Something is open and its day is over.</summary>
     public bool IsOverdue { get; init; }
 
+    /// <summary>The name of the dunning level while something is open; null for none.</summary>
+    public string? Dunning { get; init; }
+
     /// <summary>The day it was issued, where the person is.</summary>
     public required DateOnly FixedOn { get; init; }
 
@@ -54,6 +58,9 @@ public sealed record InvoicePanel
             Document = document,
             Balance = balance,
             IsOverdue = document.Phase == DocumentPhase.Issued && balance?.IsOverdue(await services.GetRequiredService<ICompanyClock>().TodayAsync(ct)) == true,
+            Dunning = balance is { DunningLevel: > 0, Open: > 0m }
+                ? (await services.GetRequiredService<IReceivablesReader>().DunningNamesAsync(ct)).GetValueOrDefault(balance.DunningLevel)
+                : null,
             FixedOn = DateOnly.FromDateTime(HomeClock.Local(issued, services.GetRequiredService<IBizHost>().Actor.TimeZone)),
             EInvoice = xml is null ? null : document.EInvoiceFormat == EInvoiceFormat.XRechnung ? "XRechnung" : "ZUGFeRD \u00b7 EN\u00a016931",
             Language = language,

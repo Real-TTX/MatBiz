@@ -60,7 +60,7 @@ public sealed class WriteOffModel(PaymentService payments, OpenItemService items
 
         if (item.Open == 0m)
         {
-            return Redirect(PaymentView.Item(item.DocumentAppId));
+            return Leave(PaymentView.Item(item.DocumentAppId));
         }
 
         OpenItem = item;

@@ -185,7 +185,6 @@ public sealed class PaymentService
         var invoices = await InvoicesOfAsync(allocations.Select(a => a.ItemId), ct);
         var contact = input.ContactId is { } named ? await _scope.Service<IContactReader>().FindAsync(named, ct) : null;
 
-        Db.ChangeTracker.Clear();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
             if (source is not null)
@@ -407,7 +406,6 @@ public sealed class PaymentService
             CheckOpen(item, amount);
             payment.Currency = credit.Currency;
             Of(payment, credit);
-            payment.Reference = credit.DocumentNumber;
             Db.Add(payment);
             ItemLedger.Allocate(payment, credit, AllocationKind.Offset, -amount);
             ItemLedger.Allocate(payment, item, AllocationKind.Offset, amount);
@@ -594,9 +592,13 @@ public sealed class PaymentService
 
     private static Guid IdOf(Guid? chosen) => chosen is { } id && id != Guid.Empty ? id : Guid.CreateVersion7();
 
-    /// <summary>Stops a booking whose id is there already: a form sent twice, also at the same moment (the second waits here for the first).</summary>
+    /// <summary>
+    /// Starts a booking: what an earlier one of the same call read is forgotten (what is held next is read anew), and one whose id is there already is stopped: a form
+    /// sent twice, also at the same moment (the second waits here for the first).
+    /// </summary>
     private async Task FreshAsync(Payment payment, Guid? chosen, CancellationToken ct)
     {
+        Db.ChangeTracker.Clear();
         if (chosen is null || chosen == Guid.Empty)
         {
             return;

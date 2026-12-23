@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Payments;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Invoicing.Data;
@@ -63,6 +64,7 @@ public sealed class InvoiceService
         var balances = ids.Count == 0
             ? []
             : await _db.InvoiceBalance.AsNoTracking().Where(b => ids.Contains(b.InvoiceAppId)).ToDictionaryAsync(b => b.InvoiceAppId, ct);
+        var levels = balances.Values.Any(b => b.DunningLevel > 0) ? await _services.GetRequiredService<IReceivablesReader>().DunningNamesAsync(ct) : null;
         return new PageResult<InvoiceListItem>(
             [
                 .. page.Items.Select(i => balances.GetValueOrDefault(i.Id) is { } balance
@@ -72,6 +74,7 @@ public sealed class InvoiceService
                         Paid = balance.PaidAmount,
                         Overdue = InvoiceEvents.Dto(balance).IsOverdue(today),
                         DunningLevel = balance.DunningLevel,
+                        DunningName = balance.OpenAmount > 0m ? levels?.GetValueOrDefault(balance.DunningLevel) : null,
                     }
                     : new InvoiceListItem(i)),
             ],

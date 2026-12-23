@@ -10,7 +10,11 @@
 <div class="mat-card" data-invoice-panel>
     <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
         <h2 class="mat-card__title">@(Model.Balance is null ? L["invoicing.List.Kind." + InvoiceList.KindOf(d.Kind)] : L["invoicing.Panel.Title"])</h2>
-        @if (Model.IsOverdue)
+        @if (Model.Dunning is { } dunning)
+        {
+            <span class="@DocumentFormat.Pill(DocumentTone.Danger)" data-invoice-dunning>@dunning</span>
+        }
+        else if (Model.IsOverdue)
         {
             <span class="@DocumentFormat.Pill(DocumentTone.Danger)" data-invoice-overdue>@L["invoicing.Panel.Overdue"]</span>
         }

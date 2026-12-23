@@ -1,0 +1,131 @@
+using System.Collections.Concurrent;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Tax;
+using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Events;
+using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Settings;
+using MatBiz.Payments.Business;
+using MatBiz.Tests.Invoicing;
+using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tests.Payments;
+
+/// <summary>
+/// The app of the tests of payments and dunning (V-10): the module with the real invoices. Events go out when a test says so (<see cref="DispatchAsync"/>), and
+/// months are closed per company (<see cref="Locks"/>), as the module tax will (S-03).
+/// </summary>
+public sealed class PaymentsFactory : InvoicingFactory
+{
+    /// <summary>The API of the module.</summary>
+    public const string PaymentsApi = "/api/apps/v1/payments/";
+
+    /// <summary>An amount before tax that makes an invoice over 497.40.</summary>
+    public const decimal Net497 = 417.98m;
+
+    public PaymentsFactory()
+        : base(services =>
+        {
+            services.AddSingleton<PeriodProbe>();
+            services.AddScoped<IPeriodLocks>(sp => new TestPeriodLocks(sp.GetRequiredService<PeriodProbe>(), sp.GetRequiredService<IBizHost>()));
+        })
+    {
+    }
+
+    /// <summary>The last closed day of a company.</summary>
+    public ConcurrentDictionary<long, DateOnly> Locks => Services.GetRequiredService<PeriodProbe>().Until;
+
+    /// <summary>Runs <paramref name="action"/> with the bookings as <paramref name="actor"/>.</summary>
+    public Task<T> PayAsync<T>(BizActor actor, Func<PaymentService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<PaymentService>()));
+
+    /// <summary>Runs <paramref name="action"/> with the open items as <paramref name="actor"/>.</summary>
+    public Task<T> ItemsAsync<T>(BizActor actor, Func<OpenItemService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<OpenItemService>()));
+
+    /// <summary>Hands out every event that waits, and those that follow from them.</summary>
+    public async Task DispatchAsync()
+    {
+        var events = Services.GetRequiredService<EventDispatcher>();
+        for (var round = 0; round < 100; round++)
+        {
+            if (await events.DispatchOnceAsync() == 0)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail("The events do not end.");
+    }
+
+    /// <summary>An issued invoice for <paramref name="contact"/>; <paramref name="change"/> gives it a date or a cash discount.</summary>
+    public async Task<DocumentDto> InvoiceForAsync(BizActor actor, Guid contact, Func<DocumentInput, DocumentInput>? change, params DocumentLineInput[] lines)
+    {
+        var input = await InputAsync(actor, InvoicingDocuments.Invoice, contact, lines.Length == 0 ? [Line("Lautsprecher", 2m, 100m)] : lines);
+        return await IssueAsync(actor, await DocsAsync(actor, d => d.CreateAsync(InvoicingDocuments.Invoice, change?.Invoke(input) ?? input)));
+    }
+
+    /// <summary>The item of a document with everything booked on it (opened when its event did not arrive yet).</summary>
+    public async Task<OpenItemDetailDto> ItemOfAsync(BizActor actor, Guid document) => (await ItemsAsync(actor, i => i.ForDocumentAsync(document)))!;
+
+    /// <summary>A payment on <paramref name="document"/>.</summary>
+    public async Task<PaymentDto> PayAsync(BizActor actor, Guid document, decimal amount, decimal discount = 0m, DateOnly? day = null)
+    {
+        var item = (await ItemOfAsync(actor, document)).Item;
+        return await PayAsync(actor, p => p.RecordAsync(new PaymentInput { Date = day ?? Today, Amount = amount, Allocations = [new AllocationInput(item.Id, amount, discount)] }));
+    }
+
+    /// <summary>Everything the module has of a company, straight from its tables: items, bookings, allocations.</summary>
+    public async Task<(int Items, int Payments, int Allocations)> CountsAsync(long company)
+    {
+        async Task<int> CountAsync(string table) => await AsAsync(TestActors.Admin(company), async sp =>
+            await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<int>($"SELECT count(*)::int AS \"Value\" FROM payments.\"{table}\" WHERE \"CompanyId\" = {company}").SingleAsync());
+        return (await CountAsync("OpenItem"), await CountAsync("Payment"), await CountAsync("Allocation"));
+    }
+
+    /// <summary>
+    /// Hands out the events and checks that the invoice shows exactly what the items say: open is the item plus the items of its credit notes, and paid and settled
+    /// are the sums over them.
+    /// </summary>
+    public async Task<OpenItemDetailDto> AgreeAsync(BizActor actor, Guid invoice)
+    {
+        await DispatchAsync();
+        var detail = await ItemOfAsync(actor, invoice);
+        var balance = await BalanceAsync(actor, invoice);
+        Assert.Equal(detail.Family.Sum(i => i.Open), detail.Open);
+        Assert.Equal((detail.Open, detail.Family.Sum(i => i.Paid), detail.Family.Sum(i => i.Discount + i.WrittenOff + i.Offset)), (balance.Open, balance.Paid, balance.Settled));
+
+        // an item never goes below what is owed as long as its invoice is open: a credit note is used up by its own invoice first
+        Assert.True(detail.Family[0].Open <= 0m || detail.Family.Skip(1).All(n => n.Open == 0m), "a credit note is left beside an open invoice");
+        return detail;
+    }
+
+    /// <summary>Stores settings of the module in <paramref name="company"/>.</summary>
+    public Task SetPaymentsAsync(long company, params (string Key, string? Value)[] values) => AsAsync(TestActors.Admin(company), sp =>
+        sp.GetRequiredService<SettingsService>().SaveAsync(ModuleIds.Payments, Contracts.Settings.SettingScope.Company, new Contracts.Settings.SettingsInput(values.ToDictionary(v => v.Key, v => v.Value))));
+}
+
+/// <summary>The test classes that share one <see cref="PaymentsFactory"/>.</summary>
+[CollectionDefinition(Name)]
+public sealed class PaymentsCollection : ICollectionFixture<PaymentsFactory>
+{
+    public const string Name = "payments";
+}
+
+/// <summary>The last closed day per company.</summary>
+public sealed class PeriodProbe
+{
+    public ConcurrentDictionary<long, DateOnly> Until { get; } = new();
+}
+
+/// <summary>Closed months as a test says.</summary>
+internal sealed class TestPeriodLocks(PeriodProbe probe, IBizHost host) : IPeriodLocks
+{
+    public Task<DateOnly?> LockedUntilAsync(CancellationToken ct = default) =>
+        Task.FromResult<DateOnly?>(host.Actor.CompanyId is { } company && probe.Until.TryGetValue(company, out var until) ? until : null);
+
+    public async Task<bool> IsLockedAsync(DateOnly date, CancellationToken ct = default) => date <= await LockedUntilAsync(ct);
+}

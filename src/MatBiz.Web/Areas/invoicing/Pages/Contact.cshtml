@@ -49,7 +49,7 @@
                     <tr>
                         <td class="mat-table__primary mat-mono" data-label="@L["doc.List.Column.Number"]"><a href="@Open(d)">@(d.Number ?? L["doc.Editor.Draft"].Value)</a></td>
                         <td class="mat-nowrap" data-label="@L["doc.List.Column.Date"]">@DocumentFormat.Date(d.DocumentDate, language)</td>
-                        <td data-label="@L["doc.List.Column.State"]"><span class="@DocumentFormat.Pill(d.Overdue ? DocumentTone.Danger : state?.Tone ?? DocumentTone.Neutral)">@(d.Overdue ? L["invoicing.Panel.Overdue"].Value : state?.Label ?? d.State)</span></td>
+                        <td data-label="@L["doc.List.Column.State"]"><span class="@DocumentFormat.Pill(d.Overdue || d.DunningName is not null ? DocumentTone.Danger : state?.Tone ?? DocumentTone.Neutral)">@(d.DunningName ?? (d.Overdue ? L["invoicing.Panel.Overdue"].Value : state?.Label ?? d.State))</span></td>
                         <td class="mat-num mat-nowrap" data-label="@L["doc.List.Column.Gross"]">@DocumentFormat.Money(d.GrossTotal, d.Currency, language)</td>
                         <td class="mat-num mat-nowrap" data-label="@L["invoicing.List.Column.Open"]">@(d.TypeId == InvoicingDocuments.Invoice && d.Phase != DocumentPhase.Draft ? DocumentFormat.Money(d.Open, d.Currency, language) : "\u2013")</td>
                     </tr>

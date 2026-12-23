@@ -2,6 +2,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Data;
+using MatBiz.Payments.Business;
 
 namespace MatBiz.Payments.Models;
 
@@ -37,10 +38,13 @@ internal sealed class Payment : CompanyEntity
     /// <summary>Why it was taken back or written off.</summary>
     public string? Reason { get; set; }
 
+    [NoAudit]
     public Guid? ContactAppId { get; set; }
 
+    [AuditRight(PaymentScope.ReadContacts)]
     public string? ContactNumber { get; set; }
 
+    [AuditRight(PaymentScope.ReadContacts)]
     public string? ContactName { get; set; }
 
     /// <summary>What of a payment belongs to no invoice.</summary>
@@ -76,9 +80,11 @@ internal sealed class Allocation : CompanyEntity, IAuditChild, INotInChangeLog
 
     public OpenItem OpenItem { get; set; } = null!;
 
+    [AuditRight(PaymentScope.ReadInvoices)]
     public AllocationKind Kind { get; set; }
 
     /// <summary>How much of the item it settled; negative when it opened it again or used up a credit.</summary>
+    [AuditRight(PaymentScope.ReadInvoices)]
     public decimal Amount { get; set; }
 
     /// <summary>Cash discount and write-offs per tax case and rate (<c>jsonb</c>, a list of <c>TaxPart</c>).</summary>

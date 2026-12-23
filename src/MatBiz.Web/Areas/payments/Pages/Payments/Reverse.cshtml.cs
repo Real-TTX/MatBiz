@@ -43,10 +43,10 @@ public sealed class ReverseModel(PaymentService payments, ICompanyClock clock, I
             return NotFound();
         }
 
-        if (!payment.CanReverse && ModelState.IsValid)
+        if (!payment.CanReverse)
         {
             // taken back in the meantime, or no right for it: the booking says which
-            return Redirect(PaymentView.Payment(Id));
+            return Leave(PaymentView.Payment(Id));
         }
 
         Payment = payment;

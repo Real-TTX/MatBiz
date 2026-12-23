@@ -29,7 +29,7 @@ namespace MatBiz.Tests.Invoicing;
 /// The app of the tests of invoices and credit notes (V-09): the module with the real contacts, items and orders. The test module <c>hold</c> adds a step
 /// to every issue that waits or fails where a test says so (<see cref="InvoicingProbe"/>).
 /// </summary>
-public sealed class InvoicingFactory : BizFactory
+public class InvoicingFactory : BizFactory
 {
     /// <summary>The API of the module.</summary>
     public const string Api = "/api/apps/v1/invoicing/";
@@ -38,10 +38,17 @@ public sealed class InvoicingFactory : BizFactory
     public static readonly DateOnly Today = new(2026, 6, 15);
 
     public InvoicingFactory()
+        : this(null)
+    {
+    }
+
+    /// <param name="more">What a module that builds on invoices changes too (payments, V-10).</param>
+    protected InvoicingFactory(Action<IServiceCollection>? more)
         : base(services =>
         {
             services.AddSingleton<InvoicingProbe>();
             services.AddBizModule(new HoldModule());
+            more?.Invoke(services);
         })
     {
     }
@@ -187,19 +194,27 @@ public sealed class InvoicingFactory : BizFactory
     public Task SetAsync(long company, params (string Key, string? Value)[] values) => AsAsync(TestActors.Admin(company), sp =>
         sp.GetRequiredService<SettingsService>().SaveAsync(ModuleIds.Invoicing, Contracts.Settings.SettingScope.Company, new Contracts.Settings.SettingsInput(values.ToDictionary(v => v.Key, v => v.Value))));
 
-    /// <summary>Switches <paramref name="module"/> in <paramref name="company"/> off, runs <paramref name="action"/>, and on again.</summary>
+    /// <summary>Switches <paramref name="module"/> in <paramref name="company"/> off (invoices: the payments before them), runs <paramref name="action"/>, and on again.</summary>
     public async Task WhileOffAsync(long company, string module, Func<Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
         var admin = TestActors.Admin(company);
-        await AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(module));
+        string[] modules = module == ModuleIds.Invoicing ? [ModuleIds.Payments, module] : [module];
+        foreach (var id in modules)
+        {
+            await AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(id));
+        }
+
         try
         {
             await action();
         }
         finally
         {
-            await AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(module, false));
+            foreach (var id in modules.Reverse())
+            {
+                await AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().EnableAsync(id, false));
+            }
         }
     }
 

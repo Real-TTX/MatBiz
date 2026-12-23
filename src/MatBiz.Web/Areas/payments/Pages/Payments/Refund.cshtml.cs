@@ -78,7 +78,6 @@ public sealed class RefundModel(PaymentService payments, OpenItemService items, 
 
             (most, currency) = (-item.Open, item.Currency);
             From = (item.DocumentNumber ?? string.Empty, PaymentView.Item(item.DocumentAppId));
-            Reference ??= item.DocumentNumber;
         }
         else if (Payment is { } paymentId && await payments.GetAsync(paymentId, ct) is { } payment)
         {
@@ -93,7 +92,7 @@ public sealed class RefundModel(PaymentService payments, OpenItemService items, 
 
         if (most <= 0m)
         {
-            return Redirect(From.Href);
+            return Leave(From.Href);
         }
 
         NewKey();

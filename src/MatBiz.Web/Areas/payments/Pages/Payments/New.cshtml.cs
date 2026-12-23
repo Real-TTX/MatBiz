@@ -101,7 +101,6 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
             {
                 var proposal = await payments.ProposeAsync(new PaymentProposalQuery(Contact, null, Date, Items), ct);
                 Amount = DocumentFormat.Amount(proposal.Amount, Language);
-                Reference = Open.FirstOrDefault(i => i.Id == Items[0])?.DocumentNumber;
             }
 
             return Page();

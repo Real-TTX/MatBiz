@@ -90,10 +90,15 @@ public sealed class IndexModel(IServiceProvider services, InvoiceService invoice
         return item.Number ?? (item.TypeId == InvoicingDocuments.CreditNote ? T("invoicing.CreditNote") + " " + T("doc.Editor.Draft") : T("doc.Editor.Draft"));
     }
 
-    /// <summary>The state of a row as a person reads it ("Überfällig" goes before what the document says) and its pill.</summary>
+    /// <summary>The state of a row as a person reads it (the dunning level, then "Überfällig", go before what the document says) and its pill.</summary>
     public (string Label, string Css) State(InvoiceListItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
+        if (item.DunningName is { } dunning)
+        {
+            return (dunning, DocumentFormat.Pill(DocumentTone.Danger));
+        }
+
         if (item.Overdue)
         {
             return (T("invoicing.Panel.Overdue"), DocumentFormat.Pill(DocumentTone.Danger));

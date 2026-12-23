@@ -75,6 +75,9 @@ public sealed record InvoiceListItem : DocumentListItem
 
     /// <summary>The dunning level (V-10); zero for none.</summary>
     public int DunningLevel { get; init; }
+
+    /// <summary>The name of that level ("Zahlungserinnerung") while something is open; null for none.</summary>
+    public string? DunningName { get; init; }
 }
 
 /// <summary>How many invoices are where, and what is open per currency: the counts of the views of the list, the tile and the badge of the menu.</summary>
