@@ -10,7 +10,8 @@ namespace MatBiz.Kernel.Documents;
 /// <param name="Type">How it is entered and stored.</param>
 /// <param name="Required">Whether it must be filled before the issue (a draft may leave it empty).</param>
 /// <param name="LabelKey">The text key of its name.</param>
-public sealed record DocumentFieldDefinition(string Key, DocumentFieldType Type, bool Required, string LabelKey);
+/// <param name="OnlyThisDocument">Whether it belongs to this one document (a promised day, the number of a confirmation): a copy starts without it.</param>
+public sealed record DocumentFieldDefinition(string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false);
 
 /// <summary>
 /// A document type (V-04): a module declares it in its manifest with <see cref="DocumentManifest.DocumentType"/> and gets the document core

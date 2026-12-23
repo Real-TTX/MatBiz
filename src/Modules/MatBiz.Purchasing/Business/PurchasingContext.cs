@@ -32,6 +32,8 @@ internal sealed class PurchasingContext(IServiceProvider services)
 
     public PurchasingDefaults Defaults => field ??= services.GetRequiredService<PurchasingDefaults>();
 
+    public ITaxProfiles Taxes => field ??= services.GetRequiredService<ITaxProfiles>();
+
     /// <summary>The contacts, asked anew each time like the two below: the kernel answers with the module's or the empty reader.</summary>
     public IContactReader Contacts => services.GetRequiredService<IContactReader>();
 

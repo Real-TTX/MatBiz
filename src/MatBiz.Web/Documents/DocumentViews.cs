@@ -111,6 +111,9 @@ public sealed record DocumentContactCard(Guid Id, string Name, IReadOnlyList<str
 /// <summary>What the partials of the editor draw (<c>_DocumentEditor</c>, <c>_DocumentHead</c>, <c>_DocumentLines</c>, <c>_DocumentTotals</c>, <c>_DocumentSide</c>).</summary>
 public sealed class DocumentEditorView
 {
+    /// <summary>Whether the head has the currency as a choice: what is bought is in the currency of the supplier; what is sold in that of the company (W-03).</summary>
+    public static bool ChoosesCurrency(DocumentTypeDto type) => type is { Direction: MatBiz.Domain.Tax.TaxDirection.Input, ShowPrices: true };
+
     /// <summary>The document type.</summary>
     public required DocumentTypeDto Type { get; init; }
 

@@ -244,7 +244,7 @@ public sealed class SalesModule : BizModule
         ],
         CancelledState = OrderStates.Cancelled,
         Predecessors = [SalesDocuments.Quote],
-        Fields = [new DocumentFieldDefinition(SalesDocuments.DeliveryDate, DocumentFieldType.Date, false, "sales.Field.DeliveryDate")],
+        Fields = [new DocumentFieldDefinition(SalesDocuments.DeliveryDate, DocumentFieldType.Date, false, "sales.Field.DeliveryDate", OnlyThisDocument: true)],
         Facts = [PrintFacts.Number, PrintFacts.Date, PrintFacts.CustomerNumber, PrintFacts.FieldPrefix + SalesDocuments.DeliveryDate, PrintFacts.Reference],
         HasSupplyDate = false,
         HasValidUntil = false,

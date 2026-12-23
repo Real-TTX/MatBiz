@@ -144,7 +144,7 @@ public sealed class PurchasingModule : BizModule
         .PriceSource<ConditionPrices>()
         .PrintCustomizer<OrderPaper>()
         .PrintCustomizer<ReceiptPaper>()
-        .RecordType(PurchasingDocuments.Order, "purchasing.Record.Order", OrderIcon, OrderPages + "/Details?id={id}", Read)
+        .RecordType(PurchasingDocuments.Order, "purchasing.Record.Order", OrderIcon, OrderPages + "/Details?id={id}", Read, decideRight: Receive)
         .RecordSource<PurchaseOrderSource>()
         .RecordType(PurchasingDocuments.Receipt, "purchasing.Record.Receipt", ReceiptIcon, ReceiptPages + "/Details?id={id}", Receive)
         .RecordSource<ReceiptSource>()
@@ -188,8 +188,8 @@ public sealed class PurchasingModule : BizModule
         CancelledState = PurchaseOrderStates.Cancelled,
         Fields =
         [
-            new DocumentFieldDefinition(PurchasingDocuments.ExpectedDate, DocumentFieldType.Date, false, "purchasing.Field.ExpectedDate"),
-            new DocumentFieldDefinition(PurchasingDocuments.SupplierReference, DocumentFieldType.Text, false, "purchasing.Field.SupplierReference"),
+            new DocumentFieldDefinition(PurchasingDocuments.ExpectedDate, DocumentFieldType.Date, false, "purchasing.Field.ExpectedDate", OnlyThisDocument: true),
+            new DocumentFieldDefinition(PurchasingDocuments.SupplierReference, DocumentFieldType.Text, false, "purchasing.Field.SupplierReference", OnlyThisDocument: true),
             new DocumentFieldDefinition(PurchasingDocuments.CustomerAccount, DocumentFieldType.Text, false, "purchasing.Field.CustomerAccount"),
             new DocumentFieldDefinition(PurchasingDocuments.DeliveryAddress, DocumentFieldType.Text, false, "purchasing.Field.DeliveryAddress"),
         ],

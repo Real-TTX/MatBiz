@@ -33,7 +33,10 @@
     <input type="hidden" name="Input.Id" value="@form.Id" />
     <input type="hidden" name="Input.Revision" value="@form.Revision" />
     <input type="hidden" name="Input.PriceMode" value="@form.PriceMode" />
-    <input type="hidden" name="Input.Currency" value="@form.Currency" />
+    @if (headPartial != "_DocumentHead" || !DocumentEditorView.ChoosesCurrency(Model.Type))
+    {
+        <input type="hidden" name="Input.Currency" value="@form.Currency" />
+    }
     <input type="hidden" name="Input.Language" value="@form.Language" />
     <input type="hidden" name="Input.CopyOf" value="@form.CopyOf" />
     @* what the form was drawn with: only what changed acts; the action issues only what the page showed *@

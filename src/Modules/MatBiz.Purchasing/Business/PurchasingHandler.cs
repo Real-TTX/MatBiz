@@ -5,6 +5,7 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Purchasing;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Purchasing.Business;
@@ -109,10 +110,17 @@ internal sealed class PurchasingHandler(PurchasingContext context) : IDocumentTy
             order = await context.Documents.GetAsync(orderId, ct) ?? throw new InvalidOperationException($"The order {orderId} is gone.");
         }
 
-        return string.Equals(order.Currency, await context.CurrencyAsync(ct), StringComparison.OrdinalIgnoreCase)
-            ? order.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(
-                l => l.Id, l => PurchaseCost.PerUnit(l.UnitPrice, l.DiscountPercent, order.PriceMode, l.TaxPercent, order.Totals.LinesTotal, order.Totals.Discount))
-            : [];
+        if (!string.Equals(order.Currency, await context.CurrencyAsync(ct), StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        // the tax of a self-assessed case is owed to the tax office and in no price of the supplier: nothing to take out of a gross one
+        var profile = await context.Taxes.ForCompanyAsync(ct);
+        return order.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(
+            l => l.Id,
+            l => PurchaseCost.PerUnit(
+                l.UnitPrice, l.DiscountPercent, order.PriceMode, profile.Case(l.TaxCase)?.SelfAssessed == true ? 0m : l.TaxPercent, order.Totals.LinesTotal, order.Totals.Discount));
     }
 
     internal static Guid? LocationOf(DocumentDto receipt) =>
@@ -160,6 +168,9 @@ internal sealed class PurchasingValidator(PurchasingContext context) : IDocument
 
     /// <summary>A line without a price whose item has no condition at the supplier.</summary>
     public const string PriceRequired = "price_required";
+
+    /// <summary>The condition of the item is in another currency than the order: a note that stops nothing.</summary>
+    public const string OtherCurrency = "condition_other_currency";
 
     /// <summary>Less than the supplier delivers: a note that stops nothing.</summary>
     public const string BelowMinQuantity = "below_min_quantity";
@@ -247,7 +258,20 @@ internal sealed class PurchasingValidator(PurchasingContext context) : IDocument
         foreach (var line in items)
         {
             var known = line.ItemId is { } item && conditions.TryGetValue(item, out var condition) ? condition : default;
-            if (line.UnitPrice == 0m && known.Currency != document.Currency)
+            if (known.Currency is { } other && other != document.Currency)
+            {
+                // MatBiz knows no rate: the price is typed, or the order takes the currency of the condition
+                var name = TextCatalog.Find("places.Currency." + other, context.Actor.Language) ?? other;
+                if (line.UnitPrice == 0m)
+                {
+                    validation.Add(PriceRequired, "purchasing.Problem.PriceRequired.Currency", nameof(DocumentLineInput.UnitPrice), line.Id, args: name);
+                }
+                else
+                {
+                    validation.Add(OtherCurrency, "purchasing.Problem.OtherCurrency", nameof(DocumentLineInput.UnitPrice), line.Id, blocking: false, args: name);
+                }
+            }
+            else if (line.UnitPrice == 0m && known.Currency is null)
             {
                 validation.Add(PriceRequired, "purchasing.Problem.PriceRequired", nameof(DocumentLineInput.UnitPrice), line.Id);
             }

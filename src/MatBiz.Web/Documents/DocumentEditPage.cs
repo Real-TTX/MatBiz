@@ -4,6 +4,7 @@ using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Records;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
@@ -737,6 +738,11 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 CashDiscountDays = standard?.CashDiscountDays ?? 0,
                 DueDate = null,
                 BuyerReference = null,
+
+                // nor what the supplier before calls us and its confirmation (W-03)
+                Fields = type.Direction == TaxDirection.Input
+                    ? input.Fields?.Where(f => f.Key is not (PurchasingDocuments.CustomerAccount or PurchasingDocuments.SupplierReference)).ToDictionary(f => f.Key, f => f.Value)
+                    : input.Fields,
             };
         }
         else

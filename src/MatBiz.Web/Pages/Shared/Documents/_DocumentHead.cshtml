@@ -21,9 +21,12 @@
     var chosen = Model.Card is { } card ? new List<Choice> { new(card.Id.ToString("D"), card.Name) } : new List<Choice>();
     var addressError = ViewData.ModelState["Input.Billing.City"]?.Errors.FirstOrDefault()?.ErrorMessage;
 
-    // a document with prices shows the e-mail for invoices (an e-invoice needs one); empty, it is the e-mail of the contact
-    var invoiceEmail = Model.Type.ShowPrices;
-    IReadOnlySet<string> shown = invoiceEmail ? new HashSet<string> { "Input.Contact.InvoiceEmail" } : new HashSet<string>();
+    // a document with prices shows the e-mail it goes to: for invoices (an e-invoice needs one; empty, it is the e-mail of the contact), or that of the
+    // supplier. What is bought is also in the currency of the supplier (W-03).
+    var bought = Model.Type.Direction == MatBiz.Domain.Tax.TaxDirection.Input;
+    var invoiceEmail = Model.Type.ShowPrices && !bought;
+    var orderEmail = Model.Type.ShowPrices && bought;
+    IReadOnlySet<string> shown = invoiceEmail ? new HashSet<string> { "Input.Contact.InvoiceEmail" } : orderEmail ? new HashSet<string> { "Input.Contact.Email" } : new HashSet<string>();
 }
 <div class="mat-card" data-doc-head>
     <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between mat-flex-wrap mat-gap-3">
@@ -75,7 +78,7 @@
             {
                 <mat-field name="Input.BillingChoice" kind="select" label="@L["doc.Head.Billing"]" value="@form.BillingChoice" options="Model.Addresses" />
                 @* what is bought goes to no address of the supplier (W-03) *@
-                @if (Model.Type.Direction == MatBiz.Domain.Tax.TaxDirection.Output)
+                @if (!bought)
                 {
                     <mat-field name="Input.ShippingChoice" kind="select" label="@L["doc.Head.Shipping"]" value="@form.ShippingChoice"
                                options="@(new List<Choice> { new(DocumentEditPage.SameChoice, L["doc.Head.Shipping.Same"].Value) }.Concat(Model.Addresses))" />
@@ -85,12 +88,16 @@
             {
                 <mat-field name="Input.Contact.InvoiceEmail" kind="email" label="@L["doc.Head.InvoiceEmail"]" value="@(form.Contact.InvoiceEmail ?? form.Contact.Email)" maxlength="200" />
             }
+            @if (orderEmail)
+            {
+                <mat-field name="Input.Contact.Email" kind="email" label="@L["doc.Head.OrderEmail"]" value="@form.Contact.Email" maxlength="200" />
+            }
         }
         else
         {
             <mat-field name="Input.Contact.Name" label="@role" value="@form.Contact.Name" maxlength="200" full />
             <mat-field name="Input.Contact.ContactPerson" label="@L["doc.Head.Person"]" value="@form.Contact.ContactPerson" maxlength="200" />
-            <mat-field name="Input.Contact.Email" kind="email" label="@L["doc.Head.Email"]" value="@form.Contact.Email" maxlength="200" />
+            <mat-field name="Input.Contact.Email" kind="email" label="@(orderEmail ? L["doc.Head.OrderEmail"] : L["doc.Head.Email"])" value="@form.Contact.Email" maxlength="200" />
             @if (invoiceEmail)
             {
                 <mat-field name="Input.Contact.InvoiceEmail" kind="email" label="@L["doc.Head.InvoiceEmail"]" value="@(form.Contact.InvoiceEmail ?? form.Contact.Email)" maxlength="200" />
@@ -133,6 +140,10 @@
         }
         <mat-field name="Input.TaxCase" kind="select" label="@L["doc.Head.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" />
         <mat-field name="Input.PaymentTerm" kind="select" label="@L["doc.Head.PaymentTerm"]" value="@form.PaymentTerm" options="Model.Terms" />
+        @if (DocumentEditorView.ChoosesCurrency(Model.Type))
+        {
+            <mat-field name="Input.Currency" kind="picker" label="@L["doc.Head.Currency"]" value="@(form.Currency ?? Model.Calculated.Currency)" options="PlaceChoices.Currencies(form.Currency ?? Model.Calculated.Currency)" />
+        }
         <mat-field name="Input.Reference" label="@L["doc.Head.Reference"]" value="@form.Reference" maxlength="200" />
         @if (Model.Type.SupportsEInvoice)
         {

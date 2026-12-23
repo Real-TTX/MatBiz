@@ -148,7 +148,13 @@ internal sealed class DocumentEditor(
         var ownDays = bought ? supplier?.PaymentTermDays : snapshot.PaymentTermDays;
         if (type.Fields.Any(f => f.Key == PurchasingDocuments.CustomerAccount))
         {
-            result = result with { Fields = WithField(input.Fields, PurchasingDocuments.CustomerAccount, supplier?.CustomerAccount) };
+            result = result with { Fields = WithField(result.Fields, PurchasingDocuments.CustomerAccount, supplier?.CustomerAccount) };
+        }
+
+        if (bought && !first && type.Fields.Any(f => f.Key == PurchasingDocuments.SupplierReference))
+        {
+            // the number of a confirmation is one of the supplier before
+            result = result with { Fields = WithField(result.Fields, PurchasingDocuments.SupplierReference, null) };
         }
 
         var term = ownDays is { } days
@@ -277,6 +283,19 @@ internal sealed class DocumentEditor(
         var lines = new List<DocumentLineInput>();
         var changed = new List<Guid>();
         var missing = new List<Guid>();
+        var bought = type.Direction == TaxDirection.Input;
+        var otherCurrency = !string.Equals(before.Currency, after.Currency, StringComparison.OrdinalIgnoreCase);
+
+        // a line keeps its price; of what is bought one typed in another currency is named, its number means something else now (W-03)
+        void Keep(DocumentLineInput line)
+        {
+            lines.Add(line);
+            if (bought && otherCurrency && line is { Kind: DocumentLineKind.Item, Id: { } kept } && line.UnitPrice != 0m)
+            {
+                missing.Add(kept);
+            }
+        }
+
         var agreed = await AgreedAsync(after with { Id = after.Id ?? before.Id }, ct);
         var percents = before.PriceMode != after.PriceMode && (after.Lines ?? []).Any(l => agreed(l) is not null) ? await PercentsAsync(typeId, after, ct) : null;
         foreach (var line in after.Lines ?? [])
@@ -304,19 +323,27 @@ internal sealed class DocumentEditor(
             if (line.Kind != DocumentLineKind.Item || line.ItemId is not { } item || line.Id is not { } id || !old.TryGetValue(id, out var was)
                 || was.ItemId != item || was.UnitPrice != line.UnitPrice)
             {
-                lines.Add(line);
+                Keep(line);
+                continue;
+            }
+
+            var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, ct);
+            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, ct);
+            if (bought && then is null && now is not null && (was.UnitPrice == 0m || otherCurrency))
+            {
+                // the supplier or the currency that has a condition came only now: its price and number
+                lines.Add(line with { UnitPrice = now.Price, PriceSource = now.Label, Fields = Merged(line.Fields, FieldsOf(type, now), keep: true) });
+                changed.Add(id);
                 continue;
             }
 
             // a price typed by hand is not what the item gave before; it stays
-            var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, ct);
             if (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4))
             {
-                lines.Add(line);
+                Keep(line);
                 continue;
             }
 
-            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, ct);
             if (now is null)
             {
                 // the item has no price under the new head (a price of the contact before): it stays, and the page says so
@@ -335,7 +362,56 @@ internal sealed class DocumentEditor(
             changed.Add(id);
         }
 
+        if (bought && before.ContactId != after.ContactId)
+        {
+            lines = await SupplierFieldsAsync(type, after, lines, first: before.ContactId is null, groupAfter, ct);
+        }
+
         return new PricesFollowed(after with { Lines = lines }, changed) { Missing = missing };
+    }
+
+    /// <summary>
+    /// The lines with what the supplier of <paramref name="input"/> calls their items: its number or none, whatever became of the price. A number of the
+    /// supplier before is never right here; what was typed before there was one stays (<paramref name="first"/>). Conditions are net, so an order in
+    /// gross gets the number too.
+    /// </summary>
+    private async Task<List<DocumentLineInput>> SupplierFieldsAsync(
+        DocumentTypeDefinition type, DocumentInput input, IReadOnlyList<DocumentLineInput> lines, bool first, string? group, CancellationToken ct)
+    {
+        var result = new List<DocumentLineInput>();
+        foreach (var line in lines)
+        {
+            if (line.Kind != DocumentLineKind.Item)
+            {
+                result.Add(line);
+                continue;
+            }
+
+            var offer = line.ItemId is { } item ? (await PriceAsync(type.Direction, input, PriceMode.Net, item, line.Quantity, group, ct)).Offer : null;
+            result.Add(line with { Fields = Merged(line.Fields, FieldsOf(type, offer), keep: first) });
+        }
+
+        return result;
+    }
+
+    /// <summary><paramref name="over"/> laid over <paramref name="fields"/>; with <paramref name="keep"/> only where they are empty.</summary>
+    private static IReadOnlyDictionary<string, JsonElement>? Merged(IReadOnlyDictionary<string, JsonElement>? fields, IReadOnlyDictionary<string, JsonElement>? over, bool keep)
+    {
+        if (over is null)
+        {
+            return fields;
+        }
+
+        var all = new Dictionary<string, JsonElement>(fields ?? new Dictionary<string, JsonElement>(), StringComparer.Ordinal);
+        foreach (var (key, value) in over)
+        {
+            if (!keep || !all.TryGetValue(key, out var own) || (own.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(own.GetString())))
+            {
+                all[key] = value;
+            }
+        }
+
+        return all;
     }
 
     public async Task<DocumentDto> ChangeLineAsync(Guid documentId, long revision, LineChange change, CancellationToken ct = default)
@@ -435,7 +511,8 @@ internal sealed class DocumentEditor(
     public async Task<DocumentInput> CopyAsync(Guid appId, CancellationToken ct = default)
     {
         var original = await documents.GetAsync(appId, ct) ?? throw NotFound();
-        if (Write(original.TypeId).OnlyFromSource)
+        var type = Write(original.TypeId);
+        if (type.OnlyFromSource)
         {
             throw new BizException("source_required", "doc.Error.SourceRequired");
         }
@@ -452,8 +529,15 @@ internal sealed class DocumentEditor(
             DueDate = null,
             BuyerReference = original.BuyerReference == original.Contact?.BuyerReference ? null : original.BuyerReference,
             ValidUntil = original.ValidUntil is { } until ? today.AddDays(Math.Max(0, until.DayNumber - original.DocumentDate.DayNumber)) : null,
-            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null })],
+            Fields = ForCopy(input.Fields, type.Fields),
+            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null, Fields = ForCopy(l.Fields, type.LineFields) })],
         };
+
+        // a promised day or the number of a confirmation belongs to the one document
+        static IReadOnlyDictionary<string, JsonElement>? ForCopy(IReadOnlyDictionary<string, JsonElement>? fields, IReadOnlyList<DocumentFieldDefinition> definitions) =>
+            fields is null || !definitions.Any(d => d.OnlyThisDocument)
+                ? fields
+                : fields.Where(f => !definitions.Any(d => d.OnlyThisDocument && d.Key == f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
     }
 
     public async Task<DocumentInput> PrepareAsync(string typeId, PrepareInput prepare, DocumentDefaults? defaults = null, CancellationToken ct = default)
