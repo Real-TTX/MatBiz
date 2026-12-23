@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: M
 depends: [D-01, K-16]
-status: offen
+status: fertig
 ---
 
 # D-02 · Server verbinden, Verbindungen, Firmenwahl
@@ -145,3 +145,13 @@ Seite „Verbindungen" benutzt vom ersten Tag an die festen Wörter der Familie.
 - Avalonia: Die Karte mit dem Code und die Aktionszeile einmal im Konstruktor bauen und die Sichtbarkeit schalten, nie neu einhängen.
 - Wartet die Anmeldung, darf das Fenster nicht blockieren: `CancellationTokenSource` je Versuch, „Abbrechen" und das Schließen der Seite
   brechen ab. Statische Sperren nie über den UI-Kontext hinweg abwarten (hängende Headless-Tests, research/05 Abschnitt 7).
+
+**Umsetzung (23.12.2026):**
+
+- MatDesktop 0.8.0 liegt in zwei Kopien (`src/MatBiz.Core --client`, `src/MatBiz --no-client`); `MatTokenStore` ersetzt den eigenen `TokenStore`.
+- Die Anmeldung ist ein Aufruf (`ConnectionService.ConnectAsync`/`ReconnectAsync`), weil `MatDeviceClient` den ganzen Ablauf führt.
+- „Trennen" meldet das Gerät zuerst am Server ab (`DELETE device`). Bestätigt er es nicht, fragt MatBiz, ob nur hier getrennt wird, mit Knopf zu `/Account/Devices`.
+- Späte Antworten einer alten Firma oder Verbindung werden verworfen (`Session.IsCurrent`).
+- Die Firma steht in der Mitte des Fensters statt in `MatTitleBar.Center`: Dort wäre sie auf jedem System woanders.
+- Gegen einen echten Server geprüft (`LiveServerTests`, 5 von 5, nur mit Umgebungsvariablen). Punkte 2 und 3 aus der Prüfung von D-01 sind erledigt.
+- Tests auf Windows und auf einem Mac grün (Mac von Hand, weil GitHub die CI des privaten Repos am 23.12. nicht startete). Offen: Schlüsselbund auf einem echten Mac, voller CI-Lauf samt Nightly-Paketen.
