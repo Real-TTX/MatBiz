@@ -17,7 +17,7 @@
             BizTable.Column<PaymentDto>("documents", @<text>@MatBiz.Web.Areas.Payments.Pages.Payments.IndexModel.Documents(item)</text>, mono: true),
             BizTable.Column<PaymentDto>("reference", @<text>@(item.Reason ?? item.Reference ?? "\u2013")</text>, hideOnPhone: true),
             BizTable.Column<PaymentDto>("method", @<text>@(item.MethodName ?? "\u2013")</text>, hideOnPhone: true),
-            BizTable.Column<PaymentDto>("amount", @<span class="mat-nowrap">@(item.Amount == 0m ? "\u2013" : PaymentView.Money(item.Amount, item.Currency))</span>),
+            BizTable.Column<PaymentDto>("amount", @<span class="mat-nowrap">@(PaymentView.Amount(item) == 0m ? "\u2013" : PaymentView.Money(PaymentView.Amount(item), item.Currency))</span>),
             BizTable.Column<PaymentDto>("rest", @<span class="mat-nowrap">@(item.Unallocated == 0m ? "\u2013" : PaymentView.Money(item.Unallocated, item.Currency))</span>),
         ],
         p => [new RowAction("eye", L["payments.Action.Open"].Value, PaymentView.Payment(p.Id))]);

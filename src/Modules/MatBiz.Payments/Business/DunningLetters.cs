@@ -28,7 +28,8 @@ namespace MatBiz.Payments.Business;
 /// <param name="Address">The address in the window.</param>
 /// <param name="Language">The language of the letter.</param>
 /// <param name="Email">Where a mail goes to; null for none.</param>
-internal sealed record LetterRecipient(string? Number, string? Name, DocumentAddressDto? Address, string Language, string? Email);
+/// <param name="IsOurs">Whether that language is the one of the company, in which it wrote the texts of its levels.</param>
+internal sealed record LetterRecipient(string? Number, string? Name, DocumentAddressDto? Address, string Language, string? Email, bool IsOurs);
 
 /// <summary>
 /// The letters of the dunning on paper and by mail (V-10): what a letter says is fixed with its number, its PDF is stored once, and its mail goes out at most once. Checks no right: the service
@@ -63,7 +64,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
     public async Task<LetterRecipient> RecipientAsync(Guid? contact, Guid? document, CancellationToken ct)
     {
         using var system = scope.Host.RunAs(BizActor.System(scope.RequireCompany()));
-        var language = (await scope.Service<ICompanyReader>().CurrentAsync(ct)).Language;
+        var language = BizLanguages.Normalize((await scope.Service<ICompanyReader>().CurrentAsync(ct)).Language);
         if (contact is { } id && await scope.Service<IContactReader>().SnapshotAsync(id, null, ct) is { } known)
         {
             var a = known.Billing;
@@ -76,13 +77,15 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
                 City = a.City,
                 Country = a.Country,
             };
-            return new LetterRecipient(known.Number, known.Name, address, BizLanguages.Normalize(known.Language ?? language), Clean(known.InvoiceEmail) ?? Clean(known.Email));
+            var theirs = BizLanguages.Normalize(known.Language ?? language);
+            return new LetterRecipient(known.Number, known.Name, address, theirs, Clean(known.InvoiceEmail) ?? Clean(known.Email), theirs == language);
         }
 
         document ??= await Db.OpenItem.AsNoTracking().Where(i => i.ContactAppId == contact && i.CounterOfAppId == null).OrderByDescending(i => i.Id).Select(i => (Guid?)i.DocumentAppId).FirstOrDefaultAsync(ct);
         var invoice = document is { } number ? await scope.Service<IDocuments>().GetAsync(number, ct) : null;
+        var said = BizLanguages.Normalize(invoice?.Language ?? language);
         return new LetterRecipient(
-            invoice?.Contact?.Number, invoice?.Contact?.Name, invoice?.BillingAddress, BizLanguages.Normalize(invoice?.Language ?? language), Clean(invoice?.Contact?.InvoiceEmail) ?? Clean(invoice?.Contact?.Email));
+            invoice?.Contact?.Number, invoice?.Contact?.Name, invoice?.BillingAddress, said, Clean(invoice?.Contact?.InvoiceEmail) ?? Clean(invoice?.Contact?.Email), said == language);
     }
 
     /// <summary>The letter as it is stored and drawn: every word and amount in the language of the contact.</summary>
@@ -94,8 +97,8 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
         string Money(decimal amount) => LetterFormat.Money(amount, draft.Items[0].Item.Currency, language);
 
         var interest = draft.Interest != 0m;
-        var levels = draft.Items.Select(i => i.Level.Level).Distinct().Count() > 1;
-        var place = Math.Clamp(draft.Level.Level, 1, DunningDefaults.Templates.Count).ToString(CultureInfo.InvariantCulture);
+        var partly = draft.Items.Any(i => i.Item.Open != i.Item.Amount);
+        var place = draft.IsMixed ? "Mixed" : Math.Clamp(draft.Level.Level, 1, DunningDefaults.Templates.Count).ToString(CultureInfo.InvariantCulture);
         List<LetterColumn> columns = [new(T("Invoice"), 1.6f), new(T("Date"), 1.2f), new(T("Due"), 1.2f)];
         List<LetterFact> facts = [new(T("Number"), number), new(T("Date"), Day(day))];
         if (recipient.Number is { } customer)
@@ -103,9 +106,15 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
             facts.Add(new LetterFact(T("Customer"), customer));
         }
 
-        if (levels)
+        if (draft.IsMixed)
         {
             columns.Add(new LetterColumn(T("Level"), 1.8f));
+        }
+
+        // what was paid or credited of an invoice is seen beside what is left of it
+        if (partly)
+        {
+            columns.Add(new LetterColumn(T("Amount"), 1.4f, Right: true));
         }
 
         columns.Add(new LetterColumn(T("Open"), 1.4f, Right: true));
@@ -141,7 +150,7 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
                 RecipientName = recipient.Name ?? draft.Items[0].Item.ContactName,
                 Address = recipient.Address,
                 Facts = facts,
-                Text = draft.Level.Text ?? T("Text." + place),
+                Text = (recipient.IsOurs ? draft.Level.Text : null) ?? T("Text." + place),
                 Columns = columns,
                 Rows =
                 [
@@ -150,7 +159,8 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
                         i.Item.DocumentNumber ?? "\u2013",
                         Day(i.Item.DocumentDate),
                         Day(i.Item.DueDate),
-                        .. levels ? [DunningDefaults.NameIn(i.Level, language)] : Array.Empty<string>(),
+                        .. draft.IsMixed ? [DunningDefaults.NameIn(i.Level, language)] : Array.Empty<string>(),
+                        .. partly ? [Money(i.Item.Amount)] : Array.Empty<string>(),
                         Money(i.Item.Open),
                         .. interest ? [Money(i.Interest)] : Array.Empty<string>(),
                     ]),
@@ -247,9 +257,12 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
         ArgumentNullException.ThrowIfNull(notice);
         var address = notice.MailTo ?? (await RecipientAsync(notice.ContactAppId, notice.Items.FirstOrDefault()?.OpenItem.DocumentAppId, ct)).Email;
         var error = notice.MailState is DunningMailState.Waiting or DunningMailState.Failed or DunningMailState.Unclear ? (await DeliveryAsync(notice, ct))?.Error : null;
-        var may = notice.MailState is DunningMailState.None or DunningMailState.Failed && notice.Items.Any(i => i.OpenItem.Open > 0m) && (await scope.Service<IMail>().StatusAsync(ct)).Available;
+        var may = notice.MailState is DunningMailState.None or DunningMailState.Failed && !IsChanged(notice) && (await scope.Service<IMail>().StatusAsync(ct)).Available;
         return (address, error, may);
     }
+
+    /// <summary>Whether less is open now of its invoices than the letter says: something was paid or credited since then, and it would ask for too much.</summary>
+    public static bool IsChanged(DunningNotice notice) => notice.Items.Sum(i => i.OpenItem.Open) < notice.Open + notice.Credit;
 
     /// <summary>Queues the mail of a letter with its PDF.</summary>
     /// <exception cref="BizException">See <see cref="DunningService.SendAsync"/>.</exception>
@@ -286,6 +299,11 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
         if (notice.Items.All(i => i.OpenItem.Open <= 0m))
         {
             throw new BizException("nothing_open", "payments.Error.NoticeSettled", notice.Number);
+        }
+
+        if (IsChanged(notice))
+        {
+            throw new BizException("notice_changed", "payments.Error.NoticeChanged");
         }
 
         var recipient = await RecipientAsync(notice.ContactAppId, notice.Items[0].OpenItem.DocumentAppId, ct);

@@ -8,6 +8,7 @@ using MatBiz.Kernel.Numbers;
 using MatBiz.Payments.Data;
 using MatBiz.Payments.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Payments.Business;
 
@@ -35,12 +36,14 @@ public sealed class DunningService
     private readonly PaymentScope _scope;
     private readonly ItemLedger _ledger;
     private readonly DunningLetters _letters;
+    private readonly ILogger _logger;
 
-    internal DunningService(PaymentScope scope, ItemLedger ledger, DunningLetters letters)
+    internal DunningService(PaymentScope scope, ItemLedger ledger, DunningLetters letters, ILogger<DunningService> logger)
     {
         _scope = scope;
         _ledger = ledger;
         _letters = letters;
+        _logger = logger;
     }
 
     private PaymentsDbContext Db => _scope.Db;
@@ -206,13 +209,15 @@ public sealed class DunningService
             return null;
         }
 
-        // the letter is of the highest level its invoices get: its name, its fee, its days, and whether it asks for interest
+        // the letter is of the highest level its invoices get: its name, its fee and its days. Interest is charged per invoice, by the level it gets itself
         var level = levels.First(l => l.Level == due.Max(d => d.Step.Level));
-        var percent = level.ChargeInterest ? _scope.InterestPercent : 0m;
         return new LetterDraft(level, day.AddDays(level.PaymentDays),
         [
             .. due.Select(d => new LetterDraftItem(
-                d.Item, levels.First(l => l.Level == d.Step.Level), d.Asked, DunningRules.Interest(d.Asked, percent, day.DayNumber - d.Item.DueDate!.Value.DayNumber))),
+                d.Item,
+                levels.First(l => l.Level == d.Step.Level),
+                d.Asked,
+                d.Step.ChargeInterest ? DunningRules.Interest(d.Asked, _scope.InterestPercent, day.DayNumber - d.Item.DueDate!.Value.DayNumber) : 0m)),
         ]);
     }
 
@@ -220,13 +225,20 @@ public sealed class DunningService
 
     /// <summary>
     /// Writes the letters a person confirmed: one per contact and currency over the chosen invoices, as they are at this moment. What is no longer due (paid, blocked or dunned since the
-    /// proposal) is left out and named in the answer, so a run confirmed twice writes nothing the second time.
+    /// proposal) is left out and named in the answer, so a run confirmed twice writes nothing the second time. Each letter goes out before the next one is written, and one that fails is
+    /// named while the others go on.
     /// </summary>
     /// <exception cref="BizException"><c>no_company</c>, <c>forbidden</c>, <c>required</c> (nothing chosen), <c>invalid</c> (too many), <c>outdated</c> (the proposal is of another day), <c>item_not_found</c>.</exception>
     public async Task<DunningRunDto> RunAsync(DunningSelection selection, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(selection);
         _scope.Demand(PaymentsModule.Dunning, PaymentsModule.Read, PaymentScope.ReadInvoices);
+        if (selection.SendMail)
+        {
+            // as for one letter: the mail goes to an address of a contact
+            _scope.Demand(PaymentScope.ReadContacts);
+        }
+
         var today = await _scope.TodayAsync(ct);
         if (selection.AsOf is { } day && day != today)
         {
@@ -251,27 +263,39 @@ public sealed class DunningService
         // confirmed is confirmed: from here on the run goes to its end, also when the person leaves the page
         var written = new List<Guid>();
         var dunned = new HashSet<Guid>();
+        var failed = new List<OpenItem>();
+        var notSent = 0;
         foreach (var group in items.GroupBy(LetterKey.Of))
         {
-            if (await WriteAsync(today, group.Key, chosen, CancellationToken.None) is { } notice)
+            try
             {
-                written.Add(notice.Id);
-                dunned.UnionWith(notice.Items);
+                if (await WriteAsync(today, group.Key, chosen, CancellationToken.None) is { } notice)
+                {
+                    written.Add(notice.Id);
+                    dunned.UnionWith(notice.Items);
+                    notSent += await _letters.DeliverAsync(notice.Id, selection.SendMail) ? 0 : 1;
+                }
             }
-        }
-
-        var notSent = 0;
-        foreach (var notice in written)
-        {
-            notSent += await _letters.DeliverAsync(notice, selection.SendMail) ? 0 : 1;
+            catch (Exception ex)
+            {
+                // nothing of this letter is stored; the ones before it are out, and the ones after it get their turn
+                _logger.LogError(ex, "A dunning letter over {Count} invoices could not be written", group.Count());
+                failed.AddRange(group);
+            }
         }
 
         Db.ChangeTracker.Clear();
         var rows = await Db.DunningNotice.AsNoTracking().Where(n => written.Contains(n.AppId)).OrderBy(n => n.Id).ToListAsync(CancellationToken.None);
-        return new DunningRunDto(
-            [.. rows.Select(ToDto)],
-            [.. items.Where(i => !dunned.Contains(i.AppId)).Select(i => i.DocumentNumber ?? string.Empty)],
-            selection.SendMail ? notSent : 0);
+        var left = items.Where(i => !dunned.Contains(i.AppId) && !failed.Contains(i)).ToList();
+        var ids = left.Select(i => i.Id).ToList();
+        var again = await Db.OpenItem.AsNoTracking().Where(i => ids.Contains(i.Id) && i.LastDunningDate == today).Select(i => i.Id).ToListAsync(CancellationToken.None);
+        return new DunningRunDto([.. rows.Select(ToDto)], Numbers(left), selection.SendMail ? notSent : 0)
+        {
+            AlreadyDunned = Numbers(left.Where(i => again.Contains(i.Id))),
+            Failed = Numbers(failed),
+        };
+
+        static IReadOnlyList<string> Numbers(IEnumerable<OpenItem> some) => [.. some.Select(i => i.DocumentNumber ?? string.Empty)];
     }
 
     /// <summary>Writes one letter in a transaction of its own; null when nothing chosen is due any more.</summary>
@@ -330,7 +354,7 @@ public sealed class DunningService
             Interest = draft.Interest,
             Total = draft.Total,
             PayUntil = draft.PayUntil,
-            MailTemplate = draft.Level.MailTemplate,
+            MailTemplate = draft.IsMixed ? DunningDefaults.MixedTemplate : draft.Level.MailTemplate,
             Letter = DunningLetters.Write(draft, number, day, recipient),
         };
         foreach (var item in draft.Items)
@@ -418,7 +442,8 @@ public sealed class DunningService
                     i.OpenItem.AppId, i.OpenItem.DocumentAppId, i.OpenItem.DocumentNumber, i.OpenItem.DocumentDate, i.OpenItem.DueDate ?? i.OpenItem.DocumentDate, i.Level, i.LevelName, i.Open, i.Interest)),
             ],
             Email = _scope.SeesContacts ? mail.Address : null,
-            MailError = mail.Error,
+            MailError = _scope.SeesContacts ? mail.Error : null,
+            Changed = DunningLetters.IsChanged(notice),
             CanSend = mail.CanSend && _scope.SeesContacts && _scope.Actor.Has(PaymentsModule.Dunning),
             HasPdf = notice.FileAppId is not null,
         };
@@ -437,7 +462,7 @@ public sealed class DunningService
 
     /// <summary>Sends a letter by mail with the template of its level, or once more after it failed. One that waits, went out or may have gone out is never sent again.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>not_found</c>, <c>nothing_open</c> (everything it asks for is settled), <c>mail_waiting</c>, <c>mail_sent</c>, <c>mail_unclear</c>, <c>mail_not_configured</c>; at the
+    /// <c>forbidden</c>, <c>not_found</c>, <c>nothing_open</c> (everything it asks for is settled), <c>notice_changed</c> (less is open than it asks for), <c>mail_waiting</c>, <c>mail_sent</c>, <c>mail_unclear</c>, <c>mail_not_configured</c>; at the
     /// address <c>required</c>, <c>mail_bad_address</c>.
     /// </exception>
     public async Task<DunningNoticeDetailDto> SendAsync(Guid id, DunningMailInput input, CancellationToken ct = default)
@@ -497,6 +522,9 @@ internal sealed record LetterDraftItem(OpenItem Item, DunningLevel Level, decima
 /// <param name="Items">Its invoices, the oldest due first.</param>
 internal sealed record LetterDraft(DunningLevel Level, DateOnly PayUntil, List<LetterDraftItem> Items)
 {
+    /// <summary>Whether its invoices get different levels: then its texts claim of none that it was dunned before.</summary>
+    public bool IsMixed => Items.Any(i => i.Level.Level != Level.Level);
+
     /// <summary>What it asks for of the invoices.</summary>
     public decimal Open => Items.Sum(i => i.Asked);
 

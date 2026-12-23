@@ -37,14 +37,23 @@ public sealed class DunningReviewTests(PaymentsFactory app)
         var admin = TestActors.Admin(company);
         var due = new List<(string To, Guid Item, string Number)> { await DueAsync(admin), await DueAsync(admin), await DueAsync(admin) };
         app.FailingNumbers[company] = 2;
-        await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([.. due.Select(d => d.Item)], SendMail: true)));
+        var run = await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([.. due.Select(d => d.Item)], SendMail: true)));
+        Assert.Equal((2, 0, 0), (run.Notices.Count, run.LeftOut.Count, run.NotSent));
+        Assert.Equal([due[1].Number], run.Failed);
 
         // the first and the third have their letters, and their mails wait for the way out
         var written = (await app.DunAsync(admin, d => d.NoticesAsync(Contracts.Lists.ListRequest.Default))).Items;
         Assert.Equal([due[0].To, due[2].To], written.OrderBy(n => n.Number).Select(n => n.MailTo));
         Assert.All(written, n => Assert.Equal(DunningMailState.Waiting, n.Mail));
 
-        // the second is proposed again
+        // the second is proposed again, and the page says so
+        app.FailingNumbers[company] = 1;
+        using (var client = app.ClientAs(admin))
+        {
+            using var posted = await client.PostFormAsync("/payments/Dunning", new Dictionary<string, string> { ["Items"] = due[1].Item.ToString(), ["AsOf"] = "2026-06-15" }, "/payments/Dunning");
+            Assert.Contains($"Nicht geschrieben, mahne sie noch einmal: {due[1].Number}.", await client.TextAsync(posted.Headers.Location!.ToString()), StringComparison.Ordinal);
+        }
+
         Assert.Equal([due[1].Number], (await app.DunAsync(admin, d => d.ProposeAsync())).Contacts.SelectMany(c => c.Items).Select(i => i.DocumentNumber));
     }
 
@@ -75,7 +84,12 @@ public sealed class DunningReviewTests(PaymentsFactory app)
 
         async Task RefusedAsync(Guid id)
         {
-            Assert.False((await app.DunAsync(admin, d => d.NoticeAsync(id)))!.CanSend);
+            var detail = (await app.DunAsync(admin, d => d.NoticeAsync(id)))!;
+            Assert.Equal((false, true), (detail.CanSend, detail.Changed));
+            using var client = app.ClientAs(admin);
+            var page = await client.AssertPageAsync("/payments/Dunning/Notice?id=" + id);
+            Assert.Contains("Seitdem hat sich etwas ge\u00e4ndert", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("id=\"notice-send\"", page, StringComparison.Ordinal);
             Assert.Equal("notice_changed", await CodeAsync(() => app.DunAsync(admin, d => d.SendAsync(id, new DunningMailInput()))));
         }
     }

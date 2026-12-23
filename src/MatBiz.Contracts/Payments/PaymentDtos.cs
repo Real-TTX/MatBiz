@@ -27,6 +27,9 @@ public enum PaymentKind
 
     /// <summary>What the invoice had as paid when the module was switched on: no money moved, no export counts it.</summary>
     Opening,
+
+    /// <summary>A part of what was left of a payment is the fee or the interest of a dunning letter: no sale, no tax, and it settles no invoice.</summary>
+    Fee,
 }
 
 /// <summary>What a booking did to an item.</summary>
@@ -111,6 +114,19 @@ public sealed record RefundInput
 /// <param name="Id">The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</param>
 public sealed record AllocateInput(IReadOnlyList<AllocationInput> Allocations, DateOnly? Date = null, Guid? Id = null);
 
+/// <summary>What was left of a payment is the fee or the interest of a dunning letter.</summary>
+/// <param name="Amount">How much; null for everything that is left.</param>
+/// <param name="NoticeId">The letter that asked for it, when it is known.</param>
+/// <param name="Date">The day it is booked; null for today.</param>
+/// <param name="Id">The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</param>
+public sealed record FeeInput(decimal? Amount = null, Guid? NoticeId = null, DateOnly? Date = null, Guid? Id = null);
+
+/// <summary>What of the rest of a payment could be the fee and the interest of a dunning letter: a proposal, nothing is booked.</summary>
+/// <param name="Amount">The amount: the whole rest.</param>
+/// <param name="NoticeId">The letter that asked for exactly that.</param>
+/// <param name="NoticeNumber">Its number.</param>
+public sealed record FeeProposalDto(decimal Amount, Guid NoticeId, string NoticeNumber);
+
 /// <summary>Takes a booking back.</summary>
 /// <param name="Reason">Why.</param>
 /// <param name="Date">The day; null for today.</param>
@@ -129,6 +145,15 @@ public sealed record PaymentDto
 
     /// <summary>The money: above zero when it came in, below when it was given back, zero when none moved.</summary>
     public decimal Amount { get; init; }
+
+    /// <summary>What of a payment was booked as dunning fee or interest (<see cref="PaymentKind.Fee"/>); below zero when that is taken back, zero for every other booking.</summary>
+    public decimal Fee { get; init; }
+
+    /// <summary>The dunning letter that asked for the <see cref="Fee"/>; null when none was named or without the right to read invoices.</summary>
+    public Guid? NoticeId { get; init; }
+
+    /// <summary>The number of that letter.</summary>
+    public string? NoticeNumber { get; init; }
 
     public required string Currency { get; init; }
 
@@ -158,7 +183,7 @@ public sealed record PaymentDto
     /// <summary>The booking that took this one back; null when it stands.</summary>
     public Guid? ReversedById { get; init; }
 
-    /// <summary>The payment whose rest this one used (an allocation, a refund); null for none.</summary>
+    /// <summary>The payment whose rest this one used (an allocation, a refund, a fee); null for none.</summary>
     public Guid? OriginId { get; init; }
 
     /// <summary>Who booked it when it was no person at a page: <c>bank</c>, <c>pos</c>; null for a page or the API.</summary>

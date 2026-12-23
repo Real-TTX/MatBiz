@@ -57,7 +57,7 @@ public abstract class PaymentPageModel(IBizHost host) : UiPageModel
 
     /// <summary>
     /// Runs <paramref name="action"/>; what it refuses is shown at its field and the form comes again (<paramref name="again"/>). A form sent twice leads where the
-    /// first one went (<paramref name="twice"/>).
+    /// first one went (<paramref name="twice"/>), which says that it was booked already.
     /// </summary>
     protected async Task<IActionResult> BookAsync(Func<Task<IActionResult>> action, Func<Task<IActionResult>> again, Func<string>? twice = null)
     {
@@ -77,7 +77,9 @@ public abstract class PaymentPageModel(IBizHost host) : UiPageModel
         }
         catch (BizException ex) when (ex.Code == "id_taken" && twice is not null)
         {
-            return Redirect(twice());
+            // nothing new was booked, whatever stands in the form now
+            AddError(null, Text.T(ex.TextKey));
+            return Leave(twice());
         }
         catch (BizException ex)
         {

@@ -57,6 +57,9 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
     /// <summary>The invoices to tick, the oldest due first.</summary>
     public IReadOnlyList<OpenItemDto> Open { get; private set; } = [];
 
+    /// <summary>The invoice the person came from when nothing is open of it any more; null else.</summary>
+    public OpenItemDto? Settled { get; private set; }
+
     /// <summary>What the payment would settle: the second step; null in the first.</summary>
     public PaymentProposalDto? Proposal { get; private set; }
 
@@ -96,7 +99,12 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
             }
 
             // the invoice the person came from is ticked and its amount stands there, less the cash discount it still allows
-            Items = Item is { } item ? [item] : Open.Count == 1 ? [Open[0].Id] : [];
+            Items = Item is { } item && Open.Any(i => i.Id == item) ? [item] : Item is null && Open.Count == 1 ? [Open[0].Id] : [];
+            if (Settled is { } settled)
+            {
+                AddError(null, Text.T("payments.Error.NothingOpen", settled.DocumentNumber ?? string.Empty));
+            }
+
             if (Items.Count > 0)
             {
                 var proposal = await payments.ProposeAsync(new PaymentProposalQuery(Contact, null, Date, Items), ct);
@@ -205,8 +213,14 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
             return;
         }
 
-        Open = await items.PayableAsync(Contact, Item, ct);
-        Contact ??= Open.FirstOrDefault(i => i.Id == Item)?.ContactAppId;
+        Open = await items.PayableAsync(Contact, Item, ct: ct);
+        if (Item is { } asked && Open.All(i => i.Id != asked))
+        {
+            // somebody was faster, or the page the person came from is old: the money still belongs to that customer
+            Settled = (await items.GetAsync(asked, ct))?.Item;
+        }
+
+        Contact ??= Settled?.ContactAppId ?? Open.FirstOrDefault(i => i.Id == Item)?.ContactAppId;
         ContactName = Open.FirstOrDefault()?.ContactName ?? (Contact is { } id && MayChooseContact ? (await contacts.FindAsync(id, ct))?.Name : null);
     }
 }

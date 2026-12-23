@@ -7,8 +7,10 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Domain.Payments;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Payments.Business;
+using MatBiz.Payments.Data;
 using MatBiz.Tests.Invoicing;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 
@@ -143,6 +145,32 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
         await StepAsync(0m);
         Assert.Equal(277.64m, (await app.AgreeAsync(admin, b.Id)).Open);
 
+        // an invoice with a deduction, paid with a dunning fee on top: one credit note is below zero, one above
+        var c = a = await app.InvoiceForAsync(admin, contact, null, Line("Boxen", 2m, 50m), Line("Abzug", -1m, 10m)); // 107.10
+        await StepAsync(107.10m);
+        item = (await app.ItemOfAsync(admin, c.Id)).Item.Id;
+        var more = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 112.10m, Allocations = [new AllocationInput(item, 107.10m)] }));
+        var fee = await app.PayAsync(admin, p => p.BookFeeAsync(more.Id, new FeeInput()));
+        Assert.Equal(5m, fee.Fee);
+        await StepAsync(0m);
+        await app.IssueAsync(admin, await app.CreditAsync(admin, c, 1m, 0m)); // -59.50
+        await StepAsync(-59.50m);
+        credit = (await app.ItemOfAsync(admin, c.Id)).Family.Single(i => i.Open < 0m).Id;
+        offset = await app.PayAsync(admin, p => p.OffsetAsync(new OffsetInput(credit, target, 50m)));
+        await StepAsync(-9.50m);
+        await app.IssueAsync(admin, await app.CreditAsync(admin, c, 0m, 1m)); // +11.90, more than the credit that is left
+        await StepAsync(2.40m);
+        await app.PayAsync(admin, p => p.WriteOffAsync(item, new WriteOffInput(2.40m, "Kleinbetrag")));
+        await StepAsync(0m);
+        await app.PayAsync(admin, p => p.ReverseAsync(more.Id, new ReverseInput("Geplatzt"))); // and its fee
+        await StepAsync(107.10m);
+        Assert.Equal("already_reversed", await CodeAsync(() => app.PayAsync(admin, p => p.ReverseAsync(fee.Id, new ReverseInput("Falsch")))));
+        await app.CancelAsync(admin, c.Id);
+        await StepAsync(50m); // nothing was paid, but its credit settled a part of the other invoice
+        await app.PayAsync(admin, p => p.ReverseAsync(offset.Id, new ReverseInput("Falsch")));
+        await StepAsync(0m);
+        Assert.Equal(277.64m, (await app.AgreeAsync(admin, b.Id)).Open);
+
         async Task StepAsync(decimal open)
         {
             Assert.Equal(open, (await app.AgreeAsync(admin, a.Id)).Open);
@@ -183,7 +211,7 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
             var family = (await app.ItemOfAsync(admin, invoice.Id)).Family;
             var item = family[0];
             var credit = family.FirstOrDefault(i => i.Open < 0m);
-            switch (random.Next(7))
+            switch (random.Next(8))
             {
                 case 0 or 1 when item.Open > 0m:
                     booked.Add((await app.PayAsync(admin, invoice.Id, Math.Max(0.01m, Math.Round(item.Open * random.Next(1, 101) / 100m, 2)))).Id);
@@ -221,7 +249,19 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
                 case 6 when booked.Count > 0:
                     var one = booked[random.Next(booked.Count)];
                     booked.Remove(one);
-                    await app.PayAsync(admin, p => p.ReverseAsync(one, new ReverseInput("Zurueck")));
+
+                    // a fee went back with its payment before
+                    Assert.Contains(await CodeAsync(() => app.PayAsync(admin, p => p.ReverseAsync(one, new ReverseInput("Zurueck")))), new[] { null, "already_reversed" });
+                    break;
+                case 7:
+                    // a cent too much, or money for a fee: both stay at the payment, and a part of it is booked as a fee
+                    var paid = Math.Max(0m, item.Open);
+                    var receipt = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput
+                    {
+                        Date = Today, Amount = paid + 7.50m, ContactId = contact, Allocations = paid > 0m ? [new AllocationInput(item.Id, paid)] : [],
+                    }));
+                    booked.Add(receipt.Id);
+                    booked.Add((await app.PayAsync(admin, p => p.BookFeeAsync(receipt.Id, new FeeInput(random.Next(1, 8))))).Id);
                     break;
             }
 
@@ -247,7 +287,9 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
         // no booking was ever changed: the money of all of them is what the items say
         var read = await app.AsAsync(admin, sp => sp.GetRequiredService<IReceivablesReader>().PaymentsAsync(Today, Today));
         Assert.Equal(0m, read.Sum(p => p.Allocations.Where(a => a.Kind == AllocationKind.Offset).Sum(a => a.Amount)));
-        Assert.Equal(read.Sum(p => p.Amount), read.Sum(p => p.Allocations.Where(a => a.Kind == AllocationKind.Payment).Sum(a => a.Amount)));
+        var rests = await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentsDbContext>().Payment.SumAsync(p => p.Unallocated));
+        Assert.Equal(read.Sum(p => p.Amount), rests + read.Sum(p => p.Fee + p.Allocations.Where(a => a.Kind == AllocationKind.Payment).Sum(a => a.Amount)));
+        Assert.Contains(read, p => p.Fee != 0m);
     }
 
     [DatabaseFact]

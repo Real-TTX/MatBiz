@@ -70,7 +70,7 @@ public sealed class AllocateModel(PaymentService payments, OpenItemService items
 
         Payment = payment;
         NewKey();
-        var open = (await items.PayableAsync(payment.ContactAppId, null, ct)).Where(i => i.Currency == payment.Currency).ToList();
+        var open = await items.PayableAsync(payment.ContactAppId, null, payment.Currency, ct);
         Items = [.. open.Select(i => new Choice(i.Id.ToString("D"), i.DocumentNumber + " \u00b7 " + PaymentView.Money(i.Open, i.Currency)))];
         Item ??= open.FirstOrDefault()?.Id;
         Amount ??= open.FirstOrDefault(i => i.Id == Item) is { } first ? DocumentFormat.Amount(Math.Min(first.Open, payment.Unallocated), Language) : null;

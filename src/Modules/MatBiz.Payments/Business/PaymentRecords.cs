@@ -28,7 +28,7 @@ internal sealed class PaymentSource(IBizHost host, PaymentService payments) : IR
         var name = Text.In(language, payment.ReversesId is null ? "payments.Kind." + payment.Kind : "payments.Kind.Reversal");
         return new RecordSummaryDto(
             new RecordRef(RecordType, payment.Id),
-            payment.Amount == 0m ? name : name + " " + PaymentText.Money(payment.Amount, payment.Currency, language),
+            payment.Amount + payment.Fee is var money && money == 0m ? name : name + " " + PaymentText.Money(money, payment.Currency, language),
             string.Join(" \u00b7 ", parts),
             PaymentsModule.PaymentIcon);
     }

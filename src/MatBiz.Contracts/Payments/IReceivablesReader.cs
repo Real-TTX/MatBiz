@@ -11,7 +11,8 @@ public interface IReceivablesReader
     bool Available { get; }
 
     /// <summary>
-    /// The bookings of a period, both days included, in the order they were made, reversals with the other signs. What the invoices had as paid when the
+    /// The bookings of a period, both days included, in the order they were made, reversals with the other signs. Dunning fees and interest a customer paid
+    /// are bookings of their own (<see cref="PaymentKind.Fee"/>, <see cref="ReceivedPaymentDto.Fee"/>): no sale with tax. What the invoices had as paid when the
     /// module was switched on (<see cref="PaymentKind.Opening"/>) is not among them.
     /// </summary>
     Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsAsync(DateOnly from, DateOnly to, CancellationToken ct = default);

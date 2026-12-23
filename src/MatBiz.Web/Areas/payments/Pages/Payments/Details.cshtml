@@ -34,10 +34,15 @@
 <div class="mat-card">
     <div class="mat-card__body">
         <dl class="mat-kv">
-            @if (p.Amount != 0m)
+            @if (PaymentView.Amount(p) is not 0m and var amount)
             {
                 <dt>@L["payments.Column.Amount"]</dt>
-                <dd class="mat-nowrap" data-payment="amount"><strong>@PaymentView.Money(p.Amount, p.Currency)</strong></dd>
+                <dd class="mat-nowrap" data-payment="amount"><strong>@PaymentView.Money(amount, p.Currency)</strong></dd>
+            }
+            @if (p.NoticeId is { } notice)
+            {
+                <dt>@L["payments.Column.Notice"]</dt>
+                <dd data-payment="notice"><a class="mat-mono" href="@PaymentView.Notice(notice)">@p.NoticeNumber</a></dd>
             }
             <dt>@L["payments.Column.Date"]</dt>
             <dd>@PaymentView.Day(p.Date)</dd>
@@ -70,8 +75,16 @@
         @if (Model.HasRest)
         {
             <div class="mat-btn-row mat-btn-row--plain">
-                <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/Allocate?id=@p.Id" data-payment-allocate>@UiHtml.Icon("link")<span>@L["payments.Action.Allocate"]</span></a>
+                @if (Model.IsFee)
+                {
+                    <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/Fee?id=@p.Id" data-payment-fee="notice">@UiHtml.Icon(PaymentsModule.NoticeIcon)<span>@L["payments.Action.Fee"]</span></a>
+                }
+                <a class="mat-btn @(Model.IsFee ? "mat-btn--secondary" : "mat-btn--primary")" href="@PaymentsModule.PaymentPages/Allocate?id=@p.Id" data-payment-allocate>@UiHtml.Icon("link")<span>@L["payments.Action.Allocate"]</span></a>
                 <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.PaymentPages/Refund?payment=@p.Id" data-payment-refund>@UiHtml.Icon(PaymentsModule.PaymentIcon)<span>@L["payments.Action.Refund"]</span></a>
+                @if (!Model.IsFee)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.PaymentPages/Fee?id=@p.Id" data-payment-fee>@UiHtml.Icon(PaymentsModule.NoticeIcon)<span>@L["payments.Action.Fee"]</span></a>
+                }
             </div>
         }
     </div>

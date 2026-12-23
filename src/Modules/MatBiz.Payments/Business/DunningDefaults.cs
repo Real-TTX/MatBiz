@@ -11,6 +11,9 @@ internal static class DunningDefaults
     /// <summary>The mail templates the module brings, by level; a further level takes the last one.</summary>
     public static IReadOnlyList<string> Templates { get; } = ["payments.dunning.1", "payments.dunning.2", "payments.dunning.3"];
 
+    /// <summary>The template of a letter over invoices of different levels: it claims of none that it was dunned before.</summary>
+    public const string MixedTemplate = "payments.dunning.mixed";
+
     private static readonly int[] Days = [7, 14, 14];
 
     /// <summary>The template of <paramref name="level"/>.</summary>

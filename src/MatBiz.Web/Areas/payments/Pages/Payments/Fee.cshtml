@@ -1,0 +1,28 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.FeeModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var p = Model.Payment;
+    var name = PaymentView.Kind(p.Kind) + " " + PaymentView.Money(p.Amount, p.Currency);
+    ViewData["Title"] = L["payments.Action.Fee"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (name, PaymentView.Payment(p.Id)), (L["payments.Kind.Fee"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.PaymentPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="payment-fee">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <input type="hidden" name="Notice" value="@Model.Notice" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Amount" label="@L["payments.Field.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required autofocus />
+            <mat-field name="Date" kind="date" label="@L["payments.Field.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+        </div>
+    </div>
+    <mat-buttons save="@L["payments.New.Book"].Value" back="@PaymentView.Payment(p.Id)" />
+</form>

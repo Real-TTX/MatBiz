@@ -59,6 +59,10 @@ internal static class NotificationRules
         return declared.Count == 0 || declared.Any(r => rights.Contains(r.Key));
     }
 
+    /// <summary>Whether a person may be told of <paramref name="definition"/>: they may read its module, and have the right its content needs (<see cref="EventDefinition.Right"/>).</summary>
+    public static bool MayRead(EventDefinition definition, IReadOnlySet<string> rights, bool isAdmin, IReadOnlyList<RightDefinition> catalog) =>
+        MayRead(definition.ModuleId, rights, isAdmin, catalog) && (isAdmin || definition.Right is not { } right || rights.Contains(right));
+
     /// <summary>The title of a notification in <paramref name="language"/>: its text without a closing full stop.</summary>
     public static string Title(string language, string key) => Text.In(language, key).TrimEnd('.');
 }
@@ -137,7 +141,7 @@ internal sealed class NotificationService(IBizHost host, KernelDbContext db, IEv
         var rights = modules.RightsOf(company);
         var language = actor.Language;
         return [.. catalog.Events
-            .Where(e => NotificationRules.MayRead(e.ModuleId, actor.Rights, actor.IsAdmin, rights))
+            .Where(e => NotificationRules.MayRead(e, actor.Rights, actor.IsAdmin, rights))
             .GroupBy(e => e.Type, StringComparer.Ordinal)
             .Select(g => g.MaxBy(e => e.Version)!)
             .OrderBy(e => e.ModuleId == KernelManifest.ModuleId)

@@ -15,6 +15,7 @@ namespace MatBiz.Web.Areas.Payments.Pages.Dunning;
 /// blocked since the page was drawn stays away and is named afterwards.
 /// </summary>
 [RequireRight(PaymentsModule.Dunning)]
+[RequestFormLimits(ValueCountLimit = DunningService.MaxItems + 100)]
 public sealed class IndexModel(DunningService dunning, IMail mail, IBizHost host) : PaymentPageModel(host)
 {
     /// <summary>How many numbers a message names.</summary>
@@ -35,7 +36,7 @@ public sealed class IndexModel(DunningService dunning, IMail mail, IBizHost host
     /// <summary>What a run would write.</summary>
     public DunningProposalDto Proposal { get; private set; } = null!;
 
-    /// <summary>Whether there is a way for mails.</summary>
+    /// <summary>Whether there is a way for mails, and the one who acts may send one to a contact.</summary>
     public bool MayMail { get; private set; }
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => BookAsync(
@@ -58,12 +59,21 @@ public sealed class IndexModel(DunningService dunning, IMail mail, IBizHost host
                 Flash(run.Notices.Count == 1 ? Text.T("payments.Flash.Dunned.One", run.Notices[0].Number) : Text.T("payments.Flash.Dunned", run.Notices.Count));
             }
 
-            // one message for both: a second one would replace the first
+            // one message for all of it: a second one would replace the first
             List<string> news = [];
-            if (run.LeftOut.Count > 0)
+            if (run.Failed.Count > 0)
             {
-                var numbers = string.Join(", ", run.LeftOut.Take(Named)) + (run.LeftOut.Count > Named ? " +" + (run.LeftOut.Count - Named) : string.Empty);
-                news.Add(Text.T("payments.Flash.LeftOut", numbers));
+                news.Add(Text.T("payments.Flash.Failed", Some(run.Failed)));
+            }
+
+            if (run.AlreadyDunned.Count > 0)
+            {
+                news.Add(Text.T("payments.Flash.AlreadyDunned", Some(run.AlreadyDunned)));
+            }
+
+            if (run.LeftOut.Except(run.AlreadyDunned).ToList() is { Count: > 0 } gone)
+            {
+                news.Add(Text.T("payments.Flash.LeftOut", Some(gone)));
             }
 
             if (run.NotSent > 0)
@@ -78,8 +88,8 @@ public sealed class IndexModel(DunningService dunning, IMail mail, IBizHost host
 
             return Redirect(run.Notices.Count switch
             {
-                0 => PaymentsModule.DunningPages,
-                1 => PaymentView.Notice(run.Notices[0].Id),
+                0 when run.AlreadyDunned.Count == 0 => PaymentsModule.DunningPages,
+                1 when run.Failed.Count == 0 => PaymentView.Notice(run.Notices[0].Id),
                 _ => PaymentsModule.NoticePages,
             });
         },
@@ -89,10 +99,13 @@ public sealed class IndexModel(DunningService dunning, IMail mail, IBizHost host
             return Page();
         });
 
+    /// <summary>The first numbers of a list, and how many more there are.</summary>
+    private static string Some(IReadOnlyList<string> numbers) => string.Join(", ", numbers.Take(Named)) + (numbers.Count > Named ? " +" + (numbers.Count - Named) : string.Empty);
+
     private async Task LoadAsync(CancellationToken ct)
     {
         Proposal = await dunning.ProposeAsync(null, ct);
         AsOf = Proposal.AsOf;
-        MayMail = (await mail.StatusAsync(ct)).Available;
+        MayMail = Has(ContactNames.Read) && (await mail.StatusAsync(ct)).Available;
     }
 }

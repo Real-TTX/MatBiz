@@ -99,7 +99,7 @@ internal sealed class NotificationDispatcher(
             if (reason == NotificationReasons.Subscription)
             {
                 var granted = await rights.ResolveAsync(account, company, person.IsAdmin, ct);
-                if (!NotificationRules.MayRead(definition.ModuleId, granted, person.IsAdmin, catalogue)
+                if (!NotificationRules.MayRead(definition, granted, person.IsAdmin, catalogue)
                     || (kind?.Right is { } right && !person.IsAdmin && !granted.Contains(right))
                     || (recordType == Todos.TodoService.RecordType && recordId is { } todo && !await todos.SeesAsync(todo, account, granted, person.IsAdmin, ct)))
                 {

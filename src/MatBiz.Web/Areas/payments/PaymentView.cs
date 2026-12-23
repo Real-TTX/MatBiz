@@ -15,6 +15,13 @@ public static class PaymentView
     /// <summary>An amount with its currency.</summary>
     public static string Money(decimal amount, string currency) => DocumentFormat.Money(amount, currency, Language);
 
+    /// <summary>What a booking is about: the money that came in or went out, or what of it is a dunning fee.</summary>
+    public static decimal Amount(PaymentDto payment)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+        return payment.Amount + payment.Fee;
+    }
+
     /// <summary>A day; a dash for none.</summary>
     public static string Day(DateOnly? day) => DocumentFormat.Date(day, Language);
 

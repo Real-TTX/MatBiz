@@ -55,9 +55,21 @@ public sealed class SettlementRulesTests
     }
 
     [Fact]
+    public void Of_every_item_the_discount_of_its_paper_comes_first()
+    {
+        // 3 % of 108.10 and 107.00 francs: calculated 3.24 and 3.21, on the papers 3.25 and 3.20
+        SettlementTarget[] two = [new(108.10m, 3.25m, 3.25m), new(107m, 3.21m, 3.20m)];
+        Assert.Equal(["104.85/3.25", "103.8/3.2"], Spread(208.65m, two));
+        Assert.Equal(["104.85/3.25", "103.79/3.21"], Spread(208.64m, two));
+        Assert.Equal(["103.79/3.21"], Spread(103.79m, two[1]));
+        Assert.Equal(["103.78/0"], Spread(103.78m, two[1]));
+        Assert.Equal(["98/2"], Spread(98m, new SettlementTarget(100m, 2m, 5m))); // a paper cannot say more than is allowed
+    }
+
+    [Fact]
     public void Shares_and_rest_add_up_whatever_is_paid()
     {
-        SettlementTarget[] targets = [new(100m, 2m), new(33.33m), new(0.07m, 0.01m), new(250m, 7.5m)];
+        SettlementTarget[] targets = [new(100m, 2m), new(33.33m), new(0.07m, 0.01m), new(250m, 7.5m, 7.45m)];
         for (var cents = 0m; cents <= 40000m; cents += 37m)
         {
             var amount = cents / 100m;

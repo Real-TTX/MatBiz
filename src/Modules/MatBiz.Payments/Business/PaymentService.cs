@@ -5,6 +5,7 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Payments;
 using MatBiz.Domain;
 using MatBiz.Domain.Payments;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Hosting;
@@ -16,8 +17,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Payments.Business;
 
 /// <summary>
-/// Payments and everything else that is booked on the open items (V-10): a payment with its allocations, what is left of it later, refunds, offsets, write-offs, and
-/// the reversal of each. A booking is never changed or deleted. The service checks the rights itself: recording, allocating, refunding, offsetting and reversing need
+/// Payments and everything else that is booked on the open items (V-10): a payment with its allocations, what is left of it later, refunds, dunning fees, offsets, write-offs,
+/// and the reversal of each. A booking is never changed or deleted. The service checks the rights itself: recording, allocating, refunding, offsetting and reversing need
 /// <see cref="PaymentsModule.Record"/>, writing off (and taking that back) <see cref="PaymentsModule.Manage"/>.
 /// </summary>
 /// <remarks>
@@ -28,6 +29,9 @@ public sealed class PaymentService
 {
     /// <summary>The most invoices one payment settles.</summary>
     public const int MaxAllocations = 200;
+
+    /// <summary>The days a settled invoice still counts when the rest of a payment may be the fee of its dunning letter.</summary>
+    private const int RecentDays = 60;
 
     private readonly PaymentScope _scope;
     private readonly ItemLedger _ledger;
@@ -123,8 +127,12 @@ public sealed class PaymentService
         }
 
         items = [.. items.Where(i => i.Open > 0m).OrderBy(i => i.DueDate ?? DateOnly.MaxValue).ThenBy(i => i.DocumentDate).ThenBy(i => i.Id)];
-        var targets = items.Select(i => new SettlementTarget(i.Open, DiscountOf(i, day))).ToList();
-        var amount = query.Amount ?? targets.Sum(t => t.Open - t.Discount);
+        var targets = items.Select(i =>
+        {
+            var (most, printed) = DiscountOf(i, day);
+            return new SettlementTarget(i.Open, most, printed);
+        }).ToList();
+        var amount = query.Amount ?? targets.Sum(t => t.Open - t.Usual);
         var (shares, rest) = SettlementRules.Spread(amount, targets);
         var dtos = await _scope.ToDtosAsync(items, ct);
         return new PaymentProposalDto(
@@ -203,7 +211,9 @@ public sealed class PaymentService
             var items = ItemsOf(families, allocations);
             CheckTogether([.. items.Values], input.ContactId);
             var one = items.Values.FirstOrDefault();
-            if (one is null && contact is null)
+
+            // what goes to no invoice belongs to a contact: else nobody could allocate it, and no letter would take it off
+            if ((one is null ? contact?.AppId : one.ContactAppId) is null && (one is null || input.Amount > allocations.Sum(a => a.Amount)))
             {
                 throw new BizException("contact_required", "payments.Error.ContactRequired") { Field = nameof(PaymentInput.ContactId) };
             }
@@ -220,7 +230,7 @@ public sealed class PaymentService
             Db.Add(payment);
             foreach (var allocation in allocations)
             {
-                Settle(payment, items[allocation.ItemId], allocation, day);
+                Settle(payment, families, items[allocation.ItemId], allocation, day);
             }
 
             payment.Unallocated = payment.Amount - allocations.Sum(a => a.Amount);
@@ -251,17 +261,7 @@ public sealed class PaymentService
         {
             await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
-            var wanted = allocations.Sum(a => a.Amount);
-            if (origin.Unallocated == 0m)
-            {
-                throw new BizException("nothing_left", "payments.Error.NothingLeft");
-            }
-
-            if (wanted > origin.Unallocated)
-            {
-                throw new BizException("exceeds_payment", "payments.Error.ExceedsRest", Money(origin.Unallocated, origin.Currency)) { Field = nameof(AllocationInput.Amount) };
-            }
-
+            var wanted = OfRest(origin, allocations.Sum(a => a.Amount), nameof(AllocationInput.Amount));
             var families = await _ledger.HoldAsync(invoices, ct);
             var items = ItemsOf(families, allocations);
             CheckTogether([.. items.Values], origin.ContactAppId);
@@ -274,7 +274,7 @@ public sealed class PaymentService
             Db.Add(payment);
             foreach (var allocation in allocations)
             {
-                Settle(payment, items[allocation.ItemId], allocation, origin.PaymentDate);
+                Settle(payment, families, items[allocation.ItemId], allocation, origin.PaymentDate);
             }
 
             origin.Unallocated -= wanted;
@@ -286,8 +286,70 @@ public sealed class PaymentService
     }
 
     /// <summary>
+    /// What is left of a payment is the fee or the interest of a dunning letter: it belongs to no invoice and is no credit of the contact any more. Nothing of it enters
+    /// an open item, for a fee stands on its letter only.
+    /// </summary>
+    /// <exception cref="BizException">
+    /// <c>forbidden</c>, <c>not_found</c>, <c>nothing_left</c>, <c>exceeds_payment</c>, <c>invalid_amount</c>, <c>notice_not_found</c>, <c>date_future</c>, <c>period_locked</c>, <c>id_taken</c>.
+    /// </exception>
+    public async Task<PaymentDto> BookFeeAsync(Guid paymentId, FeeInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        _scope.Demand(PaymentsModule.Record);
+        if (input.NoticeId is not null)
+        {
+            _scope.Demand(PaymentScope.ReadInvoices);
+        }
+
+        var origin = await PaymentAsync(paymentId, ct);
+        var payment = new Payment { AppId = IdOf(input.Id), Kind = PaymentKind.Fee, PaymentDate = await _scope.BookingDayAsync(input.Date, ct) };
+        await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
+        {
+            await FreshAsync(payment, input.Id, ct);
+            origin = await HeldAsync(origin.Id, ct);
+            var amount = OfRest(origin, input.Amount, nameof(FeeInput.Amount));
+            if (input.NoticeId is { } letter)
+            {
+                payment.DunningNotice = await Db.DunningNotice.FirstOrDefaultAsync(n => n.AppId == letter && n.ContactAppId == origin.ContactAppId && n.Currency == origin.Currency, ct)
+                    ?? throw new BizException("notice_not_found", "payments.Error.NoticeNotFound") { Field = nameof(FeeInput.NoticeId) };
+            }
+
+            From(payment, origin);
+            payment.Fee = amount;
+            origin.Unallocated -= amount;
+            Db.Add(payment);
+            await CompleteAsync(payment, [], PaymentsEvents.PaymentRecorded, null, origin.AppId, ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        return (await FindAsync(payment.AppId, ct))!;
+    }
+
+    /// <summary>
+    /// The dunning letter of the contact whose fee and interest are exactly what is left of a payment: one with something open or paid in the last weeks, whose fee nobody
+    /// booked yet, the newest first. Null for none, and for somebody who may not read invoices.
+    /// </summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<FeeProposalDto?> ProposeFeeAsync(Guid paymentId, CancellationToken ct = default)
+    {
+        _scope.Demand(PaymentsModule.Read);
+        if (!_scope.SeesInvoices || await Db.Payment.AsNoTracking().FirstOrDefaultAsync(p => p.AppId == paymentId, ct) is not { Unallocated: > 0m, ContactAppId: { } contact } payment)
+        {
+            return null;
+        }
+
+        var since = payment.PaymentDate.AddDays(-RecentDays);
+        var found = await Db.DunningNotice.AsNoTracking()
+            .Where(n => n.ContactAppId == contact && n.Currency == payment.Currency && n.Fee + n.Interest == payment.Unallocated)
+            .Where(n => n.Items.Any(i => !i.OpenItem.Cancelled && (i.OpenItem.Open > 0m || i.OpenItem.PaidDate >= since)))
+            .Where(n => !Db.Payment.Any(p => p.DunningNoticeId == n.Id && p.ReversesId == null && !Db.Payment.Any(r => r.ReversesId == p.Id)))
+            .OrderByDescending(n => n.Id).Select(n => new { n.AppId, n.Number }).FirstOrDefaultAsync(ct);
+        return found is null ? null : new FeeProposalDto(payment.Unallocated, found.AppId, found.Number);
+    }
+
+    /// <summary>
     /// Takes a booking back with one of its own that has the other signs: its items are open again and the invoices follow. A payment takes along what was
-    /// allocated of its rest later; one whose rest was given back is only taken back after that refund.
+    /// allocated of its rest later and what of it was booked as a fee; one whose rest was given back is only taken back after that refund.
     /// </summary>
     /// <returns>The reversal.</returns>
     /// <exception cref="BizException">
@@ -321,7 +383,7 @@ public sealed class PaymentService
         Db.ChangeTracker.Clear();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
-            // the payment a later booking used is older than it: both are held in the order of their ids
+            // the payment a later booking used is older than it: both are held in the order of their ids. Who takes back one of its later bookings holds it too
             await _ledger.HoldPaymentsAsync([found.Id, .. found.OriginId is { } used ? new[] { used } : []], ct);
             if (await ReversalOfAsync(found.Id, ct) is { } first)
             {
@@ -329,34 +391,43 @@ public sealed class PaymentService
                 return again ? (await FindAsync(first, ct))! : throw new BizException("already_reversed", "payments.Error.AlreadyReversed");
             }
 
-            var original = await Db.Payment.SingleAsync(p => p.Id == found.Id, ct);
-            var standing = await _ledger.StandingAsync(
+            var original = await Db.Payment.Include(p => p.DunningNotice).SingleAsync(p => p.Id == found.Id, ct);
+            Task<List<Allocation>> StandingAsync() => _ledger.StandingAsync(
                 a => a.PaymentId == original.Id || (a.Payment.OriginId == original.Id && a.Payment.Kind == PaymentKind.Allocation), ct);
-            if (original.Amount == 0m && standing.Count == 0)
-            {
-                // what an allocation did went with its payment, a write-off with the cancelled invoice
-                throw new BizException("already_reversed", "payments.Error.AlreadyReversed");
-            }
 
             if (await Db.Payment.AnyAsync(p => p.OriginId == original.Id && p.Kind == PaymentKind.Refund && p.ReversesId == null && !Db.Payment.Any(r => r.ReversesId == p.Id), ct))
             {
                 throw new BizException("payment_refunded", "payments.Error.PaymentRefunded");
             }
 
-            var itemIds = standing.Select(a => a.OpenItemId).Distinct().ToList();
+            var itemIds = (await StandingAsync()).Select(a => a.OpenItemId).Distinct().ToList();
             var invoices = await Db.OpenItem.AsNoTracking().Where(i => itemIds.Contains(i.Id)).Select(i => i.CounterOfAppId ?? i.DocumentAppId).Distinct().ToListAsync(ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var items = families.SelectMany(f => f.Items).ToDictionary(i => i.Id);
+
+            // read once more now that the items are held: a cancellation that was faster took cash discount and write-offs back already
+            var standing = await StandingAsync();
+            if (original.Amount == 0m && original.Fee == 0m && standing.Count == 0)
+            {
+                // what an allocation did went with its payment, a write-off with the cancelled invoice
+                throw new BizException("already_reversed", "payments.Error.AlreadyReversed");
+            }
 
             From(payment, original);
             payment.OriginId = original.OriginId;
             payment.ReversesId = original.Id;
             payment.Amount = -original.Amount;
+            payment.Fee = -original.Fee;
+            payment.DunningNoticeId = original.DunningNoticeId;
+            payment.DunningNotice = original.DunningNotice;
             Db.Add(payment);
             foreach (var allocation in standing)
             {
                 ItemLedger.TakeBack(payment, items[allocation.OpenItemId], allocation);
             }
+
+            await _ledger.PaidDatesAsync(items.Values, standing, ct);
+            await ReverseFeesAsync(original, payment, ct);
 
             Guid? origin = null;
             if (original.OriginId is { } from)
@@ -364,7 +435,7 @@ public sealed class PaymentService
                 // what the booking took from the rest of its payment is there again
                 var source = await Db.Payment.SingleAsync(p => p.Id == from, ct);
                 origin = source.AppId;
-                source.Unallocated += original.Kind == PaymentKind.Refund ? -original.Amount : standing.Where(a => a.Kind == AllocationKind.Payment).Sum(a => a.Amount);
+                source.Unallocated += original.Kind == PaymentKind.Refund ? -original.Amount : original.Fee + standing.Where(a => a.Kind == AllocationKind.Payment).Sum(a => a.Amount);
             }
 
             original.Unallocated = 0m;
@@ -373,6 +444,30 @@ public sealed class PaymentService
         }
 
         return (await FindAsync(payment.AppId, ct))!;
+    }
+
+    /// <summary>What of <paramref name="original"/> was booked as a fee goes with it: each one gets a reversal of its own beside <paramref name="payment"/>, that of the money.</summary>
+    private async Task ReverseFeesAsync(Payment original, Payment payment, CancellationToken ct)
+    {
+        var fees = await Db.Payment.Include(p => p.DunningNotice)
+            .Where(p => p.OriginId == original.Id && p.Kind == PaymentKind.Fee && p.ReversesId == null && !Db.Payment.Any(r => r.ReversesId == p.Id)).OrderBy(p => p.Id).ToListAsync(ct);
+        foreach (var fee in fees)
+        {
+            var back = new Payment
+            {
+                AppId = Guid.CreateVersion7(),
+                Kind = PaymentKind.Fee,
+                PaymentDate = payment.PaymentDate,
+                Reference = fee.Reference,
+                Reason = payment.Reason,
+                Fee = -fee.Fee,
+                DunningNotice = fee.DunningNotice,
+                ReversesId = fee.Id,
+            };
+            From(back, original);
+            Db.Add(back);
+            Db.Publish(PaymentsEvents.PaymentReversed, 1, PaymentMap.ToEvent(back, fee.AppId, original.AppId));
+        }
     }
 
     /// <summary>Offsets what the company owes a contact with an open invoice of the same contact; no money moves.</summary>
@@ -458,22 +553,7 @@ public sealed class PaymentService
             await using var transaction = await Db.Database.BeginTransactionAsync(ct);
             await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
-            if (origin.Unallocated == 0m)
-            {
-                throw new BizException("nothing_left", "payments.Error.NothingLeft");
-            }
-
-            var amount = input.Amount ?? origin.Unallocated;
-            if (!SettlementRules.IsAmount(amount))
-            {
-                throw InvalidAmount();
-            }
-
-            if (amount > origin.Unallocated)
-            {
-                throw new BizException("exceeds_payment", "payments.Error.ExceedsRest", Money(origin.Unallocated, origin.Currency)) { Field = nameof(RefundInput.Amount) };
-            }
-
+            var amount = OfRest(origin, input.Amount, nameof(RefundInput.Amount));
             From(payment, origin);
             payment.Amount = -amount;
             origin.Unallocated -= amount;
@@ -523,7 +603,7 @@ public sealed class PaymentService
             payment.Currency = item.Currency;
             Of(payment, item);
             Db.Add(payment);
-            ItemLedger.Allocate(payment, item, AllocationKind.WriteOff, item.Open < 0m ? -amount : amount);
+            ItemLedger.Lower(payment, families, item, AllocationKind.WriteOff, item.Open < 0m ? -amount : amount);
             await CompleteAsync(payment, families, PaymentsEvents.PaymentRecorded, null, null, ct);
             await transaction.CommitAsync(ct);
         }
@@ -544,41 +624,69 @@ public sealed class PaymentService
         return rows.Count == 0 ? null : (await ToDtosAsync(rows, ct))[0];
     }
 
-    /// <summary>The most cash discount <paramref name="item"/> allows for a payment of <paramref name="day"/>.</summary>
-    private decimal DiscountOf(OpenItem item, DateOnly day) =>
-        item.Cancelled || !CashDiscountRules.IsWithin(day, item.DiscountUntil, _scope.GraceDays) ? 0m : CashDiscountRules.On(item.Open, item.DiscountPercent);
+    /// <summary>
+    /// The most cash discount <paramref name="item"/> allows for a payment of <paramref name="day"/>, and what its paper says: in francs the amount to pay is rounded, so the
+    /// customer who pays what stands there takes a centime more or less than the percent.
+    /// </summary>
+    private (decimal Most, decimal Printed) DiscountOf(OpenItem item, DateOnly day)
+    {
+        if (item.Cancelled || !CashDiscountRules.IsWithin(day, item.DiscountUntil, _scope.GraceDays))
+        {
+            return (0m, 0m);
+        }
+
+        var printed = CashDiscountRules.Printed(item.Open, item.DiscountPercent, TaxProfiles.CashRoundingOf(item.Currency));
+        return (Math.Max(CashDiscountRules.On(item.Open, item.DiscountPercent), printed), printed);
+    }
+
+    /// <summary>The part of what is left of <paramref name="origin"/> a booking takes: <paramref name="wanted"/>, or everything.</summary>
+    private decimal OfRest(Payment origin, decimal? wanted, string field)
+    {
+        if (origin.Unallocated == 0m)
+        {
+            throw new BizException("nothing_left", "payments.Error.NothingLeft");
+        }
+
+        var amount = wanted ?? origin.Unallocated;
+        if (!SettlementRules.IsAmount(amount))
+        {
+            throw InvalidAmount();
+        }
+
+        return amount <= origin.Unallocated
+            ? amount
+            : throw new BizException("exceeds_payment", "payments.Error.ExceedsRest", Money(origin.Unallocated, origin.Currency)) { Field = field };
+    }
 
     // ------------------------------------------------------------------------------------------------------------- the steps of a booking
 
     /// <summary>Settles <paramref name="item"/> with what <paramref name="input"/> gives it, checked against what is open now that it is held.</summary>
-    private void Settle(Payment payment, OpenItem item, AllocationInput input, DateOnly paid)
+    private void Settle(Payment payment, List<ItemFamily> families, OpenItem item, AllocationInput input, DateOnly paid)
     {
         CheckOpen(item, input.Amount);
         if (input.Discount != 0m)
         {
             if (!CashDiscountRules.IsWithin(paid, item.DiscountUntil, _scope.GraceDays) || item.DiscountPercent <= 0m)
             {
-                throw new BizException("discount_late", "payments.Error.DiscountLate", item.DocumentNumber ?? string.Empty) { Field = nameof(AllocationInput.Discount) };
+                throw At(item, "discount_late", "payments.Error.DiscountLate", nameof(AllocationInput.Discount));
             }
 
             if (input.Amount + input.Discount != item.Open)
             {
-                throw new BizException("discount_rest", "payments.Error.DiscountRest", item.DocumentNumber ?? string.Empty) { Field = nameof(AllocationInput.Discount) };
+                throw At(item, "discount_rest", "payments.Error.DiscountRest", nameof(AllocationInput.Discount));
             }
 
-            if (input.Discount > DiscountOf(item, paid))
+            var (most, _) = DiscountOf(item, paid);
+            if (input.Discount > most)
             {
-                throw new BizException("discount_too_high", "payments.Error.DiscountTooHigh", item.DocumentNumber ?? string.Empty, Money(DiscountOf(item, paid), item.Currency))
-                {
-                    Field = nameof(AllocationInput.Discount),
-                };
+                throw At(item, "discount_too_high", "payments.Error.DiscountTooHigh", nameof(AllocationInput.Discount), most);
             }
         }
 
         ItemLedger.Allocate(payment, item, AllocationKind.Payment, input.Amount);
         if (input.Discount != 0m)
         {
-            ItemLedger.Allocate(payment, item, AllocationKind.CashDiscount, input.Discount);
+            ItemLedger.Lower(payment, families, item, AllocationKind.CashDiscount, input.Discount);
         }
     }
 
@@ -703,7 +811,7 @@ public sealed class PaymentService
     {
         if (item.Open >= 0m)
         {
-            throw new BizException("no_credit", "payments.Error.NoCredit", item.DocumentNumber ?? string.Empty);
+            throw At(item, "no_credit", "payments.Error.NoCredit");
         }
 
         if (!SettlementRules.IsAmount(amount))
@@ -736,10 +844,19 @@ public sealed class PaymentService
 
     private string Money(decimal amount, string currency) => PaymentText.Money(amount, currency, _scope.Actor.Language);
 
-    private BizException ExceedsOpen(OpenItem item) =>
-        new("exceeds_open", "payments.Error.ExceedsOpen", item.DocumentNumber ?? string.Empty, Money(Math.Abs(item.Open), item.Currency)) { Field = nameof(AllocationInput.Amount) };
+    private BizException ExceedsOpen(OpenItem item) => At(item, "exceeds_open", "payments.Error.ExceedsOpen", nameof(AllocationInput.Amount), Math.Abs(item.Open));
 
-    private static BizException NothingOpen(OpenItem item) => new("nothing_open", "payments.Error.NothingOpen", item.DocumentNumber ?? string.Empty);
+    private BizException NothingOpen(OpenItem item) => At(item, "nothing_open", "payments.Error.NothingOpen");
+
+    /// <summary>
+    /// What is refused at <paramref name="item"/>: with its number and <paramref name="amount"/> for whoever may read invoices, else with the same code and a text that says
+    /// neither (<c>….Plain</c>).
+    /// </summary>
+    private BizException At(OpenItem item, string code, string text, string? field = null, decimal? amount = null)
+    {
+        object[] args = !_scope.SeesInvoices ? [] : amount is { } value ? [item.DocumentNumber ?? string.Empty, Money(value, item.Currency)] : [item.DocumentNumber ?? string.Empty];
+        return new BizException(code, _scope.SeesInvoices ? text : text + ".Plain", args) { Field = field };
+    }
 
     private static BizException InvalidAmount() => new("invalid_amount", "payments.Error.InvalidAmount") { Field = nameof(PaymentInput.Amount) };
 
@@ -755,7 +872,7 @@ public sealed class PaymentService
         System.Linq.Expressions.Expression<Func<Payment, bool>> which, CancellationToken ct, Func<IQueryable<Payment>, IQueryable<Payment>>? cut = null)
     {
         var query = Db.Payment.AsNoTracking().Where(which);
-        return await (cut?.Invoke(query) ?? query).Include(p => p.Reverses).Include(p => p.Origin).Include(p => p.Allocations.OrderBy(a => a.Id)).ThenInclude(a => a.OpenItem).AsSplitQuery().ToListAsync(ct);
+        return await (cut?.Invoke(query) ?? query).Include(p => p.Reverses).Include(p => p.Origin).Include(p => p.DunningNotice).Include(p => p.Allocations.OrderBy(a => a.Id)).ThenInclude(a => a.OpenItem).AsSplitQuery().ToListAsync(ct);
     }
 
     /// <summary>The bookings of <paramref name="which"/> with everything the read contract says of them.</summary>
@@ -788,6 +905,9 @@ public sealed class PaymentService
                 Kind = p.Kind,
                 Date = p.PaymentDate,
                 Amount = p.Amount,
+                Fee = p.Fee,
+                NoticeId = _scope.SeesInvoices ? p.DunningNotice?.AppId : null,
+                NoticeNumber = _scope.SeesInvoices ? p.DunningNotice?.Number : null,
                 Currency = p.Currency,
                 Method = p.Method,
                 MethodName = p.Method is null ? null : methods.GetValueOrDefault(p.Method, p.Method),

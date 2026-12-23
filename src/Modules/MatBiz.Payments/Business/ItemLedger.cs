@@ -44,6 +44,26 @@ internal sealed class ItemFamily
     /// <summary>What the module invoicing has to hear of: it counts the credit notes itself.</summary>
     public bool IsChanged => Now != _before;
 
+    /// <summary>
+    /// The amounts per tax case and rate a cash discount or a write-off on <paramref name="item"/> lowers: of the invoice what its credit notes left of it, of a
+    /// credit note its own. When nothing is left of the invoice, its own too.
+    /// </summary>
+    public IReadOnlyList<TaxPart> TaxesOf(OpenItem item)
+    {
+        if (item != Invoice || Notes.Count == 0)
+        {
+            return TaxParts.Read(item.Taxes);
+        }
+
+        List<TaxPart> left =
+        [
+            .. Items.SelectMany(i => TaxParts.Read(i.Taxes)).GroupBy(t => (t.TaxCase, t.Percent))
+                .Select(g => new TaxPart(g.Key.TaxCase, g.Key.Percent, g.Sum(t => t.Net), g.Sum(t => t.Tax), g.Sum(t => t.Gross)))
+                .Where(t => t.Gross != 0m),
+        ];
+        return left.Count > 0 ? left : TaxParts.Read(item.Taxes);
+    }
+
     private State Now => new(Paid, Settled, Invoice.DunningLevel, Items.Max(i => i.PaidDate));
 
     /// <summary>The state for the event.</summary>
@@ -328,7 +348,8 @@ internal sealed class ItemLedger(PaymentScope scope)
 
     /// <summary>
     /// Ends a booking on <paramref name="families"/>: works out what is open, sends the credit notes against their own invoice as far as that is open, and tells the
-    /// invoice its new state (saved with the caller's next save).
+    /// invoice its new state (saved with the caller's next save). A credit note above zero (it takes a deduction back) is owed with its invoice and goes there whole,
+    /// so of one invoice never something is asked for beside a credit.
     /// </summary>
     public void Close(IReadOnlyCollection<ItemFamily> families)
     {
@@ -337,6 +358,15 @@ internal sealed class ItemLedger(PaymentScope scope)
             foreach (var item in family.Items)
             {
                 item.Settle();
+            }
+
+            foreach (var note in family.Notes.Where(n => n.Open > 0m))
+            {
+                var more = note.Open;
+                family.Invoice.Credited -= more;
+                note.Credited += more;
+                family.Invoice.Settle();
+                note.Settle();
             }
 
             foreach (var note in family.Notes)
@@ -361,15 +391,16 @@ internal sealed class ItemLedger(PaymentScope scope)
 
     // ------------------------------------------------------------------------------------------------------------- allocations
 
-    /// <summary>Books <paramref name="amount"/> on <paramref name="item"/>; cash discount and write-offs carry their parts per tax case and rate.</summary>
-    public static Allocation Allocate(Payment payment, OpenItem item, AllocationKind kind, decimal amount)
-    {
-        var allocation = new Allocation { Payment = payment, OpenItem = item, Kind = kind, Amount = amount };
-        if (kind is AllocationKind.CashDiscount or AllocationKind.WriteOff)
-        {
-            allocation.Taxes = TaxParts.Write(CashDiscountRules.Split(TaxParts.Read(item.Taxes), amount));
-        }
+    /// <summary>Books <paramref name="amount"/> on <paramref name="item"/>.</summary>
+    public static Allocation Allocate(Payment payment, OpenItem item, AllocationKind kind, decimal amount) => Allocate(payment, item, kind, amount, []);
 
+    /// <summary>Books a cash discount or a write-off on <paramref name="item"/> with its parts per tax case and rate, held by <paramref name="families"/>.</summary>
+    public static Allocation Lower(Payment payment, IEnumerable<ItemFamily> families, OpenItem item, AllocationKind kind, decimal amount) =>
+        Allocate(payment, item, kind, amount, CashDiscountRules.Split(families.Single(f => f.Items.Contains(item)).TaxesOf(item), amount));
+
+    private static Allocation Allocate(Payment payment, OpenItem item, AllocationKind kind, decimal amount, IReadOnlyList<TaxPart> taxes)
+    {
+        var allocation = new Allocation { Payment = payment, OpenItem = item, Kind = kind, Amount = amount, Taxes = TaxParts.Write(taxes) };
         payment.Allocations.Add(allocation);
         Apply(item, kind, amount, payment.PaymentDate);
         return allocation;
@@ -388,6 +419,28 @@ internal sealed class ItemLedger(PaymentScope scope)
             ReversesId = allocation.Id,
         });
         Apply(item, allocation.Kind, -allocation.Amount, null);
+    }
+
+    /// <summary>
+    /// After money on <paramref name="items"/> was taken back (<paramref name="gone"/>): the day of the last payment is that of the payments that still stand, not
+    /// of the one that never was.
+    /// </summary>
+    public async Task PaidDatesAsync(IReadOnlyCollection<OpenItem> items, IReadOnlyCollection<Allocation> gone, CancellationToken ct)
+    {
+        var money = gone.Where(a => a.Kind == AllocationKind.Payment).ToList();
+        var (taken, ids) = (money.Select(a => a.Id).ToList(), money.Select(a => a.OpenItemId).Distinct().ToList());
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var days = await Db.Allocation.AsNoTracking()
+            .Where(a => ids.Contains(a.OpenItemId) && a.Kind == AllocationKind.Payment && a.ReversesId == null && !taken.Contains(a.Id) && !Db.Allocation.Any(r => r.ReversesId == a.Id))
+            .GroupBy(a => a.OpenItemId).Select(g => new { Item = g.Key, Day = g.Max(a => a.Payment.PaymentDate) }).ToDictionaryAsync(d => d.Item, d => d.Day, ct);
+        foreach (var item in items.Where(i => ids.Contains(i.Id)))
+        {
+            item.PaidDate = days.TryGetValue(item.Id, out var day) ? day : null;
+        }
     }
 
     /// <summary>The allocations that match and that nothing took back.</summary>

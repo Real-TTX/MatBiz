@@ -13,6 +13,8 @@ internal static class PaymentMap
         Kind = payment.Kind,
         Date = payment.PaymentDate,
         Amount = payment.Amount,
+        Fee = payment.Fee,
+        NoticeId = payment.DunningNotice?.AppId,
         Currency = payment.Currency,
         Method = payment.Method,
         Reference = payment.Reference,

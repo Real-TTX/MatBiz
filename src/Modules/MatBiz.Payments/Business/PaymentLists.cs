@@ -113,7 +113,7 @@ public static class PaymentList
     public const string ContactFilter = DocumentLists.ContactFilter;
 
     /// <summary>The kinds a person knows, as the filter offers them.</summary>
-    public static IReadOnlyList<PaymentKind> Kinds { get; } = [PaymentKind.Receipt, PaymentKind.Refund, PaymentKind.Allocation, PaymentKind.Offset, PaymentKind.WriteOff];
+    public static IReadOnlyList<PaymentKind> Kinds { get; } = [PaymentKind.Receipt, PaymentKind.Refund, PaymentKind.Allocation, PaymentKind.Offset, PaymentKind.WriteOff, PaymentKind.Fee];
 
     /// <summary>The definition in <paramref name="language"/>; <paramref name="contact"/> is the one the filter names, if any.</summary>
     internal static ListDefinitionDto Definition(string language, (Guid Id, string Name)? contact) => Business.ContactFilter.With(Spec(true, null).Describe(language), language, contact);

@@ -71,7 +71,7 @@ public sealed class OffsetModel(PaymentService payments, OpenItemService items, 
 
         CreditItem = credit;
         NewKey();
-        var open = credit.ContactAppId is null ? [] : (await items.PayableAsync(credit.ContactAppId, null, ct)).Where(i => i.Currency == credit.Currency).ToList();
+        var open = credit.ContactAppId is null ? [] : await items.PayableAsync(credit.ContactAppId, null, credit.Currency, ct);
         Items = [.. open.Select(i => new Choice(i.Id.ToString("D"), i.DocumentNumber + " \u00b7 " + PaymentView.Money(i.Open, i.Currency)))];
         Item ??= open.FirstOrDefault()?.Id;
         Amount ??= open.FirstOrDefault(i => i.Id == Item) is { } first ? DocumentFormat.Amount(Math.Min(first.Open, -credit.Open), Language) : null;

@@ -97,9 +97,14 @@ public sealed class PaymentsApi : IModuleApi
             .RequireRight(PaymentsModule.Record)
             .Produces<PaymentDto>(StatusCodes.Status201Created);
 
+        module.MapPost("/payments/{id:guid}/fee", (Guid id, FeeInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, input.Id, () => payments.BookFeeAsync(id, input, ct), ct)))
+            .RequireRight(PaymentsModule.Record)
+            .Produces<PaymentDto>(StatusCodes.Status201Created);
+
         module.MapPost("/payments/{id:guid}/reverse", (Guid id, ReverseInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
             BookAsync(payments, null, () => payments.ReverseAsync(id, input, ct), ct)))
-            .RequireRight(PaymentsModule.Record)
+            .RequireRight(PaymentsModule.Read) // the service asks for the right of the booking: a write-off needs another one than a payment
             .Produces<PaymentDto>(StatusCodes.Status201Created);
     }
 

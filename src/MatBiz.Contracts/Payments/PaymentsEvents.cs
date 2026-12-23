@@ -13,7 +13,7 @@ public static class PaymentsEvents
     public const string ItemChanged = "payments.item.changed";
 
     /// <summary>A contact was dunned: the letter has its number and is final (<see cref="DunningEvent"/>).</summary>
-    public const string DunningSent = "payments.dunning.sent";
+    public const string DunningSent = "payments.dunningNotice.sent";
 }
 
 /// <summary>The names other modules and clients use.</summary>
@@ -71,7 +71,8 @@ public sealed record OpenItemEvent
 
 /// <summary>
 /// A booking for accounting, exports and reports, and what its event says. Everything is said with its sign: adding up the bookings of a period gives what
-/// happened in it, reversals included. What belongs to no invoice changes by <see cref="Amount"/> less the allocations of kind <see cref="AllocationKind.Payment"/>.
+/// happened in it, reversals included. What belongs to no invoice changes by <see cref="Amount"/> less the allocations of kind <see cref="AllocationKind.Payment"/> less
+/// <see cref="Fee"/>.
 /// </summary>
 public sealed record ReceivedPaymentDto
 {
@@ -85,6 +86,15 @@ public sealed record ReceivedPaymentDto
 
     /// <summary>The money: above zero when it came in, below when it was given back, zero when none moved.</summary>
     public decimal Amount { get; init; }
+
+    /// <summary>
+    /// Of a booking of the kind <see cref="PaymentKind.Fee"/>: what of the money of <see cref="OriginId"/> is dunning fee or interest, below zero when that is taken back.
+    /// It is no sale and has no tax, and no allocation names it.
+    /// </summary>
+    public decimal Fee { get; init; }
+
+    /// <summary>The dunning letter that asked for the <see cref="Fee"/>; null when none was named.</summary>
+    public Guid? NoticeId { get; init; }
 
     public required string Currency { get; init; }
 
@@ -110,7 +120,7 @@ public sealed record ReceivedPaymentDto
 }
 
 /// <summary>A dunning letter that has its number.</summary>
-/// <param name="NoticeId">The letter.</param>
+/// <param name="Id">The letter.</param>
 /// <param name="Number">Its number.</param>
 /// <param name="ContactAppId">The contact.</param>
 /// <param name="Date">Its day.</param>
@@ -124,7 +134,7 @@ public sealed record ReceivedPaymentDto
 /// <param name="PayUntil">The day until which it is to be paid.</param>
 /// <param name="Invoices">The invoices it names.</param>
 public sealed record DunningEvent(
-    Guid NoticeId,
+    Guid Id,
     string Number,
     Guid? ContactAppId,
     DateOnly Date,

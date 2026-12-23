@@ -1,3 +1,5 @@
+using MatBiz.Domain.Tax;
+
 namespace MatBiz.Domain.Payments;
 
 /// <summary>An amount at one tax case and rate: of a document, or the part of a cash discount that belongs to it.</summary>
@@ -22,6 +24,19 @@ public static class CashDiscountRules
 
     /// <summary>The cash discount of <paramref name="percent"/> on what is still open: a part that was paid without it stays as it was paid.</summary>
     public static decimal On(decimal open, decimal percent) => open <= 0m || percent <= 0m ? 0m : Math.Min(open, Rounding.Commercial(open * percent / 100m));
+
+    /// <summary>
+    /// The cash discount as the paper says it: what is left to pay is rounded like every amount to pay of the currency (CHF to 0.05), so the discount is up to
+    /// two centimes more or less than <see cref="On"/>. In a currency without such a rounding both are the same.
+    /// </summary>
+    /// <param name="open">What is still open.</param>
+    /// <param name="percent">The rate of the discount.</param>
+    /// <param name="step">The smallest amount to pay of the currency (<c>TaxProfiles.CashRoundingOf</c>).</param>
+    public static decimal Printed(decimal open, decimal percent, decimal step)
+    {
+        var discount = On(open, percent);
+        return discount == 0m ? 0m : Math.Clamp(open - TaxMath.CashRound(open - discount, step), 0m, open);
+    }
 
     /// <summary>
     /// Spreads <paramref name="discount"/> (gross) over the tax cases and rates of a document in proportion to their gross amounts and splits every part

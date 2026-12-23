@@ -6,7 +6,7 @@
 @{
     Layout = "_BizLayout";
     var p = Model.Payment;
-    var name = PaymentView.Kind(p.Kind) + (p.Amount == 0m ? string.Empty : " " + PaymentView.Money(p.Amount, p.Currency));
+    var name = PaymentView.Kind(p.Kind) + (PaymentView.Amount(p) == 0m ? string.Empty : " " + PaymentView.Money(PaymentView.Amount(p), p.Currency));
     ViewData["Title"] = L["payments.Reverse.Title"].Value;
     ViewData["PageSub"] = L["payments.Reverse.Sub"].Value;
     ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (name, PaymentView.Payment(p.Id)), (L["payments.Reverse.Title"].Value, null) };

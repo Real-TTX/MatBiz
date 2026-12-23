@@ -23,6 +23,9 @@ public sealed class DetailsModel(PaymentService payments, IBizHost host) : Payme
     /// <summary>Whether something of it can still be used.</summary>
     public bool HasRest => Payment.Unallocated > 0m && Has(PaymentsModule.Record);
 
+    /// <summary>Whether what is left is exactly the fee and the interest of a dunning letter of the contact: then that is the first thing to do.</summary>
+    public bool IsFee { get; private set; }
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (await payments.GetAsync(Id, ct) is not { } payment)
@@ -31,6 +34,7 @@ public sealed class DetailsModel(PaymentService payments, IBizHost host) : Payme
         }
 
         Payment = payment;
+        IsFee = HasRest && await payments.ProposeFeeAsync(Id, ct) is not null;
         return Page();
     }
 }

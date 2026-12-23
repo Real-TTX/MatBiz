@@ -28,6 +28,15 @@ internal sealed class Payment : CompanyEntity
     /// <summary>The money: above zero in, below out, zero when none moved.</summary>
     public decimal Amount { get; set; }
 
+    /// <summary>What of the rest of <see cref="Origin"/> is the fee or the interest of a dunning letter; below zero when that is taken back, zero for every other booking.</summary>
+    public decimal Fee { get; set; }
+
+    /// <summary>The letter that asked for the <see cref="Fee"/>, when one was named.</summary>
+    [NoAudit]
+    public long? DunningNoticeId { get; set; }
+
+    public DunningNotice? DunningNotice { get; set; }
+
     public string Currency { get; set; } = string.Empty;
 
     /// <summary>The key of the method (value list <c>payments.method</c>).</summary>
@@ -56,7 +65,7 @@ internal sealed class Payment : CompanyEntity
 
     public Payment? Reverses { get; set; }
 
-    /// <summary>The payment whose rest this one used (an allocation, a refund of the rest).</summary>
+    /// <summary>The payment whose rest this one used (an allocation, a refund of the rest, a fee).</summary>
     public long? OriginId { get; set; }
 
     public Payment? Origin { get; set; }

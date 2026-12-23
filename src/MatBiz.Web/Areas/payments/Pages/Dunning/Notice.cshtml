@@ -33,6 +33,10 @@ else if (n.Mail == DunningMailState.Unclear)
 {
     <div class="mat-alert mat-alert--warning" role="alert" data-notice-mail="Unclear">@UiHtml.Icon("alert")<div class="mat-alert__body">@L["payments.Notice.Unclear"]</div></div>
 }
+@if (n.Changed && n.Mail is DunningMailState.None or DunningMailState.Failed)
+{
+    <div class="mat-alert mat-alert--info" role="note" data-notice-changed>@UiHtml.Icon("alert")<div class="mat-alert__body">@L["payments.Error.NoticeChanged"]</div></div>
+}
 <div class="mat-card" data-notice="@n.Id">
     <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
         <h2 class="mat-card__title">@L["payments.Notice.Asks"]</h2>

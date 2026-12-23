@@ -22,7 +22,12 @@ public enum SettlementState
 /// <summary>An item a payment may go to.</summary>
 /// <param name="Open">What is open of it (above zero).</param>
 /// <param name="Discount">The most cash discount it allows on the day of the payment; zero for none.</param>
-public sealed record SettlementTarget(decimal Open, decimal Discount = 0m);
+/// <param name="Printed">The cash discount its paper says, at most <paramref name="Discount"/>; null for the same.</param>
+public sealed record SettlementTarget(decimal Open, decimal Discount = 0m, decimal? Printed = null)
+{
+    /// <summary>The cash discount that is taken first: what the customer read.</summary>
+    public decimal Usual => Math.Min(Printed ?? Discount, Discount);
+}
 
 /// <summary>What a payment settles of one item.</summary>
 /// <param name="Amount">The money.</param>
@@ -57,7 +62,7 @@ public static class SettlementRules
 
     /// <summary>
     /// Spreads <paramref name="amount"/> over <paramref name="targets"/> in their order (the oldest due first). When it is a little less than is open,
-    /// the difference is taken as cash discount as far as the items allow it: then all of them are settled. Else the money goes from the first to the
+    /// the difference is taken as cash discount as far as the items allow it, of each first what its paper says: then all of them are settled. Else the money goes from the first to the
     /// last; the item it ends at is settled with cash discount when the rest of it is within its discount, and stays partly open otherwise.
     /// </summary>
     /// <returns>One share per target (zero amounts for those the money does not reach) and what is left of the money.</returns>
@@ -72,9 +77,17 @@ public static class SettlementRules
         {
             foreach (var target in targets)
             {
-                var discount = Math.Min(missing, target.Discount);
+                var discount = Math.Min(missing, target.Usual);
                 missing -= discount;
                 shares.Add(new SettlementShare(target.Open - discount, discount));
+            }
+
+            // what is missing beyond the papers, where an item allows more than its own says
+            for (var i = 0; i < shares.Count && missing > 0m; i++)
+            {
+                var more = Math.Min(missing, targets[i].Discount - shares[i].Discount);
+                missing -= more;
+                shares[i] = new SettlementShare(shares[i].Amount - more, shares[i].Discount + more);
             }
 
             return (shares, 0m);

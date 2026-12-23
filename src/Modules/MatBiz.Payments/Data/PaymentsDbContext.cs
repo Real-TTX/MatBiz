@@ -60,6 +60,8 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             e.HasIndex(x => x.OriginId).HasFilter("\"OriginId\" IS NOT NULL");
             e.HasOne(x => x.Reverses).WithMany().HasForeignKey(x => x.ReversesId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Origin).WithMany().HasForeignKey(x => x.OriginId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.DunningNoticeId).HasFilter("\"DunningNoticeId\" IS NOT NULL");
+            e.HasOne(x => x.DunningNotice).WithMany().HasForeignKey(x => x.DunningNoticeId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Currency).HasMaxLength(3);
             e.Property(x => x.Method).HasMaxLength(60);
             e.Property(x => x.Reference).HasMaxLength(Models.Payment.TextLength);

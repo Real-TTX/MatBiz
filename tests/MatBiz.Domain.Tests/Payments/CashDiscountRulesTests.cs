@@ -29,6 +29,19 @@ public sealed class CashDiscountRulesTests
     public void It_is_a_share_of_what_is_open(string open, string percent, string expected) =>
         Assert.Equal(Dec(expected), CashDiscountRules.On(Dec(open), Dec(percent)));
 
+    [Theory]
+    [InlineData("108.10", "3", "0.05", "3.25")] // 104.86 is asked for with 104.85
+    [InlineData("107.00", "3", "0.05", "3.20")] // 103.79 with 103.80
+    [InlineData("100.00", "2", "0.05", "2.00")]
+    [InlineData("0.34", "3", "0.05", "0")] // 0.33 with 0.35: never more than is open
+    [InlineData("0.02", "3", "0.05", "0")]
+    [InlineData("0.03", "50", "0.05", "0.03")]
+    [InlineData("108.10", "0", "0.05", "0")]
+    [InlineData("-20", "3", "0.05", "0")]
+    [InlineData("497.40", "2", "0.01", "9.95")]
+    public void The_paper_says_it_with_the_rounding_of_its_currency(string open, string percent, string step, string expected) =>
+        Assert.Equal(Dec(expected), CashDiscountRules.Printed(Dec(open), Dec(percent), Dec(step)));
+
     [Fact]
     public void One_rate_splits_into_net_and_tax()
     {

@@ -4,10 +4,11 @@ namespace MatBiz.Payments.Models;
 
 /// <summary>
 /// An open item (table <c>payments.OpenItem</c>): one per issued invoice (positive) and per credit note (negative), made from what the module invoicing
-/// issued and never by hand. The amounts settled are the sums of its bookings (<see cref="Allocation"/>), so the audit log has those and not the item. Whoever
-/// changes one holds the rows of the invoice and all its credit notes (<c>ItemLedger.HoldAsync</c>).
+/// issued and never by hand. The amounts settled are the sums of its bookings (<see cref="Allocation"/>), so the audit log has those and not the item; nor is it in the
+/// list of changes, for it is no kind of record of its own: the invoice changes with it. Whoever changes one holds the rows of the invoice and all its credit notes
+/// (<c>ItemLedger.HoldAsync</c>).
 /// </summary>
-internal sealed class OpenItem : CompanyEntity, INotAudited
+internal sealed class OpenItem : CompanyEntity, INotAudited, INotInChangeLog
 {
     /// <summary>The longest number of a document.</summary>
     public const int NumberLength = 60;

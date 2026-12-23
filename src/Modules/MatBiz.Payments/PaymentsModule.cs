@@ -129,6 +129,7 @@ public sealed class PaymentsModule : BizModule
         .MailTemplate(DunningDefaults.Templates[0], "payments.Template.1", DunningLetters.Placeholders, "payments.Template.1.Subject", "payments.Template.1.Body")
         .MailTemplate(DunningDefaults.Templates[1], "payments.Template.2", DunningLetters.Placeholders, "payments.Template.2.Subject", "payments.Template.2.Body")
         .MailTemplate(DunningDefaults.Templates[2], "payments.Template.3", DunningLetters.Placeholders, "payments.Template.3.Subject", "payments.Template.3.Body")
+        .MailTemplate(DunningDefaults.MixedTemplate, "payments.Template.Mixed", DunningLetters.Placeholders, "payments.Template.Mixed.Subject", "payments.Template.Mixed.Body")
         .Event<ReceivedPaymentDto>(PaymentsEvents.PaymentRecorded, 1, "payments.Event.PaymentRecorded", PaymentScope.ReadInvoices)
         .Event<ReceivedPaymentDto>(PaymentsEvents.PaymentReversed, 1, "payments.Event.PaymentReversed", PaymentScope.ReadInvoices)
         .Event<OpenItemEvent>(PaymentsEvents.ItemChanged, 1, "payments.Event.ItemChanged", PaymentScope.ReadInvoices)
@@ -161,7 +162,8 @@ public sealed class PaymentsModule : BizModule
         services.AddScoped(sp => new OpenItemService(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>()));
         services.AddScoped(sp => new PaymentService(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<ILookups>()));
         services.AddScoped(sp => new DunningLetters(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<ILogger<DunningLetters>>()));
-        services.AddScoped(sp => new DunningService(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<DunningLetters>()));
+        services.AddScoped(sp => new DunningService(
+            sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<DunningLetters>(), sp.GetRequiredService<ILogger<DunningService>>()));
         services.AddScoped(sp => new NoticeMailHandler(sp.GetRequiredService<DunningLetters>()));
         services.AddNumberUsage<NoticeNumbers>();
         services.AddTodoSource<DunningTodoSource>();

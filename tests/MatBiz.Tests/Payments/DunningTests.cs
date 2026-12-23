@@ -64,7 +64,7 @@ public sealed class DunningTests(PaymentsFactory app)
         }
 
         var told = Assert.Single(await EventsAsync(company));
-        Assert.Equal((notice.Id, notice.Number, (Guid?)first, 238m, 238m), (told.NoticeId, told.Number, told.ContactAppId, told.Open, told.Total));
+        Assert.Equal((notice.Id, notice.Number, (Guid?)first, 238m, 238m), (told.Id, told.Number, told.ContactAppId, told.Open, told.Total));
         Assert.Equal([old.Id], told.Invoices);
 
         // the same confirmation once more writes nothing and says what is dunned already

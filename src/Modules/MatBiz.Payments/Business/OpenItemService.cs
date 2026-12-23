@@ -129,10 +129,14 @@ public sealed class OpenItemService
 
     /// <summary>
     /// What one payment could settle: the invoices something is open of of a contact, or of the contact of <paramref name="itemId"/>, the oldest due first, all in one
-    /// currency (that of the item, else the one most of them have).
+    /// currency (that of the item, else <paramref name="currency"/>, else the one most of them have).
     /// </summary>
+    /// <param name="contactId">The contact.</param>
+    /// <param name="itemId">An item of the contact.</param>
+    /// <param name="currency">The currency of the money there is: a rest, a credit.</param>
+    /// <param name="ct">The cancellation.</param>
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>.</exception>
-    public async Task<IReadOnlyList<OpenItemDto>> PayableAsync(Guid? contactId, Guid? itemId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<OpenItemDto>> PayableAsync(Guid? contactId, Guid? itemId = null, string? currency = null, CancellationToken ct = default)
     {
         Demand();
         var item = itemId is null ? null : await Db.OpenItem.AsNoTracking().FirstOrDefaultAsync(i => i.AppId == itemId, ct) ?? throw new BizException("not_found", "payments.Error.ItemNotFound");
@@ -146,7 +150,7 @@ public sealed class OpenItemService
             ? []
             : await Db.OpenItem.AsNoTracking().Where(i => i.ContactAppId == contact && i.Open > 0m)
                 .OrderBy(i => i.DueDate ?? i.DocumentDate).ThenBy(i => i.DocumentDate).ThenBy(i => i.Id).ToListAsync(ct);
-        var currency = item?.Currency ?? items.GroupBy(i => i.Currency).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).FirstOrDefault()?.Key;
+        currency = item?.Currency ?? currency ?? items.GroupBy(i => i.Currency).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).FirstOrDefault()?.Key;
         return await _scope.ToDtosAsync([.. items.Where(i => i.Currency == currency)], ct);
     }
 
