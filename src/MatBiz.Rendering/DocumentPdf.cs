@@ -31,7 +31,12 @@ public static class DocumentPdf
     public static byte[] Render(PrintDocument document, PrintStationery stationery, bool pdfA = false)
     {
         RenderingSetup.Configure();
-        var pdf = Build(document, stationery, pdfA);
+        return Write(Build(document, stationery, pdfA));
+    }
+
+    /// <summary>The bytes of <paramref name="pdf"/>, one PDF at a time in the whole app (a document or a letter).</summary>
+    internal static byte[] Write(IDocument pdf)
+    {
         lock (OneAtATime)
         {
             return pdf.GeneratePdf();
@@ -138,7 +143,7 @@ public static class DocumentPdf
                 col.Item().Dynamic(new EveryPass());
             }
 
-            LetterFrame.Head(col, stationery, doc.RecipientLines, side => TitleAndFacts(side, doc));
+            LetterFrame.Head(col, stationery, doc.RecipientLines, side => TitleAndFacts(side, doc.Title, doc.Facts));
 
             if (!string.IsNullOrWhiteSpace(doc.Subject))
             {
@@ -166,16 +171,17 @@ public static class DocumentPdf
             }
 
             Terms(col, doc, labels, fmt, design, accent);
-            Closing(col, doc, stationery, accent);
+            Closing(col, doc.ClosingText, stationery, accent);
             SignatureFields(col, doc);
         });
     }
 
-    private static void TitleAndFacts(ColumnDescriptor col, PrintDocument doc)
+    /// <summary>The title and the facts beside the address.</summary>
+    internal static void TitleAndFacts(ColumnDescriptor col, string title, IReadOnlyList<PrintFact> facts)
     {
-        col.Item().Text(doc.Title.Length == 0 ? " " : doc.Title).FontSize(20).Bold();
+        col.Item().Text(title.Length == 0 ? " " : title).FontSize(20).Bold();
         col.Item().PaddingTop(3, Unit.Millimetre);
-        foreach (var fact in doc.Facts)
+        foreach (var fact in facts)
         {
             col.Item().PaddingVertical(1.5f).Row(r =>
             {
@@ -287,7 +293,7 @@ public static class DocumentPdf
         });
 
     /// <summary>The heading of the positions: grey (classic), a line under it (lines), the accent with white letters (accent).</summary>
-    private static IContainer HeadCell(IContainer c, string design, string accent)
+    internal static IContainer HeadCell(IContainer c, string design, string accent)
         => (design switch
         {
             DocumentDesigns.Lines => c.BorderBottom(1).BorderColor(LetterFrame.Ink),
@@ -297,7 +303,8 @@ public static class DocumentPdf
         .PaddingVertical(2.5f, Unit.Millimetre)
         .DefaultTextStyle(x => x.SemiBold().FontSize(8.5f).FontColor(design == DocumentDesigns.Accent ? Colors.White : LetterFrame.Ink));
 
-    private static IContainer BodyCell(IContainer c)
+    /// <summary>A cell of the positions.</summary>
+    internal static IContainer BodyCell(IContainer c)
         => c.BorderBottom(0.5f).BorderColor(LetterFrame.Line).PaddingVertical(2.5f, Unit.Millimetre).PaddingHorizontal(1.5f, Unit.Millimetre);
 
     /// <summary>
@@ -343,20 +350,7 @@ public static class DocumentPdf
                 Row(col, labels.Rounding, money(totals.Rounding));
             }
 
-            // the total: under a grey line (classic), between two lines of ink (lines), white on the accent (accent)
-            var grand = col.Item().PaddingTop(2, Unit.Millimetre);
-            grand = design switch
-            {
-                DocumentDesigns.Lines => grand.BorderTop(1).BorderBottom(1).BorderColor(LetterFrame.Ink).PaddingVertical(2, Unit.Millimetre),
-                DocumentDesigns.Accent => grand.Background(accent).PaddingVertical(2, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre),
-                _ => grand.BorderTop(1).BorderColor("#cbd5e1").PaddingTop(2, Unit.Millimetre),
-            };
-            var onAccent = design == DocumentDesigns.Accent;
-            grand.Row(r =>
-            {
-                r.RelativeItem().AlignBottom().Text(rounded ? labels.Payable : labels.GrandTotal).Bold().FontSize(11).FontColor(onAccent ? Colors.White : LetterFrame.Ink);
-                r.AutoItem().Text(money(totals.Gross + totals.Rounding)).Bold().FontSize(15).FontColor(onAccent ? Colors.White : accent);
-            });
+            Grand(col, rounded ? labels.Payable : labels.GrandTotal, money(totals.Gross + totals.Rounding), design, accent);
 
             if (doc.PricesGross)
             {
@@ -370,7 +364,26 @@ public static class DocumentPdf
         });
     }
 
-    private static void Row(ColumnDescriptor col, string label, string value, bool small = false)
+    /// <summary>The total: under a grey line (classic), between two lines of ink (lines), white on the accent (accent).</summary>
+    internal static void Grand(ColumnDescriptor col, string label, string value, string design, string accent)
+    {
+        var grand = col.Item().PaddingTop(2, Unit.Millimetre);
+        grand = design switch
+        {
+            DocumentDesigns.Lines => grand.BorderTop(1).BorderBottom(1).BorderColor(LetterFrame.Ink).PaddingVertical(2, Unit.Millimetre),
+            DocumentDesigns.Accent => grand.Background(accent).PaddingVertical(2, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre),
+            _ => grand.BorderTop(1).BorderColor("#cbd5e1").PaddingTop(2, Unit.Millimetre),
+        };
+        var onAccent = design == DocumentDesigns.Accent;
+        grand.Row(r =>
+        {
+            r.RelativeItem().AlignBottom().Text(label).Bold().FontSize(11).FontColor(onAccent ? Colors.White : LetterFrame.Ink);
+            r.AutoItem().Text(value).Bold().FontSize(15).FontColor(onAccent ? Colors.White : accent);
+        });
+    }
+
+    /// <summary>A line of the sums.</summary>
+    internal static void Row(ColumnDescriptor col, string label, string value, bool small = false)
         => col.Item().PaddingVertical(1.2f).Row(r =>
         {
             var left = r.RelativeItem().Text(label).FontColor(small ? LetterFrame.Muted : "#374151");
@@ -413,16 +426,17 @@ public static class DocumentPdf
         });
     }
 
-    private static void Closing(ColumnDescriptor col, PrintDocument doc, PrintStationery stationery, string accent)
+    /// <summary>The closing text with the signature beside it.</summary>
+    internal static void Closing(ColumnDescriptor col, string? text, PrintStationery stationery, string accent)
     {
-        if (string.IsNullOrWhiteSpace(doc.ClosingText) && string.IsNullOrWhiteSpace(stationery.Signature))
+        if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(stationery.Signature))
         {
             return;
         }
 
         col.Item().PaddingTop(8, Unit.Millimetre).Row(row =>
         {
-            row.RelativeItem().Text((doc.ClosingText ?? string.Empty).Trim());
+            row.RelativeItem().Text((text ?? string.Empty).Trim());
             if (!string.IsNullOrWhiteSpace(stationery.Signature))
             {
                 row.AutoItem().MaxWidth(SignatureWidth, Unit.Millimetre).AlignBottom().Text(stationery.Signature).Italic().FontSize(16).FontColor(accent);

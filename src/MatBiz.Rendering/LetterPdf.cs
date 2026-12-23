@@ -1,0 +1,170 @@
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace MatBiz.Rendering;
+
+/// <summary>A column of the table of a letter.</summary>
+/// <param name="Heading">The heading.</param>
+/// <param name="Weight">Its share of the width.</param>
+/// <param name="Right">Whether its values are right-aligned (amounts).</param>
+public sealed record PrintLetterColumn(string Heading, float Weight = 1f, bool Right = false);
+
+/// <summary>A line of the sums of a letter, ready to print; the strong one is the amount the letter asks for.</summary>
+/// <param name="Label">The label.</param>
+/// <param name="Value">The amount.</param>
+/// <param name="Strong">Whether it is the total.</param>
+public sealed record PrintLetterSum(string Label, string Value, bool Strong = false);
+
+/// <summary>
+/// A letter of the company that is no document of the document core (V-10: a dunning letter): title and facts beside the address, a text, a table, sums and a closing
+/// text. Every value arrives ready to print, in the language of the letter; the paper computes and formats nothing.
+/// </summary>
+public sealed record PrintLetter
+{
+    /// <summary>The title beside the address ("Zahlungserinnerung").</summary>
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>The number of the letter, for the properties of the PDF.</summary>
+    public string? Number { get; init; }
+
+    /// <summary>The culture of the letter (<c>de-DE</c>, <c>en-GB</c>).</summary>
+    public string Language { get; init; } = "de-DE";
+
+    /// <summary>The facts under the title (number, date, customer number).</summary>
+    public IReadOnlyList<PrintFact> Facts { get; init; } = [];
+
+    /// <summary>The address in the window, line by line.</summary>
+    public IReadOnlyList<string> RecipientLines { get; init; } = [];
+
+    /// <summary>The subject above the text; null for none.</summary>
+    public string? Subject { get; init; }
+
+    /// <summary>The text before the table; its line breaks are kept.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>The columns of the table; none for a letter without one.</summary>
+    public IReadOnlyList<PrintLetterColumn> Columns { get; init; } = [];
+
+    /// <summary>The rows, a value per column.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Rows { get; init; } = [];
+
+    /// <summary>The sums under the table.</summary>
+    public IReadOnlyList<PrintLetterSum> Sums { get; init; } = [];
+
+    /// <summary>The text after the sums; its line breaks are kept.</summary>
+    public string? ClosingText { get; init; }
+}
+
+/// <summary>Draws a <see cref="PrintLetter"/> as an A4 PDF in the frame of every letter of the company (<see cref="LetterFrame"/>), in the design of its documents.</summary>
+public static class LetterPdf
+{
+    /// <summary>The PDF.</summary>
+    public static byte[] Render(PrintLetter letter, PrintStationery stationery)
+    {
+        RenderingSetup.Configure();
+        return DocumentPdf.Write(Build(letter, stationery));
+    }
+
+    /// <summary>The pages as PNG images (<paramref name="dpi"/> 96: an A4 page is 794 pixels wide).</summary>
+    public static IReadOnlyList<byte[]> RenderImages(PrintLetter letter, PrintStationery stationery, int dpi = 96)
+    {
+        RenderingSetup.Configure();
+        return [.. Build(letter, stationery).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi })];
+    }
+
+    private static IDocument Build(PrintLetter letter, PrintStationery stationery)
+    {
+        ArgumentNullException.ThrowIfNull(letter);
+        ArgumentNullException.ThrowIfNull(stationery);
+        if (letter.Rows.Any(r => r.Count != letter.Columns.Count))
+        {
+            throw new ArgumentException("Every row has a value for every column.", nameof(letter));
+        }
+
+        var labels = PrintLabels.For(letter.Language);
+        var accent = LetterFrame.Accent(stationery);
+        var design = DocumentDesigns.Of(stationery.Design);
+        return Document.Create(container => container.Page(page =>
+        {
+            LetterFrame.Page(page, stationery, labels, null);
+            page.Content().Column(col =>
+            {
+                LetterFrame.Head(col, stationery, letter.RecipientLines, side => DocumentPdf.TitleAndFacts(side, letter.Title, letter.Facts));
+                if (!string.IsNullOrWhiteSpace(letter.Subject))
+                {
+                    col.Item().PaddingTop(10, Unit.Millimetre).Text(letter.Subject.Trim()).SemiBold().FontSize(11);
+                }
+
+                if (!string.IsNullOrWhiteSpace(letter.Text))
+                {
+                    col.Item().PaddingTop(string.IsNullOrWhiteSpace(letter.Subject) ? 10 : 3, Unit.Millimetre).Text(letter.Text.Trim());
+                }
+
+                if (letter.Columns.Count > 0)
+                {
+                    col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Table(c, letter, design, accent));
+                }
+
+                if (letter.Sums.Count > 0)
+                {
+                    col.Item().PaddingTop(4, Unit.Millimetre).ShowEntire().AlignRight().Width(85, Unit.Millimetre).Column(sums =>
+                    {
+                        foreach (var sum in letter.Sums)
+                        {
+                            if (sum.Strong)
+                            {
+                                DocumentPdf.Grand(sums, sum.Label, sum.Value, design, accent);
+                            }
+                            else
+                            {
+                                DocumentPdf.Row(sums, sum.Label, sum.Value);
+                            }
+                        }
+                    });
+                }
+
+                DocumentPdf.Closing(col, letter.ClosingText, stationery, accent);
+            });
+        }))
+        .WithMetadata(new DocumentMetadata
+        {
+            Title = $"{letter.Title} {letter.Number}".Trim(),
+            Author = stationery.CompanyName,
+            Subject = letter.Title,
+            Creator = "MatBiz",
+            Language = DocFmt.For(letter.Language).Culture.Name,
+        });
+    }
+
+    private static void Table(IContainer container, PrintLetter letter, string design, string accent) =>
+        (design == DocumentDesigns.Accent ? container.Border(0.5f).BorderColor(LetterFrame.Line) : container).Table(table =>
+        {
+            table.ColumnsDefinition(c =>
+            {
+                foreach (var column in letter.Columns)
+                {
+                    c.RelativeColumn(column.Weight);
+                }
+            });
+
+            // one cell over all columns, as in the positions of a document: one area without seams
+            table.Header(h => h.Cell().ColumnSpan((uint)letter.Columns.Count).Element(c => DocumentPdf.HeadCell(c, design, accent)).Row(r =>
+            {
+                foreach (var column in letter.Columns)
+                {
+                    var cell = r.RelativeItem(column.Weight).PaddingHorizontal(1.5f, Unit.Millimetre);
+                    (column.Right ? cell.AlignRight() : cell).Text(column.Heading);
+                }
+            }));
+
+            foreach (var row in letter.Rows)
+            {
+                for (var i = 0; i < row.Count; i++)
+                {
+                    var cell = table.Cell().Element(DocumentPdf.BodyCell);
+                    (letter.Columns[i].Right ? cell.AlignRight() : cell).Text(row[i]);
+                }
+            }
+        });
+}

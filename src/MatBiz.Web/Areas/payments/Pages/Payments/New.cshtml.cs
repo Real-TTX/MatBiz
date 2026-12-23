@@ -76,7 +76,7 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
     public string Currency => Open.Count > 0 ? Open[0].Currency : Proposal?.Currency ?? string.Empty;
 
     /// <summary>Where the form leads back.</summary>
-    public string Back => Item is not null && Open.FirstOrDefault(i => i.Id == Item) is { } item ? PaymentView.Item(item.DocumentAppId) : PaymentsModule.OpenItemPages;
+    public string BackHref => Item is not null && Open.FirstOrDefault(i => i.Id == Item) is { } item ? PaymentView.Item(item.DocumentAppId) : PaymentsModule.OpenItemPages;
 
     /// <summary>The names of the methods.</summary>
     public string? MethodName => Methods.FirstOrDefault(m => m.Value == Method)?.Label;

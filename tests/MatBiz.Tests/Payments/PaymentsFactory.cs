@@ -81,9 +81,15 @@ public sealed class PaymentsFactory : InvoicingFactory
     /// <summary>Everything the module has of a company, straight from its tables: items, bookings, allocations.</summary>
     public async Task<(int Items, int Payments, int Allocations)> CountsAsync(long company)
     {
-        async Task<int> CountAsync(string table) => await AsAsync(TestActors.Admin(company), async sp =>
-            await sp.GetRequiredService<KernelDbContext>().Database.SqlQueryRaw<int>($"SELECT count(*)::int AS \"Value\" FROM payments.\"{table}\" WHERE \"CompanyId\" = {company}").SingleAsync());
-        return (await CountAsync("OpenItem"), await CountAsync("Payment"), await CountAsync("Allocation"));
+        var counts = await AsAsync(TestActors.Admin(company), async sp => await sp.GetRequiredService<KernelDbContext>().Database.SqlQuery<string>(
+            $"""
+            SELECT concat_ws(' ',
+                (SELECT count(*) FROM payments."OpenItem" WHERE "CompanyId" = {company}),
+                (SELECT count(*) FROM payments."Payment" WHERE "CompanyId" = {company}),
+                (SELECT count(*) FROM payments."Allocation" WHERE "CompanyId" = {company})) AS "Value"
+            """).SingleAsync());
+        var parts = counts.Split(' ').Select(n => int.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        return (parts[0], parts[1], parts[2]);
     }
 
     /// <summary>

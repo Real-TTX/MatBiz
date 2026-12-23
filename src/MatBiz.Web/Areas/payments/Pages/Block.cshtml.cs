@@ -32,7 +32,7 @@ public sealed class BlockModel(OpenItemService items, IContactReader contacts, I
     public string Name { get; private set; } = string.Empty;
 
     /// <summary>Where the form leads back.</summary>
-    public string Back { get; private set; } = string.Empty;
+    public string BackHref { get; private set; } = string.Empty;
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => BookAsync(() => ShowAsync(true, ct), () => Task.FromResult<IActionResult>(Page()));
 
@@ -80,7 +80,7 @@ public sealed class BlockModel(OpenItemService items, IContactReader contacts, I
             }
 
             block = item.Block is { OfContact: false } own ? own : null;
-            (Name, Back) = (item.DocumentNumber ?? string.Empty, PaymentView.Item(item.DocumentAppId));
+            (Name, BackHref) = (item.DocumentNumber ?? string.Empty, PaymentView.Item(item.DocumentAppId));
         }
         else if (Contact is { } contactId)
         {
@@ -95,7 +95,7 @@ public sealed class BlockModel(OpenItemService items, IContactReader contacts, I
             }
 
             block = await items.ContactBlockAsync(contactId, ct);
-            (Name, Back) = (contact.Name, PaymentsModule.ContactPage + "?id=" + contactId);
+            (Name, BackHref) = (contact.Name, PaymentsModule.ContactPage + "?id=" + contactId);
         }
         else
         {

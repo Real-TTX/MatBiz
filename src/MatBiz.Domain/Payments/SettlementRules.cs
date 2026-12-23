@@ -62,7 +62,7 @@ public static class SettlementRules
     /// </summary>
     /// <returns>One share per target (zero amounts for those the money does not reach) and what is left of the money.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> is negative.</exception>
-    public static (IReadOnlyList<SettlementShare> Shares, decimal Rest) Spread(decimal amount, IReadOnlyList<SettlementTarget> targets)
+    public static (IReadOnlyList<SettlementShare> Shares, decimal Left) Spread(decimal amount, IReadOnlyList<SettlementTarget> targets)
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentOutOfRangeException.ThrowIfNegative(amount);

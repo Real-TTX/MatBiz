@@ -349,7 +349,7 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
                 CodeAsync(() => BookAsync(new AllocationInput(a, 238m), new AllocationInput(b, 238m))),
                 CodeAsync(() => BookAsync(new AllocationInput(b, 238m), new AllocationInput(a, 238m))),
                 CodeAsync(() => BookAsync(new AllocationInput(b, 238m))));
-            Assert.Contains(null, results);
+            Assert.Contains(results, r => r is null);
             Assert.All(results.Where(r => r is not null), r => Assert.Equal("nothing_open", r));
             Assert.InRange((await app.AgreeAsync(admin, first.Id)).Open, 0m, 238m);
             Assert.Equal(0m, (await app.AgreeAsync(admin, second.Id)).Open);

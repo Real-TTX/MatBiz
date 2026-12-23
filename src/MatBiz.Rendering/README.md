@@ -5,6 +5,8 @@ Designs (`classic`, `lines`, `accent`), drei Kopf-Layouts, drei Logogrößen, Fu
 dem Inhalt, dazu die Seiten als PNG für die Vorschau.
 
 - `DocumentPdf.Render(PrintDocument, PrintStationery, pdfA)` und `RenderImages(…, dpi)` zeichnen einen Beleg, `RenderPage(…, page)` nur eine Seite davon.
+- `LetterPdf.Render(PrintLetter, PrintStationery)` und `RenderImages(…, dpi)` zeichnen einen Brief, der kein Beleg ist (V-10: das Mahnschreiben):
+  Titel und Angaben, Text, Tabelle, Summen, Schluss, alles schon als Text in der Sprache des Briefs.
 - `LetterFrame` ist Kopf, Anschriftfeld und Fuß für jedes Schreiben (Beleg, Mahnung).
 - Das Druckmodell (`PrintDocument`, `PrintStationery`) trägt nur Werte: Summen kommen fertig gerechnet an, das Paket rechnet nichts.
 - `PrintLabels.For(language)`: die festen Wörter des Papiers auf Deutsch und Englisch; Zahlen und Datum in der Sprache des Belegs (`DocFmt`).
