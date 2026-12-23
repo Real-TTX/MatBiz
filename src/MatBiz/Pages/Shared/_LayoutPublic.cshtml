@@ -3,7 +3,7 @@
 @{
     // A page for somebody without an account (a shared document, V-11; IBizHost.PublicLayout): MatUi and the page, no menu, no installable app, no name of ours in the
     // title. ViewData["Language"] is the language of the page.
-    var language = ViewData["Language"] as string ?? BizLanguages.Current;
+    var language = ViewData["Language"] as string ?? MatBiz.Kernel.Texts.BizLanguages.Current;
 }
 <!DOCTYPE html>
 <html @Root.PublicAttributes(language)>

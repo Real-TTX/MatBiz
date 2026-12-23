@@ -11,6 +11,7 @@ using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Settings;
+using MatBiz.Kernel.Texts;
 using MatBiz.Rendering;
 using Microsoft.EntityFrameworkCore;
 
