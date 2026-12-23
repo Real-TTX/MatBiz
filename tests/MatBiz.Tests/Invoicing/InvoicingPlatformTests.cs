@@ -167,8 +167,12 @@ public sealed class InvoicingPlatformTests(InvoicingFactory app)
         (await app.AsAsync(actor, sp => sp.GetRequiredService<IRecordContributions>().TabsAsync(new RecordRef(ContactInvoices.ContactType, contact))))
             .Where(t => t.Key == ContactInvoices.Key).Select(t => ((string, string, int?)?)(t.Key, t.Title, t.Count)).SingleOrDefault();
 
-    private async Task<MenuItemDto> MenuAsync(BizActor actor) =>
-        (await app.AsAsync(actor, sp => sp.GetRequiredService<MenuService>().BuildAsync())).AllItems.Single(i => i.Href == "/invoicing/Invoices");
+    /// <summary>The menu item as the next page shows it: a request that changes something forgets the kept counts, a call of a service does not.</summary>
+    private async Task<MenuItemDto> MenuAsync(BizActor actor)
+    {
+        app.Services.GetRequiredService<MenuBadgeCache>().Forget(actor.CompanyId);
+        return (await app.AsAsync(actor, sp => sp.GetRequiredService<MenuService>().BuildAsync())).AllItems.Single(i => i.Href == "/invoicing/Invoices");
+    }
 
     private async Task<TileDto?> TileAsync(BizActor actor) =>
         (await app.AsAsync(actor, sp => sp.GetRequiredService<IHome>().LoadAsync())).Tiles.SingleOrDefault(t => t.Id == "invoicing.receivables");

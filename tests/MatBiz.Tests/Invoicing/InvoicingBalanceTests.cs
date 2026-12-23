@@ -134,7 +134,7 @@ public sealed class InvoicingBalanceTests(InvoicingFactory app)
     }
 
     [DatabaseFact]
-    public async Task Of_two_parts_that_want_the_same_pieces_one_is_issued()
+    public async Task Two_parts_that_want_the_same_pieces_never_both_go_out()
     {
         var company = await app.CompanyAsync();
         var admin = TestActors.Admin(company);
@@ -147,14 +147,21 @@ public sealed class InvoicingBalanceTests(InvoicingFactory app)
             drafts.Add(await app.DocsAsync(admin, d => d.UpdateAsync(part.Id, input with { Lines = [.. input.Lines.Select(l => l with { Quantity = 6m })] }, part.Revision)));
         }
 
-        // each is refused as long as the other one holds its six; without the other one it goes through
+        // a draft holds its pieces too: six and six of nine are too many for both, whoever is first
         app.Probe.IssueDelay[company] = TimeSpan.FromMilliseconds(200);
         var codes = await Task.WhenAll(drafts.Select(d => CodeAsync(() => app.IssueAsync(admin, d))));
         app.Probe.IssueDelay.Clear();
-        Assert.True(codes.Count(c => c is null) <= 1, string.Join(", ", codes));
-        var taken = Assert.Single(await app.DocsAsync(admin, d => d.OpenQuantitiesAsync(order.Id, InvoicingDocuments.Invoice))).Taken;
-        Assert.InRange(taken, 0m, 9m);
-        Assert.Equal(6m * codes.Count(c => c is null), taken);
+        Assert.Equal(["document_problems", "document_problems"], codes);
+        Assert.All(await Task.WhenAll(drafts.Select(d => app.GetAsync(admin, d.Id))), d => Assert.Equal((InvoiceStates.Draft, null), (d.State, d.Number)));
+
+        // without the other one it goes through, and then three are left
+        await app.DocsAsync(admin, async d =>
+        {
+            await d.DeleteDraftAsync(drafts[1].Id, drafts[1].Revision);
+            return true;
+        });
+        Assert.Equal("RE-2026-0001", (await app.IssueAsync(admin, drafts[0])).Number);
+        Assert.Equal(3m, Assert.Single(await app.DocsAsync(admin, d => d.OpenQuantitiesAsync(order.Id, InvoicingDocuments.Invoice))).Open);
     }
 
     [DatabaseFact]
