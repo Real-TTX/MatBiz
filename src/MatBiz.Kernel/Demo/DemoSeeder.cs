@@ -37,9 +37,10 @@ public sealed class DemoSeeder(IServiceScopeFactory scopes, TimeProvider clock, 
             // a scope of its own per seeder: a module's DbContext starts empty, as in a request
             using var scope = scopes.CreateScope();
             var host = scope.ServiceProvider.GetRequiredService<IBizHost>();
-            var seeder = scope.ServiceProvider.GetServices<IDemoData>().Single(s => s.Key == key);
             using (host.RunAs(BizActor.System(context.CompanyId)))
             {
+                // made for the company: a contract of another module (IContactReader) is chosen when it is made and is the empty one without a company
+                var seeder = scope.ServiceProvider.GetServices<IDemoData>().Single(s => s.Key == key);
                 logger.LogInformation("Demo data {Order} {Key} ...", order, key);
                 await seeder.SeedAsync(context, ct);
             }
