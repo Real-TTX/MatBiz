@@ -149,7 +149,7 @@ public sealed class CloudMailTransport : IMailTransport
     private async Task<Exception> UnheardAsync(BizException reason)
     {
         await PauseAsync(reason.Code, CloudMailPause.Short);
-        return new MailTransportException(reason) { IsFinal = true };
+        return new MailTransportException(reason) { IsFinal = true, MayHaveArrived = true };
     }
 
     private async Task<DateTimeOffset> PauseAsync(string code, TimeSpan length)

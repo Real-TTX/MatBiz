@@ -287,4 +287,8 @@ public static class MailEvents
 /// <param name="To">The recipients.</param>
 /// <param name="Attempt">The number of the attempt.</param>
 /// <param name="Error">The reason in words (failed only).</param>
-public sealed record MailEvent(Guid Delivery, string? Template, RecordRef? Record, IReadOnlyList<string> To, int Attempt, string? Error);
+public sealed record MailEvent(Guid Delivery, string? Template, RecordRef? Record, IReadOnlyList<string> To, int Attempt, string? Error)
+{
+    /// <summary>Failed only: nobody can say whether the mail went out (C-05). Who sent it for a purpose shows that and does not send it once more by itself (V-10).</summary>
+    public bool Unclear { get; init; }
+}

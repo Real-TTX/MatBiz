@@ -85,6 +85,9 @@ public sealed class MailTransportException : Exception
     /// can still send it again.
     /// </summary>
     public bool IsFinal { get; init; }
+
+    /// <summary>Nobody can say whether the mail went out (C-05): its event says so (V-10), and who sent it for a purpose does not send it once more by itself.</summary>
+    public bool MayHaveArrived { get; init; }
 }
 
 /// <summary>

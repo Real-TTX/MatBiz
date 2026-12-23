@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Mail;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Settings;
@@ -8,13 +9,17 @@ using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Settings;
+using MatBiz.Kernel.Todos;
 using MatBiz.Kernel.Transfer;
 using MatBiz.Payments.Business;
 using MatBiz.Payments.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Payments;
 
@@ -52,6 +57,9 @@ public sealed class PaymentsModule : BizModule
     /// <summary>The icon of the module and of a payment.</summary>
     public const string PaymentIcon = "dollar";
 
+    /// <summary>The icon of dunning and its letters.</summary>
+    public const string NoticeIcon = "mail";
+
     /// <summary>The page of the open items.</summary>
     public const string OpenItemPages = "/payments/OpenItems";
 
@@ -60,6 +68,12 @@ public sealed class PaymentsModule : BizModule
 
     /// <summary>The page of the dunning run.</summary>
     public const string DunningPages = "/payments/Dunning";
+
+    /// <summary>The page of the letters.</summary>
+    public const string NoticePages = DunningPages + "/Notices";
+
+    /// <summary>The page of the levels.</summary>
+    public const string LevelPages = DunningPages + "/Levels";
 
     /// <summary>The page of an item, by its document (<c>?id=</c>).</summary>
     public const string DocumentPage = "/payments/Document";
@@ -88,7 +102,8 @@ public sealed class PaymentsModule : BizModule
         .Right(Manage, "payments.Right.Manage", RightLevel.Manager)
         .Menu(
             new MenuEntry("payments.Menu.OpenItems", OpenItemPages, "list-checks", Read, Order: 10),
-            new MenuEntry("payments.Menu.Payments", PaymentPages, PaymentIcon, Read, Order: 20))
+            new MenuEntry("payments.Menu.Payments", PaymentPages, PaymentIcon, Read, Order: 20),
+            new MenuEntry("payments.Menu.Dunning", DunningPages, NoticeIcon, Dunning, Order: 30))
         .Create("payments.New.Payment", PaymentPages + "/New", PaymentIcon, Record, order: 60)
         .Setting(new SettingDefinition(GraceDaysKey, "payments.Setting.GraceDays", SettingType.Number)
         {
@@ -110,17 +125,26 @@ public sealed class PaymentsModule : BizModule
             new LookupSeed("card", "payments.Method.Card"),
             new LookupSeed("direct-debit", "payments.Method.DirectDebit"),
             new LookupSeed("online", "payments.Method.Online"))
+        .NumberRange(NoticeRange, "payments.Range.Notice", "MA-{YYYY}-{NNNN}")
+        .MailTemplate(DunningDefaults.Templates[0], "payments.Template.1", DunningLetters.Placeholders, "payments.Template.1.Subject", "payments.Template.1.Body")
+        .MailTemplate(DunningDefaults.Templates[1], "payments.Template.2", DunningLetters.Placeholders, "payments.Template.2.Subject", "payments.Template.2.Body")
+        .MailTemplate(DunningDefaults.Templates[2], "payments.Template.3", DunningLetters.Placeholders, "payments.Template.3.Subject", "payments.Template.3.Body")
         .Event<ReceivedPaymentDto>(PaymentsEvents.PaymentRecorded, 1, "payments.Event.PaymentRecorded")
         .Event<ReceivedPaymentDto>(PaymentsEvents.PaymentReversed, 1, "payments.Event.PaymentReversed")
         .Event<OpenItemEvent>(PaymentsEvents.ItemChanged, 1, "payments.Event.ItemChanged")
+        .Event<DunningEvent>(PaymentsEvents.DunningSent, 1, "payments.Event.DunningSent")
         .On<InvoiceEventHandler>(InvoicingEvents.InvoiceIssued)
         .On<InvoiceEventHandler>(InvoicingEvents.CreditNoteIssued)
         .On<InvoiceEventHandler>(InvoicingEvents.InvoiceCancelled)
+        .On<NoticeMailHandler>(MailEvents.Sent)
+        .On<NoticeMailHandler>(MailEvents.Failed)
         .Database<PaymentsDbContext>()
         .Provides<IPaymentBooking, PaymentBooking>()
         .Provides<IReceivablesReader, ReceivablesReader>()
         .RecordType(PaymentsNames.PaymentRecord, "payments.Record.Payment", PaymentIcon, PaymentPages + "/Details?id={id}", Read)
         .RecordSource<PaymentSource>()
+        .RecordType(PaymentsNames.NoticeRecord, "payments.Record.Notice", NoticeIcon, DunningPages + "/Notice?id={id}", Read)
+        .RecordSource<NoticeSource>()
         .RecordActions<InvoicePaymentActions>()
         .RecordActions<CreditNotePaymentActions>()
         .RecordTabs<InvoicePaymentsTab>()
@@ -136,6 +160,11 @@ public sealed class PaymentsModule : BizModule
         services.AddScoped(sp => new ItemLedger(sp.GetRequiredService<PaymentScope>()));
         services.AddScoped(sp => new OpenItemService(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>()));
         services.AddScoped(sp => new PaymentService(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<ILookups>()));
+        services.AddScoped(sp => new DunningLetters(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<ILogger<DunningLetters>>()));
+        services.AddScoped(sp => new DunningService(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<ItemLedger>(), sp.GetRequiredService<DunningLetters>()));
+        services.AddScoped(sp => new NoticeMailHandler(sp.GetRequiredService<DunningLetters>()));
+        services.AddNumberUsage<NoticeNumbers>();
+        services.AddTodoSource<DunningTodoSource>();
         services.AddScoped(sp => new PaymentBooking(sp.GetRequiredService<PaymentService>(), sp.GetRequiredService<PaymentScope>()));
         services.AddScoped(sp => new ReceivablesReader(sp.GetRequiredService<PaymentScope>(), sp.GetRequiredService<PaymentService>()));
         services.AddScoped(sp => new InvoiceEventHandler(sp.GetRequiredService<ItemLedger>()));
@@ -148,6 +177,11 @@ public sealed class PaymentsModule : BizModule
         }));
         services.AddSingleton(new ListSource(PaymentList.Id, PaymentPages, (sp, _) => Task.FromResult(
             sp.GetRequiredService<IBizHost>().Actor.Has(Read) ? sp.GetRequiredService<PaymentService>().ListDefinition() : null)));
+        services.AddSingleton(new ListSource(DunningNoticeList.Id, NoticePages, (sp, _) =>
+        {
+            var dunning = sp.GetRequiredService<DunningService>();
+            return Task.FromResult(dunning.MayRead ? dunning.ListDefinition() : null);
+        }));
         services.AddDemoData<PaymentsDemo>();
     }
 
@@ -157,5 +191,6 @@ public sealed class PaymentsModule : BizModule
         ArgumentNullException.ThrowIfNull(context);
         await DunningDefaults.EnsureAsync(context.Services.GetRequiredService<PaymentScope>(), ct);
         await context.Services.GetRequiredService<ItemLedger>().CatchUpAsync(ct);
+        await context.Services.GetRequiredService<DunningLetters>().CatchUpAsync(ct);
     }
 }

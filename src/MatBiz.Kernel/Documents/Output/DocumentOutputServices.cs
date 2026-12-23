@@ -17,7 +17,7 @@ namespace MatBiz.Kernel.Documents.Output;
 internal static class DocumentOutputServices
 {
     /// <summary>
-    /// The licence of the drawer, <see cref="StationeryService"/>, <see cref="IDocumentOutput"/>, the builder of the print model, the step of the issue
+    /// The licence of the drawer, <see cref="StationeryService"/>, <see cref="IDocumentOutput"/>, the builder of the print model, <see cref="ILetterOutput"/> for the letters of the modules (V-10), the step of the issue
     /// that stores the PDF (in the kernel's manifest, so it runs for every document type), before it the step that stores the XML of an e-invoice
     /// (V-08) with the setting <c>doc.einvoice.defaultFormat</c>, and the step of the section <c>templates</c> of an industry.
     /// </summary>
@@ -39,6 +39,8 @@ internal static class DocumentOutputServices
             sp.GetRequiredService<IDocumentTypes>()));
         services.TryAddScoped<IDocumentOutput>(sp => new DocumentOutput(
             sp.GetRequiredService<IDocuments>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<PrintDocumentBuilder>(), sp.GetRequiredService<KernelDbContext>()));
+        services.TryAddScoped<ILetterOutput>(sp => new LetterOutput(
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<StationeryService>(), sp.GetRequiredService<ITaxProfiles>()));
         services.TryAddScoped(sp => new PdfIssueStep(sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<PrintDocumentBuilder>()));
         services.TryAddScoped(sp => new EInvoiceDataBuilder(sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<ITaxProfiles>(), sp.GetRequiredService<ILineExtensions>(), sp.GetRequiredService<ICompanyReader>()));
         services.TryAddScoped(sp => new EInvoiceIssueStep(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<EInvoiceDataBuilder>()));

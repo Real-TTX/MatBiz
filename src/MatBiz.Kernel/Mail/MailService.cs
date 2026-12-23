@@ -321,7 +321,7 @@ public sealed class MailService : IMail
         foreach (var row in rows)
         {
             var language = (await CompanyAsync(row.CompanyId, ct)).Language;
-            Fail(row, Text.In(language, row.Way == MailWay.MatCloud ? "connections.MatCloud.Mail.Unknown" : "mail.Error.Unsettled"));
+            Fail(row, Text.In(language, row.Way == MailWay.MatCloud ? "connections.MatCloud.Mail.Unknown" : "mail.Error.Unsettled"), unclear: true);
         }
 
         await _db.SaveChangesAsync(ct);
@@ -426,7 +426,7 @@ public sealed class MailService : IMail
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Mail {Delivery} could not be sent over {Way}", row.AppId, way);
-            return await SaveAsync(row, MailErrors.Describe(ex, language), attempt, final: ex is MailTransportException { IsFinal: true }, now, counted: true);
+            return await SaveAsync(row, MailErrors.Describe(ex, language), attempt, final: ex is MailTransportException { IsFinal: true }, now, counted: true, unclear: ex is MailTransportException { MayHaveArrived: true });
         }
 
         row.State = MailDeliveryState.Sent;
@@ -477,7 +477,7 @@ public sealed class MailService : IMail
     }
 
     /// <summary>The attempt failed: the next one after a pause, or failed for good.</summary>
-    private async Task<string> SaveAsync(MailDelivery row, string why, Attempt attempt, bool final, DateTimeOffset now, bool counted = false)
+    private async Task<string> SaveAsync(MailDelivery row, string why, Attempt attempt, bool final, DateTimeOffset now, bool counted = false, bool unclear = false)
     {
         if (!counted)
         {
@@ -487,7 +487,7 @@ public sealed class MailService : IMail
 
         if (final || attempt != Attempt.Queued || row.Attempts >= MaxAttempts)
         {
-            Fail(row, why);
+            Fail(row, why, unclear);
         }
         else
         {
@@ -500,20 +500,20 @@ public sealed class MailService : IMail
         return row.Error!;
     }
 
-    private void Fail(MailDelivery row, string why)
+    private void Fail(MailDelivery row, string why, bool unclear = false)
     {
         row.State = MailDeliveryState.Failed;
         row.NextAttemptAt = null;
         row.Error = Cut(why);
-        Publish(MailEvents.Failed, row, row.Error);
+        Publish(MailEvents.Failed, row, row.Error, unclear);
     }
 
-    private void Publish(string name, MailDelivery row, string? error)
+    private void Publish(string name, MailDelivery row, string? error, bool unclear = false)
     {
         // the events of the sending carry the correlation of the call that queued the mail (work in the background keeps its cause)
         using var cause = row.CorrelationId is { } correlation ? _host.RunAs(_host.Actor with { CorrelationId = correlation }) : null;
         var record = row.RecordType is { } type && row.RecordId is { } id ? new RecordRef(type, id) : null;
-        _db.Publish(name, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, [.. MailLimits.Split(row.To).Concat(MailLimits.Split(row.Cc))], row.Attempts, error));
+        _db.Publish(name, MailEvents.Version, new MailEvent(row.AppId, row.TemplateKey, record, [.. MailLimits.Split(row.To).Concat(MailLimits.Split(row.Cc))], row.Attempts, error) { Unclear = unclear });
     }
 
     private static string Cut(string text) => text.Length > MailErrors.Length ? text[..MailErrors.Length] : text;

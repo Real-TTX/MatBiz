@@ -57,9 +57,6 @@ public sealed record DunningCandidateDto
     /// <summary>The day until which it is to be paid.</summary>
     public DateOnly PayUntil { get; init; }
 
-    /// <summary>Whether a mail could be sent: the contact has an address.</summary>
-    public bool HasEmail { get; init; }
-
     public IReadOnlyList<DunningCandidateItemDto> Items { get; init; } = [];
 }
 
@@ -159,6 +156,9 @@ public record DunningNoticeDto
 /// <summary>A dunning letter with its invoices.</summary>
 public sealed record DunningNoticeDetailDto : DunningNoticeDto
 {
+    /// <summary>What the company owed the contact and was taken off.</summary>
+    public decimal Credit { get; init; }
+
     /// <summary>The invoices it names.</summary>
     public IReadOnlyList<DunningCandidateItemDto> Items { get; init; } = [];
 

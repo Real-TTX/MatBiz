@@ -308,6 +308,17 @@ internal sealed class ItemLedger(PaymentScope scope)
 #pragma warning restore EF1003
     }
 
+    /// <summary>Holds a dunning letter: who makes its PDF, sends its mail or hears of that mail waits for the others.</summary>
+    public async Task HoldNoticeAsync(Guid notice, CancellationToken ct)
+    {
+#pragma warning disable EF1003
+        await Db.Database.ExecuteSqlRawAsync(
+            "SELECT 1 FROM \"" + Db.DatabaseSchema + "\".\"DunningNotice\" WHERE \"CompanyId\" = {0} AND \"AppId\" = {1} FOR NO KEY UPDATE",
+            [Db.CurrentCompanyId, notice],
+            ct);
+#pragma warning restore EF1003
+    }
+
     /// <summary>Lets the running transaction alone work on <paramref name="name"/> in the company; every other one that names it waits.</summary>
     public async Task HoldNameAsync(string name, CancellationToken ct)
     {

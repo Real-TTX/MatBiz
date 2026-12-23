@@ -368,16 +368,19 @@ internal sealed class PrintDocumentBuilder(
     /// The address in the window: the billing address of the snapshot, the country in capitals when it is not the company's. An address without a name
     /// or a country takes the contact's, as the e-invoice does (<see cref="EInvoiceDataBuilder"/>): paper and XML name the same buyer.
     /// </summary>
-    private static List<string> Recipient(DocumentDto document, string companyCountry)
+    private static List<string> Recipient(DocumentDto document, string companyCountry) => Recipient(
+        document.BillingAddress, document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson, document.Contact?.Country, companyCountry);
+
+    /// <summary>The lines in the window: an address, under the name of the contact when it has none of its own; the country only when it is another one than the company's.</summary>
+    internal static List<string> Recipient(DocumentAddressDto? address, string? name, string? nameLine2, string? person, string? contactCountry, string companyCountry)
     {
-        var address = document.BillingAddress;
         if (address is null)
         {
-            return [.. new[] { document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson }.OfType<string>().Where(l => l.Trim().Length > 0).Select(l => l.Trim())];
+            return [.. new[] { name, nameLine2, person }.OfType<string>().Where(l => l.Trim().Length > 0).Select(l => l.Trim())];
         }
 
         var named = !string.IsNullOrWhiteSpace(address.Name);
-        var country = (string.IsNullOrWhiteSpace(address.Country) ? document.Contact?.Country : address.Country)?.Trim().ToUpperInvariant();
+        var country = (string.IsNullOrWhiteSpace(address.Country) ? contactCountry : address.Country)?.Trim().ToUpperInvariant();
         string? countryLine = null;
         if (!string.IsNullOrEmpty(country) && !string.Equals(country, companyCountry, StringComparison.OrdinalIgnoreCase))
         {
@@ -392,7 +395,7 @@ internal sealed class PrintDocumentBuilder(
         }
 
         var place = string.Join(' ', new[] { address.PostalCode, address.City }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
-        return [.. new[] { named ? address.Name : document.Contact?.Name, named ? address.NameLine2 : document.Contact?.NameLine2, address.ContactPerson, address.Street, address.Street2, place, countryLine }
+        return [.. new[] { named ? address.Name : name, named ? address.NameLine2 : nameLine2, address.ContactPerson, address.Street, address.Street2, place, countryLine }
             .OfType<string>().Select(l => l.Trim()).Where(l => l.Length > 0)];
     }
 
