@@ -1,11 +1,16 @@
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Mail;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Mail;
 using MatBiz.Kernel.Settings;
+using MatBiz.Sales;
 using MatBiz.Tests.Payments;
+using MatBiz.Tests.Sales;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using MimeKit;
@@ -57,6 +62,21 @@ internal static class DispatchKit
     /// <summary>An issued quote ("Als versendet markieren").</summary>
     public static async Task<DocumentDto> QuoteAsync(this PaymentsFactory app, BizActor actor, string? to, Func<DocumentInput, DocumentInput>? change = null) =>
         await app.ActAsync(actor, await app.QuoteDraftAsync(actor, to, change), QuoteActions.Send);
+
+    /// <summary>Whether the delivery notes of <paramref name="company"/> are printed with prices from now on.</summary>
+    public static Task DeliveryPricesAsync(this PaymentsFactory app, long company, bool show) => app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<SettingsService>().SaveAsync(
+        ModuleIds.Sales, SettingScope.Company, new SettingsInput(new Dictionary<string, string?> { [SalesModule.DeliveryShowPrices] = show ? "true" : "false" })));
+
+    /// <summary>An issued delivery note to a new customer with the address <paramref name="to"/>.</summary>
+    public static async Task<DeliveryDto> DeliveryForMailAsync(this PaymentsFactory app, BizActor actor, string? to)
+    {
+        var input = await app.InputAsync(actor, SalesDocuments.Order, await app.CustomerAsync(actor, c => c with { Email = to }), Invoicing.InvoicingFactory.Line("Lautsprecher", 2m, 100m));
+        var order = await app.DocsAsync(actor, d => d.CreateAsync(SalesDocuments.Order, input));
+        return await app.ShipAsync(actor, await app.ActAsync(actor, order, OrderActions.Confirm));
+    }
+
+    /// <summary>Sends the mail of a dispatch once more, as "Erneut senden" in the mail log does.</summary>
+    public static Task<MailDeliveryDto> RetryAsync(this PaymentsFactory app, BizActor actor, DispatchDto dispatch) => app.AsAsync(actor, sp => sp.GetRequiredService<IMail>().RetryAsync(dispatch.MailId!.Value));
 
     /// <summary>The mails that went to <paramref name="to"/>.</summary>
     public static IReadOnlyList<MimeMessage> MailsTo(this PaymentsFactory app, string to) => [.. app.Transport.Sent.Where(m => m.To.ToString().Contains(to, StringComparison.Ordinal))];

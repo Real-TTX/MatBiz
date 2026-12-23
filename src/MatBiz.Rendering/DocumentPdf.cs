@@ -10,6 +10,11 @@ namespace MatBiz.Rendering;
 /// <param name="Pages">How many pages the document has.</param>
 public sealed record PageImage(byte[]? Png, int Pages);
 
+/// <summary>The first pages of a document as images (<see cref="DocumentPdf.RenderPages"/>).</summary>
+/// <param name="Png">The pages, the first one first.</param>
+/// <param name="Pages">How many pages the document has.</param>
+public sealed record PageImages(IReadOnlyList<byte[]> Png, int Pages);
+
 /// <summary>
 /// Draws a document as an A4 PDF (taken over from MatBill's <c>InvoicePdf</c>): the frame of <see cref="LetterFrame"/> (logo, address in the
 /// window, footer), title and facts beside the address, subject and introduction, the positions, the totals, the notes of the tax cases, the
@@ -57,12 +62,30 @@ public static class DocumentPdf
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled; it is looked at on every page.</exception>
     public static PageImage RenderPage(PrintDocument document, PrintStationery stationery, int page, int dpi = 96, CancellationToken ct = default)
     {
+        var (images, pages) = Draw(document, stationery, total => page <= total ? page : 0, dpi, ct);
+        return new PageImage(page >= 1 && page <= pages ? images[page - 1] : null, pages);
+    }
+
+    /// <summary>
+    /// The first pages as PNG images, at most <paramref name="most"/> of them, and how many pages the document has. No page after them is made into an image.
+    /// </summary>
+    /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled; it is looked at on every page.</exception>
+    public static PageImages RenderPages(PrintDocument document, PrintStationery stationery, int most, int dpi = 96, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(most, 1);
+        var (images, pages) = Draw(document, stationery, _ => most, dpi, ct);
+        return new PageImages([.. images.Take(Math.Min(most, pages))], pages);
+    }
+
+    /// <summary>The images up to the page <paramref name="last"/> says when it knows how many there are, and how many there are.</summary>
+    private static (List<byte[]> Images, int Pages) Draw(PrintDocument document, PrintStationery stationery, Func<int, int> last, int dpi, CancellationToken ct)
+    {
         RenderingSetup.Configure();
         var pages = 0;
         var images = Build(document, stationery, false, Shows)
             .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi })
             .ToList();
-        return new PageImage(page >= 1 && page <= pages ? images[page - 1] : null, pages);
+        return (images, pages);
 
         // the pages are laid out twice: first to count them (no total yet, nothing is made into an image), then to draw them
         bool Shows(ShowIfContext context)
@@ -74,7 +97,7 @@ public static class DocumentPdf
             }
 
             pages = total;
-            return page <= total && context.PageNumber <= page;
+            return context.PageNumber <= last(total);
         }
     }
 

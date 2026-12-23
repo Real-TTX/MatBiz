@@ -120,6 +120,44 @@ public sealed class DunningMailTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_letter_whose_mail_is_unclear_stays_so_when_a_later_attempt_fails()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var (to, item, _) = await DueAsync(admin);
+        Exception? answer = new MailTransportException("Keine Antwort.") { IsFinal = true, MayHaveArrived = true };
+        app.Transport.Answer = m => m.To.ToString().Contains(to, StringComparison.Ordinal) ? answer : null;
+        try
+        {
+            var notice = Assert.Single((await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([item], SendMail: true)))).Notices);
+            await app.SendMailAsync();
+            Assert.Equal((DunningMailState.Unclear, false), await StateAsync(admin, notice.Id));
+
+            // from the mail log: this time it surely did not go out, but the first one may have arrived
+            var record = new Contracts.Records.RecordRef(PaymentsNames.NoticeRecord, notice.Id);
+            var mail = Assert.Single(await app.AsAsync(admin, sp => sp.GetRequiredService<IMail>().ForRecordAsync(record))).Id;
+            answer = new MailTransportException("Keine Verbindung.") { IsFinal = true };
+            await RetryAsync(mail);
+            Assert.Equal((DunningMailState.Unclear, false), await StateAsync(admin, notice.Id));
+            Assert.Equal("mail_unclear", await CodeAsync(() => SendAsync(admin, notice.Id)));
+
+            // and now it went out
+            answer = null;
+            await RetryAsync(mail);
+            Assert.Equal((DunningMailState.Sent, false), await StateAsync(admin, notice.Id));
+        }
+        finally
+        {
+            app.Transport.Answer = null;
+        }
+
+        async Task RetryAsync(Guid mail)
+        {
+            await app.AsAsync(admin, sp => sp.GetRequiredService<IMail>().RetryAsync(mail));
+            await app.DispatchAsync();
+        }
+    }
+
+    [DatabaseFact]
     public async Task A_letter_whose_invoices_are_settled_is_not_sent_any_more()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());

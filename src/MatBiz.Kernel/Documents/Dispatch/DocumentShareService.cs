@@ -6,6 +6,7 @@ using MatBiz.Contracts.Rights;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
+using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Settings;
@@ -39,6 +40,9 @@ public sealed class DocumentShareService
 
     /// <summary>The most characters of a password.</summary>
     public const int MaxPassword = 100;
+
+    /// <summary>How many pages a link shows as pictures (never more than <see cref="IDocumentOutput.MaxPreviewPages"/>); the PDF has them all.</summary>
+    public const int SharedPages = 10;
 
     /// <summary>The path of the page of a link.</summary>
     public const string Path = "/s/";

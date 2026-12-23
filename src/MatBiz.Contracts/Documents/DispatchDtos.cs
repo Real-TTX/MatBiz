@@ -126,6 +126,11 @@ public sealed record DispatchProposalDto
     public bool CanMail { get; init; }
 
     /// <summary>
+    /// Whether the mail goes to <see cref="To"/> and <see cref="Cc"/> as they stand here and to nobody else: the paper shows prices the person may not see.
+    /// </summary>
+    public bool RecipientFixed { get; init; }
+
+    /// <summary>
     /// Which mail with the document this would be (1 for the first). Sent back in <see cref="DispatchInput.Attempt"/> it makes sure that two people or two clicks
     /// never send the same mail twice.
     /// </summary>

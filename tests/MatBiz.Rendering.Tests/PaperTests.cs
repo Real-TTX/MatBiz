@@ -148,11 +148,28 @@ public sealed class PaperTests
     }
 
     [Fact]
+    public void The_first_pages_come_in_one_drawing_with_how_many_there_are()
+    {
+        var doc = Samples.Invoice([.. Enumerable.Range(1, 90).Select(i => Samples.Item(i, $"Position {i}", 1m, 10m))]);
+        var all = DocumentPdf.RenderImages(doc, Samples.Stationery(), 72);
+        Assert.True(all.Count >= 3, $"{all.Count} pages");
+        foreach (var most in new[] { 1, 2, all.Count, all.Count + 5 })
+        {
+            var first = DocumentPdf.RenderPages(doc, Samples.Stationery(), most, 72);
+            Assert.Equal((Math.Min(most, all.Count), all.Count), (first.Png.Count, first.Pages));
+            Assert.All(first.Png.Zip(all), p => Samples.SamePicture(p.Second, p.First));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => DocumentPdf.RenderPages(doc, Samples.Stationery(), 0, 72));
+    }
+
+    [Fact]
     public void Drawing_a_page_ends_with_the_request()
     {
         using var gone = new CancellationTokenSource();
         gone.Cancel();
         Assert.Throws<OperationCanceledException>(() => DocumentPdf.RenderPage(Samples.Invoice(), Samples.Stationery(), 1, 72, gone.Token));
+        Assert.Throws<OperationCanceledException>(() => DocumentPdf.RenderPages(Samples.Invoice(), Samples.Stationery(), 1, 72, gone.Token));
     }
 
     [Fact]
