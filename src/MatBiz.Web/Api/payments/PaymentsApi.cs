@@ -52,15 +52,15 @@ public sealed class PaymentsApi : IModuleApi
             .RequireRight(PaymentsModule.Manage)
             .Produces<OpenItemDetailDto>();
 
-        module.MapPost("/open-items/{id:guid}/write-off", (Guid id, WriteOffInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await payments.WriteOffAsync(id, input, ct))))
+        module.MapPost("/open-items/{id:guid}/write-off", (Guid id, WriteOffInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, input.Id, () => payments.WriteOffAsync(id, input, ct), ct)))
             .RequireRight(PaymentsModule.Manage)
-            .Produces<PaymentDto>();
+            .Produces<PaymentDto>(StatusCodes.Status201Created);
 
-        module.MapPost("/open-items/offset", (OffsetInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await payments.OffsetAsync(input, ct))))
+        module.MapPost("/open-items/offset", (OffsetInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, input.Id, () => payments.OffsetAsync(input, ct), ct)))
             .RequireRight(PaymentsModule.Record)
-            .Produces<PaymentDto>();
+            .Produces<PaymentDto>(StatusCodes.Status201Created);
     }
 
     private static void Payments(RouteGroupBuilder module)
@@ -70,11 +70,8 @@ public sealed class PaymentsApi : IModuleApi
             .RequireRight(PaymentsModule.Read)
             .Produces<PageResult<PaymentDto>>();
 
-        module.MapPost("/payments", (PaymentInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(async () =>
-        {
-            var payment = await payments.RecordAsync(input, ct);
-            return Results.Created($"payments/{payment.Id}", payment);
-        }))
+        module.MapPost("/payments", (PaymentInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, input.Id, () => payments.RecordAsync(input, ct), ct)))
             .RequireRight(PaymentsModule.Record)
             .Produces<PaymentDto>(StatusCodes.Status201Created);
 
@@ -84,11 +81,8 @@ public sealed class PaymentsApi : IModuleApi
             .RequireRight(PaymentsModule.Read)
             .Produces<PaymentProposalDto>();
 
-        module.MapPost("/payments/refund", (RefundInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(async () =>
-        {
-            var payment = await payments.RefundAsync(input, ct);
-            return Results.Created($"payments/{payment.Id}", payment);
-        }))
+        module.MapPost("/payments/refund", (RefundInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, input.Id, () => payments.RefundAsync(input, ct), ct)))
             .RequireRight(PaymentsModule.Record)
             .Produces<PaymentDto>(StatusCodes.Status201Created);
 
@@ -97,14 +91,33 @@ public sealed class PaymentsApi : IModuleApi
             .RequireRight(PaymentsModule.Read)
             .Produces<PaymentDto>();
 
-        module.MapPost("/payments/{id:guid}/allocate", (Guid id, AllocateInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await payments.AllocateAsync(id, input, ct))))
+        module.MapPost("/payments/{id:guid}/allocate", (Guid id, AllocateInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, input.Id, () => payments.AllocateAsync(id, input, ct), ct)))
             .RequireRight(PaymentsModule.Record)
-            .Produces<PaymentDto>();
+            .Produces<PaymentDto>(StatusCodes.Status201Created);
 
-        module.MapPost("/payments/{id:guid}/reverse", (Guid id, ReverseInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(async () =>
-            Results.Ok(await payments.ReverseAsync(id, input, ct))))
+        module.MapPost("/payments/{id:guid}/reverse", (Guid id, ReverseInput input, PaymentService payments, CancellationToken ct) => CompanyApi.Run(() =>
+            BookAsync(payments, null, () => payments.ReverseAsync(id, input, ct), ct)))
             .RequireRight(PaymentsModule.Record)
-            .Produces<PaymentDto>();
+            .Produces<PaymentDto>(StatusCodes.Status201Created);
+    }
+
+    /// <summary>Answers a booking with 201 and its address; one whose id is there already (a call that came twice) with 200 and what was booked then.</summary>
+    private static async Task<IResult> BookAsync(PaymentService payments, Guid? id, Func<Task<PaymentDto>> book, CancellationToken ct)
+    {
+        try
+        {
+            var payment = await book();
+            return Results.Created("/api/apps/v1/payments/payments/" + payment.Id.ToString("D"), payment);
+        }
+        catch (BizException ex) when (ex.Code == "id_taken")
+        {
+            if (await payments.GetAsync(id!.Value, ct) is { } known)
+            {
+                return Results.Ok(known);
+            }
+
+            throw;
+        }
     }
 }

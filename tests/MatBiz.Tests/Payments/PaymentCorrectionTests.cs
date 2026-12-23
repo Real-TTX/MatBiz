@@ -150,11 +150,17 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
         }
     }
 
-    [DatabaseTheory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task Whatever_is_booked_the_invoice_and_its_items_say_the_same(int seed)
+    [DatabaseFact]
+    public async Task Whatever_is_booked_the_invoice_and_its_items_say_the_same()
+    {
+        foreach (var seed in new[] { 1, 2, 3 })
+        {
+            await ShuffleAsync(seed);
+        }
+    }
+
+    /// <summary>Forty bookings, credit notes and reversals over three invoices of a contact, in an order that is the same in every run; then everything is taken back.</summary>
+    private async Task ShuffleAsync(int seed)
     {
         var random = new Random(seed);
         var company = await app.CompanyAsync();
