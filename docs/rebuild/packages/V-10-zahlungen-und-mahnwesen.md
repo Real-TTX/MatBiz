@@ -174,7 +174,12 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
 - **Verträge:** zusätzlich `IPaymentBooking.ProposeAsync`, `IReceivablesReader.DunningNamesAsync`, `IInvoiceReader.CreditNotesAsync`, `InvoiceListItem.DunningName`. `IPeriodLocks` steht in
   `MatBiz.Contracts/Tax` mit der leeren Umsetzung im Kern (S-03 ersetzt sie).
 - **Änderungen an `invoicing`** neben `BalanceHandler`: `CreditNotesAsync`, die Mahnstufe als Status in Liste und Rechnung, der Knopf „Zahlung erfassen", und die Demo überlässt die Zahlungen
-  diesem Modul, wenn es an ist (dieselben Zahlen in der Liste).
+  diesem Modul, wenn es an ist (dieselben Zahlen in der Liste). Die Rechnungen erfahren davon über die Ereignisse der laufenden App: Die Demo stellt selbst keine zu, denn sie läuft
+  auch neben der App, und zwei Prozesse, die dieselbe Outbox leeren, stören sich (eindeutiger Beleg je Ereignis und Handler).
+- **Kern:** `Event<T>(…, right)` nennt ein eigenes Leserecht für ein Ereignis. Die vier Ereignisse des Moduls erzählen von Rechnungen, also brauchen sie `invoicing.read` (Automatisierung und
+  ihr Protokoll).
+- **Formulare:** Hat eine Seite mehrere Handler, nennt das Hauptformular `asp-page-handler=""`. Ohne das schickt der Browser es noch einmal an den Handler, von dem die Seite kam (hat der
+  Ablauf 66 gefunden: „Buchen" prüfte nur noch einmal).
 
 ### Mahnwesen
 
