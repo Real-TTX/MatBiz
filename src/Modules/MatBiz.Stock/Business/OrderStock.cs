@@ -100,14 +100,16 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             var due = Due(order.Lines, await TakenAsync(order, ct));
             var rest = due.Where(l => !gone.ContainsKey(l.ItemId)).ToList();
 
-            // of an item that went out in part, what is missing goes in one line; the order never brings back more than it took itself
+            // of an item that went out in part, what is missing goes in one line, also when that is a piece that still comes back. While sales is off nobody
+            // can ask whether more was delivered than ordered: then the order never brings back more than it took itself
             rest.AddRange(due.Where(l => gone.ContainsKey(l.ItemId)).GroupBy(l => l.ItemId).Select(g =>
             {
                 var (sum, away) = (g.Sum(l => l.Quantity), gone[g.Key]);
+                var missing = sum - away.Total;
                 return new StockOrderLine(
                     g.First().Id,
                     g.Key,
-                    sum >= 0m ? Math.Max(sum - away.Total, -Math.Max(0m, away.ByOrder)) : Math.Min(sum - away.Total, -Math.Min(0m, away.ByOrder)));
+                    SalesIsOn ? missing : sum >= 0m ? Math.Max(missing, -Math.Max(0m, away.ByOrder)) : Math.Min(missing, -Math.Min(0m, away.ByOrder)));
             }));
             lines = await OutAsync(order, rest, ct);
         }

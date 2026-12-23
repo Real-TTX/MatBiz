@@ -79,7 +79,8 @@ public interface IDocuments
 
     /// <summary>
     /// Whether a document made from this one, directly or through others, is issued and not cancelled: of any type, also one the one who acts
-    /// may not read (a handler refuses to cancel an order that is already invoiced). It tells nothing about that document.
+    /// may not read (a handler refuses to cancel an order that is already invoiced). What was made from a cancelled one does not count: a delivery note is
+    /// only cancelled when nothing of it is billed any more. It tells nothing about that document.
     /// </summary>
     Task<bool> HasSuccessorsAsync(Guid appId, CancellationToken ct = default);
 

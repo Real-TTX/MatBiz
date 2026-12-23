@@ -216,7 +216,7 @@ internal sealed partial class DocumentService
         }
 
         successor.DiscountPercent = first.DiscountPercent;
-        successor.DiscountAmount = await SuccessorDiscountAsync(first, wanted, ledger, ct);
+        successor.DiscountAmount = await SuccessorDiscountAsync(first, type, wanted, ledger, ct);
         successor.DiscountLabel = successor.DiscountPercent is null && successor.DiscountAmount is null ? null : used.Select(s => s.DiscountLabel).FirstOrDefault(l => l is not null);
 
         // the rate follows the date of supply; the date of an order or a quote is none, so only a date the sources have
@@ -286,9 +286,10 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>
-    /// A bill names only the delivery notes that are on it (W-02): when all lines of one were taken out of the draft (because it was cancelled), its link
-    /// goes, and the time of supply is that of the others, unless somebody typed another one. What a document was made from otherwise stays. The lines never
-    /// come back, so nothing takes from the delivery note through this document any more.
+    /// A bill names only the delivery notes that are on it (W-02): when all lines of one were taken out of the draft (because it was cancelled) or have no
+    /// quantity, its link goes, and the time of supply is that of the others, unless somebody typed another one. With own lines in the place of all of them
+    /// only cancelled ones go, and the time of supply never goes with the last one: nobody would see that the bill says another day than its draft. What a
+    /// document was made from otherwise stays. The lines never come back, so nothing takes from the delivery note through this document any more.
     /// </summary>
     private async Task LeaveUnusedGoodsAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
     {
@@ -301,10 +302,15 @@ internal sealed partial class DocumentService
         var links = await db.Set<DocumentLink>().Where(l => l.ToDocumentId == document.Id && l.Kind == DocumentLinkKind.Successor).ToListAsync(ct);
         var ids = links.Select(l => l.FromDocumentId).ToList();
         var sources = await db.Set<Document>().AsNoTracking().Where(d => ids.Contains(d.Id))
-            .Select(d => new { d.Id, d.TypeId, d.SupplyDate, d.SupplyDateTo, Lines = d.Lines.Select(l => l.AppId).ToList() })
+            .Select(d => new { d.Id, d.TypeId, d.Phase, d.SupplyDate, d.SupplyDateTo, Lines = d.Lines.Select(l => l.AppId).ToList() })
             .ToListAsync(ct);
-        var taken = document.Lines.Select(l => l.SourceLineAppId).OfType<Guid>().ToHashSet();
+        var taken = document.Lines.Where(l => l.Kind == DocumentLineKind.Item && l.Quantity != 0m).Select(l => l.SourceLineAppId).OfType<Guid>().ToHashSet();
         var unused = sources.Where(s => MovesGoods(s.TypeId) && !s.Lines.Any(taken.Contains)).ToList();
+        if (unused.Count == sources.Count(s => MovesGoods(s.TypeId)))
+        {
+            unused.RemoveAll(s => s.Phase != DocumentPhase.Cancelled);
+        }
+
         if (unused.Count == 0)
         {
             return;
@@ -313,9 +319,10 @@ internal sealed partial class DocumentService
         // the links go before the document is touched: its revision rises once
         db.RemoveRange(links.Where(l => unused.Any(u => u.Id == l.FromDocumentId)));
         await db.SaveChangesAsync(ct);
-        if ((document.SupplyDate, document.SupplyDateTo) == SupplyOf(sources.Select(s => (s.SupplyDate, s.SupplyDateTo))))
+        var supply = SupplyOf(sources.Except(unused).Select(s => (s.SupplyDate, s.SupplyDateTo)));
+        if (supply.From is not null && (document.SupplyDate, document.SupplyDateTo) == SupplyOf(sources.Select(s => (s.SupplyDate, s.SupplyDateTo))))
         {
-            (document.SupplyDate, document.SupplyDateTo) = SupplyOf(sources.Except(unused).Select(s => (s.SupplyDate, s.SupplyDateTo)));
+            (document.SupplyDate, document.SupplyDateTo) = supply;
         }
     }
 
@@ -336,9 +343,10 @@ internal sealed partial class DocumentService
 
     /// <summary>
     /// The amount discount a successor of <paramref name="source"/> takes along: the share of the pieces it takes (<see cref="DiscountShare"/>),
-    /// less what is on the documents made from the source before, wrong drafts apart (<see cref="DocumentLedger.ForDiscount"/>).
+    /// less what is on the documents made from the source before, wrong drafts apart (<see cref="DocumentLedger.ForDiscount"/>), and what bills keep of
+    /// it that were made from cancelled ones (<see cref="KeptAsync"/>).
     /// </summary>
-    private async Task<decimal?> SuccessorDiscountAsync(Document source, Dictionary<Guid, decimal> wanted, DocumentLedger ledger, CancellationToken ct)
+    private async Task<decimal?> SuccessorDiscountAsync(Document source, DocumentTypeDefinition type, Dictionary<Guid, decimal> wanted, DocumentLedger ledger, CancellationToken ct)
     {
         if (source.DiscountAmount is not { } discount)
         {
@@ -348,6 +356,7 @@ internal sealed partial class DocumentService
         var items = source.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
         var counted = ledger.ForDiscount(items.Select(l => l.AppId).ToHashSet());
         var (granted, _) = await GrantedAsync(discount, items, counted, issuedOnly: false, ct);
+        granted += await KeptAsync(source, type, ct);
         var countered = await db.Set<Document>().AsNoTracking().Where(c => c.CounterOfAppId == source.AppId && c.Phase == DocumentPhase.Issued).SumAsync(c => c.DiscountAmount ?? 0m, ct);
         return ShareOf(() =>
         {
@@ -361,6 +370,37 @@ internal sealed partial class DocumentService
                 counted.CounterDrafted(x.Line.AppId))).ToList();
             return DiscountShare.OfSuccessor(discount, lines, countered, granted);
         });
+    }
+
+    /// <summary>
+    /// What issued documents still have of the discount of <paramref name="source"/> that were made from its cancelled documents of <paramref name="type"/>.
+    /// A delivery note whose goods were credited can be cancelled although its bill stands (W-02): the credit note left a part of the discount with an own
+    /// line of that bill, and the next delivery note must not give it again. While a bill still has pieces, their share belongs to them: a document written
+    /// again stands for the same pieces and says the same discount.
+    /// </summary>
+    private async Task<decimal> KeptAsync(Document source, DocumentTypeDefinition type, CancellationToken ct)
+    {
+        var cancelled = await db.Set<Document>().AsNoTracking().Include(d => d.Lines)
+            .Where(d => d.TypeId == type.Id && d.Phase == DocumentPhase.Cancelled && d.DiscountAmount != null
+                && db.Set<DocumentLink>().Any(l => l.FromDocumentId == source.Id && l.ToDocumentId == d.Id && l.Kind == DocumentLinkKind.Successor))
+            .ToListAsync(ct);
+        var kept = 0m;
+        foreach (var document in cancelled)
+        {
+            var items = document.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
+            var own = items.Select(l => l.AppId).ToHashSet();
+            var chain = await ChainOfAsync(own, ct);
+            foreach (var target in chain.Where(l => l.Kind == DocumentKind.Regular && l.Before is { } before && own.Contains(before)).Select(l => l.TypeId).Distinct(StringComparer.Ordinal))
+            {
+                var ledger = new DocumentLedger(chain, target);
+                if (items.TrueForAll(l => ledger.Taken(l.AppId) == 0m))
+                {
+                    kept += (await GrantedAsync(document.DiscountAmount ?? 0m, items, ledger, issuedOnly: true, ct)).Granted;
+                }
+            }
+        }
+
+        return kept;
     }
 
     /// <summary>A share of a discount, null for none; amounts at the limit are refused (<c>invalid</c>) instead of failing.</summary>
@@ -411,8 +451,25 @@ internal sealed partial class DocumentService
     {
         var document = await db.Set<Document>().AsNoTracking().FirstOrDefaultAsync(d => d.AppId == appId, ct) ?? throw NotFound();
         Read(document.TypeId);
-        var successors = await WalkAsync(document.Id, back: false, ct);
-        return await db.Set<Document>().AsNoTracking().AnyAsync(d => successors.Contains(d.Id) && d.Phase == DocumentPhase.Issued, ct);
+
+        // a cancelled document leads no further: it could only be cancelled because nothing of it is billed any more (W-02)
+        var seen = new HashSet<long> { document.Id };
+        var level = new List<long> { document.Id };
+        for (var depth = 0; level.Count > 0 && depth < 32; depth++)
+        {
+            var next = await db.Set<DocumentLink>().AsNoTracking()
+                .Where(l => level.Contains(l.FromDocumentId) && l.Kind == DocumentLinkKind.Successor)
+                .Join(db.Set<Document>().Where(d => d.Phase != DocumentPhase.Cancelled), l => l.ToDocumentId, d => d.Id, (_, d) => new { d.Id, d.Phase })
+                .ToListAsync(ct);
+            if (next.Exists(d => d.Phase == DocumentPhase.Issued))
+            {
+                return true;
+            }
+
+            level = [.. next.Select(d => d.Id).Where(seen.Add)];
+        }
+
+        return false;
     }
 
     public async Task<bool> IsTakenAsync(Guid appId, CancellationToken ct = default)

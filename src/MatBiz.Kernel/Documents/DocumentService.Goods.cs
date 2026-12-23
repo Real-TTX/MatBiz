@@ -92,7 +92,7 @@ internal sealed partial class DocumentService
         }
 
         var ledger = await LedgerAsync(source.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => l.AppId), type.Id, document.AppId, ct);
-        document.DiscountAmount = await SuccessorDiscountAsync(source, own.GroupBy(l => l.SourceLineAppId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)), ledger, ct);
+        document.DiscountAmount = await SuccessorDiscountAsync(source, type, own.GroupBy(l => l.SourceLineAppId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)), ledger, ct);
         document.DiscountLabel = document.DiscountAmount is null ? null : source.DiscountLabel;
     }
 

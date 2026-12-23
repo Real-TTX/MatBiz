@@ -157,7 +157,11 @@ trägt bereits `OrderLineId`.
   neuer (`order_completed`); wird sein Lieferschein storniert, ist der Auftrag wieder offen.
 - **Lager:** Es zählt die Einstellung in dem Moment, in dem das Ereignis ankommt. Nach einem Wechsel mitten im Auftrag bucht das Lager nur, was laut Journal noch fehlt. Kommt
   das Storno vor dem Ausstellen an, bucht keines von beiden. Das Storno bucht genau zurück, was das Journal nennt, an denselben Lagerort (ist der inzwischen
-  aus, an den Standard). Ein stornierter Auftrag bekommt zurück, was er selbst abgebucht hat; ein abgeschlossener bucht nur, was noch fehlt, nie etwas zurück.
+  aus, an den Standard). Ein stornierter Auftrag bekommt zurück, was er selbst abgebucht hat; ein abgeschlossener bucht nur, was noch fehlt. Mehr
+  Geliefertes holt er nie zurück, eine Rücknahme (negative Menge), die kein Lieferschein gebucht hat, bucht er ein.
+- **Rechnung ohne gelieferte Positionen:** Stehen nur noch eigene Positionen darauf (Pauschale), bleiben Lieferschein und Leistungsdatum. Eine Position mit Menge 0 zählt nicht.
+- **Auftrag stornieren** geht wieder, wenn seine Lieferscheine storniert sind, auch wenn deren Rechnung wegen einer eigenen Position (Versand) stehen bleibt. Was diese Rechnung
+  nach der Gutschrift vom Rabatt behält, bekommt der nächste Lieferschein nicht noch einmal.
 - **Bezug im Lagerjournal:** Er nennt jetzt die Art des Belegs, „Lieferschein LS-…" und auch „Auftrag AU-…".
 
 ### Für die nächsten Pakete

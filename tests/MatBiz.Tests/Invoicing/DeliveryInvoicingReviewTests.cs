@@ -254,7 +254,7 @@ public sealed class DeliveryInvoicingReviewTests(InvoicingFactory app)
         var draft = await BillAsync(admin, delivery.Id);
         var invoice = await app.IssueAsync(admin, await WithLinesAsync(admin, draft.Id, lines => [.. lines, Line("Versand", 1m, 9.90m)]));
         await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 10m));
-        Assert.Equal("has_successors", await CodeAsync(() => CancelOrderAsync(admin, order.Id)));
+        Assert.Equal("action_not_allowed", await CodeAsync(() => CancelOrderAsync(admin, order.Id)));
 
         // the shipping stays billed, the goods are back
         await app.TakeBackAsync(admin, delivery.Id);
