@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [V-09, K-20]
-status: in-arbeit
+status: fertig
 ---
 
 # V-10 · Modul Zahlungen & Mahnwesen
@@ -122,22 +122,22 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
 
 ## Fertig, wenn
 
-- [ ] Übernommen aus Generation 2: `An_invoice_is_paid_in_parts_and_never_more_than_is_open` (200,00 auf 497,40 ergibt `PartiallyPaid`
+- [x] Übernommen aus Generation 2: `An_invoice_is_paid_in_parts_and_never_more_than_is_open` (200,00 auf 497,40 ergibt `PartiallyPaid`
       und offen 297,40; 300,00 wird abgelehnt; der Rest ergibt `Paid`; ein Entwurf nimmt keine Zahlung).
-- [ ] Reine Tests: `CashDiscountRulesTests` (zwei Sätze, Rundungsrest, Summe der Teile gleich dem Skonto), `SettlementRulesTests`,
+- [x] Reine Tests: `CashDiscountRulesTests` (zwei Sätze, Rundungsrest, Summe der Teile gleich dem Skonto), `SettlementRulesTests`,
       `DunningRulesTests` (Abstand, Sperre, Bagatellgrenze, Gutschrift abgezogen, Zinsen).
-- [ ] Tests `A_payment_within_the_discount_period_settles_the_item_with_discount`, `One_payment_settles_several_invoices`,
+- [x] Tests `A_payment_within_the_discount_period_settles_the_item_with_discount`, `One_payment_settles_several_invoices`,
       `A_reversed_payment_opens_the_item_again_and_the_invoice_follows` (über `payments.item.changed` und `BalanceHandler`);
       `IPaymentBooking_with_the_same_key_books_once`; `A_payment_in_a_locked_month_is_refused` (`IPeriodLocks` als Testdouble).
-- [ ] Tests `An_event_delivered_twice_opens_one_item`, `Switching_the_module_on_catches_up_with_issued_invoices`,
+- [x] Tests `An_event_delivered_twice_opens_one_item`, `Switching_the_module_on_catches_up_with_issued_invoices`,
       `A_cancelled_invoice_leaves_no_open_item`, `A_credit_note_is_offset_against_an_invoice`.
-- [ ] Test `The_dunning_run_proposes_and_dunns_only_what_was_confirmed`, `A_blocked_item_is_never_proposed`,
+- [x] Test `The_dunning_run_proposes_and_dunns_only_what_was_confirmed`, `A_blocked_item_is_never_proposed`,
       `A_notice_raises_the_level_and_carries_fee_and_interest`, `A_notice_is_sent_with_the_template_of_its_level` (Mail-Fake aus F-06).
-- [ ] API-Tests: `POST payments` mit gleichem `Idempotency-Key` bucht einmal; Modul aus ergibt 404 `module_off`; ohne
+- [x] API-Tests: `POST payments` mit gleichem `Idempotency-Key` bucht einmal; Modul aus ergibt 404 `module_off`; ohne
       `payments.record` 403; Vertragstest und Ereigniskatalog in `tests/contracts` aktualisiert.
-- [ ] Ende zu Ende (Playwright): Teilzahlung an einer Rechnung, Rest mit Skonto; eine überfällige Rechnung im Mahnlauf bestätigen,
+- [x] Ende zu Ende (Playwright): Teilzahlung an einer Rechnung, Rest mit Skonto; eine überfällige Rechnung im Mahnlauf bestätigen,
       das Schreiben als PDF öffnen; die Liste der Rechnungen zeigt „Zahlungserinnerung"; Seiten bei 390 px bedienbar.
-- [ ] Texte und Mailvorlagen deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte und Mailvorlagen deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
