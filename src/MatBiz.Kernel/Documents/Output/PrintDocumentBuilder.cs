@@ -364,7 +364,10 @@ internal sealed class PrintDocumentBuilder(
         _ => null,
     };
 
-    /// <summary>The address in the window: the billing address of the snapshot, the country in capitals when it is not the company's.</summary>
+    /// <summary>
+    /// The address in the window: the billing address of the snapshot, the country in capitals when it is not the company's. An address without a name
+    /// or a country takes the contact's, as the e-invoice does (<see cref="EInvoiceDataBuilder"/>): paper and XML name the same buyer.
+    /// </summary>
     private static List<string> Recipient(DocumentDto document, string companyCountry)
     {
         var address = document.BillingAddress;
@@ -373,7 +376,8 @@ internal sealed class PrintDocumentBuilder(
             return [.. new[] { document.Contact?.Name, document.Contact?.NameLine2, document.Contact?.ContactPerson }.OfType<string>().Where(l => l.Trim().Length > 0).Select(l => l.Trim())];
         }
 
-        var country = address.Country?.Trim().ToUpperInvariant();
+        var named = !string.IsNullOrWhiteSpace(address.Name);
+        var country = (string.IsNullOrWhiteSpace(address.Country) ? document.Contact?.Country : address.Country)?.Trim().ToUpperInvariant();
         string? countryLine = null;
         if (!string.IsNullOrEmpty(country) && !string.Equals(country, companyCountry, StringComparison.OrdinalIgnoreCase))
         {
@@ -388,7 +392,7 @@ internal sealed class PrintDocumentBuilder(
         }
 
         var place = string.Join(' ', new[] { address.PostalCode, address.City }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
-        return [.. new[] { address.Name, address.NameLine2, address.ContactPerson, address.Street, address.Street2, place, countryLine }
+        return [.. new[] { named ? address.Name : document.Contact?.Name, named ? address.NameLine2 : document.Contact?.NameLine2, address.ContactPerson, address.Street, address.Street2, place, countryLine }
             .OfType<string>().Select(l => l.Trim()).Where(l => l.Length > 0)];
     }
 

@@ -47,6 +47,11 @@ internal sealed partial class DocumentService
             throw new BizException("required", "doc.Error.ReasonRequired") { Field = "reason" };
         }
 
+        if (reason is { Length: > MaxReason })
+        {
+            throw new BizException("too_long", "doc.Error.TooLong", MaxReason) { Field = "reason" };
+        }
+
         var issued = transition.Effect == DocumentEffect.Issue ? document : null;
         if (transition.Effect == DocumentEffect.Counter)
         {
@@ -264,6 +269,15 @@ internal sealed partial class DocumentService
             throw Issued();
         }
 
+        // a cancellation cut down to a part before its issue takes back a part: what it is called, its event and its paper follow
+        if (document.Kind == DocumentKind.Cancellation
+            && document.CounterOfAppId is { } takenBack
+            && await LoadAsync(takenBack, tracking: false, ct) is { } original
+            && !await TakesBackTheRestAsync(original, document, ct))
+        {
+            document.Kind = DocumentKind.Correction;
+        }
+
         if (type.SupplyDateAtIssue && document.SupplyDate is null)
         {
             // the day the tax was worked out for; a period with an end alone begins there at the latest
@@ -322,6 +336,22 @@ internal sealed partial class DocumentService
         return context;
     }
 
+    /// <summary>Whether nothing of <paramref name="original"/> stands any more once <paramref name="counter"/> is issued, with those issued before.</summary>
+    private async Task<bool> TakesBackTheRestAsync(Document original, Document counter, CancellationToken ct)
+    {
+        var items = original.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
+        var lineIds = items.Select(l => (Guid?)l.AppId).ToList();
+        var issued = await db.Set<DocumentLine>().AsNoTracking()
+            .Where(l => lineIds.Contains(l.SourceLineAppId) && l.Document!.Kind != DocumentKind.Regular && l.Document.Phase == DocumentPhase.Issued && l.DocumentId != counter.Id)
+            .Select(l => new { l.SourceLineAppId, l.Quantity })
+            .ToListAsync(ct);
+        var takenBack = issued
+            .Concat(counter.Lines.Where(l => l.SourceLineAppId is not null).Select(l => new { l.SourceLineAppId, l.Quantity }))
+            .GroupBy(x => x.SourceLineAppId!.Value)
+            .ToDictionary(g => g.Key, g => -g.Sum(x => x.Quantity));
+        return items.All(l => takenBack.GetValueOrDefault(l.AppId) == l.Quantity);
+    }
+
     /// <summary>
     /// After a counter document was issued: when the counter documents now take back every quantity of the original, the original is
     /// cancelled (phase <see cref="DocumentPhase.Cancelled"/>, the cancelled state of its type) and its handler hears it, as the transition
@@ -336,21 +366,11 @@ internal sealed partial class DocumentService
             return;
         }
 
-        var items = original.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
-        var lineIds = items.Select(l => (Guid?)l.AppId).ToList();
-        var issued = await db.Set<DocumentLine>().AsNoTracking()
-            .Where(l => lineIds.Contains(l.SourceLineAppId) && l.Document!.Kind != DocumentKind.Regular && l.Document.Phase == DocumentPhase.Issued && l.DocumentId != counter.Id)
-            .Select(l => new { l.SourceLineAppId, l.Quantity })
-            .ToListAsync(ct);
-        var takenBack = issued
-            .Concat(counter.Lines.Where(l => l.SourceLineAppId is not null).Select(l => new { l.SourceLineAppId, l.Quantity }))
-            .GroupBy(x => x.SourceLineAppId!.Value)
-            .ToDictionary(g => g.Key, g => -g.Sum(x => x.Quantity));
         var type = types.Find(original.TypeId)?.Definition ?? throw NotFound();
         var from = original.State;
         var connection = db.Database.GetDbConnection();
         var counterDto = ToDto(counter, types.Find(counter.TypeId)?.Definition ?? throw NotFound(), []);
-        if (!items.All(l => takenBack.GetValueOrDefault(l.AppId) == l.Quantity))
+        if (!await TakesBackTheRestAsync(original, counter, ct))
         {
             var part = new DocumentTransition(DocumentTransitionContext.CounterPartAction, from, from);
             var heard = await HandleAsync(original, type, ToDto(original, type, []), part, null, connection, transaction, counterDto, ct);

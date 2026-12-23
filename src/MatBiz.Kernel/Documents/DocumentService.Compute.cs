@@ -23,6 +23,9 @@ internal sealed partial class DocumentService
     /// <summary>The most characters of a text of the head (before and after the lines) and of the description of a line: about three pages.</summary>
     private const int MaxText = 10_000;
 
+    /// <summary>The longest reason of a transition (<see cref="Document.StateReason"/>).</summary>
+    private const int MaxReason = 1000;
+
     /// <summary>The codes of the problems of the core.</summary>
     internal static class Codes
     {
@@ -38,6 +41,7 @@ internal sealed partial class DocumentService
         public const string TaxLineOnly = "tax_line_only";
         public const string QuantityExceedsOpen = "quantity_exceeds_open";
         public const string CounterLineUnknown = "counter_line_unknown";
+        public const string CounterQuantitySign = "counter_quantity_sign";
         public const string SourceCancelled = "source_cancelled";
         public const string DiscountExceedsSource = "discount_exceeds_source";
         public const string DiscountLeft = "discount_left";
@@ -178,6 +182,7 @@ internal sealed partial class DocumentService
     /// document takes quantities back, it never changes a price: cancelling and writing the document anew does that. Prices and tax come from
     /// the lines of the original each time, for a line sent as text in between lost its own.
     /// A buyer reference (Leitweg-ID) may be corrected; one the client leaves out stays that of the original, also when it was typed by hand.
+    /// So does the date of supply: without one the correction would name the day of its own issue.
     /// </summary>
     private async Task<DocumentInput> AsOriginalAsync(Document document, DocumentInput input, CancellationToken ct)
     {
@@ -208,6 +213,9 @@ internal sealed partial class DocumentService
             ExemptionReason = document.ExemptionReason,
             EInvoiceFormat = input.EInvoiceFormat ?? document.EInvoiceFormat,
             BuyerReference = Clean(input.BuyerReference) ?? document.BuyerReference,
+            // a pair: the end a client sends never meets the beginning of the original
+            SupplyDate = input.SupplyDate ?? document.SupplyDate,
+            SupplyDateTo = input.SupplyDate is null ? document.SupplyDateTo : input.SupplyDateTo,
             DiscountPercent = document.DiscountPercent,
             DiscountAmount = document.DiscountAmount,
             Lines =
@@ -319,12 +327,14 @@ internal sealed partial class DocumentService
             Add(problems, Codes.LinesMissing, nameof(DocumentInput.Lines), null);
         }
 
-        if (document.ContactAppId is null && string.IsNullOrWhiteSpace(party?.Name))
+        // somebody has to be named, the contact or its address; what takes back an issued document goes through with the names of that one
+        var address = Read<DocumentAddressDto>(document.BillingAddress);
+        if (string.IsNullOrWhiteSpace(party?.Name)
+            && (document.ContactAppId is null || (document.Kind == DocumentKind.Regular && string.IsNullOrWhiteSpace(address?.Name))))
         {
             Add(problems, Codes.ContactMissing, nameof(DocumentInput.Contact), null);
         }
 
-        var address = Read<DocumentAddressDto>(document.BillingAddress);
         if (string.IsNullOrWhiteSpace(address?.City))
         {
             Add(problems, Codes.AddressMissing, nameof(DocumentInput.BillingAddress), null);
@@ -475,7 +485,11 @@ internal sealed partial class DocumentService
         foreach (var line in sourced)
         {
             var open = left.GetValueOrDefault(line.SourceLineAppId!.Value);
-            if (Exceeds(-line.Quantity, open))
+            if (open != 0m && Math.Sign(line.Quantity) == Math.Sign(open))
+            {
+                Add(problems, Codes.CounterQuantitySign, "Lines.Quantity", line.AppId, Format(-open));
+            }
+            else if (Exceeds(-line.Quantity, open))
             {
                 Add(problems, Codes.QuantityExceedsOpen, "Lines.Quantity", line.AppId, Format(open));
             }

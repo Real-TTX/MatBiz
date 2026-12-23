@@ -120,11 +120,11 @@ public sealed class DocumentCounterTests(DocumentsFactory app)
         {
             Lines = [new DocumentLineInput { Id = counter.Lines[0].Id, Name = "Position 1", Quantity = -10m, UnitPrice = 100m }],
         }, counter.Revision));
-        await app.IssueAsync(company, partOnly);
+        Assert.Equal(DocumentKind.Correction, (await app.IssueAsync(company, partOnly)).Kind);
         Assert.Equal(DocumentPhase.Issued, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
         var rest = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
         Assert.Equal(1m, Assert.Single(rest.Lines).Quantity);
-        await app.IssueAsync(company, rest);
+        Assert.Equal(DocumentKind.Cancellation, (await app.IssueAsync(company, rest)).Kind);
         Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
 
         // a document of deductions only, first a part of it (1 or -1 is the same piece), then more than is left

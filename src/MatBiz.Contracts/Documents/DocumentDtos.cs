@@ -647,7 +647,7 @@ public sealed record DocumentChainItem(Guid Id, string TypeId, DocumentKind Kind
 /// <summary>The chain of a document: the documents before it (all levels), after it (all levels) and the counter documents of it.</summary>
 /// <param name="Predecessors">The documents it was made from, nearest first.</param>
 /// <param name="Successors">The documents made from it, nearest first.</param>
-/// <param name="Counters">The documents that take it back.</param>
+/// <param name="Counters">The documents that take it back, the oldest first.</param>
 public sealed record DocumentChainDto(IReadOnlyList<DocumentChainItem> Predecessors, IReadOnlyList<DocumentChainItem> Successors, IReadOnlyList<DocumentChainItem> Counters);
 
 /// <summary>

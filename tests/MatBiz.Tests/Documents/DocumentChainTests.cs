@@ -716,7 +716,8 @@ public sealed class DocumentChainTests(DocumentsFactory app)
             {
                 Lines = [new DocumentLineInput { Id = draft.Lines[0].Id, Name = "Position 1", Quantity = quantity }],
             }, draft.Revision));
-            Assert.Equal("quantity_exceeds_open", Assert.Single(changed.Problems).Code);
+            // a plus on what takes back a plus is the wrong sign, not too much (V-09)
+            Assert.Equal(quantity > 0m ? "counter_quantity_sign" : "quantity_exceeds_open", Assert.Single(changed.Problems).Code);
             return changed;
         }
     }

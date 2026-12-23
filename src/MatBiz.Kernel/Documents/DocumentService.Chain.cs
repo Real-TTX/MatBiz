@@ -307,7 +307,7 @@ internal sealed partial class DocumentService
         var document = await db.Set<Document>().AsNoTracking().FirstOrDefaultAsync(d => d.AppId == appId, ct) ?? throw NotFound();
         Read(document.TypeId);
         var counters = await db.Set<DocumentLink>().AsNoTracking()
-            .Where(l => l.FromDocumentId == document.Id && l.Kind == DocumentLinkKind.Counter).Select(l => l.ToDocumentId).ToListAsync(ct);
+            .Where(l => l.FromDocumentId == document.Id && l.Kind == DocumentLinkKind.Counter).Select(l => l.ToDocumentId).OrderBy(id => id).ToListAsync(ct);
         var predecessors = await WalkAsync(document.Id, back: true, ct);
         var successors = await WalkAsync(document.Id, back: false, ct);
         var ids = predecessors.Concat(successors).Concat(counters).Distinct().ToList();
