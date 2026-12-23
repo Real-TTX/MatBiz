@@ -114,13 +114,11 @@ public static class DocumentLists
 
     /// <summary>
     /// Makes the list of <paramref name="typeId"/> known to the saved views (<c>/Views</c>, K-12): <paramref name="href"/> is its page. A module calls
-    /// it in <c>ConfigureServices</c> for every type with a list page.
+    /// it in <c>ConfigureServices</c> for every type with a list page. Whoever may not read the type is not offered its list.
     /// </summary>
     public static IServiceCollection AddDocumentList(this IServiceCollection services, string typeId, string href) =>
-        services.AddList(ListId(typeId), href, async (sp, ct) =>
-        {
-            var type = (await sp.GetRequiredService<IDocuments>().TypesAsync(ct)).FirstOrDefault(t => t.Id == typeId)
-                ?? throw new InvalidOperationException($"The document type '{typeId}' is not there for the one who acts.");
-            return Definition(type, sp.GetRequiredService<Hosting.IBizHost>().Actor.Language);
-        });
+        services.AddSingleton(new ListSource(ListId(typeId), href, async (sp, ct) =>
+            (await sp.GetRequiredService<IDocuments>().TypesAsync(ct)).FirstOrDefault(t => t.Id == typeId) is { } type
+                ? Definition(type, sp.GetRequiredService<Hosting.IBizHost>().Actor.Language)
+                : null));
 }

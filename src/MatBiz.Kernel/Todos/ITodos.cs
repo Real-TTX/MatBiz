@@ -77,7 +77,10 @@ public sealed record TodoSignal(string Key, string Module, string Kind, string T
     /// <summary>When it is due; null for no date.</summary>
     public DateOnly? DueDate { get; init; }
 
-    /// <summary>The right that makes it visible (<c>invoicing.read</c>); null for every member of the company.</summary>
+    /// <summary>
+    /// The right that makes it visible (<c>invoicing.read</c>); null for every member of the company. When the kind of <see cref="Record"/> declares a
+    /// right, only who has that too sees the point (or its <see cref="Records.RecordTypeDefinition.DecideRight"/>).
+    /// </summary>
     public string? Permission { get; init; }
 
     /// <summary>The person it is given to; null for nobody.</summary>

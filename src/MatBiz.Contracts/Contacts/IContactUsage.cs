@@ -6,6 +6,6 @@ namespace MatBiz.Contracts.Contacts;
 /// </summary>
 public interface IContactUsage
 {
-    /// <summary>The date of the newest issued (or cancelled) document with <paramref name="contactAppId"/>; null when there is none.</summary>
+    /// <summary>The date of the newest document with <paramref name="contactAppId"/> that was issued, also when it was cancelled later; null when there is none.</summary>
     Task<DateOnly?> LastUsedAsync(Guid contactAppId, CancellationToken ct = default);
 }

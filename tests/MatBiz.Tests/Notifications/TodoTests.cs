@@ -137,7 +137,7 @@ public sealed class TodoTests(BizFactory app)
     public async Task An_item_a_person_closed_is_not_reopened_by_the_next_refresh()
     {
         var company = await app.CreateCompanyAsync("Aufgaben D " + NotificationKit.Tag());
-        var person = TestActors.Person(company.Id, SampleModule.NotesWrite);
+        var person = TestActors.Person(company.Id, SampleModule.NotesRead, SampleModule.NotesWrite);
         var key = Key();
         await Sink(company, s => s.RaiseAsync(Signal(key, "Abhaken")));
         var item = (await FindAsync(person, key))!;
@@ -166,13 +166,19 @@ public sealed class TodoTests(BizFactory app)
     {
         var company = await app.CreateCompanyAsync("Aufgaben E " + NotificationKit.Tag());
         var reader = TestActors.Person(company.Id, SampleModule.NotesRead) with { PersonId = 902 };
-        var writer = TestActors.Person(company.Id, SampleModule.NotesWrite);
+        var writer = TestActors.Person(company.Id, SampleModule.NotesRead, SampleModule.NotesWrite);
+        var blind = TestActors.Person(company.Id, SampleModule.NotesWrite) with { PersonId = 903 };
         var key = Key();
         await Sink(company, s => s.RaiseAsync(Signal(key, "Nur mit Recht") with { DueDate = new DateOnly(2026, 6, 1) }));
         var id = (await FindAsync(writer, key))!.Id;
 
         Assert.Null(await FindAsync(reader, key));
         Assert.Null(await Todos(reader, t => t.GetAsync(id)));
+
+        // the right of the point is not enough: it names a note, so the one to read notes is asked for as well (as the notifications do)
+        Assert.Null(await FindAsync(blind, key));
+        Assert.Null(await Todos(blind, t => t.GetAsync(id)));
+        Assert.Equal(0, await Todos(blind, t => t.DueCountAsync()));
         Assert.Equal("not_found", (await Assert.ThrowsAsync<BizException>(() => Todos(reader, t => t.CloseAsync(id)))).Code);
         Assert.Equal(0, await Todos(reader, t => t.DueCountAsync()));
         Assert.Equal(1, await Todos(writer, t => t.DueCountAsync()));
@@ -182,7 +188,7 @@ public sealed class TodoTests(BizFactory app)
         Assert.NotNull(await Todos(reader, t => t.GetAsync(id)));
         Assert.Contains((await Todos(reader, t => t.ListAsync(new TodoQuery(Mine: true)))).Items, i => i.Id == id);
         var open = Key();
-        await Sink(company, s => s.RaiseAsync(Signal(open, "Für alle") with { Permission = null }));
+        await Sink(company, s => s.RaiseAsync(Signal(open, "Für alle") with { Permission = null, Record = null }));
         Assert.NotNull(await FindAsync(TestActors.Person(company.Id), open));
 
         // an own point is seen by whom it was written for, and only an own point can be changed

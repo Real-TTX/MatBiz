@@ -9,6 +9,7 @@ using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
 
@@ -385,8 +386,8 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
     }
 
     /// <summary>
-    /// The points the actor sees: of the kernel and of the modules that are on; a module's point with its right (or without one), one
-    /// given to the actor, and an own point the actor wrote.
+    /// The points the actor sees: of the kernel and of the modules that are on; a module's point with its right (or without one) and the right to
+    /// read its record, as the notifications ask for it (K-17), one given to the actor, and an own point the actor wrote.
     /// </summary>
     private IQueryable<Todo> Visible(BizActor actor)
     {
@@ -394,11 +395,16 @@ internal sealed class TodoService(IBizHost host, KernelDbContext db, IModules mo
         var on = modules.On(actor.CompanyId).Select(m => m.Id).Append(Kernel).ToList();
         var admin = actor.IsAdmin;
         var rights = actor.Rights.ToList();
+
+        // a point names its record (number, contact): who may not read that kind does not learn it here
+        var unread = modules.AllContributions<RecordTypeDefinition>()
+            .Where(d => d.Right is { } right && !actor.Has(right) && !(d.DecideRight is { } decide && actor.Has(decide)))
+            .Select(d => d.Type).ToList();
         return db.Set<Todo>()
             .Where(t => t.Module == null || on.Contains(t.Module))
             .Where(t => t.AssigneeAccountId == me
                 || (t.Key == null && t.CreateUserId == me)
-                || (t.Key != null && (admin || t.Permission == null || rights.Contains(t.Permission))));
+                || (t.Key != null && (admin || ((t.Permission == null || rights.Contains(t.Permission)) && (t.RecordType == null || !unread.Contains(t.RecordType))))));
     }
 
     private async Task<Todo> FindOwnAsync(Guid id, CancellationToken ct)

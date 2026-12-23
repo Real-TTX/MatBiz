@@ -1,16 +1,21 @@
 using System.Net;
 using System.Net.Http.Json;
+using MatBiz.Contacts;
+using MatBiz.Contacts.Business;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Sales;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Lists;
 using MatBiz.Sales;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Contacts;
 using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Sales;
 
@@ -21,6 +26,52 @@ public sealed class SalesAccessTests(SalesFactory app)
     private const string Quotes = SalesFactory.Api + "quotes";
 
     private const string Orders = SalesFactory.Api + "orders";
+
+    [DatabaseFact]
+    public async Task The_saved_views_leave_out_the_lists_the_person_may_not_read()
+    {
+        var company = await app.CompanyAsync();
+        var (quotes, orders) = (DocumentLists.ListId(SalesDocuments.Quote), DocumentLists.ListId(SalesDocuments.Order));
+        var before = TestActors.Person(company, ContactsModule.Read, SalesModule.QuotesRead);
+        Task<SavedViewDto> SaveAsync(string list, string name) => app.AsAsync(before, sp => sp.GetRequiredService<SavedViewService>().SaveAsync(new SavedViewInput(null, list, name)));
+        var customers = await SaveAsync(ContactService.ListId, "Meine Kunden");
+        var mine = await SaveAsync(quotes, "Meine Angebote");
+        using (var reader = app.ClientAs(before))
+        {
+            Assert.Contains("Meine Angebote", await reader.AssertPageAsync("/Views"), StringComparison.Ordinal);
+        }
+
+        // the same person after the right to read quotes was taken away: their other views are still there
+        using (var client = app.ClientAs(before with { Rights = new HashSet<string> { ContactsModule.Read } }))
+        {
+            foreach (var address in new[] { "/Views", "/Views?list=" + ContactService.ListId, "/Views?list=" + quotes })
+            {
+                var page = await client.AssertPageAsync(address);
+                Assert.Contains("Meine Kunden", page, StringComparison.Ordinal);
+                Assert.DoesNotContain("Meine Angebote", page, StringComparison.Ordinal);
+            }
+
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, "/Views/Edit?id=" + customers.Id));
+            foreach (var address in new[] { "/Views/Edit?list=" + quotes, "/Views/Edit?list=" + orders, "/Views/Edit?id=" + mine.Id })
+            {
+                Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(client, address));
+            }
+
+            // the API knows a view by its person alone and describes no list
+            Assert.Equal(2, (await client.GetJsonAsync<List<SavedViewDto>>("/api/apps/v1/views")).Count);
+        }
+
+        // each type for its own right
+        using var clerk = app.ClientAs(TestActors.Person(company, SalesModule.OrdersRead));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(clerk, "/Views"));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.NotFound), (await StatusAsync(clerk, "/Views/Edit?list=" + orders), await StatusAsync(clerk, "/Views/Edit?list=" + quotes)));
+
+        static async Task<HttpStatusCode> StatusAsync(HttpClient client, string address)
+        {
+            using var response = await client.GetAsync(new Uri(address, UriKind.Relative));
+            return response.StatusCode;
+        }
+    }
 
     [DatabaseFact]
     public async Task Each_right_opens_its_own_type_and_nothing_else()

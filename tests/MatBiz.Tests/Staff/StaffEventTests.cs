@@ -72,6 +72,11 @@ public sealed class StaffEventTests(BizFactory app)
         var waiting = await app.AsAsync(bossActor, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(TodoState.Open)));
         var point = Assert.Single(waiting.Items, t => t.Key == key);
         Assert.DoesNotContain("Urlaub", point.Title, StringComparison.Ordinal);
+
+        // who only decides requests gets it too, without the right to read absences: the point is their way to the request
+        var approver = TestActors.Person(company.Id, StaffModule.Approve) with { PersonId = 999_021 };
+        var decides = await app.AsAsync(approver, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(TodoState.Open)));
+        Assert.Single(decides.Items, t => t.Key == key);
         var theirs = await app.AsAsync(actor, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(TodoState.Open)));
         Assert.DoesNotContain(theirs.Items, t => t.Key == key);
 

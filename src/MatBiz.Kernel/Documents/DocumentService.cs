@@ -326,8 +326,7 @@ internal sealed partial class DocumentService(
         DocumentDate = CompanyClock.DayOf(host.Clock.GetUtcNow(), (await CompanyAsync(ct)).TimeZone),
     };
 
-    /// <summary>Refuses an id the client chose for a new document when a document has it already, also a deleted one.</summary>
-    private async Task RequireFreeIdAsync(Guid? id, CancellationToken ct)
+    public async Task RequireFreeIdAsync(Guid? id, CancellationToken ct = default)
     {
         if (id is { } wanted && wanted != Guid.Empty && await db.Set<Document>().IgnoreQueryFilters([BizDbContext.SoftDeleteFilter]).AnyAsync(d => d.AppId == wanted, ct))
         {

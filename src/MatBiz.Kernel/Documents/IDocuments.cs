@@ -53,6 +53,12 @@ public interface IDocuments
     Task<DocumentDto> CreateSuccessorAsync(SuccessorInput input, CancellationToken ct = default);
 
     /// <summary>
+    /// Refuses an id the client chose for a new document when a document has it already, also a deleted one (<c>invalid</c>). Every way that makes a
+    /// document asks it itself; a module asks before a step of its own that comes first.
+    /// </summary>
+    Task RequireFreeIdAsync(Guid? id, CancellationToken ct = default);
+
+    /// <summary>
     /// The predecessors, successors and counter documents of a document, as far as the one who acts may read their types and their modules are
     /// on. A rule that needs to know whether anything was made from the document asks <see cref="HasSuccessorsAsync"/>.
     /// </summary>

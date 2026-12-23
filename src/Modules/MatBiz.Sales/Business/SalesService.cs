@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Sales;
+using MatBiz.Domain;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 
@@ -30,7 +31,8 @@ public sealed class SalesService(IBizHost host, IDocuments documents)
     /// <param name="id">The id the order gets; null to let the core choose.</param>
     /// <param name="ct">Cancels the call.</param>
     /// <exception cref="BizException"><c>forbidden</c>; <c>not_found</c>: no such quote; <c>quote_not_sent</c>; <c>nothing_open</c>;
-    /// <c>quantity_exceeds_open</c>: more than is open of a line; <c>invalid</c>: a line that is none of the quote.</exception>
+    /// <c>quantity_exceeds_open</c>: more than is open of a line; <c>invalid</c>: a line that is none of the quote, a quantity that is none, or an id
+    /// that is taken.</exception>
     public async Task<DocumentDto> ToOrderAsync(Guid quoteAppId, IReadOnlyList<SuccessorLineInput>? lines = null, Guid? id = null, CancellationToken ct = default)
     {
         host.Actor.Demand(SalesModule.OrdersWrite);
@@ -38,22 +40,26 @@ public sealed class SalesService(IBizHost host, IDocuments documents)
         var quote = await QuoteAsync(quoteAppId, ct);
         RequireSent(quote);
 
-        // looked at before the quote is accepted: a refusal leaves it as it was
+        // everything the core would refuse is looked at before the quote is accepted: a refusal leaves it as it was
+        await documents.RequireFreeIdAsync(id, ct);
         var open = (await documents.OpenQuantitiesAsync(quoteAppId, SalesDocuments.Order, ct)).ToDictionary(q => q.LineId, q => q.Open);
         if (open.Values.All(q => q == 0m))
         {
             throw Nothing();
         }
 
+        var quantities = quote.Lines.ToDictionary(l => l.Id, l => l.Quantity);
         var seen = new HashSet<Guid>();
         foreach (var line in lines ?? [])
         {
-            if (!open.TryGetValue(line.LineId, out var rest) || line.Quantity == 0m || !seen.Add(line.LineId))
+            // three places as the core keeps them; only a deduction (a negative line of the quote) may be named with its sign
+            var quantity = Rounding.Commercial(line.Quantity, 3);
+            if (!open.TryGetValue(line.LineId, out var rest) || quantity == 0m || (quantity < 0m && quantities[line.LineId] >= 0m) || !seen.Add(line.LineId))
             {
                 throw new BizException("invalid", "sales.Error.LineUnknown") { Field = nameof(QuoteToOrderInput.Lines) };
             }
 
-            if (Math.Abs(line.Quantity) > Math.Abs(rest))
+            if (Math.Abs(quantity) > Math.Abs(rest))
             {
                 throw new BizException(ExceedsOpen, "sales.Error.ExceedsOpen") { Field = nameof(QuoteToOrderInput.Lines) };
             }

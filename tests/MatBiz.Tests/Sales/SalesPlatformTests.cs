@@ -149,6 +149,8 @@ public sealed class SalesPlatformTests(SalesFactory app)
         await RefreshAsync(company);
         Assert.Equal(2, (await TodosAsync(admin)).Count);
         Assert.Empty(await TodosAsync(TestActors.Person(company, SalesModule.QuotesRead)));
+        Assert.Empty(await TodosAsync(TestActors.Person(company, SalesModule.QuotesWrite))); // it names number and customer: nothing without the right to read
+        Assert.Equal(2, (await TodosAsync(TestActors.Person(company, SalesModule.QuotesRead, SalesModule.QuotesWrite))).Count);
 
         // answered: done, by the module
         await app.ActAsync(admin, ended, QuoteActions.Reject);

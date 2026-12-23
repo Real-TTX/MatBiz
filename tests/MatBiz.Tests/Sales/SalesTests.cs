@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using MatBiz.Contacts.Business;
 using MatBiz.Contracts;
+using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Sales;
 using MatBiz.Domain;
@@ -237,6 +239,21 @@ public sealed class SalesTests(SalesFactory app)
     }
 
     [DatabaseFact]
+    public async Task Only_an_order_that_was_confirmed_keeps_its_contact()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        foreach (var confirmed in new[] { false, true })
+        {
+            var order = await app.OrderAsync(admin);
+            order = confirmed ? await app.ActAsync(admin, order, OrderActions.Confirm) : order;
+            await app.ActAsync(admin, order, OrderActions.Cancel, "Doppelt erfasst");
+            var contact = order.ContactId!.Value;
+            Assert.Equal(confirmed ? order.DocumentDate : (DateOnly?)null, await app.AsAsync(admin, sp => sp.GetServices<IContactUsage>().Single().LastUsedAsync(contact)));
+            Assert.Equal(confirmed ? ContactRemoval.Locked : ContactRemoval.Deleted, await app.AsAsync(admin, sp => sp.GetRequiredService<ContactService>().DeleteAsync(contact)));
+        }
+    }
+
+    [DatabaseFact]
     public async Task An_order_from_a_quote_that_is_only_sent_cannot_be_confirmed()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
@@ -290,7 +307,8 @@ public sealed class SalesTests(SalesFactory app)
     [DatabaseFact]
     public async Task A_quote_becomes_an_order_in_parts_and_never_more_than_is_open()
     {
-        var admin = TestActors.Admin(await app.CompanyAsync());
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
         var quote = await app.SentQuoteAsync(admin, SalesFactory.Line("Lautsprecher", 10m, 50m), SalesFactory.Line("Kabel", 3m, 20m));
         var (speakers, cable) = (quote.Lines[0].Id, quote.Lines[1].Id);
 
@@ -298,12 +316,28 @@ public sealed class SalesTests(SalesFactory app)
         foreach (var (lines, code) in new (SuccessorLineInput[], string)[]
         {
             ([new(speakers, 11m)], "quantity_exceeds_open"), ([new(Guid.NewGuid(), 1m)], "invalid"), ([new(speakers, 0m)], "invalid"), ([new(speakers, 1m), new(speakers, 1m)], "invalid"),
+            ([new(speakers, -1m)], "invalid"), ([new(speakers, 0.0004m)], "invalid"),
         })
         {
             Assert.Equal(code, await RefusedAsync(() => app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id, lines))));
         }
 
-        Assert.Equal("sent", (await app.DocsAsync(admin, d => d.GetAsync(quote.Id)))!.State);
+        // so does an id that is taken: the quote's own, or that of an order deleted before
+        var deleted = await app.OrderAsync(admin);
+        await app.DocsAsync(admin, async d =>
+        {
+            await d.DeleteDraftAsync(deleted.Id, deleted.Revision);
+            return true;
+        });
+        foreach (var taken in new[] { quote.Id, deleted.Id })
+        {
+            Assert.Equal("invalid", await RefusedAsync(() => app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id, null, taken))));
+        }
+
+        var untouched = (await app.DocsAsync(admin, d => d.GetAsync(quote.Id)))!;
+        Assert.Equal(("sent", quote.Revision), (untouched.State, untouched.Revision));
+        Assert.Equal([SalesEvents.QuoteSent], (await app.EventsAsync(company)).Select(e => e.Type));
+        Assert.Equal(0, (await app.DocsAsync(admin, d => d.ListAsync(new DocumentQuery(SalesDocuments.Order)))).Total);
 
         var first = await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id, [new SuccessorLineInput(speakers, 4m)]));
         Assert.Equal([("Lautsprecher", 4m)], first.Lines.Select(l => (l.Name, l.Quantity)));
@@ -319,6 +353,18 @@ public sealed class SalesTests(SalesFactory app)
         // a cancelled order gives its part back
         await app.ActAsync(admin, first, OrderActions.Cancel, "Umentschieden");
         Assert.Equal([("Lautsprecher", 4m)], (await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id))).Lines.Select(l => (l.Name, l.Quantity)));
+    }
+
+    [DatabaseFact]
+    public async Task A_deduction_goes_into_the_order_with_its_sign_or_without()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        foreach (var asked in new[] { -1m, 1m })
+        {
+            var quote = await app.SentQuoteAsync(admin, SalesFactory.Line("Lautsprecher", 2m, 100m), SalesFactory.Line("Gutschein", -1m, 30m));
+            var order = await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id, [new SuccessorLineInput(quote.Lines[0].Id, 2m), new SuccessorLineInput(quote.Lines[1].Id, asked)]));
+            AssertSameTotals(quote, order);
+        }
     }
 
     [DatabaseFact]
@@ -379,7 +425,12 @@ public sealed class SalesTests(SalesFactory app)
         Assert.Equal(SalesHandler.HasSuccessors, await RefusedAsync(() => app.ActAsync(admin, order, OrderActions.Cancel, "Storno")));
         Assert.Equal("confirmed", (await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!.State);
 
-        // once that is taken back it can be cancelled, and completing was possible all the time
+        // completing is possible all the time: the delivery is what completes an order
+        var other = await app.ActAsync(admin, await app.OrderAsync(admin), OrderActions.Confirm);
+        await app.ActAsync(admin, await app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(FollowModule.Delivery, [other.Id]))), "issue");
+        Assert.Equal("completed", (await app.ActAsync(admin, other, OrderActions.Complete)).State);
+
+        // once the delivery is taken back the order can be cancelled
         await app.ActAsync(admin, issued, "withdraw");
         Assert.Equal("cancelled", (await app.ActAsync(admin, order, OrderActions.Cancel, "Storno")).State);
     }
@@ -475,7 +526,10 @@ public sealed class SalesTests(SalesFactory app)
         var order = await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id));
         order = await app.DocsAsync(admin, d => d.UpdateAsync(order.Id, DocumentInputs.From(order) with { Reference = "B-7", Fields = Delivery("2026-07-01") }, order.Revision));
         await Assert.ThrowsAsync<BizException>(() => app.ActAsync(admin, order, OrderActions.Cancel));
-        order = await app.ActAsync(admin, order, OrderActions.Confirm);
+
+        // a reason belongs to an action that asks for one or offers it: a confirmation has none, whatever the form sent along
+        order = await app.ActAsync(admin, order, OrderActions.Confirm, "Kunde springt ab");
+        Assert.Null(order.StateReason);
         await app.ActAsync(admin, order, OrderActions.Complete);
         await app.ActAsync(admin, await app.SentQuoteAsync(admin), QuoteActions.Reject, "Zu teuer");
         await app.ActAsync(admin, await app.OrderAsync(admin), OrderActions.Cancel, "Doppelt");

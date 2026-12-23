@@ -58,9 +58,11 @@ internal static class DocumentServices
             sp.GetRequiredService<IModules>(),
             sp.GetRequiredService<IAuditLog>(),
             sp));
+        services.TryAddScoped<IDocumentOrigins>(sp => (DocumentService)sp.GetRequiredService<IDocuments>());
         services.TryAddScoped<IDocumentEditor>(sp => new DocumentEditor(
             sp.GetRequiredService<IBizHost>(),
             sp.GetRequiredService<IDocuments>(),
+            sp.GetRequiredService<IDocumentOrigins>(),
             sp.GetRequiredService<IDocumentTypes>(),
             sp.GetRequiredService<IContactReader>(),
             sp.GetRequiredService<IItemReader>(),
@@ -80,11 +82,14 @@ internal static class DocumentServices
     }
 }
 
-/// <summary><see cref="IContactUsage"/> of the document core: the date of the newest issued or cancelled document of a contact, of any type.</summary>
+/// <summary>
+/// <see cref="IContactUsage"/> of the document core: the date of the newest document of a contact that was issued, also when it was cancelled later,
+/// of any type. One given up as a draft (V-06) is cancelled too, but was never issued: it keeps no contact.
+/// </summary>
 internal sealed class DocumentContactUsage(Data.KernelDbContext db) : IContactUsage
 {
     public async Task<DateOnly?> LastUsedAsync(Guid contactAppId, CancellationToken ct = default) =>
         await db.Set<Document>().AsNoTracking()
-            .Where(d => d.ContactAppId == contactAppId && d.Phase != DocumentPhase.Draft)
+            .Where(d => d.ContactAppId == contactAppId && d.IssuedAt != null)
             .MaxAsync(d => (DateOnly?)d.DocumentDate, ct);
 }

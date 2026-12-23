@@ -399,9 +399,29 @@ public sealed class DocumentEditorTests(EditorFactory app)
         var other = await app.EditorAsync(admin, e => e.FollowPricesAsync(Order, input, input with { ContactId = dealer, DocumentDate = new DateOnly(2027, 1, 4) }));
         Assert.Equal((13m, 0), (other.Input.Lines[0].UnitPrice, other.Changed.Count));
 
+        // the same for somebody who writes orders but may not read the document before: nothing tells them, and nothing changes the price (V-06)
+        var clerk = TestActors.Person(company, EditorTestModule.OrdersRead, EditorTestModule.OrdersWrite);
+        Assert.Empty((await app.DocsAsync(clerk, d => d.ChainAsync(order.Id))).Predecessors);
+        var theirs = await app.EditorAsync(clerk, e => e.RepriceAsync(Order, input with { Lines = [line with { Quantity = 4m, PriceSource = string.Empty }] }));
+        Assert.Equal(13m, theirs.Lines[0].UnitPrice);
+        var moved = await app.EditorAsync(clerk, e => e.FollowPricesAsync(Order, input, input with { ContactId = dealer, DocumentDate = new DateOnly(2027, 1, 4) }));
+        Assert.Equal((13m, 0), (moved.Input.Lines[0].UnitPrice, moved.Changed.Count));
+
+        // another item in the line has its own price for them as well
+        var swapped = await app.EditorAsync(clerk, e => e.RepriceAsync(Order, input with { Lines = [line with { ItemId = Other(), Quantity = 4m, PriceSource = string.Empty }] }));
+        Assert.Equal(20m, swapped.Lines[0].UnitPrice);
+
         // only the price mode converts it, with the percent the core decides for the line
         var gross = await app.EditorAsync(admin, e => e.SwitchPriceModeAsync(Order, input, PriceMode.Gross));
         Assert.Equal(15.47m, gross.Input.Lines[0].UnitPrice);
+    }
+
+    /// <summary>An item at 20.00.</summary>
+    private Guid Other()
+    {
+        var id = Guid.NewGuid();
+        app.Probe.Items[id] = new FakeItem("A-00100", "Alt", "Stk", "standard", 20m, null);
+        return id;
     }
 
     [DatabaseFact]

@@ -24,7 +24,8 @@ internal sealed partial class DocumentService
         var transition = Allowed(type, document).FirstOrDefault(t => t.Action == action)
             ?? throw new BizException("action_not_allowed", "doc.Error.ActionNotAllowed", action) { Field = "action" };
         Actor.Demand(type.PermissionOf(transition));
-        reason = Clean(reason);
+        // only an action that asks for a reason or offers one has it: the form of the editor sends its one field with every button
+        reason = transition.RequiresReason || transition.OffersReason ? Clean(reason) : null;
         if (transition.RequiresReason && reason is null)
         {
             throw new BizException("required", "doc.Error.ReasonRequired") { Field = "reason" };

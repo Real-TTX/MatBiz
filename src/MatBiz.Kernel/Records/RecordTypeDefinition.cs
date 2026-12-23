@@ -11,4 +11,8 @@ namespace MatBiz.Kernel.Records;
 /// <param name="HrefTemplate">The page, below <c>/&lt;id&gt;</c>, with <c>{id}</c> where the id of the record goes.</param>
 /// <param name="Right">The right to read it; null for every member.</param>
 /// <param name="ModuleId">The module that declared it.</param>
-public sealed record RecordTypeDefinition(string Type, string LabelKey, string Icon, string HrefTemplate, string? Right, string ModuleId);
+/// <param name="DecideRight">
+/// A right that shows a point of "Zu erledigen" about it without <paramref name="Right"/>: its holder decides about the record on a page that shows no
+/// more than that needs (<c>staff.approve</c> of an absence). Null: only who may read the record sees points about it.
+/// </param>
+public sealed record RecordTypeDefinition(string Type, string LabelKey, string Icon, string HrefTemplate, string? Right, string ModuleId, string? DecideRight = null);

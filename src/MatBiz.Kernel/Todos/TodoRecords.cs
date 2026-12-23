@@ -8,8 +8,8 @@ namespace MatBiz.Kernel.Todos;
 /// <summary>
 /// A point of "Zu erledigen", table <c>kernel.Todo</c> (record type <c>kernel.todo</c>): reported by a module under a stable
 /// <see cref="Key"/> with a text key and its values (every person reads it in their language), or written by a person with free text
-/// (<see cref="Title"/>, <see cref="Note"/>; no key, no module). Who sees it: who has its <see cref="Permission"/>, the one it was given to, and
-/// for an own point the person who wrote it.
+/// (<see cref="Title"/>, <see cref="Note"/>; no key, no module). Who sees it: who has its <see cref="Permission"/> and may read
+/// its record, the one it was given to, and for an own point the person who wrote it.
 /// </summary>
 internal sealed class Todo : CompanyEntity
 {

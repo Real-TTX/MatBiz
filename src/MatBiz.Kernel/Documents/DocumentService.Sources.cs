@@ -4,9 +4,32 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Kernel.Documents;
 
-/// <summary>What a document was made from, for the rules of the modules (<see cref="DocumentValidationContext.SourcesAsync"/>), and the dates its type has (V-06).</summary>
-internal sealed partial class DocumentService
+/// <summary>
+/// What the kernel itself needs to know about the documents before one, of every type, also one the person who acts may not read or whose module
+/// is off. It stays in the kernel: no page, client or module learns from it that there is something they may not see.
+/// </summary>
+internal interface IDocumentOrigins
 {
+    /// <summary>The item of each line of the documents before <paramref name="appId"/>, by the id of the line; empty for a document that is not stored.</summary>
+    Task<IReadOnlyDictionary<Guid, Guid?>> ItemsBeforeAsync(Guid appId, CancellationToken ct);
+}
+
+/// <summary>What a document was made from, for the rules of the modules (<see cref="DocumentValidationContext.SourcesAsync"/>), and the dates its type has (V-06).</summary>
+internal sealed partial class DocumentService : IDocumentOrigins
+{
+    async Task<IReadOnlyDictionary<Guid, Guid?>> IDocumentOrigins.ItemsBeforeAsync(Guid appId, CancellationToken ct)
+    {
+        var document = await db.Set<Document>().AsNoTracking().Where(d => d.AppId == appId).Select(d => new { d.Id, d.TypeId }).FirstOrDefaultAsync(ct);
+        if (document is null)
+        {
+            return new Dictionary<Guid, Guid?>();
+        }
+
+        Read(document.TypeId);
+        var before = await WalkAsync(document.Id, back: true, ct);
+        return await db.Set<DocumentLine>().AsNoTracking().Where(l => before.Contains(l.DocumentId)).ToDictionaryAsync(l => l.AppId, l => l.ItemAppId, ct);
+    }
+
     /// <summary>
     /// The documents <paramref name="document"/> was made from, one level back, by its links and by the lines of its lines (a successor that is
     /// being made has no links yet).

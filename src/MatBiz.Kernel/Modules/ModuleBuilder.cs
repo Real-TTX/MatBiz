@@ -104,9 +104,12 @@ public sealed class ModuleBuilder(string moduleId)
     public ModuleBuilder Create(string titleKey, string href, string icon, string? right = null, int order = 0) =>
         Add(new CreateEntry(titleKey, href, icon, right, order, ModuleId));
 
-    /// <summary>A kind of record and its page (<paramref name="hrefTemplate"/> with <c>{id}</c>).</summary>
-    public ModuleBuilder RecordType(string type, string labelKey, string icon, string hrefTemplate, string? right = null) =>
-        Add(new RecordTypeDefinition(type, labelKey, icon, hrefTemplate, right, ModuleId));
+    /// <summary>
+    /// A kind of record and its page (<paramref name="hrefTemplate"/> with <c>{id}</c>); <paramref name="right"/> to read it, <paramref name="decideRight"/>
+    /// for whoever decides about it without that (<see cref="RecordTypeDefinition.DecideRight"/>).
+    /// </summary>
+    public ModuleBuilder RecordType(string type, string labelKey, string icon, string hrefTemplate, string? right = null, string? decideRight = null) =>
+        Add(new RecordTypeDefinition(type, labelKey, icon, hrefTemplate, right, ModuleId, decideRight));
 }
 
 /// <summary>The database of a module: its context and its schema (the id of the module).</summary>

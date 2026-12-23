@@ -24,6 +24,7 @@ namespace MatBiz.Kernel.Documents.Editing;
 internal sealed class DocumentEditor(
     IBizHost host,
     IDocuments documents,
+    IDocumentOrigins origins,
     IDocumentTypes types,
     IContactReader contacts,
     IItemReader items,
@@ -486,39 +487,18 @@ internal sealed class DocumentEditor(
     /// <summary>
     /// Which lines of <paramref name="input"/> carry an agreed price: a line made from a line of a document before it (an order, a quote, the original
     /// of a counter document) while it still has the item of that line, as both are stored in the chain of the document. Another item, or a source
-    /// that is not in the chain, makes the price the item's again; a document before it that the person may not read keeps its lines agreed.
+    /// that is not in the chain, makes the price the item's again. The core answers it for every person alike: who may not read the quote does not
+    /// change what was agreed in it.
     /// </summary>
     private async Task<Func<DocumentLineInput, bool>> AgreedAsync(DocumentInput input, CancellationToken ct)
     {
-        var sourced = (input.Lines ?? []).Where(l => l.SourceLineId is not null).ToList();
-        if (sourced.Count == 0)
+        if (input.Id is not { } id || (input.Lines ?? []).All(l => l.SourceLineId is null))
         {
             return _ => false;
         }
 
-        var items = new Dictionary<Guid, Guid?>();
-        var blind = false;
-        if (input.Id is { } id && await documents.GetAsync(id, ct) is not null)
-        {
-            var chain = await documents.ChainAsync(id, ct);
-            foreach (var item in chain.Predecessors.Where(i => i.Id != id))
-            {
-                try
-                {
-                    foreach (var line in (await documents.GetAsync(item.Id, ct))?.Lines ?? [])
-                    {
-                        items[line.Id] = line.ItemId;
-                    }
-                }
-                catch (BizException)
-                {
-                    blind = true;
-                }
-            }
-        }
-
-        return line => line.SourceLineId is { } source && line.Kind == DocumentLineKind.Item
-            && (items.TryGetValue(source, out var item) ? item == line.ItemId : blind);
+        var before = await origins.ItemsBeforeAsync(id, ct);
+        return line => line.SourceLineId is { } source && line.Kind == DocumentLineKind.Item && before.TryGetValue(source, out var item) && item == line.ItemId;
     }
 
     public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)

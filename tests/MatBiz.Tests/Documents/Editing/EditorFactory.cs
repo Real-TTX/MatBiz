@@ -256,6 +256,12 @@ public sealed class EditorTestModule : BizModule
     /// <summary>A type made from issued sample notes (an order from a quote): its lines carry the price agreed in the note (V-05c-3).</summary>
     public const string OrderId = "vtest.order";
 
+    /// <summary>The right to read the orders, without the one to read the notes they are made from.</summary>
+    public const string OrdersRead = "vtest.orders.read";
+
+    /// <summary>The right to write the orders.</summary>
+    public const string OrdersWrite = "vtest.orders.write";
+
     public static DocumentTypeDefinition OrderType { get; } = new()
     {
         Id = OrderId,
@@ -268,13 +274,15 @@ public sealed class EditorTestModule : BizModule
         States = [new("draft", DocumentPhase.Draft, "sample.Doc.State.Draft"), new("open", DocumentPhase.Issued, "sample.Doc.State.Open")],
         Transitions = [new("issue", "draft", "open", DocumentEffect.Issue)],
         Predecessors = [SampleModule.DocumentNote],
-        ReadPermission = SampleModule.NotesRead,
-        WritePermission = SampleModule.NotesWrite,
-        IssuePermission = SampleModule.NotesWrite,
-        DeletePermission = SampleModule.NotesWrite,
+        ReadPermission = OrdersRead,
+        WritePermission = OrdersWrite,
+        IssuePermission = OrdersWrite,
+        DeletePermission = OrdersWrite,
     };
 
     public override void Describe(ModuleBuilder module) => module
+        .Right(OrdersRead, "vtest.Right.OrdersRead", RightLevel.Viewer)
+        .Right(OrdersWrite, "vtest.Right.OrdersWrite", RightLevel.Staff)
         .PriceSource<TestPriceSource>()
         .LineExtension<SerialExtension>()
         .DocumentType(OrderType)
