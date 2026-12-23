@@ -9,9 +9,8 @@
     ViewData["PageSub"] = L["invoicing.Delivery.Sub"].Value;
     ViewData["Crumbs"] = new List<(string, string?)> { (own.Number ?? string.Empty, Model.BackHref), (L["invoicing.Action.FromDelivery"].Value, null) };
 }
-<form class="mat-form" method="post" novalidate asp-antiforgery="true" action="@MatBiz.Invoicing.Business.DeliveryInvoicing.Page" data-invoice-deliveries>
+<form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-id="@Model.Id" data-invoice-deliveries>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
-    <input type="hidden" name="Id" value="@Model.Id" />
     <div class="mat-card">
         <div class="mat-card__head"><h2 class="mat-card__title">@L["invoicing.Delivery.Choose"]</h2></div>
         <div class="mat-card__body">
