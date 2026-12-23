@@ -168,6 +168,8 @@ namespace MatBiz.Payments.Data.Migrations
                     Kind = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     PaymentDate = table.Column<DateOnly>(type: "date", nullable: false),
                     Amount = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
+                    Fee = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
+                    DunningNoticeId = table.Column<long>(type: "bigint", nullable: true),
                     Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
                     Method = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
                     Reference = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
@@ -192,6 +194,13 @@ namespace MatBiz.Payments.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Payment", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Payment_DunningNotice_DunningNoticeId",
+                        column: x => x.DunningNoticeId,
+                        principalSchema: "payments",
+                        principalTable: "DunningNotice",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_Payment_Payment_OriginId",
                         column: x => x.OriginId,
@@ -557,6 +566,13 @@ namespace MatBiz.Payments.Data.Migrations
                 filter: "\"Source\" IS NOT NULL");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Payment_DunningNoticeId",
+                schema: "payments",
+                table: "Payment",
+                column: "DunningNoticeId",
+                filter: "\"DunningNoticeId\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Payment_OriginId",
                 schema: "payments",
                 table: "Payment",
@@ -600,11 +616,11 @@ namespace MatBiz.Payments.Data.Migrations
                 schema: "payments");
 
             migrationBuilder.DropTable(
-                name: "DunningNotice",
+                name: "OpenItem",
                 schema: "payments");
 
             migrationBuilder.DropTable(
-                name: "OpenItem",
+                name: "DunningNotice",
                 schema: "payments");
         }
     }

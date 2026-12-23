@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Payments.Data.Migrations
 {
     [DbContext(typeof(PaymentsDbContext))]
-    [Migration("20261223094204_Payments")]
+    [Migration("20261223121452_Payments")]
     partial class Payments
     {
         /// <inheritdoc />
@@ -678,6 +678,12 @@ namespace MatBiz.Payments.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<long?>("DunningNoticeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Fee")
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -734,6 +740,9 @@ namespace MatBiz.Payments.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("DunningNoticeId")
+                        .HasFilter("\"DunningNoticeId\" IS NOT NULL");
 
                     b.HasIndex("OriginId")
                         .HasFilter("\"OriginId\" IS NOT NULL");
@@ -811,6 +820,11 @@ namespace MatBiz.Payments.Data.Migrations
 
             modelBuilder.Entity("MatBiz.Payments.Models.Payment", b =>
                 {
+                    b.HasOne("MatBiz.Payments.Models.DunningNotice", "DunningNotice")
+                        .WithMany()
+                        .HasForeignKey("DunningNoticeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MatBiz.Payments.Models.Payment", "Origin")
                         .WithMany()
                         .HasForeignKey("OriginId")
@@ -820,6 +834,8 @@ namespace MatBiz.Payments.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ReversesId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DunningNotice");
 
                     b.Navigation("Origin");
 

@@ -71,7 +71,7 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
     keine Sperre, über der Bagatellgrenze, Gutschriften des Kontakts abgezogen) und Zinsen (`offen × Satz × Tage / 365`, auf Cent).
 12. Mahnlauf in zwei Schritten: `DunningService.ProposeAsync(asOf)` liefert den Vorschlag je Kontakt; ein Mensch wählt ab oder bestätigt;
     `RunAsync(selection)` schreibt je Kontakt eine `DunningNotice` mit allen fälligen Posten, Gebühr und Zinsen, hebt die Stufen und
-    veröffentlicht `payments.dunning.sent`. Nichts wird ohne Bestätigung gemahnt.
+    veröffentlicht `payments.dunningNotice.sent`. Nichts wird ohne Bestätigung gemahnt.
 13. Mahnschreiben: `LetterPdf.Render(PrintLetter, PrintStationery)` in `MatBiz.Rendering` (Anschrift, Titel, Text, Tabelle, Summen,
     Schluss; nutzt `LetterFrame`) und `ILetterOutput.RenderAsync(LetterInput)` im Kern, damit das Modul das Paket nicht referenziert.
     Das PDF liegt im Dateidienst (K-15) an der Mahnung. Nummernkreis `payments.dunning` mit `MA-{YYYY}-{NNNN}`.
@@ -109,7 +109,7 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
 | Seiten | `/payments/OpenItems`, `/payments/Payments`, `/payments/Payments/New`, `/payments/Payments/Details`, `/payments/Dunning`, `/payments/Dunning/Notices`, `/payments/Dunning/Levels` |
 | API | unter `/api/apps/v1/payments`: `GET open-items`, `GET open-items/summary`, `GET open-items/{id}`, `PUT open-items/{id}/block`, `POST open-items/{id}/write-off`, `POST open-items/offset`, `GET/POST payments`, `GET payments/proposal`, `GET payments/{id}`, `POST payments/{id}/allocate`, `POST payments/{id}/reverse`, `GET/PUT dunning/levels`, `GET dunning/proposal`, `POST dunning/runs`, `GET dunning/notices`, `GET dunning/notices/{id}`, `GET dunning/notices/{id}/pdf`, `POST dunning/notices/{id}/send` |
 | Rechte | `payments.read`, `payments.record` (erfassen, zuordnen, stornieren), `payments.dunning` (Mahnlauf, senden), `payments.manage` (Stufen, Sperren, ausbuchen) |
-| Ereignisse | veröffentlicht `payments.payment.recorded`, `payments.payment.reversed`, `payments.item.changed`, `payments.dunning.sent`; behandelt `invoicing.invoice.issued`, `invoicing.creditNote.issued`, `invoicing.invoice.cancelled` |
+| Ereignisse | veröffentlicht `payments.payment.recorded`, `payments.payment.reversed`, `payments.item.changed`, `payments.dunningNotice.sent`; behandelt `invoicing.invoice.issued`, `invoicing.creditNote.issued`, `invoicing.invoice.cancelled` |
 | Einstellungen | `payments.dunning.interestPercent` (0), `payments.dunning.minimumOpen` (0), `payments.discount.graceDays` (0) |
 | Erweiterungspunkte | `IReceivablesReader`, `IPaymentBooking`, `ILetterOutput` (Kern); Aktion und Reiter an der Rechnung, Reiter „Offene Posten" am Kontakt |
 
@@ -164,10 +164,14 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
   holt ihren Stand über `IInvoiceReader` (`ItemLedger.FollowAsync`); das Ergebnis hängt vom Stand ab, nicht vom Ereignis. Ist das Modul aus, bekommt es keines: `OnEnabledAsync` holt alles
   nach (auch gutgeschriebene, überzahlte und stornierte Rechnungen), ohne einen Posten zweimal anzulegen.
 - **Abweichung Buchungen:** `PaymentKind` kennt neben Eingang und Rückzahlung auch Zuordnung, Verrechnung, Ausbuchung, Stornierung der Rechnung und den Stand beim Einschalten: Alles, was einen
-  Posten ändert, ist eine Buchung mit Tag und Grund und lässt sich stornieren. Eine Zuordnungsart `Fee` gibt es nicht, Gebühren stehen nur auf der Mahnung.
+  Posten ändert, ist eine Buchung mit Tag und Grund und lässt sich stornieren.
+- **Bezahlte Mahngebühr:** `PaymentKind.Fee` (statt einer Zuordnungsart) nimmt einen Teil des Rests einer Zahlung, Betrag in `Fee`, gern mit der Mahnung. Sie berührt keinen Posten und ist kein
+  Guthaben, das der nächste Mahnlauf abzieht; storniert wird sie allein oder mit ihrer Zahlung. Ist der Rest genau Gebühr plus Zinsen eines Schreibens, dessen Rechnungen noch offen oder in den
+  letzten 60 Tagen vor der Zahlung bezahlt sind, schlägt die Seite das vor. `IReceivablesReader` meldet sie als eigene Zeile: kein Umsatz mit Steuer.
 - **Sperren:** Jede Buchung hält erst Namen (Mahnsperren), dann Zahlungen, dann alle betroffenen Posten in einer Anweisung nach aufsteigender Id, und liest danach. `Sequence` steigt je Posten
   unter dieser Sperre.
 - **Skonto:** Prozent vom offenen Rest, nur innerhalb der Frist (plus `graceDays`) und nur, wenn der ganze Rest damit erledigt ist. Aufteilung auf Steuerfall und Satz an der Zuordnung.
+  Vorgeschlagen wird das gedruckte Skonto (in der Schweiz auf 5 Rappen), erlaubt ist das größere von gedruckt und gerechnet.
 - **Seiten:** Kein Betrag wird in einer Tabelle getippt. Mehrere Rechnungen werden angekreuzt, das Geld geht an die älteste Fälligkeit; eine andere Aufteilung geht über den Rest der Zahlung und
   eine eigene Seite je Zuordnung.
 - **API:** zusätzlich `GET open-items/of/{documentId}` und `POST payments/refund`; jede Buchung nimmt eine selbst gewählte `id` (dieselbe noch einmal: `200` mit der ersten Buchung).
@@ -193,5 +197,18 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
   noch einmal gesendet. Dafür sagt `kernel.mail.failed` jetzt `unclear` (`MailEvent.Unclear`, `MailTransportException.MayHaveArrived`).
 - **Mahnstufen:** Liste und eine Seite je Stufe; nur die letzte lässt sich löschen. Gespeichert werden immer alle zusammen mit einer `revision`.
 - **Nicht am Vorschlag:** ob ein Kunde eine Mailadresse hat. Der Lauf nennt danach, wie viele Schreiben nicht per Mail gingen.
+
+### Nach der Prüfung (zweite Runde)
+
+- **Familie:** Rechnung und Gutschriften sind nie in beide Richtungen offen: auch eine Gutschrift über null (sie nimmt eine Abzugszeile zurück) geht an ihre Rechnung.
+- **Zinsen** je Posten nach seiner eigenen Stufe. Stehen in einem Schreiben mehrere Stufen, gelten ein neutraler Brieftext und die Vorlage `payments.dunning.mixed`: keiner behauptet eine frühere
+  Erinnerung. Ein eigener Text der Stufe geht vor.
+- **Nächste Stufe** frühestens nach `max(DaysAfter, PaymentDays der letzten Stufe + 1)` Tagen: nie vor Ablauf der Frist, die im letzten Schreiben steht. In einem gemischten Schreiben kommt diese
+  Frist von der höchsten Stufe des Schreibens.
+- **Lauf:** jedes Schreiben geht gleich nach seiner Buchung hinaus. Scheitert eines, geht es mit dem nächsten weiter, und das gescheiterte steht in `failed`; heute schon gemahnte stehen in
+  `alreadyDunned`.
+- **Später senden:** nur, solange von den Rechnungen noch so viel offen ist, wie das Schreiben verlangt (`notice_changed`).
+- **Ereignis** heißt `payments.dunningNotice.sent` und zeigt auf die Mahnung (`payments.dunningNotice`), damit ihr Leserecht auch in Meldungen und Aufgaben gilt. Der Kern fragt jetzt auch bei
+  Meldungen nach dem Leserecht eines Ereignisses (`NotificationRules.MayRead`).
 
 Versionen: `MatBiz.Contracts` 0.46.0, `MatBiz.Domain` 0.21.0, `MatBiz.Rendering` 0.6.0.

@@ -309,20 +309,24 @@ ist. Jede Buchung nimmt eine selbst gewählte `id`: neu ist `201` mit `Location`
 | `GET/POST payments`, `GET payments/{id}` | Buchungen lesen; eine Zahlung erfassen, `allocations` je Posten mit `amount` und `discount`; was übrig ist, bleibt „nicht zugeordnet" |
 | `POST payments/{id}/allocate` | den Rest einer Zahlung einer Rechnung zuordnen |
 | `POST payments/refund` | ein Guthaben (`itemId`) oder den Rest einer Zahlung (`paymentId`) zurückzahlen |
-| `POST payments/{id}/reverse` | stornieren (`reason` Pflicht): eine Gegenbuchung, die Rechnung ist wieder offen |
+| `POST payments/{id}/fee` | was von einer Zahlung übrig ist, als Mahngebühr oder Zinsen buchen (`amount` leer: der ganze Rest; `noticeId`: die Mahnung) |
+| `POST payments/{id}/reverse` | stornieren (`reason` Pflicht): eine Gegenbuchung, die Rechnung ist wieder offen; mit einer Zahlung geht ihre Mahngebühr zurück. Braucht das Recht der Buchung: `.record`, bei einer Ausbuchung `.manage` |
 | `GET/PUT dunning/levels` | alle Mahnstufen auf einmal, in ihrer Reihenfolge, mit einer `revision` für alle (`409` bei einer Änderung dazwischen) |
 | `GET dunning/proposal?asOf=` | der Mahnlauf als Vorschlag: ein Schreiben je Kunde und Währung; speichert nichts |
-| `POST dunning/runs` | `{ "itemIds", "asOf", "sendMail" }`: schreibt die Mahnungen der gewählten Posten, so wie sie jetzt offen sind → `notices`, `leftOut` (inzwischen bezahlt, gesperrt oder gemahnt), `notSent` |
+| `POST dunning/runs` | `{ "itemIds", "asOf", "sendMail" }`: schreibt die Mahnungen der gewählten Posten, so wie sie jetzt offen sind → `notices`, `leftOut` (inzwischen bezahlt, gesperrt oder gemahnt), `alreadyDunned` (davon die heute schon gemahnten), `failed` (nicht geschrieben: noch einmal mahnen), `notSent` |
 | `GET dunning/notices`, `…/{id}`, `…/{id}/pdf` | die Mahnungen (`mail`, `contact`, `q`), eine davon, ihr PDF (braucht `contacts.read`) |
-| `POST dunning/notices/{id}/send` | per Mail senden (`to` leer: die Adresse des Kunden) |
+| `POST dunning/notices/{id}/send` | per Mail senden (`to` leer: die Adresse des Kunden, `contacts.read`) |
 
-- Skonto nur, wenn der Zahltag in der Frist liegt (`payments.discount.graceDays` Tage länger) und der ganze Rest damit erledigt ist.
+- Eine Buchung der Art `Fee` hat `amount` 0 und den Betrag in `fee`: Sie ist kein Umsatz mit Steuer, ändert keinen Posten und ist kein Guthaben des Kunden.
+- Skonto nur, wenn der Zahltag in der Frist liegt (`payments.discount.graceDays` Tage länger) und der ganze Rest damit erledigt ist. In der Schweiz gilt das auf 5 Rappen gerundete Skonto, wie es
+  gedruckt ist; erlaubt ist auch das genau gerechnete, wenn es größer ist.
 - `mail` einer Mahnung: `None`, `Waiting` (geht von selbst hinaus), `Sent`, `Failed` (darf noch einmal), `Unclear` (vielleicht angekommen: wird nie noch einmal
-  gesendet).
+  gesendet). `changed`: Von den Rechnungen ist jetzt weniger offen, als das Schreiben verlangt; dann geht es nicht mehr hinaus (`notice_changed`).
 - Gebühr und Zinsen stehen nur auf der Mahnung; `open` der Rechnung ändern sie nicht.
 - Codes: `period_locked`, `exceeds_open`, `exceeds_payment`, `nothing_open`, `nothing_left`, `no_credit`, `contact_mismatch`, `currency_mismatch`, `contact_required`,
   `discount_late`, `discount_rest`, `discount_too_high`, `already_reversed`, `payment_refunded`, `item_not_found`; beim Mahnen `outdated` (der Vorschlag ist nicht von heute),
-  `mail_waiting`, `mail_sent`, `mail_unclear`, `mail_not_configured`, `mail_bad_address`.
+  `notice_not_found`, `notice_changed`, `mail_waiting`, `mail_sent`, `mail_unclear`, `mail_not_configured`, `mail_bad_address`.
+- Die Fehlertexte nennen Nummern und Beträge einer Rechnung nur mit `invoicing.read`.
 
 ### `stock` (Lager & Bestand, W-01)
 

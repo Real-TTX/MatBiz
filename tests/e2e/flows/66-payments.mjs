@@ -1,5 +1,5 @@
 // Payments and dunning (V-10): an invoice paid in two parts, the rest with its cash discount; an overdue invoice confirmed in the dunning run, its letter opened as a PDF; the invoice list
-// says "Zahlungserinnerung"; then the open items, a payment, the contact and the dunning levels. In 1360 px and in 390 px; each run writes invoices of its own, so both views run side by
+// says "Zahlungserinnerung"; it is paid with a fee on top; then the open items, a payment, the contact and the dunning levels. In 1360 px and in 390 px; each run writes invoices of its own, so both views run side by
 // side on one database.
 
 /** The README pictures of this flow (shots.mjs). */
@@ -109,6 +109,20 @@ export default async function payments({ page, base, view, check, shot, noOverfl
   await go('#payment-block button[type="submit"]');
   check((await text('[data-item="block"]')).includes('Ratenzahlung'), 'the item is blocked');
   await picture('payments-blocked');
+
+  // paid with 1,50 € on top: what is left is booked as a dunning fee and is no credit of the customer
+  await go('a[href*="/payments/Payments/New?item="]');
+  await page.fill('[name="Amount"]', '180');
+  await go('#payment-form button[type="submit"]');
+  await go('#payment-do');
+  await picture('payments-rest');
+  await go('[data-payment-fee]');
+  await page.fill('[name="Amount"]', '1,50');
+  check(await noOverflow(page), `the fee fits ${view.width} px`);
+  await picture('payments-fee');
+  await go('#payment-fee button[type="submit"]');
+  check((await text('main')).includes('Mahngebühr gebucht'), 'the fee is booked');
+  check(await page.locator('[data-payment-fee]').count() === 0, 'nothing is left of the payment');
 
   // what is left: the lists, the levels and one of them, the tab of the contact
   for (const [path, scope, name] of [

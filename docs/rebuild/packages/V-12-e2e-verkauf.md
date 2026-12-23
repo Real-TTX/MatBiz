@@ -58,7 +58,7 @@ Meilenstein M2 erreicht.
    PostgreSQL): Geräte-Anmeldung, `GET me`, dann dieselben Schritte nur mit `/api/apps/v1`, Firma über die Kopfzeile
    `X-MatBiz-Company`, mit `Idempotency-Key` an jedem ändernden Aufruf, Anlegen mit selbst gewählter `id` (ein zweiter Aufruf liefert
    den vorhandenen Datensatz), Aktionen nur über `POST …/{appId}/actions/{action}`. Am Ende nennt `GET changes?since=` jeden Datensatz der Kette, und die Outbox enthält die Ereignisse in der erwarteten Folge
-   (`sales.order.confirmed`, `invoicing.invoice.issued`, `payments.payment.recorded`, `invoicing.invoice.paid`, `payments.dunning.sent`).
+   (`sales.order.confirmed`, `invoicing.invoice.issued`, `payments.payment.recorded`, `invoicing.invoice.paid`, `payments.dunningNotice.sent`).
 7. Demodaten „Klangwerk HiFi GmbH" vervollständigen (eine Demofirma, angelegt nur mit `--demo`). Die Module haben ihre Teile schon
    beigetragen; dieses Paket stimmt sie ab:
    - Kontakte, Artikel und Belege mit den Namen der Mockups (Hotel Hafenblick KG, Studio Nordlicht, Praxis Dr. Albers, Thomas Brandt …;
