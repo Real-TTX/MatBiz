@@ -1141,6 +1141,594 @@
     ]
   },
   {
+    "type": "sales.order.cancelled",
+    "version": 1,
+    "moduleId": "sales",
+    "descriptionKey": "sales.Event.OrderCancelled",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "sourceAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "sales.order.completed",
+    "version": 1,
+    "moduleId": "sales",
+    "descriptionKey": "sales.Event.OrderCompleted",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "sourceAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "sales.order.confirmed",
+    "version": 1,
+    "moduleId": "sales",
+    "descriptionKey": "sales.Event.OrderConfirmed",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "sourceAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.accepted",
+    "version": 1,
+    "moduleId": "sales",
+    "descriptionKey": "sales.Event.QuoteAccepted",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "sourceAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.rejected",
+    "version": 1,
+    "moduleId": "sales",
+    "descriptionKey": "sales.Event.QuoteRejected",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "sourceAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "sales.quote.sent",
+    "version": 1,
+    "moduleId": "sales",
+    "descriptionKey": "sales.Event.QuoteSent",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "documentDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "deliveryDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reference",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "sourceAppId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "staff.absence.decided",
     "version": 1,
     "moduleId": "staff",

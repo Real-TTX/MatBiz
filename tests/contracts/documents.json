@@ -4,6 +4,9 @@
     "POST {type}": true,
     "POST {type}/calculate": true,
     "POST {type}/from": true,
+    "POST {type}/line": true,
+    "POST {type}/prepare": true,
+    "POST {type}/price-mode": true,
     "DELETE {type}/{id}": true,
     "GET {type}/{id}": true,
     "PUT {type}/{id}": true,
@@ -14,10 +17,7 @@
     "GET {type}/{id}/open-quantities": true,
     "GET {type}/{id}/pdf": true,
     "GET {type}/{id}/preview": true,
-    "GET {type}/{id}/xml": true,
-    "POST {type}/line": true,
-    "POST {type}/prepare": true,
-    "POST {type}/price-mode": true
+    "GET {type}/{id}/xml": true
   },
   "schemas": {
     "DocumentDto": {
@@ -407,6 +407,11 @@
         "null",
         "string"
       ],
+      "priceMissing": "boolean",
+      "priceSource": [
+        "null",
+        "string"
+      ],
       "quantity": [
         "number",
         "string"
@@ -429,10 +434,6 @@
       ],
       "unitPrice": [
         "number",
-        "string"
-      ],
-      "priceSource": [
-        "null",
         "string"
       ]
     },
