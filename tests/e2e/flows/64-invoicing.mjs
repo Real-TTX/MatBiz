@@ -55,7 +55,7 @@ export default async function invoicing({ page, base, view, check, shot, noOverf
   await tableFits(page, '[data-doc-view]', view, check, 'the view of the invoice');
   await calm(page);
   await shot('invoicing-invoice');
-  await page.evaluate(() => document.querySelector('[data-doc-paper], [data-doc-sums]').scrollIntoView({ block: 'start' }));
+  await page.evaluate(() => [...document.querySelectorAll('[data-doc-paper], [data-doc-sums]')].find(e => e.offsetParent).scrollIntoView({ block: 'start' }));
   await shot('invoicing-paper');
 
   // a new invoice with two positions

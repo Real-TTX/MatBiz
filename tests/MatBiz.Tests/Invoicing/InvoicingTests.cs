@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
@@ -309,7 +310,16 @@ public sealed class InvoicingTests(InvoicingFactory app)
         Assert.Contains(order.Number!, await app.PaperAsync(admin, invoice.Id), StringComparison.Ordinal);
         var part = await app.IssueAsync(admin, await app.CreditAsync(admin, await app.InvoiceAsync(admin), 1m));
         Assert.Contains("Rechnungskorrektur", await app.PaperAsync(admin, part.Id), StringComparison.Ordinal);
+
+        // the invoice asks for its money until its day, what takes it back asks for nothing
+        var until = "biszum" + invoice.DueDate!.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        Assert.Contains(until, Flat(await app.PaperAsync(admin, invoice.Id)), StringComparison.Ordinal);
+        Assert.DoesNotContain("Betragbiszum", Flat(await app.PaperAsync(admin, part.Id)), StringComparison.Ordinal);
+        Assert.DoesNotContain("berweisenSie", Flat(await app.PaperAsync(admin, part.Id)), StringComparison.Ordinal);
     }
+
+    /// <summary>The text of a paper without blanks and line ends, which depend on the width of the letters.</summary>
+    private static string Flat(string paper) => string.Concat(paper.Where(c => !char.IsWhiteSpace(c)));
 
     [DatabaseFact]
     public async Task A_company_without_tax_number_gets_a_notice_and_may_issue()

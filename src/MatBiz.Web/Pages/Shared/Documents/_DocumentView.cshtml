@@ -5,8 +5,8 @@
 @using MatBiz.Web.Documents
 @*
     A document read only (V-05): the head beside the state with its actions and "Als … übernehmen" (_DocumentActions), the chain (_DocumentChain) and
-    what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums, or the first page of the paper
-    beside both (ShowsPaper). A draft says above everything what is still missing or worth a look before the issue; the module may add a card to the
+    what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums. With ShowsPaper the first page
+    of the paper stands under the head. A draft says above everything what is still missing or worth a look before the issue; the module may add a card to the
     side (Panel). Amounts, percents and quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
 *@
 @{
@@ -122,6 +122,16 @@
                 }
             </div>
         </div>
+        @if (Model.ShowsPaper)
+        {
+            @* the paper as it is (an issued one from what was stored at its issue); a phone opens the PDF *@
+            <div class="mat-card mat-hide-sm" data-doc-paper>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.Preview"]</h2></div>
+                <div class="mat-card__body">
+                    <img class="mat-img mat-w-100" src="/doc/File?handler=Preview&amp;id=@d.Id&amp;page=1&amp;v=@d.Revision" alt="@L["doc.View.Paper", d.Number ?? L["doc.Editor.Draft"].Value]" />
+                </div>
+            </div>
+        }
     </div>
     <aside class="mat-col-12 mat-col-lg-4 mat-stack" aria-label="@L["doc.Side.Label"]">
         <div class="mat-card" data-doc-next>
@@ -205,26 +215,14 @@
             </tbody>
         </mat-table>
     </div>
-    @if (Model.ShowsPaper)
-    {
-        @* the paper as it is (an issued one from what was stored at its issue); a phone opens the PDF *@
-        <div class="mat-col-12 mat-col-lg-7 mat-hide-sm">
-            <div class="mat-card" data-doc-paper>
-                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.Preview"]</h2></div>
-                <div class="mat-card__body">
-                    <img class="mat-img mat-w-100" src="/doc/File?handler=Preview&amp;id=@d.Id&amp;page=1&amp;v=@d.Revision" alt="@L["doc.View.Paper", d.Number ?? L["doc.Editor.Draft"].Value]" />
-                </div>
-            </div>
-        </div>
-    }
-    else if (Model.History is { } history)
+    @if (Model.History is { } history)
     {
         <div class="mat-col-12 mat-col-lg-7 mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
             <div class="mat-card__body"><partial name="_History" model="history" /></div>
         </div>
     }
-    <div class="mat-col-12 mat-col-lg-5 mat-stack@(Model.History is null && !Model.ShowsPaper ? " mat-col-start-lg-8" : string.Empty)">
+    <div class="mat-col-12 mat-col-lg-5 mat-stack@(Model.History is null ? " mat-col-start-lg-8" : string.Empty)">
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
             <div class="mat-card__body">
@@ -235,12 +233,5 @@
                 }
             </div>
         </div>
-        @if (Model.ShowsPaper && Model.History is { } beside)
-        {
-            <div class="mat-card">
-                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
-                <div class="mat-card__body"><partial name="_History" model="beside" /></div>
-            </div>
-        }
     </div>
 </div>

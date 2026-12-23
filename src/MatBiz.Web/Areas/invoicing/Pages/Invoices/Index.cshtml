@@ -16,7 +16,7 @@
     var table = BizTable.Of(
         list,
         [
-            BizTable.Column<InvoiceListItem>("number", @<a href="@Model.Open(item)">@(item.Number ?? L["doc.Editor.Draft"].Value)</a>, mono: true),
+            BizTable.Column<InvoiceListItem>("number", @<a href="@Model.Open(item)">@Model.Name(item)</a>, mono: true),
             BizTable.Column<InvoiceListItem>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
             BizTable.Column<InvoiceListItem>("date", @<span class="mat-nowrap">@DocumentFormat.Date(item.DocumentDate, language)</span>),
             BizTable.Column<InvoiceListItem>("due", @<span class="mat-nowrap @(item.Overdue ? "mat-text-danger mat-fw-strong" : null)">@DocumentFormat.Date(item.TypeId == InvoicingDocuments.Invoice ? item.DueDate : null, language)</span>),

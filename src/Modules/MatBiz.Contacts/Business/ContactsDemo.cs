@@ -52,7 +52,7 @@ public sealed class ContactsDemo(ContactService contacts, ContactLinkService lin
         await links.LinkAsync(new LinkInput { PersonId = ids["Jule Martens"], CompanyId = ids[CafeElbblick], Position = "Inhaberin", Email = "jule@cafe-elbblick.example", IsPrimary = true }, ct);
         await links.LinkAsync(new LinkInput { PersonId = ids["Ines Brandt"], CompanyId = ids["Kanzlei Brandt & Partner"], Position = "Partnerin", IsPrimary = true }, ct);
         await links.LinkAsync(new LinkInput { PersonId = ids["Tom Hansen"], CompanyId = ids["Nordlicht Audio GmbH"], Position = "Vertrieb", Department = "Innendienst", IsPrimary = true }, ct);
-        await addresses.SaveAsync(ids[k.FirstCustomer], new AddressInput { Kind = AddressKind.Billing, Name = "Buchhaltung", Street = "Am Kaiserkai 10", PostalCode = "20457", City = "Hamburg" }, ct: ct);
+        await addresses.SaveAsync(ids[k.FirstCustomer], new AddressInput { Kind = AddressKind.Billing, Name = k.FirstCustomer, Addition = "Buchhaltung", Street = "Am Kaiserkai 10", PostalCode = "20457", City = "Hamburg" }, ct: ct);
         await addresses.SaveAsync(ids[CafeElbblick], new AddressInput { Kind = AddressKind.Shipping, Name = "Anlieferung Hof", Street = "Elbchaussee 209", PostalCode = "22605", City = "Hamburg" }, ct: ct);
         await notes.AddAsync(ids[CafeElbblick], new NoteInput { Kind = NoteKind.Call, Text = "Jule Martens fragt nach Beschallung f\u00fcr Gastraum und H\u00f6recke; Angebot bis Freitag." }, ct);
     }

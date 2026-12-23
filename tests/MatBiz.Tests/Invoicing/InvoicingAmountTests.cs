@@ -140,6 +140,9 @@ public sealed class InvoicingAmountTests(InvoicingFactory app)
         var balance = await app.BalanceAsync(admin, invoice.Id);
         Assert.Equal(("CHF", 357.58m, 357.60m, 357.60m), (balance.Currency, invoice.Totals.Gross, balance.Payable, balance.Open));
 
+        // the paper carries the payment part over that amount
+        Assert.Contains("Zahlteil", await app.PaperAsync(admin, invoice.Id), StringComparison.Ordinal);
+
         // the credit note is rounded for itself: 249.12 as 249.10
         var credit = await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 0m, 2m));
         Assert.Equal((-249.12m, -249.10m), (credit.Totals.Gross, credit.Totals.Payable));

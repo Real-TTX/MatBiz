@@ -83,6 +83,13 @@ public sealed class IndexModel(IServiceProvider services, InvoiceService invoice
         return pages + (item.Phase == DocumentPhase.Draft && CanWrite ? "/Edit?id=" : "/Details?id=") + item.Id;
     }
 
+    /// <summary>The number of a row; a draft says what it will be, for a credit note stands among the invoices.</summary>
+    public string Name(InvoiceListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Number ?? (item.TypeId == InvoicingDocuments.CreditNote ? T("invoicing.CreditNote") + " " + T("doc.Editor.Draft") : T("doc.Editor.Draft"));
+    }
+
     /// <summary>The state of a row as a person reads it ("Überfällig" goes before what the document says) and its pill.</summary>
     public (string Label, string Css) State(InvoiceListItem item)
     {

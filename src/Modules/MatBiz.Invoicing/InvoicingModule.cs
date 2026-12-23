@@ -145,7 +145,8 @@ public sealed class InvoicingModule : BizModule
         CancelledState = InvoiceStates.Cancelled,
         Predecessors = [SalesDocuments.Order],
         CounterTypeId = InvoicingDocuments.CreditNote,
-        Facts = [PrintFacts.Number, PrintFacts.Date, PrintFacts.SupplyDate, PrintFacts.CustomerNumber, PrintFacts.Source, PrintFacts.Reference, PrintFacts.BuyerReference],
+        // with the due date come the terms of payment below the sums and the Swiss payment part
+        Facts = [PrintFacts.Number, PrintFacts.Date, PrintFacts.SupplyDate, PrintFacts.DueDate, PrintFacts.CustomerNumber, PrintFacts.Source, PrintFacts.Reference, PrintFacts.BuyerReference],
         SupportsEInvoice = true,
         EInvoiceByContact = true,
         SupplyDateAtIssue = true,

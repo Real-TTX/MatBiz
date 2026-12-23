@@ -2,6 +2,7 @@
 @model MatBiz.Web.Areas.Invoicing.Pages.CreditNotes.DetailsModel
 @{
     Layout = "_BizLayout";
+    ViewData["ActiveHref"] = MatBiz.Invoicing.InvoicingModule.InvoicePages;
     var view = Model.View;
     var title = L["invoicing.List.Kind." + MatBiz.Invoicing.Business.InvoiceList.KindOf(view.Document.Kind)].Value + " " + (view.Document.Number ?? L["doc.Editor.Draft"].Value);
     ViewData["Title"] = title;

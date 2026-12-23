@@ -2,6 +2,7 @@
 @model MatBiz.Web.Areas.Invoicing.Pages.CreditNotes.LineModel
 @{
     Layout = "_BizLayout";
+    ViewData["ActiveHref"] = MatBiz.Invoicing.InvoicingModule.InvoicePages;
     var view = Model.View;
     var title = view.LineId is null
         ? (view.IsText ? L["doc.Line.NewText"].Value : L["doc.Line.New"].Value)
