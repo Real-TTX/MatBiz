@@ -84,7 +84,7 @@ public sealed class ItemsApiTests(ItemsFactory app)
         var (_, admin) = await app.CompanyAsync("Modul aus");
         var client = app.ClientAs(admin);
         var item = await ItemsFactory.PostAsync(client, new { name = "Kabel" });
-        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Items));
+        await app.SwitchOffAsync(admin, ModuleIds.Items);
         using (var off = await client.GetAsync(new Uri($"{Api}/{item.Id}", UriKind.Relative)))
         {
             await off.ProblemAsync(HttpStatusCode.NotFound, ApiCodes.ModuleOff);

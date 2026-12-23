@@ -1,5 +1,7 @@
 using MatBiz.Contracts.Modules;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Support;
 
@@ -15,6 +17,43 @@ public static class ProductModules
 
     /// <summary>The ids of the product's modules.</summary>
     public static IReadOnlySet<string> Ids => FoundIds.Value;
+
+    /// <summary>The ids in the order they can be switched off: a module comes after those that need it (sales before contacts and items, V-06).</summary>
+    public static IReadOnlyList<string> OffOrder
+    {
+        get
+        {
+            var left = Found.Value.ToList();
+            var order = new List<string>();
+            while (left.Count > 0)
+            {
+                var free = left.Where(m => !left.Any(o => o != m && o.Requires.Contains(m.Id, StringComparer.Ordinal))).ToList();
+                order.AddRange(free.Select(m => m.Id));
+                left = free.Count == 0 ? throw new InvalidOperationException("Modules need each other in a circle.") : [.. left.Except(free)];
+            }
+
+            return order;
+        }
+    }
+
+    /// <summary>Switches the module <paramref name="id"/> off in the company of <paramref name="admin"/>, and before it what needs it.</summary>
+    public static async Task SwitchOffAsync(this BizFactory app, BizActor admin, string id)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var needing = new HashSet<string>(StringComparer.Ordinal) { id };
+        foreach (var other in OffOrder.Reverse())
+        {
+            if (Found.Value.Single(m => m.Id == other).Requires.Any(needing.Contains))
+            {
+                needing.Add(other);
+            }
+        }
+
+        foreach (var module in OffOrder.Where(needing.Contains))
+        {
+            await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(module));
+        }
+    }
 
     /// <summary>The core modules of the product (on with "own choice").</summary>
     public static IReadOnlyList<IBizModule> Core => [.. Found.Value.Where(m => m.Tier == ModuleTier.Core)];

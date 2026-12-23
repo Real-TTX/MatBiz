@@ -14,7 +14,7 @@ public sealed class VisibilityTests(ModuleFactory app)
     {
         var company = await app.CreateCompanyAsync("Sichtbar");
         var modules = app.Modules;
-        foreach (var product in ProductModules.Ids)
+        foreach (var product in ProductModules.OffOrder)
         {
             // the test modules and the sample module alone
             await app.SwitchAsync(TestActors.Admin(company.Id), s => s.DisableAsync(product));

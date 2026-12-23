@@ -5,7 +5,6 @@ using MatBiz.Contacts;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
-using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,7 +108,7 @@ public sealed class ContactsApiTests(BizFactory app)
             Assert.Equal(HttpStatusCode.Forbidden, page.StatusCode);
         }
 
-        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Contacts));
+        await app.SwitchOffAsync(TestActors.Admin(company.Id), ModuleIds.Contacts);
         using var off = await reader.GetAsync(new Uri(ContactKit.Api, UriKind.Relative));
         await off.ProblemAsync(HttpStatusCode.NotFound, ApiCodes.ModuleOff);
         using var offPage = await reader.GetAsync(new Uri("/contacts", UriKind.Relative));

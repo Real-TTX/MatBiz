@@ -2,7 +2,6 @@ using MatBiz.Contacts.Business;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
 using MatBiz.Kernel.Contacts;
-using MatBiz.Kernel.Modules;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -148,7 +147,7 @@ public sealed class ContactReaderTests(BizFactory app)
         var on = await app.AsAsync(admin, sp => Task.FromResult(sp.GetRequiredService<IContactReader>()));
         Assert.True(on.Available);
 
-        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Contacts));
+        await app.SwitchOffAsync(admin, ModuleIds.Contacts);
         var (available, type, found, searched) = await app.AsAsync(admin, async sp =>
         {
             var reader = sp.GetRequiredService<IContactReader>();

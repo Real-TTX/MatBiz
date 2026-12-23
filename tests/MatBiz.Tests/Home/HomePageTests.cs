@@ -124,7 +124,7 @@ public sealed partial class HomePageTests(HomeFactory app)
     {
         var company = await app.CreateCompanyAsync("Leere Seite " + Guid.NewGuid().ToString("N")[..6]);
         await app.SwitchAsync(company.Id, "sample", false);
-        foreach (var product in ProductModules.Ids)
+        foreach (var product in ProductModules.OffOrder)
         {
             await app.SwitchAsync(company.Id, product, false);
         }

@@ -187,7 +187,7 @@ public sealed class ShellDataTests(ShellApp app)
         app.Services.GetRequiredService<MenuBadgeCache>().Clear();
 
         // the sample module alone: the product's modules are off in this company
-        foreach (var product in ProductModules.Ids)
+        foreach (var product in ProductModules.OffOrder)
         {
             await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(product));
         }

@@ -90,7 +90,7 @@ public sealed class ItemReaderTests(ItemsFactory app)
         var item = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Name = "Kabel" }));
         Assert.True(await app.AsAsync(admin, sp => Task.FromResult(sp.GetRequiredService<IItemReader>().Available)));
 
-        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Items));
+        await app.SwitchOffAsync(admin, ModuleIds.Items);
         var (available, found) = await app.AsAsync(admin, async sp =>
         {
             var reader = sp.GetRequiredService<IItemReader>();
@@ -114,7 +114,7 @@ public sealed class ItemReaderTests(ItemsFactory app)
             return foil;
         });
 
-        await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Contacts));
+        await app.SwitchOffAsync(admin, ModuleIds.Contacts);
         try
         {
             var line = await app.AsAsync(admin, sp => sp.GetRequiredService<IItemReader>().LineAsync(new ItemLineRequest(foil.Id, 1m, ItemsFactory.Dealer, day, PriceMode.Net)));
