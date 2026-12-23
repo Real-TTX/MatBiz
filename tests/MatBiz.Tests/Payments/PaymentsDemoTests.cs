@@ -1,0 +1,48 @@
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Payments;
+using MatBiz.Invoicing.Business;
+using MatBiz.Kernel.Demo;
+using MatBiz.Payments.Business;
+using MatBiz.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MatBiz.Tests.Payments;
+
+/// <summary>The payments of the demo „Klangwerk".</summary>
+public sealed class PaymentsDemoTests
+{
+    [DatabaseFact]
+    public async Task The_demo_pays_its_invoices_with_real_payments_and_a_second_run_changes_nothing()
+    {
+        await using var app = new BizFactory();
+        var seeder = app.Services.GetRequiredService<DemoSeeder>();
+        var context = await seeder.RunAsync();
+        var admin = TestActors.Admin(context.CompanyId);
+
+        // every invoice of the list shows what the open items say, without waiting for anything
+        var before = await StateAsync();
+        Assert.Equal(5, before.Payments.Count);
+        Assert.All(before.Payments, p => Assert.Equal((PaymentKind.Receipt, 0m), (p.Kind, p.Unallocated)));
+        Assert.Equal((3, 2), (before.Invoices.Count(i => i.State == InvoiceStates.Paid), before.Invoices.Count(i => i.State == InvoiceStates.PartiallyPaid)));
+        foreach (var invoice in before.Invoices.Where(i => i.State != InvoiceStates.Draft))
+        {
+            var item = (await app.AsAsync(admin, sp => sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice.Id)))!;
+            Assert.Equal((invoice.Number, invoice.Open), (item.Item.DocumentNumber, item.Open));
+        }
+
+        Assert.True(before.Summary is { Overdue: > 0, Sums.Count: 1 }, before.Summary.ToString());
+        await seeder.RunAsync();
+        var after = await StateAsync();
+        Assert.Equal(before.Payments.Select(p => p.Id), after.Payments.Select(p => p.Id));
+        Assert.Equal(before.Summary.Sums, after.Summary.Sums);
+
+        async Task<(List<InvoiceListItem> Invoices, IReadOnlyList<PaymentDto> Payments, OpenItemSummaryDto Summary)> StateAsync()
+        {
+            var invoices = await app.AsAsync(admin, async sp => await sp.GetRequiredService<InvoiceService>().AllAsync(
+                new ListRequest { Filters = new Dictionary<string, string>(StringComparer.Ordinal) { ["kind"] = "invoice" } }, default).ToListAsync());
+            var payments = await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().ListAsync(new ListRequest { PageSize = 100 }));
+            return (invoices, payments.Items, await app.AsAsync(admin, sp => sp.GetRequiredService<OpenItemService>().SummaryAsync()));
+        }
+    }
+}

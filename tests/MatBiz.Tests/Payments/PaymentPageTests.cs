@@ -112,6 +112,7 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
 
         await app.PayAsync(admin, invoice.Id, 238m);
         await app.CancelAsync(admin, invoice.Id);
+        await app.DispatchAsync();
         page = (await client.AssertPageAsync(address)).Replace('\u00a0', ' ');
         Assert.Contains("Die Rechnung ist storniert. Zahl 238,00 \u20ac zur\u00fcck.", page, StringComparison.Ordinal);
         var refund = RefundLink().Match(page).Groups[1].Value;
@@ -136,6 +137,7 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
         var other = await app.InvoiceForAsync(admin, contact, null);
         await app.PayAsync(admin, invoice.Id, 238m);
         await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m)); // 119.00 owed
+        await app.DispatchAsync();
         var credit = (await app.ItemOfAsync(admin, invoice.Id)).Family[1].Id;
         var target = (await app.ItemOfAsync(admin, other.Id)).Item.Id;
         var rest = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 60m, ContactId = contact }));

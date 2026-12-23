@@ -172,7 +172,8 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         var admin = TestActors.Admin(company);
         var contact = await app.CustomerAsync(admin, c => c with { Name = "Zimtstern GmbH" });
         var invoice = await app.InvoiceForAsync(admin, contact, d => d with { DocumentDate = Today.AddDays(-30) });
-        var payment = await app.PayAsync(admin, invoice.Id, 38m, 0m, Today.AddDays(-1));
+        var item = (await app.ItemOfAsync(admin, invoice.Id)).Item.Id;
+        var payment = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 38m, Reference = "Abschlag Mai", Allocations = [new AllocationInput(item, 38m)] }));
 
         // payments only: bookings without names and without what they settled, no items at all
         var bare = TestActors.Person(company, PaymentsModule.Read);
@@ -215,7 +216,8 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         // everything together
         var whole = TestActors.Person(company, PaymentsModule.Read, Invoices, Contacts);
         Assert.Equal("Zimtstern GmbH", (await app.ItemsAsync(whole, i => i.ListAsync(new ListRequest { Search = "Zimtstern" }))).Items[0].ContactName);
-        Assert.Contains(await FindAsync(whole, "Zimtstern"), r => r.Record == record);
+        Assert.Contains("Zimtstern GmbH", Assert.Single(await FindAsync(whole, "Abschlag"), r => r.Record == record).Subtitle, StringComparison.Ordinal);
+        Assert.DoesNotContain("Zimtstern", Assert.Single(await FindAsync(bare, "Abschlag")).Subtitle, StringComparison.Ordinal);
     }
 
     [DatabaseFact]
