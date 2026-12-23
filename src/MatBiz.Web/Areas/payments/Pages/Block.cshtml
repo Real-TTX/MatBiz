@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.BlockModel
+@using MatBiz.Payments
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["payments.Block.Title"].Value;
+    ViewData["PageSub"] = L["payments.Block.Sub", Model.Name].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.OpenItems.Title"].Value, PaymentsModule.OpenItemPages), (Model.Name, Model.Back), (L["payments.Block.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.OpenItemPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="payment-block">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Item" value="@Model.Item" />
+    <input type="hidden" name="Contact" value="@Model.Contact" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["payments.Field.Reason"]" value="@Model.Reason" maxlength="300" autocomplete="off" required autofocus full />
+            <mat-field name="Until" kind="date" label="@L["payments.Field.Until"]" value="@DocumentFormat.Iso(Model.Until)" hint="@L["payments.Field.Until.Hint"]" />
+        </div>
+    </div>
+    <mat-buttons save="@L["payments.Block.Do"].Value" back="@Model.Back" delete-handler="@(Model.IsBlocked ? "Delete" : null)" delete-label="@L["payments.Block.Lift"]" delete-confirm="@L["payments.Block.LiftConfirm"]" />
+</form>

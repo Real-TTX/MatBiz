@@ -55,7 +55,7 @@ public sealed record AllocationInput(Guid ItemId, decimal Amount, decimal Discou
 /// <summary>A payment a customer made.</summary>
 public sealed record PaymentInput
 {
-    /// <summary>The id a client chose; null for a new one.</summary>
+    /// <summary>The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</summary>
     public Guid? Id { get; init; }
 
     /// <summary>The day the money came in; not after today.</summary>
@@ -83,6 +83,9 @@ public sealed record PaymentInput
 /// <summary>Money given back: for an item the company owes, or what is left of a payment. Exactly one of the two.</summary>
 public sealed record RefundInput
 {
+    /// <summary>The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</summary>
+    public Guid? Id { get; init; }
+
     /// <summary>The item (a credit note, an invoice paid too much).</summary>
     public Guid? ItemId { get; init; }
 
@@ -105,7 +108,8 @@ public sealed record RefundInput
 /// <summary>What was left of a payment goes to items.</summary>
 /// <param name="Allocations">What goes where.</param>
 /// <param name="Date">The day it is booked; null for today. Whether cash discount holds depends on the day of the payment.</param>
-public sealed record AllocateInput(IReadOnlyList<AllocationInput> Allocations, DateOnly? Date = null);
+/// <param name="Id">The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</param>
+public sealed record AllocateInput(IReadOnlyList<AllocationInput> Allocations, DateOnly? Date = null, Guid? Id = null);
 
 /// <summary>Takes a booking back.</summary>
 /// <param name="Reason">Why.</param>

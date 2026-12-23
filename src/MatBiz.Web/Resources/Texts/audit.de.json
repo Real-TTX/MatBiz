@@ -51,5 +51,7 @@
   "audit.Record.kernel.attachment": "Datei",
   "audit.Record.kernel.documentLine": "Position",
   "audit.Record.staff.workSession": "Arbeitszeit",
-  "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen."
+  "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen.",
+  "audit.Record.payments.allocation": "Zuordnung",
+  "audit.Record.payments.dunningNoticeItem": "Gemahnte Rechnung"
 }

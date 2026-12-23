@@ -1,0 +1,103 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.DetailsModel
+@using MatBiz.Contracts.Payments
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@{
+    Layout = "_BizLayout";
+    var p = Model.Payment;
+    var title = PaymentView.Kind(p.Kind, p.ReversesId is not null);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { PaymentView.Day(p.Date), p.ContactName }.Where(t => !string.IsNullOrEmpty(t)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (title, null) };
+    ViewData["ActiveHref"] = PaymentsModule.PaymentPages;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (p.CanReverse)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.PaymentPages/Reverse?id=@p.Id" data-payment-reverse>@UiHtml.Icon("undo")<span>@L["payments.Action.Reverse"]</span></a>
+    }
+}
+@if (p.ReversedById is { } gone)
+{
+    <div class="mat-alert mat-alert--warning" role="note" data-payment-reversed>@UiHtml.Icon("undo")<div class="mat-alert__body">@L["payments.Details.Reversed"] <a href="@PaymentView.Payment(gone)">@L["payments.Details.ToReversal"]</a></div></div>
+}
+@if (p.ReversesId is { } original)
+{
+    <div class="mat-alert mat-alert--info" role="note">@UiHtml.Icon("undo")<div class="mat-alert__body">@L["payments.Details.Reverses"] <a href="@PaymentView.Payment(original)">@L["payments.Details.ToOriginal"]</a></div></div>
+}
+@if (p.OriginId is { } origin)
+{
+    <div class="mat-alert mat-alert--info" role="note">@UiHtml.Icon("link")<div class="mat-alert__body">@L["payments.Details.OfRest"] <a href="@PaymentView.Payment(origin)">@L["payments.Details.ToPayment"]</a></div></div>
+}
+<div class="mat-card">
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            @if (p.Amount != 0m)
+            {
+                <dt>@L["payments.Column.Amount"]</dt>
+                <dd class="mat-nowrap" data-payment="amount"><strong>@PaymentView.Money(p.Amount, p.Currency)</strong></dd>
+            }
+            <dt>@L["payments.Column.Date"]</dt>
+            <dd>@PaymentView.Day(p.Date)</dd>
+            @if (p.ContactName is { } name)
+            {
+                <dt>@L["payments.Column.Contact"]</dt>
+                <dd>@name</dd>
+            }
+            @if (p.MethodName is { } method)
+            {
+                <dt>@L["payments.Column.Method"]</dt>
+                <dd>@method</dd>
+            }
+            @if (p.Reference is { } reference)
+            {
+                <dt>@L["payments.Column.Reference"]</dt>
+                <dd>@reference</dd>
+            }
+            @if (p.Reason is { } reason)
+            {
+                <dt>@L["payments.Column.Reason"]</dt>
+                <dd>@reason</dd>
+            }
+            @if (p.Unallocated != 0m)
+            {
+                <dt>@L["payments.Column.Rest"]</dt>
+                <dd class="mat-nowrap" data-payment="rest"><strong>@PaymentView.Money(p.Unallocated, p.Currency)</strong></dd>
+            }
+        </dl>
+        @if (Model.HasRest)
+        {
+            <div class="mat-btn-row mat-btn-row--plain">
+                <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/Allocate?id=@p.Id" data-payment-allocate>@UiHtml.Icon("link")<span>@L["payments.Action.Allocate"]</span></a>
+                <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.PaymentPages/Refund?payment=@p.Id" data-payment-refund>@UiHtml.Icon(PaymentsModule.PaymentIcon)<span>@L["payments.Action.Refund"]</span></a>
+            </div>
+        }
+    </div>
+</div>
+@if (p.Allocations.Count > 0)
+{
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.Details.Settled"]</h2></div>
+        <mat-table caption="@L["payments.Details.Settled"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["payments.Column.Document"]</th>
+                    <th scope="col">@L["payments.Column.Kind"]</th>
+                    <th scope="col" class="mat-num">@L["payments.Column.Amount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in p.Allocations)
+                {
+                    <tr data-allocation="@a.Kind">
+                        <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Document"]"><a href="@PaymentView.Item(a.DocumentAppId)">@(a.DocumentNumber ?? "\u2013")</a></td>
+                        <td data-label="@L["payments.Column.Kind"]">@PaymentView.Kind(a.Kind)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Amount"]">@PaymentView.Money(a.Amount, p.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}

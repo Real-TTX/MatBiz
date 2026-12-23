@@ -1,0 +1,32 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.OffsetModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@{
+    Layout = "_BizLayout";
+    var credit = Model.CreditItem;
+    ViewData["Title"] = L["payments.Offset.Title"].Value;
+    ViewData["PageSub"] = L["payments.Offset.Sub", PaymentView.Money(-credit.Open, credit.Currency)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.OpenItems.Title"].Value, PaymentsModule.OpenItemPages), (credit.DocumentNumber ?? string.Empty, PaymentView.Item(credit.DocumentAppId)), (L["payments.Offset.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.OpenItemPages;
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Items.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("list-checks", L["payments.Allocate.None"].Value, L["payments.Allocate.None.Text"].Value, false, PaymentsModule.PaymentPages + "/Refund?item=" + credit.Id, L["payments.Action.Refund"].Value))" />
+}
+else
+{
+    <form class="mat-form" method="post" novalidate id="payment-offset">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Credit" value="@Model.Credit" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="Item" kind="select" label="@L["payments.Field.Item"]" value="@Model.Item?.ToString("D")" options="Model.Items" required full />
+                <mat-field name="Amount" label="@L["payments.Field.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required />
+            </div>
+        </div>
+        <mat-buttons save="@L["payments.Action.Offset"].Value" back="@PaymentView.Item(credit.DocumentAppId)" />
+    </form>
+}

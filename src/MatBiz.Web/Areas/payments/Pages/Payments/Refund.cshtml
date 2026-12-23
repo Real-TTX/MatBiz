@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.RefundModel
+@using MatBiz.Payments
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["payments.Refund.Title"].Value;
+    ViewData["PageSub"] = L["payments.Refund.Sub", Model.Most].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (Model.From.Name, Model.From.Href), (L["payments.Refund.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.PaymentPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="payment-refund">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <input type="hidden" name="Item" value="@Model.Item" />
+    <input type="hidden" name="Payment" value="@Model.Payment" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Amount" label="@L["payments.Field.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required autofocus />
+            <mat-field name="Date" kind="date" label="@L["payments.Field.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+            <mat-field name="Method" kind="select" label="@L["payments.Field.Method"]" value="@Model.Method" options="Model.Methods" />
+            <mat-field name="Reference" label="@L["payments.Field.Reference"]" value="@Model.Reference" maxlength="300" autocomplete="off" />
+        </div>
+    </div>
+    <mat-buttons save="@L["payments.Refund.Do"].Value" back="@Model.From.Href" />
+</form>

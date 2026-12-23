@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.IndexModel
+@using MatBiz.Contracts.Payments
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["payments.Payments.Title"].Value;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PaymentDto>("date", @<a class="mat-nowrap" href="@PaymentView.Payment(item.Id)">@PaymentView.Day(item.Date)</a>),
+            BizTable.Column<PaymentDto>("kind", @<text>@PaymentView.Kind(item.Kind, item.ReversesId is not null)@if (item.ReversedById is not null) { <text> </text><span class="mat-pill">@L["payments.State.Reversed"]</span> }</text>),
+            BizTable.Column<PaymentDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<PaymentDto>("documents", @<text>@MatBiz.Web.Areas.Payments.Pages.Payments.IndexModel.Documents(item)</text>, mono: true),
+            BizTable.Column<PaymentDto>("reference", @<text>@(item.Reason ?? item.Reference ?? "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<PaymentDto>("method", @<text>@(item.MethodName ?? "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<PaymentDto>("amount", @<span class="mat-nowrap">@(item.Amount == 0m ? "\u2013" : PaymentView.Money(item.Amount, item.Currency))</span>),
+            BizTable.Column<PaymentDto>("rest", @<span class="mat-nowrap">@(item.Unallocated == 0m ? "\u2013" : PaymentView.Money(item.Unallocated, item.Currency))</span>),
+        ],
+        p => [new RowAction("eye", L["payments.Action.Open"].Value, PaymentView.Payment(p.Id))]);
+}
+@section TopActions {
+    @if (Model.Has(PaymentsModule.Record) && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/New" data-payment-new>@UiHtml.Icon("plus")<span>@L["payments.New.Payment"]</span></a>
+    }
+}
+<div class="mat-list" data-payments>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(PaymentsModule.PaymentIcon, L["payments.Payments.Empty.Title"].Value, L["payments.Payments.Empty.Text"].Value, Model.Has(PaymentsModule.Record) ? PaymentsModule.PaymentPages + "/New" : null, L["payments.New.Payment"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

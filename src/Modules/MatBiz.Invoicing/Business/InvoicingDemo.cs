@@ -2,6 +2,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Sales;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Demo;
@@ -16,9 +17,11 @@ namespace MatBiz.Invoicing.Business;
 /// <summary>
 /// The demo data of the module for „Klangwerk HiFi GmbH": twelve invoices in every state (paid, partially paid, overdue, open, cancelled, two drafts),
 /// one of them over all of a completed order, one over half of a confirmed one, one with a credit note over a part; the last issued one is that of the
-/// mockup (3.867,50 gross). It writes only into a company without invoices. Until the payments bring theirs (V-10) the balances are set here.
+/// mockup (3.867,50 gross). It writes only into a company without invoices. The payments are those of the module payments (V-10); only while that is off the
+/// balances are set here, so that the list looks the same.
 /// </summary>
-public sealed class InvoicingDemo(InvoiceService invoices, InvoicingDefaults defaults, IDocuments documents, IDocumentEditor editor, IItemReader items, NumberRangeService ranges, IBizHost host)
+public sealed class InvoicingDemo(
+    InvoiceService invoices, InvoicingDefaults defaults, IDocuments documents, IDocumentEditor editor, IItemReader items, NumberRangeService ranges, IBizHost host, IPaymentBooking payments)
     : IDemoData
 {
     /// <summary>The number of the first invoice; the mockup's is the tenth (<c>RE-2026-0431</c>).</summary>
@@ -54,21 +57,24 @@ public sealed class InvoicingDemo(InvoiceService invoices, InvoicingDefaults def
         // numbers count per year: everything of the demo lies in the year of today, in the order of the dates
         DateOnly Ago(int days) => context.Today.AddDays(-days) is var day && day.Year == context.Today.Year ? day : new DateOnly(context.Today.Year, 1, 1);
 
-        await PaidAsync(context, await IssueAsync(await WriteAsync(context, Record, "Shop", Ago(61), [("A-00214", 4m), ("A-00118", 1m)], ct), ct), ct: ct);
-        await PaidAsync(context, await IssueAsync(await WriteAsync(context, Person, "Turntable", Ago(52), [("A-00045", 1m)], ct), ct), ct: ct);
+        await PaidAsync(context, "shop", await IssueAsync(await WriteAsync(context, Record, "Shop", Ago(61), [("A-00214", 4m), ("A-00118", 1m)], ct), ct), ct: ct);
+        await PaidAsync(context, "turntable", await IssueAsync(await WriteAsync(context, Person, "Turntable", Ago(52), [("A-00045", 1m)], ct), ct), ct: ct);
         var wrong = await IssueAsync(await WriteAsync(context, hotel, "Bar", Ago(45), [("A-00142", 6m)], ct), ct);
         await documents.TransitionAsync(wrong.Id, InvoiceActions.Cancel, wrong.Revision, T("Bar.Reason"), ct);
-        await IssueAsync(await WriteAsync(context, Office, "Meeting", Ago(40), [("A-00063", 1m), ("L-00004", 4m)], ct), ct);
-        await PaidAsync(context, await IssueAsync(await WriteAsync(context, Cafe, "Terrace", Ago(33), [("A-00142", 4m), ("A-00214", 2m), ("L-00004", 5m)], ct), ct), 400m, ct);
+
+        // nothing came in for this one: it is due for a reminder
+        var due = await IssueAsync(await WriteAsync(context, Office, "Meeting", Ago(40), [("A-00063", 1m), ("L-00004", 4m)], ct), ct);
+        context.Remember("invoicing.invoice.due", due.Id);
+        await PaidAsync(context, "terrace", await IssueAsync(await WriteAsync(context, Cafe, "Terrace", Ago(33), [("A-00142", 4m), ("A-00214", 2m), ("L-00004", 5m)], ct), ct), 400m, ct);
         if (await FromOrderAsync(OrderStates.Completed, Ago(27), all: true, ct) is { } whole)
         {
-            await PaidAsync(context, await IssueAsync(whole, ct), ct: ct);
+            await PaidAsync(context, "order", await IssueAsync(whole, ct), ct: ct);
         }
 
         var breakfast = await IssueAsync(await WriteAsync(context, hotel, "Breakfast", Ago(21), [("A-00142", 10m), ("A-00063", 1m)], ct), ct);
         var back = await documents.CreateCounterAsync(breakfast.Id, new CounterInput([new CounterLineInput(breakfast.Lines[0].Id, 2m)]), ct);
         await documents.TransitionAsync(back.Id, InvoiceActions.Issue, back.Revision, ct: ct);
-        await PaidAsync(context, await IssueAsync(await WriteAsync(context, Person, "Subwoofer", Ago(12), [("A-00118", 1m)], ct), ct), 200m, ct);
+        await PaidAsync(context, "subwoofer", await IssueAsync(await WriteAsync(context, Person, "Subwoofer", Ago(12), [("A-00118", 1m)], ct), ct), 200m, ct);
         if (await FromOrderAsync(OrderStates.Confirmed, Ago(9), all: false, ct) is { } part)
         {
             await IssueAsync(part, ct);
@@ -118,9 +124,18 @@ public sealed class InvoicingDemo(InvoiceService invoices, InvoicingDefaults def
 
     private async Task<DocumentDto> IssueAsync(DocumentDto draft, CancellationToken ct) => await documents.TransitionAsync(draft.Id, InvoiceActions.Issue, draft.Revision, ct: ct);
 
-    /// <summary>Marks <paramref name="amount"/> (null for everything) as paid ten days after the invoice.</summary>
-    private async Task PaidAsync(DemoContext context, DocumentDto invoice, decimal? amount = null, CancellationToken ct = default)
+    /// <summary>
+    /// Marks <paramref name="amount"/> (null for everything) as paid ten days after the invoice. While the module payments is on its demo records the payment
+    /// (the same amount) and finds the invoice under <c>invoicing.invoice.&lt;name&gt;</c>.
+    /// </summary>
+    private async Task PaidAsync(DemoContext context, string name, DocumentDto invoice, decimal? amount = null, CancellationToken ct = default)
     {
+        context.Remember("invoicing.invoice." + name, invoice.Id);
+        if (payments.Available)
+        {
+            return;
+        }
+
         var day = invoice.DocumentDate.AddDays(10);
         await invoices.ApplyBalanceAsync(invoice.Id, new BalanceInput(amount ?? invoice.Totals.Payable, 1, day > context.Today ? context.Today : day), ct);
     }

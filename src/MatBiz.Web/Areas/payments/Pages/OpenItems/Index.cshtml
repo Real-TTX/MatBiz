@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.OpenItems.IndexModel
+@using MatBiz.Contracts.Payments
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["payments.OpenItems.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<OpenItemDto>("number", @<a href="@PaymentView.Item(item.DocumentAppId)">@(item.DocumentNumber ?? "\u2013")</a>, mono: true),
+            BizTable.Column<OpenItemDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<OpenItemDto>("date", @<span class="mat-nowrap">@PaymentView.Day(item.DocumentDate)</span>, hideOnPhone: true),
+            BizTable.Column<OpenItemDto>("due", @<span class="mat-nowrap @(item.Overdue ? "mat-text-danger mat-fw-strong" : null)">@PaymentView.Day(item.DueDate)</span>),
+            BizTable.Column<OpenItemDto>("amount", @<span class="mat-nowrap">@PaymentView.Money(item.Amount, item.Currency)</span>, hideOnPhone: true),
+            BizTable.Column<OpenItemDto>("open", @<span class="mat-nowrap">@PaymentView.Money(item.Open, item.Currency)</span>),
+            BizTable.Column<OpenItemDto>("state", @<text><span class="@PaymentView.State(item).Css">@PaymentView.State(item).Label</span>@if (item.Block is not null) { <text> </text><span class="mat-pill" data-blocked>@L["payments.State.Blocked"]</span> }</text>),
+        ],
+        i => i.Open > 0m && Model.Has(PaymentsModule.Record)
+            ? [new RowAction(PaymentsModule.PaymentIcon, L["payments.Action.Record"].Value, PaymentsModule.PaymentPages + "/New?item=" + i.Id)]
+            : [new RowAction("eye", L["payments.Action.Open"].Value, PaymentView.Item(i.DocumentAppId))]);
+}
+@section TopActions {
+    @if (Model.Has(PaymentsModule.Record) && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/New" data-payment-new>@UiHtml.Icon("plus")<span>@L["payments.New.Payment"]</span></a>
+    }
+}
+<div class="mat-list" data-open-items>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("list-checks", L["payments.OpenItems.Empty.Title"].Value, L["payments.OpenItems.Empty.Text"].Value, null, null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

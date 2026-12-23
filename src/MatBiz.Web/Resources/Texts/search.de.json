@@ -20,5 +20,7 @@
   "search.Group.staff.absence": "Abwesenheiten",
   "search.Group.staff.employee": "Beschäftigte",
   "search.Group.stock.location": "Lagerorte",
-  "search.Group.stock.stocktake": "Inventuren"
+  "search.Group.stock.stocktake": "Inventuren",
+  "search.Group.payments.payment": "Zahlungen",
+  "search.Group.payments.dunningNotice": "Mahnungen"
 }

@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.ReverseModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var p = Model.Payment;
+    var name = PaymentView.Kind(p.Kind) + (p.Amount == 0m ? string.Empty : " " + PaymentView.Money(p.Amount, p.Currency));
+    ViewData["Title"] = L["payments.Reverse.Title"].Value;
+    ViewData["PageSub"] = L["payments.Reverse.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (name, PaymentView.Payment(p.Id)), (L["payments.Reverse.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.PaymentPages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate id="payment-reverse">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@name</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["payments.Field.Reason"]" value="@Model.Reason" maxlength="300" autocomplete="off" required autofocus full />
+            <mat-field name="Date" kind="date" label="@L["payments.Field.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+        </div>
+    </div>
+    <mat-buttons save="@L["payments.Action.Reverse"].Value" back="@PaymentView.Payment(p.Id)" />
+</form>

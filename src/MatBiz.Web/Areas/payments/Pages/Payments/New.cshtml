@@ -1,0 +1,161 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.NewModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["payments.New.Title"].Value;
+    ViewData["PageSub"] = L[Model.AsksContact ? "payments.New.Sub.Contact" : Model.Proposal is null ? "payments.New.Sub.Choose" : "payments.New.Sub.Check"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (L["payments.New.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.PaymentPages;
+    ViewData["Width"] = "narrow";
+}
+@if (Model.AsksContact)
+{
+    @if (Model.MayChooseContact)
+    {
+        <form class="mat-form" method="get" id="payment-contact">
+            <div class="mat-card">
+                <div class="mat-card__body mat-form__grid">
+                    <mat-field name="contact" kind="picker" label="@L["payments.Field.Contact"]" options="Array.Empty<Choice>()" picker="source-url=/contacts?handler=Pick" required full />
+                </div>
+            </div>
+            <mat-buttons save="@L["payments.Next"].Value" back="@PaymentsModule.PaymentPages" />
+        </form>
+    }
+    else
+    {
+        <partial name="_MatEmpty" model="@(new EmptyStateModel(PaymentsModule.PaymentIcon, L["payments.New.Title"].Value, L["payments.New.FromItem"].Value, false, PaymentsModule.OpenItemPages, L["payments.OpenItems.Title"].Value))" />
+    }
+}
+else if (Model.Proposal is { } proposal)
+{
+    <form class="mat-form" method="post" novalidate id="payment-book">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <input type="hidden" name="Item" value="@Model.Item" />
+        <input type="hidden" name="Contact" value="@Model.Contact" />
+        <input type="hidden" name="Date" value="@DocumentFormat.Iso(Model.Date)" />
+        <input type="hidden" name="Amount" value="@Model.Amount" />
+        <input type="hidden" name="Method" value="@Model.Method" />
+        <input type="hidden" name="Reference" value="@Model.Reference" />
+        @foreach (var id in Model.Items)
+        {
+            <input type="hidden" name="Items" value="@id" />
+        }
+        <div class="mat-card">
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    @if (Model.ContactName is { } name)
+                    {
+                        <dt>@L["payments.Column.Contact"]</dt>
+                        <dd>@name</dd>
+                    }
+                    <dt>@L["payments.Column.Amount"]</dt>
+                    <dd class="mat-nowrap" data-proposal="amount"><strong>@PaymentView.Money(proposal.Amount, proposal.Currency)</strong></dd>
+                    <dt>@L["payments.Column.Date"]</dt>
+                    <dd>@PaymentView.Day(proposal.Date)</dd>
+                    @if (!string.IsNullOrEmpty(Model.Method))
+                    {
+                        <dt>@L["payments.Column.Method"]</dt>
+                        <dd>@Model.MethodName</dd>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Reference))
+                    {
+                        <dt>@L["payments.Column.Reference"]</dt>
+                        <dd>@Model.Reference</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+        @if (proposal.Items.Any(i => i.Amount > 0m || i.Discount > 0m))
+        {
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.New.Settles"]</h2></div>
+                <mat-table caption="@L["payments.New.Settles"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["payments.Column.Document"]</th>
+                            <th scope="col" class="mat-num">@L["payments.Column.Open"]</th>
+                            <th scope="col" class="mat-num">@L["payments.Column.Paid"]</th>
+                            <th scope="col" class="mat-num">@L["payments.Column.Discount"]</th>
+                            <th scope="col" class="mat-num">@L["payments.Column.Left"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in proposal.Items)
+                        {
+                            <tr data-proposal-item="@a.Item.DocumentNumber">
+                                <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Document"]">
+                                    @a.Item.DocumentNumber
+                                    @if (a.Amount > 0m || a.Discount > 0m)
+                                    {
+                                        <input type="hidden" name="Split" value="@MatBiz.Web.Areas.Payments.Pages.Payments.NewModel.Write(a)" />
+                                    }
+                                </td>
+                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Open"]">@PaymentView.Money(a.Item.Open, a.Item.Currency)</td>
+                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Paid"]">@PaymentView.Money(a.Amount, a.Item.Currency)</td>
+                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Discount"]">@(a.Discount == 0m ? "\u2013" : PaymentView.Money(a.Discount, a.Item.Currency))</td>
+                                <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Left"]">@PaymentView.Money(a.Item.Open - a.Amount - a.Discount, a.Item.Currency)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+                @if (proposal.Items.Sum(i => i.Discount) is > 0m and var discount)
+                {
+                    <div class="mat-card__body">
+                        <mat-field name="Discount" kind="switch" label="@L["payments.New.TakeDiscount", PaymentView.Money(discount, proposal.Currency)]" value="@(Model.Discount ? "true" : "false")" full />
+                    </div>
+                }
+            </div>
+        }
+        @if (proposal.Rest > 0m)
+        {
+            <div class="mat-alert mat-alert--info" role="note" data-proposal="rest"><div class="mat-alert__body">@L["payments.New.Rest", PaymentView.Money(proposal.Rest, proposal.Currency)]</div></div>
+        }
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary" id="payment-do">@UiHtml.Icon("check")<span>@L["payments.New.Book"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Change">@L["payments.New.Change"]</button>
+        </div>
+    </form>
+}
+else
+{
+    <form class="mat-form" method="post" asp-page-handler="Check" novalidate id="payment-form">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <input type="hidden" name="Item" value="@Model.Item" />
+        <input type="hidden" name="Contact" value="@Model.Contact" />
+        <div class="mat-card">
+            @if (Model.ContactName is { } name)
+            {
+                <div class="mat-card__head"><h2 class="mat-card__title">@name</h2></div>
+            }
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="Amount" label="@L["payments.Field.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required autofocus />
+                <mat-field name="Date" kind="date" label="@L["payments.Field.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+                <mat-field name="Method" kind="select" label="@L["payments.Field.Method"]" value="@Model.Method" options="Model.Methods" />
+                <mat-field name="Reference" label="@L["payments.Field.Reference"]" value="@Model.Reference" maxlength="300" autocomplete="off" />
+            </div>
+        </div>
+        @if (Model.Open.Count > 0)
+        {
+            <div class="mat-card" id="Items">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.New.Items"]</h2></div>
+                <div class="mat-card__body">
+                    <div class="mat-checks" role="group" aria-label="@L["payments.New.Items"]">
+                        @foreach (var i in Model.Open)
+                        {
+                            <label class="mat-check">
+                                <input type="checkbox" name="Items" value="@i.Id" checked="@Model.Items.Contains(i.Id)" />
+                                <span class="mat-check__text"><strong class="mat-mono">@i.DocumentNumber</strong> · <span class="mat-nowrap">@PaymentView.Money(i.Open, i.Currency)</span><br /><small class="@(i.Overdue ? "mat-text-danger" : "mat-muted")">@L["payments.New.Due", PaymentView.Day(i.DueDate)]</small></span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        <mat-buttons save="@L["payments.Next"].Value" back="@Model.Back" />
+    </form>
+}

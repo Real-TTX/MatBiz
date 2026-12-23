@@ -1,0 +1,208 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.DocumentModel
+@using MatBiz.Contracts.Payments
+@using MatBiz.Domain.Payments
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = PaymentsModule.OpenItemPages;
+    var item = Model.Detail.Item;
+    var family = Model.Detail.Family;
+    var state = PaymentView.State(item);
+    string Money(decimal amount) => PaymentView.Money(amount, item.Currency);
+}
+<partial name="_RecordHead" model="Model.Head" />
+@if (Model.IsMoneyBack && Model.Credit is { } back)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" data-money-back>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <p>@L["payments.Document.MoneyBack", Money(-Model.Detail.Open)]</p>
+            @if (Model.Has(PaymentsModule.Record))
+            {
+                <a class="mat-btn mat-btn--primary mat-btn--sm" href="@PaymentsModule.PaymentPages/Refund?item=@back.Id">@UiHtml.Icon(PaymentsModule.PaymentIcon)<span>@L["payments.Action.Refund"]</span></a>
+            }
+        </div>
+    </div>
+}
+<div class="mat-card" data-open-item="@item.Id">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["payments.Document.Title"]</h2>
+        <span>
+            <span class="@state.Css" data-item="state">@state.Label</span>
+            @if (item.Block is not null)
+            {
+                <span class="mat-pill" data-blocked>@L["payments.State.Blocked"]</span>
+            }
+        </span>
+    </div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["payments.Column.Amount"]</dt>
+            <dd class="mat-num mat-nowrap" data-item="amount">@Money(item.Amount)</dd>
+            @if (item.Credited != 0m)
+            {
+                <dt>@L["payments.Column.Credited"]</dt>
+                <dd class="mat-num mat-nowrap" data-item="credited">@Money(-item.Credited)</dd>
+            }
+            @if (item.Paid != 0m)
+            {
+                <dt>@L["payments.Column.Paid"]</dt>
+                <dd class="mat-num mat-nowrap" data-item="paid">@Money(-item.Paid)</dd>
+            }
+            @if (item.Discount != 0m)
+            {
+                <dt>@L["payments.Column.Discount"]</dt>
+                <dd class="mat-num mat-nowrap" data-item="discount">@Money(-item.Discount)</dd>
+            }
+            @if (item.WrittenOff != 0m)
+            {
+                <dt>@L["payments.Column.WrittenOff"]</dt>
+                <dd class="mat-num mat-nowrap" data-item="written-off">@Money(-item.WrittenOff)</dd>
+            }
+            @if (item.Offset != 0m)
+            {
+                <dt>@L["payments.Column.Offset"]</dt>
+                <dd class="mat-num mat-nowrap" data-item="offset">@Money(-item.Offset)</dd>
+            }
+            <dt><strong>@L[item.Open < 0m ? "payments.Column.Credit" : "payments.Column.Open"]</strong></dt>
+            <dd class="mat-num mat-nowrap"><strong data-item="open">@Money(Math.Abs(item.Open))</strong></dd>
+            @if (item.DueDate is not null && item.Amount > 0m)
+            {
+                <dt>@L["payments.Column.Due"]</dt>
+                <dd class="mat-num mat-nowrap @(item.Overdue ? "mat-text-danger" : null)">@PaymentView.Day(item.DueDate)</dd>
+            }
+            @if (item.DiscountPercent > 0m && item.DiscountUntil is { } until && item.Open > 0m)
+            {
+                <dt>@L["payments.Document.DiscountUntil", MatBiz.Web.Documents.DocumentFormat.PercentSign(item.DiscountPercent, MatBiz.Kernel.Texts.BizLanguages.Current)]</dt>
+                <dd class="mat-num mat-nowrap">@PaymentView.Day(until)</dd>
+            }
+            @if (item.Block is { } block)
+            {
+                <dt>@L["payments.State.Blocked"]</dt>
+                <dd data-item="block">@block.Reason@(block.Until is { } last ? " \u00b7 " + L["payments.Block.Until", PaymentView.Day(last)].Value : string.Empty)</dd>
+            }
+        </dl>
+        <div class="mat-btn-row mat-btn-row--plain">
+            @if (item.Open > 0m && Model.Has(PaymentsModule.Record))
+            {
+                <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/New?item=@item.Id" data-item-pay>@UiHtml.Icon(PaymentsModule.PaymentIcon)<span>@L["payments.Action.Record"]</span></a>
+            }
+            @if (item.Open < 0m && Model.Has(PaymentsModule.Record))
+            {
+                @if (!Model.IsMoneyBack)
+                {
+                    <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/Refund?item=@item.Id" data-item-refund>@UiHtml.Icon(PaymentsModule.PaymentIcon)<span>@L["payments.Action.Refund"]</span></a>
+                }
+                <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.PaymentPages/Offset?credit=@item.Id" data-item-offset>@UiHtml.Icon("link")<span>@L["payments.Action.Offset"]</span></a>
+            }
+            @if (Model.Has(PaymentsModule.Manage))
+            {
+                @if (item.Open != 0m)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="/payments/WriteOff?item=@item.Id" data-item-write-off>@UiHtml.Icon("x-circle")<span>@L["payments.Action.WriteOff"]</span></a>
+                }
+                @if (item.Open > 0m)
+                {
+                    <a class="mat-btn mat-btn--secondary" href="/payments/Block?item=@item.Id" data-item-block>@UiHtml.Icon("lock")<span>@L["payments.Block.Title"]</span></a>
+                }
+            }
+        </div>
+    </div>
+</div>
+@if (family.Count > 1)
+{
+    <div class="mat-card" data-family>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.Document.Family"]</h2></div>
+        <mat-table caption="@L["payments.Document.Family"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["payments.Column.Document"]</th>
+                    <th scope="col">@L["payments.Column.Date"]</th>
+                    <th scope="col" class="mat-num">@L["payments.Column.Amount"]</th>
+                    <th scope="col" class="mat-num">@L["payments.Column.Open"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var i in family)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Document"]">@if (i.Id == item.Id) { <text>@i.DocumentNumber</text> } else { <a href="@PaymentView.Item(i.DocumentAppId)">@i.DocumentNumber</a> }</td>
+                        <td class="mat-nowrap" data-label="@L["payments.Column.Date"]">@PaymentView.Day(i.DocumentDate)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Amount"]">@Money(i.Amount)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Open"]">@Money(i.Open)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}
+<div class="mat-card" data-bookings>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.Document.Bookings"]</h2></div>
+    @if (Model.Detail.Bookings.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["payments.Document.NoBookings"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["payments.Document.Bookings"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["payments.Column.Date"]</th>
+                    <th scope="col">@L["payments.Column.Kind"]</th>
+                    @if (family.Count > 1)
+                    {
+                        <th scope="col">@L["payments.Column.Document"]</th>
+                    }
+                    <th scope="col">@L["payments.Column.Reference"]</th>
+                    <th scope="col" class="mat-num">@L["payments.Column.Amount"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model.Detail.Bookings)
+                {
+                    <tr data-booking="@b.AllocationKind">
+                        <td class="mat-table__primary mat-nowrap" data-label="@L["payments.Column.Date"]"><a href="@PaymentView.Payment(b.PaymentId)">@PaymentView.Day(b.Date)</a></td>
+                        <td data-label="@L["payments.Column.Kind"]">@PaymentView.Kind(b.AllocationKind)@if (b.IsReversal || b.IsReversed) { <text> </text><span class="mat-pill">@L[b.IsReversal ? "payments.Kind.Reversal" : "payments.State.Reversed"]</span> }</td>
+                        @if (family.Count > 1)
+                        {
+                            <td class="mat-mono" data-label="@L["payments.Column.Document"]">@Model.NumberOf(b.ItemId)</td>
+                        }
+                        <td data-label="@L["payments.Column.Reference"]">@(b.Reference ?? (b.Method is { } method ? Model.Methods.GetValueOrDefault(method, method) : "\u2013"))</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Amount"]">@Money(b.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</div>
+@if (Model.Detail.Notices.Count > 0)
+{
+    <div class="mat-card" data-notices>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.Notices.Title"]</h2></div>
+        <mat-table caption="@L["payments.Notices.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["payments.Column.Number"]</th>
+                    <th scope="col">@L["payments.Column.Date"]</th>
+                    <th scope="col">@L["payments.Column.Level"]</th>
+                    <th scope="col">@L["payments.Column.Mail"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var n in Model.Detail.Notices)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Number"]"><a href="@PaymentsModule.DunningPages/Notice?id=@n.Id">@n.Number</a></td>
+                        <td class="mat-nowrap" data-label="@L["payments.Column.Date"]">@PaymentView.Day(n.Date)</td>
+                        <td data-label="@L["payments.Column.Level"]">@n.LevelName</td>
+                        <td data-label="@L["payments.Column.Mail"]"><span class="@PaymentView.Mail(n.Mail).Css">@PaymentView.Mail(n.Mail).Label</span></td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}

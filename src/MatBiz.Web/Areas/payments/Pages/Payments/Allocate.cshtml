@@ -1,0 +1,33 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.Payments.AllocateModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@{
+    Layout = "_BizLayout";
+    var p = Model.Payment;
+    var name = PaymentView.Kind(p.Kind) + " " + PaymentView.Money(p.Amount, p.Currency);
+    ViewData["Title"] = L["payments.Allocate.Title"].Value;
+    ViewData["PageSub"] = L["payments.Allocate.Sub", PaymentView.Money(p.Unallocated, p.Currency)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["payments.Payments.Title"].Value, PaymentsModule.PaymentPages), (name, PaymentView.Payment(p.Id)), (L["payments.Allocate.Title"].Value, null) };
+    ViewData["ActiveHref"] = PaymentsModule.PaymentPages;
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Items.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("list-checks", L["payments.Allocate.None"].Value, L["payments.Allocate.None.Text"].Value, false, PaymentsModule.PaymentPages + "/Refund?payment=" + p.Id, L["payments.Action.Refund"].Value))" />
+}
+else
+{
+    <form class="mat-form" method="post" novalidate id="payment-allocate">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="Item" kind="select" label="@L["payments.Field.Item"]" value="@Model.Item?.ToString("D")" options="Model.Items" required full />
+                <mat-field name="Amount" label="@L["payments.Field.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required />
+            </div>
+        </div>
+        <mat-buttons save="@L["payments.Action.Allocate"].Value" back="@PaymentView.Payment(p.Id)" />
+    </form>
+}

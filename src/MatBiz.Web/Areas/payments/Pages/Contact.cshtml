@@ -1,0 +1,97 @@
+@page
+@model MatBiz.Web.Areas.Payments.Pages.ContactModel
+@using MatBiz.Payments
+@using MatBiz.Web.Areas.Payments
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card" data-payments-contact>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["payments.OpenItems.Title"]</h2>
+        @if (Model.Has(PaymentsModule.Record))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@PaymentsModule.PaymentPages/New?contact=@Model.Id" data-payment-new>@UiHtml.Icon(PaymentsModule.PaymentIcon)<span>@L["payments.Action.Record"]</span></a>
+        }
+    </div>
+    @if (Model.Items.Items.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["payments.OpenItems.Sub.None"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@L["payments.OpenItems.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["payments.Column.Document"]</th>
+                    <th scope="col">@L["payments.Column.Due"]</th>
+                    <th scope="col">@L["payments.Column.State"]</th>
+                    <th scope="col" class="mat-num">@L["payments.Column.Open"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var i in Model.Items.Items)
+                {
+                    var state = PaymentView.State(i);
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["payments.Column.Document"]"><a href="@PaymentView.Item(i.DocumentAppId)">@i.DocumentNumber</a></td>
+                        <td class="mat-nowrap" data-label="@L["payments.Column.Due"]">@PaymentView.Day(i.DueDate)</td>
+                        <td data-label="@L["payments.Column.State"]"><span class="@state.Css">@state.Label</span></td>
+                        <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Open"]">@PaymentView.Money(i.Open, i.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        @if (Model.Items.Matching > Model.Items.Items.Count)
+        {
+            <div class="mat-card__body"><a href="@PaymentsModule.OpenItemPages?contact=@Model.Id">@L["payments.Contact.All", Model.Items.Matching]</a></div>
+        }
+    }
+</div>
+@if (Model.Rests.Count > 0)
+{
+    <div class="mat-card" data-payments-rests>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["payments.Contact.Rests"]</h2></div>
+        <mat-table caption="@L["payments.Contact.Rests"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["payments.Column.Date"]</th>
+                    <th scope="col">@L["payments.Column.Reference"]</th>
+                    <th scope="col" class="mat-num">@L["payments.Column.Rest"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Rests)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-nowrap" data-label="@L["payments.Column.Date"]"><a href="@PaymentView.Payment(p.Id)">@PaymentView.Day(p.Date)</a></td>
+                        <td data-label="@L["payments.Column.Reference"]">@(p.Reference ?? "\u2013")</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["payments.Column.Rest"]">@PaymentView.Money(p.Unallocated, p.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}
+<div class="mat-card" data-payments-block>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["payments.Block.Title"]</h2>
+        @if (Model.Has(PaymentsModule.Manage))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/payments/Block?contact=@Model.Id">@UiHtml.Icon("lock")<span>@L[Model.Block is null ? "payments.Block.Do" : "payments.Block.Change"]</span></a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Block is { } block)
+        {
+            <p data-block>@block.Reason@(block.Until is { } until ? " \u00b7 " + L["payments.Block.Until", PaymentView.Day(until)].Value : string.Empty)</p>
+        }
+        else
+        {
+            <p class="mat-muted">@L["payments.Block.None"]</p>
+        }
+    </div>
+</div>

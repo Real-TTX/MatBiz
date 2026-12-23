@@ -159,11 +159,13 @@ public sealed record DunningBlockInput(bool Blocked, DateOnly? Until = null, str
 /// <param name="Amount">How much; null for everything open. Above zero, also for a credit.</param>
 /// <param name="Reason">Why.</param>
 /// <param name="Date">The day; null for today.</param>
-public sealed record WriteOffInput(decimal? Amount, string? Reason, DateOnly? Date = null);
+/// <param name="Id">The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</param>
+public sealed record WriteOffInput(decimal? Amount, string? Reason, DateOnly? Date = null, Guid? Id = null);
 
 /// <summary>Offsets a credit with an open invoice of the same contact.</summary>
 /// <param name="CreditItemId">The item the company owes.</param>
 /// <param name="ItemId">The open item.</param>
 /// <param name="Amount">How much; null for as much as both allow.</param>
 /// <param name="Date">The day; null for today.</param>
-public sealed record OffsetInput(Guid CreditItemId, Guid ItemId, decimal? Amount = null, DateOnly? Date = null);
+/// <param name="Id">The id a client chose, so that a call that comes twice books once (<c>id_taken</c>); null for a new one.</param>
+public sealed record OffsetInput(Guid CreditItemId, Guid ItemId, decimal? Amount = null, DateOnly? Date = null, Guid? Id = null);

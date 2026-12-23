@@ -173,7 +173,7 @@ public sealed class PaymentService
         var day = await _scope.BookingDayAsync(input.Date, ct);
         var payment = new Payment
         {
-            AppId = input.Id is { } id && id != Guid.Empty ? id : Guid.CreateVersion7(),
+            AppId = IdOf(input.Id),
             Kind = PaymentKind.Receipt,
             PaymentDate = day,
             Amount = input.Amount,
@@ -199,6 +199,7 @@ public sealed class PaymentService
                 }
             }
 
+            await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var items = ItemsOf(families, allocations);
             CheckTogether([.. items.Values], input.ContactId);
@@ -246,9 +247,10 @@ public sealed class PaymentService
         var origin = await PaymentAsync(paymentId, ct);
         var day = await _scope.BookingDayAsync(input.Date, ct);
         var invoices = await InvoicesOfAsync(allocations.Select(a => a.ItemId), ct);
-        var payment = new Payment { AppId = Guid.CreateVersion7(), Kind = PaymentKind.Allocation, PaymentDate = day };
+        var payment = new Payment { AppId = IdOf(input.Id), Kind = PaymentKind.Allocation, PaymentDate = day };
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
             var wanted = allocations.Sum(a => a.Amount);
             if (origin.Unallocated == 0m)
@@ -317,6 +319,7 @@ public sealed class PaymentService
         }
 
         var payment = new Payment { AppId = Guid.CreateVersion7(), Kind = found.Kind, PaymentDate = day, Method = found.Method, Reference = found.Reference, Reason = reason };
+        Db.ChangeTracker.Clear();
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
             // the payment a later booking used is older than it: both are held in the order of their ids
@@ -375,7 +378,7 @@ public sealed class PaymentService
 
     /// <summary>Offsets what the company owes a contact with an open invoice of the same contact; no money moves.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>item_not_found</c>, <c>no_credit</c>, <c>nothing_open</c>, <c>exceeds_open</c>, <c>contact_mismatch</c>, <c>currency_mismatch</c>, <c>invalid_amount</c>.
+    /// <c>forbidden</c>, <c>item_not_found</c>, <c>no_credit</c>, <c>nothing_open</c>, <c>exceeds_open</c>, <c>contact_mismatch</c>, <c>currency_mismatch</c>, <c>invalid_amount</c>, <c>id_taken</c>.
     /// </exception>
     public async Task<PaymentDto> OffsetAsync(OffsetInput input, CancellationToken ct = default)
     {
@@ -383,9 +386,10 @@ public sealed class PaymentService
         _scope.Demand(PaymentsModule.Record);
         var day = await _scope.BookingDayAsync(input.Date, ct);
         var invoices = await InvoicesOfAsync([input.CreditItemId, input.ItemId], ct);
-        var payment = new Payment { AppId = Guid.CreateVersion7(), Kind = PaymentKind.Offset, PaymentDate = day };
+        var payment = new Payment { AppId = IdOf(input.Id), Kind = PaymentKind.Offset, PaymentDate = day };
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var (credit, item) = (ItemOf(families, input.CreditItemId), ItemOf(families, input.ItemId));
             if (credit.ContactAppId is null || credit.ContactAppId != item.ContactAppId)
@@ -427,7 +431,7 @@ public sealed class PaymentService
 
         var payment = new Payment
         {
-            AppId = Guid.CreateVersion7(),
+            AppId = IdOf(input.Id),
             Kind = PaymentKind.Refund,
             PaymentDate = await _scope.BookingDayAsync(input.Date, ct),
             Method = await MethodAsync(input.Method, ct),
@@ -437,6 +441,7 @@ public sealed class PaymentService
         {
             var invoices = await InvoicesOfAsync([itemId], ct);
             await using var transaction = await Db.Database.BeginTransactionAsync(ct);
+            await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var item = ItemOf(families, itemId);
             var amount = input.Amount ?? Math.Max(0m, -item.Open);
@@ -453,6 +458,7 @@ public sealed class PaymentService
         {
             var origin = await PaymentAsync(input.PaymentId!.Value, ct);
             await using var transaction = await Db.Database.BeginTransactionAsync(ct);
+            await FreshAsync(payment, input.Id, ct);
             origin = await HeldAsync(origin.Id, ct);
             if (origin.Unallocated == 0m)
             {
@@ -489,7 +495,7 @@ public sealed class PaymentService
         _scope.Demand(PaymentsModule.Manage);
         var payment = new Payment
         {
-            AppId = Guid.CreateVersion7(),
+            AppId = IdOf(input.Id),
             Kind = PaymentKind.WriteOff,
             Reason = PaymentText.Required(input.Reason, Payment.TextLength, nameof(WriteOffInput.Reason), "payments.Error.ReasonRequired"),
             PaymentDate = await _scope.BookingDayAsync(input.Date, ct),
@@ -497,6 +503,7 @@ public sealed class PaymentService
         var invoices = await InvoicesOfAsync([itemId], ct);
         await using (var transaction = await Db.Database.BeginTransactionAsync(ct))
         {
+            await FreshAsync(payment, input.Id, ct);
             var families = await _ledger.HoldAsync(invoices, ct);
             var item = ItemOf(families, itemId);
             var amount = input.Amount ?? Math.Abs(item.Open);
@@ -583,6 +590,23 @@ public sealed class PaymentService
         _ledger.Close(families);
         Db.Publish(type, 1, PaymentMap.ToEvent(payment, reverses, origin));
         await Db.SaveChangesAsync(ct);
+    }
+
+    private static Guid IdOf(Guid? chosen) => chosen is { } id && id != Guid.Empty ? id : Guid.CreateVersion7();
+
+    /// <summary>Stops a booking whose id is there already: a form sent twice, also at the same moment (the second waits here for the first).</summary>
+    private async Task FreshAsync(Payment payment, Guid? chosen, CancellationToken ct)
+    {
+        if (chosen is null || chosen == Guid.Empty)
+        {
+            return;
+        }
+
+        await _ledger.HoldNameAsync("payment:" + payment.AppId.ToString("N"), ct);
+        if (await Db.Payment.AsNoTracking().AnyAsync(p => p.AppId == payment.AppId, ct))
+        {
+            throw new BizException("id_taken", "payments.Error.AlreadyBooked");
+        }
     }
 
     private static List<AllocationInput> Checked(IReadOnlyList<AllocationInput>? allocations)
