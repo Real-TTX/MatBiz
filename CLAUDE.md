@@ -73,6 +73,7 @@ an exception is a named entry in the list of that test, with a comment why:
   1360×900 and 390×844 at 2×, `data-look="airy"` checked.
 - Demo data: `dotnet MatBiz.dll --demo` (or `dotnet run --project src/MatBiz -- --demo`) creates the database and runs every `IDemoData`
   for the sample company „Klangwerk HiFi GmbH" (`DemoContext.Klangwerk`), then exits; a normal start never makes demo data.
+  A seeder never delivers events itself: demo data may be made beside a running app, only one process may deliver them, and the running app does.
 - Every module brings its own end-to-end flow (`tests/e2e/flows/<nn>-<module>.mjs`, a default function and `shots`) and its own seeder
   (`IDemoData` through the module's public services, registered with `AddDemoData<T>()`); nobody edits `run.mjs` or a list for that.
   Playwright starts only its own headless shell, never Edge or Chrome: `launch()` in `tests/e2e/lib.mjs` stops when the shell is missing.
@@ -100,6 +101,9 @@ chained by the kernel's `IDocuments`, never in the module's own schema (its extr
 `DocumentListPage`, `DocumentEditPage` (head), `DocumentLinePage` (one line) and `DocumentViewPage` (`src/MatBiz.Web/Documents`, template `Areas/sample/Pages/Notes`) and name only the
 type; the type says its `PagePath`, the module registers the list with `services.AddDocumentList(typeId, href)`.
 The real template beside the sample is `MatBiz.Sales` (V-06): `RecordType`, `HasSupplyDate`/`HasValidUntil`/`HasDueDate`, `SuccessorHandler`, `SummaryAsync`.
+An event that tells of records of another module names the right that guards them: `Event<T>(type, version, descriptionKey, right)`; without it whoever
+may read the module's own kind of record reads them too. A letter that is no document (a dunning letter, V-10) is printed on the company's stationery
+with `ILetterOutput.RenderAsync(LetterInput)`, never with a PDF of its own; template `DunningLetters` in `MatBiz.Payments`.
 A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`
@@ -108,7 +112,9 @@ CSV import and export (K-21): an `IImportTarget` (rows through the module's serv
 `ListRunner.AllAsync` with the list's request) in `Business/`, declared with `ImportTarget<T>()`/`ExportSource<T>()` in the manifest (template:
 `sample`'s `NoteTransfer.cs`); the list page passes `ListExport.HrefAsync(transfers, type, state.Request)` to `ListViews.Page` for "Exportieren".
 A connection to another app (C-04): an `IConnectionCard` registered with `services.AddConnectionCard<T>()`, its last check with `services.AddConnectionCheck("<id>")`
-and `ConnectionChecks` (a text key, never a sentence of the other side); nobody edits the page `/Settings/Connections`. What goes through MatCloud asks
+and `ConnectionChecks` (a text key, never a sentence of the other side); nobody edits the page `/Settings/Connections`. Its card (`ConnectionCardDto`, C-10) can
+also have `Hint` (one short sentence that says what to do), `Rows`, `Strip` (days), `Size`, `CheckHere` ("Prüfen" on the card, for a connection without a page)
+and `DisconnectHref` (the page that ends it, nothing ends on the card); a check keeps a short `Note` for its card, never a secret. What goes through MatCloud asks
 `ICloudAccount`, never MatPlatform. A way for mail (`IMailTransport`) that takes none for a while throws `MailDeferredException` (no attempt is counted);
 one that cannot say whether a mail went out sets `MayArriveUnheard` and fails it for good: such a mail is never sent again by itself (C-05).
 
@@ -122,6 +128,9 @@ leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`
 
 - Write files with the editor tools, not heredocs: backslashes, `$`, backticks and apostrophes get mangled by the shell of the tool.
 - A form whose page binds `Id` with `SupportsGet` needs a hidden `Id` field (an `asp-page-handler` action does not keep query values).
+- A page with several handlers: its main form says `asp-page-handler=""` and keeps its record in the address with `asp-route-id` (and what else the page
+  reads from it). Without the first "Speichern" can run the action before once more, without the second a sign-in in between leads to an empty page;
+  the architecture tests check both.
 - `src/MatBiz.Web/_ViewImports.cshtml` (MatUi's helpers, the tag helpers, `L`) holds for every page there, the areas included: an area
   needs no copy. MatBiz.Web has no `_ViewStart`; every page says `Layout = "_BizLayout";` (inside the host's layout, `IBizHost.Layout`).
 - Shell: MatUi comes from its NuGet package (`/_content/MatUi/`, `UiAssets`), never as a copy; the accent is the one line in
