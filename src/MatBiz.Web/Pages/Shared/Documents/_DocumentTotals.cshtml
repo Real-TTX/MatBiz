@@ -11,11 +11,21 @@
 <div class="mat-card mat-h-100" data-doc-totals>
     <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
     <div class="mat-card__body mat-stack">
-        <div class="mat-form__grid">
-            <mat-field name="Input.DiscountKind" kind="select" label="@L["doc.Totals.DiscountKind"]" value="@form.DiscountKind" options="kinds" />
-            <mat-field name="Input.Discount" label="@L["doc.Totals.DiscountValue"]" value="@form.Discount" inputmode="decimal" maxlength="20" placeholder="–" />
-            <mat-field name="Input.DiscountLabel" label="@L["doc.Totals.DiscountLabel"]" value="@form.DiscountLabel" maxlength="200" full />
-        </div>
+        @if (Model.IsCounter)
+        {
+            @* the discount of a document that takes another one back is its share of the original's: the core works it out *@
+            <input type="hidden" name="Input.DiscountKind" value="@form.DiscountKind" />
+            <input type="hidden" name="Input.Discount" value="@form.Discount" />
+            <input type="hidden" name="Input.DiscountLabel" value="@form.DiscountLabel" />
+        }
+        else
+        {
+            <div class="mat-form__grid">
+                <mat-field name="Input.DiscountKind" kind="select" label="@L["doc.Totals.DiscountKind"]" value="@form.DiscountKind" options="kinds" />
+                <mat-field name="Input.Discount" label="@L["doc.Totals.DiscountValue"]" value="@form.Discount" inputmode="decimal" maxlength="20" placeholder="–" />
+                <mat-field name="Input.DiscountLabel" label="@L["doc.Totals.DiscountLabel"]" value="@form.DiscountLabel" maxlength="200" full />
+            </div>
+        }
         <partial name="/Pages/Shared/Documents/_DocumentSums.cshtml" model="Model.Totals" />
     </div>
 </div>

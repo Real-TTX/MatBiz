@@ -148,6 +148,9 @@ internal sealed class DocumentEditor(
             CashDiscountDays = untouched ? term?.CashDiscountDays ?? 0 : input.CashDiscountDays,
             DueDate = first ? input.DueDate : null,
             BuyerReference = first ? input.BuyerReference : null,
+
+            // another buyer gets the e-invoice this one can take (V-09)
+            EInvoiceFormat = type.EInvoiceByContact ? EInvoiceDefaults.Of(party, first ? input.BuyerReference : null, settings) : input.EInvoiceFormat,
         };
     }
 

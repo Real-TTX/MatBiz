@@ -233,7 +233,10 @@ public sealed record DocumentInput
     /// <summary>The reason of an exemption (required by some cases).</summary>
     public string? ExemptionReason { get; init; }
 
-    /// <summary>The e-invoice written at the issue (V-08); null keeps <see cref="EInvoiceFormat.None"/>. Only a type with <c>SupportsEInvoice</c> takes another.</summary>
+    /// <summary>
+    /// The e-invoice written at the issue (V-08); null is <see cref="EInvoiceFormat.None"/>, for an invoice what its buyer takes (V-09). Only a type with
+    /// <c>SupportsEInvoice</c> takes another.
+    /// </summary>
     public EInvoiceFormat? EInvoiceFormat { get; init; }
 
     /// <summary>
@@ -514,8 +517,8 @@ public sealed record DocumentDto
     public DateTime Updated { get; init; }
 }
 
-/// <summary>A document in a list.</summary>
-public sealed record DocumentListItem
+/// <summary>A document in a list. A module's own list adds to it (<c>InvoiceListItem</c>, V-09).</summary>
+public record DocumentListItem
 {
     public required Guid Id { get; init; }
 
@@ -561,7 +564,7 @@ public sealed record DocumentListItem
 /// <param name="From">Only documents dated on or after.</param>
 /// <param name="To">Only documents dated on or before.</param>
 /// <param name="Page">The page.</param>
-/// <param name="Sort">The order (V-05): <c>date</c> (the default), <c>number</c> or <c>gross</c> (<see cref="DocumentSorts"/>).</param>
+/// <param name="Sort">The order (V-05): <c>date</c> (the default), <c>number</c>, <c>gross</c> or <c>due</c> (<see cref="DocumentSorts"/>).</param>
 /// <param name="Descending">Whether the order runs backwards; null: newest and largest first.</param>
 /// <param name="ValidUntilTo">Only documents that hold until this day at most (one without a day is left out).</param>
 public sealed record DocumentQuery(
@@ -575,7 +578,20 @@ public sealed record DocumentQuery(
     PageQuery? Page = null,
     string? Sort = null,
     bool? Descending = null,
-    DateOnly? ValidUntilTo = null);
+    DateOnly? ValidUntilTo = null)
+{
+    /// <summary>Further types in the same list (invoices with their credit notes, V-09); the right to read each of them is needed.</summary>
+    public IReadOnlyList<string> AlsoTypes { get; init; } = [];
+
+    /// <summary>Only one of these states; empty for all.</summary>
+    public IReadOnlyList<string> States { get; init; } = [];
+
+    /// <summary>Only documents that were due before this day (one without a due date is left out).</summary>
+    public DateOnly? DueBefore { get; init; }
+
+    /// <summary>Only documents of this kind (a cancellation, a correction).</summary>
+    public DocumentKind? Kind { get; init; }
+}
 
 /// <summary>How many documents match a query and what they add up to, per currency (<c>IDocuments.SummaryAsync</c>).</summary>
 /// <param name="Count">The documents.</param>
@@ -600,6 +616,9 @@ public static class DocumentSorts
 
     /// <summary>By the gross total.</summary>
     public const string Gross = "gross";
+
+    /// <summary>By the due date (documents without one last).</summary>
+    public const string Due = "due";
 }
 
 /// <summary>A page of documents: <see cref="PageResult{T}"/> of <see cref="DocumentListItem"/> under the name of the package V-04.</summary>

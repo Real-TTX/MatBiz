@@ -1,0 +1,51 @@
+@model MatBiz.Web.Areas.Invoicing.Pages.InvoicePanel
+@using MatBiz.Contracts.Documents
+@using MatBiz.Domain.Documents
+@using MatBiz.Invoicing.Business
+@using MatBiz.Web.Documents
+@{
+    var d = Model.Document;
+    string Money(decimal amount) => DocumentFormat.Money(amount, d.Currency, Model.Language);
+}
+<div class="mat-card" data-invoice-panel>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@(Model.Balance is null ? L["invoicing.List.Kind." + InvoiceList.KindOf(d.Kind)] : L["invoicing.Panel.Title"])</h2>
+        @if (Model.IsOverdue)
+        {
+            <span class="@DocumentFormat.Pill(DocumentTone.Danger)" data-invoice-overdue>@L["invoicing.Panel.Overdue"]</span>
+        }
+    </div>
+    <div class="mat-card__body mat-stack">
+        @if (Model.Balance is { } b)
+        {
+            <dl class="mat-kv">
+                <dt>@L["invoicing.Panel.Payable"]</dt>
+                <dd class="mat-num mat-nowrap" data-invoice="payable">@Money(b.Payable)</dd>
+                @if (b.Credited != 0m)
+                {
+                    <dt>@L["invoicing.Panel.Credited"]</dt>
+                    <dd class="mat-num mat-nowrap" data-invoice="credited">@Money(b.Credited)</dd>
+                }
+                <dt>@L["invoicing.Panel.Paid"]</dt>
+                <dd class="mat-num mat-nowrap" data-invoice="paid">@Money(b.Paid)</dd>
+                @if (b.Settled != 0m)
+                {
+                    <dt>@L["invoicing.Panel.Settled"]</dt>
+                    <dd class="mat-num mat-nowrap" data-invoice="settled">@Money(b.Settled)</dd>
+                }
+                <dt><strong>@L[b.Open < 0m ? "invoicing.Panel.Overpaid" : "invoicing.Panel.Open"]</strong></dt>
+                <dd class="mat-num mat-nowrap @(b.Open < 0m ? "mat-text-warning" : null)"><strong data-invoice="open">@Money(Math.Abs(b.Open))</strong></dd>
+                @if (b.PaidDate is { } paid && d.Phase == DocumentPhase.Issued)
+                {
+                    <dt>@L["invoicing.Panel.PaidOn"]</dt>
+                    <dd class="mat-num mat-nowrap">@DocumentFormat.Date(paid, Model.Language)</dd>
+                }
+            </dl>
+        }
+        @if (Model.EInvoice is { } profile)
+        {
+            <div><span class="@DocumentFormat.Pill(DocumentTone.Success)" data-invoice-einvoice>@L["invoicing.Panel.Valid", profile]</span></div>
+        }
+        <p class="mat-small mat-text-muted" data-invoice-fixed>@L[Model.Balance is null || d.Phase == DocumentPhase.Cancelled ? "invoicing.Panel.FixedCredit" : "invoicing.Panel.Fixed", DocumentFormat.Date(Model.FixedOn, Model.Language)]</p>
+    </div>
+</div>

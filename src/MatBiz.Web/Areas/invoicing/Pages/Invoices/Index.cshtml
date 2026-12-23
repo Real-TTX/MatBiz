@@ -1,0 +1,49 @@
+@page
+@model MatBiz.Web.Areas.Invoicing.Pages.Invoices.IndexModel
+@using MatBiz.Contracts.Documents
+@using MatBiz.Contracts.Invoicing
+@using MatBiz.Domain.Documents
+@using MatBiz.Invoicing
+@using MatBiz.Invoicing.Business
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["invoicing.List.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var language = Model.Language;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<InvoiceListItem>("number", @<a href="@Model.Open(item)">@(item.Number ?? L["doc.Editor.Draft"].Value)</a>, mono: true),
+            BizTable.Column<InvoiceListItem>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<InvoiceListItem>("date", @<span class="mat-nowrap">@DocumentFormat.Date(item.DocumentDate, language)</span>),
+            BizTable.Column<InvoiceListItem>("due", @<span class="mat-nowrap @(item.Overdue ? "mat-text-danger mat-fw-strong" : null)">@DocumentFormat.Date(item.TypeId == InvoicingDocuments.Invoice ? item.DueDate : null, language)</span>),
+            BizTable.Column<InvoiceListItem>("kind", @<text>@L["invoicing.List.Kind." + InvoiceList.KindOf(item.Kind)]</text>, hideOnPhone: true),
+            BizTable.Column<InvoiceListItem>("net", @<text>@DocumentFormat.Money(item.NetTotal, item.Currency, language)</text>, hideOnPhone: true),
+            BizTable.Column<InvoiceListItem>("gross", @<text>@DocumentFormat.Money(item.GrossTotal, item.Currency, language)</text>),
+            BizTable.Column<InvoiceListItem>("open", @<text>@(item.TypeId == InvoicingDocuments.Invoice && item.Phase != DocumentPhase.Draft ? DocumentFormat.Money(item.Open, item.Currency, language) : "\u2013")</text>),
+            BizTable.Column<InvoiceListItem>("state", @<span class="@Model.State(item).Css">@Model.State(item).Label</span>),
+        ],
+        d => [new RowAction("eye", L["doc.List.Open"].Value, Model.Open(d))]);
+}
+@section TopActions {
+    @if (Model.CanWrite && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@InvoicingModule.InvoicePages/Edit" data-doc-new>@UiHtml.Icon("plus")<span>@L["invoicing.Invoice"]</span></a>
+    }
+}
+<div class="mat-list" data-doc-list="@InvoicingDocuments.Invoice">
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(InvoicingModule.InvoiceIcon, L["invoicing.List.Empty.Title"].Value, L["invoicing.List.Empty.Text"].Value, Model.CanWrite ? InvoicingModule.InvoicePages + "/Edit" : null, L["invoicing.Invoice"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

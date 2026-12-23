@@ -53,6 +53,9 @@ public static class PrintFacts
     /// <summary>The number of the document a counter document takes back. A counter document prints it even when the type does not name it.</summary>
     public const string CounterOf = "counterOf";
 
+    /// <summary>The number of the document it was made from, under the name of its type (V-09: "Auftrag AU-2026-0012"); a document made on its own has none.</summary>
+    public const string Source = "source";
+
     /// <summary>The prefix of a field of the head of the type (<c>field.project</c>).</summary>
     public const string FieldPrefix = "field.";
 
@@ -111,7 +114,8 @@ internal sealed class PrintDocumentBuilder(
     ILineExtensions extensions,
     IModules modules,
     IServiceProvider services,
-    ITaxProfiles taxes)
+    ITaxProfiles taxes,
+    IDocumentTypes types)
 {
     /// <summary>The culture of a language of MatBiz: <c>en</c> is <c>en-GB</c>, everything else <c>de-DE</c>; a culture name stays.</summary>
     public static string CultureOf(string? language) => language switch
@@ -146,6 +150,8 @@ internal sealed class PrintDocumentBuilder(
             ? await db.Set<Document>().AsNoTracking().Where(d => d.AppId == original).Select(d => d.Number).FirstOrDefaultAsync(ct)
             : null;
 
+        var sources = type.Facts.Contains(PrintFacts.Source) ? await SourcesAsync(document.Id, T, ct) : [];
+
         // one given up before its issue (V-06) was never valid either: it keeps the stamp of a draft
         var draft = document.Phase == DocumentPhase.Draft || (document.Phase == DocumentPhase.Cancelled && document.IssuedAt is null);
         var terms = Terms(document, type, labels, fmt);
@@ -169,7 +175,7 @@ internal sealed class PrintDocumentBuilder(
             Number = document.Number,
             Language = culture,
             Currency = document.Currency,
-            Facts = Facts(document, type, counterOf, profile, labels, fmt, T),
+            Facts = Facts(document, type, counterOf, sources, profile, labels, fmt, T),
             RecipientLines = Recipient(document, company.Country),
             Subject = Clean(document.Subject),
             IntroText = Clean(document.IntroText),
@@ -253,7 +259,27 @@ internal sealed class PrintDocumentBuilder(
         profile.BuyerVatIdAbove is { } limit && type.Direction == TaxDirection.Output && type.ShowPrices && document.Contact?.IsBusiness == true
         && Math.Abs(document.Totals.Gross) > limit;
 
-    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, TaxProfile profile, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
+    /// <summary>
+    /// The numbers of the documents <paramref name="document"/> was made from, one level back, a fact per type. The customer knows them, so they stand on
+    /// the paper whoever prints it.
+    /// </summary>
+    private async Task<List<PrintFact>> SourcesAsync(Guid document, Func<string, object[], string> t, CancellationToken ct)
+    {
+        var found = await db.Set<DocumentLink>().AsNoTracking()
+            .Where(l => l.Kind == DocumentLinkKind.Successor && db.Set<Document>().Any(d => d.Id == l.ToDocumentId && d.AppId == document))
+            .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => new { d.Id, d.TypeId, d.Number })
+            .Where(d => d.Number != null)
+            .OrderBy(d => d.Id)
+            .ToListAsync(ct);
+        return
+        [
+            .. found.GroupBy(d => d.TypeId)
+                .Where(g => types.Find(g.Key) is not null)
+                .Select(g => new PrintFact(t(types.Find(g.Key)!.Definition.NameKey, []), string.Join(", ", g.Select(d => d.Number)))),
+        ];
+    }
+
+    private static List<PrintFact> Facts(DocumentDto document, DocumentTypeDefinition type, string? counterOf, List<PrintFact> sources, TaxProfile profile, PrintLabels labels, DocFmt fmt, Func<string, object[], string> t)
     {
         string T(string key, params object[] args) => t(key, args);
         var facts = new List<PrintFact>();
@@ -283,6 +309,9 @@ internal sealed class PrintDocumentBuilder(
                     break;
                 case PrintFacts.CounterOf:
                     Add(T("doc.Fact.CounterOf"), counterOf);
+                    break;
+                case PrintFacts.Source:
+                    facts.AddRange(sources);
                     break;
                 case PrintFacts.SupplyDate when document.SupplyDateTo is { } to && document.SupplyDate is { } from && to != from:
                     Add(T("doc.Fact.SupplyPeriod"), T("doc.Fact.Period", fmt.Date(from), fmt.Date(to)));

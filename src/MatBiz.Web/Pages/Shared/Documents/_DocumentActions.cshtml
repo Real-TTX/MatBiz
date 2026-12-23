@@ -6,6 +6,7 @@
     form of its own (an action that needs a reason, or offers one, is a small form with one field), inside the form of the editor (InForm) a button that posts
     the form to the editor's handler Action, which saves what the form shows and then takes the action (Href is then the editor). Issuing and cancelling ask first (data-confirm). Above them, as the next step, "Als … übernehmen" for every type that names this
     one as its predecessor and still finds something open (handler SuccessorHandler, only in the view).
+    Cancelling with a counter document (DocumentEffect.Counter, an invoice) says what comes of it.
 *@
 @{
     var document = Model.Document;
@@ -13,13 +14,14 @@
     string Css(DocumentActionDto action) => action.Effect switch
     {
         DocumentEffect.Issue => "mat-btn mat-btn--primary mat-btn--block",
-        DocumentEffect.Cancel => "mat-btn mat-btn--danger mat-btn--block",
+        DocumentEffect.Cancel or DocumentEffect.Counter => "mat-btn mat-btn--danger mat-btn--block",
         _ => "mat-btn mat-btn--secondary mat-btn--block",
     };
     string? Confirm(DocumentActionDto action) => action.Effect switch
     {
         DocumentEffect.Issue => L["doc.Action.ConfirmIssue"].Value,
         DocumentEffect.Cancel => L["doc.Action.ConfirmCancel"].Value,
+        DocumentEffect.Counter => L["doc.Action.ConfirmCounter"].Value,
         _ => null,
     };
 }

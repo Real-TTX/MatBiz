@@ -58,6 +58,36 @@ internal sealed partial class DocumentService : IDocumentOrigins
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<DocumentOrigin>> OriginsAsync(IReadOnlyCollection<Guid> appIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(appIds);
+        RequireCompany();
+        var ids = appIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var documents = db.Set<Document>().AsNoTracking();
+        var before = await (
+            from link in db.Set<DocumentLink>().AsNoTracking()
+            join document in documents on link.ToDocumentId equals document.Id
+            join source in documents on link.FromDocumentId equals source.Id
+            where link.Kind == DocumentLinkKind.Successor && ids.Contains(document.AppId)
+            orderby source.Id
+            select new { Document = document.AppId, source.AppId, source.TypeId, source.Number }).ToListAsync(ct);
+        var countered = await (
+            from document in documents
+            join original in documents on document.CounterOfAppId equals original.AppId
+            where ids.Contains(document.AppId)
+            select new { Document = document.AppId, original.AppId, original.TypeId, original.Number }).ToListAsync(ct);
+        return
+        [
+            .. before.Select(b => new DocumentOrigin(b.Document, b.AppId, b.TypeId, b.Number, false)),
+            .. countered.Select(c => new DocumentOrigin(c.Document, c.AppId, c.TypeId, c.Number, true)),
+        ];
+    }
+
     /// <summary>A type without a date of supply, a validity or a due date stores none, whoever sends one (<see cref="DocumentTypeDefinition.HasDueDate"/>).</summary>
     private static void WithoutForeignDates(Document document, DocumentTypeDefinition type)
     {

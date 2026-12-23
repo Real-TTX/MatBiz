@@ -33,8 +33,9 @@ public sealed record DocumentTransition(
 /// The states and transitions of a document type, checked: every state has a phase and a unique key, there is exactly one state of phase
 /// <see cref="DocumentPhase.Draft"/> (the state a new document starts in), every action is unique per state it starts from, a transition
 /// with <see cref="DocumentEffect.Issue"/> leads from a draft to an issued state, one with <see cref="DocumentEffect.Cancel"/> from a draft or an
-/// issued state to a cancelled one (an order nobody confirmed is given up and keeps its number, V-06), and one without an effect stays in its
-/// phase. So no way through the states has more than one issue.
+/// issued state to a cancelled one (an order nobody confirmed is given up and keeps its number, V-06), one with
+/// <see cref="DocumentEffect.Counter"/> from an issued state to the cancelled state of the type, and one without an effect stays in its phase. So no
+/// way through the states has more than one issue.
 /// </summary>
 public sealed class DocumentFlow
 {
@@ -132,11 +133,16 @@ public sealed class DocumentFlow
             {
                 DocumentEffect.Issue => (DocumentPhase.Draft, DocumentPhase.Issued),
                 DocumentEffect.Cancel => (from.Phase == DocumentPhase.Draft ? DocumentPhase.Draft : DocumentPhase.Issued, DocumentPhase.Cancelled),
+                DocumentEffect.Counter => (DocumentPhase.Issued, DocumentPhase.Cancelled),
                 _ => (from.Phase, from.Phase),
             };
             if ((from.Phase, to.Phase) != expected)
             {
                 problems.Add($"The action '{t.Action}' ({t.Effect}) leads from {from.Phase} to {to.Phase}; it must lead from {expected.Item1} to {expected.Item2}.");
+            }
+            else if (t.Effect == DocumentEffect.Counter && t.To != cancelledState)
+            {
+                problems.Add($"The action '{t.Action}' ({t.Effect}) must lead to the cancelled state of the type ('{cancelledState}'), not to '{t.To}'.");
             }
         }
 

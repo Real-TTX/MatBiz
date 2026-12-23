@@ -76,6 +76,21 @@ public sealed class DocumentFlowTests
     }
 
     [Fact]
+    public void Taking_back_with_a_counter_document_leads_from_issued_to_the_cancelled_state_of_the_type()
+    {
+        DocumentTransition Back(string from, string to) => new("reverse", from, to, DocumentEffect.Counter, RequiresReason: true);
+        Assert.Empty(DocumentFlow.Problems(States, [.. Transitions, Back("open", "cancelled"), Back("paid", "cancelled")], "cancelled"));
+
+        // a draft is deleted or dropped, not taken back; nothing else than the cancelled state may come of it
+        Assert.NotEmpty(DocumentFlow.Problems(States, [Back("draft", "cancelled")], "cancelled"));
+        Assert.NotEmpty(DocumentFlow.Problems(States, [Back("open", "paid")], "cancelled"));
+        Assert.NotEmpty(DocumentFlow.Problems(States, [Back("cancelled", "cancelled")], "cancelled"));
+        DocumentState[] two = [.. States, new("void", DocumentPhase.Cancelled, "x.State.Void")];
+        Assert.NotEmpty(DocumentFlow.Problems(two, [Back("open", "void")], "cancelled"));
+        Assert.NotEmpty(DocumentFlow.Problems(States, [Back("open", "cancelled")]));
+    }
+
+    [Fact]
     public void The_cancelled_state_must_be_of_phase_cancelled()
     {
         Assert.NotEmpty(DocumentFlow.Problems(States, Transitions, "paid"));

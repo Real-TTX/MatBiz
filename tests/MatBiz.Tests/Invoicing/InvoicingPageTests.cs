@@ -1,0 +1,178 @@
+using System.Net;
+using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Invoicing;
+using MatBiz.Domain.Documents;
+using MatBiz.Invoicing;
+using MatBiz.Tests.Documents.Editing;
+using MatBiz.Tests.Support;
+using static MatBiz.Tests.Invoicing.InvoicingFactory;
+
+namespace MatBiz.Tests.Invoicing;
+
+/// <summary>The pages of invoices and credit notes, posted as a browser without the script does.</summary>
+[Collection(InvoicingCollection.Name)]
+public sealed class InvoicingPageTests(InvoicingFactory app)
+{
+    private const string List = "/invoicing/Invoices";
+
+    [DatabaseFact]
+    public async Task The_list_shows_what_is_open_and_the_counts_of_its_views()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        using var client = app.ClientAs(admin);
+        Assert.Contains("Nichts offen", await client.AssertPageAsync(List), StringComparison.Ordinal);
+
+        var input = await app.InputAsync(admin, InvoicingDocuments.Invoice, await app.CustomerAsync(admin), Line("Montage", 1m, 100m)) with { DocumentDate = Today.AddDays(-30) };
+        var overdue = await app.IssueAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(InvoicingDocuments.Invoice, input)));
+        var open = await app.InvoiceAsync(admin);
+        var draft = await app.DraftAsync(admin);
+
+        var page = WebUtility.HtmlDecode(await client.AssertPageAsync(List)).Replace('\u00a0', ' ');
+        Assert.Contains("2 offen \u00fcber 357,00 \u20ac \u00b7 davon 1 \u00fcberf\u00e4llig \u00fcber 119,00 \u20ac", page, StringComparison.Ordinal);
+        Assert.Contains($"{List}/Details?id={open.Id}", page, StringComparison.Ordinal);
+        Assert.Contains($"{List}/Edit?id={draft.Id}", page, StringComparison.Ordinal);
+        Assert.Contains("mat-badge--error", page, StringComparison.Ordinal);
+
+        page = await client.AssertPageAsync(List + "?status=overdue&sort=due&dir=asc&view=all");
+        Assert.Contains(overdue.Number!, page, StringComparison.Ordinal);
+        Assert.DoesNotContain(open.Number!, page, StringComparison.Ordinal);
+        Assert.Matches("is-active\"[^>]*status=overdue|status=overdue[^>]*is-active", page);
+
+        // the address of the credit notes is this list
+        using var notes = await client.GetAsync(new Uri("/invoicing/CreditNotes", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Redirect, notes.StatusCode);
+        Assert.Contains("kind=creditNote", notes.Headers.Location!.ToString(), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task The_view_shows_what_is_open_and_starts_a_credit_note()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        var draft = await app.DraftAsync(admin, Line("Lautsprecher", 2m, 100m), Line("Montage", 1m, 85m));
+        var page = await client.AssertPageAsync(List + "/Details?id=" + draft.Id);
+        Assert.DoesNotContain("data-invoice-panel", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-invoice-credit", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-doc-xml", page, StringComparison.Ordinal);
+
+        var invoice = await app.IssueAsync(admin, draft);
+        var address = List + "/Details?id=" + invoice.Id;
+        page = await client.AssertPageAsync(address);
+        foreach (var part in new[] { "data-invoice-panel", "data-invoice-credit", "data-doc-xml", "data-doc-paper", "data-action=\"cancel\"", "data-invoice-einvoice" })
+        {
+            Assert.Contains(part, page, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("ZUGFeRD", page, StringComparison.Ordinal);
+        Assert.Contains("339,15", page, StringComparison.Ordinal);
+
+        // "Gutschrift": a draft over everything still open, opened in its editor
+        using var made = await client.PostFormAsync(address, new Dictionary<string, string>(), address + "&handler=Credit");
+        Assert.Equal(HttpStatusCode.Redirect, made.StatusCode);
+        Assert.StartsWith("/invoicing/CreditNotes/Edit?id=", made.Headers.Location!.ToString(), StringComparison.Ordinal);
+        var credit = await app.GetAsync(admin, EditorForms.IdOf(made));
+        Assert.Equal((DocumentKind.Correction, invoice.Id, -339.15m), (credit.Kind, credit.CounterOfId!.Value, credit.Totals.Gross));
+        await client.AssertPageAsync(made.Headers.Location.ToString());
+
+        // a second one finds nothing left and says so
+        using var again = await client.PostFormAsync(address, new Dictionary<string, string>(), address + "&handler=Credit");
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Contains("nichts mehr gutzuschreiben", WebUtility.HtmlDecode(await again.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        Assert.Single(await app.CreditNotesAsync(admin, invoice.Id));
+    }
+
+    [DatabaseFact]
+    public async Task Cancelling_on_the_page_needs_a_reason_and_shows_the_credit_note()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        var invoice = await app.InvoiceAsync(admin);
+        var address = List + "/Details?id=" + invoice.Id;
+        using (var refused = await client.PostFormAsync(address, new Dictionary<string, string> { ["action"] = InvoiceActions.Cancel }, address + "&handler=Action"))
+        {
+            Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        }
+
+        Assert.Equal(InvoiceStates.Issued, (await app.GetAsync(admin, invoice.Id)).State);
+        using var done = await client.PostFormAsync(address, new Dictionary<string, string> { ["action"] = InvoiceActions.Cancel, ["reason"] = "Falscher Kunde" }, address + "&handler=Action");
+        Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
+        var page = await client.AssertPageAsync(address);
+        Assert.Contains("data-doc-state=\"cancelled\"", page, StringComparison.Ordinal);
+        Assert.Contains("GS-2026-0001", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-invoice-credit", page, StringComparison.Ordinal);
+
+        // the credit note is called what it is and offers nothing to change
+        var credit = Assert.Single(await app.CreditNotesAsync(admin, invoice.Id));
+        page = await client.AssertPageAsync("/invoicing/CreditNotes/Details?id=" + credit.Id);
+        Assert.Contains("Stornorechnung GS-2026-0001", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-action=", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-doc-copy", page, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task There_is_no_page_for_a_credit_note_without_its_invoice()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        using var response = await client.GetAsync(new Uri("/invoicing/CreditNotes/Edit", UriKind.Relative));
+        Assert.Equal((HttpStatusCode.Redirect, List), (response.StatusCode, response.Headers.Location?.ToString()));
+
+        // nor does an invoice open under the address of a credit note
+        var invoice = await app.InvoiceAsync(admin);
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(client, "/invoicing/CreditNotes/Details?id=" + invoice.Id));
+    }
+
+    [DatabaseFact]
+    public async Task The_pages_ask_for_their_rights()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var invoice = await app.InvoiceAsync(admin);
+        var address = List + "/Details?id=" + invoice.Id;
+        using (var nobody = app.ClientAs(TestActors.Person(company, "contacts.read")))
+        {
+            foreach (var path in new[] { List, address, List + "/Edit", "/invoicing/CreditNotes", "/invoicing/Contact?id=" + invoice.ContactId })
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(nobody, path));
+            }
+        }
+
+        // writing without issuing: no cancellation, no credit note, also not by a post
+        using (var writer = app.ClientAs(TestActors.Person(company, InvoicingModule.Read, InvoicingModule.Write)))
+        {
+            var page = await writer.AssertPageAsync(address);
+            Assert.DoesNotContain("data-action=", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-invoice-credit", page, StringComparison.Ordinal);
+            using var refused = await writer.PostFormAsync(address, new Dictionary<string, string>(), address + "&handler=Credit");
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using var stranger = app.ClientAs(TestActors.Admin(await app.CompanyAsync()));
+        foreach (var path in new[] { address, "/invoicing/Contact?id=" + invoice.ContactId })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(stranger, path));
+        }
+
+        Assert.Empty(await app.CreditNotesAsync(admin, invoice.Id));
+    }
+
+    [DatabaseFact]
+    public async Task The_tab_of_the_contact_lists_its_invoices()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        var invoice = await app.InvoiceAsync(admin);
+        var other = await app.InvoiceAsync(admin);
+        var page = await client.AssertPageAsync("/invoicing/Contact?id=" + invoice.ContactId);
+        Assert.Contains(invoice.Number!, page, StringComparison.Ordinal);
+        Assert.DoesNotContain(other.Number!, page, StringComparison.Ordinal);
+        Assert.Contains("/invoicing/Invoices/Edit?contact=" + invoice.ContactId, page, StringComparison.Ordinal);
+    }
+
+    private static async Task<HttpStatusCode> StatusAsync(HttpClient client, string address)
+    {
+        using var response = await client.GetAsync(new Uri(address, UriKind.Relative));
+        return response.StatusCode;
+    }
+}

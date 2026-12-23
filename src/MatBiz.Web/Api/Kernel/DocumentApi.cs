@@ -53,10 +53,11 @@ public static class DocumentApi
     /// <c>POST from</c> (<see cref="SuccessorInput"/>; the type is this one), <c>GET {id}/chain</c> and <c>GET {id}/open-quantities?target=</c>;
     /// and what helps to write one (V-05, nothing is saved): <c>POST prepare</c> (<see cref="PrepareInput"/> → <see cref="DocumentInput"/>, with
     /// <paramref name="defaults"/>, asked for every request: a module reads them from its settings), <c>POST line</c> (<see cref="LineRequest"/> → <see cref="DocumentLineInput"/>) and <c>POST price-mode</c>
-    /// (<see cref="PriceModeInput"/> → <see cref="PriceModeResult"/>), all three with the right to write the type.
+    /// (<see cref="PriceModeInput"/> → <see cref="PriceModeResult"/>), all three with the right to write the type. A module with a list of its own
+    /// under the same address (V-09: invoices and credit notes in one) says <paramref name="list"/> false.
     /// </summary>
     /// <exception cref="InvalidOperationException">No installed module declares <paramref name="typeId"/>, or it belongs to another module.</exception>
-    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, Func<IServiceProvider, DocumentDefaults>? defaults = null)
+    public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, Func<IServiceProvider, DocumentDefaults>? defaults = null, bool list = true)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
@@ -65,11 +66,14 @@ public static class DocumentApi
             ?? throw new InvalidOperationException($"No installed module declares the document type '{typeId}'.");
         var group = module.MapGroup("/" + type.ApiSegment);
 
-        group.MapGet(string.Empty, (string? q, string? state, DocumentPhase? phase, Guid? contact, DateOnly? from, DateOnly? to, int? page, int? pageSize, IDocuments documents, CancellationToken ct) =>
-            CompanyApi.Run(async () => Results.Ok(await documents.ListAsync(
-                new DocumentQuery(typeId, q, state, phase, contact, from, to, new PageQuery(page ?? 1, Math.Min(pageSize ?? PageQuery.DefaultPageSize, 200))), ct))))
-            .RequireRight(type.ReadPermission)
-            .Produces<DocumentPage>();
+        if (list)
+        {
+            group.MapGet(string.Empty, (string? q, string? state, DocumentPhase? phase, Guid? contact, DateOnly? from, DateOnly? to, int? page, int? pageSize, IDocuments documents, CancellationToken ct) =>
+                CompanyApi.Run(async () => Results.Ok(await documents.ListAsync(
+                    new DocumentQuery(typeId, q, state, phase, contact, from, to, new PageQuery(page ?? 1, Math.Min(pageSize ?? PageQuery.DefaultPageSize, 200))), ct))))
+                .RequireRight(type.ReadPermission)
+                .Produces<DocumentPage>();
+        }
 
         group.MapPost(string.Empty, (DocumentInput input, IDocuments documents, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.CreateAsync(input.Id, id => OfTypeAsync(documents, id, typeId, ct), () => documents.CreateAsync(typeId, input, ct), d => $"{type.ModuleId}/{type.ApiSegment}/{d.Id}")))

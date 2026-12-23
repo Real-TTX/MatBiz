@@ -123,6 +123,12 @@ public sealed class DocumentEditorView
     /// <summary>What the form gives now, worked out by the core (amounts, totals, problems).</summary>
     public required DocumentDto Calculated { get; init; }
 
+    /// <summary>
+    /// Whether the document takes another one back (V-09): the core keeps contact, prices, tax and discount of the original, so the page only offers
+    /// date, texts and the quantities, and no further line.
+    /// </summary>
+    public bool IsCounter => Stored is { Kind: not DocumentKind.Regular };
+
     /// <summary>The totals of <see cref="Calculated"/> as text.</summary>
     public required DocumentTotalsView Totals { get; init; }
 
@@ -202,6 +208,11 @@ public sealed class DocumentEditorView
     public string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 }
 
+/// <summary>A card a module adds to the side of the view of its documents (<see cref="DocumentViewPage.PanelAsync"/>, V-09).</summary>
+/// <param name="Partial">The partial that draws it.</param>
+/// <param name="Model">Its model.</param>
+public sealed record DocumentPanel(string Partial, object Model);
+
 /// <summary>What the view of a document draws (<c>_DocumentView</c>, <c>_DocumentChain</c>, <c>_DocumentActions</c>).</summary>
 public sealed class DocumentDetailsView
 {
@@ -241,6 +252,12 @@ public sealed class DocumentDetailsView
     public PageResult<AuditEntryDto>? History { get; init; }
 
     public IReadOnlyList<RecordActionDto> RecordActions { get; init; } = [];
+
+    /// <summary>What the module adds to the side (V-09: what is open of an invoice); null for nothing.</summary>
+    public DocumentPanel? Panel { get; init; }
+
+    /// <summary>Whether the first page of the paper stands below the lines.</summary>
+    public bool ShowsPaper { get; init; }
 
     public RecordTabsModel? Tabs { get; init; }
 
@@ -319,6 +336,12 @@ public sealed class DocumentLineView
 
     /// <summary>The amount of the line as the core works it out; empty for a line of text.</summary>
     public string Amount { get; init; } = string.Empty;
+
+    /// <summary>The price of one unit as stored or read (a line that takes another one back shows it only).</summary>
+    public decimal UnitPrice { get; init; }
+
+    /// <summary>Whether the document takes another one back: its lines have text and quantity only (V-09).</summary>
+    public bool IsCounter => Document.Kind != DocumentKind.Regular;
 
     /// <summary>Where the price came from (a special price, a source, the person); null for the sales price or without a price.</summary>
     public string? PriceHint { get; init; }

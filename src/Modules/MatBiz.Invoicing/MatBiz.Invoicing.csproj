@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Rechnungen" (id "invoicing", V-09). Invoices and credit notes are documents of the kernel; the schema of the module only holds
+       what is open of an invoice (InvoiceBalance). -->
+
+</Project>

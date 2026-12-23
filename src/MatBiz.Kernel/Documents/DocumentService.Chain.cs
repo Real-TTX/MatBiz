@@ -26,6 +26,19 @@ internal sealed partial class DocumentService
 
         var type = Write(originalType.CounterTypeId ?? originalType.Id);
         await RequireFreeIdAsync(input.Id, ct);
+        var counter = await NewCounterAsync(original, type, input, ct);
+        db.Add(counter);
+        var saved = await SaveWithLinksAsync(counter, type, [original.Id], DocumentLinkKind.Counter, ct);
+        await transaction.CommitAsync(ct);
+        return saved;
+    }
+
+    /// <summary>
+    /// The counter document of <paramref name="original"/>, whose row the caller holds, not saved yet: the lines <paramref name="input"/> names with
+    /// their quantities, or everything still open.
+    /// </summary>
+    private async Task<Document> NewCounterAsync(Document original, DocumentTypeDefinition type, CounterInput input, CancellationToken ct)
+    {
         var items = original.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(l => l.AppId);
         var open = await CounterOpenAsync(items.Keys, null, drafts: true, ct);
 
@@ -89,10 +102,7 @@ internal sealed partial class DocumentService
             }
         }
 
-        db.Add(counter);
-        var saved = await SaveWithLinksAsync(counter, type, [original.Id], DocumentLinkKind.Counter, ct);
-        await transaction.CommitAsync(ct);
-        return saved;
+        return counter;
     }
 
     // ------------------------------------------------------------------------------------------------------------- successors
@@ -191,6 +201,12 @@ internal sealed partial class DocumentService
             successor.BuyerReference = null;
         }
 
+        // an order knows no e-invoice: the bill made from it takes the format of its buyer (V-09)
+        if (type.EInvoiceByContact && types.Find(first.TypeId)?.Definition.SupportsEInvoice != true)
+        {
+            successor.EInvoiceFormat = EInvoiceDefault(Read<DocumentPartyDto>(successor.Contact), successor.BuyerReference);
+        }
+
         successor.DiscountPercent = first.DiscountPercent;
         successor.DiscountAmount = await SuccessorDiscountAsync(first, wanted, ledger, ct);
         successor.DiscountLabel = successor.DiscountPercent is null && successor.DiscountAmount is null ? null : sources.Select(s => s.DiscountLabel).FirstOrDefault(l => l is not null);
@@ -255,23 +271,10 @@ internal sealed partial class DocumentService
 
         var items = source.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
         var counted = ledger.ForDiscount(items.Select(l => l.AppId).ToHashSet());
-        var parts = items.SelectMany(l => counted.Targets(l.AppId).Select(t => (t.Document, Value: DocumentMath.LineAmount(t.Quantity, l.UnitPrice, l.DiscountPercent)))).ToLookup(t => t.Document, t => t.Value);
-        var ids = parts.Select(p => p.Key).ToList();
-        var before = await db.Set<Document>().AsNoTracking().Where(d => ids.Contains(d.AppId))
-            .Select(d => new
-            {
-                d.AppId,
-                Discount = d.DiscountAmount ?? d.DiscountTotal,
-                Countered = db.Set<Document>().Where(c => c.CounterOfAppId == d.AppId && c.Phase == DocumentPhase.Issued).Sum(c => c.DiscountAmount ?? c.DiscountTotal),
-                Lines = db.Set<DocumentLine>().Count(l => l.DocumentId == d.Id && l.Kind == DocumentLineKind.Item && l.SourceLineAppId != null),
-            })
-            .ToListAsync(ct);
+        var (granted, _) = await GrantedAsync(discount, items, counted, issuedOnly: false, ct);
         var countered = await db.Set<Document>().AsNoTracking().Where(c => c.CounterOfAppId == source.AppId && c.Phase == DocumentPhase.Issued).SumAsync(c => c.DiscountAmount ?? 0m, ct);
         return ShareOf(() =>
         {
-            // a document that has lines of other documents too (merged before that was refused) counts by the value of its lines from here
-            var total = items.Sum(l => l.Amount);
-            var granted = before.Sum(d => parts[d.AppId].Count() == d.Lines ? d.Discount + d.Countered : DiscountShare.ByValue(discount, parts[d.AppId].Sum(), total));
             var lines = items.Select(l => (Line: l, Now: wanted.GetValueOrDefault(l.AppId))).Select(x => new DiscountLine(
                 x.Line.Quantity,
                 x.Line.UnitPrice,

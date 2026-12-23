@@ -40,6 +40,12 @@ public enum DocumentEffect
 
     /// <summary>Takes a document out of use, a draft or an issued one (an order withdrawn); its content and its number stay.</summary>
     Cancel,
+
+    /// <summary>
+    /// Takes an issued document back with a counter document over everything still open, issued in the same transaction with a number of its own
+    /// (an invoice is cancelled, V-09): afterwards the document is cancelled, and whatever was taken from the documents before it is free again.
+    /// </summary>
+    Counter,
 }
 
 /// <summary>When a document type takes its number. Stored and sent as text.</summary>

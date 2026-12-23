@@ -5,7 +5,8 @@
     The lines of a document to read (V-05, the owner's decision of 22.12.2026, LIST-01: a line is edited on its own page): Pos, text with the item
     number (a button that saves the head and opens the page of the line), quantity, unit, unit price, discount, rate, amount; a card each on the phone (td[data-label]).
     The problems of a line stand under its text. A line moves with its buttons; below the table "Position hinzufügen" and "Text hinzufügen". Every
-    button here posts the head first (handlers MoveLine and AddLine of the page), so nothing typed in the head is lost.
+    button here posts the head first (handlers MoveLine and AddLine of the page), so nothing typed in the head is lost. A document that takes another
+    one back (Model.IsCounter) has the lines of the original only.
 *@
 @{
     var href = Model.Href;
@@ -110,8 +111,11 @@
             </table>
         </div>
     }
-    <div class="mat-card__foot mat-btn-row mat-btn-row--plain">
-        <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(href)?handler=AddLine&amp;kind=item" data-doc-add>@UiHtml.Icon("plus")<span>@L["doc.Lines.Add"]</span></button>
-        <button type="submit" class="mat-btn mat-btn--ghost" formaction="@(href)?handler=AddLine&amp;kind=text" data-doc-add-text>@UiHtml.Icon("type")<span>@L["doc.Lines.AddText"]</span></button>
-    </div>
+    @if (!Model.IsCounter)
+    {
+        <div class="mat-card__foot mat-btn-row mat-btn-row--plain">
+            <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(href)?handler=AddLine&amp;kind=item" data-doc-add>@UiHtml.Icon("plus")<span>@L["doc.Lines.Add"]</span></button>
+            <button type="submit" class="mat-btn mat-btn--ghost" formaction="@(href)?handler=AddLine&amp;kind=text" data-doc-add-text>@UiHtml.Icon("type")<span>@L["doc.Lines.AddText"]</span></button>
+        </div>
+    }
 </div>

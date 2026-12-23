@@ -41,7 +41,7 @@
     <input type="hidden" name="Input.BillingChoiceShown" value="@form.BillingChoiceShown" />
     <input type="hidden" name="Input.ShippingChoiceShown" value="@form.ShippingChoiceShown" />
     <div class="mat-col-12 mat-col-lg-8 mat-stack">
-        <partial name="/Pages/Shared/Documents/_DocumentHead.cshtml" model="Model" />
+        <partial name="/Pages/Shared/Documents/@(Model.IsCounter ? "_DocumentCounterHead" : "_DocumentHead").cshtml" model="Model" />
     </div>
     <aside class="mat-col-12 mat-col-lg-4 mat-stack" aria-label="@L["doc.Side.Label"]">
         <partial name="/Pages/Shared/Documents/_DocumentSide.cshtml" model="Model" />

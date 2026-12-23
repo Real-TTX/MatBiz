@@ -1,0 +1,66 @@
+@page
+@model MatBiz.Web.Areas.Invoicing.Pages.ContactModel
+@using MatBiz.Contracts.Invoicing
+@using MatBiz.Domain.Documents
+@using MatBiz.Invoicing
+@using MatBiz.Invoicing.Business
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/contacts?role=customer";
+    var language = Model.Language;
+    var canWrite = Model.Types[InvoicingDocuments.Invoice].CanWrite;
+    string Open(InvoiceListItem d) => (d.TypeId == InvoicingDocuments.CreditNote ? InvoicingModule.CreditNotePages : InvoicingModule.InvoicePages)
+        + (d.Phase == DocumentPhase.Draft && canWrite ? "/Edit?id=" : "/Details?id=") + d.Id;
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card" data-invoicing-contact>
+    <div class="mat-card__head">
+        <h2 class="mat-card__title">@L["invoicing.List.Title"]</h2>
+        @if (canWrite)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@InvoicingModule.InvoicePages/Edit?contact=@Model.Id" data-doc-new>@UiHtml.Icon("plus")<span>@L["invoicing.Invoice"]</span></a>
+        }
+    </div>
+    @if (Model.Items.Items.Count == 0)
+    {
+        <div class="mat-card__body">
+            <p class="mat-muted">@L["invoicing.List.Empty.Title"]</p>
+        </div>
+    }
+    else
+    {
+        <mat-table caption="@L["invoicing.List.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["doc.List.Column.Number"]</th>
+                    <th scope="col">@L["doc.List.Column.Date"]</th>
+                    <th scope="col">@L["doc.List.Column.State"]</th>
+                    <th scope="col" class="mat-num">@L["doc.List.Column.Gross"]</th>
+                    <th scope="col" class="mat-num">@L["invoicing.List.Column.Open"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model.Items.Items)
+                {
+                    var state = Model.Types.TryGetValue(d.TypeId, out var type) ? type.States.FirstOrDefault(s => s.Key == d.State) : null;
+                    <tr>
+                        <td class="mat-table__primary mat-mono" data-label="@L["doc.List.Column.Number"]"><a href="@Open(d)">@(d.Number ?? L["doc.Editor.Draft"].Value)</a></td>
+                        <td class="mat-nowrap" data-label="@L["doc.List.Column.Date"]">@DocumentFormat.Date(d.DocumentDate, language)</td>
+                        <td data-label="@L["doc.List.Column.State"]"><span class="@DocumentFormat.Pill(d.Overdue ? DocumentTone.Danger : state?.Tone ?? DocumentTone.Neutral)">@(d.Overdue ? L["invoicing.Panel.Overdue"].Value : state?.Label ?? d.State)</span></td>
+                        <td class="mat-num mat-nowrap" data-label="@L["doc.List.Column.Gross"]">@DocumentFormat.Money(d.GrossTotal, d.Currency, language)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["invoicing.List.Column.Open"]">@(d.TypeId == InvoicingDocuments.Invoice && d.Phase != DocumentPhase.Draft ? DocumentFormat.Money(d.Open, d.Currency, language) : "\u2013")</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        @if (Model.Items.Matching > Model.Items.Items.Count)
+        {
+            <div class="mat-card__body">
+                <a href="@InvoicingModule.InvoicePages?contact=@Model.Id">@L["invoicing.Contact.All", Model.Items.Matching]</a>
+            </div>
+        }
+    }
+</div>

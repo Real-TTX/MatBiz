@@ -10,12 +10,28 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MatBiz.Kernel.Documents;
 
-/// <summary>Transitions: the issue (in one transaction, with number and hash), cancelling, and plain changes of the state.</summary>
+/// <summary>
+/// Transitions: the issue (in one transaction, with number and hash), cancelling, also with a counter document, and plain changes of the state.
+/// </summary>
 internal sealed partial class DocumentService
 {
     public async Task<DocumentDto> TransitionAsync(Guid appId, string action, long? revision, string? reason = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
+        try
+        {
+            return await TakeAsync(appId, action, revision, reason, ct);
+        }
+        catch
+        {
+            // a refused transition leaves nothing behind: the caller may read and save again in this scope
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    private async Task<DocumentDto> TakeAsync(Guid appId, string action, long? revision, string? reason, CancellationToken ct)
+    {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
@@ -31,6 +47,68 @@ internal sealed partial class DocumentService
             throw new BizException("required", "doc.Error.ReasonRequired") { Field = "reason" };
         }
 
+        var issued = transition.Effect == DocumentEffect.Issue ? document : null;
+        if (transition.Effect == DocumentEffect.Counter)
+        {
+            issued = await CounterAllAsync(document, type, new Taking(transition, reason), transaction.GetDbTransaction(), ct);
+        }
+        else
+        {
+            await CarryOutAsync(document, type, transition, reason, transaction.GetDbTransaction(), null, ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        if (issued is not null)
+        {
+            var name = types.Find(issued.TypeId)?.Definition.NameKey ?? type.NameKey;
+            await audit.WriteAsync("issued", new RecordRef(DocumentRecord.Type, issued.AppId), T("doc.Audit.Issued", T(name), issued.Number ?? string.Empty), ct);
+        }
+
+        return ToDto(document, type, []);
+    }
+
+    /// <summary>The transition of an original that is being taken back with a counter document, and the reason given with it.</summary>
+    private sealed record Taking(DocumentTransition Transition, string? Reason);
+
+    /// <summary>
+    /// Takes back everything still open of <paramref name="original"/> (<see cref="DocumentEffect.Counter"/>): makes its counter document and issues it
+    /// in the transaction that holds the original, which it cancels (<see cref="CancelWhenCounteredAsync"/>). A draft of a counter document would keep
+    /// its pieces and hang in the air afterwards, so it has to be issued or deleted first.
+    /// </summary>
+    private async Task<Document> CounterAllAsync(Document original, DocumentTypeDefinition originalType, Taking taking, System.Data.Common.DbTransaction transaction, CancellationToken ct)
+    {
+        if (await db.Set<Document>().AsNoTracking().AnyAsync(d => d.CounterOfAppId == original.AppId && d.Phase == DocumentPhase.Draft, ct))
+        {
+            throw new BizException("counter_drafts", "doc.Error.CounterDrafts");
+        }
+
+        var type = Read(originalType.CounterTypeId ?? originalType.Id);
+        Actor.Demand(type.IssuePermission);
+        var counter = await NewCounterAsync(original, type, new CounterInput(), ct);
+        db.Add(counter);
+        await SaveWithLinksAsync(counter, type, [original.Id], DocumentLinkKind.Counter, ct);
+        var issue = type.Flow.Transitions.First(t => t.Effect == DocumentEffect.Issue && t.From == counter.State);
+        await CarryOutAsync(counter, type, issue, taking.Reason, transaction, taking, ct);
+        return original.Phase == DocumentPhase.Cancelled
+            ? counter
+            : throw new InvalidOperationException($"The counter document of {original.AppId} left something open.");
+    }
+
+    /// <summary>
+    /// Puts <paramref name="transition"/> onto <paramref name="document"/>, whose chain the transaction holds: effect, state, hash, the steps of the issue
+    /// and the handler of the type; the issue of a counter document also changes its original (<paramref name="taking"/>: the transition that asked for it).
+    /// Nothing is saved yet.
+    /// </summary>
+    private async Task CarryOutAsync(
+        Document document,
+        DocumentTypeDefinition type,
+        DocumentTransition transition,
+        string? reason,
+        System.Data.Common.DbTransaction dbTransaction,
+        Taking? taking,
+        CancellationToken ct)
+    {
         var now = host.Clock.GetUtcNow().UtcDateTime;
         if (transition.Effect == DocumentEffect.Issue)
         {
@@ -51,7 +129,6 @@ internal sealed partial class DocumentService
 
         var dto = ToDto(document, type, []);
         var connection = db.Database.GetDbConnection();
-        var dbTransaction = transaction.GetDbTransaction();
         if (transition.Effect == DocumentEffect.Issue)
         {
             // PDF and XML (V-07, V-08) and whatever else must exist with an issued document: a failure leaves a draft and the number unused
@@ -61,20 +138,58 @@ internal sealed partial class DocumentService
             }
         }
 
-        await HandleAsync(document, type, dto, transition, reason, connection, dbTransaction, ct);
+        if (await HandleAsync(document, type, dto, transition, reason, connection, dbTransaction, null, ct) is { Moved: { } moved })
+        {
+            document.State = moved;
+        }
+
         if (transition.Effect == DocumentEffect.Issue && document.CounterOfAppId is { } original)
         {
-            await CancelWhenCounteredAsync(original, document, connection, dbTransaction, ct);
+            await CancelWhenCounteredAsync(original, document, taking, dbTransaction, ct);
         }
+    }
 
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-        if (transition.Effect == DocumentEffect.Issue)
+    public async Task<DocumentDto> FollowAsync(Guid appId, Func<DocumentFollowContext, CancellationToken, Task> follow, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(follow);
+        try
         {
-            await audit.WriteAsync("issued", new RecordRef(DocumentRecord.Type, document.AppId), T("doc.Audit.Issued", T(type.NameKey), document.Number ?? string.Empty), ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await LockAsync([appId], ct);
+            var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
+            var type = Write(document.TypeId);
+            if (document.IssuedAt is null)
+            {
+                throw new BizException("not_issued", "doc.Error.NotIssued");
+            }
+
+            var context = new DocumentFollowContext(type, ToDto(document, type, []), db.Database.GetDbConnection(), transaction.GetDbTransaction(), db.Publish);
+            await follow(context, ct);
+            Move(document, context.Moved, context.Changed);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return ToDto(document, type, []);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    /// <summary>Gives <paramref name="document"/> the state its module named, if any; <paramref name="changed"/> raises its revision also without one.</summary>
+    private void Move(Document document, string? state, bool changed)
+    {
+        if (state is not null && state != document.State)
+        {
+            document.State = state;
+            document.StateChangedAt = host.Clock.GetUtcNow().UtcDateTime;
         }
 
-        return ToDto(document, type, []);
+        if (changed)
+        {
+            db.Entry(document).Property(nameof(Data.BizEntity.UpdateDate)).IsModified = true;
+        }
     }
 
     /// <summary>
@@ -82,7 +197,7 @@ internal sealed partial class DocumentService
     /// back may be ordered, delivered or billed again by then, so a mistake is repaired with a new document.
     /// </summary>
     private static IEnumerable<DocumentTransition> Allowed(DocumentTypeDefinition type, Document document) =>
-        type.Flow.Allowed(document.State).Where(t => t.Effect != DocumentEffect.Cancel || document.Kind == DocumentKind.Regular || document.Phase != DocumentPhase.Issued);
+        type.Flow.Allowed(document.State).Where(t => t.Effect is not (DocumentEffect.Cancel or DocumentEffect.Counter) || document.Kind == DocumentKind.Regular || document.Phase != DocumentPhase.Issued);
 
     /// <summary>
     /// The one lock rule of a chain: whoever makes a document from others, changes a draft, deletes it or changes the state of a document holds the
@@ -149,6 +264,12 @@ internal sealed partial class DocumentService
             throw Issued();
         }
 
+        if (type.SupplyDateAtIssue && document.SupplyDate is null)
+        {
+            // the day the tax was worked out for; a period with an end alone begins there at the latest
+            document.SupplyDate = document.SupplyDateTo is { } until && until < document.DocumentDate ? until : document.DocumentDate;
+        }
+
         var problems = await ComputeAsync(document, type, LineStage.Commit, [], ct);
         var blocking = problems.Where(p => p.Blocking).ToList();
         if (blocking.Count > 0)
@@ -171,8 +292,11 @@ internal sealed partial class DocumentService
         document.IssuedBy = Actor.PersonId;
     }
 
-    /// <summary>Tells the handler of the type, in the transaction; its events go to the outbox with the change.</summary>
-    private async Task HandleAsync(
+    /// <summary>
+    /// Tells the handler of the type, in the transaction; its events go to the outbox with the change. What it heard comes back (a state it named); null
+    /// for a type without a handler.
+    /// </summary>
+    private async Task<DocumentTransitionContext?> HandleAsync(
         Document document,
         DocumentTypeDefinition type,
         DocumentDto dto,
@@ -180,11 +304,12 @@ internal sealed partial class DocumentService
         string? reason,
         System.Data.Common.DbConnection connection,
         System.Data.Common.DbTransaction transaction,
+        DocumentDto? counter,
         CancellationToken ct)
     {
         if (types.Find(type.Id)?.Handler is not { } handlerType)
         {
-            return;
+            return null;
         }
 
         var sources = await db.Set<DocumentLink>().AsNoTracking()
@@ -192,15 +317,18 @@ internal sealed partial class DocumentService
             .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => d.AppId)
             .ToListAsync(ct);
         var handler = RecordParts.Make<IDocumentTypeHandler>(services, handlerType);
-        await handler.OnTransitionAsync(new DocumentTransitionContext(type, dto, transition, reason, sources, connection, transaction, db.Publish), ct);
+        var context = new DocumentTransitionContext(type, dto, transition, reason, sources, connection, transaction, db.Publish, counter);
+        await (transition.Action == DocumentTransitionContext.CounterPartAction ? handler.OnPartCounteredAsync(context, ct) : handler.OnTransitionAsync(context, ct));
+        return context;
     }
 
     /// <summary>
     /// After a counter document was issued: when the counter documents now take back every quantity of the original, the original is
-    /// cancelled (phase <see cref="DocumentPhase.Cancelled"/>, the cancelled state of its type) and its handler hears it. The transition
-    /// holds the row of the original, so two that take back the rest at the same moment count each other.
+    /// cancelled (phase <see cref="DocumentPhase.Cancelled"/>, the cancelled state of its type) and its handler hears it, as the transition
+    /// <paramref name="taking"/> when one asked for it; of a part the handler hears too (<see cref="IDocumentTypeHandler.OnPartCounteredAsync"/>). The
+    /// transition holds the row of the original, so two that take back the rest at the same moment count each other.
     /// </summary>
-    private async Task CancelWhenCounteredAsync(Guid originalId, Document counter, System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, CancellationToken ct)
+    private async Task CancelWhenCounteredAsync(Guid originalId, Document counter, Taking? taking, System.Data.Common.DbTransaction transaction, CancellationToken ct)
     {
         var original = await LoadAsync(originalId, tracking: true, ct);
         if (original is null || original.Phase != DocumentPhase.Issued)
@@ -218,18 +346,28 @@ internal sealed partial class DocumentService
             .Concat(counter.Lines.Where(l => l.SourceLineAppId is not null).Select(l => new { l.SourceLineAppId, l.Quantity }))
             .GroupBy(x => x.SourceLineAppId!.Value)
             .ToDictionary(g => g.Key, g => -g.Sum(x => x.Quantity));
+        var type = types.Find(original.TypeId)?.Definition ?? throw NotFound();
+        var from = original.State;
+        var connection = db.Database.GetDbConnection();
+        var counterDto = ToDto(counter, types.Find(counter.TypeId)?.Definition ?? throw NotFound(), []);
         if (!items.All(l => takenBack.GetValueOrDefault(l.AppId) == l.Quantity))
         {
+            var part = new DocumentTransition(DocumentTransitionContext.CounterPartAction, from, from);
+            var heard = await HandleAsync(original, type, ToDto(original, type, []), part, null, connection, transaction, counterDto, ct);
+            Move(original, heard?.Moved, heard?.Touched == true);
             return;
         }
 
-        var type = types.Find(original.TypeId)?.Definition ?? throw NotFound();
-        var from = original.State;
         original.Phase = DocumentPhase.Cancelled;
         original.State = type.CancelledState ?? original.State;
         original.StateChangedAt = host.Clock.GetUtcNow().UtcDateTime;
-        var transition = new DocumentTransition(DocumentTransitionContext.CounterAction, from, original.State, DocumentEffect.Cancel);
-        await HandleAsync(original, type, ToDto(original, type, []), transition, null, connection, transaction, ct);
+        if (taking is not null)
+        {
+            original.StateReason = taking.Reason;
+        }
+
+        var transition = taking?.Transition ?? new DocumentTransition(DocumentTransitionContext.CounterAction, from, original.State, DocumentEffect.Cancel);
+        await HandleAsync(original, type, ToDto(original, type, []), transition, taking?.Reason, connection, transaction, counterDto, ct);
     }
 }
 

@@ -91,6 +91,13 @@ public interface IDocumentTypeHandler
 {
     /// <summary>A document of the type changed its state.</summary>
     Task OnTransitionAsync(DocumentTransitionContext context, CancellationToken ct);
+
+    /// <summary>
+    /// A counter document was issued that takes back a part of a document of the type (<see cref="DocumentTransitionContext.Counter"/>): the document
+    /// stays as it is, action <see cref="DocumentTransitionContext.CounterPartAction"/>. A module that keeps what is open of it writes it here (V-09).
+    /// When nothing is left of it, the core cancels it instead and <see cref="OnTransitionAsync"/> hears that.
+    /// </summary>
+    Task OnPartCounteredAsync(DocumentTransitionContext context, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>What the handler of a document type hears.</summary>
@@ -98,6 +105,9 @@ public sealed class DocumentTransitionContext
 {
     /// <summary>The action of the transition the core makes when counter documents took the document back completely.</summary>
     public const string CounterAction = "counter";
+
+    /// <summary>The action <see cref="IDocumentTypeHandler.OnPartCounteredAsync"/> hears: a part of the document was taken back.</summary>
+    public const string CounterPartAction = "counter.part";
 
     private readonly Action<string, int, object> _publish;
 
@@ -109,8 +119,10 @@ public sealed class DocumentTransitionContext
         IReadOnlyList<Guid> sources,
         DbConnection connection,
         DbTransaction transaction,
-        Action<string, int, object> publish)
+        Action<string, int, object> publish,
+        DocumentDto? counter = null)
     {
+        Counter = counter;
         Type = type;
         Document = document;
         Transition = transition;
@@ -136,6 +148,29 @@ public sealed class DocumentTransitionContext
     /// <summary>The documents this one was made from (its predecessors, one level), whose state the handler may want to follow.</summary>
     public IReadOnlyList<Guid> Sources { get; }
 
+    /// <summary>The counter document that was just issued, when it is what this is about (<see cref="CounterAction"/>, <see cref="CounterPartAction"/>); else null.</summary>
+    public DocumentDto? Counter { get; }
+
+    /// <summary>The state the handler gave the document with <see cref="MoveTo"/>; null for none.</summary>
+    internal string? Moved { get; private set; }
+
+    /// <summary>
+    /// Gives the document another state of the same phase, saved with the change (an invoice of nothing is paid the moment it is issued, V-09). No
+    /// transition is heard for it.
+    /// </summary>
+    /// <exception cref="ArgumentException">The type has no such state in the phase of the document.</exception>
+    public void MoveTo(string state)
+    {
+        Moved = DocumentFollowContext.Within(Type, Document, state);
+        Touched = true;
+    }
+
+    /// <summary>Whether something changed that the document shows although it stays as it is (<see cref="CounterPartAction"/>): its revision goes up.</summary>
+    internal bool Touched { get; private set; }
+
+    /// <summary>Says that what the module keeps about the document changed: its revision goes up, so a client reads it again.</summary>
+    public void Touch() => Touched = true;
+
     /// <summary>The connection of the transaction.</summary>
     public DbConnection Connection { get; }
 
@@ -149,6 +184,66 @@ public sealed class DocumentTransitionContext
         ArgumentNullException.ThrowIfNull(payload);
         _publish(type, version, payload);
     }
+}
+
+/// <summary>
+/// What a module sees while it writes what belongs to one of its issued documents (<see cref="IDocuments.FollowAsync"/>: the payments of an invoice):
+/// the document as stored, its row and those before it held, the transaction for the tables of the module, and the state the document takes.
+/// </summary>
+public sealed class DocumentFollowContext
+{
+    private readonly Action<string, int, object> _publish;
+
+    internal DocumentFollowContext(DocumentTypeDefinition type, DocumentDto document, DbConnection connection, DbTransaction transaction, Action<string, int, object> publish)
+    {
+        Type = type;
+        Document = document;
+        Connection = connection;
+        Transaction = transaction;
+        _publish = publish;
+    }
+
+    /// <summary>The document type.</summary>
+    public DocumentTypeDefinition Type { get; }
+
+    /// <summary>The document as stored.</summary>
+    public DocumentDto Document { get; }
+
+    /// <summary>The connection of the transaction.</summary>
+    public DbConnection Connection { get; }
+
+    /// <summary>The transaction: the tables of the module and the state of the document change together or not at all.</summary>
+    public DbTransaction Transaction { get; }
+
+    /// <summary>The state given with <see cref="MoveTo"/>; null for none.</summary>
+    internal string? Moved { get; private set; }
+
+    /// <summary>Whether something changed that the document shows: its revision goes up, so a client reads it again.</summary>
+    internal bool Changed { get; private set; }
+
+    /// <summary>Gives the document another state of the same phase. No transition is heard for it.</summary>
+    /// <exception cref="ArgumentException">The type has no such state in the phase of the document.</exception>
+    public void MoveTo(string state)
+    {
+        Moved = Within(Type, Document, state);
+        Changed = true;
+    }
+
+    /// <summary>Says that what the module keeps about the document changed: the revision of the document goes up.</summary>
+    public void Touch() => Changed = true;
+
+    /// <summary>Puts an event into the outbox in the transaction (the module declares it in its manifest).</summary>
+    public void Publish(string type, object payload, int version = 1)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+        ArgumentNullException.ThrowIfNull(payload);
+        _publish(type, version, payload);
+    }
+
+    internal static string Within(DocumentTypeDefinition type, DocumentDto document, string state) =>
+        type.Flow.State(state) is { } found && found.Phase == document.Phase
+            ? found.Key
+            : throw new ArgumentException($"The document type '{type.Id}' has no state '{state}' of the phase {document.Phase}.", nameof(state));
 }
 
 /// <summary>

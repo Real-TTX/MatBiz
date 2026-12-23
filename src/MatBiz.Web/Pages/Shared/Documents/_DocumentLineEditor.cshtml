@@ -9,6 +9,7 @@
     saves and opens the next line), "Speichern", "Zurück", a gap, "Löschen" (asks first). Without the script the item is taken with its button;
     documents.js fills it in at once and asks ?handler=Calculate for the amount and a price that follows the quantity. The hidden fields say what the
     line is (ItemOf: the item text, number and price belong to; AutoPrice: the price the editor gave, while it is still in the field it follows).
+    A line of a document that takes another one back (Model.IsCounter) has text and quantity only: price, discount and tax are the original's.
 *@
 @{
     var form = Model.Form;
@@ -23,6 +24,10 @@
     if (Model.IsText)
     {
         drawn.Add("Name");
+    }
+    else if (Model.IsCounter)
+    {
+        drawn.AddRange(["Name", "Description", "Quantity"]);
     }
     else
     {
@@ -39,7 +44,7 @@
 <form class="mat-form" method="post" novalidate id="line-form" asp-antiforgery="true" action="@(href)@(query)&amp;handler=Save"
       data-doc-line-editor data-calc-url="@(href)@(query)&amp;handler=Calculate" data-item-url="@(href)@(query)&amp;handler=Item" data-doc-unsaved="@(Model.Unsaved ? "true" : "false")">
     @* Enter in a field presses the first submit button of a form: it saves the line and opens the next one (never "Artikel übernehmen", never "Löschen") *@
-    <button type="submit" class="mat-sr-only" formaction="@(href)@(query)&amp;handler=Save&amp;next=true" tabindex="-1" aria-hidden="true">@L["doc.Line.SaveNext"]</button>
+    <button type="submit" class="mat-sr-only" formaction="@(href)@(query)&amp;handler=Save@(Model.IsCounter ? string.Empty : "&next=true")" tabindex="-1" aria-hidden="true">@L[Model.IsCounter ? "doc.Line.Save" : "doc.Line.SaveNext"]</button>
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Id" value="@Model.Document.Id" />
     @if (Model.LineId is { } id)
@@ -66,6 +71,19 @@
             @if (Model.IsText)
             {
                 <mat-field name="Line.Name" kind="textarea" label="@L["doc.Line.Text"]" value="@form.Name" rows="4" maxlength="4000" full autofocus="@Model.Focus" />
+            }
+            else if (Model.IsCounter)
+            {
+                <input type="hidden" name="Line.ItemOf" value="@form.ItemOf" data-line-field="ItemOf" />
+                <input type="hidden" name="Line.ItemId" value="@form.ItemId" />
+                <input type="hidden" name="Line.ItemNumber" value="@form.ItemNumber" data-line-field="ItemNumber" />
+                <mat-field name="Line.Name" label="@L["doc.Line.Name"]" value="@form.Name" maxlength="1000" full />
+                <mat-field name="Line.Description" kind="textarea" label="@L["doc.Line.Description"]" value="@form.Description" rows="3" maxlength="4000" full />
+                <mat-field name="Line.Quantity" label="@L["doc.Line.Quantity"]" value="@form.Quantity" inputmode="decimal" maxlength="24" autofocus />
+                <div class="mat-field">
+                    <span class="mat-label">@L["doc.Line.UnitPrice"]</span>
+                    <span class="mat-nowrap" data-doc-fixed-price>@DocumentFormat.Money(Model.UnitPrice, Model.Document.Currency, Model.Language)@(string.IsNullOrEmpty(form.Unit) ? string.Empty : " / " + form.Unit)</span>
+                </div>
             }
             else
             {
@@ -141,8 +159,11 @@
         </div>
     </div>
     <div class="mat-btn-row mat-btn-row--form">
-        <button type="submit" class="mat-btn mat-btn--primary" formaction="@(href)@(query)&amp;handler=Save&amp;next=true" data-line-next>@L["doc.Line.SaveNext"]</button>
-        <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(href)@(query)&amp;handler=Save" data-line-save>@L["doc.Line.Save"]</button>
+        @if (!Model.IsCounter)
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" formaction="@(href)@(query)&amp;handler=Save&amp;next=true" data-line-next>@L["doc.Line.SaveNext"]</button>
+        }
+        <button type="submit" class="mat-btn @(Model.IsCounter ? "mat-btn--primary" : "mat-btn--secondary")" formaction="@(href)@(query)&amp;handler=Save" data-line-save>@L["doc.Line.Save"]</button>
         <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@Model.DocumentHref" data-line-back>@L["doc.Line.Back"]</a>
         <span class="mat-btn-row__spacer"></span>
         @if (Model.LineId is not null)

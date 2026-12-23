@@ -54,6 +54,15 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
     /// <summary>Whether the document in its state may be taken over into <paramref name="target"/>; the core has checked that something is open for it.</summary>
     protected virtual bool OffersSuccessor(DocumentDto document, DocumentTypeDto type, DocumentTypeDto target) => true;
 
+    /// <summary>Whether the first page of the paper stands below the lines (V-09: an invoice is what its paper says).</summary>
+    protected virtual bool ShowsPaper => false;
+
+    /// <summary>A card of the module in the side, below the actions (V-09: paid and open); null for none.</summary>
+    protected virtual Task<DocumentPanel?> PanelAsync(DocumentDto document, CancellationToken ct) => Task.FromResult<DocumentPanel?>(null);
+
+    /// <summary>The actions of the module's own buttons beside those of the state (<c>_RecordActions</c>); none by default.</summary>
+    protected virtual Task<IReadOnlyList<RecordActionDto>> OwnActionsAsync(DocumentDto document, CancellationToken ct) => Task.FromResult<IReadOnlyList<RecordActionDto>>([]);
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         try
@@ -185,7 +194,9 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             SuccessorHandler = SuccessorHandler,
             Attachments = attachments,
             History = await Service<AuditTrail>().HistoryAsync(record, new PageQuery(1, 50), ct),
-            RecordActions = [.. await contributions.ActionsAsync(record, ct), .. own is null ? [] : await contributions.ActionsAsync(own, ct)],
+            Panel = await PanelAsync(document, ct),
+            ShowsPaper = ShowsPaper,
+            RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(record, ct), .. own is null ? [] : await contributions.ActionsAsync(own, ct)],
             Tabs = await RecordView.TabsAsync(contributions, record, tabs, attachments is null ? "doc.view" : "doc.attachments", ct),
         };
         return null;

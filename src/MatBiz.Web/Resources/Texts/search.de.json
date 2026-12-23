@@ -10,6 +10,8 @@
   "search.None.Text": "Zu „{0}“ gibt es keine Treffer.",
   "search.Group.contacts.contact": "Kontakte",
   "search.Group.documents.document": "Dokumente",
+  "search.Group.invoicing.creditNote": "Gutschriften",
+  "search.Group.invoicing.invoice": "Rechnungen",
   "search.Group.items.item": "Artikel",
   "search.Group.kernel.todo": "Aufgaben",
   "search.Group.sales.order": "Aufträge",

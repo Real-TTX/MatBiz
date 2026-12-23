@@ -68,6 +68,9 @@ public static class KernelServices
         // V-02: the read contract of items while the module is off
         services.AddContractFallback<Contracts.Items.IItemReader, NullItemReader>();
 
+        // V-09: what payments, tax and reports read of the invoices while the module invoicing is off
+        services.AddContractFallback<Contracts.Invoicing.IInvoiceReader, NullInvoiceReader>();
+
         // V-01: what other modules read of the contacts while the module contacts is off
         services.AddContractFallback<Contracts.Contacts.IContactReader, Contacts.NullContactReader>();
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;

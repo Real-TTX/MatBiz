@@ -85,6 +85,18 @@ public sealed record DocumentTypeDefinition
     /// </summary>
     public bool SupportsEInvoice { get; init; }
 
+    /// <summary>
+    /// Whether a document that names no format takes the one of its buyer (V-09): a business the company's <c>doc.einvoice.defaultFormat</c>, a buyer
+    /// with a Leitweg-ID the XRechnung, a private person none. Off: a document without a format is no e-invoice.
+    /// </summary>
+    public bool EInvoiceByContact { get; init; }
+
+    /// <summary>
+    /// Whether the issue fills a missing date of supply with the date of the document (V-09): an invoice has to name one (§ 14 (4) no. 6 UStG), and
+    /// the tax was worked out for that day.
+    /// </summary>
+    public bool SupplyDateAtIssue { get; init; }
+
     /// <summary>Whether its documents have a date or a period of supply; without one the core stores none and the pages show no field.</summary>
     public bool HasSupplyDate { get; init; } = true;
 
@@ -107,7 +119,10 @@ public sealed record DocumentTypeDefinition
     /// <summary>The right to create and change drafts (and of transitions without a right of their own).</summary>
     public required string WritePermission { get; init; }
 
-    /// <summary>The right to issue (transitions with <see cref="DocumentEffect.Issue"/> without a right of their own) and to make counter documents.</summary>
+    /// <summary>
+    /// The right to issue (transitions with <see cref="DocumentEffect.Issue"/> or <see cref="DocumentEffect.Counter"/> without a right of their own)
+    /// and to make counter documents.
+    /// </summary>
     public required string IssuePermission { get; init; }
 
     /// <summary>The right to delete drafts.</summary>
@@ -128,7 +143,7 @@ public sealed record DocumentTypeDefinition
     public string PermissionOf(DocumentTransition transition)
     {
         ArgumentNullException.ThrowIfNull(transition);
-        return transition.Permission ?? (transition.Effect == DocumentEffect.Issue ? IssuePermission : WritePermission);
+        return transition.Permission ?? (transition.Effect is DocumentEffect.Issue or DocumentEffect.Counter ? IssuePermission : WritePermission);
     }
 
     /// <summary>What is wrong with the definition (for the start of the application); empty when all is well.</summary>

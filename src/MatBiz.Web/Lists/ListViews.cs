@@ -10,7 +10,9 @@ namespace MatBiz.Web.Lists;
 /// <param name="Href">The address (<c>?view=&lt;id&gt;</c>, the tab "Alle" <c>?view=all</c>).</param>
 /// <param name="Active">The list shows exactly this view.</param>
 /// <param name="IsDefault">The person's default view of the list.</param>
-public sealed record ViewTab(string Label, string Href, bool Active, bool IsDefault = false);
+/// <param name="Count">How many rows it has; null for none (a fixed view of a module, V-09).</param>
+/// <param name="Alert">The count is a warning (what is overdue).</param>
+public sealed record ViewTab(string Label, string Href, bool Active, bool IsDefault = false, int? Count = null, bool Alert = false);
 
 /// <summary>
 /// The row of saved views above a list (partial <c>_BizViews</c>): "Alle", the person's views, then "Ansicht speichern" (the page

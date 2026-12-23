@@ -10,6 +10,8 @@
   "search.None.Text": "There are no hits for “{0}”.",
   "search.Group.contacts.contact": "Contacts",
   "search.Group.documents.document": "Documents",
+  "search.Group.invoicing.creditNote": "Credit notes",
+  "search.Group.invoicing.invoice": "Invoices",
   "search.Group.items.item": "Items",
   "search.Group.kernel.todo": "Tasks",
   "search.Group.sales.order": "Orders",

@@ -39,6 +39,8 @@ internal sealed partial class DocumentService
         public const string QuantityExceedsOpen = "quantity_exceeds_open";
         public const string CounterLineUnknown = "counter_line_unknown";
         public const string SourceCancelled = "source_cancelled";
+        public const string DiscountExceedsSource = "discount_exceeds_source";
+        public const string DiscountLeft = "discount_left";
     }
 
     /// <summary>
@@ -88,7 +90,6 @@ internal sealed partial class DocumentService
         document.PriceMode = input.PriceMode;
         document.TaxCase = Clean(input.TaxCase);
         document.ExemptionReason = Cut(Clean(input.ExemptionReason), 1000);
-        document.EInvoiceFormat = input.EInvoiceFormat ?? EInvoiceFormat.None;
         // a reference that was only the previous contact's follows the new contact even when a client sends it back; one typed by hand stays
         var givenReference = Clean(input.BuyerReference);
         if (givenReference is not null && givenReference == previousReference && previousReference == previousContactReference)
@@ -97,6 +98,7 @@ internal sealed partial class DocumentService
         }
 
         document.BuyerReference = givenReference ?? Cut(Clean(party?.BuyerReference), EInvoiceFormats.BuyerReferenceLength);
+        document.EInvoiceFormat = input.EInvoiceFormat ?? (type.EInvoiceByContact ? EInvoiceDefault(party, document.BuyerReference) : EInvoiceFormat.None);
         document.DiscountPercent = input.DiscountPercent is { } percent && percent != 0m ? Rounding.Commercial(percent, 2) : null;
         document.DiscountAmount = input.DiscountAmount is { } amount && amount != 0m ? Rounding.Commercial(amount, 2) : null;
         document.DiscountLabel = Cut(Clean(input.DiscountLabel), Document.TextLength);
@@ -204,6 +206,7 @@ internal sealed partial class DocumentService
             PriceMode = document.PriceMode,
             TaxCase = document.TaxCase,
             ExemptionReason = document.ExemptionReason,
+            EInvoiceFormat = input.EInvoiceFormat ?? document.EInvoiceFormat,
             BuyerReference = Clean(input.BuyerReference) ?? document.BuyerReference,
             DiscountPercent = document.DiscountPercent,
             DiscountAmount = document.DiscountAmount,
@@ -336,6 +339,7 @@ internal sealed partial class DocumentService
         }
 
         await QuantityProblemsAsync(document, problems, ct);
+        await DiscountNoticesAsync(document, type, problems, ct);
 
         // the extensions of lines of the modules that are on (K-13): their data lie at the line by their id
         var scope = new LineScope(type.Id, type.MovesGoods);

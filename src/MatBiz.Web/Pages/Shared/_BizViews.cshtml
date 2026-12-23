@@ -12,6 +12,10 @@
                 @UiHtml.Icon("star")<span class="mat-sr-only">@L["lists.Views.Default"]</span>
             }
             <span>@tab.Label</span>
+            @if (tab.Count is { } count)
+            {
+                <span class="mat-badge @(tab.Alert && count > 0 ? "mat-badge--error" : "mat-badge--soft")" data-view-count>@count</span>
+            }
         </a>
     }
     <a class="mat-tab" href="@Model.SaveHref" data-view-save>@UiHtml.Icon("plus")<span>@L["lists.Views.Save"]</span></a>

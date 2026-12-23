@@ -1,0 +1,77 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@*
+    The head of a document that takes another one back (V-09): the contact as its card, date, reference, subject and the fields of the type. Contact,
+    addresses, prices, tax case, payment term and discount are those of the original, the core keeps them; they travel hidden like the snapshot of
+    _DocumentHead, so that a save changes nothing of them.
+*@
+@{
+    var form = Model.Form;
+    var d = Model.Stored!;
+    var c = form.Contact;
+    var fixedValues = new List<(string Name, string? Value)>
+    {
+        ("ContactId", form.ContactId), ("ContactOf", form.ContactOf), ("NameShown", form.NameShown), ("ContactPersonShown", form.ContactPersonShown),
+        ("SupplyDate", form.SupplyDate), ("SupplyDateTo", form.SupplyDateTo), ("ValidUntil", form.ValidUntil), ("DueDate", form.DueDate),
+        ("TaxCase", form.TaxCase), ("ExemptionReason", form.ExemptionReason), ("PaymentTerm", form.PaymentTerm), ("TermShown", form.TermShown),
+        ("PaymentTermDays", form.PaymentTermDays), ("CashDiscountPercent", form.CashDiscountPercent), ("CashDiscountDays", form.CashDiscountDays),
+        ("EInvoiceFormat", form.EInvoiceFormat), ("BuyerReference", form.BuyerReference),
+        ("Contact.Number", c.Number), ("Contact.Name", c.Name), ("Contact.NameLine2", c.NameLine2), ("Contact.ContactPerson", c.ContactPerson),
+        ("Contact.Email", c.Email), ("Contact.Country", c.Country), ("Contact.IsBusiness", c.IsBusiness), ("Contact.VatId", c.VatId),
+        ("Contact.TaxNumber", c.TaxNumber), ("Contact.BuyerReference", c.BuyerReference), ("Contact.InvoiceEmail", c.InvoiceEmail), ("Contact.Language", c.Language),
+    };
+    foreach (var (prefix, a) in new[] { ("Billing.", form.Billing), ("Shipping.", form.Shipping) })
+    {
+        fixedValues.AddRange(
+        [
+            (prefix + "Name", a.Name), (prefix + "NameLine2", a.NameLine2), (prefix + "ContactPerson", a.ContactPerson), (prefix + "Street", a.Street),
+            (prefix + "Street2", a.Street2), (prefix + "PostalCode", a.PostalCode), (prefix + "City", a.City), (prefix + "Country", a.Country),
+        ]);
+    }
+
+    var address = d.BillingAddress is { } b ? string.Join(", ", new[] { b.Street, string.Join(' ', new[] { b.PostalCode, b.City }.Where(s => !string.IsNullOrWhiteSpace(s))) }.Where(s => !string.IsNullOrWhiteSpace(s))) : null;
+}
+<div class="mat-card" data-doc-head>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Title"]</h2></div>
+    <div class="mat-card__body mat-form__grid">
+        @foreach (var (name, value) in fixedValues)
+        {
+            <input type="hidden" name="Input.@name" value="@value" />
+        }
+        <div class="mat-field--full mat-d-flex mat-gap-3 mat-items-start" data-doc-card>
+            <span class="mat-avatar" aria-hidden="true">@UiHtml.Initials(d.Contact?.Name ?? "?")</span>
+            <div>
+                <strong>@(d.Contact?.Name ?? "\u2013")</strong>
+                @if (d.Contact?.Number is { Length: > 0 } number)
+                {
+                    <div class="mat-small mat-text-muted mat-mono">@number</div>
+                }
+                @if (!string.IsNullOrEmpty(address))
+                {
+                    <div class="mat-small mat-text-muted">@address</div>
+                }
+            </div>
+        </div>
+        <mat-field name="Input.DocumentDate" kind="date-picker" label="@L["doc.Head.DocumentDate"]" value="@form.DocumentDate" />
+        <mat-field name="Input.Reference" label="@L["doc.Head.Reference"]" value="@form.Reference" maxlength="200" />
+        <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" full />
+        @foreach (var field in Model.Type.Fields)
+        {
+            var name = "Input.Fields[" + field.Key + "]";
+            var value = form.Fields.GetValueOrDefault(field.Key);
+            switch (field.Type)
+            {
+                case DocumentFieldType.Bool:
+                    <mat-field name="@name" kind="switch" label="@field.Label" value="@value" />
+                    break;
+                case DocumentFieldType.Date:
+                    <mat-field name="@name" kind="date-picker" label="@field.Label" value="@value" optional="@(!field.Required)" />
+                    break;
+                default:
+                    <mat-field name="@name" label="@field.Label" value="@value" maxlength="@(field.Type == DocumentFieldType.Number ? 30 : 1000)" />
+                    break;
+            }
+        }
+    </div>
+</div>

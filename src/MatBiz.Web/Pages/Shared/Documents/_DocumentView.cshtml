@@ -5,8 +5,9 @@
 @using MatBiz.Web.Documents
 @*
     A document read only (V-05): the head beside the state with its actions and "Als … übernehmen" (_DocumentActions), the chain (_DocumentChain) and
-    what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums. Amounts, percents and
-    quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
+    what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums, or the first page of the paper
+    beside both (ShowsPaper). A draft says above everything what is still missing or worth a look before the issue; the module may add a card to the
+    side (Panel). Amounts, percents and quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
 *@
 @{
     var d = Model.Document;
@@ -15,8 +16,32 @@
         ? "\u2013"
         : string.Join(", ", new[] { a.Name, a.Street, string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s))), a.Country == Model.HomeCountry ? null : PlaceChoices.CountryName(a.Country) }.Where(s => !string.IsNullOrWhiteSpace(s)));
     var position = 0;
+    string Problem(DocumentProblemDto p) => p.LineId is { } line && d.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList().FindIndex(l => l.Id == line) is >= 0 and var at
+        ? L["doc.View.Problem.Line", at + 1, p.Text].Value
+        : p.Text;
+    var problems = d.Phase == DocumentPhase.Draft && Model.Type.CanWrite ? d.Problems : [];
 }
 <div class="mat-cols" data-doc-view>
+    @if (problems.Count > 0)
+    {
+        <div class="mat-col-12">
+            <div class="mat-alert @(problems.Any(p => p.Blocking) ? "mat-alert--warning" : "mat-alert--info")" role="status" data-doc-problems>
+                @if (problems.Count == 1)
+                {
+                    <span data-problem="@problems[0].Code">@Problem(problems[0])</span>
+                }
+                else
+                {
+                    <ul class="mat-alert__list">
+                        @foreach (var p in problems)
+                        {
+                            <li data-problem="@p.Code">@Problem(p)</li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    }
     <div class="mat-col-12 mat-col-lg-8 mat-stack">
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Title"]</h2></div>
@@ -110,6 +135,10 @@
                     <a class="mat-btn mat-btn--secondary mat-btn--block" href="@Model.EditHref">@UiHtml.Icon("edit")<span>@L["doc.View.Edit"]</span></a>
                 }
                 <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=pdf" target="_blank" rel="noopener" data-doc-pdf>@UiHtml.Icon("download")<span>@L["doc.View.Pdf"]</span></a>
+                @if (Model.Type.SupportsEInvoice && d.IssuedAt is not null && d.EInvoiceFormat != EInvoiceFormat.None)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=xml" data-doc-xml>@UiHtml.Icon("file-text")<span>@L["doc.Head.EInvoice"]</span></a>
+                }
                 <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler)" />
                 @if (Model.RecordActions.Count > 0)
                 {
@@ -117,6 +146,10 @@
                 }
             </div>
         </div>
+        @if (Model.Panel is { } panel)
+        {
+            <partial name="@panel.Partial" model="panel.Model" />
+        }
         <partial name="/Pages/Shared/Documents/_DocumentChain.cshtml" model="Model" />
     </aside>
     <div class="mat-col-12">
@@ -172,14 +205,26 @@
             </tbody>
         </mat-table>
     </div>
-    @if (Model.History is { } history)
+    @if (Model.ShowsPaper)
+    {
+        @* the paper as it is (an issued one from what was stored at its issue); a phone opens the PDF *@
+        <div class="mat-col-12 mat-col-lg-7 mat-hide-sm">
+            <div class="mat-card" data-doc-paper>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.Preview"]</h2></div>
+                <div class="mat-card__body">
+                    <img class="mat-img mat-w-100" src="/doc/File?handler=Preview&amp;id=@d.Id&amp;page=1&amp;v=@d.Revision" alt="@L["doc.View.Paper", d.Number ?? L["doc.Editor.Draft"].Value]" />
+                </div>
+            </div>
+        </div>
+    }
+    else if (Model.History is { } history)
     {
         <div class="mat-col-12 mat-col-lg-7 mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
             <div class="mat-card__body"><partial name="_History" model="history" /></div>
         </div>
     }
-    <div class="mat-col-12 mat-col-lg-5@(Model.History is null ? " mat-col-start-lg-8" : string.Empty)">
+    <div class="mat-col-12 mat-col-lg-5 mat-stack@(Model.History is null && !Model.ShowsPaper ? " mat-col-start-lg-8" : string.Empty)">
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Totals.Title"]</h2></div>
             <div class="mat-card__body">
@@ -190,5 +235,12 @@
                 }
             </div>
         </div>
+        @if (Model.ShowsPaper && Model.History is { } beside)
+        {
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
+                <div class="mat-card__body"><partial name="_History" model="beside" /></div>
+            </div>
+        }
     </div>
 </div>

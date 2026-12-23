@@ -57,9 +57,9 @@ internal sealed partial class DocumentService(
     public async Task<DocumentPage> ListAsync(DocumentQuery query, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var type = Read(query.TypeId);
+        var types = ReadAll(query);
         var page = (query.Page ?? new PageQuery()).Normalized();
-        var all = db.Set<Document>().AsNoTracking().Where(d => d.TypeId == type.Id);
+        var all = db.Set<Document>().AsNoTracking().Where(d => types.Contains(d.TypeId));
         var matching = Matching(all, query);
         var total = await all.CountAsync(ct);
         var count = await matching.CountAsync(ct);
@@ -72,6 +72,9 @@ internal sealed partial class DocumentService(
             DocumentSorts.Gross => descending
                 ? matching.OrderByDescending(d => d.GrossTotal).ThenByDescending(d => d.Id)
                 : matching.OrderBy(d => d.GrossTotal).ThenBy(d => d.Id),
+            DocumentSorts.Due => descending
+                ? matching.OrderBy(d => d.DueDate == null).ThenByDescending(d => d.DueDate).ThenByDescending(d => d.Id)
+                : matching.OrderBy(d => d.DueDate == null).ThenBy(d => d.DueDate).ThenBy(d => d.Id),
             _ => descending
                 ? matching.OrderByDescending(d => d.DocumentDate).ThenByDescending(d => d.Id)
                 : matching.OrderBy(d => d.DocumentDate).ThenBy(d => d.Id),
@@ -105,8 +108,8 @@ internal sealed partial class DocumentService(
     public async Task<DocumentSummaryDto> SummaryAsync(DocumentQuery query, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var type = Read(query.TypeId);
-        var sums = await Matching(db.Set<Document>().AsNoTracking().Where(d => d.TypeId == type.Id), query)
+        var types = ReadAll(query);
+        var sums = await Matching(db.Set<Document>().AsNoTracking().Where(d => types.Contains(d.TypeId)), query)
             .GroupBy(d => d.Currency)
             .Select(g => new { Currency = g.Key, Count = g.Count(), Net = g.Sum(d => d.NetTotal), Gross = g.Sum(d => d.GrossTotal) })
             .ToListAsync(ct);
@@ -135,6 +138,21 @@ internal sealed partial class DocumentService(
             matching = matching.Where(d => d.State == state);
         }
 
+        if (query.States is { Count: > 0 } states)
+        {
+            matching = matching.Where(d => states.Contains(d.State));
+        }
+
+        if (query.Kind is { } kind)
+        {
+            matching = matching.Where(d => d.Kind == kind);
+        }
+
+        if (query.DueBefore is { } dueBefore)
+        {
+            matching = matching.Where(d => d.DueDate != null && d.DueDate < dueBefore);
+        }
+
         if (query.Phase is { } phase)
         {
             matching = matching.Where(d => d.Phase == phase);
@@ -161,6 +179,40 @@ internal sealed partial class DocumentService(
         }
 
         return matching;
+    }
+
+    /// <summary>The types a query names, each of them on and open to the one who acts.</summary>
+    private List<string> ReadAll(DocumentQuery query) => [.. new[] { query.TypeId }.Concat(query.AlsoTypes ?? []).Distinct(StringComparer.Ordinal).Select(id => Read(id).Id)];
+
+    public async Task<IReadOnlyList<DocumentDto>> IssuedAsync(IssuedDocumentQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var readable = types.On(RequireCompany()).Select(t => t.Definition)
+            .Where(t => query.TypeIds.Contains(t.Id, StringComparer.Ordinal) && Actor.Has(t.ReadPermission))
+            .ToDictionary(t => t.Id, StringComparer.Ordinal);
+        var typeIds = readable.Keys.ToList();
+        var matching = db.Set<Document>().AsNoTracking().Where(d => typeIds.Contains(d.TypeId) && d.IssuedAt != null);
+        if (query.Ids is { } ids)
+        {
+            matching = matching.Where(d => ids.Contains(d.AppId));
+        }
+
+        if (query.From is { } from)
+        {
+            matching = query.BySupply
+                ? matching.Where(d => (d.SupplyDateTo ?? d.SupplyDate ?? d.DocumentDate) >= from)
+                : matching.Where(d => d.DocumentDate >= from);
+        }
+
+        if (query.To is { } to)
+        {
+            matching = query.BySupply
+                ? matching.Where(d => (d.SupplyDateTo ?? d.SupplyDate ?? d.DocumentDate) <= to)
+                : matching.Where(d => d.DocumentDate <= to);
+        }
+
+        var documents = await matching.OrderBy(d => d.IssuedAt).ThenBy(d => d.Id).Include(d => d.Lines.OrderBy(l => l.Position)).AsSplitQuery().ToListAsync(ct);
+        return [.. documents.Select(d => ToDto(d, readable[d.TypeId], []))];
     }
 
     public async Task<DocumentDto?> GetAsync(Guid appId, CancellationToken ct = default)
@@ -249,10 +301,13 @@ internal sealed partial class DocumentService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = Write(typeId);
-        var document = await NewAsync(type, input.Id, ct);
+
+        // a stored draft is worked out as what it is (V-09): a counter document with the prices of its original, a bill with what is open of its order
+        var stored = input.Id is { } id && id != Guid.Empty ? await LoadAsync(id, tracking: false, ct) : null;
+        var document = stored is { IsFixed: false } && stored.TypeId == type.Id ? stored : await NewAsync(type, input.Id, ct);
         var inputProblems = await ApplyAsync(document, input, type, ct);
         var problems = await ComputeAsync(document, type, LineStage.Draft, inputProblems, ct);
-        if (type.NumberAt == NumberAt.Created)
+        if (type.NumberAt == NumberAt.Created && document.Number is null)
         {
             document.Number = await numbers.PeekAsync(type.NumberRange, document.DocumentDate, ct);
         }

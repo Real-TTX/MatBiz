@@ -305,7 +305,10 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
         }
 
-        return binding;
+        // a document that takes another one back has the quantities with the other sign: "2" means two back, and so does "-2" (V-09)
+        return document.Kind != DocumentKind.Regular && stored is { Quantity: not 0m } && binding.Line.Kind == DocumentLineKind.Item
+            ? binding with { Line = binding.Line with { Quantity = Math.Sign(stored.Quantity) * Math.Abs(binding.Line.Quantity) } }
+            : binding;
     }
 
     /// <summary>The kinds of the fields of the extensions of the line (none without extensions).</summary>
@@ -431,6 +434,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             DocumentHref = DocumentHref(type, document.Id, LineId),
             ListHref = ListHref(type),
             Amount = AmountOf(calculated, id),
+            UnitPrice = line.UnitPrice,
             PriceHint = PriceHint(Line),
             TaxCases = [new Choice(string.Empty, T("doc.Line.TaxCase.Document")), .. cases.Select(c => new Choice(c.Key, TaxTexts.Get(TaxTexts.CaseName(c.Key), Language)))],
             RateClasses =

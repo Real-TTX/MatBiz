@@ -126,6 +126,40 @@ public static class DocumentMath
     /// </summary>
     public static decimal PayableRounding(decimal gross, decimal cashRounding) => TaxMath.CashRound(gross, cashRounding) - gross;
 
+    /// <summary>
+    /// The net amount of each line of one tax group (V-09): its share of <paramref name="net"/>, the net amount of the group after the discount of the
+    /// document, by its amount. To the cent; the line with the largest amount takes the rest, so the parts add up to <paramref name="net"/>. Amounts
+    /// that nearly cancel each other out give no usable share: then each line counts on its own, without its tax when the prices are gross.
+    /// </summary>
+    /// <param name="net">The net amount of the group.</param>
+    /// <param name="amounts">The amounts of its lines (<see cref="LineAmount"/>).</param>
+    /// <param name="priceMode">Whether the amounts are net or gross.</param>
+    /// <param name="percent">The rate of the group.</param>
+    public static IReadOnlyList<decimal> SpreadNet(decimal net, IReadOnlyList<decimal> amounts, PriceMode priceMode, decimal percent)
+    {
+        ArgumentNullException.ThrowIfNull(amounts);
+        if (amounts.Count == 0)
+        {
+            return [];
+        }
+
+        var total = amounts.Sum();
+        var shared = Math.Abs(total) * 100m > amounts.Sum(Math.Abs);
+        decimal Own(decimal amount) => priceMode == PriceMode.Gross ? amount * 100m / (100m + percent) : amount;
+        var parts = amounts.Select(a => InvoiceMath.Round(shared ? a * net / total : Own(a))).ToArray();
+        var largest = 0;
+        for (var i = 1; i < amounts.Count; i++)
+        {
+            if (Math.Abs(amounts[i]) > Math.Abs(amounts[largest]))
+            {
+                largest = i;
+            }
+        }
+
+        parts[largest] += net - parts.Sum();
+        return parts;
+    }
+
     /// <summary>What the discount takes off each group, in the order of <paramref name="groups"/>.</summary>
     private static decimal[] DiscountParts(List<Group> groups, DocumentDiscount discount)
     {
