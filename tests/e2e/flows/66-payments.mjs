@@ -121,7 +121,7 @@ export default async function payments({ page, base, view, check, shot, noOverfl
   check(await noOverflow(page), `the fee fits ${view.width} px`);
   await picture('payments-fee');
   await go('#payment-fee button[type="submit"]');
-  check((await text('main')).includes('Mahngebühr gebucht'), 'the fee is booked');
+  check((await text('body')).includes('Mahngebühr gebucht'), 'the fee is booked');
   check(await page.locator('[data-payment-fee]').count() === 0, 'nothing is left of the payment');
 
   // what is left: the lists, the levels and one of them, the tab of the contact

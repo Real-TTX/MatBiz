@@ -74,7 +74,7 @@
         </dl>
         @if (Model.HasRest)
         {
-            <div class="mat-btn-row mat-btn-row--plain">
+            <div class="mat-btn-row mat-btn-row--plain mat-mt-4">
                 @if (Model.IsFee)
                 {
                     <a class="mat-btn mat-btn--primary" href="@PaymentsModule.PaymentPages/Fee?id=@p.Id" data-payment-fee="notice">@UiHtml.Icon(PaymentsModule.NoticeIcon)<span>@L["payments.Action.Fee"]</span></a>

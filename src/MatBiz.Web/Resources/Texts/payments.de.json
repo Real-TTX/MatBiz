@@ -286,7 +286,7 @@
   "payments.Field.ChargeInterest": "Zinsen berechnen",
   "payments.Field.ChargeInterest.Hint": "Den Zinssatz stellst du in den Einstellungen des Moduls ein.",
   "payments.Field.LetterText": "Text im Brief",
-  "payments.Field.LetterText.Hint": "Leer gilt der Standardtext. Kunden mit einer anderen Sprache bekommen ihn immer.",
+  "payments.Field.LetterText.Hint": "Nur für Kunden in der Sprache deiner Firma, sonst gilt der Standardtext.",
   "payments.Flash.Dunned.One": "{0} ist geschrieben.",
   "payments.Flash.Dunned": "{0} Mahnungen sind geschrieben.",
   "payments.Flash.LeftOut": "Nicht mehr fällig und deshalb nicht gemahnt: {0}.",

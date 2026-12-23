@@ -286,7 +286,7 @@
   "payments.Field.ChargeInterest": "Charge interest",
   "payments.Field.ChargeInterest.Hint": "Set the rate in the settings of the module.",
   "payments.Field.LetterText": "Text of the letter",
-  "payments.Field.LetterText.Hint": "Empty means the standard text. Customers with another language always get that one.",
+  "payments.Field.LetterText.Hint": "Only for customers in the language of your company, else the standard text is used.",
   "payments.Flash.Dunned.One": "{0} is written.",
   "payments.Flash.Dunned": "{0} letters are written.",
   "payments.Flash.LeftOut": "No longer due and therefore left out: {0}.",
