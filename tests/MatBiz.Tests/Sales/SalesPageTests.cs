@@ -74,7 +74,13 @@ public sealed class SalesPageTests(SalesFactory app)
             // the view of an order is open to them, without a way to change it; the other type stays out
             var shown = await orders.AssertPageAsync("/sales/Orders/Details?id=" + order.Id);
             Assert.DoesNotContain("data-action=", shown, StringComparison.Ordinal);
-            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(orders, "/sales/Orders/Details?id=" + quote.Id));
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(orders, "/sales/Orders/Details?id=" + quote.Id));
+        }
+
+        // who may read both finds each on its own page only
+        using (var both = app.ClientAs(TestActors.Person(company, SalesModule.QuotesRead, SalesModule.OrdersRead)))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(both, "/sales/Orders/Details?id=" + quote.Id));
         }
 
         // reading and making orders, but not writing quotes: a quote that is only sent offers no order, and the post is refused

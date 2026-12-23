@@ -21,7 +21,9 @@ public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
     {
         ArgumentNullException.ThrowIfNull(context);
         var action = context.Transition.Action;
-        if (context.Type.Id == SalesDocuments.Order && action == OrderActions.Cancel && await HasSuccessorsAsync(context.Document.Id, ct))
+
+        // a draft made from the order is none: it cannot be issued any more once the order is cancelled
+        if (context.Type.Id == SalesDocuments.Order && action == OrderActions.Cancel && await documents.HasSuccessorsAsync(context.Document.Id, ct))
         {
             throw new BizException(HasSuccessors, "sales.Error.HasSuccessors");
         }
@@ -41,10 +43,6 @@ public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
             context.Publish(name, EventOf(context.Document, context.Sources, context.Reason));
         }
     }
-
-    /// <summary>Whether an issued document that still counts was made from the order. A draft is none: it cannot be issued any more once the order is cancelled.</summary>
-    private async Task<bool> HasSuccessorsAsync(Guid order, CancellationToken ct) =>
-        (await documents.ChainAsync(order, ct)).Successors.Any(s => s.Phase == DocumentPhase.Issued);
 
     internal static SalesDocumentEvent EventOf(DocumentDto document, IReadOnlyList<Guid> sources, string? reason) => new()
     {

@@ -44,7 +44,7 @@ public sealed class SalesAccessTests(SalesFactory app)
             // also not through the address of the other type
             using (var crossed = await reader.GetAsync(new Uri($"{Quotes}/{order.Id}", UriKind.Relative)))
             {
-                Assert.Equal(HttpStatusCode.NotFound, crossed.StatusCode);
+                await crossed.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
             }
 
             await ForbiddenAsync(reader.PostJsonAsync(Quotes, input));
@@ -53,10 +53,17 @@ public sealed class SalesAccessTests(SalesFactory app)
             await ForbiddenAsync(reader.DeleteJsonAsync($"{Quotes}/{quote.Id}", new DocumentActionInput(quote.Revision)));
         }
 
+        // who may read both finds each at its own address only
+        using (var both = app.ClientAs(TestActors.Person(company, SalesModule.QuotesRead, SalesModule.OrdersRead)))
+        using (var crossed = await both.GetAsync(new Uri($"{Quotes}/{order.Id}", UriKind.Relative)))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, crossed.StatusCode);
+        }
+
         // writing without issuing: a draft, but it is not sent and no order is confirmed
         using (var writer = app.ClientAs(TestActors.Person(company, SalesModule.QuotesRead, SalesModule.QuotesWrite, SalesModule.OrdersRead, SalesModule.OrdersWrite)))
         {
-            using (var made = await writer.PostJsonAsync(Quotes, input))
+            using (var made = await writer.PostJsonAsync(Quotes, input with { Id = null }))
             {
                 Assert.Equal(HttpStatusCode.Created, made.StatusCode);
             }
@@ -188,11 +195,13 @@ public sealed class SalesAccessTests(SalesFactory app)
         var since = ClientKit.Api + "changes?since=" + Uri.EscapeDataString(start.Cursor);
         var change = Assert.Single((await client.GetJsonAsync<ChangesDto>(since)).Changes, c => c.Id == quote.Id);
         Assert.Equal(quote.Revision, change.Revision);
-        Assert.Equal(quote.Number, change.Record!.Value.GetProperty("number").GetString());
+        Assert.Equal((DocumentRecord.Type, false), (change.Type, change.Deleted));
 
-        // somebody who only reads orders learns that something changed at most, never what
+        // the stream names it, the content comes from its own address: somebody who only reads orders gets nothing of it
+        Assert.Null(change.Record);
         using var orders = app.ClientAs(TestActors.Person(company, SalesModule.OrdersRead));
         Assert.DoesNotContain((await orders.GetJsonAsync<ChangesDto>(since)).Changes, c => c.Id == quote.Id && c.Record is not null);
+        await ForbiddenAsync(orders.GetAsync(new Uri($"{Quotes}/{quote.Id}", UriKind.Relative)));
     }
 
     private async Task<(string State, long Revision)> StateAsync(BizActor actor, Guid id)

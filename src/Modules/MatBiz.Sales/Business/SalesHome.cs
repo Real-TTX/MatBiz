@@ -7,6 +7,7 @@ using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Shell;
 using MatBiz.Contracts.Todos;
+using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
@@ -87,7 +88,7 @@ internal static class SalesBadges
 /// "Zu erledigen" (K-17): a quote the customer has that ends within <see cref="Days"/> days or has ended, until it is answered. One point per quote
 /// under the stable key <c>sales.quote.expires:&lt;id&gt;</c>.
 /// </summary>
-public sealed class SalesTodoSource(IBizHost host, IDocuments documents) : ITodoSource
+public sealed class SalesTodoSource(ICompanyClock clock, IDocuments documents) : ITodoSource
 {
     /// <summary>The kind of the points.</summary>
     public const string Kind = "quote.expires";
@@ -103,7 +104,7 @@ public sealed class SalesTodoSource(IBizHost host, IDocuments documents) : ITodo
     public async Task RefreshAsync(ITodoSink sink, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(sink);
-        var today = Today();
+        var today = await clock.TodayAsync(ct);
         var live = new List<string>();
         for (var page = 1; ; page++)
         {
@@ -137,7 +138,4 @@ public sealed class SalesTodoSource(IBizHost host, IDocuments documents) : ITodo
 
         await sink.ResolveMissingAsync(Module, Kind, live, ct);
     }
-
-    /// <summary>Today in the company the source runs for.</summary>
-    private DateOnly Today() => DateOnly.FromDateTime(HomeClock.Local(host.Clock.GetUtcNow(), host.Actor.TimeZone));
 }

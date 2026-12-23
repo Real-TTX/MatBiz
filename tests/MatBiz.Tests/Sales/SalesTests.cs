@@ -97,6 +97,20 @@ public sealed class SalesTests(SalesFactory app)
     }
 
     [DatabaseFact]
+    public async Task Two_orders_from_one_quote_share_its_discount_to_the_cent()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var draft = await app.QuoteAsync(admin, SalesFactory.MockupLines());
+        draft = await app.DocsAsync(admin, d => d.UpdateAsync(draft.Id, DocumentInputs.From(draft) with { DiscountAmount = 54.82m }, draft.Revision));
+        var quote = await app.ActAsync(admin, draft, QuoteActions.Send);
+
+        var first = await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id, [new SuccessorLineInput(quote.Lines[0].Id, 3m)]));
+        var rest = await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id));
+        Assert.True(first.DiscountAmount > 0m && rest.DiscountAmount > 0m);
+        Assert.Equal((54.82m, 5500.20m, 5445.38m), (first.DiscountAmount + rest.DiscountAmount, first.Totals.LinesTotal + rest.Totals.LinesTotal, first.Totals.Net + rest.Totals.Net));
+    }
+
+    [DatabaseFact]
     public async Task A_quote_has_its_number_as_a_draft_and_is_fixed_when_sent()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
@@ -111,7 +125,7 @@ public sealed class SalesTests(SalesFactory app)
         Assert.True((await app.DocsAsync(admin, d => d.VerifyAsync(sent.Id))) is { IsFixed: true, IsValid: true });
 
         using var changed = await client.PutAsync(new Uri($"{Quotes}/{sent.Id}", UriKind.Relative), Json(DocumentInputs.From(sent) with { Subject = "Zu sp\u00e4t", Revision = sent.Revision }));
-        await changed.ProblemAsync(HttpStatusCode.Conflict, DocumentGuard.IssuedCode);
+        await changed.ProblemAsync(HttpStatusCode.UnprocessableEntity, DocumentGuard.IssuedCode);
         Assert.Equal("Neu", (await app.DocsAsync(admin, d => d.GetAsync(sent.Id)))!.Subject);
         Assert.Equal(DocumentGuard.IssuedCode, await RefusedAsync(() => app.DocsAsync(admin, async d =>
         {
@@ -365,13 +379,37 @@ public sealed class SalesTests(SalesFactory app)
         Assert.Equal(SalesHandler.HasSuccessors, await RefusedAsync(() => app.ActAsync(admin, order, OrderActions.Cancel, "Storno")));
         Assert.Equal("confirmed", (await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!.State);
 
-        // also for somebody who does not see what was made from it
-        var clerk = TestActors.Person(admin.CompanyId!.Value, SalesModule.OrdersRead, SalesModule.OrdersWrite);
-        Assert.Equal(SalesHandler.HasSuccessors, await RefusedAsync(() => app.ActAsync(clerk, order, OrderActions.Cancel, "Storno")));
-
         // once that is taken back it can be cancelled, and completing was possible all the time
         await app.ActAsync(admin, issued, "withdraw");
         Assert.Equal("cancelled", (await app.ActAsync(admin, order, OrderActions.Cancel, "Storno")).State);
+    }
+
+    [DatabaseFact]
+    public async Task Somebody_who_may_not_read_the_successor_cannot_cancel_the_order_either()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var order = await app.ActAsync(admin, await app.OrderAsync(admin), OrderActions.Confirm);
+        var delivery = await app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(FollowModule.Delivery, [order.Id])));
+        delivery = await app.ActAsync(admin, delivery, "issue");
+
+        // the chain does not show it to them, and still the order stays: the answer says why, not what was made from it
+        var clerk = TestActors.Person(company, SalesModule.OrdersRead, SalesModule.OrdersWrite);
+        Assert.Empty((await app.DocsAsync(clerk, d => d.ChainAsync(order.Id))).Successors);
+        using (var client = app.ClientAs(clerk))
+        using (var refused = await client.PostJsonAsync($"{Orders}/{order.Id}/actions/cancel", new DocumentActionInput(order.Revision, "Storno")))
+        {
+            var answer = await refused.Content.ReadAsStringAsync();
+            await refused.ProblemAsync(HttpStatusCode.UnprocessableEntity, SalesHandler.HasSuccessors);
+            Assert.DoesNotContain(delivery.Number!, answer, StringComparison.Ordinal);
+            Assert.DoesNotContain(delivery.Id.ToString(), answer, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal(("confirmed", order.Revision), ((await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!.State, (await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!.Revision));
+
+        // taken back, the same person may
+        await app.ActAsync(admin, delivery, "withdraw");
+        Assert.Equal("cancelled", (await app.ActAsync(clerk, order, OrderActions.Cancel, "Storno")).State);
     }
 
     [DatabaseFact]
@@ -381,7 +419,8 @@ public sealed class SalesTests(SalesFactory app)
         var order = await app.ActAsync(admin, await app.OrderAsync(admin), OrderActions.Confirm);
         var draft = await app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(FollowModule.Delivery, [order.Id])));
         Assert.Equal("cancelled", (await app.ActAsync(admin, order, OrderActions.Cancel, "Storno")).State);
-        await Assert.ThrowsAnyAsync<BizException>(() => app.ActAsync(admin, draft, "issue"));
+        Assert.Equal("document_problems", await RefusedAsync(() => app.ActAsync(admin, draft, "issue")));
+        Assert.Contains((await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!.Problems, p => p.Code == "source_cancelled");
         Assert.Equal(DocumentPhase.Draft, (await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!.Phase);
     }
 
