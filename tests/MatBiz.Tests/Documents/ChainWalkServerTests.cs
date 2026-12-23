@@ -16,9 +16,10 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
     [DatabaseFact]
     public async Task The_server_writes_the_documents_the_rules_ask_for()
     {
-        foreach (var seed in Enumerable.Range(0, 14))
+        // in the last ones a draft of a bill is typed over (1418, 409, 266), turned around (1418, 409, 727) or reduced (260, 938) while others are made
+        foreach (var seed in Enumerable.Range(0, 14).Concat([260, 266, 409, 727, 938, 1418]))
         {
-            var drafts = seed >= 8;
+            var drafts = seed switch { < 8 => WalkDrafts.None, < 14 => WalkDrafts.Counters, _ => WalkDrafts.Bills };
             var rules = await ChainWalk.RunAsync(new RuleBook(), seed, drafts: drafts);
             var server = await ChainWalk.RunAsync(new ServerBook(app, await app.CompanyAsync()), seed, drafts: drafts);
             Assert.Equal(rules.Log, server.Log);
@@ -49,7 +50,7 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
             [.. (await app.DocsAsync(company, d => d.OpenQuantitiesAsync(document.Id, type))).Select(l => l.Open)];
 
         public Task<WalkDocument> SuccessorAsync(string type, IReadOnlyList<WalkDocument> sources, IReadOnlyDictionary<Guid, decimal>? quantities) =>
-            IssueAsync(d => d.CreateSuccessorAsync(new SuccessorInput(type, [.. sources.Select(s => s.Id)], quantities is null ? null : [.. quantities.Select(q => new SuccessorLineInput(q.Key, q.Value))])));
+            IssueAsync(d => d.CreateSuccessorAsync(Input(type, sources, quantities)));
 
         public Task<WalkDocument> CounterAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities) =>
             IssueAsync(d => d.CreateCounterAsync(original.Id, new CounterInput(quantities is null ? null : [.. quantities.Select(q => new CounterLineInput(q.Key, q.Value))])));
@@ -61,6 +62,24 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
             {
                 Lines = [.. draft.Lines.Select(l => new DocumentLineInput { Id = l.Id, Name = l.Name, Quantity = -byHand.GetValueOrDefault(l.SourceLineId!.Value, -l.Quantity) })],
             }, draft.Revision)));
+        }
+
+        public async Task<WalkDocument> SuccessorDraftAsync(string type, WalkDocument source, IReadOnlyDictionary<Guid, decimal>? quantities)
+        {
+            var draft = await app.DocsAsync(company, d => d.CreateSuccessorAsync(Input(type, [source], quantities)));
+            Assert.Empty(draft.Problems);
+            return Written(draft);
+        }
+
+        public async Task<(WalkDocument Draft, bool Wrong)> ByHandAsync(WalkDocument draft, IReadOnlyDictionary<Guid, decimal> quantities)
+        {
+            var saved = await app.DocsAsync(company, async d =>
+            {
+                var stored = (await d.GetAsync(draft.Id))!;
+                return await d.UpdateAsync(draft.Id, DocumentsFactory.ByHand(stored, l => quantities.GetValueOrDefault(l.Id, l.Quantity)), stored.Revision);
+            });
+            Assert.All(saved.Problems, p => Assert.Contains(p.Code, new[] { "quantity_exceeds_open", "source_cancelled" }));
+            return (Written(saved), saved.Problems.Any(p => p.Blocking));
         }
 
         public async Task<WalkDocument> IssueAsync(WalkDocument draft) => Written(await app.DocsAsync(company, d => d.TransitionAsync(draft.Id, "issue", null)));
@@ -79,6 +98,9 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
             Assert.Empty(draft.Problems);
             return Written(await app.IssueAsync(company, draft));
         }
+
+        private static SuccessorInput Input(string type, IReadOnlyList<WalkDocument> sources, IReadOnlyDictionary<Guid, decimal>? quantities) =>
+            new(type, [.. sources.Select(s => s.Id)], quantities is null ? null : [.. quantities.Select(q => new SuccessorLineInput(q.Key, q.Value))]);
 
         private static WalkDocument Written(DocumentDto document) => new(
             document.Id, document.TypeId, [.. document.Lines.Select(l => new WalkLine(l.Id, l.SourceLineId, l.Quantity))], document.DiscountAmount, document.Totals.Net, document.Totals.Tax);

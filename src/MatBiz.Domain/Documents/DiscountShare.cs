@@ -21,7 +21,8 @@ public sealed record DiscountLine(decimal Quantity, decimal UnitPrice, decimal D
 /// </summary>
 /// <remarks>
 /// Pieces and money come from the same documents. The amount of an issued counter document counts as it stands; a draft may be turned around by
-/// hand or be there twice, so for it counts the value of the pieces the ledger grants it, never the amount it says.
+/// hand or be there twice, so for it counts the value of the pieces the ledger grants it, never the amount it says. A draft of another successor
+/// counts with its pieces and its amount, but with neither when it is wrong: ask <see cref="DocumentLedger.ForDiscount"/> for both.
 /// </remarks>
 public static class DiscountShare
 {

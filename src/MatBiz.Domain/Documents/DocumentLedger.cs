@@ -117,6 +117,36 @@ public sealed class DocumentLedger
         }
     }
 
+    /// <summary>
+    /// The chain as the discount of a document sees it (<see cref="DiscountShare"/>), <paramref name="lines"/> being its item lines: without the
+    /// drafts made from it that are wrong, their pieces and with them their money. A draft is wrong when it has more than the issued documents
+    /// leave of a line it goes back to, up to the document at hand (100 pieces of an order of 10, whose quote has 1000), or none of the pieces
+    /// of the document: typed over or turned around by hand, its amount belongs to another quantity than the one it shows. Only the discount
+    /// leaves it out; what is open is asked of this ledger, where every draft counts. In the new one nothing is taken yet (<see cref="Take"/>).
+    /// </summary>
+    public DocumentLedger ForDiscount(IReadOnlySet<Guid> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var wrong = _lines.Values
+            .Where(l => l.Phase == DocumentPhase.Draft && l.Kind == DocumentKind.Regular && l.TypeId == _targetTypeId)
+            .SelectMany(l => Way(l).Select(before => (l.Document, Before: before, Size: before.Size(l.Quantity))))
+            .GroupBy(t => t.Document)
+            .Where(d => d.All(t => t.Size == 0m) || d.GroupBy(t => t.Before).Any(l => l.Sum(t => t.Size) > Left(l.Key)))
+            .Select(d => d.Key)
+            .ToHashSet();
+        return new DocumentLedger(_lines.Values.Where(l => !wrong.Contains(l.Document)), _targetTypeId, _document);
+
+        // the lines before a line up to the one of the document at hand; none when it does not go back there
+        List<Entry> Way(ChainLine line)
+        {
+            var path = line.Before is { } before ? Path(before) : [];
+            return path[..(path.FindIndex(e => lines.Contains(e.Line.Id)) + 1)];
+        }
+
+        // what the issued documents leave of a line, counter documents of its own document among them
+        static decimal Left(Entry line) => line.Size(line.Line.Quantity + line.Countered - line.CounterDrafted - line.Taken);
+    }
+
     /// <summary>What may still be taken back of a line of an original: its quantity less its counter documents, drafts too, but for <paramref name="document"/>.</summary>
     public static decimal CounterOpen(ChainLine line, IEnumerable<ChainLine> after, Guid? document = null)
     {

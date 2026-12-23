@@ -722,6 +722,46 @@ public sealed class DocumentChainTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_wrong_draft_of_a_bill_moves_no_discount_of_another()
+    {
+        var company = await app.CompanyAsync();
+
+        // two lines of 1000.00 less 200.00; 100 instead of 10 pieces are typed into the bill of the first: the second one has its own 100.00
+        var note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m), (10m, 100m)) with { DiscountAmount = 200m });
+        var typed = await ByHandAsync(await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 10m)), 100m, wrong: true);
+        Assert.Equal(100m, typed.DiscountAmount);
+        await BilledAsync(note, 10m, 100m, 900m);
+        var right = await app.IssueAsync(company, await ByHandAsync(typed, 10m, wrong: false));
+        Assert.Equal((100m, 900m), (right.DiscountAmount!.Value, right.Totals.Net));
+
+        // 5 of 10 pieces less 100.00, turned around: all 10 are open, and whoever bills them has the whole discount
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
+        var turned = await ByHandAsync(await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 5m)), -5m, wrong: true);
+        Assert.Equal(50m, turned.DiscountAmount);
+        await BilledAsync(note, 10m, 100m, 900m);
+        await ByHandAsync(turned, 5m, wrong: true);
+
+        // reduced from 10 to 5 the draft is right and keeps its 100.00: it is issued with them, and the bill of the other 5 has none
+        note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
+        var reduced = await ByHandAsync(await Successor(company, TestDocumentsModule.Bill, [note.Id]), 5m, wrong: false);
+        await BilledAsync(note, 5m, null, 500m);
+        Assert.Equal(400m, (await app.IssueAsync(company, reduced)).Totals.Net);
+
+        async Task<DocumentDto> ByHandAsync(DocumentDto draft, decimal quantity, bool wrong)
+        {
+            var saved = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.ByHand(draft, _ => quantity), draft.Revision));
+            Assert.Equal(wrong ? ["quantity_exceeds_open"] : [], saved.Problems.Select(p => p.Code));
+            return saved;
+        }
+
+        async Task BilledAsync(DocumentDto source, decimal quantity, decimal? discount, decimal net)
+        {
+            var bill = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateSuccessorAsync(new SuccessorInput(TestDocumentsModule.Bill, [source.Id]))));
+            Assert.Equal((quantity, discount, net), (Assert.Single(bill.Lines).Quantity, bill.DiscountAmount, bill.Totals.Net));
+        }
+    }
+
+    [DatabaseFact]
     public async Task Two_successors_made_at_the_same_moment_share_the_discount_once()
     {
         var company = await app.CompanyAsync();

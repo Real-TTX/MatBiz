@@ -153,6 +153,44 @@ public sealed class DocumentLedgerTests
     }
 
     [Fact]
+    public void A_wrong_draft_is_left_out_for_the_discount_whole_and_only_there()
+    {
+        // an order of 10 and 10; of the first line 2 are billed and 1 is taken back, a draft would take back 5 more: 7 are left for drafts of bills
+        var first = Line("order", null, 10m);
+        var second = Line("order", null, 10m);
+        Line("bill", first, 2m);
+        Back(first, 1m);
+        _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = first, Quantity = -5m, Document = Guid.NewGuid(), TypeId = "order", Kind = DocumentKind.Correction });
+
+        // right ones count, reduced or whole, one line of them turned around or not
+        Assert.Equal((9m, 3m, 2), Counted((first, 7m), (second, 3m)));
+        Assert.Equal((2m, 3m, 2), Counted((first, -5m), (second, 3m)));
+
+        // typed over, also in two lines, or with nothing of the order in it: its other pieces and its money do not count either
+        Assert.Equal((2m, 0m, 0), Counted((first, 8m), (second, 3m)));
+        Assert.Equal((2m, 0m, 0), Counted((first, 4m), (first, 4m)));
+        Assert.Equal((2m, 0m, 0), Counted((first, -5m), (second, -3m)));
+
+        // through a delivery of 4 it is wrong with more than the 4, though 7 are left of the order
+        var slip = Line("slip", first, 4m);
+        Assert.Equal((6m, 0m, 1), Counted((slip, 4m)));
+        Assert.Equal((2m, 0m, 0), Counted((slip, 5m)));
+
+        // what is open counts them as before
+        _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = first, Quantity = 8m, Document = Guid.NewGuid(), TypeId = "bill" });
+        var ledger = new DocumentLedger(_lines, "bill");
+        Assert.Equal((0m, 10m, 2m), (ledger.Open(first), ledger.Used(first), ledger.ForDiscount(new HashSet<Guid> { first, second }).Used(first)));
+
+        (decimal First, decimal Second, int Lines) Counted(params (Guid Line, decimal Quantity)[] draft)
+        {
+            var document = Guid.NewGuid();
+            var lines = draft.Select(d => new ChainLine { Id = Guid.NewGuid(), Before = d.Line, Quantity = d.Quantity, Document = document, TypeId = "bill" });
+            var counted = new DocumentLedger(_lines.Concat(lines), "bill").ForDiscount(new HashSet<Guid> { first, second });
+            return (counted.Used(first), counted.Used(second), new[] { first, second }.SelectMany(counted.Targets).Count(t => t.Document == document));
+        }
+    }
+
+    [Fact]
     public void Drafts_count_and_the_document_at_hand_does_not()
     {
         var note = Line("note", null, 10m);

@@ -107,7 +107,7 @@ internal sealed partial class DocumentService
             throw new BizException("required", "doc.Error.SourcesMissing") { Field = nameof(SuccessorInput.Sources) };
         }
 
-        // the ledger is read and the successor saved while its sources are locked: the next one that takes from them sees what this one took
+        // the ledger is read and the successor saved while its chain is locked: the next one that takes from it sees what this one took
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(input.Sources, ct);
         var sources = new List<Document>();
@@ -244,7 +244,7 @@ internal sealed partial class DocumentService
 
     /// <summary>
     /// The amount discount a successor of <paramref name="source"/> takes along: the share of the pieces it takes (<see cref="DiscountShare"/>),
-    /// less what is on the documents made from the source before.
+    /// less what is on the documents made from the source before, wrong drafts apart (<see cref="DocumentLedger.ForDiscount"/>).
     /// </summary>
     private async Task<decimal?> SuccessorDiscountAsync(Document source, Dictionary<Guid, decimal> wanted, DocumentLedger ledger, CancellationToken ct)
     {
@@ -254,7 +254,8 @@ internal sealed partial class DocumentService
         }
 
         var items = source.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList();
-        var parts = items.SelectMany(l => ledger.Targets(l.AppId).Select(t => (t.Document, Value: DocumentMath.LineAmount(t.Quantity, l.UnitPrice, l.DiscountPercent)))).ToLookup(t => t.Document, t => t.Value);
+        var counted = ledger.ForDiscount(items.Select(l => l.AppId).ToHashSet());
+        var parts = items.SelectMany(l => counted.Targets(l.AppId).Select(t => (t.Document, Value: DocumentMath.LineAmount(t.Quantity, l.UnitPrice, l.DiscountPercent)))).ToLookup(t => t.Document, t => t.Value);
         var ids = parts.Select(p => p.Key).ToList();
         var before = await db.Set<Document>().AsNoTracking().Where(d => ids.Contains(d.AppId))
             .Select(d => new
@@ -271,8 +272,14 @@ internal sealed partial class DocumentService
             // a document that has lines of other documents too (merged before that was refused) counts by the value of its lines from here
             var total = items.Sum(l => l.Amount);
             var granted = before.Sum(d => parts[d.AppId].Count() == d.Lines ? d.Discount + d.Countered : DiscountShare.ByValue(discount, parts[d.AppId].Sum(), total));
-            var lines = items.Select(l => new DiscountLine(
-                l.Quantity, l.UnitPrice, l.DiscountPercent, ledger.Used(l.AppId), wanted.GetValueOrDefault(l.AppId), ledger.Countered(l.AppId), ledger.CounterDrafted(l.AppId))).ToList();
+            var lines = items.Select(l => (Line: l, Now: wanted.GetValueOrDefault(l.AppId))).Select(x => new DiscountLine(
+                x.Line.Quantity,
+                x.Line.UnitPrice,
+                x.Line.DiscountPercent,
+                counted.Used(x.Line.AppId) + x.Now,
+                x.Now,
+                counted.Countered(x.Line.AppId),
+                counted.CounterDrafted(x.Line.AppId))).ToList();
             return DiscountShare.OfSuccessor(discount, lines, countered, granted);
         });
     }

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
@@ -16,6 +17,7 @@ using MatBiz.Web.Api.Kernel;
 using MatBiz.Web.Hosting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Documents;
@@ -32,6 +34,8 @@ public sealed class DocumentsFactory : BizFactory
         : base(services =>
         {
             services.AddSingleton<DocumentProbe>();
+            services.AddSingleton<PauseInterceptor>();
+            services.ConfigureDbContext<KernelDbContext>((sp, options) => options.AddInterceptors(sp.GetRequiredService<PauseInterceptor>()));
             services.AddBizModule(new TestDocumentsModule());
             services.AddSingleton<IModuleApi, TestDocumentsApi>();
         })
@@ -63,6 +67,30 @@ public sealed class DocumentsFactory : BizFactory
         BillingAddress = new DocumentAddressDto { Name = "Hafenkneipe", Street = "Kai 1", PostalCode = "20457", City = "Hamburg", Country = "DE" },
         Lines = [.. lines.Select((l, i) => new DocumentLineInput { Name = "Position " + (i + 1), Quantity = l.Quantity, UnitPrice = l.Price, Unit = "Stk" })],
     };
+
+    /// <summary>Saves <paramref name="draft"/> as it is, but with quantities typed in by hand.</summary>
+    public static DocumentInput ByHand(DocumentDto draft, Func<DocumentLineDto, decimal> quantity)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        return Input() with
+        {
+            DiscountPercent = draft.DiscountPercent,
+            DiscountAmount = draft.DiscountAmount,
+            Lines =
+            [
+                .. draft.Lines.Select(l => new DocumentLineInput
+                {
+                    Id = l.Id,
+                    Name = l.Name,
+                    Quantity = quantity(l),
+                    Unit = l.Unit,
+                    UnitPrice = l.UnitPrice,
+                    DiscountPercent = l.DiscountPercent,
+                    RateClass = l.RateClass,
+                }),
+            ],
+        };
+    }
 
     /// <summary>The types of the events in the outbox of the kernel for <paramref name="company"/>.</summary>
     public Task<List<string>> OutboxAsync(long company) =>
@@ -108,11 +136,45 @@ public sealed class DocumentProbe
     /// <summary>The documents whose issue has reached its steps: from then on it waits <see cref="IssueDelay"/> and is not saved yet.</summary>
     public ConcurrentQueue<Guid> Issuing { get; } = new();
 
+    /// <summary>Stops a request between two reads of the database (null: none).</summary>
+    public ReadPause? Pause { get; set; }
+
     /// <summary>In these companies a note is not withdrawn once something made from it is issued; its handler then waits <see cref="IssueDelay"/> too.</summary>
     public ConcurrentDictionary<long, bool> KeepingSources { get; } = new();
 
     /// <summary>The transitions the handler of notes heard: document, action, state.</summary>
     public ConcurrentQueue<(Guid Document, string Action, string To)> Heard { get; } = new();
+}
+
+/// <summary>Stops the first read of the kernel whose command contains <paramref name="text"/> before it runs, until <see cref="GoOn"/>.</summary>
+public sealed class ReadPause(string text)
+{
+    private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _goOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Done when the read is there and waits.</summary>
+    public Task Reached => _reached.Task;
+
+    /// <summary>Lets it run.</summary>
+    public void GoOn() => _goOn.TrySetResult();
+
+    internal Task MeetAsync(string command) => command.Contains(text, StringComparison.Ordinal) && _reached.TrySetResult() ? _goOn.Task : Task.CompletedTask;
+}
+
+/// <summary>Hands the reads of the kernel to <see cref="DocumentProbe.Pause"/>.</summary>
+public sealed class PauseInterceptor(DocumentProbe probe) : DbCommandInterceptor
+{
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (probe.Pause is { } pause)
+        {
+            await pause.MeetAsync(command.CommandText);
+        }
+
+        return result;
+    }
 }
 
 /// <summary>The test module <c>test</c>: four document types, a handler, a step of the issue, an extension of lines, an event.</summary>

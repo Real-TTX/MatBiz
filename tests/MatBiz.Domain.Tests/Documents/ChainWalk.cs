@@ -24,10 +24,18 @@ internal interface IChainBook
     /// <summary>A draft of a counter document, some of its quantities then changed by hand (both with the sign of the line it takes back).</summary>
     Task<WalkDocument> CounterDraftAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities, IReadOnlyDictionary<Guid, decimal>? byHand);
 
-    /// <summary>Issues the draft of a counter document.</summary>
+    /// <summary>A draft of a document made from <paramref name="source"/>: the quantities per line, or everything that is open.</summary>
+    Task<WalkDocument> SuccessorDraftAsync(string type, WalkDocument source, IReadOnlyDictionary<Guid, decimal>? quantities);
+
+    /// <summary>
+    /// Saves a draft of a successor with quantities typed in by hand (per line of the draft), its discount as it was; and whether it cannot be issued now.
+    /// </summary>
+    Task<(WalkDocument Draft, bool Wrong)> ByHandAsync(WalkDocument draft, IReadOnlyDictionary<Guid, decimal> quantities);
+
+    /// <summary>Issues a draft.</summary>
     Task<WalkDocument> IssueAsync(WalkDocument draft);
 
-    /// <summary>Deletes the draft of a counter document.</summary>
+    /// <summary>Deletes a draft.</summary>
     Task DeleteAsync(WalkDocument draft);
 
     /// <summary>Takes an issued note out of use, without a counter document.</summary>
@@ -43,12 +51,25 @@ internal sealed record WalkLine(Guid Id, Guid? Before, decimal Quantity);
 /// <summary>A document of a walk with its totals.</summary>
 internal sealed record WalkDocument(Guid Id, string Type, IReadOnlyList<WalkLine> Lines, decimal? DiscountAmount, decimal Net, decimal Tax);
 
+/// <summary>The drafts that lie around on a <see cref="ChainWalk"/>.</summary>
+internal enum WalkDrafts
+{
+    /// <summary>None: every document is issued as it is made.</summary>
+    None,
+
+    /// <summary>Drafts of counter documents: right ones, some turned around by hand, and some that take back the same pieces as another.</summary>
+    Counters,
+
+    /// <summary>Those and drafts of bills: right ones, and some typed over, turned around or reduced by hand.</summary>
+    Bills,
+}
+
 /// <summary>
 /// One random chain of documents: one or two notes, orders and deliveries in parts, bills from any of them, corrections and cancellations of
 /// each, then everything that is still open is billed. The walk keeps its own account of the pieces and of the money and holds after every
 /// step that no piece stands billed twice, and at the end that the bills less their corrections give the total of the notes less theirs.
-/// With drafts, counter documents lie around for a while too, right ones, some turned around by hand and some that take back the same pieces
-/// as another, until they are issued or deleted.
+/// With <see cref="WalkDrafts"/>, drafts lie around for a while too, until they are issued or deleted. A bill typed over or turned around is set
+/// right again before its issue; a reduced one is issued with the discount it had, which the bills after it catch up with.
 /// </summary>
 internal sealed class ChainWalk
 {
@@ -62,16 +83,18 @@ internal sealed class ChainWalk
     private readonly List<Paper> _papers = [];
     private readonly List<Position> _notes = [];
     private readonly List<(Paper Paper, WalkDocument Document, int Number)> _drafts = [];
-    private readonly bool _withDrafts;
+    private readonly List<BillDraft> _bills = [];
+    private readonly WalkDrafts _with;
+    private bool _reduced;
     private int _numbers;
     private bool _amount;
     private decimal _step = 1m;
 
-    private ChainWalk(IChainBook book, int seed, bool drafts)
+    private ChainWalk(IChainBook book, int seed, WalkDrafts drafts)
     {
         _book = book;
         _random = new Random(seed);
-        _withDrafts = drafts;
+        _with = drafts;
     }
 
     /// <summary>What happened, one line per document: the same for the rules and for the server.</summary>
@@ -82,9 +105,9 @@ internal sealed class ChainWalk
 
     /// <summary>
     /// Walks the chain of <paramref name="seed"/> with up to <paramref name="steps"/> documents before everything is billed, with
-    /// <paramref name="drafts"/> of counter documents among them or without.
+    /// <paramref name="drafts"/> among them or without.
     /// </summary>
-    public static async Task<ChainWalk> RunAsync(IChainBook book, int seed, int steps = 12, bool drafts = false)
+    public static async Task<ChainWalk> RunAsync(IChainBook book, int seed, int steps = 12, WalkDrafts drafts = WalkDrafts.None)
     {
         var walk = new ChainWalk(book, seed, drafts);
         try
@@ -110,11 +133,17 @@ internal sealed class ChainWalk
 
         // bill whatever is open, in any order; then what the drafts held, once they are issued or deleted
         await BillAllAsync();
-        if (_drafts.Count > 0)
+        if (_drafts.Count + _bills.Count > 0)
         {
             while (_drafts.Count > 0)
             {
                 await SettleAsync();
+                Check();
+            }
+
+            while (_bills.Count > 0)
+            {
+                await SettleBillAsync();
                 Check();
             }
 
@@ -178,8 +207,14 @@ internal sealed class ChainWalk
 
     private async Task StepAsync()
     {
-        switch (_random.Next(_withDrafts ? 18 : 12))
+        switch (_random.Next(_with switch { WalkDrafts.None => 12, WalkDrafts.Counters => 18, _ => 26 }))
         {
+            case >= 18 and <= 22:
+                await BillDraftAsync();
+                break;
+            case >= 23:
+                await SettleBillAsync();
+                break;
             case 12 or 13 or 14 or 15:
                 await DraftAsync();
                 break;
@@ -202,7 +237,7 @@ internal sealed class ChainWalk
                 await CounterAsync(_random.Next(3) == 0 ? SlipType : OrderType);
                 break;
             default:
-                if (_random.Next(5) > 0 || Standing(NoteType) is not { Count: > 0 } notes)
+                if (_random.Next(5) > 0 || Standing(NoteType) is not { Count: > 0 } notes || _reduced)
                 {
                     await CounterAsync(NoteType);
                 }
@@ -224,6 +259,11 @@ internal sealed class ChainWalk
     /// <summary>A document from one source, or from two when no discount is an amount; false when nothing is open.</summary>
     private async Task<bool> SuccessorAsync(string type, List<Paper> standing, bool all = false)
     {
+        if (_reduced && type != BillType)
+        {
+            return false;
+        }
+
         // the guids of two books differ: whatever is chosen goes by the order of the documents
         foreach (var first in standing.OrderBy(_ => _random.Next()).ToList())
         {
@@ -239,28 +279,110 @@ internal sealed class ChainWalk
                 sources.Add(standing.Where(p => p != first).ElementAt(_random.Next(standing.Count - 1)));
             }
 
-            Dictionary<Guid, decimal>? quantities = null;
-            if (!all && _random.Next(3) > 0)
-            {
-                // some of the lines of the first one, each in part or whole
-                quantities = [];
-                foreach (var (line, size) in open)
-                {
-                    var part = _step * _random.Next(0, (int)(size / _step) + 1);
-                    if (part > 0m)
-                    {
-                        quantities[line.Id] = line.Sign * part;
-                    }
-                }
-
-                quantities = quantities.Count == 0 ? null : quantities;
-            }
-
+            // some of the lines of the first one, each in part or whole
+            var quantities = !all && _random.Next(3) > 0 ? PartOf(open) : null;
             Add(await _book.SuccessorAsync(type, [.. sources.Select(s => s.Document)], quantities), sources);
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// A draft of a bill: as it is made, one of its lines typed over with more than its source ever had, the whole turned around, or one of its
+    /// lines reduced. The first ones are set right again later, the reduced one stays.
+    /// </summary>
+    private async Task BillDraftAsync()
+    {
+        var standing = _reduced ? [] : Standing(NoteType, OrderType, SlipType);
+        foreach (var source in standing.OrderBy(_ => _random.Next()).ToList())
+        {
+            var open = await OpenAsync(source, BillType);
+            if (open.Count == 0)
+            {
+                continue;
+            }
+
+            var made = await _book.SuccessorDraftAsync(BillType, source.Document, _random.Next(3) > 0 ? PartOf(open) : null);
+            var line = made.Lines[_random.Next(made.Lines.Count)];
+            var size = Math.Abs(line.Quantity);
+            var most = source.Lines.Single(l => l.Id == line.Before).Size;
+            var kind = _random.Next(4);
+            Dictionary<Guid, decimal>? byHand = kind switch
+            {
+                1 => new() { [line.Id] = Math.Sign(line.Quantity) * (most + (_step * _random.Next(1, (int)(9m * most / _step) + 1))) },
+                2 => made.Lines.ToDictionary(l => l.Id, l => -l.Quantity),
+                3 when size > _step && MayReduce() => new() { [line.Id] = Math.Sign(line.Quantity) * _step * _random.Next(1, (int)(size / _step)) },
+                _ => null,
+            };
+
+            var bill = new BillDraft(source, made, made, ++_numbers);
+            if (byHand is not null)
+            {
+                var (draft, wrong) = await _book.ByHandAsync(made, byHand);
+                Hold(wrong == (kind is 1 or 2), "a draft typed over or turned around cannot be issued, a reduced one can");
+                _reduced |= kind == 3;
+                bill = bill with { Right = kind == 3 ? draft : made, Now = draft };
+            }
+
+            _bills.Add(bill);
+            Log.Add($"bill draft {bill.Number} from [{source.Number}] [{Quantities(source, made)}] now [{Quantities(source, bill.Now)}] discount {Text(made.DiscountAmount)}");
+            return;
+        }
+    }
+
+    /// <summary>
+    /// A bill with less pieces keeps the discount it had, and the bills after it from the same document catch up with that. Nobody does when its rest
+    /// is taken back instead, or billed through an order, which has a discount of its own; and with a deduction the share of the last bill may go the
+    /// other way, which is cut at nothing. Another draft beside it has its amount already and catches up with nothing more. So a bill is reduced only
+    /// where notes of goods are billed directly and no other draft of a bill lies around, and after it bills are made and issued at once.
+    /// </summary>
+    private bool MayReduce() =>
+        _bills.Count == 0
+        && _notes.All(n => n.Sign > 0)
+        && _papers.All(p => p.Document.Type is NoteType or BillType)
+        && _drafts.All(d => d.Paper.Document.Type == BillType);
+
+    /// <summary>Sets a draft of a bill right again, then issues it when its pieces are still there, or deletes it.</summary>
+    private async Task SettleBillAsync()
+    {
+        if (_bills.Count == 0)
+        {
+            return;
+        }
+
+        var bill = _bills[_random.Next(_bills.Count)];
+        _bills.Remove(bill);
+        var (draft, wrong) = await _book.ByHandAsync(bill.Now, bill.Right.Lines.ToDictionary(l => l.Id, l => l.Quantity));
+        if (!wrong && _random.Next(3) > 0)
+        {
+            Log.Add($"bill draft {bill.Number} issued");
+            Add(await _book.IssueAsync(draft), [bill.Source]);
+        }
+        else
+        {
+            await _book.DeleteAsync(draft);
+            Log.Add($"bill draft {bill.Number} deleted{(wrong ? ", its pieces are gone" : string.Empty)}");
+        }
+    }
+
+    private static string Quantities(Paper source, WalkDocument made) =>
+        string.Join(' ', made.Lines.Select(l => $"{source.Lines.FindIndex(p => p.Id == l.Before)}:{Text(l.Quantity)}"));
+
+    /// <summary>Some of the lines that have something open, each in part or whole; null for none.</summary>
+    private Dictionary<Guid, decimal>? PartOf(List<(Position Line, decimal Size)> open)
+    {
+        var quantities = new Dictionary<Guid, decimal>();
+        foreach (var (line, size) in open)
+        {
+            var part = _step * _random.Next(0, (int)(size / _step) + 1);
+            if (part > 0m)
+            {
+                quantities[line.Id] = line.Sign * part;
+            }
+        }
+
+        return quantities.Count == 0 ? null : quantities;
     }
 
     private async Task<List<(Position Line, decimal Size)>> OpenAsync(Paper paper, string type)
@@ -342,7 +464,7 @@ internal sealed class ChainWalk
     /// <summary>A document with something left to take back, the drafts apart.</summary>
     private Paper? ToTakeBack(params string[] types)
     {
-        var standing = Standing(types).Where(p => p.Lines.Any(l => Free(l) > 0m)).ToList();
+        var standing = Standing(types).Where(p => p.Lines.Any(l => Free(l) > 0m) && (!_reduced || p.Document.Type == BillType)).ToList();
         return standing.Count == 0 ? null : standing[_random.Next(standing.Count)];
     }
 
@@ -458,9 +580,9 @@ internal sealed class ChainWalk
             var notes = _papers.Where(p => p.Document.Type == NoteType).ToList();
             Hold(Math.Abs(net - notes.Sum(p => p.Net)) <= 0.02m, $"{Text(net)} billed of {Text(notes.Sum(p => p.Net))} {lever}");
 
-            // every document rounds its tax for itself, once per rate, and spreads its discount over the rates
+            // every document rounds its tax for itself, once per rate, and spreads its discount over the rates; a reduced one has that of others
             var tax = 0.02m + (0.01m * documents) + (0.19m * cent * _papers.Sum(p => Lever(p) + p.Counters.Sum()));
-            Hold(Math.Abs(bills.Sum(p => p.Tax) - notes.Sum(p => p.Tax)) <= tax, $"tax {Text(bills.Sum(p => p.Tax))} billed of {Text(notes.Sum(p => p.Tax))} {lever}");
+            Hold(_reduced || Math.Abs(bills.Sum(p => p.Tax) - notes.Sum(p => p.Tax)) <= tax, $"tax {Text(bills.Sum(p => p.Tax))} billed of {Text(notes.Sum(p => p.Tax))} {lever}");
         }
 
         // orders from before a correction still stand, so more than the rest of the note is billed: each piece at its price less its discount
@@ -496,6 +618,9 @@ internal sealed class ChainWalk
     private static string Short(string type) => type["test.".Length..];
 
     private static string Text(decimal? amount) => amount is { } a ? a.ToString("0.###", CultureInfo.InvariantCulture) : "-";
+
+    /// <summary>A draft of a bill: as it was made, as it is issued one day, and as it is now.</summary>
+    private sealed record BillDraft(Paper Source, WalkDocument Right, WalkDocument Now, int Number);
 
     /// <summary>A regular document in the account: its money less that of its counter documents.</summary>
     private sealed class Paper(WalkDocument document, int number, decimal net, decimal tax)
