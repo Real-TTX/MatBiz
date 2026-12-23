@@ -75,11 +75,26 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
         Assert.Equal((DocumentKind.Correction, invoice.Id, -339.15m), (credit.Kind, credit.CounterOfId!.Value, credit.Totals.Gross));
         await client.AssertPageAsync(made.Headers.Location.ToString());
 
-        // a second one finds nothing left and says so
+        // a second press opens the draft that waits
         using var again = await client.PostFormAsync(address, new Dictionary<string, string>(), address + "&handler=Credit");
-        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
-        Assert.Contains("nichts mehr gutzuschreiben", WebUtility.HtmlDecode(await again.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.Redirect, credit.Id), (again.StatusCode, EditorForms.IdOf(again)));
         Assert.Single(await app.CreditNotesAsync(admin, invoice.Id));
+
+        // of several the newest
+        var second = await app.InvoiceAsync(admin, Line("Lautsprecher", 2m, 100m));
+        await app.CreditAsync(admin, second, 1m);
+        var newest = await app.CreditAsync(admin, second, 1m);
+        var address2 = List + "/Details?id=" + second.Id;
+        using var third = await client.PostFormAsync(address2, new Dictionary<string, string>(), address2 + "&handler=Credit");
+        Assert.Equal((HttpStatusCode.Redirect, newest.Id), (third.StatusCode, EditorForms.IdOf(third)));
+
+        // nothing left is said when it is so: a page that still shows an invoice cancelled meanwhile
+        var gone = await app.InvoiceAsync(admin);
+        await app.CancelAsync(admin, gone.Id);
+        var address3 = List + "/Details?id=" + gone.Id;
+        using var none = await client.PostFormAsync(address3, new Dictionary<string, string>(), address3 + "&handler=Credit");
+        Assert.Equal(HttpStatusCode.OK, none.StatusCode);
+        Assert.Contains("nichts mehr gutzuschreiben", WebUtility.HtmlDecode(await none.Content.ReadAsStringAsync()), StringComparison.Ordinal);
     }
 
     [DatabaseFact]
@@ -108,6 +123,18 @@ public sealed class InvoicingPageTests(InvoicingFactory app)
         Assert.Contains("Stornorechnung GS-2026-0001", page, StringComparison.Ordinal);
         Assert.DoesNotContain("data-action=", page, StringComparison.Ordinal);
         Assert.DoesNotContain("data-doc-copy", page, StringComparison.Ordinal);
+
+        // "Rechnungen" above it leads to the list with all of them, also from the editor of a draft and its line
+        AssertCrumb(page);
+        var draft = await app.CreditAsync(admin, await app.InvoiceAsync(admin), 1m);
+        AssertCrumb(await client.AssertPageAsync("/invoicing/CreditNotes/Edit?id=" + draft.Id));
+        AssertCrumb(await client.AssertPageAsync($"/invoicing/CreditNotes/Line?id={draft.Id}&line={draft.Lines[0].Id}"));
+
+        static void AssertCrumb(string html)
+        {
+            Assert.Matches("href=\"/invoicing/Invoices\"[^>]*>\\s*Rechnungen\\s*</a>", html);
+            Assert.DoesNotContain("href=\"/invoicing/CreditNotes\"", html, StringComparison.Ordinal);
+        }
     }
 
     [DatabaseFact]

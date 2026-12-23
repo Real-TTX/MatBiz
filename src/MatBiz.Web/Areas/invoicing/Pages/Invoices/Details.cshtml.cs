@@ -27,7 +27,7 @@ public sealed class DetailsModel(IServiceProvider services) : DocumentViewPage(s
 
     private bool MayCredit => Actor.Has(InvoicingModule.Issue) && Actor.Has(InvoicingModule.Write);
 
-    /// <summary>Starts the credit note: a draft with everything that is still open of the invoice, opened in its editor.</summary>
+    /// <summary>Starts the credit note: a draft with everything that is still open of the invoice, opened in its editor; or the draft that has it already.</summary>
     public async Task<IActionResult> OnPostCreditAsync(CancellationToken ct)
     {
         if (!MayCredit)
@@ -50,6 +50,12 @@ public sealed class DetailsModel(IServiceProvider services) : DocumentViewPage(s
             var open = (await Documents.OpenQuantitiesAsync(Id, InvoicingDocuments.CreditNote, ct)).Where(l => l.Open != 0m).ToList();
             if (open.Count == 0)
             {
+                // a draft holds what is left (the newest when there are several): that is the one meant
+                if ((await Documents.ChainAsync(Id, ct)).Counters.LastOrDefault(c => c.Phase == DocumentPhase.Draft) is { } waiting)
+                {
+                    return Redirect(InvoicingModule.CreditNotePages + "/Edit?id=" + waiting.Id);
+                }
+
                 AddError(null, T("invoicing.Error.NothingToCredit"));
                 return await ShowAgainAsync(ct);
             }

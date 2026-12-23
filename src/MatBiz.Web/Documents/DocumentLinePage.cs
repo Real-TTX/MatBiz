@@ -305,9 +305,11 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
         }
 
-        // a document that takes another one back has the quantities with the other sign: "2" means two back, and so does "-2" (V-09)
-        return document.Kind != DocumentKind.Regular && stored is { Quantity: not 0m } && binding.Line.Kind == DocumentLineKind.Item
-            ? binding with { Line = binding.Line with { Quantity = Math.Sign(stored.Quantity) * Math.Abs(binding.Line.Quantity) } }
+        // a document that takes another one back has the quantities with the other sign: "2" means two back, and so does "-2" (V-09). The sign is
+        // that of the line of the original: the stored one may be 0 or wrong
+        return binding.Line.Kind == DocumentLineKind.Item && document.CounterOfId is { } original && stored?.SourceLineId is { } source
+            && (await Documents.GetAsync(original, ct))?.Lines.FirstOrDefault(l => l.Id == source) is { Quantity: not 0m } billed
+            ? binding with { Line = binding.Line with { Quantity = -Math.Sign(billed.Quantity) * Math.Abs(binding.Line.Quantity) } }
             : binding;
     }
 

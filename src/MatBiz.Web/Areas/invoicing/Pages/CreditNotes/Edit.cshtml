@@ -7,7 +7,7 @@
     var title = view.Stored is { } stored ? view.Type.Name + " " + (stored.Number ?? L["doc.Editor.Draft"].Value) : L["doc.Editor.New", view.Type.Name].Value;
     ViewData["Title"] = title;
     ViewData["PageSub"] = view.Stored?.Subject ?? L["invoicing.Credit.Edit.Sub"].Value;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["invoicing.List.Title"].Value, view.ListHref), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["invoicing.List.Title"].Value, MatBiz.Invoicing.InvoicingModule.InvoicePages), (title, null) };
     ViewData["Width"] = "wide";
 }
 @section Scripts {

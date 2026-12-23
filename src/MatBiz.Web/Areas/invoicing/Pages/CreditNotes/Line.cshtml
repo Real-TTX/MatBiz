@@ -10,7 +10,7 @@
     var document = view.Type.Name + " " + (view.Document.Number ?? L["doc.Editor.Draft"].Value);
     ViewData["Title"] = title;
     ViewData["PageSub"] = document;
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["invoicing.List.Title"].Value, view.ListHref), (document, view.DocumentHref), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["invoicing.List.Title"].Value, MatBiz.Invoicing.InvoicingModule.InvoicePages), (document, view.DocumentHref), (title, null) };
 }
 @section Scripts {
     <script src="/_content/MatBiz.Web/js/documents.js" asp-append-version="true"></script>

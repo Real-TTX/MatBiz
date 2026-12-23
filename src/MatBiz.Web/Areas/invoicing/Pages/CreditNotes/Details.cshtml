@@ -7,7 +7,7 @@
     var title = L["invoicing.List.Kind." + MatBiz.Invoicing.Business.InvoiceList.KindOf(view.Document.Kind)].Value + " " + (view.Document.Number ?? L["doc.Editor.Draft"].Value);
     ViewData["Title"] = title;
     ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { view.Document.Contact?.Name, view.Document.StateLabel ?? view.Document.State }.Where(p => !string.IsNullOrEmpty(p)));
-    ViewData["Crumbs"] = new List<(string, string?)> { (L["invoicing.List.Title"].Value, view.ListHref), (title, null) };
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["invoicing.List.Title"].Value, MatBiz.Invoicing.InvoicingModule.InvoicePages), (title, null) };
     ViewData["Width"] = "wide";
 }
 @if (view.Tabs is { } tabs)

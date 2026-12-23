@@ -107,6 +107,10 @@ export default async function invoicing({ page, base, view, check, shot, noOverf
   await shot('invoicing-credit-editor');
   await go('#doc-form tbody tr[data-doc-line-id]:first-child [data-doc-line-link]');
   await page.fill('#line-form [name="Line.Quantity"]', '1');
+  // the amount beside the title follows what was typed, with the sign of a credit note
+  await page.waitForFunction(() => /^[-\u2212]\s*89,00/.test(document.querySelector('[data-doc-line-amount]')?.textContent.trim() ?? ''), null, { timeout: 10000 }).catch(() => {});
+  const lineAmount = (await page.locator('[data-doc-line-amount]').first().textContent()).trim();
+  check(/^[-\u2212]\s*89,00/.test(lineAmount), `one piece typed gives back its price (${lineAmount})`);
   await calm(page);
   await shot('invoicing-credit-line');
   await go('#line-form [data-line-save]');
