@@ -13,7 +13,19 @@ internal static class LocationChoices
         return locations.Count > 1 ? [.. locations.Select(l => new Choice(l.Id.ToString("D"), l.Name))] : [];
     }
 
-    /// <summary>The same for the field of a goods receipt.</summary>
-    public static async Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> ForFieldAsync(ReceiptService receipts, CancellationToken ct) =>
-        new Dictionary<string, IReadOnlyList<Choice>>(StringComparer.Ordinal) { [PurchasingDocuments.Location] = await ListAsync(receipts, ct) };
+    /// <summary>
+    /// The same for the field of a goods receipt. A draft whose location (<paramref name="chosen"/>) is out of use has to take another one, so the only
+    /// one left is a choice then too.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> ForFieldAsync(ReceiptService receipts, CancellationToken ct, string? chosen = null)
+    {
+        var choices = await ListAsync(receipts, ct);
+        if (choices.Count == 0 && !string.IsNullOrWhiteSpace(chosen))
+        {
+            var left = await receipts.LocationsAsync(ct);
+            choices = left.All(l => !string.Equals(l.Id.ToString("D"), chosen, StringComparison.OrdinalIgnoreCase)) ? [.. left.Select(l => new Choice(l.Id.ToString("D"), l.Name))] : [];
+        }
+
+        return new Dictionary<string, IReadOnlyList<Choice>>(StringComparer.Ordinal) { [PurchasingDocuments.Location] = choices };
+    }
 }

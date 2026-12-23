@@ -220,8 +220,10 @@ internal sealed partial class DocumentService
         successor.DiscountAmount = await SuccessorDiscountAsync(first, type, wanted, ledger, ct);
         successor.DiscountLabel = successor.DiscountPercent is null && successor.DiscountAmount is null ? null : used.Select(s => s.DiscountLabel).FirstOrDefault(l => l is not null);
 
-        // the rate follows the date of supply; the date of an order or a quote is none, so only a date the sources have
-        (successor.SupplyDate, successor.SupplyDateTo) = SupplyOf(used.Select(s => (s.SupplyDate, s.SupplyDateTo)));
+        // the rate follows the date of supply; the date of an order or a quote is none, so only a date the caller says or the sources have
+        (successor.SupplyDate, successor.SupplyDateTo) = input.SupplyDate is { } day && type.HasSupplyDate
+            ? (day, null)
+            : SupplyOf(used.Select(s => (s.SupplyDate, s.SupplyDateTo)));
         if (used.Count > 1 && successor.SupplyDate is { } supply && await RatesDifferAsync(items.Values.Where(l => wanted.ContainsKey(l.AppId)), supply, Read<DocumentPartyDto>(first.Contact)?.Country, ct))
         {
             throw new BizException("sources_differ", "doc.Error.SourcesDiffer") { Field = nameof(SuccessorInput.Sources) };
@@ -229,7 +231,7 @@ internal sealed partial class DocumentService
 
         successor.Reference = first.Reference;
         successor.DueDate = DocumentMath.DueDate(successor.DocumentDate, successor.PaymentTermDays);
-        successor.Fields = KeepFields(first.Fields, type.Fields);
+        successor.Fields = SuccessorFields(first.Fields, input.Fields, type);
 
         // a text of the order that stands on several of its delivery notes comes once, but a heading comes again with the line under it
         var position = 0;
@@ -265,6 +267,25 @@ internal sealed partial class DocumentService
         var saved = await SaveWithLinksAsync(successor, type, [.. used.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
         await transaction.CommitAsync(ct);
         return saved;
+    }
+
+    /// <summary>The fields a successor takes from its source, those the caller gives over them; a value of the wrong type is refused, not left out.</summary>
+    private string? SuccessorFields(string? source, IReadOnlyDictionary<string, System.Text.Json.JsonElement>? given, DocumentTypeDefinition type)
+    {
+        var problems = new List<DocumentProblemDto>();
+        var own = FieldsJson(given, type.Fields, problems, null, nameof(SuccessorInput.Fields));
+        if (problems is [var wrong, ..])
+        {
+            throw new BizException(Codes.FieldInvalid, "doc.Problem.field_invalid") { Field = wrong.Field };
+        }
+
+        var fields = Read<Dictionary<string, System.Text.Json.JsonElement>>(KeepFields(source, type.Fields)) ?? [];
+        foreach (var (key, value) in Read<Dictionary<string, System.Text.Json.JsonElement>>(own) ?? [])
+        {
+            fields[key] = value;
+        }
+
+        return fields.Count == 0 ? null : Json(fields);
     }
 
     /// <summary>The time of supply of a document made from others: from the first day to the last one; one day has no end.</summary>

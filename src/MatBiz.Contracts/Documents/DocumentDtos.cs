@@ -696,7 +696,15 @@ public sealed record SuccessorLineInput(Guid LineId, decimal Quantity);
 /// <param name="Sources">The documents to take from (issued, not cancelled, same buyer, currency, price mode, taxes and discount in percent; one with a discount as an amount only alone).</param>
 /// <param name="Lines">The lines and quantities to take; null or empty takes every open quantity.</param>
 /// <param name="Id">The id the client chose for the new document.</param>
-public sealed record SuccessorInput(string TypeId, IReadOnlyList<Guid> Sources, IReadOnlyList<SuccessorLineInput>? Lines = null, Guid? Id = null);
+/// <param name="SupplyDate">The day of supply; null takes that of the sources. A type without one keeps none.</param>
+/// <param name="Fields">Fields of the type, over those the first source gives.</param>
+public sealed record SuccessorInput(
+    string TypeId,
+    IReadOnlyList<Guid> Sources,
+    IReadOnlyList<SuccessorLineInput>? Lines = null,
+    Guid? Id = null,
+    DateOnly? SupplyDate = null,
+    IReadOnlyDictionary<string, JsonElement>? Fields = null);
 
 /// <summary>What a client sends with an action.</summary>
 /// <param name="Revision">The revision it saw.</param>

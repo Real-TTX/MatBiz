@@ -198,6 +198,7 @@ public sealed class ReceiptService
             return await ViewAsync(before.Phase == DocumentPhase.Draft ? await BookAsync(before, ct) : before, ct);
         }
 
+        await RequireBookableAsync(input, ct);
         var draft = await DraftAsync(orderId, input, ct);
         try
         {
@@ -291,41 +292,47 @@ public sealed class ReceiptService
             throw PurchasingError.Of("invalid", "purchasing.Problem.NothingReceived", nameof(ReceiptInput.Lines));
         }
 
-        DocumentDto draft;
+        var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(input.DeliveryNote))
+        {
+            fields[PurchasingDocuments.DeliveryNote] = JsonSerializer.SerializeToElement(input.DeliveryNote.Trim());
+        }
+
+        if (input.LocationId is { } location)
+        {
+            fields[PurchasingDocuments.Location] = JsonSerializer.SerializeToElement(location.ToString("D"));
+        }
+
         try
         {
-            draft = await _context.Documents.CreateSuccessorAsync(new SuccessorInput(PurchasingDocuments.Receipt, [orderId], lines, input.Id), ct);
+            // saved once with all of it: a call that is cut off leaves no draft that would be booked with another day or place
+            return await _context.Documents.CreateSuccessorAsync(new SuccessorInput(PurchasingDocuments.Receipt, [orderId], lines, input.Id, input.ReceiptDate, fields), ct);
         }
         catch (BizException ex) when (ex.Code == ExceedsOpen && lines is null)
         {
             throw new BizException(NothingOpen, "purchasing.Error.NothingOpen");
         }
+    }
 
-        if (input.ReceiptDate is null && string.IsNullOrWhiteSpace(input.DeliveryNote) && input.LocationId is null)
+    /// <summary>
+    /// What would refuse the booking is said before there is a draft: a draft that is thrown away keeps the id the client chose, and the same call, put
+    /// right, could not use it again. The rules are those of <see cref="PurchasingValidator"/>.
+    /// </summary>
+    private async Task RequireBookableAsync(ReceiptInput input, CancellationToken ct)
+    {
+        if (input.ReceiptDate is { } day && day > await _context.TodayAsync(ct))
         {
-            return draft;
+            throw PurchasingError.Of(PurchasingValidator.DateInFuture, "purchasing.Problem.FutureDate", nameof(ReceiptInput.ReceiptDate));
         }
 
-        try
+        if (input.LocationId is { } location && _context.Stock.Available && (await LocationsAsync(ct)).All(l => l.Id != location))
         {
-            var before = DocumentInputs.From(draft);
-            var fields = new Dictionary<string, JsonElement>(before.Fields ?? new Dictionary<string, JsonElement>(), StringComparer.Ordinal);
-            if (!string.IsNullOrWhiteSpace(input.DeliveryNote))
-            {
-                fields[PurchasingDocuments.DeliveryNote] = JsonSerializer.SerializeToElement(input.DeliveryNote.Trim());
-            }
-
-            if (input.LocationId is { } location)
-            {
-                fields[PurchasingDocuments.Location] = JsonSerializer.SerializeToElement(location.ToString("D"));
-            }
-
-            return await _context.Documents.UpdateAsync(draft.Id, before with { SupplyDate = input.ReceiptDate ?? before.SupplyDate, Fields = fields }, draft.Revision, ct);
+            throw PurchasingError.Of(PurchasingValidator.LocationUnknown, "purchasing.Problem.LocationUnknown", nameof(ReceiptInput.LocationId));
         }
-        catch (BizException)
+
+        if (input.DeliveryNote?.Trim().Length > PurchasingValidator.FieldLength)
         {
-            await _context.Documents.DeleteDraftAsync(draft.Id, null, CancellationToken.None);
-            throw;
+            throw PurchasingError.Of(PurchasingValidator.FieldTooLong, "purchasing.Problem.TextTooLong", nameof(ReceiptInput.DeliveryNote), PurchasingValidator.FieldLength);
         }
     }
 

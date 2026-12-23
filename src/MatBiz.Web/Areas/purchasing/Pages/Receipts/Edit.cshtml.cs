@@ -14,5 +14,6 @@ public sealed class EditModel(IServiceProvider services, ReceiptService receipts
 {
     protected override string TypeId => PurchasingDocuments.Receipt;
 
-    protected override Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> FieldChoicesAsync(CancellationToken ct) => LocationChoices.ForFieldAsync(receipts, ct);
+    protected override Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> FieldChoicesAsync(CancellationToken ct) =>
+        LocationChoices.ForFieldAsync(receipts, ct, Input.Fields.GetValueOrDefault(PurchasingDocuments.Location));
 }

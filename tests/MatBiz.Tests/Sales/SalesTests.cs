@@ -575,6 +575,27 @@ public sealed class SalesTests(SalesFactory app)
         Assert.Equal((null, day, null), (quote.SupplyDate, quote.ValidUntil, quote.DueDate));
     }
 
+    [DatabaseFact]
+    public async Task A_successor_takes_the_fields_it_is_made_with()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var quote = await app.SentQuoteAsync(admin, SalesFactory.Line("Lautsprecher", 1m, 100m));
+        var id = Guid.NewGuid();
+
+        // a value of the wrong type is refused before anything is stored: the id stays free
+        var wrong = await Assert.ThrowsAsync<BizException>(() => MakeAsync(Delivery("bald")));
+        Assert.Equal(("field_invalid", "Fields." + SalesDocuments.DeliveryDate), (wrong.Code, wrong.Field));
+        var order = await MakeAsync(new(Delivery("2026-07-01")) { ["unknown"] = JsonSerializer.SerializeToElement("x") });
+        var (key, value) = Assert.Single(order.Fields);
+        Assert.Equal((id, 1L, SalesDocuments.DeliveryDate, "2026-07-01"), (order.Id, order.Revision, key, value.GetString()));
+
+        // an order has no day of supply, whoever sends one
+        Assert.Null(order.SupplyDate);
+
+        Task<DocumentDto> MakeAsync(Dictionary<string, JsonElement> fields) =>
+            app.DocsAsync(admin, d => d.CreateSuccessorAsync(new SuccessorInput(SalesDocuments.Order, [quote.Id], Id: id, SupplyDate: new DateOnly(2026, 6, 20), Fields: fields)));
+    }
+
     private static Dictionary<string, JsonElement> Delivery(string day) => new() { [SalesDocuments.DeliveryDate] = JsonSerializer.SerializeToElement(day) };
 
     private static System.Net.Http.Json.JsonContent Json<T>(T body) => System.Net.Http.Json.JsonContent.Create(body, options: PageKit.Json);
