@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [W-01, V-01, V-05]
-status: in-arbeit
+status: fertig
 ---
 
 # W-03 · Modul Einkauf
@@ -118,20 +118,20 @@ an der Anmeldung, V-04) und liegen als jsonb am Beleg. Die erhaltene Menge je Po
 
 ## Fertig, wenn
 
-- [ ] `PurchasingTests.An_order_takes_the_suppliers_price_and_its_goods_arrive_in_parts` und `Receiving_needs_its_own_right` sind
+- [x] `PurchasingTests.An_order_takes_the_suppliers_price_and_its_goods_arrive_in_parts` und `Receiving_needs_its_own_right` sind
       übernommen und grün.
-- [ ] Aus `SuppliersTests` übernommen: `An_item_gets_conditions_with_one_preferred_supplier` (ohne Lesemodell, über `IItemReader`) und
+- [x] Aus `SuppliersTests` übernommen: `An_item_gets_conditions_with_one_preferred_supplier` (ohne Lesemodell, über `IItemReader`) und
       `Prices_need_their_own_right` (Recht `purchasing.conditions`, Seiten und API).
-- [ ] Neuer Test `A_goods_receipt_books_stock_in_once_with_its_cost`: Bestand steigt, der Durchschnittspreis folgt, ein doppelt
+- [x] Neuer Test `A_goods_receipt_books_stock_in_once_with_its_cost`: Bestand steigt, der Durchschnittspreis folgt, ein doppelt
       zugestelltes Ereignis bucht nicht noch einmal.
-- [ ] Neuer Test `A_reversed_receipt_reopens_the_order_and_takes_the_goods_out`.
-- [ ] Reine Tests für `ReorderRules`: Sollbestand, Mindestmenge, bereits bestellt, kein Vorschlag bei ausreichendem Bestand.
-- [ ] Neuer Test `The_proposal_becomes_one_draft_per_supplier`.
-- [ ] Bestellnummern sind lückenlos und entstehen erst bei „Bestellen"; eine bestellte Bestellung lässt sich nicht mehr ändern (Test).
-- [ ] Ende zu Ende: Kondition anlegen, Artikel unter Meldebestand, Vorschlag übernehmen, bestellen, Wareneingang in zwei Teilen; auf
+- [x] Neuer Test `A_reversed_receipt_reopens_the_order_and_takes_the_goods_out`.
+- [x] Reine Tests für `ReorderRules`: Sollbestand, Mindestmenge, bereits bestellt, kein Vorschlag bei ausreichendem Bestand.
+- [x] Neuer Test `The_proposal_becomes_one_draft_per_supplier`.
+- [x] Bestellnummern sind lückenlos und entstehen erst bei „Bestellen"; eine bestellte Bestellung lässt sich nicht mehr ändern (Test).
+- [x] Ende zu Ende: Kondition anlegen, Artikel unter Meldebestand, Vorschlag übernehmen, bestellen, Wareneingang in zwei Teilen; auf
       der Lagerseite stehen „Bestellt" und danach der Zugang im Journal.
-- [ ] Ist `stock` aus, lassen sich Bestellung und Wareneingang weiter buchen; Vorschlag und Lager-Beiträge sind ausgeblendet.
-- [ ] Vertragstest für `/api/apps/v1/purchasing`; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Ist `stock` aus, lassen sich Bestellung und Wareneingang weiter buchen; Vorschlag und Lager-Beiträge sind ausgeblendet.
+- [x] Vertragstest für `/api/apps/v1/purchasing`; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -142,3 +142,48 @@ an der Anmeldung, V-04) und liegen als jsonb am Beleg. Die erhaltene Menge je Po
 - Ein gesperrter Lieferant lässt sich nicht bestellen (`code: supplier_blocked`); bestehende Bestellungen bleiben.
 - Preise der Konditionen sind netto in der Währung der Kondition; Umrechnung fremder Währungen ist nicht Teil dieses Pakets.
 - Das PDF der Bestellung braucht V-07; ist es noch nicht fertig, bleibt nur dieser Punkt offen und das Paket nennt ihn unter „Hinweise".
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Der Wareneingang ist eine Belegart** (`purchasing.receipt`, Nummern `WE-{YYYY}-{NNNN}`), gebaut wie der Lieferschein: nur aus einer Bestellung, ohne Preise, mit Entwurf,
+  Seiten je Position, „Einbuchen", Papier und Storno mit Grund. Die Tabellen `GoodsReceipt` und `GoodsReceiptLine` gibt es nicht, das Schema `purchasing` hat nur
+  `SupplierCondition` und `SupplierProfile`. Die Rücknahme ist das Storno des Wareneingangs (`reversed`), kein Gegeneintrag.
+- **Was offen ist, zählt der Belegkern** über die Kette, auch Entwürfe von Wareneingängen. Zwei, die im selben Moment einbuchen, laufen nacheinander; mehr als offen ist
+  `quantity_exceeds_open`, außer `purchasing.allowOverDelivery` ist an.
+- **Zustände der Bestellung** folgen den eingebuchten Wareneingängen in beide Richtungen, niemand setzt sie. Stornieren schließt nur den Rest: Was ankam, bleibt; wird es später
+  zurückgenommen, öffnet das nichts mehr.
+- **Bestellungen sind `DocumentDto`** und laufen über `DocumentApi.MapDocumentType` wie Angebote und Aufträge: kein `PurchaseOrderService`, kein `PurchaseOrderDto`, kein Ereignis
+  `purchasing.order.created` (ein Entwurf ist keine Bestellung). Das Papier kommt über denselben Weg wie jedes andere.
+- **Namen:** `SupplierConditionDto`, `SupplierConditionInput` und `ReceiptReverseInput`. `ConditionDto` und `ReverseInput` gibt es schon (Automatisierung, Zahlungen), und die
+  Beschreibung der API kennt nur den kurzen Namen: Der zweite Typ hätte den ersten still ersetzt. `LayerTests.Every_type_of_the_contracts_has_a_name_of_its_own` prüft das jetzt.
+- **Zusätzliche Wege der API:** `GET receipts/expected`, `GET receipts/{id}`, `GET conditions/{id}`, `GET/PUT suppliers/{id}` und die Wege für den Versand aus V-11.
+- **Rechte:** Der Wareneingang hängt ganz an `purchasing.receive`. Wer nur dieses Recht hat, sieht die Bestellung ohne Preise unter „Wareneingang", aber weder ihre Seite noch einen
+  Link darauf. Preise sehen heißt `purchasing.read`, Konditionen ändern `purchasing.conditions`.
+- **Ereignisse:** `purchasing.goods.received` nennt Kosten und hängt darum an `purchasing.read`; `purchasing.goods.reversed` nennt keine und hängt an `purchasing.receive`.
+- **Lager:** Der Schlüssel der Buchung ist der Schritt am Wareneingang (einbuchen, zurücknehmen), nicht die Nummer der Zustellung. So bucht auch eine zweite Zustellung nichts, und eine
+  Rücknahme, die zuerst ankommt, macht das spätere Einbuchen wirkungslos. Der Bezug im Journal ist die Bestellung, die Notiz der Wareneingang. Die Rücknahme nimmt genau die Kosten
+  heraus, die das Journal nennt (`StockRules.AverageWithout`).
+- **Fremde Währung:** Die Menge wird ohne Kosten gebucht, die Seite „Wareneingang" sagt es in einem Satz. Einen Kurs erfindet MatBiz nicht.
+- **Bestellvorschlag:** Bestellte Mengen **und Entwürfe** zählen als unterwegs, alle Entwürfe, nicht nur die aus dem Vorschlag. „Bestellungen anlegen" läuft je Firma nacheinander und
+  rechnet den Vorschlag dabei neu; die Seite schickt nur, welche Artikel angehakt sind. Je Lieferant und Währung entsteht ein Entwurf, Mengen ändert man dort.
+- **„Wareneingang erwartet"** steht in „Zu erledigen" und als Zahl am Menüpunkt; eine eigene Kachel auf „Heute" gibt es nicht.
+- **Lagerseite:** Spalte „Bestellt" mit Nummer der Bestellung (nur in der ersten Zeile eines Artikels), Filter „Unterwegs", „n bereits bestellt" und die Karte „Bestellvorschlag". Ist
+  `purchasing` aus oder fehlt das Recht, fehlt alles davon.
+- **Branchen:** Es gibt noch keine Branchendatei außer dem Muster; „eigene Auswahl" schaltet jedes Kernmodul ein, also auch den Einkauf. `ProductModules` findet Module von selbst.
+- **Symbole:** MatUi hat weder Einkaufswagen noch Lastwagen; „Bestellungen" nutzt `export`, „Wareneingang" `download`.
+- **Demodaten:** `StockDemo` hat für zwei Artikel höhere Meldebestände, damit der Vorschlag etwas zeigt.
+
+### Für die nächsten Pakete
+
+- **Einkaufsbelege im Kern:** Ein Beleg mit `Direction = Input` nimmt den Preis nicht aus dem Verkauf. `IPriceSource.Direction` ist ohne Angabe `Output`; Preislisten (E-15) brauchen
+  darum nichts zu tun. `IDocuments.OpenLinesAsync` nennt offene Positionen vieler Belege auf einmal, je Position: genommen, im Entwurf, offen.
+- **W-04 (Eingangsrechnung):** Der Wareneingang trägt Lieferscheinnummer (`fields.deliveryNote`) und Eingangsdatum (`SupplyDate`), jede Position verweist auf die der Bestellung. Kosten
+  stehen im Ereignis, nicht am Beleg. Ein berechneter Wareneingang darf nicht mehr storniert werden: Diese Prüfung gehört in den Handler des Wareneingangs, heute gibt es sie nicht.
+  Unsere Kundennummer und das Zahlungsziel stehen in `SupplierProfile`.
+- **W-05:** Zahlen für „erwartet" und „unterwegs" kommen aus `IPurchaseReader` (`OnOrderAsync`, `ProposalAsync`), nie aus den Tabellen.
+- **E-02 (Serien, Chargen):** Seriennummern gehören als `LineExtension` an die Position von `purchasing.receipt`. Gebucht wird in `GoodsStock` im Lager in einer Transaktion;
+  `GoodsEventLine` nennt die Position der Bestellung (`OrderLineId`), noch nicht die des Wareneingangs.
+- **D-07 (Desktop):** `GET receipts/expected`, dann `POST orders/{id}/receipts` mit einer eigenen `Id`: Derselbe Aufruf noch einmal bucht nicht zweimal und gibt den ersten zurück.
+- **Listen mit Kästchen:** `js/checks.js` (vorher `payments.js`) für jede Liste mit `data-check-group`.
