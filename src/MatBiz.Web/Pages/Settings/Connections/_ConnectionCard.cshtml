@@ -45,7 +45,7 @@
             <ul class="mat-itemlist mat-itemlist--inset mat-itemlist--compact" data-rows>
                 @foreach (var row in Model.Rows.Take(ConnectionCardDto.MaxRows))
                 {
-                    <li class="mat-item">
+                    <li class="mat-item mat-item--wrap">
                         <div class="mat-item__main">
                             <span class="mat-item__lead"><span class="mat-item__tile" aria-hidden="true">@UiHtml.Icon(row.Icon)</span></span>
                             <span class="mat-item__body">
@@ -95,7 +95,7 @@
             }
             @if (Model.DisconnectHref is { } disconnect)
             {
-                <a class="mat-btn mat-btn--ghost" href="@disconnect" aria-label="@L["connections.DisconnectNamed", L[Model.TitleKey].Value]">@L["connections.Disconnect"]</a>
+                <a class="mat-btn mat-btn--danger" href="@disconnect" aria-label="@L["connections.DisconnectNamed", L[Model.TitleKey].Value]">@L["connections.Disconnect"]</a>
             }
         </div>
         @if (Model.CheckedAt is { } at)

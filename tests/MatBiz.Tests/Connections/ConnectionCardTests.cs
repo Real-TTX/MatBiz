@@ -245,7 +245,8 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         app.Nas.Answers = false;
         await CheckAsync(client, "nas");
         page = await client.AssertPageAsync(Overview);
-        Says(page, "nas", "Problem", "Prüfung fehlgeschlagen", "Das NAS antwortet nicht richtig. Öffne das Ziel und prüfe es dort.", "30 Sicherungen aufbewahrt");
+        Says(page, "nas", "Problem", "Prüfung fehlgeschlagen", "Das NAS antwortet nicht richtig. Öffne das Ziel und prüfe es dort.", "30 Sicherungen aufbewahrt",
+            $"href=\"/Settings/Backup/Targets/Edit?id={target.Id}\">Öffnen<");
         Assert.DoesNotContain(FakeIdentity.RawMessage, page, StringComparison.Ordinal);
         Assert.DoesNotContain(FakeNas.Password, page, StringComparison.Ordinal);
         Assert.DoesNotContain("sicherung@", page, StringComparison.Ordinal);
@@ -331,7 +332,7 @@ public sealed class ConnectionCardTests(CardFactory app) : IClassFixture<CardFac
         var card = Card(page, "devices");
         var total = await app.AdminAsync(async sp => (await sp.GetRequiredService<IDevices>().ListAllAsync()).Count);
         Assert.Contains($">{total.ToString(CultureInfo.InvariantCulture)} verbunden<", card, StringComparison.Ordinal);
-        Assert.Equal(3, card.Split("class=\"mat-item\"").Length - 1);
+        Assert.Equal(3, card.Split("class=\"mat-item ").Length - 1);
         Assert.DoesNotContain($"{tag}-1", card, StringComparison.Ordinal);
         Assert.Contains($"MatBiz · {tag}-2", card, StringComparison.Ordinal);
         Assert.Contains("Windows · zuletzt ", card, StringComparison.Ordinal);

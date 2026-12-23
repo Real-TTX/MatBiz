@@ -62,7 +62,7 @@ public sealed class ConnectionsOverviewTests
         // wide: at most three rows, whose they are, a question before the button of a row, the sentence as a note
         var wide = Card(html, "wide");
         Assert.Matches("mat-col-sm-2\"\\s+data-connection=\"wide\"", html);
-        Assert.Equal(3, Count(wide, "class=\"mat-item\""));
+        Assert.Equal(3, Count(wide, "class=\"mat-item "));
         Assert.Contains("Zeile 1", wide, StringComparison.Ordinal);
         Assert.Contains("p1@example.com", wide, StringComparison.Ordinal);
         Assert.Contains("action=\"/Settings/Connections/Wide?handler=End&id=1\"", wide, StringComparison.Ordinal);

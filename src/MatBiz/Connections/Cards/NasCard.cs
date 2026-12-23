@@ -50,7 +50,13 @@ internal sealed class NasCard(
         var state = await backups.StateAsync(ct);
         var running = (await plans.ListAsync(ct)).Where(p => p.IsEnabled && nas.Any(t => t.Id == p.TargetId)).OrderBy(p => p.NextRunAt ?? DateTime.MaxValue).ToList();
         var failed = last?.MessageKey is not null;
-        return Card(failed ? ConnectionState.Problem : ConnectionState.Connected, failed ? "connections.State.CheckFailed" : "connections.State.Connected", BackupHref, "connections.Open") with
+        var where = nas.Count == 1 ? $"{TargetsHref}/Edit?id={nas[0].Id}" : TargetsHref;
+        return Card(
+            failed ? ConnectionState.Problem : ConnectionState.Connected,
+            failed ? "connections.State.CheckFailed" : "connections.State.Connected",
+            // after a failure the sentence says to open the target
+            failed ? where : BackupHref,
+            "connections.Open") with
         {
             Facts = Facts(nas, running, state, note),
             Strip = running.Count > 0 || state.Days.Any(d => d.Status is not null) ? [.. state.Days.Select(Day)] : [],
@@ -58,7 +64,7 @@ internal sealed class NasCard(
             CanCheck = true,
             CheckHere = true,
             CheckedAt = last?.At,
-            DisconnectHref = nas.Count == 1 ? $"{TargetsHref}/Edit?id={nas[0].Id}" : TargetsHref,
+            DisconnectHref = where,
         };
     }
 

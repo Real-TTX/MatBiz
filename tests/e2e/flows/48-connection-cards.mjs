@@ -78,6 +78,9 @@ export default async function connectionCards({ page, base, view, check, shot, n
   };
   const fits = async what => {
     check(await noOverflow(page), `${what} fits ${size.width} px`);
+    const short = await page.locator('#connections .mat-item__title:visible, #connections .mat-item__text:visible').evaluateAll(
+      parts => parts.filter(p => p.scrollWidth > p.clientWidth + 1 && p.clientWidth > 0).map(p => p.textContent.trim()));
+    check(short.length === 0, `${what} cuts no line of a row${short.length ? ` (${short.join(', ')})` : ''}`);
     // the page cuts what runs out of it: every button, row and card is measured, too
     const cut = await page.locator('main .mat-btn:visible, main .mat-item:visible, main .mat-card:visible, main table:visible').evaluateAll(
       (parts, width) => parts.filter(p => p.getBoundingClientRect().right > width).map(p => p.textContent.trim().slice(0, 40)), size.width);

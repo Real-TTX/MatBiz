@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: S
 depends: [C-02, C-04, K-16, K-19, K-20]
-status: offen
+status: fertig
 ---
 
 # C-10 · Karten auf „Verbindungen"
@@ -85,15 +85,15 @@ Geräte, jede als Karte mit Zustand, Fakten, „Prüfen" und dem Weg zu ihrer Ei
 
 ## Fertig, wenn
 
-- [ ] `ConnectionCardTests.Each_card_says_its_state_with_and_without_its_service` (je Karte zwei Fälle: eingerichtet, nicht eingerichtet).
-- [ ] `ConnectionCardTests.Checking_identity_reads_the_discovery_document_and_says_a_failure_in_words` (Fake `HttpMessageHandler`).
-- [ ] `ConnectionCardTests.Checking_mail_signs_in_without_sending` (Test-SMTP aus K-20; der Empfänger sieht keine Nachricht).
-- [ ] `ConnectionCardTests.The_nas_card_shows_seven_days_and_only_smb_targets`.
-- [ ] `ConnectionCardTests.An_administrator_disconnects_a_device_of_another_person_and_its_key_stops_working` (danach `401`).
-- [ ] Der Zähler „<n> von <m> verbunden" zählt die neuen Karten; „Alle prüfen" ruft jede Karte einmal.
-- [ ] Ende zu Ende (Rahmen aus F-06): Seite mit allen Karten bei 1440 px und 390 px ohne Querscrollen; die festen Wörter stehen da, nirgends
+- [x] `ConnectionCardTests.Each_card_says_its_state_with_and_without_its_service` (je Karte zwei Fälle: eingerichtet, nicht eingerichtet).
+- [x] `ConnectionCardTests.Checking_identity_reads_the_discovery_document_and_says_a_failure_in_words` (Fake `HttpMessageHandler`).
+- [x] `ConnectionCardTests.Checking_mail_signs_in_without_sending` (Test-SMTP aus K-20; der Empfänger sieht keine Nachricht).
+- [x] `ConnectionCardTests.The_nas_card_shows_seven_days_and_only_smb_targets`.
+- [x] `ConnectionCardTests.An_administrator_disconnects_a_device_of_another_person_and_its_key_stops_working` (danach `401`).
+- [x] Der Zähler „<n> von <m> verbunden" zählt die neuen Karten; „Alle prüfen" ruft jede Karte einmal.
+- [x] Ende zu Ende (Rahmen aus F-06): Seite mit allen Karten bei 1440 px und 390 px ohne Querscrollen; die festen Wörter stehen da, nirgends
       „Entfernen", „Netzwerkfreigabe" oder „Abmelden" auf einer Karte.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -124,6 +124,9 @@ Geräte, jede als Karte mit Zustand, Fakten, „Prüfen" und dem Weg zu ihrer Ei
 - **Wochenstreifen:** Der neueste beendete Lauf eines Tages zählt, in der Zeitzone der Installation. Läufe gehören über Plan und Zielnamen zu einem NAS.
 - **Ende zu Ende:** `tests/e2e/flows/48-connection-cards.mjs` mit einem kleinen SMTP-Server auf 127.0.0.1, einem NAS, das es nicht gibt, und drei Geräten, bei
   1440 px hell und 390 px dunkel.
+- **Eine neue Karte** (C-06, C-07, C-08): `IConnectionCard` mit `Hint` für den einen Satz, `CheckHere = true` für „Prüfen" auf der Karte, `DisconnectHref` für
+  die Seite mit „Trennen" und der Rückfrage. Nach einem Fehlschlag führt der Knopf der Karte dorthin, wo man ihn behebt. Die Liste aller Geräte steht im
+  Kern bereit (`IDevices.ListAsync`).
 
 Abweichungen:
 
