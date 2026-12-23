@@ -102,3 +102,40 @@ Geräte, jede als Karte mit Zustand, Fakten, „Prüfen" und dem Weg zu ihrer Ei
   (`ListAllAsync`, `RevokeAnyAsync`), C-05 ergänzt in `MailCard` nur die Zeilen zu MatCloud; keines der beiden baut eine eigene Karte.
 - Das Wort ist „NAS" (das NAS), das Feld heißt „Freigabe". Eine lokale Sicherung im Volume ist keine Verbindung und keine Karte.
 - Eine Karte fragt beim Öffnen der Seite nichts nach außen; nur „Prüfen" tut das (wie C-04 für MatCloud).
+
+## Umsetzung (23.12.2026)
+
+- **Contracts** 0.45.0, Ordner `Connections`: `ConnectionCardDto` bekommt `Size`, `Rows` (höchstens drei), `Strip` (höchstens sieben Tage), `Hint` (ein
+  Satz, was zu tun ist; er steht bei `Problem` als Warnung da), `CheckHere` („Prüfen" auf der Karte selbst) und `DisconnectHref` („Trennen" führt auf
+  diese Seite, auf der Karte endet nichts). Alles hat eine Vorgabe: Eine Karte ohne diese Angaben sieht aus wie vorher, auch die von MatCloud.
+  `ConnectionCheckDto.Note`: eine kurze Notiz der Prüfung für die eigene Karte (welcher Server, wie viele Sicherungen), nie ein Geheimnis.
+- **Kern:** `ConnectionsService.CheckAsync(id)` (eine Karte, für `?handler=CheckOne`), `ConnectionChecks.SaveAsync(id, state, messageKey, note)` mit der
+  vierten Einstellung `connections.<id>.checkNote`; `IMailTransport.Server` und `.CheckAsync` (Vorgabe: nichts zu prüfen), `MailErrors.KeyOf` (ein
+  Fehlschlag als Textschlüssel ohne Worte des Servers), `MailSettingsService.CheckedServer`/`CheckServerAsync`; `IAccounts.CountLinkedAsync`;
+  `IDevices.ListDefinition`/`ListAsync` (K-12).
+- **Host**, Ordner `Connections/Cards`: `IdentityCard` mit `IdentityProbe`, `MailCard`, `NasCard` (liest über `NasBackups` in `Backup`), `DevicesCard`; Seite
+  `/Settings/Connections/Devices`.
+- **Eine Prüfung gilt nur für das, was sie geprüft hat:** Wird Mailserver, NAS-Ziel oder die Adresse von MatIdentity geändert, ist die alte Prüfung weg (die
+  Notiz nennt, was gefragt wurde).
+- **Prüfen:** MatIdentity und Mail haben zehn Sekunden, jedes NAS-Ziel ebenso. SMB lässt sich nicht abbrechen; ein NAS, das hängt, läuft in einem eigenen
+  Bereich zu Ende, und niemand wartet darauf. Warum ein NAS nicht antwortet, sagt „Prüfen" auf der Seite des Ziels; die Karte sagt nur, dass es so ist.
+- **Ins Protokoll** kommt nur die Art des Fehlers. Der HTTP-Client der Prüfung von MatIdentity schreibt selbst nichts: Bei einer Antwort, die kein HTTP ist,
+  stünden deren Worte in der Ausnahme.
+- **Wochenstreifen:** Der neueste beendete Lauf eines Tages zählt, in der Zeitzone der Installation. Läufe gehören über Plan und Zielnamen zu einem NAS.
+- **Ende zu Ende:** `tests/e2e/flows/48-connection-cards.mjs` mit einem kleinen SMTP-Server auf 127.0.0.1, einem NAS, das es nicht gibt, und drei Geräten, bei
+  1440 px hell und 390 px dunkel.
+
+Abweichungen:
+
+- **MatCloud bleibt `Normal`** statt `Tall`: Die Karte sollte aussehen wie vorher, und so füllen die fünf Karten zwei Reihen ohne Lücke. `Tall` gibt es im
+  Vertrag und im Stil, ein Test zeichnet es; noch nutzt es keine Karte.
+- **Zeilen als Liste** (`mat-itemlist`) statt Tabelle mit `data-label`: So zeigt es das Mockup, und bei 390 px passt sie ohne Umbau.
+- **Kein „Trennen" bei MatIdentity:** `identity.oidc` lässt sich in MatPlatform 2.7.0 nicht von Hand setzen oder lösen; die Karte sagt „Über die Umgebung
+  eingestellt".
+- **„Endet die Sitzung in MatIdentity, endet sie auch hier"** statt „Abmelden in MatIdentity gilt auch hier": „Abmelden" darf auf keiner Karte stehen.
+- **Der Weg über MatCloud** macht die Karte Mail nicht „verbunden", er zählt schon bei MatCloud; sie sagt den Weg und bietet „Verbinden" an.
+- **Der letzte Fehlschlag** steht mit der Zeit da, ohne Grund (der kann Worte des Servers enthalten und steht im Protokoll der Mails), und nur für die Firma,
+  in der man gerade arbeitet.
+- **Geräte haben kein „Prüfen"** und keine Einstellungen `connections.devices.*`: Ein Gerät fragt MatBiz, nie umgekehrt; wann es das zuletzt tat, steht in der Zeile.
+- **Eine gescheiterte Sicherung** ist eine Zeile und ein Tag im Streifen, die Marke der Karte sagt nur, ob die Verbindung steht (wie bei MatCloud).
+- Der Text der Karte Mail sagt „Mails gehen über einen eigenen Mailserver", nicht dessen Adresse.
