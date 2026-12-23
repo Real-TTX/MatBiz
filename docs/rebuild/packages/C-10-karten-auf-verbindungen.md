@@ -132,6 +132,7 @@ Abweichungen:
 
 - **MatCloud bleibt `Normal`** statt `Tall`: Die Karte sollte aussehen wie vorher, und so füllen die fünf Karten zwei Reihen ohne Lücke. `Tall` gibt es im
   Vertrag und im Stil, ein Test zeichnet es; noch nutzt es keine Karte.
+- **Eine Zeile Stil** in `app.css` (`.biz-tall`): MatUi kann eine Karte über zwei Spalten ziehen, nicht über zwei Reihen. `LayoutTests` nennt sie als Ausnahme.
 - **Zeilen als Liste** (`mat-itemlist`) statt Tabelle mit `data-label`: So zeigt es das Mockup, und bei 390 px passt sie ohne Umbau.
 - **Kein „Trennen" bei MatIdentity:** `identity.oidc` lässt sich in MatPlatform 2.7.0 nicht von Hand setzen oder lösen; die Karte sagt „Über die Umgebung
   eingestellt".
