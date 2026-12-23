@@ -123,6 +123,11 @@
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
                     }
+                    @if (Model.Dispatch is { } dispatch)
+                    {
+                        <dt>@L["dispatch.Head"]</dt>
+                        <dd data-doc-dispatch><a href="@DispatchView.Href(d.Id)">@dispatch</a></dd>
+                    }
                     @if (d.StateReason is { Length: > 0 } reason)
                     {
                         <dt>@L["doc.Action.Reason"]</dt>

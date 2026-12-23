@@ -661,6 +661,7 @@ internal sealed partial class DocumentService
         CanWrite = Actor.Has(d.WritePermission),
         CanIssue = Actor.Has(d.IssuePermission),
         SupportsEInvoice = d.SupportsEInvoice,
+        CanBeSent = d.MailTemplate is not null,
         PagePath = d.PagePath,
         HasSupplyDate = d.HasSupplyDate,
         HasValidUntil = d.HasValidUntil,

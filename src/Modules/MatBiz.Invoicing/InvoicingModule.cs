@@ -10,6 +10,7 @@ using MatBiz.Invoicing.Business;
 using MatBiz.Invoicing.Data;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Home;
@@ -105,6 +106,8 @@ public sealed class InvoicingModule : BizModule
         .Provides<IInvoiceReader, InvoiceReader>()
         .DocumentType<InvoicingHandler>(Invoice)
         .DocumentType<InvoicingHandler>(CreditNote)
+        .DocumentMailTemplate(InvoicingDocuments.Invoice, "invoicing.Mail.Invoice")
+        .DocumentMailTemplate(InvoicingDocuments.CreditNote, "invoicing.Mail.CreditNote")
         .DocumentValidator<InvoicingValidator>()
         .PrintCustomizer<CreditNotePrint>()
         .RecordType(InvoicingDocuments.Invoice, "invoicing.Record.Invoice", InvoiceIcon, InvoicePages + "/Details?id={id}", Read)
@@ -154,6 +157,7 @@ public sealed class InvoicingModule : BizModule
         EInvoiceByContact = true,
         SupplyDateAtIssue = true,
         HasValidUntil = false,
+        MailTemplate = InvoicingDocuments.Invoice,
         RecordType = InvoicingDocuments.Invoice,
         ReadPermission = Read,
         WritePermission = Write,
@@ -186,6 +190,7 @@ public sealed class InvoicingModule : BizModule
         SupplyDateAtIssue = true,
         HasValidUntil = false,
         HasDueDate = false,
+        MailTemplate = InvoicingDocuments.CreditNote,
         RecordType = InvoicingDocuments.CreditNote,
         ReadPermission = Read,
         WritePermission = Write,

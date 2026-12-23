@@ -73,11 +73,7 @@ internal sealed class AccountMailService(
     private DateTime Now => host.Clock.GetUtcNow().UtcDateTime;
 
     /// <summary>The public address of MatBiz without a trailing slash (<c>MAT_PUBLIC_URL</c> wins over <c>publicUrl</c>); null when there is none.</summary>
-    public string? PublicUrl()
-    {
-        var value = settings.Get(KernelSettings.PublicUrl)?.Trim().TrimEnd('/');
-        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? value : null;
-    }
+    public string? PublicUrl() => KernelSettings.PublicUrlOf(settings);
 
     /// <summary>
     /// Whether mails with links go out at all: for an invitation, which works for seven days and may wait, and for the page "Forgot your password?". A pause

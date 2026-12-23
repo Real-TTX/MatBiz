@@ -550,6 +550,9 @@ public record DocumentListItem
 
     public required string Currency { get; init; }
 
+    /// <summary>The day it went to the customer last (V-11); null while it did not.</summary>
+    public DateOnly? LastSentDate { get; init; }
+
     public long Revision { get; init; }
 
     public DateTime Updated { get; init; }
@@ -765,6 +768,9 @@ public sealed record DocumentTypeDto
     /// <summary>Whether its documents can be e-invoices (V-08: invoices and credit notes).</summary>
     public bool SupportsEInvoice { get; init; }
 
+    /// <summary>Whether its issued documents can be sent and shared (V-11).</summary>
+    public bool CanBeSent { get; init; }
+
     /// <summary>Whether its documents have a date or a period of supply.</summary>
     public bool HasSupplyDate { get; init; } = true;
 
@@ -811,6 +817,12 @@ public static class DocumentEvents
 {
     /// <summary>A draft was deleted (payload <see cref="DocumentDeletedEvent"/>): modules let go of what they reserved for it.</summary>
     public const string Deleted = "kernel.document.deleted";
+
+    /// <summary>A document went out: its mail, or somebody noted another way (payload <see cref="DocumentSentEvent"/>, V-11).</summary>
+    public const string Sent = "kernel.document.sent";
+
+    /// <summary>A link to a document was made (payload <see cref="DocumentSharedEvent"/>, V-11).</summary>
+    public const string Shared = "kernel.document.shared";
 
     /// <summary>The version of the payload.</summary>
     public const int Version = 1;

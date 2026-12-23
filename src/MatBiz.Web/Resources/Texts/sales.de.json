@@ -144,5 +144,14 @@
   "sales.Demo.Cafe": "Beschallung Gastraum und Hörecke",
   "sales.Demo.Cafe.Text": "Montage außerhalb der Öffnungszeiten; abgerechnet werden die Stunden laut Stundenzettel.",
   "sales.Demo.Cafe.Discount": "Nachlass auf runden Endbetrag",
-  "sales.Demo.Cafe.Closing": "Lieferung und Montage in der zweiten Januarwoche. Die Deckenlautsprecher werden in die vorhandene Abhangdecke eingebaut; Kabelwege nach Absprache vor Ort."
+  "sales.Demo.Cafe.Closing": "Lieferung und Montage in der zweiten Januarwoche. Die Deckenlautsprecher werden in die vorhandene Abhangdecke eingebaut; Kabelwege nach Absprache vor Ort.",
+  "sales.Mail.Quote": "Angebot",
+  "sales.Mail.Quote.Subject": "Angebot {Number}",
+  "sales.Mail.Quote.Body": "Guten Tag,\n\nvielen Dank für Ihre Anfrage. Im Anhang finden Sie unser Angebot {Number} vom {Date} über {Amount}.\nDas Angebot gilt bis zum {ValidUntil}.\n\nMit freundlichen Grüßen\n{Company}",
+  "sales.Mail.Order": "Auftragsbestätigung",
+  "sales.Mail.Order.Subject": "Auftragsbestätigung {Number}",
+  "sales.Mail.Order.Body": "Guten Tag,\n\nvielen Dank für Ihren Auftrag. Im Anhang finden Sie unsere Auftragsbestätigung {Number} vom {Date} über {Amount}.\n\nMit freundlichen Grüßen\n{Company}",
+  "sales.Mail.Delivery": "Lieferschein",
+  "sales.Mail.Delivery.Subject": "Lieferschein {Number}",
+  "sales.Mail.Delivery.Body": "Guten Tag,\n\nim Anhang finden Sie unseren Lieferschein {Number} vom {Date}.\n\nMit freundlichen Grüßen\n{Company}"
 }

@@ -100,5 +100,8 @@ public sealed class SalesApi : IModuleApi
         }))
             .RequireRight(SalesModule.DeliveriesRead)
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf");
+
+        // V-11: sending and sharing, the same as for every document
+        DispatchApi.Map(module, SalesDocuments.Delivery);
     }
 }

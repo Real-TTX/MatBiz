@@ -5,7 +5,7 @@
      connection the last state of a list stays readable. Such a copy is marked (data-offline-copy on <html>, with the time it was loaded);
      pwa.js says so and reloads it when the connection is back. Without a copy the offline page /Offline explains it.
    - Never from the cache and never kept: anything but GET, the APIs, the sign-in and the account, files, the API contract, the sign-out of
-     MatIdentity, this worker, every answer that is not an HTML page (PDF, XML, CSV) and every redirect. Writing without a connection does
+     MatIdentity, this worker, the documents behind a link and the page that shows the links (V-11), every answer that is not an HTML page (PDF, XML, CSV) and every redirect. Writing without a connection does
      not exist: numbers, stock and documents are decided by the server.
    - The kept pages hold the data of one person in one company: pwa.js clears them (message clear-pages) when somebody signs out, on the
      sign-in page and when the company changes.
@@ -21,7 +21,7 @@ var MAX_PAGES = 60;
 var NETWORK_TIMEOUT = 6000;
 
 /* Paths that are never answered from a cache and never kept (tests/MatBiz.Tests/Pwa/PwaTests.cs reads this list). */
-var NEVER = ['/api', '/Account', '/Files', '/openapi', '/signout-backchannel', '/signin-oidc', '/signout-callback-oidc', '/Company', '/Offline', '/sw.js'];
+var NEVER = ['/api', '/Account', '/Files', '/openapi', '/signout-backchannel', '/signin-oidc', '/signout-callback-oidc', '/Company', '/Offline', '/sw.js', '/s', '/doc/Dispatch'];
 
 /* Files of the interface that come from the cache first. */
 var STATIC_FOLDERS = ['/_content/MatUi/', '/_content/MatBiz.Web/', '/css/', '/js/', '/img/'];

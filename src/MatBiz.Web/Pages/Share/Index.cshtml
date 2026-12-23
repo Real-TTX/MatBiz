@@ -1,0 +1,101 @@
+@page "/s/{token}"
+@model MatBiz.Web.Pages.Share.IndexModel
+@using MatBiz.Contracts.Documents
+@inject MatBiz.Kernel.Hosting.IBizHost Host
+@{
+    Layout = Host.PublicLayout;
+    var s = Model.Shared;
+    ViewData["Language"] = s.Language;
+    ViewData["Title"] = s.Document?.Title ?? (s.NeedsPassword ? Model.T("doc.Shared.Password.Title") : Model.T("doc.Shared.Gone"));
+}
+@if (s.Document is { } d)
+{
+    <main class="mat-container mat-container--narrow mat-stack mat-py-4" id="main" data-shared="document">
+        <div class="mat-card">
+            <div class="mat-card__body mat-stack">
+                <div class="mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-4">
+                    <div>
+                        <h1 class="mat-text-break">@d.Title</h1>
+                        <p class="mat-muted">@Model.T("doc.Shared.From", s.CompanyName)</p>
+                    </div>
+                    @if (s.HasLogo)
+                    {
+                        <img class="biz-shared-logo" src="@Model.Href?handler=Logo" alt="@s.CompanyName" />
+                    }
+                </div>
+                @if (d.Message is { } message)
+                {
+                    <p class="mat-text-break biz-lines">@message</p>
+                }
+                <dl class="mat-kv">
+                    @if (d.Amount is { } amount)
+                    {
+                        <dt>@Model.T("doc.Shared.Amount")</dt>
+                        <dd class="mat-nowrap"><strong data-shared-amount>@amount</strong></dd>
+                    }
+                    <dt>@Model.T("doc.Shared.Date")</dt>
+                    <dd class="mat-nowrap">@d.Date</dd>
+                    @if (d.DueDate is { } due)
+                    {
+                        <dt>@Model.T("doc.Shared.DueDate")</dt>
+                        <dd class="mat-nowrap">@due</dd>
+                    }
+                    @if (d.ValidUntil is { } until)
+                    {
+                        <dt>@Model.T("doc.Shared.ValidUntil")</dt>
+                        <dd class="mat-nowrap">@until</dd>
+                    }
+                </dl>
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <a class="mat-btn mat-btn--primary" href="@Model.Href?handler=Pdf" data-shared-pdf>@UiHtml.Icon("download")<span>@Model.T("doc.Shared.Pdf")</span></a>
+                    @if (d.HasXml)
+                    {
+                        <a class="mat-btn mat-btn--secondary" href="@Model.Href?handler=Xml" data-shared-xml>@UiHtml.Icon("file-text")<span>@Model.T("doc.Shared.EInvoice")</span></a>
+                    }
+                </div>
+            </div>
+        </div>
+        @for (var i = 1; i <= d.PageCount; i++)
+        {
+            <img class="mat-img mat-w-100 biz-shared-page" src="@Model.Href?handler=Page&amp;page=@i" loading="@(i == 1 ? "eager" : "lazy")" alt="@Model.T("doc.Shared.Page", i, d.PageCount)" data-shared-page="@i" />
+        }
+    </main>
+}
+else
+{
+    <main class="mat-auth" id="main" data-shared="@(s.NeedsPassword ? "password" : s.State.ToString())">
+        <div class="mat-auth__card">
+            <div class="mat-auth__brand">
+                @if (s.HasLogo)
+                {
+                    <img class="biz-shared-logo" src="@Model.Href?handler=Logo" alt="@s.CompanyName" />
+                }
+                <h1>@ViewData["Title"]</h1>
+                @if (s.CompanyName.Length > 0)
+                {
+                    <p class="mat-muted">@Model.T("doc.Shared.From", s.CompanyName)</p>
+                }
+            </div>
+            @if (s is { NeedsPassword: true, LockedMinutes: { } minutes })
+            {
+                <div class="mat-alert mat-alert--warning" role="alert" data-shared-locked>@UiHtml.Icon("alert")<div class="mat-alert__body">@Model.T("doc.Shared.Locked", minutes)</div></div>
+            }
+            else if (s.NeedsPassword)
+            {
+                if (Model.Problem is { } problem)
+                {
+                    <div class="mat-alert mat-alert--danger" role="alert" data-shared-wrong>@UiHtml.Icon("alert")<div class="mat-alert__body">@problem</div></div>
+                }
+                <form class="mat-form" method="post" action="@Model.Href" asp-antiforgery="true" novalidate id="shared-password">
+                    <p>@Model.T("doc.Shared.Password.Text")</p>
+                    <mat-field name="Password" kind="password" label="@Model.T("doc.Shared.Password")" maxlength="100" autocomplete="off" required autofocus full />
+                    <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Model.T("doc.Shared.Password.Open")</button>
+                </form>
+            }
+            else if (s.State != ShareState.Unknown)
+            {
+                <p class="mat-text-center" data-shared-ended>@Model.T("doc.Shared." + s.State)</p>
+            }
+        </div>
+    </main>
+}

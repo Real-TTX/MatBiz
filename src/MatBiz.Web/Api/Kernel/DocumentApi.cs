@@ -56,6 +56,7 @@ public static class DocumentApi
     /// (<see cref="PriceModeInput"/> → <see cref="PriceModeResult"/>), all three with the right to write the type. A module with a list of its own
     /// under the same address (V-09: invoices and credit notes in one) says <paramref name="list"/> false; one whose documents mostly lead to one other
     /// type (W-02: an order to its delivery notes) names it as <paramref name="openFor"/>: what <c>open-quantities</c> means without a <c>target</c>.
+    /// A type that names a mail template also gets its sending and sharing (V-11, <see cref="DispatchApi"/>).
     /// </summary>
     /// <exception cref="InvalidOperationException">No installed module declares <paramref name="typeId"/>, or it belongs to another module.</exception>
     public static RouteGroupBuilder MapDocumentType(RouteGroupBuilder module, string typeId, Func<IServiceProvider, DocumentDefaults>? defaults = null, bool list = true, string? openFor = null)
@@ -181,6 +182,7 @@ public static class DocumentApi
             .Produces<List<DocumentOpenQuantity>>();
 
         MapOutput(group, typeId, type.ReadPermission);
+        DispatchApi.Map(module, typeId);
         return group;
     }
 

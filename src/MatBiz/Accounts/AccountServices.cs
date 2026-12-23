@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using SharePage = MatBiz.Web.Pages.Share.IndexModel;
 
 namespace MatBiz.Host.Accounts;
 
@@ -94,6 +95,13 @@ internal static class AccountServices
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = SignInPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
 
                 // a request without an address comes from inside the process (the tests' server), never from a browser
+                : RateLimitPartition.GetNoLimiter("local"));
+
+            // V-11: the pages of the links, open to everybody: nobody tries tokens or passwords by the thousand, and a document with many pages still loads
+            limiter.AddPolicy(SharePage.RateLimit, http => http.Connection.RemoteIpAddress is { } address
+                ? RateLimitPartition.GetFixedWindowLimiter(
+                    address.ToString(),
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = SharePage.PerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
                 : RateLimitPartition.GetNoLimiter("local"));
         });
 

@@ -97,6 +97,12 @@ public interface IBizHost
     /// <summary>The layout of the host that MatBiz's pages are drawn in.</summary>
     string Layout { get; }
 
+    /// <summary>
+    /// The host's layout for a page somebody without an account reads (V-11, a shared document): no menu, no installable app, nothing of the person who is signed in.
+    /// The page says its language in <c>ViewData["Language"]</c>.
+    /// </summary>
+    string PublicLayout => "_LayoutPublic";
+
     /// <summary>Acts as <paramref name="actor"/> until the result is disposed (background work, tests); scopes nest.</summary>
     IDisposable RunAs(BizActor actor);
 }

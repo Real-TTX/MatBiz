@@ -74,5 +74,22 @@ public sealed class ShellRoot(HtmlEncoder encoder, IHttpContextAccessor accessor
         return new HtmlString(string.Join(' ', parts));
     }
 
+    /// <summary>
+    /// The attributes of a page for somebody without an account (V-11): in <paramref name="language"/>, the language of the document, with nothing of the installable app
+    /// and nothing of a session.
+    /// </summary>
+    public IHtmlContent PublicAttributes(string language)
+    {
+        var parts = new List<string>
+        {
+            Attribute("lang", language),
+            Attribute("data-app", AppPlatform.AppId),
+            Attribute("data-look", Look),
+            Attribute("data-density", Density),
+        };
+        parts.AddRange(Words.Where(w => w.Attribute.StartsWith("data-msg-", StringComparison.Ordinal)).Select(w => Attribute(w.Attribute, Text.In(language, w.Key))));
+        return new HtmlString(string.Join(' ', parts));
+    }
+
     private string Attribute(string name, string value) => $"{name}=\"{encoder.Encode(value)}\"";
 }

@@ -1,0 +1,41 @@
+@page
+@model MatBiz.Web.Pages.Doc.ShareModel
+@using MatBiz.Kernel.Documents.Dispatch
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["dispatch.Share.Title", Model.Name].Value;
+    ViewData["Crumbs"] = Model.Crumbs(L["dispatch.Action.Share"].Value);
+    ViewData["ActiveHref"] = Model.Type.PagePath;
+    ViewData["Width"] = "narrow";
+}
+@if (!Model.CanShare)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" data-share-nourl>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <p>@(Model.IsAdmin ? L["dispatch.Share.NoUrl"] : L["dispatch.Share.NoUrl.Ask"])</p>
+            @if (Model.IsAdmin)
+            {
+                <a class="mat-btn mat-btn--primary mat-btn--sm" href="/Settings/General">@UiHtml.Icon("settings")<span>@L["dispatch.Share.NoUrl.Open"]</span></a>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <form class="mat-form" method="post" novalidate id="doc-share">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="RecipientName" label="@L["dispatch.Share.Recipient"]" hint="@L["dispatch.Share.Recipient.Hint"]" value="@Model.RecipientName" maxlength="200" autocomplete="off" optional />
+                <mat-field name="Days" label="@L["dispatch.Share.Days"]" value="@Model.Days" inputmode="numeric" maxlength="3" required />
+                <mat-field name="Heading" label="@L["dispatch.Share.Heading"]" value="@Model.Heading" placeholder="@Model.Name" maxlength="200" autocomplete="off" optional full />
+                <mat-field name="Message" kind="textarea" label="@L["dispatch.Share.Message"]" value="@Model.Message" rows="3" maxlength="2000" optional full />
+                <mat-field name="Password" kind="password" label="@L["dispatch.Share.Password"]" maxlength="@DocumentShareService.MaxPassword" autocomplete="new-password" optional full />
+            </div>
+        </div>
+        <mat-buttons save="@L["dispatch.Share.Submit"].Value" back="@DispatchView.Href(Model.Id)" />
+    </form>
+}

@@ -104,6 +104,12 @@ public sealed class IndexModel(IServiceProvider services, InvoiceService invoice
             return (T("invoicing.Panel.Overdue"), DocumentFormat.Pill(DocumentTone.Danger));
         }
 
+        // V-11: of an invoice nobody has paid anything on yet, that it went out says more than that it was issued
+        if (item.State == InvoiceStates.Issued && item.LastSentDate is not null)
+        {
+            return (T("dispatch.State.Sent"), DocumentFormat.Pill(DocumentTone.Info));
+        }
+
         return _states.TryGetValue((item.TypeId, item.State), out var state)
             ? (state.Label, DocumentFormat.Pill(state.Tone))
             : (item.State, DocumentFormat.Pill(DocumentTone.Neutral));

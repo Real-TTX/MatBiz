@@ -144,5 +144,14 @@
   "sales.Demo.Cafe": "Sound for the dining room and the listening corner",
   "sales.Demo.Cafe.Text": "Installation outside opening hours; the hours on the time sheet are billed.",
   "sales.Demo.Cafe.Discount": "Discount to a round total",
-  "sales.Demo.Cafe.Closing": "Delivery and installation in the second week of January. The ceiling speakers go into the existing suspended ceiling; cable routes as agreed on site."
+  "sales.Demo.Cafe.Closing": "Delivery and installation in the second week of January. The ceiling speakers go into the existing suspended ceiling; cable routes as agreed on site.",
+  "sales.Mail.Quote": "Quote",
+  "sales.Mail.Quote.Subject": "Quote {Number}",
+  "sales.Mail.Quote.Body": "Hello,\n\nthank you for your enquiry. Please find attached our quote {Number} of {Date} for {Amount}.\nThe quote is valid until {ValidUntil}.\n\nKind regards\n{Company}",
+  "sales.Mail.Order": "Order confirmation",
+  "sales.Mail.Order.Subject": "Order confirmation {Number}",
+  "sales.Mail.Order.Body": "Hello,\n\nthank you for your order. Please find attached our order confirmation {Number} of {Date} for {Amount}.\n\nKind regards\n{Company}",
+  "sales.Mail.Delivery": "Delivery note",
+  "sales.Mail.Delivery.Subject": "Delivery note {Number}",
+  "sales.Mail.Delivery.Body": "Hello,\n\nplease find attached our delivery note {Number} of {Date}.\n\nKind regards\n{Company}"
 }

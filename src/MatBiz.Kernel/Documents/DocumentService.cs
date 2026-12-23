@@ -99,6 +99,7 @@ internal sealed partial class DocumentService(
                 NetTotal = unpriced.Contains(d.TypeId) ? 0m : d.NetTotal,
                 GrossTotal = unpriced.Contains(d.TypeId) ? 0m : d.GrossTotal,
                 Currency = d.Currency,
+                LastSentDate = d.LastSentDate,
                 Revision = d.Revision,
                 Updated = d.UpdateDate,
             })
@@ -349,8 +350,7 @@ internal sealed partial class DocumentService(
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
         Actor.Demand(type.WritePermission);
-        document.FirstSentDate ??= sentAt;
-        document.LastSentDate = sentAt;
+        document.SetSent(sentAt);
         await db.SaveChangesAsync(ct);
         return ToDto(document, type, document.IsFixed ? [] : await ComputeAsync(document, type, LineStage.Draft, [], ct));
     }

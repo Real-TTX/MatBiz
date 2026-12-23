@@ -1,0 +1,31 @@
+@inject Assets Toolkit
+@inject ShellRoot Root
+@{
+    // A page for somebody without an account (a shared document, V-11; IBizHost.PublicLayout): MatUi and the page, no menu, no installable app, no name of ours in the
+    // title. ViewData["Language"] is the language of the page.
+    var language = ViewData["Language"] as string ?? BizLanguages.Current;
+}
+<!DOCTYPE html>
+<html @Root.PublicAttributes(language)>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>@ViewData["Title"]</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <script src="@UiAssets.BootScript" asp-append-version="true"></script>
+    @foreach (var stylesheet in UiAssets.Stylesheets)
+    {
+        <link rel="stylesheet" href="@stylesheet" asp-append-version="true" />
+    }
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+</head>
+<body>
+    @Html.Raw(Toolkit.Sprite)
+    @RenderBody()
+    <script src="@UiAssets.Script" asp-append-version="true"></script>
+</body>
+</html>

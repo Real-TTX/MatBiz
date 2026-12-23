@@ -1,0 +1,22 @@
+@page
+@model MatBiz.Web.Pages.Doc.SentModel
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["dispatch.Mark.Title", Model.Name].Value;
+    ViewData["Crumbs"] = Model.Crumbs(L["dispatch.Action.Mark"].Value);
+    ViewData["ActiveHref"] = Model.Type.PagePath;
+    ViewData["Width"] = "narrow";
+    var channels = MatBiz.Web.Pages.Doc.SentModel.Channels.Select(c => new Choice(c.ToString(), L["dispatch.Channel." + c].Value)).ToList();
+}
+<form class="mat-form" method="post" novalidate id="doc-sent">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Channel" kind="select" label="@L["dispatch.Mark.Channel"]" value="@Model.Channel.ToString()" options="channels" required full />
+            <mat-field name="Note" label="@L["dispatch.Mark.Note"]" value="@Model.Note" maxlength="500" autocomplete="off" optional full />
+        </div>
+    </div>
+    <mat-buttons save="@L["dispatch.Mark.Submit"].Value" back="@DispatchView.Href(Model.Id)" />
+</form>

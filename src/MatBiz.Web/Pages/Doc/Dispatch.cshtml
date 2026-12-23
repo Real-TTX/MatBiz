@@ -1,0 +1,127 @@
+@page
+@model MatBiz.Web.Pages.Doc.DispatchModel
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Hosting
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Name;
+    ViewData["ActiveHref"] = Model.Type.PagePath;
+    if (Model.Head is not null)
+    {
+        ViewData["OwnHead"] = true;
+    }
+    else
+    {
+        ViewData["Crumbs"] = new List<(string, string?)> { (Model.Name, Model.DetailsHref), (L["dispatch.Tab"].Value, null) };
+    }
+
+    var waits = Model.Dispatches.FirstOrDefault(d => d.Channel == DispatchChannel.Mail)?.State == DispatchState.Waiting;
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+<div class="mat-stack">
+    <div class="mat-card" data-dispatches>
+        <div class="mat-card__head mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-2">
+            <h2 class="mat-card__title">@L["dispatch.List.Title"]</h2>
+            @if (Model.MaySend)
+            {
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Sent?id=@Model.Id" data-mark-sent>@UiHtml.Icon("check")<span>@L["dispatch.Action.Mark"]</span></a>
+                    @if (!waits)
+                    {
+                        <a class="mat-btn mat-btn--primary mat-btn--sm" href="/doc/Send?id=@Model.Id" data-send>@UiHtml.Icon("mail")<span>@(Model.Dispatches.Any(d => d.Channel == DispatchChannel.Mail) ? L["dispatch.Action.Resend"] : L["dispatch.Action.Send"])</span></a>
+                    }
+                </div>
+            }
+        </div>
+        @if (Model.Dispatches.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["dispatch.List.Empty"]</p></div>
+        }
+        else
+        {
+            <div class="mat-card__body mat-stack">
+                @foreach (var d in Model.Dispatches)
+                {
+                    <div class="mat-stack mat-stack--sm" data-dispatch="@d.State" data-channel="@d.Channel">
+                        <div class="mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-2">
+                            <strong class="mat-text-break">@L["dispatch.Channel." + d.Channel]@if (d.To is { } to)
+                                {
+                                    <text> @L["dispatch.List.To", to]</text>
+                                }</strong>
+                            <span class="@DispatchView.Pill(d.State)">@L["dispatch.State." + d.State]</span>
+                        </div>
+                        <small class="mat-muted mat-text-break">@string.Join(" \u00b7 ", new[]
+                            {
+                                UiDates.Stamp(d.Sent ?? d.Created),
+                                d.Subject,
+                                d.Note,
+                                d.Cc is { } cc ? L["dispatch.List.Copy", cc].Value : null,
+                                d.Attachments.Count == 0 ? null : string.Join(", ", d.Attachments.Select(a => a.FileName)),
+                                d.ShareId is null ? null : L["dispatch.List.WithLink"].Value,
+                                d.IsAutomatic ? L["dispatch.List.Automatic"].Value : null,
+                                d.Attempts > 1 ? L["dispatch.List.Attempts", d.Attempts].Value : null,
+                            }.Where(t => !string.IsNullOrEmpty(t)))</small>
+                        @if (d.State == DispatchState.Unclear)
+                        {
+                            <div class="mat-alert mat-alert--warning" role="alert" data-dispatch-unclear>@UiHtml.Icon("alert")<div class="mat-alert__body">@L["dispatch.Send.Unclear", d.To ?? string.Empty]</div></div>
+                        }
+                        else if (d.Error is { Length: > 0 } error)
+                        {
+                            <div class="mat-alert mat-alert--@(d.State == DispatchState.Failed ? "danger" : "info")" role="alert" data-dispatch-error>@UiHtml.Icon("alert")<div class="mat-alert__body">@error</div></div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    <div class="mat-card" data-shares>
+        <div class="mat-card__head mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-2">
+            <h2 class="mat-card__title">@L["dispatch.Shares.Title"]</h2>
+            @if (Model.MaySend)
+            {
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Share?id=@Model.Id" data-share-new>@UiHtml.Icon("share")<span>@L["dispatch.Action.Share"]</span></a>
+            }
+        </div>
+        @if (Model.Shares.Count == 0)
+        {
+            <div class="mat-card__body"><p class="mat-muted">@L["dispatch.Shares.Empty"]</p></div>
+        }
+        else
+        {
+            <div class="mat-card__body mat-stack">
+                @foreach (var s in Model.Shares)
+                {
+                    <div class="mat-stack mat-stack--sm" data-share="@s.State">
+                        <div class="mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-2">
+                            <strong class="mat-text-break">@(s.RecipientName ?? s.Title ?? Model.Name)</strong>
+                            <span class="@DispatchView.Pill(s.State)">@L["dispatch.ShareState." + s.State]</span>
+                        </div>
+                        <small class="mat-muted mat-text-break">@string.Join(" \u00b7 ", new[]
+                            {
+                                L["dispatch.Share.Until", UiDates.Stamp(s.Expires)].Value,
+                                s.HasPassword ? L["dispatch.Share.HasPassword"].Value : null,
+                                L["dispatch.Share.Views", s.ViewCount].Value,
+                            }.Where(t => t is not null))</small>
+                        @if (s.State == ShareState.Active && Model.Type.CanWrite)
+                        {
+                            <div class="mat-btn-row mat-btn-row--plain">
+                                @if (s.Url is { } url)
+                                {
+                                    <button type="button" class="mat-btn mat-btn--secondary mat-btn--sm" data-copy="@url" data-share-link>@UiHtml.Icon("copy")<span>@L["dispatch.Share.Copy"]</span></button>
+                                }
+                                <form method="post" asp-page-handler="Revoke" asp-route-id="@Model.Id">
+                                    <input type="hidden" name="share" value="@s.Id" />
+                                    <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" data-confirm="@L["dispatch.Share.RevokeConfirm"]">@L["dispatch.Share.Revoke"]</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

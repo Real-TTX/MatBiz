@@ -75,5 +75,7 @@
   "events.Event.CompanyChanged": "Die Stammdaten, ein Bankkonto oder das Logo einer Firma haben sich geändert, oder sie ist wieder in Gebrauch.",
   "events.Event.CompanyDeactivated": "Eine Firma wurde stillgelegt.",
   "events.Event.DocumentDeleted": "Ein Belegentwurf wurde gelöscht.",
+  "events.Event.DocumentSent": "Ein Beleg wurde versendet.",
+  "events.Event.DocumentShared": "Ein Beleg wurde mit einem Link freigegeben.",
   "events.Event.WebhookTest": "Eine Testnachricht an einen einzelnen Webhook („Test senden“)."
 }

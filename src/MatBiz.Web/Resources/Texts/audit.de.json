@@ -50,6 +50,7 @@
   "audit.Record.stock.setting": "Meldebestand",
   "audit.Record.kernel.attachment": "Datei",
   "audit.Record.kernel.documentLine": "Position",
+  "audit.Record.kernel.documentShare": "Freigabe",
   "audit.Record.staff.workSession": "Arbeitszeit",
   "audit.Error.Forbidden": "Du darfst das Audit-Log nicht lesen.",
   "audit.Record.payments.allocation": "Zuordnung",

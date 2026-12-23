@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Pages.Company.Shares.IndexModel
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Hosting
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["dispatch.Shares.Title"].Value;
+    ViewData["PageSub"] = L["dispatch.Shares.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["dispatch.Shares.Title"].Value, null) };
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ShareListItem>("document", @<text>@if (item.Href is { } href) { <a href="@href">@item.TypeName @item.Number</a> } else { <text>@item.TypeName @item.Number</text> }</text>),
+            BizTable.Column<ShareListItem>("recipient", @<text>@(item.RecipientName ?? "\u2013")</text>),
+            BizTable.Column<ShareListItem>("state", @<div class="mat-d-flex mat-flex-wrap mat-items-center mat-gap-2">
+                <span class="@DispatchView.Pill(item.State)">@L["dispatch.ShareState." + item.State]</span>
+                @if (item.State == ShareState.Active)
+                {
+                    <form method="post" asp-page-handler="Revoke">
+                        <input type="hidden" name="share" value="@item.Id" />
+                        <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" data-confirm="@L["dispatch.Share.RevokeConfirm"]">@L["dispatch.Share.Revoke"]</button>
+                    </form>
+                }
+            </div>),
+            BizTable.Column<ShareListItem>("created", @<span class="mat-nowrap">@UiDates.Stamp(item.Created)</span>, hideOnPhone: true),
+            BizTable.Column<ShareListItem>("expires", @<span class="mat-nowrap">@UiDates.Stamp(item.Expires)</span>),
+            BizTable.Column<ShareListItem>("views", @<text>@item.ViewCount</text>, keepLabel: true),
+        ]);
+}
+<div class="mat-list" id="company-shares">
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("share", L["dispatch.Shares.Empty"].Value, L["dispatch.Shares.Empty.Text"].Value, null, null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -1,0 +1,70 @@
+@page
+@model MatBiz.Web.Pages.Doc.SendModel
+@using MatBiz.Contracts.Documents
+@using MatBiz.Contracts.Rights
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Hosting
+@{
+    Layout = "_BizLayout";
+    var p = Model.Proposal;
+    var last = p.Last;
+    var waits = last?.State == DispatchState.Waiting;
+    ViewData["Title"] = L["dispatch.Send.Title", Model.Name].Value;
+    ViewData["Crumbs"] = Model.Crumbs(L["dispatch.Action.Send"].Value);
+    ViewData["ActiveHref"] = Model.Type.PagePath;
+    ViewData["Width"] = "narrow";
+}
+@if (!p.CanMail)
+{
+    var may = Model.Has(KernelRights.MailManage);
+    <div class="mat-alert mat-alert--warning" role="alert" data-send-nomail>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <p>@(may ? L["dispatch.Send.NoMail"] : L["dispatch.Send.NoMail.Ask"])</p>
+            <div class="mat-btn-row mat-btn-row--plain">
+                @if (may)
+                {
+                    <a class="mat-btn mat-btn--primary mat-btn--sm" href="/Settings/Mail">@UiHtml.Icon("settings")<span>@L["dispatch.Send.NoMail.Open"]</span></a>
+                }
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/File?id=@Model.Id&amp;kind=pdf" target="_blank" rel="noopener">@UiHtml.Icon("download")<span>@L["doc.View.Pdf"]</span></a>
+                @if (Model.Document.EInvoiceFormat != EInvoiceFormat.None)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/File?id=@Model.Id&amp;kind=xml">@UiHtml.Icon("file-text")<span>@L["doc.Head.EInvoice"]</span></a>
+                }
+            </div>
+        </div>
+    </div>
+}
+else if (last is not null)
+{
+    var (tone, text) = last.State switch
+    {
+        DispatchState.Waiting => ("info", L["dispatch.Send.Waiting", last.To ?? string.Empty].Value),
+        DispatchState.Unclear => ("warning", L["dispatch.Send.Unclear", last.To ?? string.Empty].Value),
+        DispatchState.Failed => ("danger", L["dispatch.Send.Failed", last.To ?? string.Empty, last.Error ?? string.Empty].Value),
+        _ => ("info", L["dispatch.Send.Sent", last.To ?? string.Empty, UiDates.Stamp(last.Sent ?? last.Created)].Value),
+    };
+    <div class="mat-alert mat-alert--@tone" role="@(tone == "info" ? "note" : "alert")" data-send-last="@last.State">@UiHtml.Icon(tone == "info" ? "info" : "alert")<div class="mat-alert__body">@text</div></div>
+}
+@if (p.CanMail && !waits)
+{
+    <form class="mat-form" method="post" novalidate id="doc-send">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Attempt" value="@p.Attempt" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="To" label="@L["dispatch.Send.To"]" value="@Model.To" inputmode="email" maxlength="1000" autocomplete="off" required msg-required="@L["dispatch.Error.NoAddress"]" full />
+                <mat-field name="Cc" label="@L["dispatch.Send.Cc"]" value="@Model.Cc" inputmode="email" maxlength="1000" autocomplete="off" optional full />
+                <mat-field name="Subject" label="@L["dispatch.Send.Subject"]" value="@Model.Subject" maxlength="300" autocomplete="off" full />
+                <mat-field name="Body" kind="textarea" label="@L["dispatch.Send.Body"]" value="@Model.Body" rows="11" maxlength="20000" full />
+                <mat-field name="AttachFiles" kind="switch" label="@L["dispatch.Send.AttachFiles"]" value="@(Model.AttachFiles ? "true" : "false")" hint="@string.Join(", ", p.Attachments.Select(a => a.FileName))" full />
+                @if (p.CanLink)
+                {
+                    <mat-field name="IncludeLink" kind="switch" label="@L["dispatch.Send.IncludeLink"]" value="@(Model.IncludeLink ? "true" : "false")" full />
+                }
+            </div>
+        </div>
+        <mat-buttons save="@(last is null ? L["dispatch.Send.Submit"].Value : L["dispatch.Action.Resend"].Value)" back="@Model.DetailsHref" />
+    </form>
+}

@@ -50,6 +50,7 @@
   "audit.Record.stock.setting": "Reorder level",
   "audit.Record.kernel.attachment": "File",
   "audit.Record.kernel.documentLine": "Line",
+  "audit.Record.kernel.documentShare": "Share",
   "audit.Record.staff.workSession": "Working time",
   "audit.Error.Forbidden": "You may not read the audit log.",
   "audit.Record.payments.allocation": "Allocation",

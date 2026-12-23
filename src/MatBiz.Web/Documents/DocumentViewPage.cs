@@ -6,6 +6,7 @@ using MatBiz.Contracts.Records;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Records;
 using MatBiz.Web.Files;
@@ -162,7 +163,8 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
         var list = ListHref(type);
         var href = list + "/Details?id=" + Id;
 
-        // what the document is for other modules: a document, and the kind of record its type names (attachments, tabs, actions)
+        // what the document is for other modules: the kind of record its type names (attachments, tabs, actions; what is offered on every document comes with it),
+        // else a document
         var own = type.RecordType is { } kind ? new RecordRef(kind, Id) : null;
         List<RecordTabDto> tabs = [new RecordTabDto("doc.view", type.Name, Icon, href)];
         AttachmentsView? attachments = null;
@@ -171,11 +173,6 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             var found = await AttachmentsView.LoadAsync(Service<IAttachments>(), Service<KernelFileOptions>(), own, href + "&tab=" + AttachmentsTab, ct);
             tabs.Add(new RecordTabDto("doc.attachments", T("doc.View.Attachments"), "paperclip", found.ReturnUrl, found.Items.Count == 0 ? null : found.Items.Count));
             attachments = Tab == AttachmentsTab ? found : null;
-        }
-
-        if (own is not null)
-        {
-            tabs.AddRange(await contributions.TabsAsync(own, ct));
         }
 
         View = new DocumentDetailsView
@@ -195,9 +192,10 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Attachments = attachments,
             History = await Service<AuditTrail>().HistoryAsync(record, new PageQuery(1, 50), ct),
             Panel = await PanelAsync(document, ct),
+            Dispatch = type.CanBeSent && document.IssuedAt is not null && (await Service<DocumentDispatchService>().ListAsync(Id, ct)) is [{ } last, ..] ? DispatchView.Line(last) : null,
             ShowsPaper = ShowsPaper,
-            RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(record, ct), .. own is null ? [] : await contributions.ActionsAsync(own, ct)],
-            Tabs = await RecordView.TabsAsync(contributions, record, tabs, attachments is null ? "doc.view" : "doc.attachments", ct),
+            RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(own ?? record, ct)],
+            Tabs = await RecordView.TabsAsync(contributions, own ?? record, tabs, attachments is null ? "doc.view" : "doc.attachments", ct),
         };
         return null;
     }

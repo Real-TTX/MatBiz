@@ -8,6 +8,7 @@ using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Files;
@@ -161,6 +162,9 @@ public sealed class SalesModule : BizModule
         .DocumentType<SalesHandler>(Quote)
         .DocumentType<SalesHandler>(SalesOrder)
         .DocumentType<SalesHandler>(Delivery)
+        .DocumentMailTemplate(SalesDocuments.Quote, "sales.Mail.Quote")
+        .DocumentMailTemplate(SalesDocuments.Order, "sales.Mail.Order")
+        .DocumentMailTemplate(SalesDocuments.Delivery, "sales.Mail.Delivery")
         .DocumentValidator<SalesValidator>()
         .PrintCustomizer<DeliveryPaper>()
         .RecordType(SalesDocuments.Quote, "sales.Record.Quote", QuoteIcon, QuotePages + "/Details?id={id}", QuotesRead)
@@ -200,6 +204,7 @@ public sealed class SalesModule : BizModule
         Facts = [PrintFacts.Number, PrintFacts.Date, PrintFacts.CustomerNumber, PrintFacts.ValidUntil, PrintFacts.Reference],
         HasSupplyDate = false,
         HasDueDate = false,
+        MailTemplate = SalesDocuments.Quote,
         RecordType = SalesDocuments.Quote,
         ReadPermission = QuotesRead,
         WritePermission = QuotesWrite,
@@ -244,6 +249,7 @@ public sealed class SalesModule : BizModule
         HasSupplyDate = false,
         HasValidUntil = false,
         HasDueDate = false,
+        MailTemplate = SalesDocuments.Order,
         RecordType = SalesDocuments.Order,
         ReadPermission = OrdersRead,
         WritePermission = OrdersWrite,
@@ -301,6 +307,7 @@ public sealed class SalesModule : BizModule
         SupplyDateAtIssue = true,
         HasValidUntil = false,
         HasDueDate = false,
+        MailTemplate = SalesDocuments.Delivery,
         RecordType = SalesDocuments.Delivery,
         ReadPermission = DeliveriesRead,
         WritePermission = DeliveriesWrite,

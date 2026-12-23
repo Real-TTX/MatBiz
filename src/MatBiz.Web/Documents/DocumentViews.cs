@@ -259,6 +259,9 @@ public sealed class DocumentDetailsView
     /// <summary>What the module adds to the side (V-09: what is open of an invoice); null for nothing.</summary>
     public DocumentPanel? Panel { get; init; }
 
+    /// <summary>The last dispatch of the document in one line (V-11); null for none.</summary>
+    public string? Dispatch { get; init; }
+
     /// <summary>Whether the first page of the paper stands below the lines.</summary>
     public bool ShowsPaper { get; init; }
 

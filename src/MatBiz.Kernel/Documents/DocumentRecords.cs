@@ -146,6 +146,13 @@ internal sealed class Document : CompanyEntity, IAuditSelective
     /// <summary>Whether its type shows no prices (<see cref="DocumentTypeDefinition.ShowPrices"/>); no column, the service says it when it makes or loads the document.</summary>
     internal bool WithoutPrices { get; set; }
 
+    /// <summary>It went to the customer on <paramref name="day"/>: the first and the last day of it, state fields that are not in the hash.</summary>
+    internal void SetSent(DateOnly day)
+    {
+        FirstSentDate = FirstSentDate is { } first && first < day ? first : day;
+        LastSentDate = LastSentDate is { } last && last > day ? last : day;
+    }
+
     public bool IsAudited(string field) => !WithoutPrices || !PriceFields.Contains(field);
 }
 

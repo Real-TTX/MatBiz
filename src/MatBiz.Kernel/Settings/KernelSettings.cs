@@ -18,6 +18,17 @@ public static class KernelSettings
     /// <summary>The address MatBiz is reached under from outside (links in mails, the platform); <see cref="PublicUrlVariable"/> wins.</summary>
     public const string PublicUrl = "publicUrl";
 
+    /// <summary>
+    /// <see cref="PublicUrl"/> without a slash at its end, for a link in a mail or on a page: only ever this address, never the one of a request. Null when there is
+    /// none (or none a browser can open).
+    /// </summary>
+    public static string? PublicUrlOf(ISettingValues settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var value = settings.Get(PublicUrl)?.Trim().TrimEnd('/');
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? value : null;
+    }
+
     /// <summary>The variable of the container that wins over <see cref="PublicUrl"/> when it is set.</summary>
     public const string PublicUrlVariable = "MAT_PUBLIC_URL";
 

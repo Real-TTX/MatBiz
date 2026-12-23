@@ -141,6 +141,12 @@ public sealed record DocumentTypeDefinition
     public bool HasDueDate { get; init; } = true;
 
     /// <summary>
+    /// The mail template (K-20, <c>DocumentMailTemplate(…)</c> of the module) its documents are sent with (V-11): only documents of a type that names one can be sent
+    /// and shared. Null: they are not.
+    /// </summary>
+    public string? MailTemplate { get; init; }
+
+    /// <summary>
     /// The kind of record (K-13, <c>RecordType(…)</c> of the module) its documents are for other modules, with their <c>AppId</c> as id: the view
     /// shows the tabs and actions other modules add to it and its attachments (when the module answers <c>IAttachmentAccess</c> for it). Null: the
     /// documents are no record of their own.
@@ -192,6 +198,11 @@ public sealed record DocumentTypeDefinition
         if (string.IsNullOrWhiteSpace(ApiSegment) || !ApiSegment.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
         {
             problems.Add($"The document type '{Id}' needs an API segment of lower case letters, digits and dashes.");
+        }
+
+        if (MailTemplate is { } template && !template.StartsWith(ModuleId + ".", StringComparison.Ordinal))
+        {
+            problems.Add($"The document type '{Id}' needs a mail template of its own module, not '{template}'.");
         }
 
         if (PaperPricesSetting is not null && PaperPricesPermission is null)

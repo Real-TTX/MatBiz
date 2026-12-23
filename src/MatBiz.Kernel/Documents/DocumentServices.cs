@@ -79,6 +79,9 @@ internal static class DocumentServices
 
         // V-07: the paper (PDF, page images, stationery, the PDF stored at the issue)
         Output.DocumentOutputServices.AddDocumentOutput(services);
+
+        // V-11: sending by mail and sharing by link
+        Dispatch.DispatchServices.AddDocumentDispatch(services);
     }
 }
 
