@@ -6,7 +6,7 @@ lane: matui
 repo: MatDesign
 size: M
 depends: []
-status: offen
+status: fertig
 ---
 
 # U-01 · MatUi: Diagramme `mat-chart`
@@ -126,3 +126,7 @@ schon länger, gebaut hat ihn noch niemand.
   Veröffentlichung und braucht ein Ja des Inhabers. Den `status` im Kopf dieser Datei führt das Repo MatBiz (Branch `next`).
 - Entscheidung des Inhabers (README des Neubaus, Entscheidung 5): neue Bausteine in MatUi. Der Plan rechnet mit Ja.
 - Commits unter dem Namen des Inhabers, ohne Zusatzzeilen.
+
+## Umsetzung
+
+- Fertig am 23.12.2026 mit MatUi 0.20.0 (MatDesign `dev`, 17e94ee).

@@ -41,7 +41,7 @@ an exception is a named entry in the list of that test, with a comment why:
   K-16: `MatBiz.Host.Devices.Models` and `DeviceService` in `MatBiz.Host.Devices`).
 - `InternalsVisibleTo` in the kernel and the modules names test projects only.
 - No module references another module; the kernel references no module.
-- A module has `Models/`, `Data/` and `Business/` and no pages; every `Areas/<id>` and `Api/<id>` of `MatBiz.Web` belongs to a module
+- A module has `Business/` and, when it has tables, `Models/` and `Data/`, and no pages (a module of documents only has no tables, V-06); every `Areas/<id>` and `Api/<id>` of `MatBiz.Web` belongs to a module
   and has `<id>.de.json` and `<id>.en.json`.
 - DbContexts, migrations and entities are internal; services take and return no `IQueryable`, `Expression`, EF Core or data types.
 - Services take `IBizHost` and what comes from MatBiz, `System.*`, `Microsoft.Extensions.*` or data protection, never the request.
@@ -99,6 +99,7 @@ Its document types (V-04): `module.DocumentType(definition)` (or `DocumentType<T
 chained by the kernel's `IDocuments`, never in the module's own schema (its extra tables refer to `DocumentAppId`). Its pages (V-05) inherit
 `DocumentListPage`, `DocumentEditPage` (head), `DocumentLinePage` (one line) and `DocumentViewPage` (`src/MatBiz.Web/Documents`, template `Areas/sample/Pages/Notes`) and name only the
 type; the type says its `PagePath`, the module registers the list with `services.AddDocumentList(typeId, href)`.
+The real template beside the sample is `MatBiz.Sales` (V-06): `RecordType`, `HasSupplyDate`/`HasValidUntil`/`HasDueDate`, `SuccessorHandler`, `SummaryAsync`.
 A list (K-12): a `ListSpec<T>` in the module's `Business/`, run with `ListRunner.RunAsync`; the service offers `ListAsync(ListRequest)` →
 `PageResult<…Dto>` and `ListDefinitionAsync()` and registers `services.AddList(id, href, …)` (saved views); the page reads `ListRequests.Read`,
 applies `SavedViewService.ApplyAsync` and draws `ListViews.Page` with `_BizViews`, `_MatToolbar`, `_BizTable` (or `_MatEmpty`) and `_MatPager`

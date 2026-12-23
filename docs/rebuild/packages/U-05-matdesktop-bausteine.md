@@ -6,7 +6,7 @@ lane: matdesktop
 repo: MatDesign
 size: L
 depends: []
-status: offen
+status: fertig
 ---
 
 # U-05 · MatDesktop: Navigation mit Gruppen, Seitenrahmen, Tabelle, Formular
@@ -138,3 +138,7 @@ können ihre Kopien später ablösen.
 - Ein fehlendes Symbol kommt zuerst in den Sprite (`node tools/icons.js`, dann `node tools/desktop.js`; mit Zeile in `CHANGELOG.md`).
 - Branch `wp/U-05-matdesktop-bausteine` von `origin/dev`; nach jeder Sitzung grün nach `dev`, die Versionsnummer steigt einmal, mit
   Sitzung 3. Den `status` im Kopf führt das Repo MatBiz (Branch `next`). Commits unter dem Namen des Inhabers, ohne Zusatzzeilen.
+
+## Umsetzung
+
+- Fertig am 23.12.2026 mit MatDesktop 0.7.0 (MatDesign `dev`, 17e94ee).

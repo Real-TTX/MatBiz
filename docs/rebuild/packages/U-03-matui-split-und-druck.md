@@ -6,7 +6,7 @@ lane: matui
 repo: MatDesign
 size: M
 depends: []
-status: offen
+status: fertig
 ---
 
 # U-03 · MatUi: Liste mit Vorschau `mat-split`, Druck
@@ -138,3 +138,7 @@ Zweitens die ersten Druckregeln der Toolkit-CSS (`@media print`): gedruckt wird 
 - Version: Branch `wp/U-03-matui-split` von `origin/dev`, zusammenführen nach `dev`. Nur „Unreleased" schreiben; `node tools/bump.js
   minor` und der Push der neuen Nummer (er veröffentlicht das NuGet-Paket) brauchen ein Ja des Inhabers. Den `status` im Kopf führt
   das Repo MatBiz (Branch `next`). Commits unter dem Namen des Inhabers, ohne Zusatzzeilen.
+
+## Umsetzung
+
+- Fertig am 23.12.2026 mit MatUi 0.20.0 (MatDesign `dev`, 17e94ee).
