@@ -13,7 +13,7 @@ status: fertig
 
 ## Stand (22.12.2026)
 
-- Fertig: Repo `Real-TTX/MatBizDesktop` (privat), Stand auf `dev` (5a78059). Lauf 51172139040 von `desktop.yml` ist auf Windows und macOS
+- Fertig: Repo `Real-TTX/MatBizDesktop` (seit 23.12.2026 öffentlich), Stand auf `dev` (5a78059). Lauf 51172139040 von `desktop.yml` ist auf Windows und macOS
   grün; der Kanal `nightly-channel` hat Setup, zwei zip, zwei dmg und `matbiz-update.json`.
 - Unabhängige Prüfung: 9 Befunde, alle behoben und gegengeprüft.
 - Nicht ausprobiert: ein Start auf einem echten Mac, ein echtes Update aus dem Kanal, Abmelden und Neustart mit offenem Fenster.

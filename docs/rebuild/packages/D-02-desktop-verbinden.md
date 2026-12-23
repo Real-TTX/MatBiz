@@ -154,4 +154,4 @@ Seite „Verbindungen" benutzt vom ersten Tag an die festen Wörter der Familie.
 - Späte Antworten einer alten Firma oder Verbindung werden verworfen (`Session.IsCurrent`).
 - Die Firma steht in der Mitte des Fensters statt in `MatTitleBar.Center`: Dort wäre sie auf jedem System woanders.
 - Gegen einen echten Server geprüft (`LiveServerTests`, 5 von 5, nur mit Umgebungsvariablen). Punkte 2 und 3 aus der Prüfung von D-01 sind erledigt.
-- Tests auf Windows und auf einem Mac grün (Mac von Hand, weil GitHub die CI des privaten Repos am 23.12. nicht startete). Offen: Schlüsselbund auf einem echten Mac, voller CI-Lauf samt Nightly-Paketen.
+- Lauf 51326220551 von `desktop.yml` auf `dev` (3502347) ist auf Windows und macOS grün, die Pakete liegen im Nightly-Kanal (nightly-6-20261223). Offen: Schlüsselbund auf einem echten Mac.
