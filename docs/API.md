@@ -208,6 +208,28 @@ Was eine Belegart nicht hat, speichert sie auch nicht (V-06): `hasSupplyDate`, `
 Leistungsdatum, „Gültig bis" und Fälligkeit gibt; ein trotzdem gesendeter Tag wird verworfen. `offersReason` an einer Aktion heißt: ein Grund
 ist möglich, `requiresReason`: er ist Pflicht.
 
+### Belege senden und freigeben (V-11)
+
+Jede Belegart mit `canBeSent` (`DocumentTypeDto`; heute `sales/quotes`, `sales/orders`, `sales/deliveries`, `invoicing/invoices`,
+`invoicing/credit-notes`) hat unter `{id}` dieselben Wege. Gesendet und freigegeben wird nur ein ausgestellter, nicht stornierter Beleg
+(`422 document_not_issued`, `document_cancelled`). `dispatches` und die Liste `shares` brauchen das Leserecht der Belegart, alles andere ihr Schreibrecht.
+
+| Weg | |
+|---|---|
+| `GET {id}/mail` | was eine Mail jetzt wäre (`DispatchProposalDto`): Empfänger, Betreff und Text in der Sprache des Belegs, Anhänge, `attempt`, letzte Mail (`last`), `canMail`, `canLink` |
+| `POST {id}/send` | stellt die Mail in die Warteschlange (`DispatchInput`; was fehlt, kommt aus dem Vorschlag). Angehängt wird, was beim Ausstellen abgelegt wurde: das PDF, bei einer XRechnung zuerst das XML |
+| `POST {id}/sent` | vermerkt einen Versand ohne MatBiz (`channel`: `Post`, `Handover`, `Client`; `note`) |
+| `GET {id}/dispatches` | alle Versuche, der neueste zuerst: `state` `Waiting`, `Sent`, `Failed` (mit `error`), `Unclear` |
+| `GET {id}/shares`, `POST {id}/shares` | die Freigabelinks (`ShareInput`: 1 bis 365 Tage, Kennwort ab 6 Zeichen); `url` steht nur mit Schreibrecht und nur an einem gültigen Link |
+| `DELETE {id}/shares/{shareId}` | zieht den Link zurück, die Antwort ist die Freigabe |
+
+- Nie zweimal dieselbe Mail: Der Client schickt `attempt` aus `GET {id}/mail` zurück. Wartet schon eine, ist die Antwort `422 mail_waiting`; ging inzwischen
+  eine andere hinaus, `mail_changed`. Ohne `attempt` geht nur die erste Mail und eine nach `Failed` (sonst `mail_sent`, `mail_unclear`). `Unclear`: Ob die
+  Mail ankam, weiß niemand; sie geht nie von selbst noch einmal hinaus.
+- `firstSentDate` und `lastSentDate` am Beleg setzt erst die Mail, die wirklich hinausging, oder `sent`; beide stehen nicht im Hash, erhöhen aber `revision`.
+- Ein Link braucht die öffentliche Adresse der Installation (`422 public_url_missing`). Weitere Codes: `mail_not_configured`, `mail_bad_address`, `nothing_to_send`.
+- Die Seite `/s/{token}` hinter dem Link braucht keine Anmeldung und gehört nicht zur Client-API. Ihr Token steht in keinem Ereignis und in keiner Änderung.
+
 ## Endpunkte der Module
 
 ### `items` (Artikel & Leistungen, V-02)

@@ -1369,6 +1369,77 @@
     ]
   },
   {
+    "type": "kernel.document.sent",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.DocumentSent",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "isAutomatic",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "kernel.document.shared",
+    "version": 1,
+    "moduleId": "kernel",
+    "descriptionKey": "events.Event.DocumentShared",
+    "fields": [
+      {
+        "name": "appId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "shareId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "expires",
+        "type": "date-time",
+        "nullable": false
+      },
+      {
+        "name": "hasPassword",
+        "type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "kernel.import.completed",
     "version": 1,
     "moduleId": "kernel",

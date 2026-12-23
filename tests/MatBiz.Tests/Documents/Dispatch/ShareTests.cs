@@ -210,7 +210,7 @@ public sealed partial class ShareTests(PaymentsFactory app)
             $"""SELECT "PasswordHash" AS "Value" FROM kernel."DocumentShare" WHERE "Token" = {Guid.Parse(token)}""").ToListAsync()));
         var text = string.Join('\n', await app.AsAsync(admin, sp => sp.GetRequiredService<KernelDbContext>().Database.SqlQuery<string>(
             $"""
-            SELECT row_to_json(a)::text AS "Value" FROM kernel."AuditEntry" a WHERE a."CompanyId" = {company}
+            SELECT row_to_json(a)::text AS "Value" FROM kernel."AuditLog" a WHERE a."CompanyId" = {company}
             UNION ALL SELECT row_to_json(o)::text FROM kernel."OutboxMessage" o WHERE o."CompanyId" = {company}
             UNION ALL SELECT row_to_json(c)::text FROM kernel."ChangeLog" c WHERE c."CompanyId" = {company}
             """).ToListAsync()));
@@ -362,6 +362,6 @@ public sealed partial class ShareTests(PaymentsFactory app)
         await app.SetPublicUrlAsync();
         var company = await app.CompanyAsync();
         var admin = TestActors.Admin(company);
-        return (company, admin, await app.InvoiceForMailAsync(admin, null, change));
+        return (company, admin, await app.InvoiceForMailAsync(admin, DispatchKit.Address(), change));
     }
 }
