@@ -772,6 +772,9 @@ internal sealed class BackupService(
 
             notes.AddRange(restored.Notes);
 
+            // the database is replaced: what follows (caches, migrations, plans that must not run here, sessions) is finished, whoever leaves the page
+            ct = CancellationToken.None;
+
             // every cache of the database forgets (settings, the state of the modules, sessions …); then, as at the start, what is missing is
             // migrated and every company's modules are prepared
             foreach (var cache in caches)
