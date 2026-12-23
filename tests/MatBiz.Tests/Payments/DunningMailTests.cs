@@ -78,21 +78,15 @@ public sealed class DunningMailTests(PaymentsFactory app)
         };
         try
         {
-            var run = await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([first, second, third], SendMail: true)));
-            Assert.Equal((3, 0), (run.Notices.Count, run.NotSent));
+            var run = await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([second, third], SendMail: true)));
+            Assert.Equal((2, 0), (run.Notices.Count, run.NotSent));
             await app.SendMailAsync();
-            Guid Of(string to) => run.Notices.Single(n => n.MailTo == to).Id;
-
-            // it waits: shown with the reason, not sent again
-            Assert.Equal((DunningMailState.Waiting, false), await StateAsync(admin, Of(later)));
-            Assert.Equal("mail_waiting", await CodeAsync(() => SendAsync(admin, Of(later))));
 
             // nobody knows: shown as such, never sent again
             Assert.Equal((DunningMailState.Unclear, false), await StateAsync(admin, Of(lost)));
             Assert.Equal("mail_unclear", await CodeAsync(() => SendAsync(admin, Of(lost))));
             using (var client = app.ClientAs(admin))
             {
-                Assert.Contains("data-notice-mail=\"Waiting\"", await client.AssertPageAsync("/payments/Dunning/Notice?id=" + Of(later)), StringComparison.Ordinal);
                 var page = await client.AssertPageAsync("/payments/Dunning/Notice?id=" + Of(lost));
                 Assert.Contains("data-notice-mail=\"Unclear\"", page, StringComparison.Ordinal);
                 Assert.DoesNotContain("notice-send", page, StringComparison.Ordinal);
@@ -105,6 +99,19 @@ public sealed class DunningMailTests(PaymentsFactory app)
             Assert.Equal((DunningMailState.Sent, false), await StateAsync(admin, Of(wrong)));
             Assert.Single(To(wrong));
             Assert.Empty(To(lost));
+
+            // a way that takes none for hours: it waits, shown with the reason, and is not sent again
+            var waits = Assert.Single((await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([first], SendMail: true)))).Notices).Id;
+            await app.SendMailAsync();
+            Assert.Equal((DunningMailState.Waiting, false), await StateAsync(admin, waits));
+            Assert.Equal("mail_waiting", await CodeAsync(() => SendAsync(admin, waits)));
+            Assert.Equal("Das Tageslimit ist erreicht.", (await app.DunAsync(admin, d => d.NoticeAsync(waits)))!.MailError);
+            using (var client = app.ClientAs(admin))
+            {
+                Assert.Contains("data-notice-mail=\"Waiting\"", await client.AssertPageAsync("/payments/Dunning/Notice?id=" + waits), StringComparison.Ordinal);
+            }
+
+            Guid Of(string to) => run.Notices.Single(n => n.MailTo == to).Id;
         }
         finally
         {
@@ -151,7 +158,8 @@ public sealed class DunningMailTests(PaymentsFactory app)
         var items = new[] { (await app.ItemOfAsync(admin, one.Id)).Item.Id, (await app.ItemOfAsync(admin, two.Id)).Item.Id };
         using var client = app.ClientAs(admin);
         const string address = "/payments/Dunning";
-        var page = await client.AssertPageAsync(address, "Anker GmbH");
+        var page = await client.AssertPageAsync(address, "Mahnen");
+        Assert.Contains("Anker GmbH", page, StringComparison.Ordinal);
         Assert.All(items, i => Assert.Matches($"value=\"{i}\"[^>]*checked", page));
         Assert.DoesNotMatch("<t[dh][^>]*>\\s*<input", page);
 

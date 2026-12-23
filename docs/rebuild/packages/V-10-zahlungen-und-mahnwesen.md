@@ -149,3 +149,44 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
 - K-07 (Zustellung der Ereignisse), K-17 und K-21 sind mit M1 fertig; die Beiträge aus Schritt 9 gehören fest zum Paket.
 - Zahlungsstand der Rechnung: `payments` führt die Posten und veröffentlicht `payments.item.changed`; der `BalanceHandler` in
   `invoicing` (Schritt 5) ruft `InvoiceService.ApplyBalanceAsync` (V-09).
+
+## Umsetzung (23.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Payments`, Rechte `payments.read|record|dunning|manage`, Menü „Offene Posten", „Zahlungen", „Mahnungen". Posten, Beträge und Mahnungen brauchen dazu
+  `invoicing.read`, Namen von Kunden `contacts.read`; das prüft der Dienst (`PaymentScope`), nicht nur die Seite.
+- **Abweichung Betrag:** Ein Posten hat `Amount` = `totals.Payable` seines Belegs (nicht Brutto: die Schweiz rundet auf 5 Rappen). Statt einer Spalte `Discount` für alles stehen
+  `Paid`, `Discount`, `WrittenOff`, `Offset`, `Credited` und `Rounding` getrennt da. `Open` = `Amount` minus alles davon. Der Zustand wird gerechnet, nicht gespeichert.
+- **Abweichung Gutschriften:** `invoicing` bucht die Gutschriften seiner Rechnung selbst (V-09). Hier bekommt jede einen negativen Posten, der sofort mit der eigenen Rechnung verrechnet
+  wird, soweit die offen ist; der Rest ist ein Guthaben. An `invoicing` gehen nur `Paid` (erhalten minus zurückgezahlt) und `Settled` (Skonto, ausgebucht, was mit **anderen** Rechnungen
+  verrechnet ist, mit Vorzeichen). Beweis über eine gemischte Folge: `The_invoice_always_shows_what_its_items_say_over_a_mixed_sequence`.
+- **Abweichung `HandledEvent`:** entfällt. K-07 stellt jedes Ereignis mindestens einmal zu, in der Reihenfolge der Outbox, solange nichts scheitert; ein gescheitertes kommt mit wachsendem
+  Abstand bis zu achtmal wieder, spätere gehen derweil weiter. Also kann ein Ereignis doppelt und nach einem späteren kommen. Der Handler liest deshalb nur, um welche Rechnung es geht, und
+  holt ihren Stand über `IInvoiceReader` (`ItemLedger.FollowAsync`); das Ergebnis hängt vom Stand ab, nicht vom Ereignis. Ist das Modul aus, bekommt es keines: `OnEnabledAsync` holt alles
+  nach (auch gutgeschriebene, überzahlte und stornierte Rechnungen), ohne einen Posten zweimal anzulegen.
+- **Abweichung Buchungen:** `PaymentKind` kennt neben Eingang und Rückzahlung auch Zuordnung, Verrechnung, Ausbuchung, Stornierung der Rechnung und den Stand beim Einschalten: Alles, was einen
+  Posten ändert, ist eine Buchung mit Tag und Grund und lässt sich stornieren. Eine Zuordnungsart `Fee` gibt es nicht, Gebühren stehen nur auf der Mahnung.
+- **Sperren:** Jede Buchung hält erst Namen (Mahnsperren), dann Zahlungen, dann alle betroffenen Posten in einer Anweisung nach aufsteigender Id, und liest danach. `Sequence` steigt je Posten
+  unter dieser Sperre.
+- **Skonto:** Prozent vom offenen Rest, nur innerhalb der Frist (plus `graceDays`) und nur, wenn der ganze Rest damit erledigt ist. Aufteilung auf Steuerfall und Satz an der Zuordnung.
+- **Seiten:** Kein Betrag wird in einer Tabelle getippt. Mehrere Rechnungen werden angekreuzt, das Geld geht an die älteste Fälligkeit; eine andere Aufteilung geht über den Rest der Zahlung und
+  eine eigene Seite je Zuordnung.
+- **API:** zusätzlich `GET open-items/of/{documentId}` und `POST payments/refund`; jede Buchung nimmt eine selbst gewählte `id` (dieselbe noch einmal: `200` mit der ersten Buchung).
+- **Verträge:** zusätzlich `IPaymentBooking.ProposeAsync`, `IReceivablesReader.DunningNamesAsync`, `IInvoiceReader.CreditNotesAsync`, `InvoiceListItem.DunningName`. `IPeriodLocks` steht in
+  `MatBiz.Contracts/Tax` mit der leeren Umsetzung im Kern (S-03 ersetzt sie).
+- **Änderungen an `invoicing`** neben `BalanceHandler`: `CreditNotesAsync`, die Mahnstufe als Status in Liste und Rechnung, der Knopf „Zahlung erfassen", und die Demo überlässt die Zahlungen
+  diesem Modul, wenn es an ist (dieselben Zahlen in der Liste).
+
+### Mahnwesen
+
+- **Vorschlag:** Posten mit überschrittener Fälligkeit und erreichtem Abstand, ohne Sperre, mindestens `minimumOpen`. Vorher geht das Guthaben des Kunden (Gutschriften und nicht zugeordnete
+  Zahlungen) an die ältesten Rechnungen, unabhängig davon, was angekreuzt ist. Ein Schreiben je Kunde und Währung, in der höchsten Stufe seiner Posten.
+- **Lauf:** eine Transaktion je Schreiben. Unter der Sperre wird es neu gerechnet; was inzwischen bezahlt, gesperrt oder gemahnt ist, bleibt weg und steht in `leftOut`. Zweimal bestätigt
+  schreibt einmal (dazu eindeutig: Posten und Stufe). Ein Vorschlag von gestern wird abgelehnt (`outdated`).
+- **Schreiben:** `Letter` (jsonb) hält Wortlaut und Beträge fest, sobald die Nummer vergeben ist. Das PDF entsteht nach der Buchung und liegt im Dateidienst; scheitert das, entsteht es beim ersten
+  Öffnen aus denselben Werten. Sprache ist die des Kunden, auch die Überschrift, solange die Stufe ihren mitgebrachten Namen hat.
+- **Mail:** höchstens einmal. Der Schlüssel der Mail (`DedupKey`) kommt aus Mahnung und Versuch. Wartet sie, steht das da; ist unklar, ob sie ankam (C-05), heißt sie „Versand unklar" und wird nie
+  noch einmal gesendet. Dafür sagt `kernel.mail.failed` jetzt `unclear` (`MailEvent.Unclear`, `MailTransportException.MayHaveArrived`).
+- **Mahnstufen:** Liste und eine Seite je Stufe; nur die letzte lässt sich löschen. Gespeichert werden immer alle zusammen mit einer `revision`.
+- **Nicht am Vorschlag:** ob ein Kunde eine Mailadresse hat. Der Lauf nennt danach, wie viele Schreiben nicht per Mail gingen.
+
+Versionen: `MatBiz.Contracts` 0.46.0, `MatBiz.Domain` 0.21.0, `MatBiz.Rendering` 0.6.0.

@@ -1,6 +1,6 @@
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
-using MatBiz.Domain;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Rendering;
 

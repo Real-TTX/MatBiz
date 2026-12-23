@@ -6,7 +6,7 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Todos;
-using MatBiz.Kernel.Data;
+using MatBiz.Payments.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Todos;
 using MatBiz.Payments;
@@ -70,7 +70,7 @@ public sealed class DunningTests(PaymentsFactory app)
         // the same confirmation once more writes nothing and says what is dunned already
         var again = await app.DunAsync(admin, d => d.RunAsync(chosen));
         Assert.Empty(again.Notices);
-        Assert.Equal([old.Number], again.LeftOut);
+        Assert.Equal([old.Number!], again.LeftOut);
         Assert.Equal([newer.Number], (await app.DunAsync(admin, d => d.ProposeAsync())).Contacts[0].Items.Select(i => i.DocumentNumber));
 
         // a proposal of yesterday is looked at again first, and an empty one is no run
@@ -100,7 +100,7 @@ public sealed class DunningTests(PaymentsFactory app)
         Assert.Empty(await NumbersAsync(Today));
         var run = await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([item, other])));
         Assert.Empty(run.Notices);
-        Assert.Equal([one.Number, two.Number], run.LeftOut);
+        Assert.Equal([one.Number!, two.Number!], run.LeftOut);
 
         await app.ItemsAsync(admin, i => i.SetContactBlockAsync(contact, new DunningBlockInput(false)));
         Assert.Equal([two.Number], await NumbersAsync(Today));
@@ -200,7 +200,7 @@ public sealed class DunningTests(PaymentsFactory app)
         await app.PayAsync(admin, part.Id, 38m);
         var run = await app.DunAsync(admin, d => d.RunAsync(new DunningSelection([.. proposal.Items.Select(i => i.ItemId)])));
         Assert.Equal(200m, Assert.Single(run.Notices).Total);
-        Assert.Equal([whole.Number], run.LeftOut);
+        Assert.Equal([whole.Number!], run.LeftOut);
         Assert.Equal([0, 1], await LevelsOfAsync(admin, whole.Id, part.Id));
     }
 
@@ -272,6 +272,7 @@ public sealed class DunningTests(PaymentsFactory app)
 
         // a younger invoice beside it: one letter over what is due, at the higher level of the two
         var next = await own.InvoiceForAsync(admin, contact, d => d with { DocumentDate = DateOnly.FromDateTime(own.Clock.GetUtcNow().UtcDateTime).AddDays(-30) });
+        await own.DispatchAsync();
         Assert.Equal([next.Number], Assert.Single((await own.DunAsync(admin, d => d.ProposeAsync())).Contacts).Items.Select(i => i.DocumentNumber));
     }
 
@@ -422,7 +423,7 @@ public sealed class DunningTests(PaymentsFactory app)
     }
 
     private Task<List<DunningEvent>> EventsAsync(long company) => app.AsAsync(TestActors.Admin(company), async sp =>
-        (await sp.GetRequiredService<KernelDbContext>().OutboxMessage.AsNoTracking()
+        (await sp.GetRequiredService<PaymentsDbContext>().OutboxMessage.AsNoTracking()
             .Where(m => m.CompanyId == company && m.Type == PaymentsEvents.DunningSent).OrderBy(m => m.Id).Select(m => m.Payload).ToListAsync())
         .Select(p => JsonSerializer.Deserialize<DunningEvent>(p, PageKit.Json)!).ToList());
 

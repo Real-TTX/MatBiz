@@ -50,9 +50,13 @@ public sealed class PaymentsFactory : InvoicingFactory
     /// <summary>Runs <paramref name="action"/> with the dunning as <paramref name="actor"/>.</summary>
     public Task<T> DunAsync<T>(BizActor actor, Func<DunningService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<DunningService>()));
 
-    /// <summary>An invoice that is <paramref name="days"/> days overdue today; 238.00 when no line is given.</summary>
-    public Task<DocumentDto> OverdueAsync(BizActor actor, Guid contact, int days, params DocumentLineInput[] lines) =>
-        InvoiceForAsync(actor, contact, d => d with { DocumentDate = Today.AddDays(-14 - days) }, lines);
+    /// <summary>An invoice with its item that is <paramref name="days"/> days overdue today; 238.00 when no line is given.</summary>
+    public async Task<DocumentDto> OverdueAsync(BizActor actor, Guid contact, int days, params DocumentLineInput[] lines)
+    {
+        var invoice = await InvoiceForAsync(actor, contact, d => d with { DocumentDate = Today.AddDays(-14 - days) }, lines);
+        await DispatchAsync();
+        return invoice;
+    }
 
     /// <summary>Sends every mail that is due and hands out what became of it.</summary>
     public async Task SendMailAsync()
