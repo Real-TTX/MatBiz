@@ -103,7 +103,7 @@ internal sealed class DispatchMailHandler(DocumentDispatchService dispatches) : 
     public Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(envelope);
-        return dispatches.SettleAsync(envelope.DataAs<MailEvent>(), envelope.Type == MailEvents.Sent, ct);
+        return dispatches.SettleAsync(envelope.DataAs<MailEvent>(), envelope.Type == MailEvents.Sent, envelope.OccurredUtc, ct);
     }
 }
 

@@ -257,7 +257,11 @@ public sealed class DocumentDispatchService
     /// What became of a mail (<see cref="MailEvents"/>): its row says so, and when it went out the document gets its dates. The news of a mail that is told twice, and
     /// a failure after it went out, change nothing.
     /// </summary>
-    internal async Task SettleAsync(MailEvent mail, bool sent, CancellationToken ct)
+    /// <param name="mail">What the mail service tells.</param>
+    /// <param name="sent">Whether it went out.</param>
+    /// <param name="occurred">When that was (UTC); the news of it may come days later.</param>
+    /// <param name="ct">Stops the call.</param>
+    internal async Task SettleAsync(MailEvent mail, bool sent, DateTime occurred, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(mail);
         if (mail.Record is not { Type: DocumentRecord.Type } record)
@@ -265,7 +269,8 @@ public sealed class DocumentDispatchService
             return;
         }
 
-        var today = await _days.TodayAsync(ct);
+        var at = await _db.Set<MailDelivery>().AsNoTracking().Where(d => d.AppId == mail.Delivery).Select(d => d.SentAt).FirstOrDefaultAsync(ct) ?? occurred;
+        var day = CompanyClock.DayOf(new DateTimeOffset(at, TimeSpan.Zero), (await _companies.CurrentAsync(ct)).TimeZone);
         _db.ChangeTracker.Clear();
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
 
@@ -283,8 +288,8 @@ public sealed class DocumentDispatchService
         row.Error = sent ? null : mail.Error;
         if (sent)
         {
-            row.SentAt = Now;
-            Went(document, row, today);
+            row.SentAt = at;
+            Went(document, row, day);
         }
 
         await _db.SaveChangesAsync(ct);
