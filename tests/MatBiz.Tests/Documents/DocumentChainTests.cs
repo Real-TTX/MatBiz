@@ -749,7 +749,9 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         var turned = await ByHandAsync(await Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 5m)), -5m, wrong: true);
         Assert.Equal(50m, turned.DiscountAmount);
         await BilledAsync(note, 10m, 100m, 900m);
-        await ByHandAsync(turned, 5m, wrong: true);
+
+        // its own 50.00 on top would be more than the order gave: that is said beside the pieces that are gone (V-09)
+        await ByHandAsync(turned, 5m, wrong: true, "discount_exceeds_source");
 
         // reduced from 10 to 5 the draft is right and keeps its 100.00: it is issued with them, and the bill of the other 5 has none
         note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
@@ -757,10 +759,11 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         await BilledAsync(note, 5m, null, 500m);
         Assert.Equal(400m, (await app.IssueAsync(company, reduced)).Totals.Net);
 
-        async Task<DocumentDto> ByHandAsync(DocumentDto draft, decimal quantity, bool wrong)
+        async Task<DocumentDto> ByHandAsync(DocumentDto draft, decimal quantity, bool wrong, params string[] notices)
         {
             var saved = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.ByHand(draft, _ => quantity), draft.Revision));
-            Assert.Equal(wrong ? ["quantity_exceeds_open"] : [], saved.Problems.Select(p => p.Code));
+            Assert.Equal(wrong ? ["quantity_exceeds_open"] : [], saved.Problems.Where(p => p.Blocking).Select(p => p.Code));
+            Assert.Equal(notices, saved.Problems.Where(p => !p.Blocking).Select(p => p.Code));
             return saved;
         }
 

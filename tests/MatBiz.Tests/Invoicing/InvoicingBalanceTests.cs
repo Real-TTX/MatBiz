@@ -151,7 +151,7 @@ public sealed class InvoicingBalanceTests(InvoicingFactory app)
         app.Probe.IssueDelay[company] = TimeSpan.FromMilliseconds(200);
         var codes = await Task.WhenAll(drafts.Select(d => CodeAsync(() => app.IssueAsync(admin, d))));
         app.Probe.IssueDelay.Clear();
-        Assert.Equal(["document_problems", "document_problems"], codes);
+        Assert.All(codes, code => Assert.Equal("document_problems", code));
         Assert.All(await Task.WhenAll(drafts.Select(d => app.GetAsync(admin, d.Id))), d => Assert.Equal((InvoiceStates.Draft, null), (d.State, d.Number)));
 
         // without the other one it goes through, and then three are left
