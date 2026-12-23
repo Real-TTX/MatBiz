@@ -51,7 +51,7 @@
                                 }</span></div>
                         </td>
                         <td data-label="@L["automation.Column.Trigger"]" title="@rule.EventType">@(rule.EventLabel ?? rule.EventType)</td>
-                        <td data-label="@L["automation.Column.Runs"]" data-rule-runs>@rule.RunCount</td>
+                        <td data-label="@L["automation.Column.Runs"]" data-rule-runs="@rule.RunCount">@L[rule.RunCount == 1 ? "automation.RunCount.One" : "automation.RunCount.Many", rule.RunCount]</td>
                         <td data-label="@L["automation.Column.Last"]">
                             @if (rule.LastRunUtc is { } last)
                             {
@@ -66,7 +66,7 @@
                         <td data-label="@L["automation.Column.Actions"]">
                             @if (Model.CanManage)
                             {
-                                <form method="post" class="mat-btn-row">
+                                <form method="post" class="mat-table__actions">
                                     <input type="hidden" name="Id" value="@rule.Id" />
                                     @if (rule.IsActive)
                                     {

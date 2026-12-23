@@ -156,6 +156,53 @@ public sealed class AutomationFactory : BizFactory
         return await db.RuleRun.AsNoTracking().Include(r => r.Steps).Where(r => r.RuleId == rule.Id).OrderBy(r => r.Id).ToListAsync();
     });
 
+    /// <summary>
+    /// A rule on <paramref name="eventType"/> with a failed run for <paramref name="envelope"/>, written into the module's tables directly: what
+    /// could be stored from before a check came in.
+    /// </summary>
+    internal Task<(Rule Rule, RuleRun Run)> StoreDirectlyAsync(TestCompany company, string eventType, EventEnvelope envelope) => AsAsync(TestActors.System(company.Id), async sp =>
+    {
+        var db = sp.GetRequiredService<AutomationDbContext>();
+        var now = Clock.GetUtcNow().UtcDateTime;
+        var actions = JsonSerializer.Serialize(new[] { Todo("{title}") }, BizJson.Options);
+        var rule = new Rule { AppId = Guid.CreateVersion7(), Name = "Von fr\u00fcher", EventType = eventType, IsActive = true, ActiveSince = now.AddMinutes(-1), Actions = actions };
+        db.Rule.Add(rule);
+        await db.SaveChangesAsync();
+        var run = new RuleRun
+        {
+            AppId = Guid.CreateVersion7(),
+            RuleId = rule.Id,
+            EventId = envelope.Id,
+            EventType = eventType,
+            Status = RuleRunStatus.Failed,
+            Attempts = 1,
+            StartedDate = now,
+            Error = "1. todo: failed",
+            Envelope = envelope.ToJson(),
+            Actions = actions,
+        };
+        db.RuleRun.Add(run);
+        await db.SaveChangesAsync();
+        return (rule, run);
+    });
+
+    /// <summary>Queues <paramref name="count"/> calls to <paramref name="url"/> in the kernel's queue of webhooks as the system of <paramref name="company"/>.</summary>
+    public Task<int> QueueAsync(TestCompany company, string url, int count) => AsAsync(TestActors.System(company.Id), async sp =>
+    {
+        var queue = sp.GetRequiredService<IWebhookQueue>();
+        for (var i = 0; i < count; i++)
+        {
+            var envelope = Envelope(company, NoteSaved, ModuleIds.Sample, new { id = Guid.CreateVersion7(), title = "Werft" });
+            await queue.EnqueueAsync(new WebhookTarget(url, "whsec_test"), envelope, "automation.test:" + Guid.NewGuid().ToString("N"), ModuleIds.Automation);
+        }
+
+        return count;
+    });
+
+    /// <summary>How often <c>automation.rule.failed</c> was published in <paramref name="company"/>.</summary>
+    public Task<int> FailedEventsAsync(TestCompany company) => AsAsync(TestActors.System(null), sp =>
+        sp.GetRequiredService<AutomationDbContext>().OutboxMessage.AsNoTracking().CountAsync(m => m.CompanyId == company.Id && m.Type == AutomationEvents.Failed));
+
     /// <summary>The rows of <c>kernel.WebhookDelivery</c> of <paramref name="company"/> to <paramref name="url"/>.</summary>
     internal Task<List<WebhookDelivery>> DeliveriesAsync(TestCompany company, string url) =>
         AsAsync(TestActors.System(company.Id), sp => sp.GetRequiredService<KernelDbContext>().Set<WebhookDelivery>().AsNoTracking().Where(d => d.Url == url).OrderBy(d => d.Id).ToListAsync());

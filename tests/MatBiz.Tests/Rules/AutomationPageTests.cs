@@ -56,6 +56,9 @@ public sealed class AutomationPageTests(AutomationFactory app)
 
             // "Anlegen" after the dry run saves (the address of the answer carries ?handler=DryRun)
             Assert.Contains("action=\"/automation/Edit\"", html, StringComparison.Ordinal);
+
+            // the result comes first, in sight without scrolling (look-6)
+            Assert.True(html.IndexOf("id=\"dry-run\"", StringComparison.Ordinal) < html.IndexOf("id=\"rule-form\"", StringComparison.Ordinal));
         }
 
         Assert.Empty((await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<RuleService>().ListAsync(new RuleQuery()))).Items);
@@ -91,6 +94,8 @@ public sealed class AutomationPageTests(AutomationFactory app)
         var list = await client.AssertPageAsync("/automation");
         Assert.Contains("Notizen anrufen", list, StringComparison.Ordinal);
         Assert.Contains("id=\"rules-new\"", list, StringComparison.Ordinal);
+        Assert.Contains("1 Lauf", list, StringComparison.Ordinal);
+        Assert.Contains("class=\"mat-table__actions\"", list, StringComparison.Ordinal);
         var runs = await client.AssertPageAsync("/automation/Runs");
         Assert.Contains("data-run-status=\"Failed\"", runs, StringComparison.Ordinal);
         Assert.Contains("Beispielmodul: Eine Notiz wurde gespeichert.", runs, StringComparison.Ordinal);
@@ -105,6 +110,12 @@ public sealed class AutomationPageTests(AutomationFactory app)
         Assert.Contains("id=\"run\"", shown, StringComparison.Ordinal);
         Assert.Contains("data-run-status=\"Done\"", shown, StringComparison.Ordinal);
         Assert.Contains("data-delivery=\"Delivered\"", shown, StringComparison.Ordinal);
+
+        // the steps in words: the number inside, the task by its title, never its key (look-3, look-4, look-5)
+        Assert.Contains("2 Versuche", shown, StringComparison.Ordinal);
+        Assert.Contains("1. Aufgabe anlegen", shown, StringComparison.Ordinal);
+        Assert.Contains("Anruf zu Werft Kranich", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("automation.rule:", shown, StringComparison.Ordinal);
 
         // without the right to read, the pages say 403
         var other = app.ClientAs(TestActors.Person(company.Id));

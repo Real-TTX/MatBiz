@@ -1,5 +1,5 @@
 // Automation (E-14): switch the module on (an extension), make the rule "Neuer Kunde: Begrüßungsanruf" from its template, look at its dry run,
-// save it, make a customer, and within seconds the app's own dispatcher has put the point under "Aufgaben" and the run in the protocol. Without
+// save it, make a customer, and within seconds the app's own dispatcher has put the task under "Aufgaben" and the run in the protocol. Without
 // the module "Kontakte" the flow takes a note of the sample module instead. Every page fits the view, the form at 390 px too. The rule and the
 // record carry the view's name, so the desktop and the phone run side by side on one database. Conditions, retries, webhooks, the brake and
 // the API are checked by the server tests (MatBiz.Tests.Rules).
@@ -53,6 +53,7 @@ export default async function automation({ page, base, view, check, shot, noOver
   const name = `Begr\u00fc\u00dfungsanruf ${view.name}`;
   const record = `Klangfreund ${view.name} ${Date.now().toString(36)}`;
   if (withContacts) {
+    check(await lines(page, 'main #rule-templates .mat-card__body > div') === 0, 'the templates have no line above their buttons');
     await go(page, 'main #rule-templates a[data-template="welcome"]');
     check(await page.inputValue('main input[name="Name"]') === 'Neuer Kunde: Begr\u00fc\u00dfungsanruf', 'the template fills the name');
     check(await page.inputValue('main input[name="A0.todo.title"]') === 'Begr\u00fc\u00dfungsanruf bei {name} ({number})', 'the template fills the point');
@@ -76,6 +77,8 @@ export default async function automation({ page, base, view, check, shot, noOver
   // the dry run works it out against the sample and saves nothing
   await go(page, 'main #rule-dry-run');
   check(await page.locator('main #dry-run').count() === 1, 'the dry run shows its result');
+  const result = await page.locator('main #dry-run').boundingBox();
+  check(result !== null && result.y < (page.viewportSize()?.height ?? 0), 'the result of the dry run is in sight');
   check((await page.textContent('main #dry-steps'))?.includes('Begr\u00fc\u00dfungsanruf') === true, 'the dry run names the point it would make');
   check(await noOverflow(page), `the dry run fits ${view.width} px`);
   await shot('automation-dry-run');
@@ -85,6 +88,7 @@ export default async function automation({ page, base, view, check, shot, noOver
   check(new URL(page.url()).pathname === '/automation', `saving leads to the list (${page.url()})`);
   check((await page.textContent('main #rules'))?.includes(name) === true, 'the list shows the rule');
   check(await noOverflow(page), `the list of rules fits ${view.width} px`);
+  check(await lines(page, 'main #rules td form') === 0, 'the buttons of the rows have no line above them');
   await shot('automation-list');
 
   // the event: a new customer (or a note)
@@ -116,11 +120,17 @@ export default async function automation({ page, base, view, check, shot, noOver
   check((await page.textContent('main #runs'))?.includes('Kontakte: ') === withContacts, 'the protocol names the event in words');
   await shot('automation-runs');
   await go(page, 'main #runs tr[data-run-status="Done"] a');
-  check(await page.locator('main #run #run-steps li').count() >= 1, 'a run shows its steps');
+  check(await page.locator('main #run #run-steps [data-step]').count() >= 1, 'a run shows its steps');
+  check((await page.textContent('main #run'))?.includes('automation.rule:') === false, 'a run shows no key');
   check(await noOverflow(page), `a run fits ${view.width} px`);
   await shot('automation-run');
 
   await page.goto(base + '/automation', { waitUntil: 'networkidle' });
-  const runs = await page.locator('main #rules tr', { hasText: name }).locator('[data-rule-runs]').textContent();
-  check(runs?.trim() === '1', `the rule ran once (${runs?.trim()})`);
+  const runs = await page.locator('main #rules tr', { hasText: name }).locator('[data-rule-runs]').getAttribute('data-rule-runs');
+  check(runs === '1', `the rule ran once (${runs})`);
+}
+
+/** How many of the elements of `selector` draw a line above them (the bar of a form's buttons where it does not belong). */
+function lines(page, selector) {
+  return page.$eval(selector, elements => elements.filter(e => getComputedStyle(e).borderTopWidth !== '0px').length);
 }

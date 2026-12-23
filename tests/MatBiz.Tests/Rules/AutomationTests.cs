@@ -263,27 +263,21 @@ public sealed class AutomationTests(AutomationFactory app)
     public async Task Rules_never_trigger_themselves()
     {
         var company = await app.CompanyAsync("Regeln Schleife");
-        var first = (await app.RuleAsync(company, AutomationFactory.TodoRule("Notiz zu Punkt"))).Rule;
-        var second = (await app.RuleAsync(company, new RuleInput
-        {
-            Name = "Punkt zu Punkt",
-            EventType = TodoEvents.Created,
-            Actions = [AutomationFactory.Todo("Noch ein Punkt zu {title}")],
-        })).Rule;
-
+        var first = (await app.RuleAsync(company, AutomationFactory.TodoRule("Notiz zu Aufgabe"))).Rule;
         await app.NoteAsync(company, "Werft Kranich");
         await app.DeliverAsync();
         await app.DeliverAsync();
         Assert.Single(await app.RunsAsync(company, first.Id));
-        Assert.Empty(await app.RunsAsync(company, second.Id));
         Assert.Equal("Anruf zu Werft Kranich", Assert.Single(await TodosAsync(company)).Title);
 
-        // a point a person makes is an event like any other: the second rule runs for it, once, and its own point starts nothing
-        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<ITodos>().CreateAsync(new TodoInput("Von Hand")));
-        await app.DeliverAsync();
-        await app.DeliverAsync();
-        Assert.Single(await app.RunsAsync(company, second.Id));
-        Assert.Equal(2, (await TodosAsync(company)).Count);
+        // the events of tasks are no triggers (E-14-security-4), so a task never makes the next one
+        var points = await Assert.ThrowsAsync<BizException>(() => app.RuleAsync(company, new RuleInput
+        {
+            Name = "Aufgabe zu Aufgabe",
+            EventType = TodoEvents.Created,
+            Actions = [AutomationFactory.Todo("Noch eine Aufgabe zu {title}")],
+        }));
+        Assert.Equal(("invalid_trigger", "EventType"), (points.Code, points.Field));
 
         // the automation's own events cannot be chosen
         var error = await Assert.ThrowsAsync<BizException>(() => app.RuleAsync(company, new RuleInput
@@ -650,29 +644,299 @@ public sealed class AutomationTests(AutomationFactory app)
     }
 
     [DatabaseFact]
-    public async Task A_rule_that_closes_a_point_does_not_bring_it_back()
+    public async Task A_rule_closes_only_tasks_of_rules()
     {
-        // E-14-engine-10: the point is ticked off as a person would, so the next report of its module leaves it closed
+        // E-14-engine-10, E-14-security-3: "Aufgabe schliessen" ticks off, as a person would, the task a rule added under the same key; never a
+        // task of another module, whatever the key renders to
         var company = await app.CompanyAsync("Regeln Schliessen");
+        var admin = TestActors.Admin(company.Id);
         var note = await app.NoteAsync(company, "Ohne Text", body: string.Empty);
         var refresher = app.Services.GetRequiredService<TodoRefresher>();
         await refresher.RefreshAsync(company.Id);
-        Assert.Equal(TodoState.Open, (await PointAsync()).State);
+        Assert.Equal(TodoState.Open, (await SamplePointAsync()).State);
 
         await app.RuleAsync(company, new RuleInput
         {
-            Name = "Notiz erledigt",
+            Name = "Anruf anlegen",
             EventType = AutomationFactory.NoteSaved,
-            Actions = [new ActionDto(TodoCloseAction.ActionId, new Dictionary<string, string> { ["key"] = "sample.note.empty:{id}" })],
+            Conditions = [new ConditionDto("title", ConditionOperator.Contains, "anrufen")],
+            Actions = [new ActionDto(TodoAction.ActionId, new Dictionary<string, string> { ["title"] = "Anruf zu {title}", ["key"] = "anruf:{id}" })],
         });
-        await app.AsAsync(TestActors.Admin(company.Id), async sp => await sp.GetRequiredService<SampleService>().SaveAsync(new MatBiz.Contracts.Sample.SampleNoteInput(note, "Ohne Text", string.Empty), null));
-        await app.DeliverAsync();
-        await refresher.RefreshAsync(company.Id);
-        var point = await PointAsync();
-        Assert.Equal((TodoState.Done, TodoClosedBy.Person), (point.State, point.ClosedBy));
+        await app.RuleAsync(company, new RuleInput
+        {
+            Name = "Anruf erledigt",
+            EventType = AutomationFactory.NoteSaved,
+            Conditions = [new ConditionDto("title", ConditionOperator.Contains, "erledigt")],
+            Actions =
+            [
+                new ActionDto(TodoCloseAction.ActionId, new Dictionary<string, string> { ["key"] = "anruf:{id}" }),
+                new ActionDto(TodoCloseAction.ActionId, new Dictionary<string, string> { ["key"] = "sample.note.empty:{id}" }),
+            ],
+        });
 
-        async Task<TodoDto> PointAsync() => (await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(State: null))))
+        await SaveAsync("Werft anrufen");
+        Assert.Equal(TodoState.Open, Assert.Single(await TodosAsync(company)).State);
+        await SaveAsync("Werft erledigt");
+        await refresher.RefreshAsync(company.Id);
+        var closed = Assert.Single(await TodosAsync(company));
+        Assert.Equal((TodoState.Done, TodoClosedBy.Person), (closed.State, closed.ClosedBy));
+
+        // the task of the sample module stays open: its module closes it
+        Assert.Equal(TodoState.Open, (await SamplePointAsync()).State);
+
+        // the next event of the first rule does not bring the closed task back
+        await SaveAsync("Werft wieder anrufen");
+        Assert.Equal(TodoState.Done, Assert.Single(await TodosAsync(company)).State);
+
+        async Task SaveAsync(string title)
+        {
+            await app.AsAsync(admin, async sp => await sp.GetRequiredService<SampleService>().SaveAsync(new MatBiz.Contracts.Sample.SampleNoteInput(note, title, string.Empty), null));
+            await app.DeliverAsync();
+        }
+
+        async Task<TodoDto> SamplePointAsync() => (await app.AsAsync(admin, sp => sp.GetRequiredService<ITodos>().ListAsync(new TodoQuery(State: null))))
             .Items.Single(t => t.Key == SampleTodos.KeyOf(note));
+    }
+
+    [DatabaseFact]
+    public async Task A_webhook_that_is_given_up_fails_its_run()
+    {
+        // E-14-recheck-1: the end of the call comes back to the run; the rule shows the error, automation.rule.failed goes out once, and a retry
+        // queues the call again, to the address and with the secret the rule has now
+        var company = await app.CompanyAsync("Regeln Aufgegeben");
+        var admin = TestActors.Admin(company.Id);
+        var wrong = $"https://hooks.test/{Guid.NewGuid():N}/falsch";
+        var right = $"https://hooks.test/{Guid.NewGuid():N}/richtig";
+        app.Hooks.Statuses[wrong] = System.Net.HttpStatusCode.NotFound;
+        var saved = await app.RuleAsync(company, new RuleInput { Name = "Tippfehler", EventType = AutomationFactory.NoteSaved, Actions = [AutomationFactory.Webhook(wrong)] });
+        var secret = Assert.Single(saved.Secrets).Secret;
+        await app.NoteAsync(company, "Werft Kranich");
+        await app.DeliverAsync();
+        for (var attempt = 0; attempt <= MatBiz.Kernel.Events.WebhookSender.Pauses.Count; attempt++)
+        {
+            await app.SendHooksAsync();
+            if (attempt < MatBiz.Kernel.Events.WebhookSender.Pauses.Count)
+            {
+                app.Clock.Advance(MatBiz.Kernel.Events.WebhookSender.Pauses[attempt] + TimeSpan.FromSeconds(1));
+            }
+        }
+
+        Assert.Equal(MatBiz.Kernel.Events.WebhookSender.Pauses.Count + 1, app.Hooks.To(wrong).Count);
+        var run = Assert.Single(await app.RunsAsync(company, saved.Rule.Id));
+        Assert.Equal(RuleRunStatus.Failed, run.Status);
+        Assert.Equal(RuleRunStepStatus.Failed, Assert.Single(run.Steps).Status);
+        Assert.Contains("HTTP 404", (await app.StoredRuleAsync(company, saved.Rule.Id)).LastError, StringComparison.Ordinal);
+        Assert.Equal(1, await app.FailedEventsAsync(company));
+        var shown = await app.AsAsync(admin, sp => sp.GetRequiredService<RuleRunService>().FindAsync(run.AppId));
+        Assert.True(shown!.CanRetry);
+
+        // the address is corrected; the retry sends once more, to the new address, signed with the secret of the rule
+        var rule = (await app.AsAsync(admin, sp => sp.GetRequiredService<RuleService>().FindAsync(saved.Rule.Id)))!;
+        await app.RuleAsync(company, new RuleInput
+        {
+            Id = rule.Id,
+            Name = rule.Name,
+            EventType = rule.EventType,
+            Actions = [rule.Actions[0] with { Parameters = new Dictionary<string, string> { ["url"] = right } }],
+            Revision = rule.Revision,
+        });
+        await app.AsAsync(admin, sp => sp.GetRequiredService<RuleRunService>().RetryAsync(run.AppId));
+        await app.SendHooksAsync();
+        var request = Assert.Single(app.Hooks.To(right));
+        Assert.True(WebhookSignature.Verify(secret, request.Headers["X-MatBiz-Timestamp"], request.Body, request.Headers["X-MatBiz-Signature"]));
+        Assert.Equal(MatBiz.Kernel.Events.WebhookSender.Pauses.Count + 1, app.Hooks.To(wrong).Count);
+        Assert.Equal(RuleRunStatus.Done, Assert.Single(await app.RunsAsync(company, saved.Rule.Id)).Status);
+        Assert.Null((await app.StoredRuleAsync(company, saved.Rule.Id)).LastError);
+        Assert.Equal(1, await app.FailedEventsAsync(company));
+    }
+
+    [DatabaseFact]
+    public async Task A_rule_that_is_switched_off_sends_nothing_more()
+    {
+        // E-14-recheck-2: switched off, deleted, given a new address, or its module switched off: the calls that wait end, with their data
+        foreach (var how in new[] { "aus", "weg", "Adresse", "Modul" })
+        {
+            var company = await app.CompanyAsync("Regeln Stopp " + how);
+            var admin = TestActors.Admin(company.Id);
+            var url = $"https://hooks.test/{Guid.NewGuid():N}";
+            var saved = await app.RuleAsync(company, new RuleInput { Name = "Nach draussen", EventType = AutomationFactory.NoteSaved, Actions = [AutomationFactory.Webhook(url)] });
+            await app.NoteAsync(company, "Werft Kranich");
+            await app.NoteAsync(company, "Werft Reiher");
+            await app.DeliverAsync();
+            Assert.Equal(2, (await app.DeliveriesAsync(company, url)).Count(d => d.State == DeliveryState.Pending));
+
+            switch (how)
+            {
+                case "aus":
+                    await app.AsAsync(admin, sp => sp.GetRequiredService<RuleService>().SetActiveAsync(saved.Rule.Id, false));
+                    break;
+                case "weg":
+                    await app.AsAsync(admin, async sp => { await sp.GetRequiredService<RuleService>().DeleteAsync(saved.Rule.Id); return true; });
+                    break;
+                case "Adresse":
+                    await app.RuleAsync(company, new RuleInput
+                    {
+                        Id = saved.Rule.Id,
+                        Name = saved.Rule.Name,
+                        EventType = saved.Rule.EventType,
+                        Actions = [saved.Rule.Actions[0] with { Parameters = new Dictionary<string, string> { ["url"] = url + "/neu" } }],
+                        Revision = saved.Rule.Revision,
+                    });
+                    break;
+                default:
+                    await app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Automation));
+                    break;
+            }
+
+            await app.SendHooksAsync();
+            Assert.Empty(app.Hooks.To(url));
+            var ended = await app.DeliveriesAsync(company, url);
+            Assert.Equal(2, ended.Count);
+            Assert.All(ended, d =>
+            {
+                Assert.Equal(DeliveryState.Failed, d.State);
+                Assert.Null(d.SecretProtected);
+                Assert.DoesNotContain("Werft", d.Payload, StringComparison.Ordinal);
+            });
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Two_dead_receivers_do_not_stop_a_third_company()
+    {
+        // E-14-recheck-3: per company the oldest due call of each target, a pause per target after a failure
+        var a = await app.CompanyAsync("Regeln Stau A");
+        var b = await app.CompanyAsync("Regeln Stau B");
+        var c = await app.CompanyAsync("Regeln Stau C");
+        var deadA = $"https://dead.test/{Guid.NewGuid():N}";
+        var deadB = $"https://dead.test/{Guid.NewGuid():N}";
+        var good = $"https://good.test/{Guid.NewGuid():N}";
+        app.Hooks.Statuses[deadA] = System.Net.HttpStatusCode.ServiceUnavailable;
+        app.Hooks.Statuses[deadB] = System.Net.HttpStatusCode.ServiceUnavailable;
+        var gateA = app.Hooks.Hold(deadA);
+        var gateB = app.Hooks.Hold(deadB);
+        try
+        {
+            await app.QueueAsync(a, deadA, 12);
+            await app.QueueAsync(b, deadB, 12);
+            await app.QueueAsync(c, good, 1);
+
+            // the first pass: A and B hang, C is served beside them
+            var pass = app.Sender.SendDueAsync();
+            for (var i = 0; i < 100 && app.Hooks.To(good).Count == 0; i++)
+            {
+                await Task.Delay(50);
+            }
+
+            Assert.Single(app.Hooks.To(good));
+            Assert.False(pass.IsCompleted);
+            gateA.SetResult();
+            gateB.SetResult();
+            await pass;
+            Assert.Single(app.Hooks.To(deadA));
+            Assert.Single(app.Hooks.To(deadB));
+
+            // the next pass: both rest for their pause, nothing else of theirs is tried
+            await app.Sender.SendDueAsync();
+            Assert.Single(app.Hooks.To(deadA));
+            Assert.Single(app.Hooks.To(deadB));
+        }
+        finally
+        {
+            gateA.TrySetResult();
+            gateB.TrySetResult();
+            app.Hooks.Gates.TryRemove(deadA, out _);
+            app.Hooks.Gates.TryRemove(deadB, out _);
+        }
+
+        // within one company: a dead address does not hold up a good one queued after it
+        var d = await app.CompanyAsync("Regeln Stau D");
+        var deadD = $"https://dead.test/{Guid.NewGuid():N}";
+        var goodD = $"https://good.test/{Guid.NewGuid():N}";
+        app.Hooks.Statuses[deadD] = System.Net.HttpStatusCode.ServiceUnavailable;
+        await app.QueueAsync(d, deadD, 12);
+        await app.QueueAsync(d, goodD, 1);
+        await app.Sender.SendDueAsync();
+        Assert.Single(app.Hooks.To(goodD));
+        Assert.Single(app.Hooks.To(deadD));
+    }
+
+    [DatabaseFact]
+    public async Task A_sender_that_is_stopped_keeps_what_it_sent()
+    {
+        // E-14-engine-6: the result of each call is stored as it comes, so a stop in the middle sends nothing twice
+        var company = await app.CompanyAsync("Regeln Senderstopp");
+        var first = $"https://hooks.test/{Guid.NewGuid():N}/a";
+        var second = $"https://hooks.test/{Guid.NewGuid():N}/b";
+        await app.RuleAsync(company, new RuleInput { Name = "Zwei Adressen", EventType = AutomationFactory.NoteSaved, Actions = [AutomationFactory.Webhook(first), AutomationFactory.Webhook(second)] });
+        await app.NoteAsync(company, "Werft Kranich");
+        await app.DeliverAsync();
+
+        using var stop = new CancellationTokenSource();
+        app.Hooks.CancelAt[second] = stop;
+        try
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.Sender.SendDueAsync(stop.Token));
+        }
+        finally
+        {
+            app.Hooks.CancelAt.TryRemove(second, out _);
+        }
+
+        await app.SendHooksAsync();
+        Assert.Single(app.Hooks.To(first));
+        Assert.Equal(2, app.Hooks.To(second).Count);
+        Assert.All(await app.DeliveriesAsync(company, first), d => Assert.Equal(DeliveryState.Delivered, d.State));
+    }
+
+    [DatabaseFact]
+    public async Task A_run_that_was_cleaned_up_does_not_run_again()
+    {
+        // E-14-recheck-4: an event older than automation.keepRunsDays starts no run, also when it is delivered again by hand later
+        var company = await app.CompanyAsync("Regeln Altes Ereignis");
+        var admin = TestActors.Admin(company.Id);
+        await app.AsAsync(admin, async sp =>
+        {
+            var result = await sp.GetRequiredService<SettingsService>().SaveAsync(
+                ModuleIds.Automation, SettingScope.Company, new SettingsInput(new Dictionary<string, string?> { [AutomationModule.KeepRunsDays] = "1" }));
+            Assert.True(result.Saved, string.Join(", ", result.Errors.Keys));
+            return result;
+        });
+        var url = $"https://hooks.test/{Guid.NewGuid():N}";
+        var hook = (await app.RuleAsync(company, new RuleInput { Name = "Nach draussen", EventType = AutomationFactory.NoteSaved, Actions = [AutomationFactory.Webhook(url)] })).Rule;
+        await app.RuleAsync(company, new RuleInput { Name = "Scheitert immer", EventType = AutomationFactory.NoteSaved, Actions = [AutomationFactory.ProbeStep()] });
+        app.Probe.Fail = 1000;
+        try
+        {
+            // the delivery tries the event eight times and gives it up; the webhook went out once
+            var note = await app.NoteAsync(company, "Werft Kranich");
+            for (var i = 0; i < MatBiz.Kernel.Events.EventDispatcher.MaxAttempts; i++)
+            {
+                await app.Dispatcher.DispatchOnceAsync();
+                await app.SendHooksAsync();
+                app.Clock.Advance(TimeSpan.FromHours(1));
+            }
+
+            Assert.Single(app.Hooks.To(url));
+            var eventId = (await app.EnvelopeOfAsync(company, note)).Id;
+
+            // 15 days later the run and the delivery are gone; the event is delivered again by hand
+            app.Clock.Advance(TimeSpan.FromDays(15));
+            await app.AsAsync(TestActors.System(company.Id), async sp => { await sp.GetRequiredService<RunCleanup>().RunAsync(CancellationToken.None); return true; });
+            await app.Services.GetRequiredService<MatBiz.Kernel.Events.EventCleanup>().RunAsync();
+            Assert.Empty(await app.RunsAsync(company, hook.Id));
+            Assert.Empty(await app.DeliveriesAsync(company, url));
+            await app.AsAsync(admin, async sp => { await sp.GetRequiredService<MatBiz.Kernel.Events.EventLogService>().RetryAsync(ModuleIds.Sample, eventId); return true; });
+            await app.DeliverAsync();
+            await app.SendHooksAsync();
+
+            Assert.Single(app.Hooks.To(url));
+            Assert.Empty(await app.RunsAsync(company, hook.Id));
+        }
+        finally
+        {
+            app.Probe.Fail = 0;
+        }
     }
 
     [DatabaseFact]

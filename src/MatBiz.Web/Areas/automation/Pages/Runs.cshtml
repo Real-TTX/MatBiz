@@ -19,7 +19,7 @@
         <div class="mat-card__body">
             <p>
                 <span class="mat-pill mat-pill--@RunsModel.Tone(run.Status)" data-run-status="@run.Status">@L["automation.Run." + run.Status]</span>
-                <small class="mat-muted">@UiDates.Stamp(run.StartedUtc.UtcDateTime) · @L["automation.Runs.Attempts", run.Attempts]</small>
+                <small class="mat-muted">@UiDates.Stamp(run.StartedUtc.UtcDateTime) · @L[run.Attempts == 1 ? "automation.Runs.Attempts.One" : "automation.Runs.Attempts.Many", run.Attempts]</small>
                 @if (href is not null)
                 {
                     <a href="@href">@L["automation.Runs.Record"]</a>
@@ -31,11 +31,11 @@
             }
             @if (run.Steps.Count > 0)
             {
-                <ol id="run-steps">
+                <div class="mat-stack mat-stack--sm" id="run-steps">
                     @foreach (var step in run.Steps)
                     {
-                        <li data-step="@step.Position" data-step-status="@step.Status">
-                            <strong>@step.ActionLabel</strong>
+                        <div class="mat-row" data-step="@step.Position" data-step-status="@step.Status">
+                            <strong>@step.Position. @step.ActionLabel</strong>
                             <span class="mat-pill mat-pill--@(step.Status == RuleRunStepStatus.Done ? "ok" : "error")">@L["automation.Step." + step.Status]</span>
                             @if (step.Delivery is { } delivery)
                             {
@@ -47,15 +47,23 @@
                             }
                             else if (step.Result is { } result)
                             {
-                                <small class="mat-mono mat-muted">@result</small>
+                                @* what the step made, in words: the title of the task (to its record when there is one), the address of a mail *@
+                                @if (href is not null && step.ActionId == MatBiz.Automation.Business.TodoAction.ActionId)
+                                {
+                                    <a href="@href" data-step-result>@result</a>
+                                }
+                                else
+                                {
+                                    <span data-step-result>@result</span>
+                                }
                             }
                             @if (step.Error is { } stepError)
                             {
                                 <small>@stepError</small>
                             }
-                        </li>
+                        </div>
                     }
-                </ol>
+                </div>
             }
             @if (run.CanRetry && Model.CanManage)
             {
@@ -109,7 +117,7 @@
                         <td data-label="@L["automation.Column.Actions"]">
                             @if (item.CanRetry && Model.CanManage)
                             {
-                                <form method="post" class="mat-btn-row">
+                                <form method="post" class="mat-table__actions">
                                     <input type="hidden" name="Id" value="@item.Id" />
                                     <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" asp-page-handler="Retry" data-run-retry>@L["automation.Runs.Retry"]</button>
                                 </form>

@@ -135,7 +135,8 @@ public sealed class AutomationApiTests(AutomationFactory app)
         var triggers = await client.GetJsonAsync<JsonElement>(Api + "/triggers");
         Assert.DoesNotContain(triggers.EnumerateArray(), t => t.GetProperty("type").GetString()!.StartsWith("sample.", StringComparison.Ordinal));
         Assert.DoesNotContain(triggers.EnumerateArray(), t => t.GetProperty("type").GetString()!.StartsWith("automation.", StringComparison.Ordinal));
-        Assert.Contains(triggers.EnumerateArray(), t => t.GetProperty("type").GetString() == "kernel.todo.created");
+        Assert.Contains(triggers.EnumerateArray(), t => t.GetProperty("type").GetString() == "kernel.import.completed");
+        Assert.DoesNotContain(triggers.EnumerateArray(), t => t.GetProperty("type").GetString()!.StartsWith("kernel.todo.", StringComparison.Ordinal));
         using (var post = await client.PostAsJsonAsync(new Uri(Api + "/rules", UriKind.Relative), Rule("Notizen")))
         {
             var problem = await DocumentsKit.ProblemAsync(post);
@@ -221,6 +222,46 @@ public sealed class AutomationApiTests(AutomationFactory app)
     }
 
     [DatabaseFact]
+    public async Task Tasks_are_no_triggers()
+    {
+        // E-14-security-4: the events of tasks carry titles only the people of each task may see: no rule waits for them, also not one stored
+        // from before, and none of their events shows in the recent events, the dry run or the protocol
+        var company = await app.CompanyAsync("Regeln Aufgaben");
+        var admin = app.ClientAs(TestActors.Admin(company.Id));
+        Assert.DoesNotContain((await admin.GetJsonAsync<JsonElement>(Api + "/triggers")).EnumerateArray(), t => t.GetProperty("type").GetString()!.StartsWith("kernel.todo.", StringComparison.Ordinal));
+        var body = new { name = "Aufgaben nach draussen", eventType = "kernel.todo.created", actions = new[] { new { id = "todo", parameters = new { title = "{title}" } } } };
+        foreach (var path in new[] { "/rules", "/rules/dry-run" })
+        {
+            using var refused = await admin.PostAsJsonAsync(new Uri(Api + path, UriKind.Relative), body);
+            var problem = await DocumentsKit.ProblemAsync(refused);
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, "invalid_trigger", "EventType"), (refused.StatusCode, problem.GetProperty("code").GetString(), problem.GetProperty("field").GetString()));
+        }
+
+        // a rule and a run from before: the rule cannot be switched on, runs for no task, and nothing of the task shows
+        var envelope = app.Envelope(company, "kernel.todo.created", "kernel", new { id = Guid.CreateVersion7(), title = "Abwesenheit von Lena Brandt entscheiden" });
+        var (rule, run) = await app.StoreDirectlyAsync(company, "kernel.todo.created", envelope);
+        await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<MatBiz.Kernel.Todos.ITodos>().CreateAsync(new MatBiz.Contracts.Todos.TodoInput("Lena Brandt anrufen")));
+        await app.DeliverAsync();
+        Assert.Equal([run.AppId], (await app.RunsAsync(company, rule.AppId)).Select(r => r.AppId));
+        await app.HandleAsync(company, app.Envelope(company, "kernel.todo.created", "kernel", new { id = Guid.CreateVersion7(), title = "Lena Brandt" }));
+        Assert.Single(await app.RunsAsync(company, rule.AppId));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PostAsync(new Uri($"{Api}/rules/{rule.AppId}/activate", UriKind.Relative), null)).StatusCode);
+        Assert.Empty(await app.AsAsync(TestActors.Admin(company.Id), sp => sp.GetRequiredService<RuleService>().RecentEventsAsync("kernel.todo.created")));
+        Assert.Equal(0, (await admin.GetJsonAsync<JsonElement>(Api + "/runs")).GetProperty("total").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(new Uri($"{Api}/runs/{run.AppId}", UriKind.Relative))).StatusCode);
+        using (var retry = await admin.PostAsync(new Uri($"{Api}/runs/{run.AppId}/retry", UriKind.Relative), null))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, retry.StatusCode);
+        }
+
+        using (var dry = await admin.PostAsJsonAsync(new Uri($"{Api}/rules/dry-run?eventId={envelope.Id}", UriKind.Relative), body))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, dry.StatusCode);
+            Assert.DoesNotContain("Lena", await dry.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+    }
+
+    [DatabaseFact]
     public async Task The_secret_never_lands_in_the_store_of_repeats()
     {
         // E-14-security-6: the answer with a new secret is kept for a repeat without it
@@ -257,7 +298,7 @@ public sealed class AutomationApiTests(AutomationFactory app)
         // E-14-security-9, E-14-security-10, E-14-engine-5
         var company = await app.CompanyAsync("Regeln Eingaben");
         var client = app.ClientAs(TestActors.Admin(company.Id));
-        using (var dry = await client.PostAsJsonAsync(new Uri(Api + "/rules/dry-run", UriKind.Relative), new { eventType = "kernel.todo.created", actions = new[] { new { id = "todo" } } }))
+        using (var dry = await client.PostAsJsonAsync(new Uri(Api + "/rules/dry-run", UriKind.Relative), new { eventType = AutomationFactory.NoteSaved, actions = new[] { new { id = "todo" } } }))
         {
             Assert.Equal(HttpStatusCode.OK, dry.StatusCode);
         }

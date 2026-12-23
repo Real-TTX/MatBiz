@@ -269,7 +269,8 @@ Unter `/api/apps/v1/automation` (Modul `automation`, eine Erweiterung; ist es au
 `automation.read`, Ändern und „Erneut ausführen“ `automation.manage`. Eine Regel läuft als System: Wer sie anlegt, ändert, einschaltet oder
 erneut ausführt, muss ihr Ereignis lesen dürfen (Recht des Moduls und der Datensatzart, sonst `403` am Feld `EventType`) und die Rechte ihrer
 Aktionen haben (`webhook`: `kernel.webhooks.manage`, sonst `403` an `Actions[i].Id`). Auslöser, Protokoll und Probelauf zeigen nur Ereignisse,
-die die Person lesen darf. Mit `Idempotency-Key` legt der Server die Antwort ohne neue Geheimnisse ab.
+die die Person lesen darf; die Ereignisse von Aufgaben (`kernel.todo.*`) sind keine Auslöser (`invalid_trigger`). Ein Ereignis, das älter
+als `keepRunsDays` ist, startet keinen Lauf. Mit `Idempotency-Key` legt der Server die Antwort ohne neue Geheimnisse ab.
 
 | Weg | Was |
 |---|---|
@@ -285,10 +286,13 @@ die die Person lesen darf. Mit `Idempotency-Key` legt der Server die Antwort ohn
 
 Eine Bedingung ist `{ "field", "operator", "value" }` mit `Equals`, `NotEquals`, `Contains`, `GreaterThan`, `LessThan`, `IsEmpty`,
 `IsNotEmpty` (Zahlen als Zahlen in der Sprache der Firma, `1.500` im Deutschen; Text ohne Groß- und Kleinschreibung); eine Aktion `{ "id", "parameters", "key" }` (`todo`: `title`, `text`,
-`assignee`, `dueInDays`; `mail`: `to`, `subject`, `body`; `webhook`: `url`; `todo.close`: `key`). Platzhalter `{name}` in den Vorlagen
+`assignee`, `dueInDays`, `key`; `mail`: `to`, `subject`, `body`; `webhook`: `url`; `todo.close`: `key`; `todo.close` schließt nur Aufgaben, die eine
+Regel mit demselben `key` angelegt hat). Platzhalter `{name}` in den Vorlagen
 nehmen die einfachen Felder des Ereignisses und `{type}`. Codes: `invalid_trigger`, `required`, `too_long`, `too_many`, `invalid` (Feld
 wie `Actions[0].url` oder `Conditions[1].Value`), `forbidden`, `not_found`, `not_failed`, `rule_deleted`, `conflict`.
 
 Ein Webhook einer Regel geht über die Warteschlange des Kerns und bekommt den Umschlag des Ereignisses wie die Webhooks des Kerns
 (`X-MatBiz-Event`, `X-MatBiz-Delivery`, `X-MatBiz-Timestamp`, `X-MatBiz-Signature`, dieselben Pausen) und dazu `Idempotency-Key` (Regel,
-Ereignis, Schritt): Ein Empfänger erkennt damit einen wiederholten Aufruf. MatBiz liest von einer Antwort nur den Status.
+Ereignis, Schritt): Ein Empfänger erkennt damit einen wiederholten Aufruf. MatBiz liest von einer Antwort nur den Status. Gibt der Kern
+einen Aufruf auf, scheitert der Lauf; „Erneut ausführen“ sendet ihn an die Adresse, die die Regel dann hat. Ausschalten, Löschen und eine
+neue Adresse beenden die Aufrufe, die noch warten.

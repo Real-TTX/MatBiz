@@ -17,6 +17,52 @@
     var dryChoices = new List<Choice> { new(string.Empty, L["automation.DryRun.Sample"].Value) };
     dryChoices.AddRange(Model.Recent.Select(e => new Choice(e.EventId.ToString(), UiDates.Stamp(e.OccurredUtc.UtcDateTime) + (e.Summary.Length > 0 ? " · " + e.Summary : string.Empty))));
 }
+@* the result of a dry run comes first: it is what the person asked for *@
+@if (Model.DryRun is { } dry)
+{
+    <div class="mat-card" id="dry-run">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.DryRun.Result"]</h2></div>
+        <div class="mat-card__body">
+            <p>
+                <span class="mat-pill mat-pill--@(dry.Matches ? "ok" : "warn")" data-dry-matches="@(dry.Matches ? "true" : "false")">@L[dry.Matches ? "automation.DryRun.Matches" : "automation.DryRun.NoMatch"]</span>
+                <small class="mat-muted">@(dry.EventId is null ? L["automation.DryRun.Sample"].Value : L["automation.DryRun.Real", UiDates.Stamp(dry.OccurredUtc!.Value.UtcDateTime)].Value)</small>
+            </p>
+            @if (dry.Conditions.Count > 0)
+            {
+                <h3>@L["automation.Section.Conditions"]</h3>
+                <div class="mat-stack mat-stack--sm" id="dry-conditions">
+                    @foreach (var c in dry.Conditions)
+                    {
+                        <div class="mat-row" data-condition-matches="@(c.Matches ? "true" : "false")">
+                            <span class="mat-pill mat-pill--@(c.Matches ? "ok" : "error")">@L[c.Matches ? "automation.DryRun.Holds" : "automation.DryRun.Fails"]</span>
+                            <span title="@c.Field">@c.FieldLabel</span> @L["automation.Operator." + c.Operator] <strong>@c.Value</strong>
+                            <small class="mat-muted">@L["automation.DryRun.Actual", c.Actual ?? L["automation.DryRun.Missing"].Value]</small>
+                        </div>
+                    }
+                </div>
+            }
+            <h3>@L["automation.Section.Actions"]</h3>
+            <div class="mat-stack mat-stack--sm" id="dry-steps">
+                @foreach (var step in dry.Steps)
+                {
+                    <p data-step="@step.Position"><strong>@step.Position. @step.ActionLabel</strong>: @step.Summary</p>
+                }
+            </div>
+            <details class="mat-mt-3">
+                <summary>@L["automation.Section.Fields"]</summary>
+                <mat-table caption="@L["automation.Section.Fields"]">
+                    <thead><tr><th scope="col">@L["automation.Condition.Field"]</th><th scope="col">@L["automation.Condition.Value"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var (name, value) in dry.Fields)
+                        {
+                            <tr><td class="mat-mono" data-label="@L["automation.Condition.Field"]">{@name}</td><td data-label="@L["automation.Condition.Value"]">@value</td></tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </details>
+        </div>
+    </div>
+}
 @if (Model.Secrets.Count > 0)
 {
     <div class="mat-card" id="rule-secrets">
@@ -46,7 +92,7 @@
         <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.Templates.Title"]</h2></div>
         <div class="mat-card__body">
             <p class="mat-muted">@L["automation.Templates.Text"]</p>
-            <div class="mat-btn-row">
+            <div class="mat-actions">
                 @foreach (var template in Model.Templates)
                 {
                     <a class="mat-btn mat-btn--secondary" href="/automation/Edit?template=@template.Key" data-template="@template.Key">@template.Name</a>
@@ -85,7 +131,7 @@
                     </ul>
                     @if (trigger.Sample is { } sample)
                     {
-                        <details>
+                        <details class="mat-mt-3">
                             <summary>@L["automation.Fields.Sample"]</summary>
                             <pre class="mat-code"><code>@sample</code></pre>
                         </details>
@@ -171,7 +217,7 @@
         <div class="mat-card__body mat-form">
             <p class="mat-muted">@L["automation.DryRun.Text"]</p>
             <mat-field name="DryEvent" kind="select" label="@L["automation.DryRun.Against"]" value="@(Model.DryEvent?.ToString() ?? string.Empty)" options="dryChoices" full />
-            <div class="mat-btn-row">
+            <div class="mat-actions">
                 <button type="submit" class="mat-btn mat-btn--secondary" formaction="?handler=DryRun&amp;id=@Model.Id" formnovalidate id="rule-dry-run">@UiHtml.Icon("play")<span>@L["automation.DryRun.Run"]</span></button>
             </div>
         </div>
@@ -187,48 +233,3 @@
         </mat-buttons>
     }
 </form>
-@if (Model.DryRun is { } dry)
-{
-    <div class="mat-card" id="dry-run">
-        <div class="mat-card__head"><h2 class="mat-card__title">@L["automation.DryRun.Result"]</h2></div>
-        <div class="mat-card__body">
-            <p>
-                <span class="mat-pill mat-pill--@(dry.Matches ? "ok" : "warn")" data-dry-matches="@(dry.Matches ? "true" : "false")">@L[dry.Matches ? "automation.DryRun.Matches" : "automation.DryRun.NoMatch"]</span>
-                <small class="mat-muted">@(dry.EventId is null ? L["automation.DryRun.Sample"].Value : L["automation.DryRun.Real", UiDates.Stamp(dry.OccurredUtc!.Value.UtcDateTime)].Value)</small>
-            </p>
-            @if (dry.Conditions.Count > 0)
-            {
-                <h3>@L["automation.Section.Conditions"]</h3>
-                <ul id="dry-conditions">
-                    @foreach (var c in dry.Conditions)
-                    {
-                        <li data-condition-matches="@(c.Matches ? "true" : "false")">
-                            <span class="mat-pill mat-pill--@(c.Matches ? "ok" : "error")">@L[c.Matches ? "automation.DryRun.Holds" : "automation.DryRun.Fails"]</span>
-                            <span title="@c.Field">@c.FieldLabel</span> @L["automation.Operator." + c.Operator] <strong>@c.Value</strong>
-                            <small class="mat-muted">@L["automation.DryRun.Actual", c.Actual ?? L["automation.DryRun.Missing"].Value]</small>
-                        </li>
-                    }
-                </ul>
-            }
-            <h3>@L["automation.Section.Actions"]</h3>
-            <ol id="dry-steps">
-                @foreach (var step in dry.Steps)
-                {
-                    <li data-step="@step.Position"><strong>@step.ActionLabel</strong>: @step.Summary</li>
-                }
-            </ol>
-            <details>
-                <summary>@L["automation.Section.Fields"]</summary>
-                <mat-table caption="@L["automation.Section.Fields"]">
-                    <thead><tr><th scope="col">@L["automation.Condition.Field"]</th><th scope="col">@L["automation.Condition.Value"]</th></tr></thead>
-                    <tbody>
-                        @foreach (var (name, value) in dry.Fields)
-                        {
-                            <tr><td class="mat-mono" data-label="@L["automation.Condition.Field"]">{@name}</td><td data-label="@L["automation.Condition.Value"]">@value</td></tr>
-                        }
-                    </tbody>
-                </mat-table>
-            </details>
-        </div>
-    </div>
-}

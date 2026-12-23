@@ -106,7 +106,9 @@ public sealed class TodoAction(ITodoSink todos, IPeopleReader people, IRecordLin
                 Permission = catalog.RightOf(context.Envelope.Type) ?? AutomationModule.Read,
             },
             ct);
-        return key;
+
+        // the protocol names the task by its title, never by its key
+        return title;
     }
 
     private async Task<(string Title, string Text, DateOnly? Due, PersonRefDto? Assignee)> WhatAsync(AutomationContext context, CancellationToken ct)
@@ -179,9 +181,8 @@ public sealed class TodoCloseAction(ITodoSink todos, IBizHost host) : IAutomatio
             throw new BizException("invalid", "automation.Error.KeyOpen", key);
         }
 
-        var own = RuleData.TodoKey(key);
-        await todos.CloseAsync(own, ct);
-        return own;
+        await todos.CloseAsync(RuleData.TodoKey(key), ct);
+        return null;
     }
 }
 
@@ -237,10 +238,12 @@ public sealed class MailAction(IMail mail, IBizHost host) : IAutomationAction
             throw new BizException("mail_no_recipient", "automation.Error.NoRecipient", to);
         }
 
-        var delivery = await mail.QueueAsync(
+        await mail.QueueAsync(
             new MailRequest(to, null, context.Render("subject"), context.Render("body"), Record: context.Record, DedupKey: context.Key, Language: context.Language),
             ct);
-        return delivery.Id.ToString("D");
+
+        // the protocol names the mail by its recipients
+        return to;
     }
 }
 

@@ -70,7 +70,8 @@ einmal, und jeder Lauf ist nachzulesen. Der Kern der Regeln kommt aus den Workfl
 ### Daten
 
 Schema `automation`, Pflichtspalten aus ARCHITECTURE 5.1. Läufe stehen nicht im Audit und nicht im Änderungsprotokoll; erledigte
-Läufe werden nach `keepRunsDays` Tagen gelöscht.
+Läufe werden nach `keepRunsDays` Tagen gelöscht. Ein Ereignis, das älter als `keepRunsDays` ist, startet keinen Lauf mehr (auch nicht,
+wenn es von Hand erneut zugestellt wird), weil sein früherer Lauf schon gelöscht sein kann.
 
 | Tabelle | Wichtige Spalten | Regel |
 |---|---|---|
@@ -141,7 +142,7 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 
 ## Umsetzung (22.12.2026)
 
-- **Domain** (`src/MatBiz.Domain/Automation/`, Domain 0.12.0): `RuleTemplate.Render`/`Placeholders`, `RuleFields.Of(type, data, language)`
+- **Domain** (`src/MatBiz.Domain/Automation/`, Domain 0.15.0): `RuleTemplate.Render`/`Placeholders`, `RuleFields.Of(type, data, language)`
   (ein Wörterbuch der Texte; je Feld dazu Zahl oder ja/nein für die Bedingungen) und `RuleCondition` mit `ConditionOperator`.
   **Abweichung:** `RuleFields.Of` nimmt Typ und Nutzlast statt des Umschlags, weil die Domain die Verträge (`EventEnvelope`) nicht kennen
   darf. Ein fehlendes Feld: nur `NotEquals` und `IsEmpty` gelten. Zahlen in der Sprache der Firma (`1.500` und `1.500,25` im Deutschen,
@@ -185,13 +186,14 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
   Person sehen den Punkt), `mail` (`IsAvailableAsync` = `IMail.StatusAsync().Available`; ein Platzhalter im Empfänger muss ein einfaches
   Feld des Auslösers sein), `webhook` (**über die Warteschlange des Kerns** `IWebhookQueue`: der `WebhookSender` von K-07 sendet außerhalb
   der Zustellung der Ereignisse, mit Signatur, `Idempotency-Key`, den Pausen von K-07; der Schritt ist erledigt, sobald der Aufruf in der
-  Warteschlange steht, das Protokoll zeigt den Stand der Zustellung; braucht `kernel.webhooks.manage`), `todo.close` (Gruppe Status,
-  **Abweichung:** `ITodoSink.CloseAsync` schließt wie eine Person, nicht `ResolveAsync` – sonst öffnet die nächste Meldung des Moduls den
-  Punkt wieder; braucht die Rechte der Datensatzarten des Moduls aus dem Schlüssel).
+  Warteschlange steht, das Protokoll zeigt den Stand der Zustellung; gibt der Kern den Aufruf auf, scheitern Schritt und Lauf nachträglich;
+  braucht `kernel.webhooks.manage`), `todo.close` (Gruppe Status, **Abweichung:** `ITodoSink.CloseAsync` schließt wie eine Person, nicht
+  `ResolveAsync` – sonst öffnet die nächste Meldung des Moduls die Aufgabe wieder; schließt nur Aufgaben, die eine Regel mit `todo` unter
+  demselben eigenen Schlüssel angelegt hat: beide machen daraus `automation.key:<gerendert>`, die Aufgaben anderer Module schließen diese).
   Der Datensatz eines Ereignisses: Typ ohne letzten Teil, Id aus `id` oder `appId` der Nutzlast, nur wenn die Datensatzart bekannt ist.
 - **Dienste:** `RuleService` (`ListAsync`, `FindAsync`, `SaveAsync` → **`RuleSavedDto`** mit den neuen Geheimnissen, `SetActiveAsync`,
   `DeleteAsync`, `TriggersAsync`, `ActionsAsync`, `DryRunAsync`, zusätzlich `TemplatesAsync` und `RecentEventsAsync` für die Seite),
-  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.34.0), dazu `RuleSavedDto`,
+  `RuleRunService` (`ListAsync`, `FindAsync`, `RetryAsync`). DTOs in `MatBiz.Contracts/Automation` (Contracts 0.39.0), dazu `RuleSavedDto`,
   `RuleSecretDto`, `RuleTemplateDto`, `RecentEventDto`, `ActionParameterDto`, `DryRunConditionDto`, `DryRunStepDto`.
 - **Seiten:** `/automation`, `/automation/Edit` (ohne eigenes Skript: Felder des Ereignisses und Parameter der Aktionen über
   `data-show-if` von MatUi; zehn Zeilen Bedingungen höchstens, fünf Plätze für Aktionen; Vorlagen mit `?template=welcome|cancelled`;
@@ -216,7 +218,7 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
   Ereignis zeigen nur Ereignisse, die die Person lesen darf.
 - **Kern (eine Migration `AutomationQueues`):** `MailDelivery.CorrelationId`; `WebhookDelivery` mit `SubscriptionId` optional und `Url`,
   `SecretProtected`, `IdempotencyKey` (eindeutig je Firma), `Origin`; `IWebhookQueue`. Der `WebhookSender` sendet die Firmen eines
-  Durchgangs nebeneinander (höchstens 8, je Firma 10), überspringt ein Ziel nach einem Fehler im selben Durchgang und liest nie den Körper
+  Durchgangs nebeneinander (höchstens 8, je Firma 10), je Ziel einen Aufruf (siehe unten) und liest nie den Körper
   einer Antwort (`ResponseHeadersRead`, `MaxResponseContentBufferSize` 64 KB) – für Webhooks von K-07 und von Regeln.
   `IEventCatalog.MayRead`/`RightOf`, `ITodoSink.CloseAsync`. Neben V-08 (Kernmigration `EInvoice`) entsteht die Migration neu, wer später
   zusammengeführt wird.
@@ -225,6 +227,23 @@ Läufe werden nach `keepRunsDays` Tagen gelöscht.
 - **Seiten nach der Prüfung:** Das Feld einer Bedingung ist eine Auswahl der Felder des Ereignisses in Worten (`automation.FieldName.*`,
   der technische Name als Hinweis; ein unbekanntes Feld bleibt als eigene Auswahl); Regelliste und Protokoll nennen das Ereignis mit Modul
   und Beschreibung, der Typ steht nur als `title`.
+- **Nach der zweiten Prüfung (23.12.2026):**
+  - `kernel.todo.*` sind keine Auslöser: nicht angeboten, beim Speichern, Einschalten und Probelauf `invalid_trigger` an `EventType`, die
+    Engine übergeht sie, letzte Ereignisse und Protokoll zeigen sie nicht (`AutomationApiTests.Tasks_are_no_triggers`).
+  - `todo.close` schließt nur Aufgaben von Regeln; `todo` hat dafür einen eigenen Schlüssel (`AutomationTests.A_rule_closes_only_tasks_of_rules`).
+  - Ein aufgegebener Aufruf eines Webhooks kommt zum Lauf zurück: `IWebhookOrigin` je Herkunft (`RuleDeliveries`), Schritt und Lauf
+    `Failed`, `LastError` der Regel, `automation.rule.failed` einmal; „Erneut ausführen“ nimmt Parameter und Geheimnisse, die die Regel
+    jetzt hat, und `IWebhookQueue.EnqueueAsync` stellt einen gescheiterten Aufruf mit demselben Schlüssel neu ein
+    (`AutomationTests.A_webhook_that_is_given_up_fails_its_run`).
+  - Ausschalten, Löschen, eine neue Adresse und die Bremse beenden die wartenden Aufrufe der Regel (`IWebhookQueue.CancelAsync`, Umschlag
+    und Geheimnis geleert); ein Modul, das aus ist, beendet der Sender (`AutomationTests.A_rule_that_is_switched_off_sends_nothing_more`).
+  - Der `WebhookSender` (auch für K-07) nimmt je Firma den ältesten fälligen Aufruf jedes Ziels, lässt ein Ziel in der Pause nach einem
+    Fehler aus und beginnt jeden Durchgang nach der Firma, die zuletzt dran war; jedes Ergebnis wird sofort gespeichert
+    (`AutomationTests.Two_dead_receivers_do_not_stop_a_third_company`, `A_sender_that_is_stopped_keeps_what_it_sent`).
+  - Kein Lauf für Ereignisse älter als `keepRunsDays` (`AutomationTests.A_run_that_was_cleaned_up_does_not_run_again`).
+  - Seiten: Knöpfe in Tabellenzeilen und Vorlagen ohne Linie (`mat-table__actions`, `mat-actions`), Schritte nennen die Aufgabe beim Titel
+    (mit Verweis auf den Datensatz) und die Mail bei den Empfängern statt eines Schlüssels, Nummer im Text, „1 Versuch“/„1 Lauf“, das
+    Ergebnis des Probelaufs steht oben, „Aufgabe“ wie im Menü (englisch „task“), Abstand vor „Beispiel“.
 - **Vorschlag P-15:** Webhook-Ziele auf gehosteten Servern auf öffentliche Adressen beschränken (Adressen im eigenen Netz bleiben erlaubt).
 - **Für später:** Statusübergänge von Belegen (`IDocuments.TransitionAsync`) als `IAutomationAction` im Kern oder je Modul; Nutzlasten,
   die eine Regel braucht (etwa die E-Mail eines Kontakts), erweitert das besitzende Modul.
