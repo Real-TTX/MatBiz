@@ -357,6 +357,7 @@
   "doc.Shared.Pdf": "Download PDF",
   "doc.Shared.EInvoice": "E-invoice (XML)",
   "doc.Shared.Page": "Page {0} of {1}",
+  "doc.Shared.Rest": "The PDF has all {0} pages.",
   "doc.Shared.Password.Title": "Protected document",
   "doc.Shared.Password.Text": "Enter the password you were given.",
   "doc.Shared.Password": "Password",

@@ -62,11 +62,12 @@ internal static class DispatchServices
         services.AddSingleton(new ListSource(DocumentShareService.ListId, DocumentShareService.ListPage, (sp, _) => Task.FromResult(
             sp.GetRequiredService<IBizHost>().Actor.Has(KernelRights.CompanyManage) ? sp.GetRequiredService<DocumentShareService>().ListDefinition() : null)));
 
-        // the wrong passwords are counted over all requests
+        // the wrong passwords are counted and the pictures kept over all requests
         services.TryAddSingleton(sp => new ShareLock(sp.GetRequiredService<IDataProtectionProvider>(), sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(_ => new SharedPictures());
         services.TryAddScoped(sp => new DispatchDocuments(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<IDocuments>(),
-            sp.GetRequiredService<IDocumentOutput>(), sp.GetRequiredService<IContactReader>()));
+            sp.GetRequiredService<DocumentOutput>(), sp.GetRequiredService<IContactReader>(), sp.GetRequiredService<SharedPictures>()));
         services.TryAddScoped(sp => new DocumentShareService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<DispatchDocuments>(), sp.GetRequiredService<IDocumentTypes>(),
             sp.GetRequiredService<IKernelSettings>(), sp.GetRequiredService<ICompanyReader>(), sp.GetRequiredService<ShareLock>()));

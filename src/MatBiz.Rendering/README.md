@@ -4,7 +4,8 @@ Das Papier der Belege von MatBiz (Paket V-07): PDF im Fensterumschlag nach DIN 5
 Designs (`classic`, `lines`, `accent`), drei Kopf-Layouts, drei Logogrößen, Fuß mit Firma, Bank und Steuernummern, Stempel „ENTWURF" hinter
 dem Inhalt, dazu die Seiten als PNG für die Vorschau.
 
-- `DocumentPdf.Render(PrintDocument, PrintStationery, pdfA)` und `RenderImages(…, dpi)` zeichnen einen Beleg, `RenderPage(…, page)` nur eine Seite davon.
+- `DocumentPdf.Render(PrintDocument, PrintStationery, pdfA)` und `RenderImages(…, dpi)` zeichnen einen Beleg, `RenderPage(…, page)` nur eine Seite davon,
+  `RenderPages(…, most)` die ersten Seiten in einem Zug (0.8.0); beide sagen, wie viele es sind.
 - `LetterPdf.Render(PrintLetter, PrintStationery)` und `RenderImages(…, dpi)` zeichnen einen Brief, der kein Beleg ist (V-10: das Mahnschreiben):
   Titel und Angaben, Text, Tabelle, Summen, Schluss, alles schon als Text in der Sprache des Briefs.
 - `LetterFrame` ist Kopf, Anschriftfeld und Fuß für jedes Schreiben (Beleg, Mahnung).

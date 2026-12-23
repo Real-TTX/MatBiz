@@ -357,6 +357,7 @@
   "doc.Shared.Pdf": "PDF laden",
   "doc.Shared.EInvoice": "E-Rechnung (XML)",
   "doc.Shared.Page": "Seite {0} von {1}",
+  "doc.Shared.Rest": "Alle {0} Seiten stehen im PDF.",
   "doc.Shared.Password.Title": "Geschützter Beleg",
   "doc.Shared.Password.Text": "Geben Sie das Kennwort ein, das Sie bekommen haben.",
   "doc.Shared.Password": "Kennwort",

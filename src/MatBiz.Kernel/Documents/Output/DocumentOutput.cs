@@ -151,8 +151,16 @@ internal sealed class DocumentOutput(IBizHost host, IDocuments documents, IDocum
         Lines = [.. print.Lines.Select(l => l with { UnitPrice = 0m, DiscountPercent = 0m, TaxPercent = 0m, Amount = 0m })],
     };
 
-    /// <summary>The print model stored at the issue, with the logo of that day.</summary>
-    private async Task<(PrintDocument Document, PrintStationery Stationery)> StoredAsync(Guid appId, CancellationToken ct)
+    /// <summary>The hash of the print model stored at the issue: the same hash is the same paper. The caller has checked that the paper may be read.</summary>
+    /// <exception cref="BizException"><c>not_found</c>: nothing is stored.</exception>
+    internal async Task<string> StoredHashAsync(Guid appId, CancellationToken ct) =>
+        await db.Set<DocumentArtifact>().AsNoTracking()
+            .Where(a => a.DocumentAppId == appId && a.Kind == DocumentArtifactKind.PrintModel && a.Profile == string.Empty)
+            .Select(a => a.Sha256)
+            .FirstOrDefaultAsync(ct) ?? throw NoFile();
+
+    /// <summary>The print model stored at the issue, with the logo of that day. The caller has checked that the paper may be read.</summary>
+    internal async Task<(PrintDocument Document, PrintStationery Stationery)> StoredAsync(Guid appId, CancellationToken ct)
     {
         var artifact = await ArtifactAsync(appId, DocumentArtifactKind.PrintModel, ct) ?? throw NoFile();
         var stored = JsonSerializer.Deserialize<StoredPrintModel>(artifact.Content, StoredPrintModel.Json) ?? throw NoFile();

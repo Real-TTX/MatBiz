@@ -4,6 +4,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Documents.Output;
+using MatBiz.Rendering;
 using MatBiz.Sales;
 using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
@@ -83,7 +84,7 @@ public sealed partial class ShareReviewTests(PaymentsFactory app)
         var go = new TaskCompletionSource();
         var (draws, running, most) = (0, 0, 0);
         var counting = new Lock();
-        async Task<SharedPaper> DrawAsync(CancellationToken ct)
+        async Task<PageImages> DrawAsync(CancellationToken ct)
         {
             lock (counting)
             {
@@ -98,7 +99,7 @@ public sealed partial class ShareReviewTests(PaymentsFactory app)
                 running--;
             }
 
-            return new SharedPaper([[1]], 1);
+            return new PageImages([[1]], 1);
         }
 
         var readers = Enumerable.Range(0, 24).Select(i => pictures.GetAsync("paper-" + (i % 6), 130, DrawAsync, CancellationToken.None)).ToList();
@@ -118,16 +119,16 @@ public sealed partial class ShareReviewTests(PaymentsFactory app)
         using var pictures = new SharedPictures();
         using var leaves = new CancellationTokenSource();
         var draws = 0;
-        var gone = pictures.GetAsync("paper", 130, async ct => { draws++; await Task.Delay(Timeout.Infinite, ct); return new SharedPaper([], 0); }, leaves.Token);
+        var gone = pictures.GetAsync("paper", 130, async ct => { draws++; await Task.Delay(Timeout.Infinite, ct); return new PageImages([], 0); }, leaves.Token);
         using var bored = new CancellationTokenSource();
-        var waiting = pictures.GetAsync("paper", 130, _ => { draws++; return Task.FromResult(new SharedPaper([[2]], 1)); }, bored.Token);
-        var stays = pictures.GetAsync("paper", 130, _ => { draws++; return Task.FromResult(new SharedPaper([[3]], 1)); }, CancellationToken.None);
+        var waiting = pictures.GetAsync("paper", 130, _ => { draws++; return Task.FromResult(new PageImages([[2]], 1)); }, bored.Token);
+        var stays = pictures.GetAsync("paper", 130, _ => { draws++; return Task.FromResult(new PageImages([[3]], 1)); }, CancellationToken.None);
         Assert.Equal((1, false, false), (draws, waiting.IsCompleted, stays.IsCompleted));
         await bored.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
         await leaves.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => gone);
-        Assert.Equal(3, (await stays).Pictures[0][0]);
+        Assert.Equal(3, (await stays).Png[0][0]);
         Assert.Equal(2, draws);
     }
 
@@ -136,12 +137,12 @@ public sealed partial class ShareReviewTests(PaymentsFactory app)
     {
         using var pictures = new SharedPictures(maxBytes: 10);
         var draws = 0;
-        Task<SharedPaper> OfAsync(string hash, int bytes) => pictures.GetAsync(hash, 130, _ => { draws++; return Task.FromResult(new SharedPaper([new byte[bytes]], 1)); }, CancellationToken.None);
+        Task<PageImages> OfAsync(string hash, int bytes) => pictures.GetAsync(hash, 130, _ => { draws++; return Task.FromResult(new PageImages([new byte[bytes]], 1)); }, CancellationToken.None);
         await OfAsync("small", 8);
         await OfAsync("small", 8);
         Assert.Equal(1, draws);
-        Assert.Equal(11, (await OfAsync("large", 11)).Pictures[0].Length);
-        Assert.Equal(11, (await OfAsync("large", 11)).Pictures[0].Length);
+        Assert.Equal(11, (await OfAsync("large", 11)).Png[0].Length);
+        Assert.Equal(11, (await OfAsync("large", 11)).Png[0].Length);
         Assert.Equal(3, draws);
     }
 

@@ -56,8 +56,6 @@ public sealed class DocumentShareService
     /// <summary>The filter of that list by <see cref="ShareState"/>.</summary>
     public const string StateFilter = "state";
 
-    private const int ThumbnailDpi = 72;
-
     private const int PageDpi = 130;
 
     private readonly IBizHost _host;
@@ -292,9 +290,16 @@ public sealed class DocumentShareService
         return new ShareGate(true, null, _lock.Ticket(share.AppId, hash), ShareLock.TicketFor);
     }
 
-    /// <summary>A page of the paper (PNG); null when the link shows nothing (unknown, not active, the password missing) or there is no such page.</summary>
-    public Task<DocumentPreview?> PageAsync(Guid token, string? ticket, int page, CancellationToken ct = default) =>
-        OpenAsync(token, ticket, share => _documents.PageAsync(share.DocumentAppId, page, PageDpi, ct), ct);
+    /// <summary>
+    /// One of the first <see cref="SharedPages"/> pages of the paper (PNG); null when the link shows nothing (unknown, not active, the password missing) or there is no such
+    /// page. The link is looked at before every picture, also before one that was drawn already.
+    /// </summary>
+    public async Task<DocumentPreview?> PageAsync(Guid token, string? ticket, int page, CancellationToken ct = default) =>
+        page is >= 1 and <= SharedPages
+        && await OpenAsync(token, ticket, share => _documents.PicturesAsync(share.DocumentAppId, PageDpi, ct), ct) is { } paper
+        && page <= paper.Png.Count
+            ? new DocumentPreview(paper.Png[page - 1], page, paper.Pages, PageDpi)
+            : null;
 
     /// <summary>The stored PDF, or with <paramref name="xml"/> the XML of the e-invoice; null when the link shows nothing or there is no such file.</summary>
     public Task<DocumentFile?> FileAsync(Guid token, string? ticket, bool xml, CancellationToken ct = default) =>
@@ -362,7 +367,7 @@ public sealed class DocumentShareService
     {
         try
         {
-            return (await _documents.PageAsync(documentAppId, 1, ThumbnailDpi, ct)).PageCount;
+            return (await _documents.PicturesAsync(documentAppId, PageDpi, ct)).Pages;
         }
         catch (BizException)
         {

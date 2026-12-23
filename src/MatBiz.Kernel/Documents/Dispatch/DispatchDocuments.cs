@@ -5,6 +5,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Kernel.Documents.Dispatch;
@@ -13,7 +14,8 @@ namespace MatBiz.Kernel.Documents.Dispatch;
 /// The documents as the sending and the sharing see them (V-11): the right of the one who acts is checked here, then the document and its files are read as the
 /// system, because what the customer gets does not depend on what the sender may see.
 /// </summary>
-internal sealed class DispatchDocuments(IBizHost host, KernelDbContext db, IDocumentTypes types, IDocuments documents, IDocumentOutput output, IContactReader contacts)
+internal sealed class DispatchDocuments(
+    IBizHost host, KernelDbContext db, IDocumentTypes types, IDocuments documents, DocumentOutput output, IContactReader contacts, SharedPictures pictures)
 {
     /// <summary>The content type of the PDF.</summary>
     public const string Pdf = "application/pdf";
@@ -110,11 +112,23 @@ internal sealed class DispatchDocuments(IBizHost host, KernelDbContext db, IDocu
         return Named(xml ? await output.XmlAsync(appId, ct) : await output.PdfAsync(appId, ct));
     }
 
-    /// <summary>A page of the paper for a reader.</summary>
-    public async Task<DocumentPreview> PageAsync(Guid appId, int page, int dpi, CancellationToken ct)
+    /// <summary>
+    /// The first pages (<see cref="DocumentShareService.SharedPages"/>) of the paper of an issued document as pictures, and how many it has: drawn once
+    /// (<see cref="SharedPictures"/>). The caller has checked the link.
+    /// </summary>
+    /// <exception cref="BizException"><c>not_found</c>: nothing is stored.</exception>
+    public async Task<PageImages> PicturesAsync(Guid appId, int dpi, CancellationToken ct)
     {
         using var system = host.RunAs(BizActor.System(RequireCompany()));
-        return await output.PreviewAsync(appId, page, dpi, ct);
+        return await pictures.GetAsync(
+            await output.StoredHashAsync(appId, ct),
+            dpi,
+            async stop =>
+            {
+                var (document, stationery) = await output.StoredAsync(appId, stop);
+                return DocumentPdf.RenderPages(document, stationery, DocumentShareService.SharedPages, dpi, stop);
+            },
+            ct);
     }
 
     /// <summary>Names, sizes and hashes of <see cref="FilesAsync"/>, without reading the bytes.</summary>
