@@ -136,6 +136,7 @@
   "mail.Error.Unexpected": "The mail server gave an unexpected answer.",
   "mail.Error.Unreachable": "The mail server cannot be reached. Check the server and port.",
   "mail.Error.TlsFailed": "The encrypted connection to the mail server failed. Check the encryption.",
+  "mail.Error.NotAccepted": "The mail server does not accept the details. Check encryption and sign-in.",
   "mail.Error.BadAddress": "An email address is invalid.",
   "mail.Error.Timeout": "The mail server did not answer in time.",
   "mail.Error.Other": "The mail did not go out: {0}",

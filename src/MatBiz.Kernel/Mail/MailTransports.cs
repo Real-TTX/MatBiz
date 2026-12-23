@@ -39,6 +39,12 @@ public interface IMailTransport
     /// </summary>
     bool MayArriveUnheard => false;
 
+    /// <summary>
+    /// The server MatBiz itself signs in at (<c>smtp.example.com:587</c>, never the user), which <see cref="CheckAsync"/> can try (C-10); null for a way
+    /// without one (MatCloud: its connection has a check of its own).
+    /// </summary>
+    string? Server => null;
+
     /// <summary>Brings up to date what the properties say; may ask the outside, never throws because of it. Called before a way is chosen.</summary>
     Task PrepareAsync(CancellationToken ct) => Task.CompletedTask;
 
@@ -47,6 +53,9 @@ public interface IMailTransport
     /// <see cref="MailDeferredException"/> is no failure: the mail waits.
     /// </summary>
     Task SendAsync(MimeMessage message, CancellationToken ct);
+
+    /// <summary>Connects to <see cref="Server"/> and signs in, but sends nothing (C-10); throws like <see cref="SendAsync"/> when that fails.</summary>
+    Task CheckAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>
@@ -80,8 +89,13 @@ public sealed class MatSmtpTransport(PlatformSmtp platform, IKernelSettings sett
 
     public string? FromAddress => platform.FromAddress ?? Clean(settings.Get(MailSettings.FromAddress));
 
+    public string? Server => platform.IsSet ? platform.Where : null;
+
     public Task SendAsync(MimeMessage message, CancellationToken ct) =>
         SmtpDelivery.SendAsync(message, platform.Host!, platform.Port, platform.Security, platform.UserName, platform.Password, ct);
+
+    public Task CheckAsync(CancellationToken ct) =>
+        SmtpDelivery.CheckAsync(platform.Host!, platform.Port, platform.Security, platform.UserName, platform.Password, ct);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
@@ -95,14 +109,19 @@ public sealed class SmtpTransport(IKernelSettings settings) : IMailTransport
 
     public string? FromAddress => settings.Get(MailSettings.FromAddress)?.Trim();
 
-    public Task SendAsync(MimeMessage message, CancellationToken ct) => SmtpDelivery.SendAsync(
-        message,
-        settings.Get(MailSettings.Host)?.Trim() ?? string.Empty,
-        settings.GetInt(MailSettings.Port, MailSettings.DefaultPort),
-        MailSettings.SecurityOf(settings.Get(MailSettings.Security)),
-        settings.Get(MailSettings.UserName),
-        settings.Get(MailSettings.Password),
-        ct);
+    public string? Server => IsAvailable ? $"{Host}:{Port}" : null;
+
+    private string Host => settings.Get(MailSettings.Host)?.Trim() ?? string.Empty;
+
+    private int Port => settings.GetInt(MailSettings.Port, MailSettings.DefaultPort);
+
+    private MailSecurity Security => MailSettings.SecurityOf(settings.Get(MailSettings.Security));
+
+    public Task SendAsync(MimeMessage message, CancellationToken ct) =>
+        SmtpDelivery.SendAsync(message, Host, Port, Security, settings.Get(MailSettings.UserName), settings.Get(MailSettings.Password), ct);
+
+    public Task CheckAsync(CancellationToken ct) =>
+        SmtpDelivery.CheckAsync(Host, Port, Security, settings.Get(MailSettings.UserName), settings.Get(MailSettings.Password), ct);
 }
 
 /// <summary>One mail to an SMTP server with MailKit (port of MatBill's <c>DeliverAsync</c>): 30 seconds, sign in when a user is set.</summary>
@@ -111,19 +130,43 @@ public static class SmtpDelivery
     /// <summary>The time limit of one conversation with the server.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>The longest time a check may take in all: somebody waits on the page for it (C-10).</summary>
+    public static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>Connects, signs in, sends and says goodbye.</summary>
     public static async Task SendAsync(MimeMessage message, string host, int port, MailSecurity security, string? userName, string? password, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         using var client = new SmtpClient { Timeout = (int)Timeout.TotalMilliseconds };
+        await SignInAsync(client, host, port, security, userName, password, ct);
+        await client.SendAsync(message, ct);
+        await client.DisconnectAsync(true, ct);
+    }
+
+    /// <summary>Connects, signs in and says goodbye without a mail (C-10); after <see cref="CheckTimeout"/> it gives up (<see cref="TimeoutException"/>).</summary>
+    public static async Task CheckAsync(string host, int port, MailSecurity security, string? userName, string? password, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(CheckTimeout);
+        using var client = new SmtpClient { Timeout = (int)CheckTimeout.TotalMilliseconds };
+        try
+        {
+            await SignInAsync(client, host, port, security, userName, password, limit.Token);
+            await client.DisconnectAsync(true, limit.Token);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException("The mail server did not answer in time.", ex);
+        }
+    }
+
+    private static async Task SignInAsync(SmtpClient client, string host, int port, MailSecurity security, string? userName, string? password, CancellationToken ct)
+    {
         await client.ConnectAsync(host, port, Options(security), ct);
         if (!string.IsNullOrWhiteSpace(userName))
         {
             await client.AuthenticateAsync(userName.Trim(), password ?? string.Empty, ct);
         }
-
-        await client.SendAsync(message, ct);
-        await client.DisconnectAsync(true, ct);
     }
 
     /// <summary>MailKit's way of securing the connection.</summary>

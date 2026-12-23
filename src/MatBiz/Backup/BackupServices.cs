@@ -74,6 +74,9 @@ internal static class BackupServices
         // C-05: MatCloud as a target (over the account of the connection), its state for the pages, its point of "Zu erledigen"
         services.AddScoped<IBackupStoreProvider, MatCloudBackupStoreProvider>();
         services.TryAddScoped<CloudBackups>();
+
+        // C-10: the last days on a NAS for the card of the connection
+        services.TryAddScoped<NasBackups>();
         services.AddTodoSource<CloudBackupTodos>();
         services.TryAddScoped<BackupService>();
         services.TryAddScoped<IBackups>(sp => sp.GetRequiredService<BackupService>());

@@ -36,23 +36,36 @@ public sealed class ConnectionsService(IBizHost host, IEnumerable<IConnectionCar
         var list = new List<ConnectionCardDto>();
         foreach (var card in Ordered())
         {
-            var now = await card.DescribeAsync(ct);
-            if (now.CanCheck)
-            {
-                try
-                {
-                    now = await card.CheckAsync(ct);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-                {
-                    logger.LogError(ex, "The check of the connection {Connection} failed.", card.Id);
-                }
-            }
-
-            list.Add(now);
+            list.Add(await CheckedAsync(card, ct));
         }
 
         return Overview(list);
+    }
+
+    /// <summary>Checks the connection <paramref name="id"/> ("Prüfen" on its card, C-10) and returns the card as it is afterwards; null when no card has this id.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>: not an administrator of the installation.</exception>
+    public async Task<ConnectionCardDto?> CheckAsync(string? id, CancellationToken ct = default)
+    {
+        DemandAdministrator();
+        return Ordered().FirstOrDefault(c => c.Id == id) is { } card ? await CheckedAsync(card, ct) : null;
+    }
+
+    private async Task<ConnectionCardDto> CheckedAsync(IConnectionCard card, CancellationToken ct)
+    {
+        var now = await card.DescribeAsync(ct);
+        if (now.CanCheck)
+        {
+            try
+            {
+                now = await card.CheckAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                logger.LogError(ex, "The check of the connection {Connection} failed.", card.Id);
+            }
+        }
+
+        return now;
     }
 
     private static ConnectionsOverviewDto Overview(List<ConnectionCardDto> cards) =>

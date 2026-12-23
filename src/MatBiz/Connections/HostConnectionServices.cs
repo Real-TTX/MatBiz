@@ -1,3 +1,4 @@
+using MatBiz.Host.Connections.Cards;
 using MatBiz.Host.Platform;
 using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Mail;
@@ -57,6 +58,36 @@ internal static class HostConnectionServices
         services.AddScoped<IMailTransport, CloudMailTransport>();
         services.AddConnectionCheck(MatCloudAccount.ConnectionId);
         services.AddConnectionCard<MatCloudCard>();
+        return services.AddCards();
+    }
+
+    /// <summary>
+    /// The cards of what the core connects itself (C-10): MatIdentity, mail, NAS and the devices. The check of MatIdentity has an HTTP client of its own
+    /// with the rules of the one of MatCloud: no redirect, no cookies, no header in a log, an answer in time and of a size.
+    /// </summary>
+    private static IServiceCollection AddCards(this IServiceCollection services)
+    {
+        services.AddHttpClient(IdentityProbe.HttpClientName, c =>
+            {
+                c.Timeout = RequestTimeout;
+                c.MaxResponseContentBufferSize = CloudAnswers.MaxBytes;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+            })
+            .RedactLoggedHeaders(_ => true);
+        services.TryAddScoped<IdentityProbe>();
+
+        services.AddConnectionCheck(IdentityCard.ConnectionId);
+        services.AddConnectionCard<IdentityCard>();
+        services.AddConnectionCheck(MailCard.ConnectionId);
+        services.AddConnectionCard<MailCard>();
+        services.AddConnectionCheck(NasCard.ConnectionId);
+        services.AddConnectionCard<NasCard>();
+        services.AddConnectionCard<DevicesCard>();
         return services;
     }
 }

@@ -136,6 +136,7 @@
   "mail.Error.Unexpected": "Der Mailserver hat unerwartet geantwortet.",
   "mail.Error.Unreachable": "Der Mailserver ist nicht erreichbar. Prüfe Server und Port.",
   "mail.Error.TlsFailed": "Die verschlüsselte Verbindung zum Mailserver ist fehlgeschlagen. Prüfe die Verschlüsselung.",
+  "mail.Error.NotAccepted": "Der Mailserver nimmt die Angaben nicht an. Prüfe Verschlüsselung und Anmeldung.",
   "mail.Error.BadAddress": "Eine E-Mail-Adresse ist ungültig.",
   "mail.Error.Timeout": "Der Mailserver hat nicht rechtzeitig geantwortet.",
   "mail.Error.Other": "Die Mail ging nicht hinaus: {0}",

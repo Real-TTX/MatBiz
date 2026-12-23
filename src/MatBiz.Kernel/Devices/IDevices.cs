@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Devices;
+using MatBiz.Contracts.Lists;
 
 namespace MatBiz.Kernel.Devices;
 
@@ -29,9 +30,16 @@ public interface IDevices
     /// <summary>The devices of the actor's person, the newest first.</summary>
     Task<IReadOnlyList<DeviceDto>> ListMineAsync(CancellationToken ct = default);
 
-    /// <summary>Every device of the installation (only an administrator; the card "Geräte" of C-10).</summary>
+    /// <summary>Every device of the installation (only an administrator).</summary>
     /// <exception cref="Contracts.BizException"><c>forbidden</c>.</exception>
     Task<IReadOnlyList<DeviceDto>> ListAllAsync(CancellationToken ct = default);
+
+    /// <summary>What the list of every device offers: search, sorts, columns (C-10, the page <c>/Settings/Connections/Devices</c>).</summary>
+    ListDefinitionDto ListDefinition();
+
+    /// <summary>A page of every device of the installation, the one used last first (only an administrator; C-10: the list and the card "Geräte").</summary>
+    /// <exception cref="Contracts.BizException"><c>forbidden</c>.</exception>
+    Task<PageResult<DeviceDto>> ListAsync(ListRequest request, CancellationToken ct = default);
 
     /// <summary>Disconnects a device of the actor's person: its key stops working at once. Answers it; null when it is not one of the person's.</summary>
     Task<DeviceDto?> RevokeAsync(Guid deviceId, CancellationToken ct = default);

@@ -132,6 +132,30 @@ public sealed class MailService : IMail
         };
     }
 
+    /// <summary>The server the mails go to now (<see cref="IMailTransport.Server"/>); null when there is none a check could try (C-10).</summary>
+    internal string? Server => Transport(Way)?.Server;
+
+    /// <summary>Connects to <see cref="Server"/> and signs in without sending (C-10): the text key of what went wrong, null for nothing.</summary>
+    internal async Task<string?> CheckAsync(CancellationToken ct)
+    {
+        if (Transport(Way) is not { Server: not null } transport)
+        {
+            return null;
+        }
+
+        try
+        {
+            await transport.CheckAsync(ct);
+            return null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // only the kind: what the server said may name the user
+            _logger.LogWarning("The check of the mail server failed ({Way}: {Reason}).", transport.Way, ex.GetType().Name);
+            return MailErrors.KeyOf(ex);
+        }
+    }
+
     public async Task<MailDeliveryDto> QueueAsync(MailRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);

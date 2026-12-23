@@ -23,4 +23,24 @@ public sealed class IndexModel(IBizHost host, ConnectionsService connections) : 
         Flash(Text.T("connections.CheckedAll"));
         return Redirect("/Settings/Connections");
     }
+
+    /// <summary>"Prüfen" on a card (C-10): that connection alone; what went wrong stands on the card and in the message.</summary>
+    public async Task<IActionResult> OnPostCheckOneAsync(string? id, CancellationToken ct)
+    {
+        if (await connections.CheckAsync(id, ct) is not { } card)
+        {
+            return NotFound();
+        }
+
+        if (card.State == ConnectionState.Problem)
+        {
+            FlashError(card.Hint ?? card.StateText);
+        }
+        else
+        {
+            Flash(Text.T("connections.CheckedOne", Text.T(card.TitleKey)));
+        }
+
+        return Redirect("/Settings/Connections");
+    }
 }

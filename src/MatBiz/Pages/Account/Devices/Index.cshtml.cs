@@ -24,26 +24,4 @@ internal sealed class IndexModel(IDevices devices) : AccountPageModel
 
         return LocalRedirect("/Account/Devices");
     }
-
-    /// <summary>The name of a program for people.</summary>
-    public static string ClientName(string client) => client switch
-    {
-        DeviceClients.Desktop => Text.T("host.Devices.Client.Desktop"),
-        DeviceClients.Ios => Text.T("host.Devices.Client.Ios"),
-        _ => client,
-    };
-
-    /// <summary>The program and the system it runs on: "MatBiz für iPhone und iPad · iOS".</summary>
-    public static string ProgramName(string client, string platform) =>
-        PlatformName(platform) is { Length: > 0 } system ? ClientName(client) + " \u00b7 " + system : ClientName(client);
-
-    /// <summary>The name of a system as its maker writes it; a system nobody knows stays as the device named it.</summary>
-    private static string PlatformName(string platform) => platform.Trim().ToLowerInvariant() switch
-    {
-        "windows" => "Windows",
-        "macos" => "macOS",
-        "ios" => "iOS",
-        "android" => "Android",
-        _ => platform.Trim(),
-    };
 }

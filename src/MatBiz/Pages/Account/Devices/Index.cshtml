@@ -37,7 +37,7 @@
                 {
                     <tr>
                         <td class="mat-table__primary" data-label="@L["host.Devices.Column.Device"]">@device.DeviceName</td>
-                        <td data-label="@L["host.Devices.Column.Client"]">@MatBiz.Host.Pages.Account.Devices.IndexModel.ProgramName(device.Client, device.Platform)</td>
+                        <td data-label="@L["host.Devices.Column.Client"]">@MatBiz.Host.Devices.DeviceNames.Program(device.Client, device.Platform)</td>
                         <td class="mat-text-nowrap mat-table__keep-label" data-label="@L["host.Devices.Column.Created"]">@UiDates.Stamp(device.CreatedAt.UtcDateTime)</td>
                         <td class="mat-text-nowrap mat-table__keep-label" data-label="@L["host.Devices.Column.LastUsed"]">@(device.LastUsedAt is { } used ? UiDates.Stamp(used.UtcDateTime) : L["host.Devices.Never"].Value)</td>
                         <td class="mat-table__cell-actions" data-label="@L["host.Devices.Column.Actions"]">

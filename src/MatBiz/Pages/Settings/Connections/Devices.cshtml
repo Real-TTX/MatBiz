@@ -1,0 +1,52 @@
+@page
+@model MatBiz.Host.Pages.Settings.Connections.DevicesModel
+@using MatBiz.Host.Devices
+@using MatBiz.Web.Lists
+@{
+    ViewData["Title"] = L["connections.Devices.Title"].Value;
+    ViewData["PageSub"] = L["connections.Devices.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["connections.Settings"].Value, "/Settings"), (L["connections.Title"].Value, "/Settings/Connections"), (L["connections.Devices.Title"].Value, null) };
+    var rows = Model.Devices.Items;
+    var empty = ListViews.Empty(Model.Toolbar, Model.Devices, "monitor", L["host.Devices.Empty.Title"].Value, L["connections.Devices.New"].Value);
+}
+<div class="mat-list" id="connection-devices">
+    <partial name="_MatToolbar" model="Model.Toolbar" />
+    @if (rows.Count == 0)
+    {
+        <partial name="_MatEmpty" model="empty" />
+    }
+    else
+    {
+        <mat-table caption="@L["connections.Devices.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["host.Devices.Column.Device"]</th>
+                    <th scope="col">@L["host.Devices.Column.Client"]</th>
+                    <th scope="col">@L["connections.Devices.Person"]</th>
+                    <th scope="col">@L["host.Devices.Column.Created"]</th>
+                    <th scope="col">@L["host.Devices.Column.LastUsed"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["host.Devices.Column.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var device in rows)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@L["host.Devices.Column.Device"]">@device.DeviceName</td>
+                        <td data-label="@L["host.Devices.Column.Client"]">@DeviceNames.Program(device.Client, device.Platform)</td>
+                        <td class="mat-table__keep-label" data-label="@L["connections.Devices.Person"]">@device.PersonName</td>
+                        <td class="mat-text-nowrap mat-table__keep-label" data-label="@L["host.Devices.Column.Created"]">@UiDates.Stamp(device.CreatedAt.UtcDateTime)</td>
+                        <td class="mat-text-nowrap mat-table__keep-label" data-label="@L["host.Devices.Column.LastUsed"]">@(device.LastUsedAt is { } used ? UiDates.Stamp(used.UtcDateTime) : L["host.Devices.Never"].Value)</td>
+                        <td class="mat-table__cell-actions" data-label="@L["host.Devices.Column.Actions"]">
+                            <form method="post" asp-page-handler="Disconnect" asp-route-id="@device.Id">
+                                <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" aria-label="@L["host.Devices.DisconnectNamed", device.DeviceName]"
+                                        data-confirm="@L["host.Devices.DisconnectConfirm", device.DeviceName]">@L["connections.Disconnect"]</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+        <partial name="_MatPager" model="Model.Pager" />
+    }
+</div>

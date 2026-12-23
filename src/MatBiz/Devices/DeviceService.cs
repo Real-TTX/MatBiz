@@ -3,6 +3,7 @@ using System.Text;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Accounts;
 using MatBiz.Contracts.Devices;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
 using MatBiz.Host.Accounts;
 using MatBiz.Host.Data;
@@ -10,6 +11,7 @@ using MatBiz.Host.Devices.Models;
 using MatBiz.Kernel.Audit;
 using MatBiz.Kernel.Devices;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,6 +42,38 @@ internal sealed class DeviceService(HostDbContext db, IBizHost host, DeviceCache
 
     // no O, I, L: what a person reads off a screen and types
     private const string Letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+
+    /// <summary>The list of every device (C-10): the one used last first, a device that never called counts from its sign-in.</summary>
+    private static readonly ListSpec<DeviceRow> DeviceList = new()
+    {
+        Id = "kernel.devices",
+        Title = "connections.Devices.Title",
+        Search = (devices, text) =>
+        {
+            var pattern = SqlLike.Contains(text);
+            return devices.Where(d =>
+                EF.Functions.ILike(d.Device.DeviceName, pattern, SqlLike.Escape)
+                || EF.Functions.ILike(d.PersonName, pattern, SqlLike.Escape)
+                || EF.Functions.ILike(d.Email, pattern, SqlLike.Escape));
+        },
+        Sorts =
+        [
+            SortSpec<DeviceRow>.By("used", "host.Devices.Column.LastUsed", d => d.Device.LastUsedAt ?? d.Device.CreateDate),
+            SortSpec<DeviceRow>.By("name", "host.Devices.Column.Device", d => d.Device.DeviceName),
+            SortSpec<DeviceRow>.By("person", "connections.Devices.Person", d => d.Email),
+            SortSpec<DeviceRow>.By("created", "host.Devices.Column.Created", d => d.Device.CreateDate),
+        ],
+        DefaultSort = "used",
+        DefaultDescending = true,
+        Columns =
+        [
+            new ColumnSpec("name", "host.Devices.Column.Device", Fixed: true),
+            new ColumnSpec("client", "host.Devices.Column.Client"),
+            new ColumnSpec("person", "connections.Devices.Person"),
+            new ColumnSpec("created", "host.Devices.Column.Created"),
+            new ColumnSpec("used", "host.Devices.Column.LastUsed"),
+        ],
+    };
 
     private DateTime Now => host.Clock.GetUtcNow().UtcDateTime;
 
@@ -207,6 +241,21 @@ internal sealed class DeviceService(HostDbContext db, IBizHost host, DeviceCache
         return await ListAsync(db.Device, ct);
     }
 
+    public ListDefinitionDto ListDefinition() => DeviceList.Describe(host.Actor.Language);
+
+    public async Task<PageResult<DeviceDto>> ListAsync(ListRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!host.Actor.IsAdmin)
+        {
+            throw Forbidden();
+        }
+
+        var rows = db.Device.AsNoTracking()
+            .Join(db.Account, d => d.AccountId, a => a.Id, (d, a) => new DeviceRow { Id = d.Id, Device = d, PersonName = a.DisplayName, Email = a.Email });
+        return await ListRunner.RunAsync(rows, request, DeviceList, r => ToDto(r.Device, string.IsNullOrEmpty(r.PersonName) ? r.Email : r.PersonName), ct);
+    }
+
     public async Task<DeviceDto?> RevokeAsync(Guid deviceId, CancellationToken ct = default)
     {
         if (host.Actor.PersonId is not { } personId)
@@ -340,6 +389,19 @@ internal sealed class DeviceService(HostDbContext db, IBizHost host, DeviceCache
         device.LastUsedAt is { } used ? Utc(used) : null,
         device.AccountId,
         personName);
+
+    /// <summary>A row of the list of every device: the device and its person.</summary>
+    private sealed class DeviceRow
+    {
+        /// <summary>The key of the device: the last key of every sort.</summary>
+        public long Id { get; init; }
+
+        public required Device Device { get; init; }
+
+        public required string PersonName { get; init; }
+
+        public required string Email { get; init; }
+    }
 
     private static DeviceRequestDto ToRequest(DeviceCode row) => new(row.UserCode, row.Client, row.DeviceName, row.Platform, Utc(row.ExpiresAt));
 

@@ -1,8 +1,9 @@
 @model MatBiz.Contracts.Connections.ConnectionCardDto
 @using MatBiz.Contracts.Connections
 @using MatBiz.Web.Pages.Settings.Connections
-@* a card of the page "Verbindungen" (C-04): what it is, how it stands, a few facts, the way to its page and when it was checked *@
-<section class="mat-card mat-d-flex mat-flex-column" data-connection="@Model.Id" data-state="@Model.State" aria-labelledby="connection-@Model.Id">
+@* a card of the page "Verbindungen" (C-04, C-10): what it is, how it stands, a few facts, its last days, the things behind it, one sentence what to do,
+   the way to its page and when it was checked; what a card does not set is not drawn *@
+<section class="@("mat-card mat-d-flex mat-flex-column " + ConnectionView.SizeClass(Model.Size))" data-connection="@Model.Id" data-state="@Model.State" aria-labelledby="connection-@Model.Id">
     <div class="mat-card__body mat-stack mat-flex-grow">
         <div class="mat-row mat-row--nowrap mat-items-start">
             <span class="mat-item__tile mat-item__tile--accent mat-flex-shrink-0" aria-hidden="true">@UiHtml.Icon(Model.Icon)</span>
@@ -26,9 +27,77 @@
                 }
             </div>
         }
+        @if (Model.Strip.Count > 0)
+        {
+            <div class="mat-row mat-row--nowrap mat-gap-1 mat-justify-between" role="list" data-strip>
+                @foreach (var day in Model.Strip.Take(ConnectionCardDto.MaxDays))
+                {
+                    <div class="mat-text-center" role="listitem" data-day="@day.State" title="@day.Text">
+                        <span class="@ConnectionView.DayClass(day.State)" aria-hidden="true">@UiHtml.Icon(ConnectionView.DayIcon(day.State))</span>
+                        <span class="mat-hint" aria-hidden="true">@day.Name</span>
+                        <span class="mat-sr-only">@day.Text</span>
+                    </div>
+                }
+            </div>
+        }
+        @if (Model.Rows.Count > 0)
+        {
+            <ul class="mat-itemlist mat-itemlist--inset mat-itemlist--compact" data-rows>
+                @foreach (var row in Model.Rows.Take(ConnectionCardDto.MaxRows))
+                {
+                    <li class="mat-item">
+                        <div class="mat-item__main">
+                            <span class="mat-item__lead"><span class="mat-item__tile" aria-hidden="true">@UiHtml.Icon(row.Icon)</span></span>
+                            <span class="mat-item__body">
+                                <span class="mat-item__title">@row.Title</span>
+                                <span class="mat-item__text">@row.Sub</span>
+                                @if (row.Person is { } below)
+                                {
+                                    <span class="mat-item__text mat-d-sm-none">@below</span>
+                                }
+                            </span>
+                            @if (row.Person is { } person)
+                            {
+                                <span class="mat-d-none mat-d-sm-block"><span class="mat-item__end">@person</span></span>
+                            }
+                        </div>
+                        @if (row.Action is { } action)
+                        {
+                            <form class="mat-item__aside" method="post" action="@action.PostHref" asp-antiforgery="true">
+                                <button type="submit" class="mat-btn mat-btn--danger mat-btn--sm" aria-label="@action.Label" data-confirm="@action.Confirm">@action.Text</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (Model.Hint is { } hint)
+        {
+            var problem = Model.State == ConnectionState.Problem;
+            <div class="@(problem ? "mat-alert mat-alert--warning" : "mat-alert mat-alert--info")" data-hint>@UiHtml.Icon(problem ? "alert" : "info")<div class="mat-alert__body">@hint</div></div>
+        }
     </div>
     <div class="mat-card__foot mat-row mat-row--between">
-        <a class="mat-btn mat-btn--secondary" href="@Model.Href">@L[Model.ActionKey]</a>
+        <div class="mat-row mat-gap-2">
+            @if (ConnectionView.IsOutside(Model.Href))
+            {
+                <a class="mat-btn mat-btn--secondary" href="@Model.Href" target="_blank" rel="noopener noreferrer">@L[Model.ActionKey]</a>
+            }
+            else
+            {
+                <a class="mat-btn mat-btn--secondary" href="@Model.Href">@L[Model.ActionKey]</a>
+            }
+            @if (Model.CheckHere && Model.CanCheck)
+            {
+                <form method="post" action="/Settings/Connections?handler=CheckOne&amp;id=@Model.Id" asp-antiforgery="true">
+                    <button type="submit" class="mat-btn mat-btn--secondary" aria-label="@L["connections.CheckNamed", L[Model.TitleKey].Value]">@L["connections.Check"]</button>
+                </form>
+            }
+            @if (Model.DisconnectHref is { } disconnect)
+            {
+                <a class="mat-btn mat-btn--ghost" href="@disconnect" aria-label="@L["connections.DisconnectNamed", L[Model.TitleKey].Value]">@L["connections.Disconnect"]</a>
+            }
+        </div>
         @if (Model.CheckedAt is { } at)
         {
             <span class="mat-hint">@L["connections.Checked", UiDates.Short(at.UtcDateTime)]</span>

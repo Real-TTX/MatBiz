@@ -69,6 +69,10 @@ public interface IAccounts
     /// <summary>Whether there is an active administrator (until then the first start leads to the setup).</summary>
     Task<bool> AnyAdministratorAsync(CancellationToken ct = default);
 
+    /// <summary>How many accounts are linked to a person of MatIdentity (only an administrator; the card "MatIdentity" of C-10).</summary>
+    /// <exception cref="Contracts.BizException"><c>forbidden</c>.</exception>
+    Task<int> CountLinkedAsync(CancellationToken ct = default);
+
     /// <summary>The subject of MatIdentity the account of a person is linked to (C-02); null for a person without one.</summary>
     Task<string?> IdentitySubjectAsync(long personId, CancellationToken ct = default);
 }

@@ -38,6 +38,22 @@ public static class MailErrors
         return text.Length > Length ? text[..Length] : text;
     }
 
+    /// <summary>
+    /// Why a check of a mail server failed (C-10) as a key of the text catalogue, one sentence that says what to look at: never the words of the server,
+    /// which may name a user.
+    /// </summary>
+    public static string KeyOf(Exception ex) => ex switch
+    {
+        AuthenticationException => "mail.Error.AuthFailed",
+        SslHandshakeException => "mail.Error.TlsFailed",
+        SocketException => "mail.Error.Unreachable",
+        TimeoutException or OperationCanceledException => "mail.Error.Timeout",
+
+        // a command was refused, or the server offers no STARTTLS or no sign-in at all
+        SmtpCommandException or NotSupportedException => "mail.Error.NotAccepted",
+        _ => "mail.Error.Unexpected",
+    };
+
     private static string Words(BizException reason, string language) => Text.In(language, reason.TextKey, [.. reason.Args]);
 }
 

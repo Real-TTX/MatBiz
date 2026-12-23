@@ -43,8 +43,32 @@ public sealed record ConnectionCardDto(
     /// <summary>The most facts a card shows; the page leaves out the rest.</summary>
     public const int MaxFacts = 4;
 
+    /// <summary>The most rows a card shows; the others are on the page of the connection.</summary>
+    public const int MaxRows = 3;
+
+    /// <summary>The most days a card shows.</summary>
+    public const int MaxDays = 7;
+
+    /// <summary>The room it takes (C-10).</summary>
+    public ConnectionCardSize Size { get; init; }
+
     /// <summary>Up to <see cref="MaxFacts"/> lines (the account, since when).</summary>
     public IReadOnlyList<ConnectionFactDto> Facts { get; init; } = [];
+
+    /// <summary>Up to <see cref="MaxDays"/> days, the oldest first (C-10).</summary>
+    public IReadOnlyList<ConnectionDayDto> Strip { get; init; } = [];
+
+    /// <summary>Up to <see cref="MaxRows"/> of the things behind the connection (C-10).</summary>
+    public IReadOnlyList<ConnectionRowDto> Rows { get; init; } = [];
+
+    /// <summary>One short sentence that says what to do, in the language of the reader (C-10); null for nothing. It stands out while the state is <see cref="ConnectionState.Problem"/>.</summary>
+    public string? Hint { get; init; }
+
+    /// <summary>Whether "Prüfen" stands on the card itself, for a connection without a page of its own (C-10); shown only while <see cref="CanCheck"/>.</summary>
+    public bool CheckHere { get; init; }
+
+    /// <summary>The page inside MatBiz that ends the connection (C-10): "Trennen" on the card leads there, nothing ends on the card itself; null for none.</summary>
+    public string? DisconnectHref { get; init; }
 
     /// <summary>Whether "Alle prüfen" can check this one now (a connection that is not there has nothing to check).</summary>
     public bool CanCheck { get; init; }
@@ -67,4 +91,8 @@ public sealed record ConnectionsOverviewDto(IReadOnlyList<ConnectionCardDto> Car
 /// <param name="At">When it was checked.</param>
 /// <param name="State">What came out, a short word of the connection (<c>Connected</c>, <c>SwitchedOff</c>).</param>
 /// <param name="MessageKey">The text key of what went wrong; null for nothing.</param>
-public sealed record ConnectionCheckDto(DateTimeOffset At, string State, string? MessageKey);
+public sealed record ConnectionCheckDto(DateTimeOffset At, string State, string? MessageKey)
+{
+    /// <summary>What the check noted for its card in a short form of its own (which server it was, how many backups lie there; C-10); null for nothing. Never a secret, never the words of the other side.</summary>
+    public string? Note { get; init; }
+}

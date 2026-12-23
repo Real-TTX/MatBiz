@@ -119,6 +119,14 @@ public sealed class MailSettingsService
         ? new MailCloudDto(!string.Equals(_store.Plain(_store.Level(null, KernelManifest.ModuleId).Values.GetValueOrDefault(MailSettings.UseCloud)), "false", StringComparison.OrdinalIgnoreCase), _way.Known())
         : throw Forbidden();
 
+    /// <summary>The mail server "Prüfen" on the card "Mail" can try now (<c>smtp.example.com:587</c>, C-10); null for none. Asks nobody outside.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>: not an administrator of the installation.</exception>
+    public string? CheckedServer() => MayServer ? _way.Server : throw Forbidden();
+
+    /// <summary>Connects to <see cref="CheckedServer"/> and signs in, sends nothing (C-10): the text key of what went wrong, null for nothing.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>: not an administrator of the installation.</exception>
+    public Task<string?> CheckServerAsync(CancellationToken ct = default) => MayServer ? _way.CheckAsync(ct) : throw Forbidden();
+
     /// <summary>Switches the mails through MatCloud on or off, for the whole installation (C-05).</summary>
     /// <exception cref="BizException"><c>forbidden</c>: not an administrator of the installation.</exception>
     public async Task SaveUseCloudAsync(bool useCloud, CancellationToken ct = default)

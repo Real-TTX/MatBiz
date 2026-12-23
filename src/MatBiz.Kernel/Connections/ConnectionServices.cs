@@ -22,8 +22,8 @@ public static class ConnectionServices
     }
 
     /// <summary>
-    /// The last check of the connection <paramref name="id"/> is kept (<see cref="ConnectionChecks"/>): declares its three settings
-    /// <c>connections.&lt;id&gt;.checkedAt</c>, <c>.checkState</c> and <c>.checkMessage</c>, which no form shows.
+    /// The last check of the connection <paramref name="id"/> is kept (<see cref="ConnectionChecks"/>): declares its four settings
+    /// <c>connections.&lt;id&gt;.checkedAt</c>, <c>.checkState</c>, <c>.checkMessage</c> and <c>.checkNote</c>, which no form shows.
     /// </summary>
     public static IServiceCollection AddConnectionCheck(this IServiceCollection services, string id)
     {

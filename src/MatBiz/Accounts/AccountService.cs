@@ -65,6 +65,19 @@ internal sealed class AccountService(
     public Task<bool> AnyAdministratorAsync(CancellationToken ct = default) =>
         db.Account.AnyAsync(a => a.Role == AccountRole.Admin && a.IsActive, ct);
 
+    public Task<int> CountLinkedAsync(CancellationToken ct = default)
+    {
+        RequireAdmin();
+        return db.Account.CountAsync(a => a.IdentitySubject != null, ct);
+    }
+
+    /// <summary>The subjects of MatIdentity the accounts are linked to (only an administrator; the card "MatIdentity" of C-10).</summary>
+    public async Task<IReadOnlyList<string>> LinkedSubjectsAsync(CancellationToken ct = default)
+    {
+        RequireAdmin();
+        return await db.Account.AsNoTracking().Where(a => a.IdentitySubject != null).Select(a => a.IdentitySubject!).ToListAsync(ct);
+    }
+
     public Task<string?> IdentitySubjectAsync(long personId, CancellationToken ct = default) =>
         db.Account.AsNoTracking().Where(a => a.Id == personId).Select(a => a.IdentitySubject).FirstOrDefaultAsync(ct);
 
