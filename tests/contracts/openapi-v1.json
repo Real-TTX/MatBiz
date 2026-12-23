@@ -24321,6 +24321,21 @@
             ],
             "description": "The id the client chose for the new document.",
             "format": "uuid"
+          },
+          "supplyDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of supply; null takes that of the sources. A type without one keeps none.",
+            "format": "date"
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "description": "Fields of the type, over those the first source gives."
           }
         },
         "description": "What makes a successor (an order from a quote, an invoice from orders): the target type and its sources."
