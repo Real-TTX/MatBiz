@@ -1803,13 +1803,13 @@
     ]
   },
   {
-    "type": "payments.dunning.sent",
+    "type": "payments.dunningNotice.sent",
     "version": 1,
     "moduleId": "payments",
     "descriptionKey": "payments.Event.DunningSent",
     "fields": [
       {
-        "name": "noticeId",
+        "name": "id",
         "type": "string",
         "nullable": false
       },
@@ -1970,6 +1970,16 @@
         "nullable": false
       },
       {
+        "name": "fee",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "noticeId",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "currency",
         "type": "string",
         "nullable": false
@@ -2041,6 +2051,16 @@
         "name": "amount",
         "type": "number",
         "nullable": false
+      },
+      {
+        "name": "fee",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "noticeId",
+        "type": "string",
+        "nullable": true
       },
       {
         "name": "currency",

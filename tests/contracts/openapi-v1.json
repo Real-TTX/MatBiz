@@ -7060,6 +7060,47 @@
         }
       }
     },
+    "/api/apps/v1/payments/payments/{id}/fee": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "operationId": "payments.postPaymentsPaymentsByIdFee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/payments/payments/{id}/reverse": {
       "post": {
         "tags": [
@@ -13549,7 +13590,7 @@
           },
           "chargeInterest": {
             "type": "boolean",
-            "description": "Whether its letter asks for interest (at \u0060payments.dunning.interestPercent\u0060)."
+            "description": "Whether an invoice that gets this level is charged interest (at \u0060payments.dunning.interestPercent\u0060); in a letter over several levels each by its own."
           },
           "paymentDays": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -13569,7 +13610,7 @@
               "null",
               "string"
             ],
-            "description": "The text of the letter; null for the text of MatBiz."
+            "description": "The text of the letter for customers in the language of the company; null for the text of MatBiz, which every other customer gets in their language."
           }
         },
         "description": "A dunning level of the company."
@@ -13660,11 +13701,15 @@
               "null",
               "string"
             ],
-            "description": "Why the mail did not go out, or what it waits for."
+            "description": "Why the mail did not go out, or what it waits for; it may name the address, so null without the right to read contacts."
           },
           "canSend": {
             "type": "boolean",
-            "description": "Whether a mail may be sent now: there is a way for mail and none is on its way, went out or is unclear."
+            "description": "Whether a mail may be sent now: there is a way for mail, none is on its way, went out or is unclear, and what the letter asks for is still open."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether less is open now than the letter asks for: it is not sent any more, the next run asks for what is open."
           },
           "hasPdf": {
             "type": "boolean",
@@ -13962,6 +14007,20 @@
             ],
             "description": "How many letters could not go out by mail and are there to print.",
             "format": "int32"
+          },
+          "alreadyDunned": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Those of IReadOnlyList\u0026lt;string\u0026gt; DunningRunDto.LeftOut that already have a letter of today: the same run came twice."
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The numbers of the chosen invoices whose letter could not be written: they are still due, and the next run takes them again."
           }
         },
         "description": "What a run did."
@@ -13990,7 +14049,7 @@
           },
           "sendMail": {
             "type": "boolean",
-            "description": "Whether the letters go out by mail where that is possible; else they are only written.",
+            "description": "Whether the letters go out by mail where that is possible; else they are only written. Needs the right to read contacts, as sending one letter does.",
             "default": false
           }
         },
@@ -14280,6 +14339,46 @@
           }
         },
         "description": "What makes an employee: to create one (the server gives the personnel number), to change one, and the revision to delete one."
+      },
+      "FeeInput": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How much; null for everything that is left.",
+            "format": "double"
+          },
+          "noticeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The letter that asked for it, when it is known.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it is booked; null for today.",
+            "format": "date"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id a client chose, so that a call that comes twice books once (\u0060id_taken\u0060); null for a new one.",
+            "format": "uuid"
+          }
+        },
+        "description": "What was left of a payment is the fee or the interest of a dunning letter."
       },
       "FiledDocumentDto": {
         "required": [
@@ -17164,6 +17263,30 @@
             "description": "The money: above zero when it came in, below when it was given back, zero when none moved.",
             "format": "double"
           },
+          "fee": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What of a payment was booked as dunning fee or interest (PaymentKind.Fee); below zero when that is taken back, zero for every other booking.",
+            "format": "double"
+          },
+          "noticeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The dunning letter that asked for the decimal PaymentDto.Fee; null when none was named or without the right to read invoices.",
+            "format": "uuid"
+          },
+          "noticeNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of that letter."
+          },
           "currency": {
             "type": "string"
           },
@@ -17239,7 +17362,7 @@
               "null",
               "string"
             ],
-            "description": "The payment whose rest this one used (an allocation, a refund); null for none.",
+            "description": "The payment whose rest this one used (an allocation, a refund, a fee); null for none.",
             "format": "uuid"
           },
           "source": {
@@ -17335,7 +17458,8 @@
           "Offset",
           "WriteOff",
           "Cancellation",
-          "Opening"
+          "Opening",
+          "Fee"
         ],
         "description": "What a booking of the module \u0060payments\u0060 is. None is ever changed or deleted: a reversal takes it back with the other sign."
       },

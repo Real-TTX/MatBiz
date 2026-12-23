@@ -135,9 +135,11 @@ public sealed class PaymentFeeTests(PaymentsFactory app)
         Assert.Contains("value=\"5,00\"", page, StringComparison.Ordinal);
         var key = Guid.CreateVersion7();
         var fields = new Dictionary<string, string> { ["Id"] = payment.Id.ToString(), ["Key"] = key.ToString(), ["Notice"] = notice.Id.ToString(), ["Amount"] = "5,00", ["Date"] = "2026-06-15" };
+        fields["__RequestVerificationToken"] = await client.TokenAsync(address); // one form, clicked twice
         foreach (var said in new[] { "Mahngeb\u00fchr gebucht", "Das ist schon gebucht." })
         {
-            using var booked = await client.PostFormAsync(address, fields, "/payments/Payments/Fee");
+            using var content = new FormUrlEncodedContent(fields);
+            using var booked = await client.PostAsync(new Uri("/payments/Payments/Fee", UriKind.Relative), content);
             Assert.Equal(HttpStatusCode.Redirect, booked.StatusCode);
             page = await client.AssertPageAsync(details);
             Assert.Contains(said, page, StringComparison.Ordinal);

@@ -129,7 +129,7 @@ public sealed class DunningReviewTests(PaymentsFactory app)
         await own.SetPaymentsAsync(company, (PaymentsModule.InterestKey, "10"));
         var levels = await own.DunAsync(admin, d => d.LevelsAsync());
         await own.DunAsync(admin, d => d.SaveLevelsAsync([levels.Levels[0], levels.Levels[1], levels.Levels[2] with { ChargeInterest = true, Fee = 5m }], levels.Revision));
-        foreach (var (language, claims) in new[] { ("de", "trotz unserer"), ("en", "despite our") })
+        foreach (var (language, claims, interest) in new[] { ("de", "trotz unserer", 4.76m), ("en", "despite our", 6.59m) })
         {
             var to = Address();
             var contact = await own.CustomerAsync(admin, c => c with { Language = language, InvoiceEmail = to });
@@ -141,14 +141,14 @@ public sealed class DunningReviewTests(PaymentsFactory app)
                 own.Clock.Advance(TimeSpan.FromDays(14));
             }
 
-            // 73 days overdue: 10 % of 238.00 for a fifth of a year; the younger one is at the first level, which asks for none
+            // 73 days overdue: 10 % of 238.00 for a fifth of a year (the clock went on 28 days before the second customer: 101); the younger one is at the first level, which asks for none
             var young = await own.InvoiceForAsync(admin, contact, d => d with { DocumentDate = DateOnly.FromDateTime(own.Clock.GetUtcNow().UtcDateTime).AddDays(-24) }, Line("Anlage", 1m, 1000m));
             await own.DispatchAsync();
             var other = (await own.ItemOfAsync(admin, young.Id)).Item.Id;
             var notice = Assert.Single((await own.DunAsync(admin, d => d.RunAsync(new DunningSelection([item, other], SendMail: true)))).Notices);
             var detail = (await own.DunAsync(admin, d => d.NoticeAsync(notice.Id)))!;
-            Assert.Equal([(3, 4.76m), (1, 0m)], detail.Items.Select(i => (i.Level, i.Interest)));
-            Assert.Equal((3, 5m, 4.76m, 1437.76m), (detail.Level, detail.Fee, detail.Interest, detail.Total));
+            Assert.Equal([(3, interest), (1, 0m)], detail.Items.Select(i => (i.Level, i.Interest)));
+            Assert.Equal((3, 5m, interest, 1433m + interest), (detail.Level, detail.Fee, detail.Interest, detail.Total));
             var text = await TextAsync(own, admin, notice.Id);
             Assert.DoesNotContain(claims, text, StringComparison.Ordinal);
             Assert.Contains(young.Number!, text, StringComparison.Ordinal);

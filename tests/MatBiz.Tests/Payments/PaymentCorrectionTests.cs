@@ -207,11 +207,13 @@ public sealed class PaymentCorrectionTests(PaymentsFactory app)
         List<Guid> booked = [];
         for (var step = 0; step < 40; step++)
         {
-            var invoice = invoices[random.Next(invoices.Count)];
+            // the credit notes of the deduction and the fees come in every run, the rest as it falls
+            var credited = step is 5 or 15;
+            var invoice = credited ? invoices[1] : invoices[random.Next(invoices.Count)];
             var family = (await app.ItemOfAsync(admin, invoice.Id)).Family;
             var item = family[0];
             var credit = family.FirstOrDefault(i => i.Open < 0m);
-            switch (random.Next(8))
+            switch (credited ? 3 : step % 10 == 9 ? 7 : random.Next(8))
             {
                 case 0 or 1 when item.Open > 0m:
                     booked.Add((await app.PayAsync(admin, invoice.Id, Math.Max(0.01m, Math.Round(item.Open * random.Next(1, 101) / 100m, 2)))).Id);
