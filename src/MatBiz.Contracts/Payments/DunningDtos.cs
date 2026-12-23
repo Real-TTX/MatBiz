@@ -178,8 +178,11 @@ public sealed record DunningNoticeDetailDto : DunningNoticeDto
     /// <summary>Whether a mail may be sent now: there is a way for mail, none is on its way, went out or is unclear, and what the letter asks for is still open.</summary>
     public bool CanSend { get; init; }
 
-    /// <summary>Whether less is open now than the letter asks for: it is not sent any more, the next run asks for what is open.</summary>
+    /// <summary>Whether a letter of now would ask for less for its invoices (something was paid or credited since then): it is not sent any more, the next run asks for what is open.</summary>
     public bool Changed { get; init; }
+
+    /// <summary>Of a letter that <see cref="Changed"/>: whether no run asks for its invoices again, for they have the last level.</summary>
+    public bool IsLast { get; init; }
 
     /// <summary>Whether the PDF is stored.</summary>
     public bool HasPdf { get; init; }

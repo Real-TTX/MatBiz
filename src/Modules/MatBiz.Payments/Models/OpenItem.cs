@@ -64,7 +64,7 @@ internal sealed class OpenItem : CompanyEntity, INotAudited, INotInChangeLog
     /// <summary>What is open (<see cref="Settle"/>); negative when the company owes it.</summary>
     public decimal Open { get; set; }
 
-    /// <summary>The day of the last payment.</summary>
+    /// <summary>The day of the last payment; money that was given back is none.</summary>
     public DateOnly? PaidDate { get; set; }
 
     /// <summary>The invoice was taken back completely.</summary>
@@ -78,6 +78,9 @@ internal sealed class OpenItem : CompanyEntity, INotAudited, INotInChangeLog
     public int DunningLevel { get; set; }
 
     public DateOnly? LastDunningDate { get; set; }
+
+    /// <summary>The day until which its last letter is to be paid, as that letter says it: no other one comes before it is over.</summary>
+    public DateOnly? LastDunningPayUntil { get; set; }
 
     /// <summary>The amounts per tax case and rate (<c>jsonb</c>, a list of <c>TaxPart</c>).</summary>
     public string Taxes { get; set; } = "[]";

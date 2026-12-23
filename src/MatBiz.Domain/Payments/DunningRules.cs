@@ -5,7 +5,7 @@ namespace MatBiz.Domain.Payments;
 /// <param name="DaysAfter">The days after the due date for the first level, after the letter before for every other one.</param>
 /// <param name="Fee">The fee of a letter of this level.</param>
 /// <param name="ChargeInterest">Whether its letter asks for interest.</param>
-/// <param name="PaymentDays">The days to pay the letter gives.</param>
+/// <param name="PaymentDays">The days to pay its letter gives.</param>
 public sealed record DunningStep(int Level, int DaysAfter, decimal Fee = 0m, bool ChargeInterest = false, int PaymentDays = 7);
 
 /// <summary>
@@ -19,31 +19,25 @@ public static class DunningRules
 
     /// <summary>
     /// The level an item is due for on <paramref name="asOf"/>: the one after <paramref name="level"/>, when its days have passed since the due date (no
-    /// letter yet) or since the letter before, and the days to pay that letter gave are over. Null when the item is not overdue, the days are not over, or it
-    /// has the last level.
+    /// letter yet) or since the letter before, and the day that letter gave to pay is over. Null when the item is not overdue, the days are not over, or it has
+    /// the last level.
     /// </summary>
     /// <param name="asOf">The day of the run.</param>
     /// <param name="dueDate">The day the item is due; null never is.</param>
     /// <param name="level">The level it has; zero for none.</param>
     /// <param name="lastLetter">The day of its last letter; null for none.</param>
+    /// <param name="payUntil">The day until which that letter is to be paid, as it says itself (the levels may have changed since then); null for none.</param>
     /// <param name="steps">The levels of the company, in any order.</param>
-    public static DunningStep? Next(DateOnly asOf, DateOnly? dueDate, int level, DateOnly? lastLetter, IEnumerable<DunningStep> steps)
+    public static DunningStep? Next(DateOnly asOf, DateOnly? dueDate, int level, DateOnly? lastLetter, DateOnly? payUntil, IEnumerable<DunningStep> steps)
     {
         ArgumentNullException.ThrowIfNull(steps);
-        var all = steps.ToList();
-        if (dueDate is not { } due || asOf <= due || all.Where(s => s.Level > level).MinBy(s => s.Level) is not { } next)
+        if (dueDate is not { } due || asOf <= due || (level > 0 && asOf <= payUntil) || steps.Where(s => s.Level > level).MinBy(s => s.Level) is not { } next)
         {
             return null;
         }
 
-        var days = Math.Max(0, next.DaysAfter);
-        if (level > 0 && lastLetter is { } letter && letter > due)
-        {
-            var toPay = all.FirstOrDefault(s => s.Level == level)?.PaymentDays ?? -1;
-            return asOf >= letter.AddDays(Math.Max(days, toPay + 1)) ? next : null;
-        }
-
-        return asOf >= due.AddDays(days) ? next : null;
+        var since = level > 0 && lastLetter is { } letter && letter > due ? letter : due;
+        return asOf >= since.AddDays(Math.Max(0, next.DaysAfter)) ? next : null;
     }
 
     /// <summary>

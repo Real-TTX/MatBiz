@@ -203,11 +203,14 @@ Zinsen und Mahnschreiben als PDF per Mail. Die Rechnung erfährt ihren Zahlungss
 - **Familie:** Rechnung und Gutschriften sind nie in beide Richtungen offen: auch eine Gutschrift über null (sie nimmt eine Abzugszeile zurück) geht an ihre Rechnung.
 - **Zinsen** je Posten nach seiner eigenen Stufe. Stehen in einem Schreiben mehrere Stufen, gelten ein neutraler Brieftext und die Vorlage `payments.dunning.mixed`: keiner behauptet eine frühere
   Erinnerung. Ein eigener Text der Stufe geht vor.
-- **Nächste Stufe** frühestens nach `max(DaysAfter, PaymentDays der letzten Stufe + 1)` Tagen: nie vor Ablauf der Frist, die im letzten Schreiben steht. In einem gemischten Schreiben kommt diese
-  Frist von der höchsten Stufe des Schreibens.
+- **Nächste Stufe** nach `DaysAfter` Tagen, aber nie vor Ablauf der Frist, die im letzten Schreiben steht: Der Posten merkt sie sich (`LastDunningPayUntil`), denn in einem gemischten Schreiben
+  kommt sie von der höchsten Stufe, und die Stufen lassen sich danach ändern.
 - **Lauf:** jedes Schreiben geht gleich nach seiner Buchung hinaus. Scheitert eines, geht es mit dem nächsten weiter, und das gescheiterte steht in `failed`; heute schon gemahnte stehen in
   `alreadyDunned`.
-- **Später senden:** nur, solange von den Rechnungen noch so viel offen ist, wie das Schreiben verlangt (`notice_changed`).
+- **Später senden:** nur, solange ein Schreiben von jetzt für diese Rechnungen nicht weniger verlangen würde (`notice_changed`). Gerechnet wird wie im Lauf, mit dem Guthaben, das der Kunde jetzt
+  hat (`DunningLetters.Ask`): Geht das abgezogene Guthaben an die Rechnung, stimmt das Schreiben weiter; ist das Geld ohne Rechnung da, geht es nicht mehr hinaus. Nach der letzten Stufe
+  verspricht der Text keinen Lauf mehr.
+- **Formulare** mit `asp-page-handler=""` tragen ihren Datensatz in der Adresse (`asp-route-id` …): Wer sich beim Speichern neu anmelden muss, kommt zu ihm zurück. Ein Architekturtest prüft das.
 - **Ereignis** heißt `payments.dunningNotice.sent` und zeigt auf die Mahnung (`payments.dunningNotice`), damit ihr Leserecht auch in Meldungen und Aufgaben gilt. Der Kern fragt jetzt auch bei
   Meldungen nach dem Leserecht eines Ereignisses (`NotificationRules.MayRead`).
 

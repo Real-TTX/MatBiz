@@ -435,7 +435,7 @@ internal sealed class ItemLedger(PaymentScope scope)
         }
 
         var days = await Db.Allocation.AsNoTracking()
-            .Where(a => ids.Contains(a.OpenItemId) && a.Kind == AllocationKind.Payment && a.ReversesId == null && !taken.Contains(a.Id) && !Db.Allocation.Any(r => r.ReversesId == a.Id))
+            .Where(a => ids.Contains(a.OpenItemId) && a.Kind == AllocationKind.Payment && a.Amount > 0m && a.ReversesId == null && !taken.Contains(a.Id) && !Db.Allocation.Any(r => r.ReversesId == a.Id))
             .GroupBy(a => a.OpenItemId).Select(g => new { Item = g.Key, Day = g.Max(a => a.Payment.PaymentDate) }).ToDictionaryAsync(d => d.Item, d => d.Day, ct);
         foreach (var item in items.Where(i => ids.Contains(i.Id)))
         {
@@ -453,7 +453,12 @@ internal sealed class ItemLedger(PaymentScope scope)
         {
             case AllocationKind.Payment:
                 item.Paid += amount;
-                item.PaidDate = day is null || day < item.PaidDate ? item.PaidDate : day;
+                if (amount > 0m && day is not null && !(day < item.PaidDate))
+                {
+                    // money that is given back is no payment
+                    item.PaidDate = day;
+                }
+
                 break;
             case AllocationKind.CashDiscount:
                 item.Discount += amount;

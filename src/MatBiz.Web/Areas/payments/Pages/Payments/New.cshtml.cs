@@ -75,8 +75,12 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
     /// <summary>Whether the person may choose a contact.</summary>
     public bool MayChooseContact => May(ContactNames.Read) && contacts.Available;
 
-    /// <summary>The currency of the payment.</summary>
-    public string Currency => Open.Count > 0 ? Open[0].Currency : Proposal?.Currency ?? string.Empty;
+    /// <summary>The currency of the money, as the second step showed it.</summary>
+    [BindProperty]
+    public string? Currency { get; set; }
+
+    /// <summary>The currency of the invoices there are to pay, else that of the one the person came from; null when there is none.</summary>
+    public string? OpenCurrency => Settled?.Currency ?? Open.FirstOrDefault()?.Currency;
 
     /// <summary>Where the form leads back.</summary>
     public string BackHref => Item is not null && Open.FirstOrDefault(i => i.Id == Item) is { } item ? PaymentView.Item(item.DocumentAppId) : PaymentsModule.OpenItemPages;
@@ -125,7 +129,8 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
                 return Page();
             }
 
-            Proposal = await payments.ProposeAsync(new PaymentProposalQuery(Contact, amount, Date, Items), ct);
+            Proposal = await payments.ProposeAsync(new PaymentProposalQuery(Contact, amount, Date, Items, OpenCurrency), ct);
+            Currency = Proposal.Currency;
             Discount = Proposal.Items.Any(i => i.Discount > 0m);
             if (Proposal.ContactId is null && Contact is null && Proposal.Rest > 0m)
             {
@@ -155,6 +160,7 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
                     Id = Key,
                     Date = Date!.Value,
                     Amount = amount,
+                    Currency = Currency,
                     Method = Method,
                     Reference = Reference,
                     ContactId = Contact,

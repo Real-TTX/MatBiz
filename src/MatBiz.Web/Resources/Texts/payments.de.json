@@ -345,6 +345,7 @@
   "payments.Error.MailUnclear": "Ob die Mail ankam, ist unklar. Frag den Kunden, bevor du noch einmal schreibst.",
   "payments.Error.NoticeSettled": "Zu {0} ist nichts mehr offen.",
   "payments.Error.NoticeChanged": "Seitdem hat sich etwas geändert: Der nächste Mahnlauf fragt nach dem, was offen ist.",
+  "payments.Error.NoticeChanged.Last": "Seitdem hat sich etwas geändert, und es kommt kein Mahnlauf mehr: Schreib dem Kunden selbst.",
   "payments.Error.NoAddress": "Gib eine E-Mail-Adresse ein.",
   "payments.Error.BadAddress": "Prüfe die E-Mail-Adresse."
 }

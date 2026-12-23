@@ -36,6 +36,10 @@ public sealed class RightTests
 
         // sales (V-06): the tab of a contact shows quotes and orders, each for its own right; without either the page answers 403 (SalesPageTests)
         "sales/Contact",
+
+        // payments (V-10): a payment is taken back with payments.record, a write-off with payments.manage: one of them alone would shut out the other group, so
+        // PaymentService.ReverseAsync asks for the one of the booking and answers 403 (PaymentReviewTests)
+        "/api/apps/v1/payments/payments/{id:guid}/reverse",
     ];
 
     [Fact]

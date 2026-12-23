@@ -238,4 +238,5 @@ public sealed record ProposedAllocationDto(OpenItemDto Item, decimal Amount, dec
 /// <param name="Amount">The amount; null for everything the items ask for, less the cash discount they allow.</param>
 /// <param name="Date">The day of the payment; null for today.</param>
 /// <param name="Items">The items the money is for; null for every open one of the contact.</param>
-public sealed record PaymentProposalQuery(Guid? ContactId, decimal? Amount = null, DateOnly? Date = null, IReadOnlyList<Guid>? Items = null);
+/// <param name="Currency">The currency of the money; null for that of the items, and without one for that of the company.</param>
+public sealed record PaymentProposalQuery(Guid? ContactId, decimal? Amount = null, DateOnly? Date = null, IReadOnlyList<Guid>? Items = null, string? Currency = null);

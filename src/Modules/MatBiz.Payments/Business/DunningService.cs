@@ -171,9 +171,7 @@ public sealed class DunningService
 
         var levels = await Db.DunningLevel.AsNoTracking().OrderBy(l => l.Level).ToListAsync(ct);
         var blocks = await _scope.BlocksAsync(overdue, day, ct);
-        var credits = (await Db.OpenItem.AsNoTracking().Where(i => i.Open < 0m && i.ContactAppId != null).Select(i => new { i.ContactAppId, i.Currency, Amount = -i.Open }).ToListAsync(ct))
-            .Concat(await Db.Payment.AsNoTracking().Where(p => p.Unallocated > 0m && p.ContactAppId != null).Select(p => new { p.ContactAppId, p.Currency, Amount = p.Unallocated }).ToListAsync(ct))
-            .GroupBy(c => (c.ContactAppId, c.Currency)).ToDictionary(g => g.Key, g => g.Sum(c => c.Amount));
+        var credits = await _letters.CreditsAsync(null, ct);
         return [.. overdue.GroupBy(LetterKey.Of)
             .Select(g => Draft(day, [.. g], credits.GetValueOrDefault((g.Key.Contact, g.Key.Currency)), levels, blocks, null))
             .OfType<LetterDraft>()];
@@ -189,18 +187,15 @@ public sealed class DunningService
     private LetterDraft? Draft(
         DateOnly day, List<OpenItem> overdue, decimal credit, List<DunningLevel> levels, Dictionary<long, DunningBlockDto> blocks, HashSet<Guid>? chosen)
     {
-        // the credit goes to the oldest ones whether they are chosen, blocked or due for a letter: the amounts do not depend on what is ticked
-        overdue = [.. overdue.OrderBy(i => i.DueDate).ThenBy(i => i.DocumentDate).ThenBy(i => i.Id)];
-        var asked = DunningRules.Deduct([.. overdue.Select(i => i.Open)], credit);
+        // the amounts do not depend on what is ticked, blocked or due for a letter
         var steps = levels.Select(l => new DunningStep(l.Level, l.DaysAfter, l.Fee, l.ChargeInterest, l.PaymentDays)).ToList();
         var due = new List<(OpenItem Item, DunningStep Step, decimal Asked)>();
-        for (var i = 0; i < overdue.Count; i++)
+        foreach (var (item, asked) in DunningLetters.Ask(overdue, credit))
         {
-            var item = overdue[i];
-            if (!blocks.ContainsKey(item.Id) && DunningRules.IsWorth(asked[i], _scope.MinimumOpen) && chosen?.Contains(item.AppId) != false
-                && DunningRules.Next(day, item.DueDate, item.DunningLevel, item.LastDunningDate, steps) is { } step)
+            if (!blocks.ContainsKey(item.Id) && DunningRules.IsWorth(asked, _scope.MinimumOpen) && chosen?.Contains(item.AppId) != false
+                && DunningRules.Next(day, item.DueDate, item.DunningLevel, item.LastDunningDate, item.LastDunningPayUntil, steps) is { } step)
             {
-                due.Add((item, step, asked[i]));
+                due.Add((item, step, asked));
             }
         }
 
@@ -328,7 +323,7 @@ public sealed class DunningService
         var invoices = await rows.Where(i => i.Open != 0m).Select(i => i.CounterOfAppId ?? i.DocumentAppId).Distinct().ToListAsync(ct);
         var families = await _ledger.HoldAsync(invoices, ct);
         var overdue = families.Select(f => f.Invoice).Where(i => i.Open > 0m && i.DueDate < day && ids.Contains(i.Id)).ToList();
-        var credit = key.Contact is null ? 0m : -families.SelectMany(f => f.Items).Where(i => i.Open < 0m && i.Currency == key.Currency).Sum(i => i.Open) + await rests!.SumAsync(p => p.Unallocated, ct);
+        var credit = key.Contact is null ? 0m : (await _letters.CreditsAsync(key.Contact, ct)).GetValueOrDefault((key.Contact, key.Currency));
         var levels = await Db.DunningLevel.AsNoTracking().OrderBy(l => l.Level).ToListAsync(ct);
         if (Draft(day, overdue, credit, levels, await _scope.BlocksAsync(overdue, day, ct), chosen) is not { } draft)
         {
@@ -362,6 +357,7 @@ public sealed class DunningService
             notice.Items.Add(new DunningNoticeItem { AppId = Guid.CreateVersion7(), DunningNotice = notice, OpenItem = item.Item, Level = item.Level.Level, LevelName = item.Level.Name, Open = item.Asked, Interest = item.Interest });
             item.Item.DunningLevel = item.Level.Level;
             item.Item.LastDunningDate = day;
+            item.Item.LastDunningPayUntil = draft.PayUntil;
         }
 
         Db.Add(notice);
@@ -443,7 +439,8 @@ public sealed class DunningService
             ],
             Email = _scope.SeesContacts ? mail.Address : null,
             MailError = _scope.SeesContacts ? mail.Error : null,
-            Changed = DunningLetters.IsChanged(notice),
+            Changed = mail.Changed,
+            IsLast = mail.Changed && await _letters.IsLastAsync(notice, ct),
             CanSend = mail.CanSend && _scope.SeesContacts && _scope.Actor.Has(PaymentsModule.Dunning),
             HasPdf = notice.FileAppId is not null,
         };
@@ -462,7 +459,7 @@ public sealed class DunningService
 
     /// <summary>Sends a letter by mail with the template of its level, or once more after it failed. One that waits, went out or may have gone out is never sent again.</summary>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>not_found</c>, <c>nothing_open</c> (everything it asks for is settled), <c>notice_changed</c> (less is open than it asks for), <c>mail_waiting</c>, <c>mail_sent</c>, <c>mail_unclear</c>, <c>mail_not_configured</c>; at the
+    /// <c>forbidden</c>, <c>not_found</c>, <c>nothing_open</c> (everything it asks for is settled), <c>notice_changed</c> (a letter of now would ask for less), <c>mail_waiting</c>, <c>mail_sent</c>, <c>mail_unclear</c>, <c>mail_not_configured</c>; at the
     /// address <c>required</c>, <c>mail_bad_address</c>.
     /// </exception>
     public async Task<DunningNoticeDetailDto> SendAsync(Guid id, DunningMailInput input, CancellationToken ct = default)

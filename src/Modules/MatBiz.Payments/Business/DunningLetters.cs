@@ -9,6 +9,7 @@ using MatBiz.Contracts.Files;
 using MatBiz.Contracts.Mail;
 using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Records;
+using MatBiz.Domain.Payments;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Output;
 using MatBiz.Kernel.Files;
@@ -251,18 +252,70 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
 
     // ------------------------------------------------------------------------------------------------------------- the mail
 
-    /// <summary>What the page of a letter says about its mail: where one would go to, why the last one did not go out or waits, and whether one may be sent now.</summary>
-    public async Task<(string? Address, string? Error, bool CanSend)> MailAsync(DunningNotice notice, CancellationToken ct)
+    /// <summary>
+    /// What the page of a letter says about its mail: where one would go to, why the last one did not go out or waits, whether one may be sent now, and whether the letter no longer
+    /// holds (<see cref="IsChangedAsync"/>).
+    /// </summary>
+    public async Task<(string? Address, string? Error, bool CanSend, bool Changed)> MailAsync(DunningNotice notice, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(notice);
         var address = notice.MailTo ?? (await RecipientAsync(notice.ContactAppId, notice.Items.FirstOrDefault()?.OpenItem.DocumentAppId, ct)).Email;
         var error = notice.MailState is DunningMailState.Waiting or DunningMailState.Failed or DunningMailState.Unclear ? (await DeliveryAsync(notice, ct))?.Error : null;
-        var may = notice.MailState is DunningMailState.None or DunningMailState.Failed && !IsChanged(notice) && (await scope.Service<IMail>().StatusAsync(ct)).Available;
-        return (address, error, may);
+        var changed = await IsChangedAsync(notice, ct);
+        var may = notice.MailState is DunningMailState.None or DunningMailState.Failed && !changed && (await scope.Service<IMail>().StatusAsync(ct)).Available;
+        return (address, error, may, changed);
     }
 
-    /// <summary>Whether less is open now of its invoices than the letter says: something was paid or credited since then, and it would ask for too much.</summary>
-    public static bool IsChanged(DunningNotice notice) => notice.Items.Sum(i => i.OpenItem.Open) < notice.Open + notice.Credit;
+    /// <summary>
+    /// What is asked for of the overdue items of a contact, the oldest due first: what the company owes the contact goes to the oldest ones. A run and the question whether a letter still
+    /// holds work it out in this one way.
+    /// </summary>
+    /// <param name="overdue">Every overdue item of the contact in one currency.</param>
+    /// <param name="credit">What the company owes the contact in that currency.</param>
+    public static List<(OpenItem Item, decimal Asked)> Ask(IEnumerable<OpenItem> overdue, decimal credit)
+    {
+        var items = overdue.OrderBy(i => i.DueDate).ThenBy(i => i.DocumentDate).ThenBy(i => i.Id).ToList();
+        return [.. items.Zip(DunningRules.Deduct([.. items.Select(i => i.Open)], credit))];
+    }
+
+    /// <summary>What the company owes a contact (credit notes, and money that belongs to no invoice yet), by contact and currency; of every contact when <paramref name="contact"/> is null.</summary>
+    public async Task<Dictionary<(Guid? Contact, string Currency), decimal>> CreditsAsync(Guid? contact, CancellationToken ct)
+    {
+        var items = Db.OpenItem.AsNoTracking().Where(i => i.Open < 0m && i.ContactAppId != null);
+        var rests = Db.Payment.AsNoTracking().Where(p => p.Unallocated > 0m && p.ContactAppId != null);
+        if (contact is not null)
+        {
+            (items, rests) = (items.Where(i => i.ContactAppId == contact), rests.Where(p => p.ContactAppId == contact));
+        }
+
+        return (await items.Select(i => new { i.ContactAppId, i.Currency, Amount = -i.Open }).ToListAsync(ct))
+            .Concat(await rests.Select(p => new { p.ContactAppId, p.Currency, Amount = p.Unallocated }).ToListAsync(ct))
+            .GroupBy(c => (c.ContactAppId, c.Currency)).ToDictionary(g => g.Key, g => g.Sum(c => c.Amount));
+    }
+
+    /// <summary>
+    /// Whether a letter of now would ask for less for these invoices than this one says: something was paid or credited since then, for an invoice or only for the contact, and it would ask
+    /// for too much. Money that went from the credit it took off to one of its invoices changes nothing.
+    /// </summary>
+    public async Task<bool> IsChangedAsync(DunningNotice notice, CancellationToken ct)
+    {
+        var day = await scope.TodayAsync(ct);
+        var ids = notice.Items.Select(i => i.OpenItemId).ToList();
+        var overdue = Db.OpenItem.AsNoTracking().Where(i => i.Open > 0m && i.DueDate < day);
+        overdue = notice.ContactAppId is { } contact
+            ? overdue.Where(i => i.ContactAppId == contact && i.Currency == notice.Currency)
+            : overdue.Where(i => ids.Contains(i.Id));
+        var credit = notice.ContactAppId is null ? 0m : (await CreditsAsync(notice.ContactAppId, ct)).GetValueOrDefault((notice.ContactAppId, notice.Currency));
+        return Ask(await overdue.ToListAsync(ct), credit).Where(a => ids.Contains(a.Item.Id)).Sum(a => a.Asked) < notice.Open;
+    }
+
+    /// <summary>Whether no run asks for the invoices of a letter again: something of them is open, and none of those has a level after its own.</summary>
+    public async Task<bool> IsLastAsync(DunningNotice notice, CancellationToken ct)
+    {
+        var open = notice.Items.Select(i => i.OpenItem).Where(i => i.Open > 0m).ToList();
+        var last = await Db.DunningLevel.MaxAsync(l => (int?)l.Level, ct) ?? 0;
+        return open.Count > 0 && open.All(i => i.DunningLevel >= last);
+    }
 
     /// <summary>Queues the mail of a letter with its PDF.</summary>
     /// <exception cref="BizException">See <see cref="DunningService.SendAsync"/>.</exception>
@@ -301,9 +354,9 @@ internal sealed class DunningLetters(PaymentScope scope, ItemLedger ledger, ILog
             throw new BizException("nothing_open", "payments.Error.NoticeSettled", notice.Number);
         }
 
-        if (IsChanged(notice))
+        if (await IsChangedAsync(notice, ct))
         {
-            throw new BizException("notice_changed", "payments.Error.NoticeChanged");
+            throw new BizException("notice_changed", await IsLastAsync(notice, ct) ? "payments.Error.NoticeChanged.Last" : "payments.Error.NoticeChanged");
         }
 
         var recipient = await RecipientAsync(notice.ContactAppId, notice.Items[0].OpenItem.DocumentAppId, ct);

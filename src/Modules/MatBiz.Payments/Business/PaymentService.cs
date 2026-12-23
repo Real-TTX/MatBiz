@@ -105,6 +105,7 @@ public sealed class PaymentService
         }
 
         var day = query.Date ?? await _scope.TodayAsync(ct);
+        var said = Currency(query.Currency);
         List<OpenItem> items;
         if (query.Items is { } chosen)
         {
@@ -116,13 +117,17 @@ public sealed class PaymentService
             }
 
             CheckTogether(items, query.ContactId);
+            if (said is not null && items.Any(i => i.Currency != said))
+            {
+                throw CurrencyMismatch();
+            }
         }
         else
         {
             items = query.ContactId is { } contact ? await Db.OpenItem.AsNoTracking().Where(i => i.ContactAppId == contact && i.Open > 0m).ToListAsync(ct) : [];
 
             // the invoices of a contact in another currency are paid on their own
-            var currency = items.GroupBy(i => i.Currency).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).FirstOrDefault()?.Key;
+            var currency = said ?? items.GroupBy(i => i.Currency).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).FirstOrDefault()?.Key;
             items = [.. items.Where(i => i.Currency == currency)];
         }
 
@@ -137,7 +142,7 @@ public sealed class PaymentService
         var dtos = await _scope.ToDtosAsync(items, ct);
         return new PaymentProposalDto(
             query.ContactId ?? items.FirstOrDefault()?.ContactAppId,
-            items.FirstOrDefault()?.Currency ?? await CompanyCurrencyAsync(ct),
+            items.FirstOrDefault()?.Currency ?? said ?? await CompanyCurrencyAsync(ct),
             day,
             amount,
             [.. dtos.Select((dto, i) => new ProposedAllocationDto(dto, shares[i].Amount, shares[i].Discount, targets[i].Discount))],
@@ -365,6 +370,12 @@ public sealed class PaymentService
     {
         ArgumentNullException.ThrowIfNull(input);
         _scope.RequireCompany();
+        if (!_scope.Actor.Has(PaymentsModule.Manage))
+        {
+            // without either right nobody learns which bookings there are
+            _scope.Demand(PaymentsModule.Record);
+        }
+
         var found = await PaymentAsync(paymentId, ct);
         _scope.Demand(found.Kind == PaymentKind.WriteOff ? PaymentsModule.Manage : PaymentsModule.Record);
         if (again && await ReversalOfAsync(found.Id, ct) is { } before)

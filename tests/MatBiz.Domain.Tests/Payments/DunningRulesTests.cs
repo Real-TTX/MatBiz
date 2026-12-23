@@ -13,49 +13,50 @@ public sealed class DunningRulesTests
     [InlineData(6, null)]
     [InlineData(7, 1)]
     [InlineData(200, 1)]
-    public void The_first_letter_waits_its_days_after_the_due_date(int days, int? level) => Assert.Equal(level, DunningRules.Next(Due.AddDays(days), Due, 0, null, Steps)?.Level);
+    public void The_first_letter_waits_its_days_after_the_due_date(int days, int? level) => Assert.Equal(level, DunningRules.Next(Due.AddDays(days), Due, 0, null, null, Steps)?.Level);
 
     [Fact]
     public void Every_other_letter_waits_its_days_after_the_one_before()
     {
         var first = Due.AddDays(10);
-        Assert.Null(DunningRules.Next(first.AddDays(13), Due, 1, first, Steps));
-        Assert.Equal(2, DunningRules.Next(first.AddDays(14), Due, 1, first, Steps)?.Level);
-        Assert.Equal(3, DunningRules.Next(first.AddDays(28), Due, 2, first.AddDays(14), Steps)?.Level);
+        Assert.Null(DunningRules.Next(first.AddDays(13), Due, 1, first, null, Steps));
+        Assert.Equal(2, DunningRules.Next(first.AddDays(14), Due, 1, first, null, Steps)?.Level);
+        Assert.Equal(3, DunningRules.Next(first.AddDays(28), Due, 2, first.AddDays(14), null, Steps)?.Level);
 
         // no level is left, whatever time passes; without a day of the letter before the due date counts
-        Assert.Null(DunningRules.Next(first.AddDays(900), Due, 3, first, Steps));
-        Assert.Equal(2, DunningRules.Next(Due.AddDays(14), Due, 1, null, Steps)?.Level);
+        Assert.Null(DunningRules.Next(first.AddDays(900), Due, 3, first, null, Steps));
+        Assert.Equal(2, DunningRules.Next(Due.AddDays(14), Due, 1, null, null, Steps)?.Level);
     }
 
     [Fact]
-    public void The_next_letter_comes_after_the_days_to_pay_of_the_one_before()
+    public void The_next_letter_comes_after_the_day_to_pay_of_the_one_before()
     {
         var letter = Due.AddDays(10);
-        DunningStep[] steps = [new(1, 7, PaymentDays: 14), new(2, 14, PaymentDays: 30), new(3, 14)];
-        Assert.Null(DunningRules.Next(letter.AddDays(14), Due, 1, letter, steps));
-        Assert.Equal(2, DunningRules.Next(letter.AddDays(15), Due, 1, letter, steps)?.Level);
-        Assert.Null(DunningRules.Next(letter.AddDays(30), Due, 2, letter, steps));
-        Assert.Equal(3, DunningRules.Next(letter.AddDays(31), Due, 2, letter, steps)?.Level);
 
-        // the first level and an invoice without a letter wait for the due date alone; a level that is gone has no days
-        Assert.Equal(1, DunningRules.Next(Due.AddDays(7), Due, 0, null, steps)?.Level);
-        Assert.Equal(2, DunningRules.Next(Due.AddDays(14), Due, 1, null, steps)?.Level);
-        Assert.Equal(3, DunningRules.Next(letter.AddDays(14), Due, 2, letter, [steps[0], steps[2]])?.Level);
+        // what the letter says counts, not what the levels say now; a day to pay that is over earlier changes nothing
+        foreach (var steps in new[] { Steps, [.. Steps.Select(s => s with { PaymentDays = 60 })] })
+        {
+            Assert.Null(DunningRules.Next(letter.AddDays(14), Due, 1, letter, letter.AddDays(14), steps));
+            Assert.Equal(2, DunningRules.Next(letter.AddDays(15), Due, 1, letter, letter.AddDays(14), steps)?.Level);
+            Assert.Null(DunningRules.Next(letter.AddDays(30), Due, 2, letter, letter.AddDays(30), steps));
+            Assert.Equal(3, DunningRules.Next(letter.AddDays(31), Due, 2, letter, letter.AddDays(30), steps)?.Level);
+            Assert.Null(DunningRules.Next(letter.AddDays(13), Due, 1, letter, letter.AddDays(7), steps));
+            Assert.Equal(2, DunningRules.Next(letter.AddDays(14), Due, 1, letter, letter.AddDays(7), steps)?.Level);
+        }
     }
 
     [Fact]
     public void Nothing_is_due_without_a_due_date_or_before_it()
     {
-        Assert.Null(DunningRules.Next(Due.AddDays(400), null, 0, null, Steps));
-        Assert.Null(DunningRules.Next(Due, Due, 0, null, [new DunningStep(1, 0)]));
-        Assert.Equal(1, DunningRules.Next(Due.AddDays(1), Due, 0, null, [new DunningStep(1, 0)])?.Level);
-        Assert.Null(DunningRules.Next(Due.AddDays(400), Due, 0, null, []));
+        Assert.Null(DunningRules.Next(Due.AddDays(400), null, 0, null, null, Steps));
+        Assert.Null(DunningRules.Next(Due, Due, 0, null, null, [new DunningStep(1, 0)]));
+        Assert.Equal(1, DunningRules.Next(Due.AddDays(1), Due, 0, null, null, [new DunningStep(1, 0)])?.Level);
+        Assert.Null(DunningRules.Next(Due.AddDays(400), Due, 0, null, null, []));
     }
 
     [Fact]
     public void The_levels_may_come_in_any_order_and_leave_out_a_number() =>
-        Assert.Equal(4, DunningRules.Next(Due.AddDays(100), Due, 1, Due.AddDays(7), [new DunningStep(5, 1), new DunningStep(4, 1), new DunningStep(1, 1)])?.Level);
+        Assert.Equal(4, DunningRules.Next(Due.AddDays(100), Due, 1, Due.AddDays(7), null, [new DunningStep(5, 1), new DunningStep(4, 1), new DunningStep(1, 1)])?.Level);
 
     [Fact]
     public void The_credit_goes_to_the_oldest_item_first()

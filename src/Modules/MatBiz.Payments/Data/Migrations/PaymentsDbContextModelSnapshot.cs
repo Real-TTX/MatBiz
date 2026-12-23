@@ -576,6 +576,9 @@ namespace MatBiz.Payments.Data.Migrations
                     b.Property<DateOnly?>("LastDunningDate")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("LastDunningPayUntil")
+                        .HasColumnType("date");
+
                     b.Property<decimal>("Offset")
                         .HasColumnType("numeric(18,2)");
 

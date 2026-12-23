@@ -345,6 +345,7 @@
   "payments.Error.MailUnclear": "It is unclear whether the mail arrived. Ask the customer before you write again.",
   "payments.Error.NoticeSettled": "Nothing of {0} is open any more.",
   "payments.Error.NoticeChanged": "Something changed since then: the next run asks for what is open.",
+  "payments.Error.NoticeChanged.Last": "Something changed since then and no other run follows: write to the customer yourself.",
   "payments.Error.NoAddress": "Enter an e-mail address.",
   "payments.Error.BadAddress": "Check the e-mail address."
 }

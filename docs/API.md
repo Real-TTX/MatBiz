@@ -305,7 +305,7 @@ ist. Jede Buchung nimmt eine selbst gewählte `id`: neu ist `201` mit `Location`
 | `PUT open-items/{id}/block` | Mahnsperre setzen oder aufheben (`{ "blocked", "until", "reason" }`, `payments.manage`) |
 | `POST open-items/{id}/write-off` | ausbuchen (`amount` leer: der Rest; `payments.manage`) |
 | `POST open-items/offset` | ein Guthaben mit einer anderen Rechnung desselben Kunden verrechnen |
-| `GET payments/proposal?contact=&amount=&date=&item=&item=` | wie sich eine Zahlung verteilt (älteste Fälligkeit zuerst) und welches Skonto sie zulässt; bucht nichts |
+| `GET payments/proposal?contact=&amount=&date=&currency=&item=&item=` | wie sich eine Zahlung verteilt (älteste Fälligkeit zuerst) und welches Skonto sie zulässt; bucht nichts |
 | `GET/POST payments`, `GET payments/{id}` | Buchungen lesen; eine Zahlung erfassen, `allocations` je Posten mit `amount` und `discount`; was übrig ist, bleibt „nicht zugeordnet" |
 | `POST payments/{id}/allocate` | den Rest einer Zahlung einer Rechnung zuordnen |
 | `POST payments/refund` | ein Guthaben (`itemId`) oder den Rest einer Zahlung (`paymentId`) zurückzahlen |
@@ -321,7 +321,8 @@ ist. Jede Buchung nimmt eine selbst gewählte `id`: neu ist `201` mit `Location`
 - Skonto nur, wenn der Zahltag in der Frist liegt (`payments.discount.graceDays` Tage länger) und der ganze Rest damit erledigt ist. In der Schweiz gilt das auf 5 Rappen gerundete Skonto, wie es
   gedruckt ist; erlaubt ist auch das genau gerechnete, wenn es größer ist.
 - `mail` einer Mahnung: `None`, `Waiting` (geht von selbst hinaus), `Sent`, `Failed` (darf noch einmal), `Unclear` (vielleicht angekommen: wird nie noch einmal
-  gesendet). `changed`: Von den Rechnungen ist jetzt weniger offen, als das Schreiben verlangt; dann geht es nicht mehr hinaus (`notice_changed`).
+  gesendet). `changed`: Ein Schreiben von heute würde für diese Rechnungen weniger verlangen (bezahlt, gutgeschrieben oder ein Guthaben
+  des Kunden); dann geht es nicht mehr hinaus (`notice_changed`). `isLast`: Dazu kommt auch kein Mahnlauf mehr, die Rechnungen haben die letzte Stufe.
 - Gebühr und Zinsen stehen nur auf der Mahnung; `open` der Rechnung ändern sie nicht.
 - Codes: `period_locked`, `exceeds_open`, `exceeds_payment`, `nothing_open`, `nothing_left`, `no_credit`, `contact_mismatch`, `currency_mismatch`, `contact_required`,
   `discount_late`, `discount_rest`, `discount_too_high`, `already_reversed`, `payment_refunded`, `item_not_found`; beim Mahnen `outdated` (der Vorschlag ist nicht von heute),

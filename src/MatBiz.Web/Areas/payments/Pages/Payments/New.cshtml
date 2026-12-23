@@ -35,13 +35,14 @@
 else if (Model.Proposal is { } proposal)
 {
     @* the empty handler: the page may have come from another one, and the browser would send to that again *@
-    <form class="mat-form" method="post" asp-page-handler="" novalidate id="payment-book">
+    <form class="mat-form" method="post" asp-page-handler="" asp-route-item="@Model.Item" asp-route-contact="@Model.Contact" novalidate id="payment-book">
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <input type="hidden" name="Key" value="@Model.Key" />
         <input type="hidden" name="Item" value="@Model.Item" />
         <input type="hidden" name="Contact" value="@Model.Contact" />
         <input type="hidden" name="Date" value="@DocumentFormat.Iso(Model.Date)" />
         <input type="hidden" name="Amount" value="@Model.Amount" />
+        <input type="hidden" name="Currency" value="@proposal.Currency" />
         <input type="hidden" name="Method" value="@Model.Method" />
         <input type="hidden" name="Reference" value="@Model.Reference" />
         @foreach (var id in Model.Items)
@@ -118,7 +119,7 @@ else if (Model.Proposal is { } proposal)
 }
 else
 {
-    <form class="mat-form" method="post" asp-page-handler="Check" novalidate id="payment-form">
+    <form class="mat-form" method="post" asp-page-handler="Check" asp-route-item="@Model.Item" asp-route-contact="@Model.Contact" novalidate id="payment-form">
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <input type="hidden" name="Key" value="@Model.Key" />
         <input type="hidden" name="Item" value="@Model.Item" />
