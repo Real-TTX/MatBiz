@@ -129,7 +129,8 @@ public sealed class NewModel(PaymentService payments, OpenItemService items, ICo
                 return Page();
             }
 
-            Proposal = await payments.ProposeAsync(new PaymentProposalQuery(Contact, amount, Date, Items, OpenCurrency), ct);
+            // invoices that are ticked say the currency themselves
+            Proposal = await payments.ProposeAsync(new PaymentProposalQuery(Contact, amount, Date, Items, Items.Count > 0 ? null : OpenCurrency), ct);
             Currency = Proposal.Currency;
             Discount = Proposal.Items.Any(i => i.Discount > 0m);
             if (Proposal.ContactId is null && Contact is null && Proposal.Rest > 0m)

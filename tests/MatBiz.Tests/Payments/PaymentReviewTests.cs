@@ -340,6 +340,30 @@ public sealed class PaymentReviewTests(PaymentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_ticked_invoice_says_the_currency_whatever_the_customer_has_most_of_by_now()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var contact = await app.CustomerAsync(admin);
+        var ticked = await app.InvoiceForAsync(admin, contact, null);
+        await app.DispatchAsync();
+        var item = (await app.ItemOfAsync(admin, ticked.Id)).Item.Id;
+
+        // the page showed the invoice in euros; two in francs come before the next step
+        for (var i = 0; i < 2; i++)
+        {
+            await app.InvoiceForAsync(admin, contact, d => d with { Currency = "CHF" });
+        }
+
+        await app.DispatchAsync();
+        using var client = app.ClientAs(admin);
+        var fields = new Dictionary<string, string> { ["Contact"] = contact.ToString(), ["Amount"] = "238", ["Date"] = "2026-06-15", ["Key"] = Guid.CreateVersion7().ToString(), ["Items"] = item.ToString() };
+        using var check = await client.PostFormAsync("/payments/Payments/New?contact=" + contact, fields, "/payments/Payments/New?handler=Check");
+        var page = WebUtility.HtmlDecode(await check.Content.ReadAsStringAsync());
+        Assert.Contains("id=\"payment-book\"", page, StringComparison.Ordinal);
+        Assert.Contains("name=\"Currency\" value=\"EUR\"", page, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task A_second_payment_for_a_settled_invoice_stays_with_its_customer()
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
