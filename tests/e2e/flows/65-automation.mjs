@@ -132,5 +132,5 @@ export default async function automation({ page, base, view, check, shot, noOver
 
 /** How many of the elements of `selector` draw a line above them (the bar of a form's buttons where it does not belong). */
 function lines(page, selector) {
-  return page.$eval(selector, elements => elements.filter(e => getComputedStyle(e).borderTopWidth !== '0px').length);
+  return page.$$eval(selector, elements => elements.filter(e => getComputedStyle(e).borderTopWidth !== '0px').length);
 }
