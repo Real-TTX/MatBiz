@@ -1,7 +1,7 @@
 // One tick for every check of a group (data-check-group): the invoices of a contact in the dunning run (V-10), the items of the reorder proposal (W-03).
 // Without this script every item has its own tick. A sum (data-check-sum) is the one of the ticks; without the script it stays that of all.
 (() => {
-  // the amounts of the ticks per currency (data-money is how the page writes nothing in it: "0,00 \u20ac"), and their suppliers
+  // the amounts of the ticks per currency (data-money is how the page writes a zero in it), and their suppliers
   const write = (sum, items) => {
     const ticked = items.filter((item) => item.checked);
     const amounts = new Map(items.slice(0, ticked.length ? 0 : 1).map((item) => [item.dataset.money, 0]));

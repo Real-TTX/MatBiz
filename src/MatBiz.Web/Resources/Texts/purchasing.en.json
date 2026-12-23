@@ -197,7 +197,7 @@
   "purchasing.Reorder.Each": "{0} per {1}",
   "purchasing.Reorder.Stock": "{0} available, target {1}",
   "purchasing.Reorder.Way": "{0} on order",
-  "purchasing.Reorder.Total": "{0} net altogether",
+  "purchasing.Reorder.Total": "{0} net in total",
   "purchasing.Reorder.Suppliers": "{0} suppliers",
   "purchasing.Reorder.Suppliers.One": "1 supplier",
   "purchasing.Reorder.Do": "Create purchase orders",

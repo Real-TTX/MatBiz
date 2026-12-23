@@ -197,7 +197,7 @@
   "purchasing.Reorder.Each": "{0} je {1}",
   "purchasing.Reorder.Stock": "{0} verfügbar, Soll {1}",
   "purchasing.Reorder.Way": "{0} unterwegs",
-  "purchasing.Reorder.Total": "Alle zusammen {0} netto",
+  "purchasing.Reorder.Total": "Zusammen {0} netto",
   "purchasing.Reorder.Suppliers": "{0} Lieferanten",
   "purchasing.Reorder.Suppliers.One": "1 Lieferant",
   "purchasing.Reorder.Do": "Bestellungen anlegen",

@@ -121,7 +121,7 @@ export default async function purchasing({ page, base, view, check, shot, noOver
     }
   }, item);
   const sum = await text('#purchasing-reorder p:has(strong)');
-  check(sum === 'Alle zusammen 84,00 \u20ac netto \u00b7 1 Lieferant', `the sum is the one of the ticks (${sum})`);
+  check(sum === 'Zusammen 84,00 \u20ac netto \u00b7 1 Lieferant', `the sum is the one of the ticks (${sum})`);
   await calm(page);
   await shot('purchasing-reorder-chosen');
   await go('[data-reorder-do]');
@@ -143,6 +143,7 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   check(dollars.includes('Euro'), `the line says that the condition is in euro (${dollars})`);
   check(await noOverflow(page), `the editor in dollars fits ${view.width} px`);
   await calm(page);
+  await page.locator('[data-doc-lines-card]').scrollIntoViewIfNeeded();
   await shot('purchasing-editor-currency');
   const euros = await currency('EUR');
   check(!euros.includes('Euro') && euros.includes('4,20'), `in euro it is the price of the condition again (${euros})`);

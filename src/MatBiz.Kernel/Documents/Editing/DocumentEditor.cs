@@ -328,19 +328,26 @@ internal sealed class DocumentEditor(
             }
 
             var (_, then) = await PriceAsync(type.Direction, before, before.PriceMode, item, was.Quantity, groupBefore, ct);
-            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, ct);
-            if (bought && then is null && now is not null && (was.UnitPrice == 0m || otherCurrency))
+            var late = bought && then is null && (was.UnitPrice == 0m || otherCurrency);
+            if (!late && (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4)))
             {
-                // the supplier or the currency that has a condition came only now: its price and number
-                lines.Add(line with { UnitPrice = now.Price, PriceSource = now.Label, Fields = Merged(line.Fields, FieldsOf(type, now), keep: true) });
-                changed.Add(id);
+                // a price typed by hand is not what the item gave before; it stays
+                Keep(line);
                 continue;
             }
 
-            // a price typed by hand is not what the item gave before; it stays
-            if (then is null || Rounding.Commercial(then.Price, 4) != Rounding.Commercial(was.UnitPrice, 4))
+            var (_, now) = await PriceAsync(type.Direction, after, after.PriceMode, item, line.Quantity, groupAfter, ct);
+            if (late)
             {
-                Keep(line);
+                // the supplier or the currency that has a condition came only now: its price and number
+                if (now is null)
+                {
+                    Keep(line);
+                    continue;
+                }
+
+                lines.Add(line with { UnitPrice = now.Price, PriceSource = now.Label, Fields = Merged(line.Fields, FieldsOf(type, now), keep: true) });
+                changed.Add(id);
                 continue;
             }
 
