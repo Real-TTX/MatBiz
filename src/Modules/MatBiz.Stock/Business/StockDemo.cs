@@ -1,3 +1,4 @@
+using MatBiz.Contracts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Stock;
@@ -9,7 +10,7 @@ namespace MatBiz.Stock.Business;
 /// <summary>
 /// The demo data of the module for „Klangwerk HiFi GmbH": the three locations of the mockup, stocks of the demo items with their reorder levels (one
 /// item low, one short for a confirmed order), a transfer and a posted stocktake, and what the confirmed demo orders hold. It writes only into a
-/// company without a booking.
+/// company without a receipt.
 /// </summary>
 internal sealed class StockDemo(StockService stock, LocationService locations, StocktakeService stocktakes, OrderStock orders, IItemReader items) : IDemoData
 {
@@ -21,19 +22,17 @@ internal sealed class StockDemo(StockService stock, LocationService locations, S
     public async Task SeedAsync(DemoContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if ((await stock.MovementsAsync(ListRequest.Default, ct: ct)).Total > 0)
+        // receipts, not any movement: a running app books what the demo orders took out while this seeder is still on its way
+        var receipts = ListRequest.Default with { Filters = new Dictionary<string, string> { [StockLists.KindFilter] = nameof(StockMovementKind.Receipt) } };
+        if ((await stock.MovementsAsync(receipts, ct: ct)).Matching > 0)
         {
             return;
         }
 
-        var there = await locations.ListAsync(all: true, ct);
-        async Task<Guid> LocationAsync(string code, string name, string? address) =>
-            there.FirstOrDefault(l => l.Code == code)?.Id ?? (await locations.SaveAsync(new LocationInput { Code = code, Name = name, Address = address }, ct: ct)).Id;
-
         var names = DemoContext.Klangwerk.Locations;
-        var main = await LocationAsync(LocationService.FirstCode, names[0], $"{DemoContext.Klangwerk.Street}, {DemoContext.Klangwerk.PostalCode} {DemoContext.Klangwerk.City}");
-        var outside = await LocationAsync("AL", names[1], null);
-        var workshop = await LocationAsync("WS", names[2], null);
+        var main = await LocationAsync(LocationService.FirstCode, names[0], $"{DemoContext.Klangwerk.Street}, {DemoContext.Klangwerk.PostalCode} {DemoContext.Klangwerk.City}", ct);
+        var outside = await LocationAsync("AL", names[1], null, ct);
+        var workshop = await LocationAsync("WS", names[2], null, ct);
 
         async Task<Guid?> ItemAsync(string number) => (await items.SearchAsync(number, 1, ItemKind.Goods, ct)).FirstOrDefault(i => i.Number == number)?.AppId;
         async Task ReceiptAsync(string number, Guid location, decimal quantity, decimal cost, int daysAgo)
@@ -102,5 +101,25 @@ internal sealed class StockDemo(StockService stock, LocationService locations, S
 
         // the events of the demo orders come later; what the confirmed ones hold is there now
         await orders.RebuildAsync(ct);
+    }
+
+    /// <summary>
+    /// The location <paramref name="code"/> as the demo wants it. The default one may be there already, also since a moment ago: the first order a
+    /// running app hears of makes it.
+    /// </summary>
+    private async Task<Guid> LocationAsync(string code, string name, string? address, CancellationToken ct)
+    {
+        for (var again = true; ; again = false)
+        {
+            var known = (await locations.ListAsync(all: true, ct)).FirstOrDefault(l => l.Code == code);
+            try
+            {
+                return (await locations.SaveAsync(new LocationInput { Id = known?.Id, Code = code, Name = name, Address = address }, ct: ct)).Id;
+            }
+            catch (BizException ex) when (ex.Code == "code_taken" && again)
+            {
+                // made between the look and the save: the next look finds it
+            }
+        }
     }
 }

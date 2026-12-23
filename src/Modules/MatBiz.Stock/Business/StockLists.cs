@@ -25,6 +25,9 @@ internal static class StockLists
     /// <summary>The filter of the stocks by what is up with them.</summary>
     public const string ShowFilter = "show";
 
+    /// <summary>The filter of the journal: the kind of movement.</summary>
+    public const string KindFilter = "kind";
+
     public const string ShowLow = "low";
 
     public const string ShowReserved = "reserved";
@@ -100,7 +103,7 @@ internal static class StockLists
             [
                 Location<StockMovement>(language, sites, (query, code) => query.Where(m => m.Location!.Code == code)),
                 new FilterSpec<StockMovement>(
-                    "kind",
+                    KindFilter,
                     "stock.Filter.Kind",
                     [.. Enum.GetValues<StockMovementKind>().Select(k => new FilterOptionDto(k.ToString(), "stock.Kind." + k))],
                     (query, value) => Enum.TryParse<StockMovementKind>(value, out var kind) ? query.Where(m => m.Kind == kind) : query),

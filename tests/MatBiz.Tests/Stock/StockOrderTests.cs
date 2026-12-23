@@ -1,7 +1,10 @@
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
+using MatBiz.Items.Business;
+using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Modules;
 using MatBiz.Stock;
 using MatBiz.Tests.Support;
@@ -136,6 +139,28 @@ public sealed class StockOrderTests(StockFactory app)
         await app.DispatchAsync();
         var level = await app.LevelAsync(admin, item.Id);
         Assert.Equal([("NORD", 5m), ("HL", 3m)], level.Locations.Select(l => (l.Code, l.OnHand)));
+    }
+
+    [DatabaseFact]
+    public async Task The_demo_data_comes_also_when_the_running_app_booked_an_order_first()
+    {
+        // as beside a running app: it hears of the completed order before the seeder of the stock had its turn
+        var (company, admin) = await app.CompanyAsync("Demo");
+        var item = await app.AsAsync(admin, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Number = "A-00142", Name = "Kabel", SalesPrice = 10m }));
+        await app.ActAsync(admin, await app.ConfirmedAsync(admin, (item, 2m)), OrderActions.Complete);
+        await app.DispatchAsync();
+        Assert.Equal((-2m, 0m), await FiguresAsync(admin, item.Id));
+
+        var context = new DemoContext(DateOnly.FromDateTime(app.Clock.GetUtcNow().UtcDateTime)) { CompanyId = company.Id };
+        for (var turn = 0; turn < 2; turn++)
+        {
+            await app.AsAsync(TestActors.System(company.Id), sp => sp.GetServices<IDemoData>().Single(d => d.Key == "stock").SeedAsync(context, CancellationToken.None));
+            Assert.Equal((46m, 0m), await FiguresAsync(admin, item.Id));
+        }
+
+        var places = await app.LocationsAsync(admin, l => l.ListAsync());
+        Assert.Equal(["HL", "AL", "WS"], places.Select(l => l.Code));
+        Assert.NotNull(places[0].Address);
     }
 
     private async Task<(decimal OnHand, decimal Reserved)> FiguresAsync(Kernel.Hosting.BizActor actor, Guid item)

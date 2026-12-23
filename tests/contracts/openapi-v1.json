@@ -5327,7 +5327,14 @@
         "operationId": "stock.getStockSummary",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockSummaryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5340,7 +5347,14 @@
         "operationId": "stock.getStockLevels",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfStockRowDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5364,7 +5378,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockLevelDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5398,7 +5419,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockLevelDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5421,7 +5449,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfMovementDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5444,7 +5479,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfReservationDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5466,8 +5508,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5489,8 +5538,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5512,8 +5568,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5526,7 +5589,17 @@
         "operationId": "stock.getStockLocations",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationDto"
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -5546,8 +5619,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5581,7 +5661,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDto"
+                }
+              }
+            }
           }
         }
       },
@@ -5632,7 +5719,14 @@
         "operationId": "stock.getStockStocktakes",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfStocktakeDto"
+                }
+              }
+            }
           }
         }
       },
@@ -5652,8 +5746,15 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocktakeDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5677,7 +5778,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocktakeDto"
+                }
+              }
+            }
           }
         }
       },
@@ -5709,7 +5817,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocktakeDto"
+                }
+              }
+            }
           }
         }
       },
@@ -5787,7 +5902,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocktakeDto"
+                }
+              }
+            }
           }
         }
       }
@@ -12051,6 +12173,61 @@
         },
         "description": "What links a person to a company (or changes the link it has there)."
       },
+      "LocationDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The short name (\u0060HL\u0060), unique in the company."
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "The one goods go to and are reserved at when nobody names another."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it can still be booked at."
+          },
+          "items": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The items with stock there.",
+            "format": "int32"
+          },
+          "hasMovements": {
+            "type": "boolean",
+            "description": "Whether anything was ever booked there: such a location is only taken out of use, never deleted."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A place goods lie at: a warehouse, a workshop, a van."
+      },
       "LocationInput": {
         "type": "object",
         "properties": {
@@ -12421,6 +12598,116 @@
         },
         "description": "The body of \u0060POST modules/{id}/enable\u0060."
       },
+      "MovementDto": {
+        "required": [
+          "id",
+          "itemId",
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StockMovementKind"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What came in (positive) or went out (negative).",
+            "format": "double"
+          },
+          "balance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What was at the location afterwards.",
+            "format": "double"
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a unit cost, for a receipt that said so; only with the right to see purchase prices.",
+            "format": "double"
+          },
+          "movementDate": {
+            "type": "string",
+            "description": "The day of the movement.",
+            "format": "date"
+          },
+          "booked": {
+            "type": "string",
+            "description": "When it was booked (UTC).",
+            "format": "date-time"
+          },
+          "referenceType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The kind of record it comes from (\u0060sales.order\u0060, \u0060stock.stocktake\u0060); null for one booked by hand."
+          },
+          "referenceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "referenceLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to show for the reference (\u0060AU-2026-0113\u0060)."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "extensions": {
+            "type": "object",
+            "description": "The data of the extensions of the line (K-13: serial numbers, batches), by the id of the extension."
+          }
+        },
+        "description": "A line of the journal of the stock: never changed, never deleted."
+      },
       "NoteInput": {
         "type": "object",
         "properties": {
@@ -12479,6 +12766,136 @@
           }
         },
         "description": "A change of a number range (\u0060PUT /api/apps/v1/numbers/{key}\u0060)."
+      },
+      "PageResultOfMovementDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovementDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfReservationDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservationDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
       },
       "PageResultOfRuleDto": {
         "required": [
@@ -12559,6 +12976,136 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RuleRunDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfStockRowDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockRowDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfStocktakeDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StocktakeDto"
             },
             "description": "The rows of this page."
           },
@@ -12969,6 +13516,69 @@
           }
         },
         "description": "When an item has to be ordered again (\u0060PUT stock/levels/{itemId}/reorder\u0060)."
+      },
+      "ReservationDto": {
+        "required": [
+          "id",
+          "orderId",
+          "orderLineId",
+          "itemId",
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "description": "The order (\u0060sales.order\u0060).",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "orderLineId": {
+            "type": "string",
+            "description": "The line of the order.",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reserved": {
+            "type": "string",
+            "description": "Since when (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Goods a confirmed order holds."
       },
       "RoleInput": {
         "type": "object",
@@ -13690,6 +14300,211 @@
         },
         "description": "What a page or a client sends to save the stationery. Empty values take the default."
       },
+      "StockAtLocationDto": {
+        "required": [
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "onHand": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reserved": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "The stock of an item at one location."
+      },
+      "StockLevelDto": {
+        "required": [
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The label of the unit the item is counted in."
+          },
+          "tracksStock": {
+            "type": "boolean",
+            "description": "Whether the stock still keeps count of the item."
+          },
+          "onHand": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is there, over every location (three places; may be negative after an order was booked out).",
+            "format": "double"
+          },
+          "reserved": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What confirmed orders hold.",
+            "format": "double"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "decimal StockLevelDto.OnHand less decimal StockLevelDto.Reserved; negative when goods are missing.",
+            "format": "double"
+          },
+          "reorderLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Below this stock the item has to be ordered again; null for none.",
+            "format": "double"
+          },
+          "targetLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The stock an order should fill up to; null for none.",
+            "format": "double"
+          },
+          "isLow": {
+            "type": "boolean",
+            "description": "Whether decimal StockLevelDto.OnHand is below decimal? StockLevelDto.ReorderLevel."
+          },
+          "averageCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The moving average of what a unit cost (net), or the purchase price of the item while there is no average; not rounded.",
+            "format": "double"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "decimal StockLevelDto.OnHand times decimal? StockLevelDto.AverageCost; not rounded.",
+            "format": "double"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockAtLocationDto"
+            },
+            "description": "The locations with stock or reservations, the default one first."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision of decimal? StockLevelDto.ReorderLevel and decimal? StockLevelDto.TargetLevel (long? ReorderInput.Revision); a booking does not raise it.",
+            "format": "int64"
+          }
+        },
+        "description": "The stock of an item over every location (W-01), as \u0060IStockReader\u0060, \u0060GET stock/levels/{itemId}\u0060 and \u0060GET changes\u0060 answer it.\r\ndecimal? StockLevelDto.AverageCost and decimal? StockLevelDto.Value only for whoever may see purchase prices (\u0060items.purchase_prices\u0060), else null."
+      },
+      "StockLocationSummaryDto": {
+        "required": [
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "items": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The items with something on hand there.",
+            "format": "int32"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What they are worth; null without the right to see purchase prices.",
+            "format": "double"
+          }
+        },
+        "description": "A location in StockSummaryDto."
+      },
+      "StockMovementKind": {
+        "enum": [
+          "Receipt",
+          "Issue",
+          "Adjustment",
+          "Transfer"
+        ],
+        "description": "What a movement of the stock is."
+      },
       "StockRevisionInput": {
         "type": "object",
         "properties": {
@@ -13704,6 +14519,223 @@
           }
         },
         "description": "The revision seen of a record to delete or to post."
+      },
+      "StockRowDto": {
+        "required": [
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the item\u0027s category."
+          },
+          "unit": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location; null for an item that never had any stock.",
+            "format": "uuid"
+          },
+          "locationCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "onHand": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is at the location.",
+            "format": "double"
+          },
+          "reserved": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What confirmed orders hold at the location.",
+            "format": "double"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totalOnHand": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is there over every location: what the reorder level is compared with.",
+            "format": "double"
+          },
+          "reorderLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The reorder level of the item over every location.",
+            "format": "double"
+          },
+          "isLow": {
+            "type": "boolean",
+            "description": "Whether decimal StockRowDto.TotalOnHand is below decimal? StockRowDto.ReorderLevel."
+          },
+          "averageCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "As decimal? StockLevelDto.AverageCost, only with the right to see purchase prices.",
+            "format": "double"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "decimal StockRowDto.OnHand times decimal? StockRowDto.AverageCost, only with the right to see purchase prices.",
+            "format": "double"
+          },
+          "moved": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the stock changed last (UTC): a movement or a reservation.",
+            "format": "date-time"
+          }
+        },
+        "description": "A row of the list of stocks (\u0060GET stock/levels\u0060): an item at a location, with the figures of the item over every location beside it."
+      },
+      "StockSummaryDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "The currency of the values."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the stock is worth at the moving average; null without the right.",
+            "format": "double"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockLocationSummaryDto"
+            },
+            "description": "The locations with what their stock is worth and how many items lie there."
+          },
+          "trackedItems": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The items the stock keeps count of.",
+            "format": "int32"
+          },
+          "itemsOnHand": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those of them with something on hand.",
+            "format": "int32"
+          },
+          "belowReorderLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those below their reorder level.",
+            "format": "int32"
+          },
+          "shortages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those with less on hand than is reserved, or less than nothing.",
+            "format": "int32"
+          },
+          "reservedLines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The lines of confirmed orders that hold goods.",
+            "format": "int32"
+          },
+          "reservedOrders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The orders they belong to.",
+            "format": "int32"
+          },
+          "reservedValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the reserved goods cost at the moving average; null without the right.",
+            "format": "double"
+          }
+        },
+        "description": "The figures of the stock of a company (\u0060GET stock/summary\u0060). Every value only with the right to see purchase prices, else null."
       },
       "StocktakeCountInput": {
         "required": [
@@ -13752,6 +14784,149 @@
         },
         "description": "What was counted for a stocktake (\u0060PUT stock/stocktakes/{id}\u0060); lines not named stay as they are."
       },
+      "StocktakeDto": {
+        "required": [
+          "id",
+          "locationId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "countDate": {
+            "type": "string",
+            "description": "The day it was started.",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StocktakeStatus"
+          },
+          "posted": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was booked (UTC); null while it is open.",
+            "format": "date-time"
+          },
+          "lines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many items are on it.",
+            "format": "int32"
+          },
+          "counted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of them are counted.",
+            "format": "int32"
+          },
+          "differences": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many of the counted ones differ from the books.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StocktakeLineDto"
+            },
+            "description": "The items in the order of their names; empty in a list of stocktakes."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A stocktake: the items of one location, what the books say and what was counted."
+      },
+      "StocktakeLineDto": {
+        "required": [
+          "id",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "expected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the books said: when the stocktake was started, and again when the item was counted.",
+            "format": "double"
+          },
+          "counted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What was counted; null for an item nobody counted (its stock stays as it is).",
+            "format": "double"
+          },
+          "difference": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "decimal? StocktakeLineDto.Counted less decimal StocktakeLineDto.Expected; null while not counted.",
+            "format": "double"
+          },
+          "movementId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The movement that booked the difference; null while open and without a difference.",
+            "format": "uuid"
+          }
+        },
+        "description": "An item on a stocktake."
+      },
       "StocktakeStartInput": {
         "type": "object",
         "properties": {
@@ -13773,6 +14948,13 @@
           }
         },
         "description": "A stocktake to start."
+      },
+      "StocktakeStatus": {
+        "enum": [
+          "Open",
+          "Posted"
+        ],
+        "description": "The state of a stocktake."
       },
       "SubscriptionsInput": {
         "required": [
