@@ -171,7 +171,7 @@ des Moduls), alle über `IDocuments` des Kerns:
 | `POST` | Entwurf anlegen (`DocumentInput`, darf die `id` wählen); bei `NumberAt.Created` gleich mit Nummer |
 | `POST calculate` | rechnet `DocumentInput` durch, ohne zu speichern |
 | `GET/PUT/DELETE {id}` | lesen, ändern (der ganze Beleg, `revision` im Körper), löschen (nur Entwürfe; Körper `{ "revision": … }`) |
-| `POST {id}/actions/{action}` | Übergang (`{ "revision", "reason" }`); welche gehen, steht in `DocumentDto.Actions` |
+| `POST {id}/actions/{action}` | Übergang (`{ "revision", "reason" }`); welche gehen, steht in `DocumentDto.Actions`; ein festgeschriebener Gegenbeleg ist endgültig und lässt sich nicht stornieren (`422 action_not_allowed`) |
 | `POST {id}/counter` | Gegenbeleg als Entwurf (`CounterInput`: ohne `lines` Storno, mit `lines` Korrektur; mit derselben `id` noch einmal: `200` und der vorhandene) |
 | `POST from` | Nachfolger aus festgeschriebenen Quellen (`SuccessorInput`; die Art ist die des Wegs); eine Quelle mit `discountAmount` nur allein, sonst `422 sources_differ` |
 | `GET {id}/chain` | Vorgänger, Nachfolger, Gegenbelege, soweit die Person deren Belegart lesen darf |

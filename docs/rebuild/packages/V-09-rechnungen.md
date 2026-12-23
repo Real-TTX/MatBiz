@@ -57,7 +57,8 @@ Status, Betrag und Belegkette. Alles, was die Seiten können, kann die API; Erei
 6. Stornieren (`CancelAsync(id, reason)`): Gegenbeleg über den Belegkern mit allen Positionen negativ, sofort ausgestellt, eigene
    Nummer, Bezug auf die Rechnung; die Rechnung wird `Cancelled`. Ereignisse `invoicing.creditNote.issued` und `invoicing.invoice.cancelled`.
 7. Gutschrift über einen Teil (`CreateCreditNoteAsync(id, lines)`): Entwurf mit gewählten Positionen und Mengen; je Position höchstens
-   die berechnete Menge abzüglich schon gutgeschriebener. Die Rechnung bleibt in ihrem Zustand; die Kette zeigt die Gutschrift.
+   die berechnete Menge abzüglich schon gutgeschriebener. Die Rechnung bleibt in ihrem Zustand; die Kette zeigt die Gutschrift. Eine
+   ausgestellte Gutschrift ist endgültig (V-04): `cancel` gibt es nur an der Rechnung, einen Irrtum berichtigt eine neue Rechnung.
 8. Rechnung aus Auftrag (`CreateFromOrderAsync(orderId, lines?)`): liest den Auftrag über den Belegkern, nicht über das Modul `sales`.
    Ohne `lines` kommt alles, was noch nicht berechnet ist; mit `lines` ein Teil. Je Auftragsposition gilt: berechnet (über alle nicht
    stornierten Rechnungen) höchstens bestellt. Die Kette verbindet Position mit Position. Ist `sales` aus, fehlt die Funktion.

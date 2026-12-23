@@ -253,6 +253,9 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   - Ein Auftrag, der berechnet ist, darf zurückgenommen und neu geschrieben werden. Der neue Auftrag über dieselben Stücke hat zum Berechnen
     nur offen, was noch nicht berechnet ist: nach 10 von 10 nichts, nach 4 von 10 noch 6, ebenso nach Lieferungen aus dem ersten Auftrag.
   - Ein Entwurf mit falschem Vorzeichen (von Hand geändert) nimmt nichts und gibt nichts zurück; er öffnet also keine Menge.
+  - Ein festgeschriebener Gegenbeleg ist endgültig: Ein Übergang mit `DocumentEffect.Cancel` wird an ihm nicht angeboten und mit
+    `action_not_allowed` abgelehnt, was immer der Ablauf der Belegart sagt. Sonst wären nach 10 bestellt, 10 geliefert, 4 korrigiert und 4 neu
+    geliefert mit dem Storno der Korrektur 14 von 10 geliefert. Einen Irrtum berichtigt ein neuer Beleg; Entwürfe löscht man wie bisher.
   - Ein Gegenbeleg behält Käufer samt Rechnungs- und Lieferanschrift, Währung, Preismodus, Steuerfall, Rabatt und Preise des Originals, gleich was der Client schickt, und
     wird nicht gegen den heutigen Steuerstatus der Firma geprüft. Er nimmt Mengen zurück und ändert nie einen Preis; für einen anderen
     Preis storniert man und schreibt neu. Die Leitweg-ID darf man ändern; nennt der Client keine, bleibt die des Originals (V-08).
@@ -265,13 +268,19 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
     allem, was bisher genommen ist, abzüglich dessen, was auf den Belegen davor steht. Ein Cent Rundung geht so an den nächsten Teil, der
     letzte bekommt den Rest, ein vollständiger Nachfolger alles. Was Gegenbelege der Quelle zurückgenommen haben, ist davon weg. Ein Abzug
     trägt seinen Anteil mit umgekehrtem Vorzeichen: 2 × 100,00 und −1 × 50,00 abzüglich 15,00 sind allein 180,00 und −45,00, zusammen 135,00.
-    Einen von Hand geänderten Rabatt holen die nächsten Teile auf, drehen ihn aber nie um. Heben sich Ware und Abzug eines Auftrags fast auf
-    (354,00 und −356,00), kann ein Teil davon um einige Cent abweichen, denn der Rabatt des Auftrags steht auf ganze Cent; als Ganzes berechnet stimmt er.
-    Von 100.000 zufälligen Ketten weichen deshalb 13 um 3 Cent oder mehr ab, im schlimmsten Fall um 62.
+    Stücke und Geld kommen dabei aus denselben Belegen: Der Betrag eines Gegenbelegs zählt erst, wenn er festgeschrieben ist; für Entwürfe
+    zählt der Anteil nach dem Wert der Stücke, die sie wirklich zurücknehmen, nie der Betrag, der auf ihnen steht. Ein umgedrehter oder
+    doppelter Entwurf verschiebt also kein Geld. Einen von Hand geänderten Rabatt holen die nächsten Teile auf, drehen ihn aber nie um.
+    Heben sich Ware und Abzug eines Auftrags fast auf (354,00 und −356,00), kann ein Teil davon um einige Cent abweichen, denn der Rabatt des
+    Auftrags steht auf ganze Cent; als Ganzes berechnet stimmt er. Von 100.000 zufälligen Ketten weichen deshalb 13 um 3 Cent oder mehr ab,
+    im schlimmsten Fall um 62, mit Entwürfen von Gegenbelegen dazwischen 12, im schlimmsten Fall um 27.
   - Ein Beleg mit einem Betragsrabatt wird nur allein übernommen, sonst `sources_differ` mit dem Text zum Rabatt. Der Betrag gehört zu einem
     Beleg; über die Positionen mehrerer verteilt, gewährten Korrektur und neue Rechnung ihn anderthalbmal oder halb, und die Reihenfolge der
     Quellen änderte den Preis. Ein früher so zusammengefasster Beleg wird weiter gezeigt, korrigiert und storniert; der Rabatt der
     Korrektur kommt aus ihm selbst, nicht aus seinen Quellen.
+  - Eine Sperrregel für die ganze Kette: Wer einen Beleg aus anderen erzeugt oder seinen Zustand ändert, sperrt zuerst die Zeilen seiner Quellen,
+    seines Originals und seine eigene, auf einmal und in der Reihenfolge ihrer Datenbank-Id, und liest erst dann. So wird kein Auftrag storniert,
+    während seine Rechnung ausgestellt wird, zwei Nachfolger oder zwei Gegenbelege desselben Belegs sehen einander, und niemand blockiert den anderen.
   - Mehrere Quellen: verschiedene Prozentrabatte lehnt der Kern ebenso ab; ohne Kontakt-Id entscheiden Name und Rechnungsanschrift;
     Leistungszeit vom frühesten bis zum spätesten Tag; bekäme eine übernommene Position am ersten Leistungstag einen anderen Steuersatz als in
     ihrer Quelle, ebenfalls `sources_differ`, auch wenn die Quellen verschiedene Satzklassen haben. Ein Beleg ohne Leistungsdatum gibt keines
@@ -279,7 +288,8 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
   - Die Regeln für offene Mengen und Rabattanteile liegen rein in der Domain (`DocumentLedger`, `DiscountShare`); der Kern lädt nur die Positionen
     der Kette. `ChainWalkTests` geht 6000 zufällige Ketten (Teile, Korrekturen, Stornierungen, neue Rechnungen) ohne Datenbank durch: kein Stück
     steht zweimal auf einer Rechnung, und alles Berechnete abzüglich der Korrekturen ergibt die Belege, aus denen es kommt, auf 2 Cent.
-    `ChainWalkServerTests` hält den Kern mit Datenbank an acht dieser Ketten Beleg für Beleg gegen die Regeln.
+    In 4000 weiteren liegen Entwürfe von Gegenbelegen herum, richtige, umgedrehte und solche, die dasselbe zurücknehmen wie ein anderer.
+    `ChainWalkServerTests` hält den Kern mit Datenbank an 14 dieser Ketten Beleg für Beleg gegen die Regeln.
   - Die Kette zeigt nur Belege, deren Art die Person lesen darf und deren Modul an ist; offene Mengen einer Zielart brauchen deren
     Leserecht. Für Regeln der Module (V-06 `has_successors`) gibt es `IDocuments.HasSuccessorsAsync`: ja oder nein, ohne Rechtefilter.
   - Eine entfernte Position, die der Client mit ihrer Kennung wieder schickt, kommt mit ihrer Herkunft zurück; die Kennung einer Position

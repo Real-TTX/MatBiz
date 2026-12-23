@@ -42,7 +42,9 @@ vollständig, auch in Teilen.
    `ContactName`, `DeliveryDate`, Positionen mit `OrderLineId`, `ItemId`, `Quantity`, `Unit`). Der Auftrag wechselt auf
    „teilweise geliefert" oder „geliefert"; diese Zustände und Übergänge des Auftrags ergänzt dieses Paket (V-06 hat sie nicht).
 4. **Stornieren** (`CancelAsync(id, reason)`): Ein ausgestellter Lieferschein wird nie geändert. Storno setzt den Zustand, veröffentlicht
-   `sales.delivery.cancelled` und macht die Mengen im Auftrag wieder offen. Entwürfe lassen sich löschen.
+   `sales.delivery.cancelled` und macht die Mengen im Auftrag wieder offen. Entwürfe lassen sich löschen. Das gilt für den Lieferschein
+   selbst: Eine ausgestellte Korrektur dazu (Gegenbeleg) ist endgültig, der Kern bietet dort kein Storno an und lehnt es ab (V-04), denn ihre
+   Mengen können schon neu geliefert sein. Einen Irrtum berichtigt ein neuer Lieferschein.
 5. **Lager reagiert** (im Projekt `src/Modules/MatBiz.Stock`, neuer `DeliveryHandler`): `sales.delivery.issued` bucht je Lagerartikel
    einen Abgang (`Kind = Issue`, `ReferenceType = "sales.delivery"`, `EventId` des Umschlags, `allowNegative: true`) und senkt die
    Reservierung der Auftragsposition um die gelieferte Menge. `sales.delivery.cancelled` bucht die Menge als Zugang zurück und reserviert
@@ -82,7 +84,7 @@ trägt bereits `OrderLineId`.
 | | |
 |---|---|
 | Seiten | `/sales/Deliveries`, `/sales/Deliveries/Details`, `/sales/Deliveries/Edit`; Reiter „Lieferungen" am Auftrag |
-| API | unter `/api/apps/v1/sales`: `GET deliveries`, `GET deliveries/{id}`, `POST orders/{id}/deliveries`, `PUT deliveries/{id}`, `DELETE deliveries/{id}`, `POST deliveries/{id}/actions/{action}` (`issue`, `cancel`; erlaubte Aktionen in `DocumentDto.Actions`), `GET deliveries/{id}/pdf`, `GET orders/{id}/open-quantities` |
+| API | unter `/api/apps/v1/sales`: `GET deliveries`, `GET deliveries/{id}`, `POST orders/{id}/deliveries`, `PUT deliveries/{id}`, `DELETE deliveries/{id}`, `POST deliveries/{id}/actions/{action}` (`issue`, `cancel`, dieses nie an einer Korrektur; erlaubte Aktionen in `DocumentDto.Actions`), `GET deliveries/{id}/pdf`, `GET orders/{id}/open-quantities` |
 | Rechte | `sales.deliveries.read`, `sales.deliveries.write`, `sales.deliveries.issue` |
 | Ereignisse | veröffentlicht `sales.delivery.issued`, `sales.delivery.cancelled`; das Lager behandelt beide |
 | Einstellungen | `sales.delivery.allowOver` (aus), `sales.delivery.showPrices` (aus), `sales.delivery.numberAt` (`Issued`); `stock.issueOn` bekommt den Wert `delivery` |
