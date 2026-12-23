@@ -170,8 +170,8 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
 - **Contracts:** `Sales/SalesDocuments.cs` (`Quote`, `Order`, `DeliveryDate`, `QuoteStates`, `QuoteActions`, `OrderStates`, `OrderActions`,
   `QuoteToOrderInput(Lines, Id)`), `Sales/SalesDocumentEvent.cs` (`SalesEvents`, `SalesDocumentEvent`, `SalesDocumentEventLine`).
 - **Abweichung Namen:** Zustände und Aktionen sind klein geschrieben (`draft`, `sent` …) wie überall im Belegkern (V-04), nicht `Draft`, `Sent`.
-- **Vom Angebot zum Auftrag** (`SalesService.ToOrderAsync`): Rechte, Zustand, offene Mengen und Positionen werden geprüft, bevor das Angebot
-  angenommen wird; eine Ablehnung lässt es, wie es war. Einleitung und Schlusstext gehen wie der ganze Beleg vom Angebot in den Auftrag; die Texte
+- **Vom Angebot zum Auftrag** (`SalesService.ToOrderAsync`): Rechte, Zustand, die gewünschte Id (`IDocuments.RequireFreeIdAsync`), offene Mengen und
+  Positionen (gerundet und mit Vorzeichen wie im Kern) werden geprüft, bevor das Angebot angenommen wird; eine Ablehnung lässt es, wie es war. Einleitung und Schlusstext gehen wie der ganze Beleg vom Angebot in den Auftrag; die Texte
   der Einstellungen gelten nur für neue Aufträge.
 - **Belegkern, für alle Belegarten** (nötig, weil Angebote und Aufträge es als erste brauchen):
   - `DocumentEffect.Cancel` geht auch aus einem Entwurf (offener Auftrag); der Beleg war nie festgeschrieben, sein PDF ist das eines Entwurfs.
@@ -184,6 +184,15 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
   - Ansicht des Belegs: „Als … übernehmen" steht als nächster Schritt vor den Aktionen; eine Anschrift nennt das Land beim Namen und nur, wenn es
     ein anderes ist als das der Firma; `DocumentViewPage.Icon` ist das Zeichen des Reiters (wie im Menü).
   - Eine Kopie steht im Verlauf („Aus AN-2026-0188 kopiert", Aktion `copied`).
+  - Ein Beleg, der als Entwurf storniert wurde, war nie ausgestellt: `IContactUsage` fragt nach `IssuedAt`, nicht nach der Phase. Wer „wurde
+    ausgestellt" meint, fragt immer `IssuedAt`.
+  - Ein Übergang speichert einen Grund nur, wenn seine Aktion einen verlangt oder anbietet; der Editor schickt sein Feld mit jedem Knopf.
+  - Vereinbarte Preise bleiben auch bei dem, der den Beleg davor nicht lesen darf: Der Editor fragt den Kern (`IDocumentOrigins`, nur im Kern).
+    `ChainAsync` und die API verraten nichts davon.
+  - Editor und Positionsseite: Ist der Beleg inzwischen kein Entwurf mehr, öffnet sich seine Ansicht und sagt, dass nichts gespeichert wurde.
+- **Listen und Ansichten:** `ListSource.Describe` darf `null` antworten (kein Leserecht); `ListCatalog` lässt die Liste dann weg.
+- **„Zu erledigen":** Ein Punkt verlangt auch das Leserecht seiner Datensatzart, wie es K-17 für Benachrichtigungen hält. `RecordType(…, decideRight:)`
+  nennt ein Recht, das ohne Leserecht genügt (`staff.approve`: Wer nur entscheidet, kommt allein über den Punkt zum Antrag).
 - **Sperren:** Das Modul nimmt keine eigenen; es gilt die eine Regel des Belegkerns (R-01). Bewiesen am echten Auftrag:
   `Two_clicks_at_the_same_moment_make_one_order`, `Cancelling_waits_for_the_successor_that_is_being_issued`.
 - **`has_successors`** sagt auch dem, der den Nachfolger nicht lesen darf, dass es einen gibt, aber nicht welchen.

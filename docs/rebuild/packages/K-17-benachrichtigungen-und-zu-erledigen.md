@@ -93,7 +93,7 @@ DTOs in `src/MatBiz.Contracts/Notifications/` und `…/Todos/`; alle Dienste han
 |---|---|
 | Seiten | `/Notifications`, `/Notifications/Settings`, `/Todos`, `/Todos/Edit` |
 | API | `GET /api/apps/v1/notifications?unread=`, `POST …/notifications/{id}/read`, `POST …/notifications/read-all`, `GET` und `PUT …/notifications/subscriptions`, `GET …/todos?state=&mine=`, `PUT …/todos/{id}` (eigene, mit `revision`), `DELETE …/todos/{id}`, `POST …/todos/{id}/close`, `POST …/todos/{id}/reopen` |
-| Rechte | keine eigenen: Benachrichtigungen bekommt jede angemeldete Person; einen Punkt sieht, wer sein `Permission` hat oder wem er zugewiesen ist |
+| Rechte | keine eigenen: Benachrichtigungen bekommt jede angemeldete Person; einen Punkt sieht, wer sein `Permission` hat und die Datensatzart lesen darf (seit V-06, wie bei den Benachrichtigungen; Ausnahme: `decideRight` der Datensatzart), oder wem er zugewiesen ist |
 | Ereignisse | veröffentlicht: `kernel.todo.created`, `kernel.todo.changed` (Titel, Fällig, Zuständig, wieder geöffnet), `kernel.todo.done` (mit `closedBy`), `kernel.todo.removed`; Nutzlast: Id, Schlüssel, Art, Titel in der Sprache der Firma, Fällig, Datensatz, Zuständig. Behandelt: alle Ereignisse (für Benachrichtigungen) |
 | Einstellungen | `Notifications:KeepDays` (Konfiguration) |
 | Erweiterungspunkte | `ITodoSource`, `ITodoSink` (Module) |

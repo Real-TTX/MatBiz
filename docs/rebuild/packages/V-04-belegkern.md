@@ -228,7 +228,7 @@ Eindeutig je Firma: (`NumberRange`, `Number`), wo `Number` gesetzt ist. Index au
 - **Dienste:** `IDocuments` (wie im Paket, dazu `SetSentDatesAsync`, `VerifyAsync` → `DocumentVerificationDto`), `IPaymentTerms`
   (Lesen jedes Mitglied, Ändern `kernel.company.manage`; die vier Vorgaben entstehen beim ersten Lesen in der Sprache der Firma),
   `ITaxProfiles` (`ForCompanyAsync`, `SituationAsync`), `IContactUsage` (`MatBiz.Contracts/Contacts`, Datum des jüngsten festgeschriebenen
-  oder stornierten Belegs; V-01 legt die Schnittstelle evtl. gleich an: beim Zusammenführen eine von beiden behalten). Kontakt und Artikel
+  Belegs, auch wenn er später storniert wurde; V-01 legt die Schnittstelle evtl. gleich an: beim Zusammenführen eine von beiden behalten). Kontakt und Artikel
   kommen als Werte; die Art der Leistung (Ware/Dienstleistung) für `TaxEngine.Suggest` ist vorerst immer `Goods` (es gibt kein Feld dafür).
 - **Probleme:** `DocumentProblemDto` trägt zusätzlich `Text` (in der Sprache der Person). Codes des Kerns: `lines_missing`,
   `line_name_missing`, `contact_missing`, `address_missing` (Ort der Rechnungsanschrift), `field_required`, `field_invalid`,
