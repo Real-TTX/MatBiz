@@ -193,7 +193,107 @@ public sealed class SalesPageTests(SalesFactory app)
         Assert.Matches("id=\"reason-cancel\"[^>]*required|required[^>]*id=\"reason-cancel\"", page);
         using var refused = await client.PostFormAsync(address, new Dictionary<string, string> { ["action"] = OrderActions.Cancel }, address + "&handler=Action");
         Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
-        Assert.Contains("data-doc-state=\"confirmed\"", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        page = await refused.Content.ReadAsStringAsync();
+        Assert.Contains("data-doc-state=\"confirmed\"", page, StringComparison.Ordinal);
+        Assert.Matches(ReasonMissing, page);
+    }
+
+    [DatabaseFact]
+    public async Task An_open_order_is_cancelled_in_its_editor_and_the_reason_stays_typed()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        var order = await app.OrderAsync(admin);
+        var edit = "/sales/Orders/Edit?id=" + order.Id;
+        var cancel = edit + "&handler=Action&action=" + OrderActions.Cancel;
+        var html = await RawAsync(client, edit);
+        Assert.Matches("id=\"reason-cancel\"[^>]*required|required[^>]*id=\"reason-cancel\"", html);
+
+        // without a reason: said at the field
+        html = await PostAsync(EditorForms.FormOf(html));
+        Assert.Matches(ReasonMissing, html);
+
+        // a number in the head that cannot be read, or somebody who was faster: the reason is not typed twice
+        var form = EditorForms.FormOf(html);
+        form["reason"] = "Kunde hat abgesagt";
+        form["Input.DiscountKind"] = "percent";
+        form["Input.Discount"] = "abc";
+        Assert.Equal("Kunde hat abgesagt", EditorForms.FormOf(await PostAsync(form)).GetValueOrDefault("reason"));
+        form = EditorForms.FormOf(await RawAsync(client, edit));
+        form["reason"] = "Kunde hat abgesagt";
+        var now = (await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!;
+        await app.DocsAsync(admin, d => d.UpdateAsync(order.Id, DocumentInputs.From(now) with { Subject = "Schneller" }, now.Revision));
+        html = await PostAsync(form);
+        Assert.Contains("inzwischen ge\u00e4ndert", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
+        form = EditorForms.FormOf(html);
+        Assert.Equal("Kunde hat abgesagt", form.GetValueOrDefault("reason"));
+        Assert.Equal("open", (await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!.State);
+
+        using var done = await client.PostFormAsync(edit, form, cancel);
+        Assert.Equal("/sales/Orders/Details?id=" + order.Id, done.Headers.Location?.ToString());
+        var cancelled = (await app.DocsAsync(admin, d => d.GetAsync(order.Id)))!;
+        Assert.Equal(("cancelled", "Kunde hat abgesagt"), (cancelled.State, cancelled.StateReason));
+
+        // a reason typed and then "Auftrag bestätigen" pressed: confirmed, without a reason
+        var other = await app.OrderAsync(admin);
+        var otherEdit = "/sales/Orders/Edit?id=" + other.Id;
+        form = EditorForms.FormOf(await RawAsync(client, otherEdit));
+        form["reason"] = "Kunde springt ab";
+        using var confirmed = await client.PostFormAsync(otherEdit, form, otherEdit + "&handler=Action&action=" + OrderActions.Confirm);
+        Assert.Equal(HttpStatusCode.Redirect, confirmed.StatusCode);
+        var stored = (await app.DocsAsync(admin, d => d.GetAsync(other.Id)))!;
+        Assert.Equal(("confirmed", null), (stored.State, stored.StateReason));
+
+        async Task<string> PostAsync(Dictionary<string, string> fields)
+        {
+            using var response = await client.PostFormAsync(edit, fields, cancel);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await response.Content.ReadAsStringAsync();
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_quote_sent_in_another_window_opens_its_view_and_says_that_nothing_was_saved()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        var draft = await app.QuoteAsync(admin);
+        var edit = "/sales/Quotes/Edit?id=" + draft.Id;
+        var linePage = $"/sales/Quotes/Line?id={draft.Id}&line={draft.Lines[0].Id}";
+        var form = EditorForms.FormOf(await RawAsync(client, edit));
+        form["Input.Subject"] = "Zu sp\u00e4t";
+        var line = EditorForms.FormOf(await RawAsync(client, linePage), "line-form");
+        line["Line.Quantity"] = "99";
+        var sent = await app.ActAsync(admin, draft, QuoteActions.Send);
+
+        var view = "/sales/Quotes/Details?id=" + draft.Id;
+        foreach (var (fields, address) in new[]
+        {
+            (form, edit + "&handler=Save"), (form, edit + "&handler=Action&action=" + QuoteActions.Accept), (form, edit + "&handler=AddLine&kind=item"), (form, edit + "&handler=Delete"),
+            (line, linePage + "&handler=Save"), (line, linePage + "&handler=Delete"),
+        })
+        {
+            using var response = await client.PostFormAsync("/sales/Quotes/Edit", fields, address);
+            Assert.Equal((HttpStatusCode.Redirect, view), (response.StatusCode, response.Headers.Location?.ToString()));
+            Assert.Contains("deine \u00c4nderung wurde nicht gespeichert", await client.AssertPageAsync(view), StringComparison.Ordinal);
+        }
+
+        // said once, and nothing was stored; a link to the editor leads to the view without a word
+        using var opened = await client.GetAsync(new Uri(linePage, UriKind.Relative));
+        Assert.Equal(view, opened.Headers.Location?.ToString());
+        Assert.DoesNotContain("nicht gespeichert", await client.AssertPageAsync(view), StringComparison.Ordinal);
+        var stored = (await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!;
+        Assert.Equal(("sent", sent.Revision, sent.Subject, 2m), (stored.State, stored.Revision, stored.Subject, stored.Lines[0].Quantity));
+    }
+
+    /// <summary>The message at the field of the reason of a cancellation.</summary>
+    private const string ReasonMissing = "id=\"reason-cancel-error\"[^>]*>Gib einen Grund an\\.";
+
+    private static async Task<string> RawAsync(HttpClient client, string page)
+    {
+        using var response = await client.GetAsync(new Uri(page, UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsStringAsync();
     }
 
     private static async Task<HttpStatusCode> StatusAsync(HttpClient client, string page)

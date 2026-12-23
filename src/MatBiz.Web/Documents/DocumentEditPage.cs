@@ -204,8 +204,8 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         }
         catch (BizException ex) when (Refusal(ex) is null)
         {
-            ModelState.Clear();
-            AddError(null, T(ex.TextKey, [.. ex.Args]));
+            ClearPosted();
+            AddError(ex.Field is "reason" or "Reason" ? "reason" : null, T(ex.TextKey, [.. ex.Args]));
             return await RedrawSavedAsync(type, saved, [], ct);
         }
     }, ct);
@@ -420,7 +420,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         {
             // nothing was saved: the form shows what is stored now
             var current = Id is { } other ? await Documents.GetAsync(other, ct) : null;
-            ModelState.Clear();
+            ClearPosted();
             AddError(null, T("doc.Error.Conflict"));
             if (current is not null)
             {
@@ -435,7 +435,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         }
         catch (BizException ex) when (Refusal(ex) is null)
         {
-            ModelState.Clear();
+            ClearPosted();
             AddError(ex.Field is null ? null : DocumentFormBinder.FieldName(ex.Field), T(ex.TextKey, [.. ex.Args]));
             await RedrawAsync(type, binding, ct, keepForm: true, clear: false, follow: false);
             return (null, follow);
@@ -510,8 +510,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
     };
 
     /// <summary>
-    /// Runs a handler that posts the form: type, right, the form read; another contact named in the picker is taken first. A refusal of the core is
-    /// 403/404 only for the page itself; every other one stands at its field.
+    /// Runs a handler that posts the form: type, right, the form read; another contact named in the picker is taken first. A document that is no
+    /// draft any more (sent or cancelled in another window meanwhile) is never drawn as a form: its view opens and says that nothing was saved. A
+    /// refusal of the core is 403/404 only for the page itself; every other one stands at its field.
     /// </summary>
     private async Task<IActionResult> RunAsync(Func<DocumentTypeDto, DocumentBinding, Task<IActionResult>> handler, CancellationToken ct)
     {
@@ -527,6 +528,12 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
         try
         {
+            if (!WantsJson && Id is { } id && await Documents.GetAsync(id, ct) is { } stored && stored.TypeId == TypeId && stored.Phase != DocumentPhase.Draft)
+            {
+                FlashError(T("doc.Editor.Fixed"));
+                return Redirect(ListHref(type) + "/Details?id=" + id);
+            }
+
             var binding = await BindAsync(type, ct);
             binding = await TakeContactAsync(type, binding, ct);
             return await handler(type, binding);
@@ -545,9 +552,21 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 };
             }
 
-            ModelState.Clear();
+            ClearPosted();
             AddError(ex.Field is null ? null : DocumentFormBinder.FieldName(ex.Field), T(ex.TextKey, [.. ex.Args]));
             return await RedrawAsync(type, await BindAsync(type, ct), ct, keepForm: true, clear: false, follow: false);
+        }
+    }
+
+    /// <summary>
+    /// Forgets what was posted, so that the page draws the values it sets now. The reason of an action is no part of the document: it stays as typed.
+    /// </summary>
+    private void ClearPosted()
+    {
+        ModelState.Clear();
+        if (Request.HasFormContentType && Request.Form["reason"].ToString() is { Length: > 0 } reason)
+        {
+            ModelState.SetModelValue("reason", reason, reason);
         }
     }
 
@@ -731,7 +750,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
     {
         if (clear)
         {
-            ModelState.Clear();
+            ClearPosted();
         }
 
         foreach (var (field, text) in binding.Errors)
@@ -788,7 +807,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             }
         }
 
-        ModelState.Clear();
+        ClearPosted();
         await RedrawSavedAsync(type, saved, atLines, ct);
         foreach (var finding in findings)
         {

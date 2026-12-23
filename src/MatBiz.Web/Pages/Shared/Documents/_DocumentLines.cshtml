@@ -32,7 +32,7 @@
                 <caption class="mat-sr-only">@L["doc.Lines.Title"]</caption>
                 <thead>
                     <tr>
-                        <th scope="col" class="mat-num">@L["doc.Line.Position"]</th>
+                        <th scope="col" class="mat-num mat-hide-sm">@L["doc.Line.Position"]</th>
                         <th scope="col">@L["doc.Line.Name"]</th>
                         <th scope="col" class="mat-num">@L["doc.Line.Quantity"]</th>
                         <th scope="col">@L["doc.Line.Unit"]</th>
@@ -56,7 +56,8 @@
                         var problems = Model.LineProblems.TryGetValue(line.Id, out var found) ? found : [];
                         var focus = Model.FocusLine == line.Id;
                         <tr id="line-@line.Id" data-doc-line-id="@line.Id">
-                            <td class="mat-num" data-label="@L["doc.Line.Position"]">@(isText ? string.Empty : Model.Number(position))</td>
+                            @* not on the phone: the card has no column of numbers, and the order says it *@
+                            <td class="mat-num mat-hide-sm" data-label="@L["doc.Line.Position"]">@(isText ? string.Empty : Model.Number(position))</td>
                             <td class="mat-table__primary" data-label="@(isText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Name"].Value)" colspan="@(isText ? 7 : 1)">
                                 @* one block, so that the card of the phone keeps text, number and problems together *@
                                 <div class="mat-text-start">

@@ -1,7 +1,7 @@
 {
   "doc.Error.TypeUnknown": "There is no document type “{0}”.",
   "doc.Error.NotFound": "This document does not exist (any more).",
-  "doc.Error.Issued": "The document is issued and can no longer be changed. Correct it with a counter document.",
+  "doc.Error.Issued": "The document is issued and can no longer be changed.",
   "doc.Error.IdTaken": "Another document has this id already.",
   "doc.Error.TooManyLines": "A document has at most {0} lines.",
   "doc.Error.DiscountBoth": "A document has a discount in percent or as an amount, not both.",
@@ -309,6 +309,7 @@
   "doc.Editor.DueKept": "\"Due on\" stays as you entered it.",
   "doc.Editor.PricesMissing": "{0} lines have no price for this contact. Check them.",
   "doc.Editor.PricesMissing.One": "1 line has no price for this contact. Check it.",
+  "doc.Editor.Fixed": "The document can no longer be changed, your change was not saved.",
   "doc.Editor.NotIssued": "Check the changed values, then issue.",
   "doc.Editor.NoScript": "Customer and item are chosen with JavaScript on.",
   "doc.Line.Agreed": "from the predecessor",

@@ -95,6 +95,7 @@ export default async function sales({ page, base, view, check, shot, noOverflow,
   await shot('sales-editor-top');
   await page.evaluate(() => document.querySelector('[data-doc-lines-card]').scrollIntoView({ block: 'start' }));
   await shot('sales-editor-lines');
+  check(await page.locator('[data-doc-lines] tbody tr td:first-child').first().isVisible() === view.width >= 720, 'the number of a position stands in the table, not in the card of the phone');
 
   // sent: fixed, and now it can become an order
   const quoteView = `${base}/sales/Quotes/Details?id=${id}`;

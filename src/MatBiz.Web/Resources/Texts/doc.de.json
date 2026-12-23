@@ -1,7 +1,7 @@
 {
   "doc.Error.TypeUnknown": "Die Belegart „{0}“ gibt es nicht.",
   "doc.Error.NotFound": "Den Beleg gibt es nicht (mehr).",
-  "doc.Error.Issued": "Der Beleg ist festgeschrieben und lässt sich nicht mehr ändern. Korrigiere ihn mit einem Gegenbeleg.",
+  "doc.Error.Issued": "Der Beleg ist festgeschrieben und lässt sich nicht mehr ändern.",
   "doc.Error.IdTaken": "Diese Kennung hat schon ein anderer Beleg.",
   "doc.Error.TooManyLines": "Ein Beleg hat höchstens {0} Positionen.",
   "doc.Error.DiscountBoth": "Ein Beleg hat einen Rabatt in Prozent oder als Betrag, nicht beides.",
@@ -309,6 +309,7 @@
   "doc.Editor.DueKept": "„Fällig am“ bleibt, wie du es eingetragen hast.",
   "doc.Editor.PricesMissing": "{0} Positionen haben für diesen Kontakt keinen Preis. Prüf sie.",
   "doc.Editor.PricesMissing.One": "1 Position hat für diesen Kontakt keinen Preis. Prüf sie.",
+  "doc.Editor.Fixed": "Der Beleg lässt sich nicht mehr ändern, deine Änderung wurde nicht gespeichert.",
   "doc.Editor.NotIssued": "Prüf die geänderten Werte und schreib dann fest.",
   "doc.Editor.NoScript": "Kunde und Artikel wählst du mit eingeschaltetem JavaScript.",
   "doc.Line.Agreed": "aus dem Vorgänger",

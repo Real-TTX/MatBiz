@@ -43,7 +43,7 @@
                 <div class="mat-stack mat-stack--sm" data-action="@action.Action">
                     @if (action.RequiresReason || action.OffersReason)
                     {
-                        <mat-field name="reason" id="@("reason-" + action.Action)" label="@L["doc.Action.Reason"]" optional="@(!action.RequiresReason)" maxlength="1000" />
+                        <mat-field name="reason" id="@("reason-" + action.Action)" label="@L["doc.Action.Reason"]" required="@action.RequiresReason" optional="@(!action.RequiresReason)" maxlength="1000" />
                     }
                     @if (confirm is not null)
                     {

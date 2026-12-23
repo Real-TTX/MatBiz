@@ -222,7 +222,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
     // ------------------------------------------------------------------------------------------------------------- steps
 
-    /// <summary>Runs a handler: type, right, the stored draft of the type (a document that is no longer a draft opens its view).</summary>
+    /// <summary>Runs a handler: type, right, the stored draft of the type (a document that is no longer a draft opens its view, which says after a post that nothing was saved).</summary>
     private async Task<IActionResult> RunAsync(Func<DocumentTypeDto, DocumentDto, Task<IActionResult>> handler, CancellationToken ct)
     {
         if (await TypeAsync(ct) is not { } type)
@@ -245,6 +245,11 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
             if (document.Phase != DocumentPhase.Draft)
             {
+                if (HttpMethods.IsPost(Request.Method) && !WantsJson)
+                {
+                    FlashError(T("doc.Editor.Fixed"));
+                }
+
                 return Redirect(ListHref(type) + "/Details?id=" + document.Id);
             }
 
