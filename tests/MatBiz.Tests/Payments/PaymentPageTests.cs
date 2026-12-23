@@ -46,7 +46,7 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
         }
 
         Assert.Contains("4,76", check, StringComparison.Ordinal);
-        Assert.Matches("<form[^>]*action=\"/payments/Payments/New\"[^>]*id=\"payment-book\"", check); // not to the check again
+        Assert.Matches("<form(?=[^>]*id=\"payment-book\")[^>]*action=\"/payments/Payments/New\"", check); // not to the check again
         var split = Split().Matches(check).Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(2, split.Count);
         Assert.Equal(357m, (await app.ItemsAsync(admin, i => i.SummaryAsync())).Sums[0].Receivable);
