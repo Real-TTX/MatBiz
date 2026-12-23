@@ -47,6 +47,7 @@
   "audit.Record.documents.documentVersion": "Version",
   "audit.Record.items.image": "Picture",
   "audit.Record.items.price": "Price",
+  "audit.Record.stock.setting": "Reorder level",
   "audit.Record.kernel.attachment": "File",
   "audit.Record.kernel.documentLine": "Line",
   "audit.Record.staff.workSession": "Working time",

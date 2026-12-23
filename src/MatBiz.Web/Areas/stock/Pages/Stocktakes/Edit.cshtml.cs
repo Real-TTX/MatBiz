@@ -31,9 +31,6 @@ public sealed class EditModel(StocktakeService stocktakes, LocationService locat
     [BindProperty(SupportsGet = true)]
     public string? Show { get; set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
-    public int PageNumber { get; set; } = 1;
-
     [BindProperty]
     public long? Revision { get; set; }
 
@@ -131,7 +128,7 @@ public sealed class EditModel(StocktakeService stocktakes, LocationService locat
             _ => true,
         }).ToList();
         var pages = Math.Max(1, (shown.Count + PageSize - 1) / PageSize);
-        var page = Math.Clamp(PageNumber, 1, pages);
+        var page = Math.Clamp(int.TryParse(Request.Query["page"], out var asked) ? asked : 1, 1, pages);
         Lines = [.. shown.Skip((page - 1) * PageSize).Take(PageSize)];
         Pager = new PagerModel { Page = page, PageSize = PageSize, Total = shown.Count, Url = p => Href(id, Show) + "&page=" + p };
         return true;

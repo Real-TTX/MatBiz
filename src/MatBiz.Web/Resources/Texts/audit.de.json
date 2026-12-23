@@ -47,6 +47,7 @@
   "audit.Record.documents.documentVersion": "Version",
   "audit.Record.items.image": "Bild",
   "audit.Record.items.price": "Preis",
+  "audit.Record.stock.setting": "Meldebestand",
   "audit.Record.kernel.attachment": "Datei",
   "audit.Record.kernel.documentLine": "Position",
   "audit.Record.staff.workSession": "Arbeitszeit",

@@ -18,5 +18,7 @@
   "search.Group.sales.quote": "Angebote",
   "search.Group.sample.note": "Notizen",
   "search.Group.staff.absence": "Abwesenheiten",
-  "search.Group.staff.employee": "Beschäftigte"
+  "search.Group.staff.employee": "Beschäftigte",
+  "search.Group.stock.location": "Lagerorte",
+  "search.Group.stock.stocktake": "Inventuren"
 }
