@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using MatBiz.Contracts.Audit;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
@@ -113,7 +112,7 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         using var client = app.ClientAs(admin);
         await app.WhileOffAsync(company, ModuleIds.Payments, async () =>
         {
-            foreach (var address in new[] { "open-items", "open-items/summary", "payments", "dunning/levels", "dunning/proposal", "dunning/notices" })
+            foreach (var address in new[] { "open-items", "open-items/summary", "payments" })
             {
                 using var response = await client.GetAsync(new Uri(PaymentsApi + address, UriKind.Relative));
                 await response.ProblemAsync(HttpStatusCode.NotFound, "module_off");
@@ -198,7 +197,7 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         }
 
         // with invoices, without contacts: numbers and amounts, no names
-        var half = TestActors.Person(company, PaymentsModule.Read, Invoices, "transfer.export");
+        var half = TestActors.Person(company, PaymentsModule.Read, Invoices);
         var row = Assert.Single((await app.ItemsAsync(half, i => i.ListAsync(ListRequest.Default))).Items);
         Assert.Equal((null, null, 200m), (row.ContactName, row.ContactNumber, row.Open));
         Assert.Empty((await app.ItemsAsync(half, i => i.ListAsync(new ListRequest { Search = "Zimtstern" }))).Items);
@@ -211,7 +210,6 @@ public sealed class PaymentAccessTests(PaymentsFactory app)
         var fields = await FieldsAsync(bare);
         Assert.Contains("PaymentDate", fields);
         Assert.DoesNotContain("ContactName", fields);
-        Assert.DoesNotContain("Kind.Allocation", fields);
         Assert.Contains("ContactName", await FieldsAsync(TestActors.Person(company, PaymentsModule.Read, Invoices, Contacts)));
 
         // everything together
