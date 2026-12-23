@@ -75,6 +75,7 @@ internal static class DispatchServices
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<DispatchDocuments>(), sp.GetRequiredService<DocumentShareService>(),
             sp.GetRequiredService<IMail>(), sp.GetRequiredService<IMailTemplates>(), sp.GetRequiredService<IKernelSettings>(), sp.GetRequiredService<ICompanyReader>(),
             sp.GetRequiredService<ICompanyClock>()));
+        services.AddScoped<IMailCheck>(sp => new DispatchMailCheck(sp.GetRequiredService<KernelDbContext>()));
         services.TryAddScoped(sp => new DispatchMailHandler(sp.GetRequiredService<DocumentDispatchService>()));
         services.TryAddScoped(sp => new DispatchActions(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>()));
         services.TryAddScoped(sp => new DispatchTab(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>()));
@@ -104,6 +105,21 @@ internal sealed class DispatchMailHandler(DocumentDispatchService dispatches) : 
         ArgumentNullException.ThrowIfNull(envelope);
         return dispatches.SettleAsync(envelope.DataAs<MailEvent>(), envelope.Type == MailEvents.Sent, ct);
     }
+}
+
+/// <summary>
+/// A mail with a document goes out only while the document holds: one that was cancelled meanwhile stays here. Other mails about a document (a rule that tells the staff
+/// of the cancellation) have no row in the sending and go out.
+/// </summary>
+internal sealed class DispatchMailCheck(KernelDbContext db) : IMailCheck
+{
+    public string RecordType => DocumentRecord.Type;
+
+    public async Task<string?> RefuseAsync(Guid delivery, Guid record, CancellationToken ct) =>
+        await db.Set<DocumentDispatch>().AnyAsync(d => d.MailDeliveryAppId == delivery, ct)
+        && !await db.Set<Document>().AnyAsync(d => d.AppId == record && d.Phase == DocumentPhase.Issued, ct)
+            ? "dispatch.Error.Cancelled"
+            : null;
 }
 
 /// <summary>The buttons "Senden" and "Freigeben" at an issued document of a type that can be sent, for who may write it.</summary>

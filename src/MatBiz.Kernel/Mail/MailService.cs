@@ -91,11 +91,13 @@ public sealed class MailService : IMail
     private readonly IMailTemplates _templates;
     private readonly PlatformSmtp _platform;
     private readonly IReadOnlyList<IMailTransport> _transports;
+    private readonly IReadOnlyList<IMailCheck> _checks;
     private readonly ILogger<MailService> _logger;
 
     // the context is internal, so the constructor is too: the kernel registers a factory
     internal MailService(
-        IBizHost host, KernelDbContext db, IKernelSettings settings, IMailTemplates templates, PlatformSmtp platform, IEnumerable<IMailTransport> transports, ILogger<MailService> logger)
+        IBizHost host, KernelDbContext db, IKernelSettings settings, IMailTemplates templates, PlatformSmtp platform, IEnumerable<IMailTransport> transports, IEnumerable<IMailCheck> checks,
+        ILogger<MailService> logger)
     {
         _host = host;
         _db = db;
@@ -103,6 +105,7 @@ public sealed class MailService : IMail
         _templates = templates;
         _platform = platform;
         _transports = [.. transports];
+        _checks = [.. checks];
         _logger = logger;
     }
 
@@ -371,6 +374,11 @@ public sealed class MailService : IMail
             return await SaveAsync(row, Text.In(language, "mail.Error.Expired"), attempt, final: true, now);
         }
 
+        if (await RefusalAsync(row, ct) is { } refusal)
+        {
+            return await SaveAsync(row, Text.In(language, refusal), attempt, final: true, now);
+        }
+
         if (transport is null)
         {
             var wanted = Wanted();
@@ -438,6 +446,25 @@ public sealed class MailService : IMail
 
         // it is gone: nobody who leaves the page may keep that from being saved
         await _db.SaveChangesAsync(CancellationToken.None);
+        return null;
+    }
+
+    /// <summary>Why the record of the mail does not let it go out any more (<see cref="IMailCheck"/>); null when it does.</summary>
+    private async Task<string?> RefusalAsync(MailDelivery row, CancellationToken ct)
+    {
+        if (row is not { RecordType: { } type, RecordId: { } record })
+        {
+            return null;
+        }
+
+        foreach (var check in _checks.Where(c => c.RecordType == type))
+        {
+            if (await check.RefuseAsync(row.AppId, record, ct) is { } refusal)
+            {
+                return refusal;
+            }
+        }
+
         return null;
     }
 

@@ -54,7 +54,7 @@ public static class MailServices
         services.TryAddScoped<IMailTemplates>(sp => new MailTemplateService(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IMailTemplateSource>()));
         services.TryAddScoped(sp => new MailService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IKernelSettings>(), sp.GetRequiredService<IMailTemplates>(),
-            sp.GetRequiredService<PlatformSmtp>(), sp.GetServices<IMailTransport>(), sp.GetRequiredService<ILogger<MailService>>()));
+            sp.GetRequiredService<PlatformSmtp>(), sp.GetServices<IMailTransport>(), sp.GetServices<IMailCheck>(), sp.GetRequiredService<ILogger<MailService>>()));
         services.TryAddScoped<IMail>(sp => sp.GetRequiredService<MailService>());
         services.TryAddScoped(sp => new MailSettingsService(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ISecretProtector>(),

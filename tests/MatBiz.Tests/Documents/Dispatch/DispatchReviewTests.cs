@@ -1,7 +1,9 @@
 using System.Net;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Mail;
+using MatBiz.Contracts.Records;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Mail;
@@ -32,6 +34,12 @@ public sealed class DispatchReviewTests(PaymentsFactory app)
         Assert.Equal(MailDeliveryState.Failed, (await app.RetryAsync(admin, Assert.Single(await app.DispatchesAsync(admin, invoice.Id)))).State);
         await app.SendMailAsync();
         await AssertNotSentAsync();
+
+        // another mail about the document (a rule that tells the staff) is none of the sending and goes out
+        var staff = DispatchKit.Address();
+        await app.AsAsync(admin, sp => sp.GetRequiredService<IMail>().QueueAsync(new MailRequest(staff, null, "Storniert", "Hallo", Record: new RecordRef(DocumentRecord.Type, invoice.Id))));
+        await app.SendMailAsync();
+        Assert.Single(app.MailsTo(staff));
 
         async Task AssertNotSentAsync()
         {
