@@ -192,7 +192,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Attachments = attachments,
             History = await Service<AuditTrail>().HistoryAsync(record, new PageQuery(1, 50), ct),
             Panel = await PanelAsync(document, ct),
-            Dispatch = type.CanBeSent && document.IssuedAt is not null && (await Service<DocumentDispatchService>().ListAsync(Id, ct)) is [{ } last, ..] ? DispatchView.Line(last) : null,
+            Dispatch = type.CanBeSent && document.IssuedAt is not null && DocumentDispatchService.Deciding(await Service<DocumentDispatchService>().ListAsync(Id, ct)) is { } last ? DispatchView.Line(last) : null,
             ShowsPaper = ShowsPaper,
             RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(own ?? record, ct)],
             Tabs = await RecordView.TabsAsync(contributions, own ?? record, tabs, attachments is null ? "doc.view" : "doc.attachments", ct),

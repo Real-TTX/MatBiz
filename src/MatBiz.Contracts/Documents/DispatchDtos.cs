@@ -136,7 +136,10 @@ public sealed record DispatchProposalDto
     /// </summary>
     public int Attempt { get; init; }
 
-    /// <summary>The mail before this one; null when there was none. While it waits no other one is sent.</summary>
+    /// <summary>
+    /// The mail that decides whether another one follows: one that waits (no other one is sent meanwhile), else the newest that went out or is unclear, else the newest that
+    /// failed; null when there was none.
+    /// </summary>
     public DispatchDto? Last { get; init; }
 }
 
@@ -148,8 +151,8 @@ public sealed record DispatchProposalDto
 /// <param name="IncludeLink">Whether a link to the document goes with it; null for the setting of the company.</param>
 /// <param name="AttachFiles">Whether the files go with it; without them the link has to.</param>
 /// <param name="Attempt">
-/// The <see cref="DispatchProposalDto.Attempt"/> the person saw: a mail that was sent meanwhile refuses this one (<c>mail_changed</c>). Null sends only the first
-/// mail, or the next one after a failure (<c>mail_sent</c>, <c>mail_unclear</c>).
+/// The <see cref="DispatchProposalDto.Attempt"/> the person saw: a mail that was sent meanwhile refuses this one (<c>mail_changed</c>). Null sends only while no
+/// mail of the document went out or is unclear (<c>mail_sent</c>, <c>mail_unclear</c>).
 /// </param>
 public sealed record DispatchInput(
     string? To = null,

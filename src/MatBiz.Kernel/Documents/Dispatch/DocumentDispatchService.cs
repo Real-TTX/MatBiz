@@ -91,9 +91,18 @@ public sealed class DocumentDispatchService
             IncludeLink = _shares.CanShare && _settings.GetBool(IncludeLinkSetting),
             CanMail = (await _mail.StatusAsync(ct)).Available,
             Attempt = mails.Count + 1,
-            Last = mails.Count == 0 ? null : mails[0],
+            Last = Deciding(mails),
         };
     }
+
+    /// <summary>
+    /// The one of <paramref name="dispatches"/> (newest first) that says how things stand: a mail that waits, else the newest that went out or may have, else the newest.
+    /// An older mail can be sent once more from the mail log, so the newest alone does not tell.
+    /// </summary>
+    public static DispatchDto? Deciding(IReadOnlyList<DispatchDto> dispatches) =>
+        dispatches.FirstOrDefault(d => d.State == DispatchState.Waiting)
+        ?? dispatches.FirstOrDefault(d => d.State is DispatchState.Sent or DispatchState.Unclear)
+        ?? dispatches.FirstOrDefault();
 
     /// <summary>
     /// Queues a mail with the files stored at the issue. What <paramref name="input"/> leaves out comes from the proposal. A mail that waits, went out or whose fate
@@ -147,7 +156,7 @@ public sealed class DocumentDispatchService
             DispatchDocuments.RequireIssued(held.Phase, held.IssuedAt);
             var mails = await MailsAsync(documentAppId, ct);
             var attempt = mails.Count + 1;
-            RequireFree(mails.Count == 0 ? null : mails[0], attempt, automatic ? null : input.Attempt);
+            RequireFree(mails, attempt, automatic ? null : input.Attempt);
 
             var share = link ? _shares.Add(document, new ShareInput(RecipientName: to.Length > DocumentShare.NameLength ? to[..DocumentShare.NameLength] : to)) : null;
             var delivery = await _mail.QueueAsync(
@@ -291,12 +300,12 @@ public sealed class DocumentDispatchService
     }
 
     /// <summary>
-    /// Whether another mail may follow <paramref name="last"/>. Nothing follows one that waits. One that went out or is unclear is only followed by the mail of a person
-    /// who saw it: <paramref name="seen"/> is the number of the mail that person was offered.
+    /// Whether another mail may follow <paramref name="mails"/>, all there are of the document. Nothing follows while one waits. When one went out or is unclear, only the
+    /// mail of a person who saw it follows: <paramref name="seen"/> is the number of the mail that person was offered.
     /// </summary>
-    private static void RequireFree(DispatchDto? last, int attempt, int? seen)
+    private static void RequireFree(IReadOnlyList<DispatchDto> mails, int attempt, int? seen)
     {
-        if (last is { State: DispatchState.Waiting })
+        if (mails.Any(m => m.State == DispatchState.Waiting))
         {
             throw new BizException("mail_waiting", "dispatch.Error.Waiting");
         }
@@ -311,12 +320,14 @@ public sealed class DocumentDispatchService
             return;
         }
 
-        switch (last?.State)
+        if (mails.Any(m => m.State == DispatchState.Sent))
         {
-            case DispatchState.Sent:
-                throw new BizException("mail_sent", "dispatch.Error.Sent");
-            case DispatchState.Unclear:
-                throw new BizException("mail_unclear", "dispatch.Error.Unclear");
+            throw new BizException("mail_sent", "dispatch.Error.Sent");
+        }
+
+        if (mails.Any(m => m.State == DispatchState.Unclear))
+        {
+            throw new BizException("mail_unclear", "dispatch.Error.Unclear");
         }
     }
 

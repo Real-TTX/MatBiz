@@ -16,7 +16,7 @@
         ViewData["Crumbs"] = new List<(string, string?)> { (Model.Name, Model.DetailsHref), (L["dispatch.Tab"].Value, null) };
     }
 
-    var waits = Model.Dispatches.FirstOrDefault(d => d.Channel == DispatchChannel.Mail)?.State == DispatchState.Waiting;
+    var waits = Model.Dispatches.Any(d => d.Channel == DispatchChannel.Mail && d.State == DispatchState.Waiting);
 }
 @if (Model.Head is { } head)
 {
