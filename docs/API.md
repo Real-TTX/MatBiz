@@ -197,6 +197,11 @@ E-Rechnung (V-08): `DocumentInput.EInvoiceFormat` (`None`, `Zugferd`, `XRechnung
 `422 invalid` am Feld) und `BuyerReference` (Leitweg-ID, höchstens 100 Zeichen; leer übernimmt die des Kontakts). Die Vorgabe der Firma steht in
 der Einstellung `doc.einvoice.defaultFormat` des Kerns; wer sie am Beleg anwendet, entscheidet V-09. Der Vertrag der Wege und Formen liegt in `tests/contracts/documents.json`.
 
+Was eine Belegart nicht hat, speichert sie auch nicht (V-06): `hasSupplyDate`, `hasValidUntil` und `hasDueDate` an `DocumentTypeDto` sagen, ob es
+Leistungsdatum, „Gültig bis" und Fälligkeit gibt; ein trotzdem gesendeter Tag wird verworfen. `offersReason` an einer Aktion heißt: ein Grund
+ist möglich, `requiresReason`: er ist Pflicht. Quellen bleiben gesperrt, solange ein Nachfolger aus ihnen entsteht oder ausgestellt wird: zwei
+Aufrufe im selben Moment nehmen nie dieselbe Menge, der zweite bekommt `422 quantity_exceeds_open`.
+
 ## Endpunkte der Module
 
 ### `items` (Artikel & Leistungen, V-02)
@@ -243,6 +248,21 @@ Firmen und Personen in einem Stamm; ein Kontakt ist Kunde, Lieferant, beides ode
 
 Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `invalid`, `not_in_list`, `parent_self`, `parent_descendant`,
 `parent_unknown`, `number_taken`, `kind_linked`, `not_person`, `not_company`, `locked`.
+
+### `sales` (Angebote & Aufträge, V-06)
+
+Zwei Belegarten des Belegkerns (siehe „Belege"): `sales/quotes` (`sales.quote`) und `sales/orders` (`sales.order`), je mit allen Wegen der
+Tabelle dort. Rechte je Art: `sales.quotes.read|write|issue`, `sales.orders.read|write|issue`. Beide haben ihre Nummer schon als Entwurf.
+
+- Angebot: `draft` → `send` → `sent` → `accept` → `accepted` oder `reject` → `rejected` (Grund möglich).
+- Auftrag: `open` → `confirm` → `confirmed` → `complete` → `completed`; `cancel` (Grund Pflicht) aus `open` und `confirmed` →
+  `cancelled`. Der Wunschtermin steht in `fields.deliveryDate` (`yyyy-MM-dd`).
+- `POST sales/quotes/{id}/order` (`{ "lines": [{ "lineId", "quantity" }], "id" }`, beides darf fehlen; `sales.orders.write`): `201` mit dem Auftrag aus
+  allem, was offen ist; dieselbe `id` noch einmal: `200` mit demselben Auftrag. Ein nur versendetes Angebot wird dabei angenommen, das
+  braucht auch `sales.quotes.write`. `POST sales/orders/from` nimmt nichts an; so ein Auftrag bleibt offen, bis das Angebot angenommen ist.
+- Codes: `quote_not_sent`, `nothing_open`, `quantity_exceeds_open`, `has_successors` (Stornieren: aus dem Auftrag ist schon ein Beleg
+  ausgestellt), `counter_not_supported`; als Problem am Beleg `valid_until_before_date`, `reference_too_long` (100 Zeichen),
+  `quote_not_accepted`.
 
 ### `staff` (Personal, E-13)
 

@@ -59,7 +59,7 @@ public sealed class SalesTests(SalesFactory app)
 
         // the same lines, addresses, terms and totals; the lines name those of the quote
         Assert.Equal(quote.Lines.Select(Content), order.Lines.Select(Content));
-        Assert.Equal(quote.Lines.Select(l => (Guid?)l.Id), order.Lines.Select(l => l.SourceLineId ?? quote.Lines.Single(q => q.Kind == DocumentLineKind.Text).Id));
+        Assert.Equal(quote.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => (Guid?)l.Id), order.Lines.Where(l => l.Kind == DocumentLineKind.Item).Select(l => l.SourceLineId));
         Assert.Equal((quote.ContactId, quote.Contact, quote.BillingAddress, quote.ShippingAddress), (order.ContactId, order.Contact, order.BillingAddress, order.ShippingAddress));
         Assert.Equal(
             (quote.PaymentTermDays, quote.CashDiscountPercent, quote.CashDiscountDays, quote.TaxCase, quote.PriceMode, quote.Currency),
@@ -108,7 +108,7 @@ public sealed class SalesTests(SalesFactory app)
         quote = await app.DocsAsync(admin, d => d.UpdateAsync(quote.Id, DocumentInputs.From(quote) with { Subject = "Neu" }, quote.Revision));
         var sent = await app.ActAsync(admin, quote, QuoteActions.Send);
         Assert.Equal(("AN-2026-0001", DocumentPhase.Issued, "sent"), (sent.Number, sent.Phase, sent.State));
-        Assert.True((await app.DocsAsync(admin, d => d.VerifyAsync(sent.Id))) is { IsFixed: true, IsUnchanged: true });
+        Assert.True((await app.DocsAsync(admin, d => d.VerifyAsync(sent.Id))) is { IsFixed: true, IsValid: true });
 
         using var changed = await client.PutAsync(new Uri($"{Quotes}/{sent.Id}", UriKind.Relative), Json(DocumentInputs.From(sent) with { Subject = "Zu sp\u00e4t", Revision = sent.Revision }));
         await changed.ProblemAsync(HttpStatusCode.Conflict, DocumentGuard.IssuedCode);
@@ -214,7 +214,7 @@ public sealed class SalesTests(SalesFactory app)
         using var client = app.ClientAs(admin);
         var cancelled = await app.ActAsync(admin, await app.OrderAsync(admin), OrderActions.Cancel, "Doppelt erfasst");
         Assert.Equal((null, null), (cancelled.IssuedAt, cancelled.ContentHash));
-        Assert.True((await app.DocsAsync(admin, d => d.VerifyAsync(cancelled.Id))) is { IsFixed: false, IsUnchanged: true });
+        Assert.True((await app.DocsAsync(admin, d => d.VerifyAsync(cancelled.Id))) is { IsFixed: false, IsValid: true });
         using var pdf = await client.GetAsync(new Uri($"{Orders}/{cancelled.Id}/pdf", UriKind.Relative));
         Assert.Equal((HttpStatusCode.OK, "application/pdf"), (pdf.StatusCode, pdf.Content.Headers.ContentType?.MediaType));
 

@@ -36,7 +36,7 @@ public sealed class SalesPlatformTests(SalesFactory app)
         Assert.Equal((SalesDocuments.Quote, quote.Id, "Angebot AN-2026-0001"), (found.Record.Type, found.Record.Id, found.Title));
         Assert.Equal([SalesDocuments.Order, SalesDocuments.Quote], (await FindAsync(admin, "Elbblick")).Select(f => f.Record.Type).Where(IsSales).Order(StringComparer.Ordinal));
         Assert.Equal([SalesDocuments.Order], (await FindAsync(TestActors.Person(company, SalesModule.OrdersRead), "Elbblick")).Select(f => f.Record.Type).Where(IsSales));
-        Assert.Empty((await FindAsync(TestActors.Person(company), "Elbblick")).Where(f => IsSales(f.Record.Type)));
+        Assert.DoesNotContain(await FindAsync(TestActors.Person(company), "Elbblick"), f => IsSales(f.Record.Type));
         Assert.Empty(await FindAsync(TestActors.Admin(await app.CompanyAsync()), "AN-2026-0001"));
 
         // the way to the page of the record

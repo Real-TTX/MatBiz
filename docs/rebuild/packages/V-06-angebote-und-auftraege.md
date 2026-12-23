@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-01, V-02, V-05]
-status: offen
+status: fertig
 ---
 
 # V-06 · Modul Angebote & Aufträge
@@ -127,25 +127,25 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
 
 ## Fertig, wenn
 
-- [ ] `SalesFlowTests.Quotes_and_orders_have_their_own_ways` (übernommen, über `DocumentFlow` an den beiden Anmeldungen): aus `Draft`
+- [x] `SalesFlowTests.Quotes_and_orders_have_their_own_ways` (übernommen, über `DocumentFlow` an den beiden Anmeldungen): aus `Draft`
       nur `send`; aus `Sent` `accept` und `reject`; aus `Completed` nichts; `Confirmed` kennt `cancel`; bearbeitbar sind nur `Draft`
       und `Open`.
-- [ ] `SalesTests.A_quote_gets_lines_and_totals_and_becomes_an_order` (übernommen, neue API): Angebot mit Positionen und Summen,
+- [x] `SalesTests.A_quote_gets_lines_and_totals_and_becomes_an_order` (übernommen, neue API): Angebot mit Positionen und Summen,
       `send`, `POST quotes/{appId}/order`; das Angebot ist `Accepted`, der Auftrag `Open` mit denselben Positionen, Anschriften und
       Bedingungen; die Kette zeigt beide; ein zweiter Aufruf antwortet `nothing_open`.
-- [ ] `A_quote_has_its_number_as_a_draft_and_is_fixed_when_sent` (`AN-<Jahr>-0001`, danach `document_issued` beim Ändern);
+- [x] `A_quote_has_its_number_as_a_draft_and_is_fixed_when_sent` (`AN-<Jahr>-0001`, danach `document_issued` beim Ändern);
       `A_new_quote_is_valid_for_the_days_of_the_setting`; `Valid_until_is_not_before_the_date`.
-- [ ] `Confirming_needs_a_line_and_cancelling_needs_a_reason`; `An_order_from_a_quote_that_is_only_sent_cannot_be_confirmed`
+- [x] `Confirming_needs_a_line_and_cancelling_needs_a_reason`; `An_order_from_a_quote_that_is_only_sent_cannot_be_confirmed`
       (`quote_not_accepted` über `POST orders/from`); `An_order_with_an_issued_successor_is_not_cancelled` (Testbelegart als Nachfolger).
-- [ ] `Every_transition_publishes_its_event_once_with_the_lines`: `sales.order.confirmed` liegt mit Artikelpositionen, Mengen und
+- [x] `Every_transition_publishes_its_event_once_with_the_lines`: `sales.order.confirmed` liegt mit Artikelpositionen, Mengen und
       Summen in der Outbox; ein gescheiterter Übergang hinterlässt kein Ereignis.
-- [ ] API-Tests: alte `revision` → `409`; ohne `sales.orders.issue` ist `confirm` `403`; Modul aus → `404` `module_off`; `GET changes`
+- [x] API-Tests: alte `revision` → `409`; ohne `sales.orders.issue` ist `confirm` `403`; Modul aus → `404` `module_off`; `GET changes`
       nennt den Beleg; Vertragstest in `tests/contracts` aktualisiert.
-- [ ] Die Suche findet „AN-2026-0193"; der Reiter am Kontakt listet seine Angebote und Aufträge; ist `sales` aus, fehlen Reiter,
+- [x] Die Suche findet „AN-2026-0193"; der Reiter am Kontakt listet seine Angebote und Aufträge; ist `sales` aus, fehlen Reiter,
       Menü, Zähler und Kachel.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06): Angebot für „Café Elbblick" mit den Positionen des Mockups erfassen (Summe
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06): Angebot für „Café Elbblick" mit den Positionen des Mockups erfassen (Summe
       6.480,00 €), versenden, als Auftrag übernehmen, bestätigen; beide Seiten sind bei 390 px bedienbar.
-- [ ] Architekturtest: `MatBiz.Sales` referenziert kein anderes Modul und kein EF Core; Texte deutsch und englisch, Build ohne Warnung.
+- [x] Architekturtest: `MatBiz.Sales` referenziert kein anderes Modul und kein EF Core; Texte deutsch und englisch, Build ohne Warnung.
 
 ## Hinweise
 
@@ -162,3 +162,37 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
   `GET changes`, und niemand reagiert auf einen Entwurf.
 - Schichten: Das Modul hat keine Entität. Seiten und API rufen `IDocuments`, `IDocumentEditor` und `SalesService`; wer handelt, sagt
   `IBizHost.Actor`. Die Rechte der Belegarten prüft der Belegkern, die Seiten zeigen nur, was `DocumentDto.Actions` nennt.
+
+## Umsetzung (23.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Sales`: nur `Business/` und `SalesModule`; kein Schema, kein EF Core, kein Verweis auf ein anderes Modul. Die
+  Architekturregel sagt seitdem: `Models/` und `Data/` gibt es zusammen oder gar nicht, `Business/` immer.
+- **Contracts:** `Sales/SalesDocuments.cs` (`Quote`, `Order`, `DeliveryDate`, `QuoteStates`, `QuoteActions`, `OrderStates`, `OrderActions`,
+  `QuoteToOrderInput(Lines, Id)`), `Sales/SalesDocumentEvent.cs` (`SalesEvents`, `SalesDocumentEvent`, `SalesDocumentEventLine`).
+- **Abweichung Namen:** Zustände und Aktionen sind klein geschrieben (`draft`, `sent` …) wie überall im Belegkern (V-04), nicht `Draft`, `Sent`.
+- **Vom Angebot zum Auftrag** (`SalesService.ToOrderAsync`): Rechte, Zustand, offene Mengen und Positionen werden geprüft, bevor das Angebot
+  angenommen wird; eine Ablehnung lässt es, wie es war. Einleitung und Schlusstext gehen wie der ganze Beleg vom Angebot in den Auftrag; die Texte
+  der Einstellungen gelten nur für neue Aufträge.
+- **Belegkern, für alle Belegarten** (nötig, weil Angebote und Aufträge es als erste brauchen):
+  - Quellen sind gesperrt, solange ein Nachfolger aus ihnen entsteht oder ausgestellt wird (`DocumentService.Sources.cs`). Zwei Klicks im selben
+    Moment nehmen nie dieselbe Menge; Stornieren wartet auf den Nachfolger, der gerade ausgestellt wird.
+  - `DocumentEffect.Cancel` geht auch aus einem Entwurf (offener Auftrag); der Beleg war nie festgeschrieben, sein PDF ist das eines Entwurfs.
+  - `HasSupplyDate`, `HasValidUntil`, `HasDueDate` an `DocumentTypeDefinition`: Was eine Art nicht hat, zeigt der Editor nicht und speichert der Kern nicht.
+  - `RecordType` an `DocumentTypeDefinition`: Reiter, Aktionen und Dateien der eigenen Datensatzart stehen in der Ansicht des Belegs.
+  - `OffersReason` an `DocumentTransition` (Grund möglich, nicht Pflicht); `DocumentValidationContext.SourcesAsync` (woraus ein Beleg entsteht).
+  - `IDocuments.SummaryAsync` (Anzahl und Summen je Währung) für Kacheln und Zähler, `DocumentQuery.ValidUntilTo`.
+  - `DocumentViewPage.SuccessorHandler` und `OffersSuccessor`; `DocumentApi.MapDocumentType` nimmt die Vorgaben aus dem Scope der Anfrage.
+  - Eine Kopie steht im Verlauf („Aus AN-2026-0188 kopiert", Aktion `copied`).
+- **Gegenbelege:** keinen Schalter gebaut; `SalesValidator` lehnt mit `counter_not_supported` ab, auch den Entwurf.
+- **„Kopieren"** gibt es am Angebot, nicht am Auftrag (so der Umfang).
+- **Seite `/sales/Contact`** (Reiter am Kontakt): Sie prüft beide Leserechte selbst, weil eines genügt, und steht deshalb in
+  `RightTests.OpenModuleEndpoints`.
+- **Menü:** Angebote `file-text`, Aufträge `clipboard`; die Musternotizen haben dafür jetzt `comment`, weil jedes Zeichen nur einmal vorkommt.
+- **Demodaten:** Die Nummern beginnen bei `AN-…-0189` und `AU-…-0112`, damit das Angebot des Mockups `AN-2026-0193` heißt.
+
+### Für die nächsten Pakete
+
+- **V-07:** Skonto und Zahlungsbedingung stehen im Angebot und im Auftrag, werden aber nicht gedruckt (beide Arten haben keine Fälligkeit).
+- **V-09:** Rechnung aus dem Auftrag: `Predecessors = [sales.order]`. Ein ausgestellter Nachfolger sperrt das Stornieren von selbst. Menü: Ordnung 16.
+- **W-01, W-02, E-03:** `sales.order.confirmed` trägt alle Artikelpositionen; `LineAppId` ist die Id der Position, auf die `SourceLineId` eines
+  Nachfolgers zeigt. E-03 legt Aufträge mit `IDocuments.CreateAsync(SalesDocuments.Order, …)` an und ruft `confirm`.
