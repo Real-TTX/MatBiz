@@ -24,8 +24,9 @@ public sealed class SendModel(IServiceProvider services, DocumentDispatchService
     [BindProperty]
     public string? Body { get; set; }
 
+    /// <summary>Whether the files go with it; a switch that is off posts nothing, so this starts as off.</summary>
     [BindProperty]
-    public bool AttachFiles { get; set; } = true;
+    public bool AttachFiles { get; set; }
 
     [BindProperty]
     public bool IncludeLink { get; set; }
@@ -41,7 +42,7 @@ public sealed class SendModel(IServiceProvider services, DocumentDispatchService
         async () =>
         {
             Proposal = await dispatches.ProposeAsync(Id, ct);
-            (To, Cc, Subject, Body, IncludeLink, Attempt) = (Proposal.To, Proposal.Cc, Proposal.Subject, Proposal.Body, Proposal.IncludeLink, Proposal.Attempt);
+            (To, Cc, Subject, Body, AttachFiles, IncludeLink, Attempt) = (Proposal.To, Proposal.Cc, Proposal.Subject, Proposal.Body, true, Proposal.IncludeLink, Proposal.Attempt);
             return Page();
         },
         ct);

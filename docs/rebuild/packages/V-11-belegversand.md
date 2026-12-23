@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-09, K-20]
-status: offen
+status: fertig
 ---
 
 # V-11 · Belege versenden und freigeben
@@ -110,19 +110,19 @@ Belegkopf: `FirstSentDate`, `LastSentDate` liegen seit V-04 am Beleg; hier keine
 
 ## Fertig, wenn
 
-- [ ] Die fünf Tests aus `ShareTests` (MatBill) sind übernommen und auf Belege umgestellt: Link zeigt Beleg und PDF, Entwurf wird nicht
+- [x] Die fünf Tests aus `ShareTests` (MatBill) sind übernommen und auf Belege umgestellt: Link zeigt Beleg und PDF, Entwurf wird nicht
       freigegeben, Passwort wird verlangt, geprüft und gemerkt und schützt auch das PDF, zu viele falsche Passwörter sperren, widerrufen
       und abgelaufen sagen es und ein unbekannter Link ist 404.
-- [ ] Test `A_draft_is_not_sent_and_an_issued_document_is_sent_with_its_stored_pdf` (Hash des Anhangs gleich Hash der Ablage).
-- [ ] Test `An_XRechnung_is_sent_as_xml_with_a_pdf_copy_and_a_zugferd_invoice_as_one_pdf`.
-- [ ] Test `Every_attempt_is_written_down_and_a_failure_names_its_reason` und `Sending_sets_the_sent_dates_but_not_the_hash`.
-- [ ] Test `The_template_of_the_document_type_fills_its_placeholders_in_the_language_of_the_document` (deutsch und englisch).
-- [ ] Test `A_share_of_another_company_or_of_a_switched_off_module_is_not_found`.
-- [ ] API-Test mit Rechnung und Angebot: `mail`, `send`, `sent`, `dispatches`, `shares`; ohne Schreibrecht 403; der Vertragstest ist
+- [x] Test `A_draft_is_not_sent_and_an_issued_document_is_sent_with_its_stored_pdf` (Hash des Anhangs gleich Hash der Ablage).
+- [x] Test `An_XRechnung_is_sent_as_xml_with_a_pdf_copy_and_a_zugferd_invoice_as_one_pdf`.
+- [x] Test `Every_attempt_is_written_down_and_a_failure_names_its_reason` und `Sending_sets_the_sent_dates_but_not_the_hash`.
+- [x] Test `The_template_of_the_document_type_fills_its_placeholders_in_the_language_of_the_document` (deutsch und englisch).
+- [x] Test `A_share_of_another_company_or_of_a_switched_off_module_is_not_found`.
+- [x] API-Test mit Rechnung und Angebot: `mail`, `send`, `sent`, `dispatches`, `shares`; ohne Schreibrecht 403; der Vertragstest ist
       aktualisiert. Gesendet wird im Test über den Mail-Fake aus F-06.
-- [ ] Ende zu Ende (Playwright): Rechnung senden, die Liste zeigt „Versendet" und die Vorschau „per Mail an …"; Freigabelink mit
+- [x] Ende zu Ende (Playwright): Rechnung senden, die Liste zeigt „Versendet" und die Vorschau „per Mail an …"; Freigabelink mit
       Passwort in einem Fenster ohne Anmeldung öffnen, PDF laden; die öffentliche Seite ist bei 390 px bedienbar.
-- [ ] Texte und Vorlagen deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Texte und Vorlagen deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -136,3 +136,36 @@ Belegkopf: `FirstSentDate`, `LastSentDate` liegen seit V-04 am Beleg; hier keine
   braucht deshalb das XML, das PDF ist nur die Lesekopie; bei ZUGFeRD trägt das PDF das XML in sich.
 - `LastSentDate` ändert die `Revision` des Belegs, damit `GET changes` den Client erreicht. Der Wächter aus V-04 lässt nach dem
   Festschreiben nur Zustandsfelder zu; `FirstSentDate` und `LastSentDate` stehen dort schon in der Liste.
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Ein Klick stellt nie aus und mailt.** „Senden" und „Freigeben" erscheinen erst am ausgestellten Beleg; beim Angebot nach „Als versendet markieren".
+- **Nie zweimal.** Senden und das Ergebnis einer Mail sperren die Zeile des Belegs. Der Vorschlag nennt die Nummer der nächsten Mail (`Attempt`), das Formular schickt
+  sie zurück: Eine wartende Mail sperrt (`mail_waiting`), eine überholte Nummer auch (`mail_changed`). Ohne Nummer und automatisch geht nur die erste Mail und
+  eine nach einem klaren Fehler.
+- **Vierter Zustand `Unclear`** (`MailEvent.Unclear`, wie bei den Mahnschreiben): Ob die Mail ankam, weiß niemand. Die Seite sagt es in einem Satz, von selbst geht nichts
+  mehr hinaus; ein Mensch darf nach diesem Satz noch einmal senden.
+- **`FirstSentDate`, `LastSentDate` und das Ereignis** kommen erst, wenn die Mail wirklich hinausging (`MailEvents.Sent`) oder jemand den Versand vermerkt, nicht beim Einreihen.
+- **Anhänge** liest der Kern als System, nachdem das Schreibrecht geprüft ist: Der Kunde bekommt das ganze Papier, auch wenn der Absender keine Preise oder Aufträge sieht.
+  Bei der XRechnung steht das XML zuerst, es ist die Rechnung.
+- **Ohne öffentliche Adresse gibt es keinen Link**, auch keinen angelegten (`public_url_missing`). Die Seite sagt, was einzutragen ist.
+- **`PageAsync` und `FileAsync` nehmen das Ticket** statt eines eigenen `ValidateTicket`: So kann kein Aufrufer das Kennwort vergessen. Das Ticket hängt am Link und am Hash
+  seines Kennworts.
+- **Fünfter Zustand `Cancelled`:** Der Link zu einem stornierten Beleg sagt „Dieser Beleg gilt nicht mehr.". Beendete Links antworten mit 410, unbekannte mit 404; ein
+  ausgeschaltetes Modul, ein gelöschter Beleg und eine stillgelegte Firma sehen aus wie ein unbekannter Link.
+- **Zurückziehen** dürfen das Schreibrecht der Belegart und `kernel.company.manage` (Liste `/company/shares`). Diese Liste zeigt keinen Link.
+- **Ereignisse** nennen das Recht `kernel.events.read`, weil sie Belege mehrerer Module betreffen, und nie den Token.
+- **Eigene Seiten** `/doc/Sent` (von Hand vermerken) und `/doc/Dispatch` (Reiter „Versand" mit Versuchen und Freigaben). Dafür bekommen Datensätze, die Belege sind, Reiter und
+  Aktionen von `kernel.document` auf jeder Seite.
+- **`IBizHost.PublicLayout`** (`_LayoutPublic`): das Layout für Leser ohne Konto, ohne Menü und ohne installierbare App. Der Service Worker behält weder `/s/…` noch `/doc/Dispatch`.
+- **Demodaten** gibt es keine: Ein Versand ohne Mailweg und ein Link ohne öffentliche Adresse wären erfunden.
+
+### Für spätere Pakete
+
+- Eine Belegart lässt sich senden, sobald sie `MailTemplate` nennt und ihr Modul `DocumentMailTemplate(schlüssel, textschlüssel)` meldet (`….Subject`, `….Body`); die Wege der API kommen mit
+  `MapDocumentType`, bei einer eigenen API mit `DispatchApi.Map(module, typ)`. W-03 braucht nur das.
+- E-04 ruft `DocumentDispatchService.SendAsync(id, new DispatchInput(), automatic: true)`; `mail_sent`, `mail_waiting` und `mail_unclear` heißen dort „nichts zu tun".
+- D-06 fragt `DocumentTypeDto.CanBeSent`, ein Feature gibt es nicht. Der Versand aus dem Mailprogramm des Clients ist `POST {id}/sent` mit `Client`.
+- C-07 kann auf `kernel.document.sent` hören; der Weg steht in `Channel`.

@@ -263,6 +263,23 @@ public sealed partial class ShareTests(PaymentsFactory app)
         Assert.Equal((share.Url, share.Id, to), (url, sent.ShareId, share.RecipientName));
         Assert.Equal(app.Clock.GetUtcNow().UtcDateTime.AddDays(7), share.Expires, TimeSpan.FromMinutes(1));
         Assert.DoesNotContain(url[^36..], mail.Subject, StringComparison.Ordinal);
+
+        // the switches of the page: the files off, the link on
+        using (var client = app.ClientAs(admin))
+        {
+            var other = DispatchKit.Address();
+            Assert.Contains("name=\"AttachFiles\"", await client.AssertPageAsync("/doc/Send?id=" + invoice.Id), StringComparison.Ordinal);
+            using var done = await client.PostFormAsync("/doc/Send?id=" + invoice.Id, new Dictionary<string, string>
+            {
+                ["Id"] = invoice.Id.ToString(), ["Attempt"] = "2", ["To"] = other, ["Subject"] = "Ihr Link", ["Body"] = "Hallo", ["IncludeLink"] = "true",
+            });
+            Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
+            await app.SendMailAsync();
+            var linked = Assert.Single(app.MailsTo(other));
+            Assert.Empty(linked.Attachments);
+            Assert.Matches(LinkRegex(), linked.TextBody!);
+        }
+
         using var reader = app.NewClient();
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(reader, url[DispatchKit.PublicUrl.Length..]));
     }

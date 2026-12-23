@@ -69,6 +69,12 @@ export default async function dispatch({ page, base, view, check, shot, noOverfl
   await picture('dispatch-view');
   await open(invoices);
   const row = page.locator('main tbody tr', { hasText: one.number }).first();
+  for (let round = 0; round < 20 && !(await row.textContent())?.includes('Versendet'); round++) {
+    // the day at the invoice comes with the event of the mail, a moment later
+    await page.waitForTimeout(500);
+    await page.reload({ waitUntil: 'networkidle' });
+  }
+
   check((await row.textContent())?.includes('Versendet'), `the list says "Versendet" (${(await row.textContent())?.replace(/\s+/g, ' ').trim()})`);
   await picture('dispatch-list');
 

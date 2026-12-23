@@ -29,10 +29,10 @@
             @if (Model.MaySend)
             {
                 <div class="mat-btn-row mat-btn-row--plain">
-                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Sent?id=@Model.Id" data-mark-sent>@UiHtml.Icon("check")<span>@L["dispatch.Action.Mark"]</span></a>
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Sent?id=@Model.Id" data-mark-sent>@L["dispatch.Action.Mark"]</a>
                     @if (!waits)
                     {
-                        <a class="mat-btn mat-btn--primary mat-btn--sm" href="/doc/Send?id=@Model.Id" data-send>@UiHtml.Icon("mail")<span>@(Model.Dispatches.Any(d => d.Channel == DispatchChannel.Mail) ? L["dispatch.Action.Resend"] : L["dispatch.Action.Send"])</span></a>
+                        <a class="mat-btn mat-btn--primary mat-btn--sm" href="/doc/Send?id=@Model.Id" data-send>@(Model.Dispatches.Any(d => d.Channel == DispatchChannel.Mail) ? L["dispatch.Action.Resend"] : L["dispatch.Action.Send"])</a>
                     }
                 </div>
             }
@@ -83,7 +83,7 @@
             <h2 class="mat-card__title">@L["dispatch.Shares.Title"]</h2>
             @if (Model.MaySend)
             {
-                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Share?id=@Model.Id" data-share-new>@UiHtml.Icon("share")<span>@L["dispatch.Action.Share"]</span></a>
+                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Share?id=@Model.Id" data-share-new>@L["dispatch.Action.Share"]</a>
             }
         </div>
         @if (Model.Shares.Count == 0)
