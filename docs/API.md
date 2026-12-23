@@ -278,12 +278,12 @@ Zahlungsbedingungen:
   ist; dieselbe `id` noch einmal: `200` mit demselben. `GET sales/orders/{id}/open-quantities` sagt vorher, was offen ist.
 - `GET sales/deliveries` (`q` mit `sales.orders.read` auch mit der Auftragsnummer, `state`, `contact`, `from`, `to`, `page`, `pageSize`; `openFor=invoicing.invoice`: nur, was
   noch nicht berechnet ist, mit `invoicing.read`), `GET sales/deliveries/{id}`, `GET sales/deliveries/{id}/pdf`.
-- `PUT sales/deliveries/{id}` (`DeliveryInput` mit `revision`; ohne `lines` bleiben die Positionen, eine Zeile nennt ihre `id` und die neue `quantity`),
+- `PUT sales/deliveries/{id}` (`DeliveryInput` mit `revision`; ohne `lines` bleiben die Positionen, eine Zeile nennt ihre `id` (jede nur einmal) und die neue `quantity`),
   `DELETE sales/deliveries/{id}` (nur Entwürfe).
 - `POST sales/deliveries/{id}/actions/issue` und `/cancel` (Grund Pflicht). Einen Gegenbeleg gibt es nicht.
 - Codes: `quantity_exceeds_open` (außer mit der Einstellung `sales.delivery.allowOver`), `nothing_open`, `order_completed`, `source_not_issued`,
-  `has_successors` (Stornieren: daraus ist eine Rechnung ausgestellt); als Problem am Beleg `delivery_empty`, `delivery_one_order`, `packages_invalid`,
-  `weight_invalid`.
+  `has_successors` (Stornieren: etwas davon ist berechnet; nach einer Gutschrift über alles davon geht es wieder); als Problem am Beleg
+  `delivery_empty`, `delivery_one_order`, `packages_invalid`, `weight_invalid`.
 
 ### `invoicing` (Rechnungen, V-09)
 
@@ -298,7 +298,8 @@ stornieren, gutschreiben), `.export`. Die Nummer kommt beim Ausstellen.
   Rechnung gibt es keine (`422 credit_note_alone`), ausgestellt ist sie endgültig.
 - Rechnung aus einem Auftrag, ganz oder in Teilen: `POST invoicing/invoices/from`; ohne `lines` kommt alles Offene (`sales.orders.read` nötig). Ebenso aus
   einem oder mehreren Lieferscheinen eines Auftrags (W-02, `sales.deliveries.read`), mit den Preisen des Auftrags. Was offen ist, zählt der Kern an der
-  Position des Lieferscheins und an der des Auftrags, Entwürfe eingeschlossen: Der kleinere Rest gilt, eine Menge steht nie auf zwei Rechnungen.
+  Position des Lieferscheins und an der des Auftrags, Entwürfe eingeschlossen (nicht die eines stornierten Lieferscheins): Der kleinere Rest gilt, eine
+  Menge steht nie auf zwei Rechnungen. Ein Lieferschein, von dem nichts mehr offen ist, kommt nicht mit auf die Rechnung.
 - `GET invoicing/invoices` zeigt beide Arten in einer Liste: `status` (`open`, `overdue`, `draft`, `paid`, `cancelled`), `kind` (`invoice`,
   `creditNote`, `cancellation`), `contact`, `period`, `q`, `sort` (`date`, `number`, `gross`, `due`). Je Zeile `open`, `paid`, `overdue`
   und `dunningLevel`. `GET invoicing/invoices/summary` nennt die Anzahl je Ansicht und die offenen Summen je Währung.

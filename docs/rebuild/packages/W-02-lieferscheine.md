@@ -134,10 +134,17 @@ trägt bereits `OrderLineId`.
 - **Regel „nie zweimal berechnet":** Eine Menge auf einer Rechnung, auch auf einem Entwurf, zählt an der Position des Lieferscheins und an der des Auftrags; offen ist
   der kleinere Rest. Der Kern sperrt vorher die ganze Kette mit dem Auftrag, zwei Entwürfe im selben Moment laufen nacheinander. Nach einer ausgestellten
   Gutschrift, einer stornierten Rechnung oder einem gelöschten Entwurf ist die Menge genau einmal wieder frei.
-- **Lieferschein stornieren** geht nicht, solange eine ausgestellte Rechnung daraus gilt (`has_successors`). Ein Entwurf hält nicht auf, lässt sich danach aber nicht mehr
-  ausstellen (`source_cancelled`).
-- **Mehr geliefert als bestellt** (`sales.delivery.allowOver`): Berechnet wird höchstens die Menge des Auftrags.
-- **Rabatt als Betrag:** Mehrere Lieferscheine eines solchen Auftrags gehen nicht in einen Entwurf (`sources_differ`, Regel aus V-04), nur einzeln.
+- **Lieferschein stornieren** geht nicht, solange etwas davon berechnet ist (`has_successors`, `IDocuments.IsTakenAsync`). Nach einer Gutschrift über alles davon geht es
+  wieder, auch wenn die Rechnung für andere Lieferscheine weiter gilt. Ein Entwurf hält nicht auf: Er lässt sich danach nicht mehr ausstellen
+  (`source_cancelled`) und zählt am Auftrag nicht mehr mit.
+- **Mehr geliefert als bestellt** (`sales.delivery.allowOver`): Berechnet wird höchstens die Menge des Auftrags. Ein Abzug bleibt ein Abzug, auch wenn nichts mehr offen ist.
+- **Rabatt als Betrag:** Der Entwurf eines Lieferscheins rechnet seinen Anteil bei jeder Änderung neu, denn niemand sieht ihn dort. Mehrere Lieferscheine eines solchen
+  Auftrags gehen nicht in einen Entwurf (`sources_differ`, Regel aus V-04), nur einzeln.
+- **Rechnung aus mehreren Lieferscheinen:** Zeitraum, Verweise und Nummern auf dem Papier kommen nur von denen, die mit einer Position darauf stehen. Fällt einer im Entwurf
+  weg, räumt das Ausstellen auf; ein von Hand gesetztes Leistungsdatum bleibt. Texte des Auftrags kommen einmal, eine Überschrift direkt über einer Position wieder.
+- **E-Rechnung:** Als Auftrag (BT-14) steht die Nummer des Auftrags hinter den Lieferscheinen; bei mehreren Aufträgen bleibt das Feld leer.
+- **Anschriftfeld aller Belege:** Zuerst steht der Kontakt, darunter ein abweichender Name der Anschrift („Café Elbblick", „Anlieferung Hof"). Die E-Rechnung nennt den Kontakt als
+  Käufer und den anderen Namen beim Ansprechpartner, der Schweizer Zahlteil nennt den Kontakt. Mehr als sieben Zeilen werden kleiner gedruckt.
 - **`GET orders/{id}/open-quantities`** antwortet mit `DocumentOpenQuantity` des Kerns; ohne `target` sind es die Lieferscheine. `OpenQuantityDto` (mit Name, Einheit, Entwurf)
   nimmt nur der Reiter am Auftrag.
 - **Lieferdatum** ist das Leistungsdatum des Kerns (`SupplyDate`), kein eigenes Feld. Die Rechnung aus Lieferscheinen bekommt es als Leistungsdatum oder Zeitraum.
@@ -150,7 +157,7 @@ trägt bereits `OrderLineId`.
   neuer (`order_completed`); wird sein Lieferschein storniert, ist der Auftrag wieder offen.
 - **Lager:** Es zählt die Einstellung in dem Moment, in dem das Ereignis ankommt. Nach einem Wechsel mitten im Auftrag bucht das Lager nur, was laut Journal noch fehlt. Kommt
   das Storno vor dem Ausstellen an, bucht keines von beiden. Das Storno bucht genau zurück, was das Journal nennt, an denselben Lagerort (ist der inzwischen
-  aus, an den Standard).
+  aus, an den Standard). Ein stornierter Auftrag bekommt zurück, was er selbst abgebucht hat; ein abgeschlossener bucht nur, was noch fehlt, nie etwas zurück.
 - **Bezug im Lagerjournal:** Er nennt jetzt die Art des Belegs, „Lieferschein LS-…" und auch „Auftrag AU-…".
 
 ### Für die nächsten Pakete
@@ -165,6 +172,8 @@ trägt bereits `OrderLineId`.
 - **E-02 (Serien, Chargen):** Der Lieferschein bucht in `OrderStock.IssueAsync` (`ReferenceType = "sales.delivery"`), nicht über `IStockBooking`: Buchung und Reservierung gehören in
   eine Transaktion. `DeliveryIssuedEvent.Lines` nennt je Position die des Auftrags (`OrderLineId`), noch nicht die des Lieferscheins.
 - **E-03 (Versand):** Versandart, Paketnummer, Pakete und Gewicht sind Felder der Belegart (`fields.shippingMethod`, `trackingNumber`, `packages`, `weight`).
+- **Druck:** `PrintDocument.LinesTitle` und `ShowItemNumbers` (Rendering 0.7.0) setzt ein `IPrintCustomizer`; der Lieferschein druckt „Artikel" und die Artikelnummer.
+- **Leere Liste mit eigenem Satz:** `DocumentListPage.EmptyKey`.
 - **E-07 (Abschlag, Schlussrechnung):** Die Schlussrechnung zählt über dieselbe Kette.
 - **D-06, D-07:** Eigene Wege mit `DeliveryDto` (`docs/API.md`, Abschnitt `sales`); `GET changes` nennt Lieferscheine als `kernel.document`, ohne Preise.
 - **Demodaten:** ein Auftrag für „Nordlicht Audio GmbH", zur Hälfte geliefert mit LS-…-0204 wie im Mockup.
