@@ -176,9 +176,14 @@ async function calm(page) {
   });
 }
 
-/** At 1360 px no table of `scope` is wider than its card, and no amount breaks into two lines. */
+/** At 1360 px no table of `scope` is wider than its card, and no amount breaks into two lines; at 390 px nothing of a table is cut off. */
 async function tableFits(page, scope, view, check, name) {
   if (view.width < 720) {
+    const cut = await page.evaluate(sel => [...document.querySelectorAll(`${sel} table`)].flatMap(table => {
+      const right = (table.closest('.mat-table-wrap') ?? table.parentElement).getBoundingClientRect().right;
+      return [...table.querySelectorAll('td *')].filter(e => e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > right + 1).map(e => e.textContent.trim());
+    }), scope);
+    check(cut.length === 0, `${name}: nothing is cut off${cut.length ? ` (${cut.join(', ')})` : ''}`);
     return;
   }
 

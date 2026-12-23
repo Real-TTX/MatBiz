@@ -4,7 +4,7 @@
 @*
     The actions of a document (V-05, from DocumentDto.Actions), posted to the view's handler Action with the revision shown: in the view each one a
     form of its own (an action that needs a reason, or offers one, is a small form with one field), inside the form of the editor (InForm) a button that posts
-    the form to the editor's handler Action, which saves what the form shows and then takes the action (Href is then the editor). Issuing and cancelling ask first (data-confirm). Below them "Als … übernehmen" for every type that names this
+    the form to the editor's handler Action, which saves what the form shows and then takes the action (Href is then the editor). Issuing and cancelling ask first (data-confirm). Above them, as the next step, "Als … übernehmen" for every type that names this
     one as its predecessor and still finds something open (handler SuccessorHandler, only in the view).
 *@
 @{
@@ -26,6 +26,14 @@
 @if (document.Actions.Count > 0 || Model.Successors.Count > 0)
 {
     <div class="mat-stack mat-stack--sm" data-doc-actions>
+        @for (var i = 0; i < Model.Successors.Count; i++)
+        {
+            var successor = Model.Successors[i];
+            <form method="post" action="@(href)handler=@Model.SuccessorHandler" asp-antiforgery="true" data-successor="@successor.Id">
+                <input type="hidden" name="target" value="@successor.Id" />
+                <button type="submit" class="mat-btn @(i == 0 ? "mat-btn--primary" : "mat-btn--secondary") mat-btn--block">@UiHtml.Icon("copy")<span>@L["doc.Action.TakeOver", successor.Name]</span></button>
+            </form>
+        }
         @foreach (var action in document.Actions)
         {
             var confirm = Confirm(action);
@@ -35,7 +43,7 @@
                 <div class="mat-stack mat-stack--sm" data-action="@action.Action">
                     @if (action.RequiresReason || action.OffersReason)
                     {
-                        <mat-field name="reason" id="@("reason-" + action.Action)" label="@L["doc.Action.Reason"]" maxlength="1000" />
+                        <mat-field name="reason" id="@("reason-" + action.Action)" label="@L["doc.Action.Reason"]" optional="@(!action.RequiresReason)" maxlength="1000" />
                     }
                     @if (confirm is not null)
                     {
@@ -64,13 +72,6 @@
                 {
                     <button type="submit" class="@Css(action)">@action.Label</button>
                 }
-            </form>
-        }
-        @foreach (var successor in Model.Successors)
-        {
-            <form method="post" action="@(href)handler=@Model.SuccessorHandler" asp-antiforgery="true" data-successor="@successor.Id">
-                <input type="hidden" name="target" value="@successor.Id" />
-                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--block">@UiHtml.Icon("copy")<span>@L["doc.Action.TakeOver", successor.Name]</span></button>
             </form>
         }
     </div>

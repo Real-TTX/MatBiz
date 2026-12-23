@@ -18,6 +18,8 @@ public sealed class DetailsModel(IServiceProvider services, SalesService sales) 
 {
     protected override string TypeId => SalesDocuments.Quote;
 
+    protected override string Icon => SalesModule.QuoteIcon;
+
     protected override string SuccessorHandler => "ToOrder";
 
     /// <summary>Makes the order from everything that is open and opens it.</summary>

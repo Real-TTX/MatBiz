@@ -1,4 +1,5 @@
 using MatBiz.Contracts;
+using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Records;
@@ -46,6 +47,9 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
     /// (an offer is accepted with it) names its own.
     /// </summary>
     protected virtual string SuccessorHandler => DefaultSuccessorHandler;
+
+    /// <summary>The sign on the tab of the document: the one of its entry in the menu.</summary>
+    protected virtual string Icon => "file-text";
 
     /// <summary>Whether the document in its state may be taken over into <paramref name="target"/>; the core has checked that something is open for it.</summary>
     protected virtual bool OffersSuccessor(DocumentDto document, DocumentTypeDto type, DocumentTypeDto target) => true;
@@ -151,7 +155,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
 
         // what the document is for other modules: a document, and the kind of record its type names (attachments, tabs, actions)
         var own = type.RecordType is { } kind ? new RecordRef(kind, Id) : null;
-        List<RecordTabDto> tabs = [new RecordTabDto("doc.view", type.Name, "file-text", href)];
+        List<RecordTabDto> tabs = [new RecordTabDto("doc.view", type.Name, Icon, href)];
         AttachmentsView? attachments = null;
         if (own is not null && (await Service<IAttachments>().RightsAsync(own, ct)).CanRead)
         {
@@ -173,6 +177,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Chain = await Documents.ChainAsync(Id, ct),
             Types = types.ToDictionary(t => t.Id),
             Language = Language,
+            HomeCountry = document.Seller?.Country ?? (await Service<ICompanyReader>().CurrentAsync(ct)).Country,
             Href = href,
             ListHref = list,
             EditHref = list + "/Edit?id=" + Id,

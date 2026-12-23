@@ -13,7 +13,7 @@
     var language = Model.Language;
     string Address(DocumentAddressDto? a) => a is null
         ? "\u2013"
-        : string.Join(", ", new[] { a.Name, a.Street, string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s))), a.Country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        : string.Join(", ", new[] { a.Name, a.Street, string.Join(' ', new[] { a.PostalCode, a.City }.Where(s => !string.IsNullOrWhiteSpace(s))), a.Country == Model.HomeCountry ? null : PlaceChoices.CountryName(a.Country) }.Where(s => !string.IsNullOrWhiteSpace(s)));
     var position = 0;
 }
 <div class="mat-cols" data-doc-view>
@@ -149,15 +149,18 @@
                     <tr>
                         <td class="mat-mono" data-label="@L["doc.Line.Position"]">@position</td>
                         <td data-label="@L["doc.Line.Item"]">
-                            @if (line.ItemNumber is { Length: > 0 } itemNumber)
-                            {
-                                <span class="mat-mono mat-text-muted">@itemNumber</span>
-                            }
-                            <strong>@line.Name</strong>
-                            @if (line.Description is { Length: > 0 } description)
-                            {
-                                <div class="mat-small mat-text-muted">@description</div>
-                            }
+                            @* one block: on a phone the cell is a row of its label and its content *@
+                            <div>
+                                @if (line.ItemNumber is { Length: > 0 } itemNumber)
+                                {
+                                    <span class="mat-mono mat-text-muted mat-nowrap">@itemNumber</span>
+                                }
+                                <strong>@line.Name</strong>
+                                @if (line.Description is { Length: > 0 } description)
+                                {
+                                    <div class="mat-small mat-text-muted">@description</div>
+                                }
+                            </div>
                         </td>
                         <td class="mat-num mat-nowrap" data-label="@L["doc.Line.Quantity"]">@DocumentFormat.QuantityUnit(line.Quantity, line.Unit, language)</td>
                         <td class="mat-num mat-nowrap" data-label="@L["doc.Line.UnitPrice"]">@DocumentFormat.Money(line.UnitPrice, d.Currency, language)</td>

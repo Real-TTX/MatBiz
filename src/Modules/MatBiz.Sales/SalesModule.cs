@@ -68,10 +68,10 @@ public sealed class SalesModule : BizModule
     public const int DefaultValidDays = 30;
 
     /// <summary>The icon of a quote.</summary>
-    internal const string QuoteIcon = "file-text";
+    public const string QuoteIcon = "file-text";
 
     /// <summary>The icon of an order.</summary>
-    internal const string OrderIcon = "clipboard";
+    public const string OrderIcon = "clipboard";
 
     public override string Id => ModuleIds.Sales;
 

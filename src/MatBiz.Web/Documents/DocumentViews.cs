@@ -218,6 +218,9 @@ public sealed class DocumentDetailsView
 
     public required string Language { get; init; }
 
+    /// <summary>The country of the company that writes the document: an address there does not name it.</summary>
+    public required string? HomeCountry { get; init; }
+
     /// <summary>The address of this page (<c>/sample/Notes/Details?id=…</c>).</summary>
     public required string Href { get; init; }
 

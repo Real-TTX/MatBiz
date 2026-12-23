@@ -25,7 +25,7 @@ public static class DocumentFormat
         DocumentTone.Success => "mat-pill mat-pill--ok",
         DocumentTone.Warning => "mat-pill mat-pill--warn",
         DocumentTone.Danger => "mat-pill mat-pill--error",
-        _ => "mat-pill mat-pill--plain",
+        _ => "mat-pill",
     };
 
     /// <summary>The sign of a currency (<c>€</c> for EUR, else the code).</summary>

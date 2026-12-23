@@ -10,4 +10,6 @@ namespace MatBiz.Web.Areas.Sales.Pages.Orders;
 public sealed class DetailsModel(IServiceProvider services) : DocumentViewPage(services)
 {
     protected override string TypeId => SalesDocuments.Order;
+
+    protected override string Icon => SalesModule.OrderIcon;
 }
