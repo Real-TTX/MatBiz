@@ -1,0 +1,79 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.ReorderModel
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    var proposal = Model.Proposal;
+    var able = proposal.Lines.Where(l => l.SupplierId is not null).ToList();
+    var missing = proposal.Lines.Where(l => l.SupplierId is null).ToList();
+    ViewData["Title"] = L["purchasing.Reorder.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Reorder.Sub"].Value;
+    ViewData["ActiveHref"] = "/stock";
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["stock.Title"].Value, "/stock"), (L["purchasing.Reorder.Title"].Value, null) };
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/checks.js" asp-append-version="true"></script>
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (proposal.Covered > 0)
+{
+    <p class="mat-hint" data-reorder-covered>@(proposal.Covered == 1 ? L["purchasing.Reorder.Covered.One"] : L["purchasing.Reorder.Covered", proposal.Covered])</p>
+}
+@if (proposal.Lines.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("check", L["purchasing.Reorder.Empty.Title"].Value, L["purchasing.Reorder.Empty.Text"].Value, false, "/stock", L["stock.Title"].Value))" />
+}
+@if (able.Count > 0)
+{
+    <form method="post" id="purchasing-reorder" data-check-group>
+        <div class="mat-card">
+            <div class="mat-card__body">
+                <div class="mat-checks" role="group" aria-label="@L["purchasing.Reorder.Title"]">
+                    <label class="mat-check" data-check-all hidden><input type="checkbox" /><span class="mat-check__text">@L["purchasing.Reorder.All"]</span></label>
+                    @foreach (var line in able)
+                    {
+                        <label class="mat-check" data-reorder-item="@line.ItemNumber">
+                            <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.IsChosen(line)" data-check-item />
+                            <span class="mat-check__text">
+                                <strong>@PurchasingView.Quantity(line.Quantity, line.Unit)</strong> @line.ItemName
+                                <small class="mat-d-block mat-muted">@line.SupplierName · @L["purchasing.Reorder.Each", PurchasingView.Price(line.Price ?? 0m, line.Currency), line.Unit] · @PurchasingView.Money(line.Amount ?? 0m, line.Currency)</small>
+                                <small class="mat-d-block mat-muted">@L["purchasing.Reorder.Stock", PurchasingView.Quantity(line.Available), PurchasingView.Quantity(line.Target)]@(line.Ordered + line.Drafted > 0m ? " \u00b7 " + L["purchasing.Reorder.Way", PurchasingView.Quantity(line.Ordered + line.Drafted)].Value : null)</small>
+                            </span>
+                        </label>
+                    }
+                </div>
+                <p class="mat-mt-3"><strong>@string.Join(" + ", proposal.Totals.Select(t => L["purchasing.Reorder.Total", PurchasingView.Money(t.Net, t.Currency)].Value))</strong> · @(proposal.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", proposal.Suppliers])</p>
+                <p class="mat-hint">@L["purchasing.Reorder.Drafts"]</p>
+            </div>
+        </div>
+        @if (Model.CanOrder)
+        {
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary" data-reorder-do>@UiHtml.Icon("plus")<span>@L["purchasing.Reorder.Do"]</span></button>
+            </div>
+        }
+    </form>
+}
+@if (missing.Count > 0)
+{
+    <div class="mat-card" id="purchasing-reorder-missing">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Reorder.NoSupplier"]</h2></div>
+        <mat-table caption="@L["purchasing.Reorder.NoSupplier"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["purchasing.Column.Item"]</th>
+                    <th scope="col" class="mat-num">@L["purchasing.Column.Quantity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in missing)
+                {
+                    <tr data-reorder-missing="@line.ItemNumber">
+                        <td class="mat-table__primary" data-label="@L["purchasing.Column.Item"]"><a href="@PurchasingView.ItemHref(line.ItemId)">@line.ItemName</a><span class="mat-hint mat-d-block">@line.ItemNumber</span></td>
+                        <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Quantity"]">@PurchasingView.Quantity(line.Quantity, line.Unit)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}

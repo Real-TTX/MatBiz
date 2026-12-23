@@ -5,6 +5,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Client;
+using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Documents.Editing;
@@ -270,6 +271,8 @@ public sealed class PurchasingModule : BizModule
         services.AddScoped(sp => new PurchaseReader(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<ConditionService>()));
         services.AddScoped(sp => new GoneHandler(sp.GetRequiredService<ConditionService>()));
         services.AddScoped(sp => new ReceiptService(sp.GetRequiredService<PurchasingContext>()));
+        services.AddDemoData<PurchasingDemo>();
+        services.AddScoped(sp => new ReorderService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<ConditionService>(), sp.GetRequiredService<PurchaseReader>()));
         services.AddScoped(sp => new PurchasingDefaults(sp.GetRequiredService<IModuleSettings<PurchasingModule>>()));
         services.AddDocumentList(PurchasingDocuments.Order, OrderPages);
         services.AddDocumentList(PurchasingDocuments.Receipt, ReceiptPages);

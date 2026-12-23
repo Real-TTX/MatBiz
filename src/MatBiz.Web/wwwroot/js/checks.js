@@ -1,6 +1,7 @@
-// The dunning run (/payments/Dunning, V-10): one tick for all invoices of a contact. Without this script every invoice has its own tick.
+// One tick for every check of a group (data-check-group): the invoices of a contact in the dunning run (V-10), the items of the reorder proposal (W-03).
+// Without this script every item has its own tick.
 (() => {
-  for (const group of document.querySelectorAll('[data-dunning-contact]')) {
+  for (const group of document.querySelectorAll('[data-check-group]')) {
     const label = group.querySelector('[data-check-all]');
     const all = label?.querySelector('input');
     const items = [...group.querySelectorAll('[data-check-item]')];

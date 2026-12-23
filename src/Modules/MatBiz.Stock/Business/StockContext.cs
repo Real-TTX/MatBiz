@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Extensions;
@@ -35,6 +36,9 @@ internal sealed class StockContext(IServiceProvider services)
 
     /// <summary>The items, asked anew each time: the kernel answers with the module's or the empty reader.</summary>
     public IItemReader Items => services.GetRequiredService<IItemReader>();
+
+    /// <summary>What is ordered (W-03), asked anew each time as well.</summary>
+    public IPurchaseReader Purchasing => services.GetRequiredService<IPurchaseReader>();
 
     public BizActor Actor => Host.Actor;
 

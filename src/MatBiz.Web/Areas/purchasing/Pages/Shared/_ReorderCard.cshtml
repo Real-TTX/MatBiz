@@ -1,0 +1,36 @@
+@model MatBiz.Web.Areas.Purchasing.ReorderCard
+@using MatBiz.Web.Areas.Purchasing
+<div class="mat-card" id="stock-reorder">
+    <div class="mat-card__head">
+        <h2 class="mat-card__title mat-flex-grow">@L["purchasing.Reorder.Title"] <span class="mat-pill" data-reorder-count>@Model.Proposal.Lines.Count</span></h2>
+        <a href="/purchasing/Reorder" data-reorder-adjust>@L["purchasing.Reorder.Adjust"]</a>
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Lines.Count > 0)
+        {
+            <form method="post" asp-area="purchasing" asp-page="/Reorder" id="stock-reorder-form">
+                <div class="mat-checks" role="group" aria-label="@L["purchasing.Reorder.Title"]">
+                    @foreach (var line in Model.Lines)
+                    {
+                        <label class="mat-check" data-reorder-item="@line.ItemNumber">
+                            <input type="checkbox" name="Items" value="@line.ItemId" checked="@Model.CanOrder" disabled="@(!Model.CanOrder)" />
+                            <span class="mat-check__text">
+                                <strong class="mat-nowrap">@PurchasingView.Quantity(line.Quantity, line.Unit)</strong> @line.ItemName
+                                <small class="mat-d-block mat-muted">@line.SupplierName · @L["purchasing.Reorder.Each", PurchasingView.Price(line.Price ?? 0m, line.Currency), line.Unit]</small>
+                            </span>
+                        </label>
+                    }
+                </div>
+                <p class="mat-mt-3"><strong>@string.Join(" + ", Model.Totals.Select(t => L["purchasing.Reorder.Total", PurchasingView.Money(t.Net, t.Currency)].Value))</strong> · @(Model.Suppliers == 1 ? L["purchasing.Reorder.Suppliers.One"] : L["purchasing.Reorder.Suppliers", Model.Suppliers])</p>
+                @if (Model.CanOrder)
+                {
+                    <button type="submit" class="mat-btn mat-btn--primary" data-reorder-do>@UiHtml.Icon("plus")<span>@L["purchasing.Reorder.Do"]</span></button>
+                }
+            </form>
+        }
+        @if (Model.More > 0)
+        {
+            <p class="mat-mt-3"><a href="/purchasing/Reorder" data-reorder-more>@L["purchasing.Reorder.More", Model.More]</a></p>
+        }
+    </div>
+</div>

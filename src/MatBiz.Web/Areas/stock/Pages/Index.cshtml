@@ -18,6 +18,7 @@
             BizTable.Column<StockRowDto>("reserved", @<text>@(item.Reserved == 0m ? "\u2013" : StockView.Quantity(item.Reserved))</text>, keepLabel: true),
             BizTable.Column<StockRowDto>("available", @<span class="@StockView.AvailableTone(item.Available, item.IsLow) mat-nowrap" data-available>@StockView.Quantity(item.Available)</span>, keepLabel: true),
             BizTable.Column<StockRowDto>("reorder", @<text>@(item.ReorderLevel is { } level ? StockView.Quantity(level) : "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<StockRowDto>("ordered", @<text>@(item.Ordered is > 0m ? StockView.Quantity(item.Ordered.Value) : "\u2013")@if (item.OrderNumber is { } order) { <a class="mat-small mat-d-block mat-nowrap" href="/purchasing/Details?id=@item.OrderId">@order</a> }</text>, keepLabel: true),
             BizTable.Column<StockRowDto>("value", @<span class="mat-nowrap">@StockView.Money(item.Value, sum.Currency)</span>),
         ]);
     var split = sum.Value is null ? [] : sum.Locations.Where(l => l.Value is not (null or 0m)).ToList();
@@ -60,6 +61,10 @@
         <span class="mat-stat__label">@L["stock.Figure.Low"]</span>
         <span class="mat-stat__value">@StockView.Quantity(sum.BelowReorderLevel)</span>
         <span class="mat-stat__delta">@(sum.Shortages == 0 ? L["stock.Figure.Shortages.None"] : L[sum.Shortages == 1 ? "stock.Figure.Shortages.One" : "stock.Figure.Shortages.Count", StockView.Quantity(sum.Shortages)])</span>
+        @if (sum.BelowAndOrdered is > 0 and var ordered)
+        {
+            <span class="mat-stat__delta mat-muted" data-figure-ordered>@L["stock.Figure.Low.Ordered", StockView.Quantity(ordered)]</span>
+        }
     </a>
 </div>
 <div class="mat-cols">
@@ -134,5 +139,9 @@
                 </ul>
             }
         </div>
+        @if (Model.Proposal is { } proposal)
+        {
+            <partial name="/Areas/purchasing/Pages/Shared/_ReorderCard.cshtml" model="new MatBiz.Web.Areas.Purchasing.ReorderCard(proposal, Model.CanOrder)" />
+        }
     </div>
 </div>

@@ -37,10 +37,13 @@ internal static class StockLists
 
     public const string ShowMoved = "moved";
 
+    /// <summary>The value of <see cref="ShowFilter"/>: something placed orders still bring (W-03).</summary>
+    public const string ShowOrdered = "ordered";
+
     /// <summary>How long ago "moved lately" goes back.</summary>
     public const int MovedDays = 7;
 
-    public static ListSpec<StockRowDto> LevelSpec(string language, IReadOnlyList<StockSite> sites, bool costs, DateTime now)
+    public static ListSpec<StockRowDto> LevelSpec(string language, IReadOnlyList<StockSite> sites, bool costs, bool orders, DateTime now)
     {
         var since = now.AddDays(-MovedDays);
         var spec = new ListSpec<StockRowDto>
@@ -54,11 +57,15 @@ internal static class StockLists
                 new FilterSpec<StockRowDto>(
                     ShowFilter,
                     "stock.Filter.Show",
-                    [new FilterOptionDto(ShowLow, "stock.Filter.Low"), new FilterOptionDto(ShowReserved, "stock.Filter.Reserved"), new FilterOptionDto(ShowMoved, "stock.Filter.Moved")],
+                    [
+                        new FilterOptionDto(ShowLow, "stock.Filter.Low"), new FilterOptionDto(ShowReserved, "stock.Filter.Reserved"),
+                        .. orders ? [new FilterOptionDto(ShowOrdered, "stock.Filter.Ordered")] : Array.Empty<FilterOptionDto>(), new FilterOptionDto(ShowMoved, "stock.Filter.Moved"),
+                    ],
                     (query, value) => value switch
                     {
                         ShowLow => query.Where(r => r.IsLow),
                         ShowReserved => query.Where(r => r.Reserved != 0m),
+                        ShowOrdered => query.Where(r => r.Ordered > 0m),
                         _ => query.Where(r => r.Moved >= since),
                     }),
             ],
@@ -78,6 +85,7 @@ internal static class StockLists
                 new ColumnSpec("reserved", "stock.Column.Reserved", Numeric: true),
                 new ColumnSpec("available", "stock.Column.Available", Numeric: true),
                 new ColumnSpec("reorder", "stock.Column.Reorder", Numeric: true),
+                .. orders ? [new ColumnSpec("ordered", "stock.Column.Ordered", Numeric: true)] : Array.Empty<ColumnSpec>(),
             ],
         };
         return costs

@@ -6,6 +6,7 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Stock;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Settings;
 using MatBiz.Purchasing.Data;
@@ -26,6 +27,10 @@ internal sealed class PurchasingContext(IServiceProvider services)
     public IDocuments Documents => field ??= services.GetRequiredService<IDocuments>();
 
     public ISettingValues Settings => field ??= services.GetRequiredService<IModuleSettings<PurchasingModule>>();
+
+    public IDocumentEditor Editor => field ??= services.GetRequiredService<IDocumentEditor>();
+
+    public PurchasingDefaults Defaults => field ??= services.GetRequiredService<PurchasingDefaults>();
 
     /// <summary>The contacts, asked anew each time like the two below: the kernel answers with the module's or the empty reader.</summary>
     public IContactReader Contacts => services.GetRequiredService<IContactReader>();

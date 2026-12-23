@@ -3,6 +3,7 @@ using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;
 using MatBiz.Domain.Stock;
@@ -127,6 +128,7 @@ public sealed class StockService
         var counted = items.Select(i => i.Item.AppId).ToHashSet();
         var held = (await _context.Db.StockReservation.AsNoTracking().Select(r => new { r.ItemId, r.OrderId }).ToListAsync(ct)).Where(r => counted.Contains(r.ItemId)).ToList();
         var sees = _context.SeesCosts;
+        var orders = await OnOrderAsync(ct);
         return new StockSummaryDto
         {
             Currency = await _context.CurrencyAsync(ct),
@@ -146,6 +148,7 @@ public sealed class StockService
             TrackedItems = items.Count,
             ItemsOnHand = items.Count(i => i.OnHand > 0m),
             BelowReorderLevel = items.Count(i => i.IsLow),
+            BelowAndOrdered = orders is null ? null : items.Count(i => i.IsLow && orders.ContainsKey(i.Item.AppId)),
             Shortages = items.Count(i => StockRules.Shortage(i.OnHand, i.Reserved) > 0m),
             ReservedLines = held.Count,
             ReservedOrders = held.Select(r => r.OrderId).Distinct().Count(),
@@ -435,8 +438,10 @@ public sealed class StockService
         var items = await _levels.AllAsync(null, ct);
         var sites = (await _levels.SitesAsync(ct)).ToDictionary(s => s.Id);
         var rows = new List<StockRowDto>();
+        var orders = await OnOrderAsync(ct);
         foreach (var item in items)
         {
+            var first = rows.Count;
             var places = item.Places.Where(p => p.OnHand != 0m || p.Reserved != 0m).OrderByDescending(p => sites[p.LocationId].IsDefault).ThenBy(p => sites[p.LocationId].Name, StringComparer.CurrentCulture).ToList();
             if (places.Count == 0)
             {
@@ -445,6 +450,12 @@ public sealed class StockService
             }
 
             rows.AddRange(places.Select(p => Row(item, p, sites[p.LocationId])));
+            if (orders is not null)
+            {
+                var way = orders.GetValueOrDefault(item.Item.AppId);
+                var next = way?.Orders.FirstOrDefault();
+                rows[first] = rows[first] with { Ordered = way?.Ordered ?? 0m, OrderNumber = next?.Number, OrderId = next?.OrderId };
+            }
         }
 
         var total = rows.Count;
@@ -479,7 +490,11 @@ public sealed class StockService
     };
 
     private async Task<ListSpec<StockRowDto>> LevelSpecAsync(CancellationToken ct) =>
-        StockLists.LevelSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts, _context.Now);
+        StockLists.LevelSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts, _context.Purchasing.Available, _context.Now);
+
+    /// <summary>What placed orders still bring, by item; null without the module purchasing.</summary>
+    private async Task<Dictionary<Guid, OnOrderDto>?> OnOrderAsync(CancellationToken ct) =>
+        _context.Purchasing is { Available: true } purchasing ? (await purchasing.OnOrderAsync(null, ct)).Where(o => o.Ordered > 0m).ToDictionary(o => o.ItemId) : null;
 
     private async Task<ListSpec<StockMovement>> MovementSpecAsync(CancellationToken ct) =>
         StockLists.MovementSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts, _context.HiddenDocuments());

@@ -59,6 +59,9 @@ internal sealed class PurchaseReader(PurchasingContext context, ConditionService
     public async Task<ConditionDto?> PreferredSourceAsync(Guid itemId, CancellationToken ct = default) =>
         context.Actor.CompanyId is not null && context.Actor.Has(PurchasingRights.Read) ? (await conditions.SourcesAsync(itemId, ct)).FirstOrDefault(c => c.IsPreferred) : null;
 
+    public async Task<ReorderProposalDto?> ProposalAsync(CancellationToken ct = default) =>
+        context.Actor.CompanyId is not null && context.Actor.Has(PurchasingRights.Read) && context.Stock.Available ? await new ReorderService(context, conditions, this).ProposeAsync(ct) : null;
+
     public async Task<SupplierProfileDto?> SupplierAsync(Guid supplierId, CancellationToken ct = default) =>
         context.Actor.CompanyId is not null && context.Actor.Has(PurchasingRights.Read) ? await conditions.StoredProfileAsync(supplierId, ct) : null;
 

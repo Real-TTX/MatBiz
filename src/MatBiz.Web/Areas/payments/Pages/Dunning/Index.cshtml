@@ -15,7 +15,7 @@
     <a class="mat-btn mat-btn--secondary" href="@PaymentsModule.LevelPages" data-dunning-levels>@UiHtml.Icon("list")<span>@L["payments.Levels.Title"]</span></a>
 }
 @section Scripts {
-    <script src="/_content/MatBiz.Web/js/payments.js" asp-append-version="true"></script>
+    <script src="/_content/MatBiz.Web/js/checks.js" asp-append-version="true"></script>
 }
 @if (contacts.Count == 0)
 {
@@ -30,7 +30,7 @@ else
         @foreach (var c in contacts)
         {
             var name = c.ContactName ?? c.Items[0].DocumentNumber ?? "\u2013";
-            <div class="mat-card" data-dunning-contact="@c.ContactAppId">
+            <div class="mat-card" data-dunning-contact="@c.ContactAppId" data-check-group>
                 <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
                     <h2 class="mat-card__title">@name</h2>
                     <span class="@DocumentFormat.Pill(MatBiz.Domain.Documents.DocumentTone.Danger)" data-dunning="level">@c.LevelName</span>

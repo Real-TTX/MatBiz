@@ -1,10 +1,12 @@
 using MatBiz.Contracts.Lists;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Stock;
 using MatBiz.Items;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Transfer;
+using MatBiz.Purchasing;
 using MatBiz.Stock;
 using MatBiz.Stock.Business;
 using MatBiz.Web.Hosting;
@@ -19,7 +21,7 @@ namespace MatBiz.Web.Areas.Stock.Pages;
 /// <c>?handler=Items&amp;q=</c> answers the item pickers of the pages that book. What goods are worth only for whoever may see purchase prices.
 /// </summary>
 [RequireRight(StockModule.Read)]
-public sealed class IndexModel(StockService stock, SavedViewService views, ITransfers transfers, IRecordLinks links, IBizHost host) : PageModel
+public sealed class IndexModel(StockService stock, IPurchaseReader purchasing, SavedViewService views, ITransfers transfers, IRecordLinks links, IBizHost host) : PageModel
 {
     /// <summary>How many movements and reservations the page shows.</summary>
     public const int Latest = 8;
@@ -40,10 +42,16 @@ public sealed class IndexModel(StockService stock, SavedViewService views, ITran
     /// <summary>The code of the location the list shows; null for all of them.</summary>
     public string? Location { get; private set; }
 
+    /// <summary>What should be ordered (W-03); null without the module purchasing, without the right to read its prices, and when nothing is to be ordered.</summary>
+    public ReorderProposalDto? Proposal { get; private set; }
+
     public bool CanBook => stock.CanBook;
 
     /// <summary>Whether the person may create items (the way out of an empty stock).</summary>
     public bool CanCreateItems => host.Actor.Has(ItemsModule.Write);
+
+    /// <summary>Whether the person makes orders of the proposal.</summary>
+    public bool CanOrder => host.Actor.Has(PurchasingModule.Write);
 
     public IRecordLinks Links => links;
 
@@ -54,6 +62,7 @@ public sealed class IndexModel(StockService stock, SavedViewService views, ITran
         var result = await stock.ListAsync(state.Request, ct);
         Summary = await stock.SummaryAsync(ct);
         News = [.. (await stock.LatestAsync(Latest, ct)).GroupBy(n => n.Day)];
+        Proposal = await purchasing.ProposalAsync(ct) is { Lines.Count: > 0 } proposal ? proposal : null;
         Location = state.Request.Filters.GetValueOrDefault(LocationFilter);
         List = ListViews.Page(definition, state, result, "/stock", await ListExport.HrefAsync(transfers, definition.Id, state.Request, ct));
     }

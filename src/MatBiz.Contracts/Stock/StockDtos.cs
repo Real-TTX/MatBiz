@@ -140,6 +140,17 @@ public sealed record StockRowDto
 
     /// <summary>When the stock changed last (UTC): a movement or a reservation.</summary>
     public DateTime? Moved { get; init; }
+
+    /// <summary>
+    /// What placed orders still bring of the item (W-03), on its first row only: nobody knows yet where the goods will lie. Null without the module purchasing.
+    /// </summary>
+    public decimal? Ordered { get; init; }
+
+    /// <summary>The number of the order that brings it first; null for none and for whoever may not read orders.</summary>
+    public string? OrderNumber { get; init; }
+
+    /// <summary>The order of <see cref="OrderNumber"/>.</summary>
+    public Guid? OrderId { get; init; }
 }
 
 /// <summary>The figures of the stock of a company (<c>GET stock/summary</c>). Every value only with the right to see purchase prices, else null.</summary>
@@ -162,6 +173,9 @@ public sealed record StockSummaryDto
 
     /// <summary>Those below their reorder level.</summary>
     public int BelowReorderLevel { get; init; }
+
+    /// <summary>The items of <see cref="BelowReorderLevel"/> that are ordered already (W-03); null without the module purchasing.</summary>
+    public int? BelowAndOrdered { get; init; }
 
     /// <summary>Those with less on hand than is reserved, or less than nothing.</summary>
     public int Shortages { get; init; }

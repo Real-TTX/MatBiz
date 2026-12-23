@@ -16,6 +16,12 @@ public interface IPurchaseReader
     /// <summary>The preferred condition of an item; null when no supplier has it, and for whoever may not read purchase prices of the module.</summary>
     Task<ConditionDto?> PreferredSourceAsync(Guid itemId, CancellationToken ct = default);
 
+    /// <summary>
+    /// What should be ordered now, for the page of the stock; null without the module stock and for whoever may not read purchase prices of the module.
+    /// Orders are made of it on the page of the module.
+    /// </summary>
+    Task<ReorderProposalDto?> ProposalAsync(CancellationToken ct = default);
+
     /// <summary>What the company knows of a supplier; null when nothing was saved. The system and whoever may write or read orders gets it.</summary>
     Task<SupplierProfileDto?> SupplierAsync(Guid supplierId, CancellationToken ct = default);
 }
