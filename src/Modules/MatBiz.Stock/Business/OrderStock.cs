@@ -3,6 +3,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Stock;

@@ -299,7 +299,7 @@ Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nu
   minus reserviert, je Lagerort dasselbe; `404` für einen Artikel, dessen Bestand nicht geführt wird).
 - `PUT stock/levels/{itemId}/reorder` (`{ reorderLevel, targetLevel, revision }`; leer löscht ihn, `targetLevel` nie darunter:
   `422 target_below`). `revision` ist die des Meldebestands: eine Buchung macht sie nicht alt.
-- `GET stock/movements?item=&q=&kind=&location=&from=&to=` (Journal, neueste zuerst; es wird nie geändert oder gelöscht),
+- `GET stock/movements?item=&q=&kind=&location=` (Journal, neueste zuerst; es wird nie geändert oder gelöscht),
   `GET stock/reservations?item=`.
 - `POST stock/bookings` (`BookingInput`: `quantity` größer 0 ist ein Zugang, kleiner 0 ein Abgang; `locationId` leer = Standardlagerort;
   `movementDate` leer = heute, nie in der Zukunft), `POST stock/counts` (`{ itemId, locationId, counted }`, bucht die Differenz),
@@ -313,8 +313,8 @@ Kosten und Werte (`unitCost`, `averageCost`, `value`, `reservedValue`) stehen nu
   `DELETE stock/stocktakes/{id}` (verwirft eine offene). Eine gebuchte ändert sich nie: `422 stocktake_posted`.
 
 `GET changes` nennt `stock.level` und `stock.setting` (beide mit dem `StockLevelDto` des Artikels), `stock.movement`, `stock.location` und
-`stock.stocktake`. Ereignisse: `stock.movement.booked` (je Zeile des Journals, ohne Kosten) und `stock.level.low` (einmal, bis der verfügbare
-Bestand wieder über dem Meldebestand liegt).
+`stock.stocktake`. Ereignisse: `stock.movement.booked` (je Zeile des Journals, ohne Kosten) und `stock.level.low` (einmal, bis der Bestand über
+alle Lagerorte den Meldebestand wieder erreicht).
 
 Codes der Regeln (`422`, mit `field`): `required`, `too_long`, `unknown_item`, `not_tracked`, `unknown_location`, `location_inactive`, `quantity`,
 `cost`, `date`, `extension`, `below_zero`, `same_location`, `nothing_to_book`, `target_below`, `invalid_code`, `code_taken`, `location_in_use`,

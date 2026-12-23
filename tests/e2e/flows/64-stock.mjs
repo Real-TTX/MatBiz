@@ -120,13 +120,13 @@ export default async function stock({ page, base, view, check, shot, noOverflow,
 
   // a reorder level on its own page
   await go('#stock-item-actions [data-stock-reorder]');
-  await page.fill('#stock-reorder [name="ReorderLevel"]', '10');
+  await page.fill('#stock-reorder [name="ReorderLevel"]', '15');
   await page.fill('#stock-reorder [name="TargetLevel"]', '20');
   await calm(page);
   await shot('stock-reorder');
   await go('#stock-reorder button[type="submit"]:not([formaction])');
-  check(await figure('reorder') === '10', 'the reorder level is stored');
-  check(await page.locator('#stock-item-figures [data-figure="reorder"].mat-stat--warning').count() === 1, '7 free of 10: below the reorder level');
+  check(await figure('reorder') === '15', 'the reorder level is stored');
+  check(await page.locator('#stock-item-figures [data-figure="reorder"].mat-stat--warning').count() === 1, '12 of 15: below the reorder level');
   check(await noOverflow(page), `the stock of an item fits ${view.width} px`);
   await tableFits(page, 'main', view, check, 'the stock of an item');
   await calm(page);
