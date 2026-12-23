@@ -10,7 +10,8 @@
     ViewData["ActiveHref"] = PaymentsModule.DunningPages;
     ViewData["Width"] = "narrow";
 }
-<form class="mat-form" method="post" novalidate id="dunning-level">
+@* the empty handler: the page may have come from another one, and the browser would send to that again *@
+<form class="mat-form" method="post" asp-page-handler="" novalidate id="dunning-level">
     <partial name="_MatFormSummary" model="ViewData.ModelState" />
     <input type="hidden" name="Place" value="@Model.Place" />
     <input type="hidden" name="Revision" value="@Model.Revision" />

@@ -75,9 +75,13 @@ public sealed class PaymentsFactory : InvoicingFactory
     public Task<T> ItemsAsync<T>(BizActor actor, Func<OpenItemService, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<OpenItemService>()));
 
     /// <summary>Hands out every event that waits, and those that follow from them.</summary>
-    public async Task DispatchAsync()
+    public Task DispatchAsync() => DispatchAsync(this);
+
+    /// <summary>The same in any app (the demo is told in one without fakes).</summary>
+    public static async Task DispatchAsync(BizFactory app)
     {
-        var events = Services.GetRequiredService<EventDispatcher>();
+        ArgumentNullException.ThrowIfNull(app);
+        var events = app.Services.GetRequiredService<EventDispatcher>();
         for (var round = 0; round < 100; round++)
         {
             if (await events.DispatchOnceAsync() == 0)

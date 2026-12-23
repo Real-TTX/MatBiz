@@ -18,9 +18,10 @@ public sealed class PaymentsDemoTests
         await using var app = new BizFactory();
         var seeder = app.Services.GetRequiredService<DemoSeeder>();
         var context = await seeder.RunAsync();
+        await PaymentsFactory.DispatchAsync(app);
         var admin = TestActors.Admin(context.CompanyId);
 
-        // every invoice of the list shows what the open items say, without waiting for anything
+        // every invoice of the list shows what the open items say
         var before = await StateAsync();
         Assert.Equal(5, before.Payments.Count);
         Assert.All(before.Payments, p => Assert.Equal((PaymentKind.Receipt, 0m), (p.Kind, p.Unallocated)));
@@ -38,6 +39,7 @@ public sealed class PaymentsDemoTests
 
         Assert.True(before.Summary is { Overdue: > 0, Sums.Count: 1 }, before.Summary.ToString());
         await seeder.RunAsync();
+        await PaymentsFactory.DispatchAsync(app);
         var after = await StateAsync();
         Assert.Equal(before.Payments.Select(p => p.Id), after.Payments.Select(p => p.Id));
         Assert.Equal(before.Summary.Sums, after.Summary.Sums);

@@ -1,14 +1,14 @@
 using MatBiz.Contracts.Payments;
 using MatBiz.Kernel.Demo;
-using MatBiz.Kernel.Events;
 
 namespace MatBiz.Payments.Business;
 
 /// <summary>
 /// The payments of the demo „Klangwerk HiFi GmbH": the invoices the module invoicing made are paid as its list shows them, three in full and two in parts, ten
-/// days after their date. The rest stays open; one of it is due for a reminder. It writes only for the invoices made in the same run.
+/// days after their date. The rest stays open; one of it is due for a reminder. It writes only for the invoices made in the same run. The invoices learn of it as
+/// always, by the events the app delivers: the demo data may be made beside a running app, and only one process may deliver them.
 /// </summary>
-internal sealed class PaymentsDemo(PaymentService payments, OpenItemService items, ItemLedger ledger, EventDispatcher events) : IDemoData
+internal sealed class PaymentsDemo(PaymentService payments, OpenItemService items, ItemLedger ledger) : IDemoData
 {
     /// <summary>The invoice of the demo and what is paid of it; null for everything.</summary>
     private static readonly (string Invoice, decimal? Amount)[] Paid = [("shop", null), ("turntable", null), ("terrace", 400m), ("order", null), ("subwoofer", 200m)];
@@ -42,11 +42,6 @@ internal sealed class PaymentsDemo(PaymentService payments, OpenItemService item
                     },
                     ct);
             }
-        }
-
-        // the invoices show their payments at once, not only when the app runs
-        while (await events.DispatchOnceAsync(ct) > 0)
-        {
         }
     }
 }

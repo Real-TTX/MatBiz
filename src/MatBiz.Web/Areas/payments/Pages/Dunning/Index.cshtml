@@ -48,7 +48,7 @@ else
                         {
                             <label class="mat-check">
                                 <input type="checkbox" name="Items" value="@i.ItemId" checked="@Model.Items.Contains(i.ItemId)" data-check-item />
-                                <span class="mat-check__text"><strong class="mat-mono">@i.DocumentNumber</strong> · <span class="mat-nowrap">@PaymentView.Money(i.Open, c.Currency)</span><br /><small class="mat-text-danger">@L["payments.New.Due", PaymentView.Day(i.DueDate)]</small>@if (i.Level != c.Level) { <small class="mat-muted"> · @i.LevelName</small> }</span>
+                                <span class="mat-check__text"><span><strong class="mat-mono">@i.DocumentNumber</strong> · <span class="mat-nowrap">@PaymentView.Money(i.Open, c.Currency)</span></span><small class="mat-text-danger">@L["payments.New.Due", PaymentView.Day(i.DueDate)]</small>@if (i.Level != c.Level) { <small class="mat-muted">@i.LevelName</small> }</span>
                             </label>
                         }
                     </div>

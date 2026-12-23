@@ -46,7 +46,7 @@ export default async function payments({ page, base, view, check, shot, noOverfl
   await tableFits(page, '#payment-book', view, check, 'the check of the payment');
   await go('#payment-do');
   check((await text('[data-payment="amount"]')).includes('100,00'), 'the payment is booked');
-  await page.goto(paid.href, { waitUntil: 'networkidle' });
+  await owes(page, paid.href, '138,00');
   check((await text('[data-invoice="open"]')).includes('138,00'), `the invoice owes 138,00 € (${await text('[data-invoice="open"]')})`);
 
   // the rest, less the discount of the rest: settled
@@ -58,8 +58,8 @@ export default async function payments({ page, base, view, check, shot, noOverfl
   await go('#payment-do');
   await tableFits(page, 'main', view, check, 'the payment');
   await picture('payments-payment');
-  await page.goto(paid.href, { waitUntil: 'networkidle' });
-  check((await text('[data-invoice="open"]')).includes('0,00'), 'nothing of the invoice is open');
+  await owes(page, paid.href, '0,00');
+  check(/^0,00/.test(await text('[data-invoice="open"]')), `nothing of the invoice is open (${await text('[data-invoice="open"]')})`);
   check(await page.getAttribute('[data-doc-state]', 'data-doc-state') === 'paid', 'the invoice is paid');
   await open(`/payments/Document?id=${paid.id}`);
   check((await text('[data-item="discount"]')).includes('2,76'), 'the item says the discount');
@@ -73,8 +73,8 @@ export default async function payments({ page, base, view, check, shot, noOverfl
   await picture('payments-dunning');
   const own = page.locator('label.mat-check', { hasText: late.number }).locator('input[name="Items"]');
   check(await own.count() === 1 && await own.isChecked(), `the run proposes ${late.number}`);
-  for (const box of await page.locator('input[name="Items"]:checked').all()) {
-    await box.uncheck();
+  for (const box of await page.locator('input[name="Items"]').all()) {
+    await box.setChecked(false);
   }
 
   await own.check();
@@ -156,6 +156,15 @@ async function invoice(page, base, go, { days, discount, name, price }) {
   await go('dialog[open] button[value="ok"]');
   const number = ((await page.textContent('h1')) ?? '').replace('Rechnung', '').trim();
   return { id, href, contact, number };
+}
+
+/** Opens an invoice until it says `open`: the payments tell it by an event, a moment later. */
+async function owes(page, href, open) {
+  await page.goto(href, { waitUntil: 'networkidle' });
+  for (let round = 0; round < 20 && !(await page.textContent('[data-invoice="open"]'))?.trim().startsWith(open); round++) {
+    await page.waitForTimeout(500);
+    await page.reload({ waitUntil: 'networkidle' });
+  }
 }
 
 /** Sets `value` in a field as a person or its picker does. */

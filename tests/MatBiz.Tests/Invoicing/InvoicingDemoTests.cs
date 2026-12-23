@@ -5,6 +5,7 @@ using MatBiz.Domain.Documents;
 using MatBiz.Invoicing.Business;
 using MatBiz.Kernel.Demo;
 using MatBiz.Kernel.Documents;
+using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +20,7 @@ public sealed class InvoicingDemoTests
         await using var app = new BizFactory();
         var seeder = app.Services.GetRequiredService<DemoSeeder>();
         var context = await seeder.RunAsync();
+        await PaymentsFactory.DispatchAsync(app); // the payments are those of the module payments (V-10); the app tells the invoices
         var admin = TestActors.Admin(context.CompanyId);
         Task<T> DocsAsync<T>(Func<IDocuments, Task<T>> action) => app.AsAsync(admin, sp => action(sp.GetRequiredService<IDocuments>()));
         Task<InvoiceSummaryDto> SummaryAsync() => app.AsAsync(admin, sp => sp.GetRequiredService<InvoiceService>().SummaryAsync());

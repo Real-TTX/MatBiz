@@ -245,6 +245,7 @@ public sealed class DunningMailTests(PaymentsFactory app)
         Assert.Empty(await StoreAsync("/payments/Dunning/Level", await RevisionAsync(), ("Name", "Letzte"), ("DaysAfter", "7"), ("PaymentDays", "7"), ("MailTemplate", "payments.dunning.3")));
         Assert.Equal(4, (await app.DunAsync(admin, d => d.LevelsAsync())).Levels.Count);
         Assert.DoesNotContain("handler=Delete", await client.AssertPageAsync("/payments/Dunning/Level?place=1"), StringComparison.Ordinal);
+        Assert.Matches("<form[^>]*action=\"/payments/Dunning/Level\"", await client.AssertPageAsync("/payments/Dunning/Level?place=4"));
         Assert.Empty(await StoreAsync("/payments/Dunning/Level?place=4&handler=Delete", await RevisionAsync(), ("Place", "4")));
         Assert.Equal(3, (await app.DunAsync(admin, d => d.LevelsAsync())).Levels.Count);
         using var gone = await client.GetAsync(new Uri("/payments/Dunning/Level?place=4", UriKind.Relative));

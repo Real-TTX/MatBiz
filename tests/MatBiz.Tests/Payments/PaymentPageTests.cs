@@ -46,6 +46,7 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
         }
 
         Assert.Contains("4,76", check, StringComparison.Ordinal);
+        Assert.Matches("<form[^>]*action=\"/payments/Payments/New\"[^>]*id=\"payment-book\"", check); // not to the check again
         var split = Split().Matches(check).Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(2, split.Count);
         Assert.Equal(357m, (await app.ItemsAsync(admin, i => i.SummaryAsync())).Sums[0].Receivable);
@@ -176,6 +177,7 @@ public sealed partial class PaymentPageTests(PaymentsFactory app)
         Assert.Contains("Reklamation", page, StringComparison.Ordinal);
         await SendAsync("/payments/Block?contact=" + contact, ("Reason", "Ratenzahlung"));
         Assert.Contains("Ratenzahlung", await client.AssertPageAsync("/payments/Contact?id=" + contact), StringComparison.Ordinal);
+        Assert.Matches("<form[^>]*action=\"/payments/Block\"", await client.AssertPageAsync("/payments/Block?contact=" + contact));
         await SendAsync("/payments/Block?contact=" + contact + "&handler=Delete");
         await SendAsync("/payments/Block?item=" + target + "&handler=Delete");
         Assert.Null((await app.ItemOfAsync(admin, other.Id)).Item.Block);

@@ -31,7 +31,8 @@
 }
 else if (Model.Proposal is { } proposal)
 {
-    <form class="mat-form" method="post" novalidate id="payment-book">
+    @* the empty handler: the page may have come from another one, and the browser would send to that again *@
+    <form class="mat-form" method="post" asp-page-handler="" novalidate id="payment-book">
         <partial name="_MatFormSummary" model="ViewData.ModelState" />
         <input type="hidden" name="Key" value="@Model.Key" />
         <input type="hidden" name="Item" value="@Model.Item" />
@@ -149,7 +150,7 @@ else
                         {
                             <label class="mat-check">
                                 <input type="checkbox" name="Items" value="@i.Id" checked="@Model.Items.Contains(i.Id)" />
-                                <span class="mat-check__text"><strong class="mat-mono">@i.DocumentNumber</strong> · <span class="mat-nowrap">@PaymentView.Money(i.Open, i.Currency)</span><br /><small class="@(i.Overdue ? "mat-text-danger" : "mat-muted")">@L["payments.New.Due", PaymentView.Day(i.DueDate)]</small></span>
+                                <span class="mat-check__text"><span><strong class="mat-mono">@i.DocumentNumber</strong> · <span class="mat-nowrap">@PaymentView.Money(i.Open, i.Currency)</span></span><small class="@(i.Overdue ? "mat-text-danger" : "mat-muted")">@L["payments.New.Due", PaymentView.Day(i.DueDate)]</small></span>
                             </label>
                         }
                     </div>
