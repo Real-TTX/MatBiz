@@ -543,7 +543,7 @@ internal sealed partial class DocumentService
             },
             Notes = [.. lines.Select(l => l.Decision?.NoteKey).OfType<string>().Distinct(StringComparer.Ordinal).Select(k => new DocumentNoteDto(k, TaxTexts.Get(k, language)))],
             Problems = problems,
-            Actions = [.. type.Flow.Allowed(document.State).Where(t => Actor.Has(type.PermissionOf(t))).Select(t => new DocumentActionDto(t.Action, t.LabelKey is null ? t.Action : T(t.LabelKey), t.Effect, t.RequiresReason))],
+            Actions = [.. Allowed(type, document).Where(t => Actor.Has(type.PermissionOf(t))).Select(t => new DocumentActionDto(t.Action, t.LabelKey is null ? t.Action : T(t.LabelKey), t.Effect, t.RequiresReason))],
             CounterOfId = document.CounterOfAppId,
             IssuedAt = document.IssuedAt,
             IssuedBy = document.IssuedBy,

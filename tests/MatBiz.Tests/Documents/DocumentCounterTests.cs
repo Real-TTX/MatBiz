@@ -5,8 +5,10 @@ using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Documents;
@@ -296,17 +298,69 @@ public sealed class DocumentCounterTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
-    public async Task A_withdrawn_correction_gives_its_quantity_back()
+    public async Task An_issued_counter_document_is_final()
     {
         var company = await app.CompanyAsync();
         var original = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (10m, 20m)));
-        var correction = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput([new CounterLineInput(original.Lines[0].Id, 4m)]))));
-        await app.DocsAsync(company, d => d.TransitionAsync(correction.Id, "withdraw", correction.Revision, "Irrtum"));
+        Assert.Equal(["finish", "withdraw"], original.Actions.Select(a => a.Action));
 
+        // the type lets a note be withdrawn, but not a correction: what it gave back may be taken again by then. Other actions stay
+        var correction = await app.IssueAsync(company, await CorrectionAsync());
+        Assert.Equal(["finish"], correction.Actions.Select(a => a.Action));
+        Assert.Equal("action_not_allowed", (await Assert.ThrowsAsync<BizException>(() => app.DocsAsync(company, d => d.TransitionAsync(correction.Id, "withdraw", correction.Revision, "Irrtum")))).Code);
+        Assert.Equal(DocumentPhase.Issued, (await app.DocsAsync(company, d => d.GetAsync(correction.Id)))!.Phase);
+
+        // a draft is still deleted and gives its quantity back
+        var draft = await CorrectionAsync();
+        Assert.Equal(["issue"], draft.Actions.Select(a => a.Action));
+        await app.DocsAsync(company, async d =>
+        {
+            await d.DeleteDraftAsync(draft.Id, draft.Revision);
+            return true;
+        });
+        Assert.Equal(6m, Assert.Single(await app.DocsAsync(company, d => d.OpenQuantitiesAsync(original.Id, TestDocumentsModule.Bill))).Open);
+
+        // one that was withdrawn before this rule still gives its quantity back
+        await app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<KernelDbContext>().Set<Document>().Where(d => d.AppId == correction.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.Phase, DocumentPhase.Cancelled).SetProperty(d => d.State, "void")));
         var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput()));
         Assert.Equal(-10m, Assert.Single(counter.Lines).Quantity);
         await app.IssueAsync(company, counter);
         Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
+
+        Task<DocumentDto> CorrectionAsync() => app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput([new CounterLineInput(original.Lines[0].Id, 4m)])));
+    }
+
+    [DatabaseFact]
+    public async Task Two_corrections_issued_at_the_same_moment_cancel_the_original_and_share_its_discount()
+    {
+        var company = await app.CompanyAsync();
+
+        // together they take back everything; half a cent of the discount each is one cent in all. An order has its number since it was made, so
+        // no number range puts the two in line
+        foreach (var (first, discount) in new[] { (4m, 10m), (5m, 0.01m) })
+        {
+            var original = await app.IssueAsync(company, await app.DocsAsync(company, d => d.CreateAsync(TestDocumentsModule.OrderId, DocumentsFactory.Input((10m, 20m)) with { DiscountAmount = discount })));
+            var drafts = new List<DocumentDto>();
+            foreach (var quantity in new[] { first, 10m - first })
+            {
+                drafts.Add(await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput([new CounterLineInput(original.Lines[0].Id, quantity)]))));
+            }
+
+            app.Probe.IssueDelay = TimeSpan.FromMilliseconds(300);
+            DocumentDto[] issued;
+            try
+            {
+                issued = await Task.WhenAll(drafts.Select(d => app.IssueAsync(company, d)));
+            }
+            finally
+            {
+                app.Probe.IssueDelay = TimeSpan.Zero;
+            }
+
+            Assert.Equal((-10m, -discount), (issued.Sum(d => d.Lines.Single().Quantity), issued.Sum(d => d.DiscountAmount ?? 0m)));
+            Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(original.Id)))!.Phase);
+        }
     }
 
     private Task SmallBusinessAsync(long company, bool small) => app.AsAsync(TestActors.Admin(company), async sp =>

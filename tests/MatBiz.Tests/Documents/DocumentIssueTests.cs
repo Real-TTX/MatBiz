@@ -61,6 +61,53 @@ public sealed class DocumentIssueTests(DocumentsFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_note_is_not_withdrawn_while_a_bill_made_from_it_is_issued()
+    {
+        var company = await app.CompanyAsync();
+        app.Probe.KeepingSources[company] = true;
+        var (note, bill) = await NoteAndBillAsync();
+        var (other, otherBill) = await NoteAndBillAsync();
+        app.Probe.IssueDelay = TimeSpan.FromMilliseconds(500);
+        try
+        {
+            // the bill is being issued: whoever withdraws the note waits for it, then is told that it has a bill
+            var issuing = app.IssueAsync(company, bill);
+            await UntilAsync(() => app.Probe.Issuing.Contains(bill.Id));
+            Assert.Equal("has_successors", (await Assert.ThrowsAsync<BizException>(() => WithdrawAsync(note))).Code);
+            Assert.Equal((DocumentPhase.Issued, DocumentPhase.Issued), ((await issuing).Phase, (await app.DocsAsync(company, d => d.GetAsync(note.Id)))!.Phase));
+
+            // the note is being withdrawn: the issue of the bill waits for it, then its source is gone
+            var withdrawing = WithdrawAsync(other);
+            await UntilAsync(() => app.Probe.Heard.Any(h => h.Document == other.Id && h.Action == "withdraw"));
+            var refused = await Assert.ThrowsAsync<DocumentProblemsException>(() => app.IssueAsync(company, otherBill));
+            Assert.Equal("source_cancelled", Assert.Single(refused.Problems).Code);
+            Assert.Equal(DocumentPhase.Cancelled, (await withdrawing).Phase);
+        }
+        finally
+        {
+            app.Probe.IssueDelay = TimeSpan.Zero;
+        }
+
+        async Task<(DocumentDto Note, DocumentDto Bill)> NoteAndBillAsync()
+        {
+            var issued = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.Note, (1m, 500m)));
+            return (issued, await app.DocsAsync(company, d => d.CreateSuccessorAsync(new SuccessorInput(TestDocumentsModule.Bill, [issued.Id]))));
+        }
+
+        Task<DocumentDto> WithdrawAsync(DocumentDto document) => app.DocsAsync(company, d => d.TransitionAsync(document.Id, "withdraw", document.Revision, "Kunde sagt ab"));
+
+        static async Task UntilAsync(Func<bool> reached)
+        {
+            for (var round = 0; round < 400 && !reached(); round++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.True(reached());
+        }
+    }
+
+    [DatabaseFact]
     public async Task Issuing_one_draft_twice_at_once_is_a_conflict()
     {
         var company = await app.CompanyAsync();

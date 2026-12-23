@@ -14,6 +14,8 @@ internal sealed partial class DocumentService
     public async Task<DocumentDto> CreateCounterAsync(Guid appId, CounterInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync([appId], ct);
         var original = await LoadAsync(appId, tracking: false, ct) ?? throw NotFound();
         var originalType = Read(original.TypeId);
         Actor.Demand(originalType.IssuePermission);
@@ -88,7 +90,9 @@ internal sealed partial class DocumentService
         }
 
         db.Add(counter);
-        return await SaveWithLinksAsync(counter, type, [original.Id], DocumentLinkKind.Counter, ct);
+        var saved = await SaveWithLinksAsync(counter, type, [original.Id], DocumentLinkKind.Counter, ct);
+        await transaction.CommitAsync(ct);
+        return saved;
     }
 
     // ------------------------------------------------------------------------------------------------------------- successors
@@ -103,6 +107,9 @@ internal sealed partial class DocumentService
             throw new BizException("required", "doc.Error.SourcesMissing") { Field = nameof(SuccessorInput.Sources) };
         }
 
+        // the ledger is read and the successor saved while its sources are locked: the next one that takes from them sees what this one took
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync(input.Sources, ct);
         var sources = new List<Document>();
         foreach (var id in input.Sources.Distinct())
         {
@@ -215,7 +222,9 @@ internal sealed partial class DocumentService
         }
 
         db.Add(successor);
-        return await SaveWithLinksAsync(successor, type, [.. sources.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
+        var saved = await SaveWithLinksAsync(successor, type, [.. sources.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
+        await transaction.CommitAsync(ct);
+        return saved;
     }
 
     /// <summary>Whether two documents go to the same buyer: the same contact, or without one the same name and billing address.</summary>
@@ -415,11 +424,13 @@ internal sealed partial class DocumentService
 
     // ------------------------------------------------------------------------------------------------------------- copying
 
-    /// <summary>Saves a new document made from others with its links, in one transaction (with its number when its type numbers at creation).</summary>
+    /// <summary>
+    /// Saves a new document made from others with its links (with its number when its type numbers at creation), in the transaction in which its
+    /// caller locked those others.
+    /// </summary>
     private async Task<DocumentDto> SaveWithLinksAsync(Document document, DocumentTypeDefinition type, IReadOnlyList<long> from, DocumentLinkKind kind, CancellationToken ct)
     {
         var problems = await ComputeAsync(document, type, Contracts.Extensions.LineStage.Draft, [], ct);
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (type.NumberAt == NumberAt.Created)
         {
             document.Number = await numbers.NextAsync(db, type.NumberRange, document.DocumentDate, ct);
@@ -432,7 +443,6 @@ internal sealed partial class DocumentService
         }
 
         await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
         return ToDto(document, type, problems);
     }
 

@@ -32,7 +32,8 @@ public interface IDocuments
 
     /// <summary>
     /// Takes the action <paramref name="action"/> (one of <c>DocumentDto.Actions</c>). An issue runs in one transaction: problems, seller,
-    /// number, hash, the steps of the issue and the handler of the type; when one of them fails, nothing is saved and no number is used.
+    /// number, hash, the steps of the issue and the handler of the type; when one of them fails, nothing is saved and no number is used. An
+    /// issued counter document is final: an action that cancels is neither offered nor taken for it (<c>action_not_allowed</c>).
     /// </summary>
     Task<DocumentDto> TransitionAsync(Guid appId, string action, long? revision, string? reason = null, CancellationToken ct = default);
 

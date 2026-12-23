@@ -655,17 +655,6 @@ public sealed class DocumentChainTests(DocumentsFactory app)
         await CancelAsync(order);
         await NothingOpenAsync(await OrderAsync(note));
 
-        // a counter draft turned around by hand gives nothing on top
-        note = await NoteAsync(company, DocumentsFactory.Input((10m, 20m)));
-        var counter = await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput([new CounterLineInput(note.Lines[0].Id, 5m)])));
-        counter = await app.DocsAsync(company, d => d.UpdateAsync(counter.Id, DocumentsFactory.Input() with
-        {
-            Lines = [new DocumentLineInput { Id = counter.Lines[0].Id, Name = "Position 1", Quantity = 5m }],
-        }, counter.Revision));
-        Assert.Contains(counter.Problems, p => p.Code == "quantity_exceeds_open");
-        Assert.Equal(10m, Open(await OpenAsync(company, note.Id, TestDocumentsModule.Bill)).Open);
-        Assert.Equal(-10m, (await app.DocsAsync(company, d => d.CreateCounterAsync(note.Id, new CounterInput()))).Lines.Single().Quantity);
-
         async Task<DocumentDto> OrderAsync(DocumentDto from) => await app.IssueAsync(company, await Successor(company, TestDocumentsModule.OrderId, [from.Id]));
 
         async Task CancelAsync(DocumentDto document) =>
@@ -673,6 +662,106 @@ public sealed class DocumentChainTests(DocumentsFactory app)
 
         async Task NothingOpenAsync(DocumentDto source, params (Guid Line, decimal Quantity)[] lines) =>
             Assert.Equal("quantity_exceeds_open", (await Assert.ThrowsAsync<BizException>(() => Successor(company, TestDocumentsModule.Bill, [source.Id], lines))).Code);
+    }
+
+    [DatabaseFact]
+    public async Task A_wrong_draft_of_a_correction_moves_no_money()
+    {
+        var company = await app.CompanyAsync();
+
+        // 10 x 100.00 less 100.00, a correction draft of 5 turned around by hand: 10 are open, and the bill of them has the whole discount, not more
+        var note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m)) with { DiscountAmount = 100m });
+        Assert.Equal(50m, (await ByHandAsync(await CorrectionAsync(note), 5m)).DiscountAmount);
+        Assert.Equal(10m, Open(await OpenAsync(company, note.Id, TestDocumentsModule.Bill)).Open);
+        var bill = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [note.Id]));
+        Assert.Equal((100m, 900m), (bill.DiscountAmount!.Value, bill.Totals.Net));
+
+        // the same on the bill: its cancellation takes back what it granted
+        await ByHandAsync(await CorrectionAsync(bill), 5m);
+        var cancellation = await app.DocsAsync(company, d => d.CreateCounterAsync(bill.Id, new CounterInput()));
+        Assert.Equal(-10m, cancellation.Lines.Single().Quantity);
+        cancellation = await app.IssueAsync(company, cancellation);
+        Assert.Equal((-100m, -900m), (cancellation.DiscountAmount!.Value, cancellation.Totals.Net));
+        Assert.Equal(DocumentPhase.Cancelled, (await app.DocsAsync(company, d => d.GetAsync(bill.Id)))!.Phase);
+
+        // two lines of 1000.00 less 200.00 and two drafts that each take back the whole first line, or even 20 of its 10 pieces: the bill of the
+        // second line has its 100.00. The one deleted and the other issued, everything adds up
+        foreach (var much in new[] { -10m, -20m })
+        {
+            note = await NoteAsync(company, DocumentsFactory.Input((10m, 100m), (10m, 100m)) with { DiscountAmount = 200m });
+            var one = await CorrectionAsync(note);
+            var two = await CorrectionAsync(note);
+            one = await ByHandAsync(one, much);
+            two = await ByHandAsync(two, -10m);
+            Assert.Equal((10m * much, -100m), (one.DiscountAmount!.Value, two.DiscountAmount!.Value));
+            bill = await app.IssueAsync(company, await Successor(company, TestDocumentsModule.Bill, [note.Id]));
+            Assert.Equal((note.Lines[1].Id, 100m, 900m), (bill.Lines.Single().SourceLineId!.Value, bill.DiscountAmount!.Value, bill.Totals.Net));
+            Assert.Equal("quantity_exceeds_open", (await Assert.ThrowsAsync<DocumentProblemsException>(() => app.IssueAsync(company, two))).Problems.Single().Code);
+            await app.DocsAsync(company, async d =>
+            {
+                await d.DeleteDraftAsync(one.Id, one.Revision);
+                return true;
+            });
+            var issued = await app.IssueAsync(company, two);
+            Assert.Equal((-100m, -900m), (issued.DiscountAmount!.Value, issued.Totals.Net));
+            Assert.All(await OpenAsync(company, note.Id, TestDocumentsModule.Bill), l => Assert.Equal(0m, l.Open));
+        }
+
+        Task<DocumentDto> CorrectionAsync(DocumentDto original) =>
+            app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput([new CounterLineInput(original.Lines[0].Id, 5m)])));
+
+        async Task<DocumentDto> ByHandAsync(DocumentDto draft, decimal quantity)
+        {
+            var changed = await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.Input() with
+            {
+                Lines = [new DocumentLineInput { Id = draft.Lines[0].Id, Name = "Position 1", Quantity = quantity }],
+            }, draft.Revision));
+            Assert.Equal("quantity_exceeds_open", Assert.Single(changed.Problems).Code);
+            return changed;
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Two_successors_made_at_the_same_moment_share_the_discount_once()
+    {
+        var company = await app.CompanyAsync();
+        for (var round = 0; round < 5; round++)
+        {
+            // half a cent each is rounded up for the first; the second waits for it and then has nothing left to take
+            var note = await NoteAsync(company, DocumentsFactory.Input((2m, 50m)) with { DiscountAmount = 0.01m });
+            var bills = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Successor(company, TestDocumentsModule.Bill, [note.Id], (note.Lines[0].Id, 1m))));
+            Assert.Equal(0.01m, bills.Sum(b => b.DiscountAmount ?? 0m));
+            Assert.All(bills, b => Assert.Empty(b.Problems));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_bill_from_an_order_and_its_delivery_never_blocks_the_issue_of_that_delivery()
+    {
+        var company = await app.CompanyAsync();
+        for (var round = 0; round < 12; round++)
+        {
+            // the delivery is issued while two bills are made from the order and the delivery, named in either order: whoever is second waits. A
+            // bill finds the delivery still a draft, or nothing left after the other one, but none ends in a deadlock and no piece is taken twice
+            var order = await app.IssueAsync(company, await app.DraftAsync(company, TestDocumentsModule.OrderId, (10m, 20m)));
+            var slip = await Successor(company, TestDocumentsModule.Slip, [order.Id], (order.Lines[0].Id, 4m));
+            var issuing = app.IssueAsync(company, slip);
+            var bills = await Task.WhenAll(PiecesAsync(order.Id, slip.Id), PiecesAsync(slip.Id, order.Id));
+            Assert.Equal(DocumentPhase.Issued, (await issuing).Phase);
+            Assert.Contains(bills.Sum(), new[] { 0m, 10m });
+        }
+
+        async Task<decimal> PiecesAsync(params Guid[] sources)
+        {
+            try
+            {
+                return (await Successor(company, TestDocumentsModule.Bill, sources)).Lines.Sum(l => l.Quantity);
+            }
+            catch (BizException e) when (e.Code is "source_not_issued" or "quantity_exceeds_open")
+            {
+                return 0m;
+            }
+        }
     }
 
     /// <summary>An issued note.</summary>

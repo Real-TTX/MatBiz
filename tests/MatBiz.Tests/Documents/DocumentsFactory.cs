@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Extensions;
 using MatBiz.Contracts.Modules;
@@ -103,6 +104,12 @@ public sealed class DocumentProbe
 
     /// <summary>The steps of the issue wait this long (to issue two documents at the same moment).</summary>
     public TimeSpan IssueDelay { get; set; }
+
+    /// <summary>The documents whose issue has reached its steps: from then on it waits <see cref="IssueDelay"/> and is not saved yet.</summary>
+    public ConcurrentQueue<Guid> Issuing { get; } = new();
+
+    /// <summary>In these companies a note is not withdrawn once something made from it is issued; its handler then waits <see cref="IssueDelay"/> too.</summary>
+    public ConcurrentDictionary<long, bool> KeepingSources { get; } = new();
 
     /// <summary>The transitions the handler of notes heard: document, action, state.</summary>
     public ConcurrentQueue<(Guid Document, string Action, string To)> Heard { get; } = new();
@@ -263,19 +270,30 @@ public sealed class TestPrintCustomizer(DocumentProbe probe, IBizHost host) : IP
 /// <summary>The payload of <c>test.note.issued</c>.</summary>
 public sealed record NoteIssued(Guid Id, string? Number);
 
-/// <summary>The handler of notes: notes what it hears and publishes <c>test.note.issued</c>.</summary>
-public sealed class TestNoteHandler(DocumentProbe probe) : IDocumentTypeHandler
+/// <summary>
+/// The handler of notes: notes what it hears and publishes <c>test.note.issued</c>; in the companies of <see cref="DocumentProbe.KeepingSources"/>
+/// it refuses to withdraw a note with issued successors (<c>has_successors</c>), as the module Sales does with an order.
+/// </summary>
+public sealed class TestNoteHandler(DocumentProbe probe, IBizHost host, IDocuments documents) : IDocumentTypeHandler
 {
-    public Task OnTransitionAsync(DocumentTransitionContext context, CancellationToken ct)
+    public async Task OnTransitionAsync(DocumentTransitionContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         probe.Heard.Enqueue((context.Document.Id, context.Transition.Action, context.Transition.To));
+        if (context.Transition.Action == "withdraw" && host.Actor.CompanyId is { } company && probe.KeepingSources.ContainsKey(company))
+        {
+            if (await documents.HasSuccessorsAsync(context.Document.Id, ct))
+            {
+                throw new BizException("has_successors", "test.Error.HasSuccessors");
+            }
+
+            await Task.Delay(probe.IssueDelay, ct);
+        }
+
         if (context.Transition.Effect == DocumentEffect.Issue)
         {
             context.Publish(TestDocumentsModule.IssuedEvent, new NoteIssued(context.Document.Id, context.Document.Number));
         }
-
-        return Task.CompletedTask;
     }
 }
 
@@ -287,6 +305,7 @@ public sealed class TestIssueStep(DocumentProbe probe, IBizHost host) : IDocumen
         ArgumentNullException.ThrowIfNull(context);
         Assert.NotNull(context.Document.Number);
         Assert.NotNull(context.Document.ContentHash);
+        probe.Issuing.Enqueue(context.Document.Id);
         if (probe.IssueDelay > TimeSpan.Zero)
         {
             await Task.Delay(probe.IssueDelay, ct);

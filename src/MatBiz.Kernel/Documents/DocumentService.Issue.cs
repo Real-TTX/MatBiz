@@ -17,11 +17,11 @@ internal sealed partial class DocumentService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await LockAsync(appId, ct);
+        await LockAsync([appId, .. await SourceIdsAsync(appId, ct)], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
         db.ExpectRevision(document, revision);
-        var transition = type.Flow.Find(document.State, action)
+        var transition = Allowed(type, document).FirstOrDefault(t => t.Action == action)
             ?? throw new BizException("action_not_allowed", "doc.Error.ActionNotAllowed", action) { Field = "action" };
         Actor.Demand(type.PermissionOf(transition));
         reason = Clean(reason);
@@ -77,18 +77,37 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>
-    /// Locks the row of a document until the transaction ends. A transition asked for twice at once (a double click) waits here, then reads what
-    /// the first one made of the document and is refused by its revision, before it takes a number or draws the PDF.
+    /// The transitions open to <paramref name="document"/>. An issued counter document is final, whatever the flow of its type says: what it gave
+    /// back may be ordered, delivered or billed again by then, so a mistake is repaired with a new document.
     /// </summary>
-    private async Task LockAsync(Guid appId, CancellationToken ct)
+    private static IEnumerable<DocumentTransition> Allowed(DocumentTypeDefinition type, Document document) =>
+        type.Flow.Allowed(document.State).Where(t => t.Effect != DocumentEffect.Cancel || document.Kind == DocumentKind.Regular || document.Phase != DocumentPhase.Issued);
+
+    /// <summary>
+    /// The one lock rule of a chain: whoever makes a document from others or changes its state holds the rows of all of them until the transaction
+    /// ends, taken here in one go in the order of their database id, and reads only then. So an order is not cancelled while its bill is issued,
+    /// two that take from one document or take it back see each other, a double click is refused by the revision before it takes a number, and no
+    /// two wait for each other.
+    /// </summary>
+    private async Task LockAsync(IEnumerable<Guid> appIds, CancellationToken ct)
     {
 #pragma warning disable EF1003 // the schema is no input
         await db.Database.ExecuteSqlRawAsync(
-            "SELECT 1 FROM \"" + db.DatabaseSchema + "\".\"Document\" WHERE \"AppId\" = {0} AND \"CompanyId\" = {1} FOR UPDATE",
-            [appId, RequireCompany()],
+            "SELECT 1 FROM \"" + db.DatabaseSchema + "\".\"Document\" WHERE \"AppId\" = ANY ({0}) AND \"CompanyId\" = {1} ORDER BY \"Id\" FOR UPDATE",
+            [appIds.ToArray(), RequireCompany()],
             ct);
 #pragma warning restore EF1003
     }
+
+    /// <summary>
+    /// The documents <paramref name="appId"/> was made from, the original of a counter document too. Read before they are locked: the links are
+    /// written with the document and go only when a draft is deleted, no edit changes them, so the set is still the same once the locks are there.
+    /// </summary>
+    private Task<List<Guid>> SourceIdsAsync(Guid appId, CancellationToken ct) =>
+        db.Set<DocumentLink>().AsNoTracking()
+            .Where(l => db.Set<Document>().Any(d => d.Id == l.ToDocumentId && d.AppId == appId))
+            .Join(db.Set<Document>(), l => l.FromDocumentId, d => d.Id, (l, d) => d.AppId)
+            .ToListAsync(ct);
 
     /// <summary>
     /// Fixes a draft: works it out again at <see cref="LineStage.Commit"/>, refuses while a problem blocks, takes the snapshot of the company,
@@ -179,7 +198,8 @@ internal sealed partial class DocumentService
 
     /// <summary>
     /// After a counter document was issued: when the counter documents now take back every quantity of the original, the original is
-    /// cancelled (phase <see cref="DocumentPhase.Cancelled"/>, the cancelled state of its type) and its handler hears it.
+    /// cancelled (phase <see cref="DocumentPhase.Cancelled"/>, the cancelled state of its type) and its handler hears it. The transition
+    /// holds the row of the original, so two that take back the rest at the same moment count each other.
     /// </summary>
     private async Task CancelWhenCounteredAsync(Guid originalId, Document counter, System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, CancellationToken ct)
     {
