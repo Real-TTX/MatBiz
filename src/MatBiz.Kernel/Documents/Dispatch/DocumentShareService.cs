@@ -22,7 +22,8 @@ namespace MatBiz.Kernel.Documents.Dispatch;
 /// company, and nothing but this one document is read there.
 /// </summary>
 /// <remarks>
-/// The token is in nothing but the row and the link: no log, no audit, no event. Whoever may only read the type sees that there is a share, never its link.
+/// The token is in nothing but the row and the link: no log, no audit, no event. Whoever may only read the type, or may not see the prices on the paper, sees that there
+/// is a share, never its link.
 /// </remarks>
 public sealed class DocumentShareService
 {
@@ -87,6 +88,14 @@ public sealed class DocumentShareService
 
     // ------------------------------------------------------------------------------------------------------------- in the company
 
+    /// <summary>Whether the one who acts may make and see links to the document: they may write its type, and its paper shows no price they may not see.</summary>
+    /// <exception cref="BizException"><c>not_found</c>, <c>module_off</c>, <c>forbidden</c>.</exception>
+    public async Task<bool> MayShareAsync(Guid documentAppId, CancellationToken ct = default)
+    {
+        var type = await _documents.TypeAsync(documentAppId, write: false, ct);
+        return _host.Actor.Has(type.WritePermission) && !await _documents.HidesPricesAsync(documentAppId, type, ct);
+    }
+
     /// <summary>Makes a link to an issued document.</summary>
     /// <exception cref="BizException">
     /// <c>not_found</c>, <c>module_off</c>, <c>forbidden</c>, <c>not_sendable</c>, <c>document_not_issued</c>, <c>document_cancelled</c>, <c>public_url_missing</c>; at its field
@@ -95,10 +104,16 @@ public sealed class DocumentShareService
     public async Task<ShareDto> CreateAsync(Guid documentAppId, ShareInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var (document, _) = await _documents.SendableAsync(documentAppId, ct);
+        var (document, type) = await _documents.SendableAsync(documentAppId, ct);
+        if (await _documents.HidesPricesAsync(documentAppId, type, ct))
+        {
+            // the link would show them
+            _host.Actor.Demand(type.PaperPricesPermission!);
+        }
+
         var share = Add(document, input);
         await _db.SaveChangesAsync(ct);
-        return ToDto(share, DocumentPhase.Issued, mayWrite: true);
+        return ToDto(share, DocumentPhase.Issued, withLink: true);
     }
 
     /// <summary>Adds a share to the context without saving it; the caller has checked the right and the document.</summary>
@@ -145,14 +160,14 @@ public sealed class DocumentShareService
         return share;
     }
 
-    /// <summary>The shares of a document, newest first; the link only for who may write its type.</summary>
+    /// <summary>The shares of a document, newest first; the link only for who may make one (<see cref="MayShareAsync"/>).</summary>
     /// <exception cref="BizException"><c>not_found</c>, <c>module_off</c>, <c>forbidden</c>.</exception>
     public async Task<IReadOnlyList<ShareDto>> ListAsync(Guid documentAppId, CancellationToken ct = default)
     {
-        var type = await _documents.TypeAsync(documentAppId, write: false, ct);
+        var links = await MayShareAsync(documentAppId, ct);
         var phase = await _db.Set<Document>().AsNoTracking().Where(d => d.AppId == documentAppId).Select(d => d.Phase).FirstAsync(ct);
         var shares = await _db.Set<DocumentShare>().AsNoTracking().Where(s => s.DocumentAppId == documentAppId).OrderByDescending(s => s.Id).ToListAsync(ct);
-        return [.. shares.Select(s => ToDto(s, phase, _host.Actor.Has(type.WritePermission)))];
+        return [.. shares.Select(s => ToDto(s, phase, links))];
     }
 
     /// <summary>Every share of the company, for who manages it. It names the document only to who may read its type, and never shows a link.</summary>
@@ -219,7 +234,7 @@ public sealed class DocumentShareService
             await _db.SaveChangesAsync(ct);
         }
 
-        return ToDto(share, document?.Phase ?? DocumentPhase.Cancelled, writes);
+        return ToDto(share, document?.Phase ?? DocumentPhase.Cancelled, withLink: false);
     }
 
     // ------------------------------------------------------------------------------------------------------------- for who has the link
@@ -418,7 +433,7 @@ public sealed class DocumentShareService
         : share.ExpiresDate <= Now ? ShareState.Expired
         : ShareState.Active;
 
-    private ShareDto ToDto(DocumentShare share, DocumentPhase phase, bool mayWrite)
+    private ShareDto ToDto(DocumentShare share, DocumentPhase phase, bool withLink)
     {
         var state = StateOf(share, phase);
         return new ShareDto
@@ -430,7 +445,7 @@ public sealed class DocumentShareService
             Message = share.Message,
             RecipientName = share.RecipientName,
             HasPassword = share.PasswordHash is not null,
-            Url = mayWrite && state == ShareState.Active ? UrlOf(share) : null,
+            Url = withLink && state == ShareState.Active ? UrlOf(share) : null,
             Created = share.CreateDate,
             Expires = share.ExpiresDate,
             Revoked = share.RevokedDate,

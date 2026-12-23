@@ -221,8 +221,8 @@ public sealed record ShareDto
     public bool HasPassword { get; init; }
 
     /// <summary>
-    /// The link; null for a person without the right to write the type (whoever has the link reads the document), for a share that does not work any more and
-    /// while the installation has no public address.
+    /// The link; null for a person without the right to write the type or to see the prices on the paper (whoever has the link reads the document), for a share that does
+    /// not work any more and while the installation has no public address.
     /// </summary>
     public string? Url { get; init; }
 

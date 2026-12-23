@@ -81,7 +81,7 @@
     <div class="mat-card" data-shares>
         <div class="mat-card__head mat-d-flex mat-flex-wrap mat-items-center mat-justify-between mat-gap-2">
             <h2 class="mat-card__title">@L["dispatch.Shares.Title"]</h2>
-            @if (Model.MaySend)
+            @if (Model.MayShare)
             {
                 <a class="mat-btn mat-btn--secondary mat-btn--sm" href="/doc/Share?id=@Model.Id" data-share-new>@L["dispatch.Action.Share"]</a>
             }

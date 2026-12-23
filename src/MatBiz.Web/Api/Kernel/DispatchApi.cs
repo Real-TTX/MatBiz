@@ -15,7 +15,8 @@ public static class DispatchApi
     /// <summary>
     /// Maps below <c>…/&lt;module&gt;/&lt;segment&gt;/{id}</c>: <c>GET mail</c> (what a mail would be now, <see cref="DispatchProposalDto"/>), <c>POST send</c>
     /// (<see cref="DispatchInput"/>), <c>POST sent</c> (<see cref="MarkSentInput"/>), <c>GET dispatches</c>, <c>GET</c> and <c>POST shares</c> (<see cref="ShareInput"/>) and
-    /// <c>DELETE shares/{shareId}</c>. Reading the lists needs the right to read the type, everything else the right to write it; only the latter sees a link.
+    /// <c>DELETE shares/{shareId}</c>. Reading the lists needs the right to read the type, everything else the right to write it; only the latter sees a link, and
+    /// only who may see the prices on the paper.
     /// </summary>
     /// <param name="module">The group of the module (<c>…/&lt;module&gt;</c>).</param>
     /// <param name="typeId">The document type.</param>

@@ -32,11 +32,16 @@ public sealed class ShareModel(IServiceProvider services, DocumentShareService s
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => WithAsync(
         write: true,
-        () =>
+        async () =>
         {
+            if (!await shares.MayShareAsync(Id, ct))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
             RecipientName = Document.Contact?.Name;
             Days = shares.Days;
-            return Task.FromResult<IActionResult>(Page());
+            return Page();
         },
         ct);
 

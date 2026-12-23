@@ -217,6 +217,7 @@ public sealed class DispatchReviewTests(PaymentsFactory app)
             Assert.Contains("Diesen Beleg kannst du nur an den Kunden senden, weil er Preise zeigt.", WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()), StringComparison.Ordinal);
         }
 
+        Assert.Empty(await app.DispatchesAsync(admin, delivery.Id));
         fields.Remove("To");
         using (var done = await client.PostFormAsync(url, fields))
         {

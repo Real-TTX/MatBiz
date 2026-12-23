@@ -17,11 +17,14 @@ public sealed class DispatchModel(IServiceProvider services, DocumentDispatchSer
     /// <summary>The dispatches, newest first.</summary>
     public IReadOnlyList<DispatchDto> Dispatches { get; private set; } = [];
 
-    /// <summary>The shares, newest first; their links only for who may write the type.</summary>
+    /// <summary>The shares, newest first; their links only for who may make one.</summary>
     public IReadOnlyList<ShareDto> Shares { get; private set; } = [];
 
     /// <summary>Whether the person may send and share it now.</summary>
     public bool MaySend => Type.CanWrite && Document.Phase == DocumentPhase.Issued;
+
+    /// <summary>Whether the person may make a link to it now.</summary>
+    public bool MayShare { get; private set; }
 
     public Task<IActionResult> OnGetAsync(CancellationToken ct) => WithAsync(
         write: false,
@@ -30,6 +33,7 @@ public sealed class DispatchModel(IServiceProvider services, DocumentDispatchSer
             Head = await HeadAsync("doc.dispatch", ct);
             Dispatches = await dispatches.ListAsync(Id, ct);
             Shares = await shares.ListAsync(Id, ct);
+            MayShare = MaySend && await shares.MayShareAsync(Id, ct);
 
             // the links stand on this page: no copy of it is kept anywhere
             Response.Headers.CacheControl = "no-store";

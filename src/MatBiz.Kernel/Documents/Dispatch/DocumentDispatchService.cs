@@ -90,6 +90,7 @@ public sealed class DocumentDispatchService
             CanLink = _shares.CanShare,
             IncludeLink = _shares.CanShare && _settings.GetBool(IncludeLinkSetting),
             CanMail = (await _mail.StatusAsync(ct)).Available,
+            RecipientFixed = await _documents.HidesPricesAsync(document.Id, type, ct),
             Attempt = mails.Count + 1,
             Last = Deciding(mails),
         };
@@ -114,7 +115,7 @@ public sealed class DocumentDispatchService
     /// <param name="ct">Stops the call before anything is queued.</param>
     /// <exception cref="BizException">
     /// As <see cref="ProposeAsync"/>; <c>mail_not_configured</c>, <c>mail_waiting</c>, <c>mail_sent</c>, <c>mail_unclear</c>, <c>mail_changed</c>, <c>public_url_missing</c>; at its field
-    /// <c>required</c>, <c>mail_bad_address</c>, <c>too_long</c>, <c>nothing_to_send</c>; <c>mail_too_large</c>.
+    /// <c>required</c>, <c>mail_bad_address</c>, <c>recipient_fixed</c>, <c>too_long</c>, <c>nothing_to_send</c>; <c>mail_too_large</c>.
     /// </exception>
     public async Task<DispatchDto> SendAsync(Guid documentAppId, DispatchInput input, bool automatic = false, CancellationToken ct = default)
     {
@@ -125,9 +126,18 @@ public sealed class DocumentDispatchService
             throw new BizException("mail_not_configured", "dispatch.Error.NoMail");
         }
 
-        var to = Addresses(input.To ?? await _documents.RecipientAsync(document, type, ct), nameof(DispatchInput.To))
-                 ?? throw new BizException("required", "dispatch.Error.NoAddress") { Field = nameof(DispatchInput.To) };
-        var cc = Addresses(input.Cc ?? _settings.Get(CopyToSetting), nameof(DispatchInput.Cc));
+        var (customer, copyTo) = (await _documents.RecipientAsync(document, type, ct), _settings.Get(CopyToSetting));
+        var isFixed = await _documents.HidesPricesAsync(documentAppId, type, ct);
+        if (isFixed)
+        {
+            // with any other address the person would send the prices to themselves
+            RequireAmong(input.To, customer, nameof(DispatchInput.To));
+            RequireAmong(input.Cc, copyTo, nameof(DispatchInput.Cc));
+        }
+
+        var to = Addresses(input.To ?? customer, nameof(DispatchInput.To))
+                 ?? throw new BizException("required", isFixed ? "dispatch.Error.NoCustomerAddress" : "dispatch.Error.NoAddress") { Field = nameof(DispatchInput.To) };
+        var cc = Addresses(input.Cc ?? copyTo, nameof(DispatchInput.Cc));
         var text = await TextAsync(document, type, ct);
 
         // only what is null comes from the template: an empty field is what the person wants, and no mail goes without a subject
@@ -375,6 +385,16 @@ public sealed class DocumentDispatchService
 
         // a link in a subject would stand in every log
         return new RenderedMail(DispatchText.Subject(text.Subject.Replace(DispatchText.Link, string.Empty, StringComparison.Ordinal)), DispatchText.Body(text.Body));
+    }
+
+    /// <summary>Refuses an address that is none of <paramref name="allowed"/>.</summary>
+    private static void RequireAmong(string? given, string? allowed, string field)
+    {
+        var known = MailLimits.Split(allowed);
+        if (MailLimits.Split(given).Any(a => !known.Contains(a, StringComparer.OrdinalIgnoreCase)))
+        {
+            throw new BizException("recipient_fixed", "dispatch.Error.RecipientFixed") { Field = field };
+        }
     }
 
     /// <summary>The addresses of a field, every one checked; null for none.</summary>

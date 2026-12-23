@@ -159,6 +159,11 @@ internal sealed class DocumentOutput(IBizHost host, IDocuments documents, IDocum
             .Select(a => a.Sha256)
             .FirstOrDefaultAsync(ct) ?? throw NoFile();
 
+    /// <summary>Whether the paper stored at the issue shows prices; the caller has checked that the document may be read.</summary>
+    internal async Task<bool> ShowsPricesAsync(Guid appId, CancellationToken ct) =>
+        await ArtifactAsync(appId, DocumentArtifactKind.PrintModel, ct) is { } artifact
+        && JsonSerializer.Deserialize<StoredPrintModel>(artifact.Content, StoredPrintModel.Json) is { Document.ShowPrices: true };
+
     /// <summary>The print model stored at the issue, with the logo of that day. The caller has checked that the paper may be read.</summary>
     internal async Task<(PrintDocument Document, PrintStationery Stationery)> StoredAsync(Guid appId, CancellationToken ct)
     {

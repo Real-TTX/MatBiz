@@ -90,6 +90,8 @@
   "dispatch.Error.Cancelled": "The document is cancelled and is not sent any more.",
   "dispatch.Error.NoMail": "Set up the sending of mails first.",
   "dispatch.Error.NoAddress": "Enter a mail address.",
+  "dispatch.Error.NoCustomerAddress": "Enter a mail address at the customer first.",
+  "dispatch.Error.RecipientFixed": "You can send this document only to the customer, because it shows prices.",
   "dispatch.Error.NoSubject": "Enter a subject.",
   "dispatch.Error.BadAddress": "“{0}” is no mail address.",
   "dispatch.Error.Nothing": "Send the files or the link with it.",

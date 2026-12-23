@@ -51,10 +51,12 @@ public sealed class SendModel(IServiceProvider services, DocumentDispatchService
         write: true,
         async () =>
         {
+            Proposal = await dispatches.ProposeAsync(Id, ct);
             try
             {
-                // an empty field is what the person wants, not the proposal
-                var sent = await dispatches.SendAsync(Id, new DispatchInput(To ?? string.Empty, Cc ?? string.Empty, Subject ?? string.Empty, Body ?? string.Empty, IncludeLink, AttachFiles, Attempt), automatic: false, ct);
+                // an empty field is what the person wants, not the proposal; only recipients nobody may change post nothing
+                var empty = Proposal.RecipientFixed ? null : string.Empty;
+                var sent = await dispatches.SendAsync(Id, new DispatchInput(To ?? empty, Cc ?? empty, Subject ?? string.Empty, Body ?? string.Empty, IncludeLink, AttachFiles, Attempt), automatic: false, ct);
                 Flash(T("dispatch.Send.Done", sent.To ?? string.Empty));
                 return Redirect(DispatchView.Href(Id));
             }
@@ -67,7 +69,6 @@ public sealed class SendModel(IServiceProvider services, DocumentDispatchService
             catch (BizException ex) when (Refusal(ex) is null)
             {
                 AddError(ex.Field, T(ex.TextKey, [.. ex.Args]));
-                Proposal = await dispatches.ProposeAsync(Id, ct);
                 return Page();
             }
         },

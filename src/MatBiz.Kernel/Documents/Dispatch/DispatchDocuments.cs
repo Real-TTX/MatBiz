@@ -57,6 +57,13 @@ internal sealed class DispatchDocuments(
         return (document, type);
     }
 
+    /// <summary>
+    /// Whether the paper stored for the document shows prices the one who acts may not see (a delivery note with the prices of its order, W-02): they get no link to it and
+    /// send it to nobody but the customer. What counts is the stored paper, not what the setting says today.
+    /// </summary>
+    public async Task<bool> HidesPricesAsync(Guid appId, DocumentTypeDefinition type, CancellationToken ct) =>
+        !type.ReadsPaperPrices(host.Actor) && await output.ShowsPricesAsync(appId, ct);
+
     /// <summary>Refuses a draft and a document that was cancelled.</summary>
     public static void RequireIssued(DocumentPhase phase, DateTime? issuedAt)
     {

@@ -77,7 +77,8 @@ internal static class DispatchServices
             sp.GetRequiredService<ICompanyClock>()));
         services.AddScoped<IMailCheck>(sp => new DispatchMailCheck(sp.GetRequiredService<KernelDbContext>()));
         services.TryAddScoped(sp => new DispatchMailHandler(sp.GetRequiredService<DocumentDispatchService>()));
-        services.TryAddScoped(sp => new DispatchActions(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>()));
+        services.TryAddScoped(sp => new DispatchActions(
+            sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<DispatchDocuments>()));
         services.TryAddScoped(sp => new DispatchTab(sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>()));
     }
 }
@@ -122,8 +123,10 @@ internal sealed class DispatchMailCheck(KernelDbContext db) : IMailCheck
             : null;
 }
 
-/// <summary>The buttons "Senden" and "Freigeben" at an issued document of a type that can be sent, for who may write it.</summary>
-internal sealed class DispatchActions(IBizHost host, KernelDbContext db, IDocumentTypes types) : IRecordActions
+/// <summary>
+/// The buttons "Senden" and "Freigeben" at an issued document of a type that can be sent, for who may write it; "Freigeben" not for who may not see the prices on its paper.
+/// </summary>
+internal sealed class DispatchActions(IBizHost host, KernelDbContext db, IDocumentTypes types, DispatchDocuments documents) : IRecordActions
 {
     public string RecordType => DocumentRecord.Type;
 
@@ -146,11 +149,8 @@ internal sealed class DispatchActions(IBizHost host, KernelDbContext db, IDocume
         var isNext = document.LastSentDate is null && on.All(t => !t.Definition.Predecessors.Contains(type.Id));
         var id = record.Id.ToString("D");
         string T(string key) => Text.In(host.Actor.Language, key);
-        return
-        [
-            new RecordActionDto("doc.send", T("dispatch.Action.Send"), "mail", "/doc/Send?id=" + id, Tone: isNext ? RecordTone.Primary : RecordTone.Neutral),
-            new RecordActionDto("doc.share", T("dispatch.Action.Share"), "share", "/doc/Share?id=" + id),
-        ];
+        var send = new RecordActionDto("doc.send", T("dispatch.Action.Send"), "mail", "/doc/Send?id=" + id, Tone: isNext ? RecordTone.Primary : RecordTone.Neutral);
+        return await documents.HidesPricesAsync(record.Id, type, ct) ? [send] : [send, new RecordActionDto("doc.share", T("dispatch.Action.Share"), "share", "/doc/Share?id=" + id)];
     }
 }
 

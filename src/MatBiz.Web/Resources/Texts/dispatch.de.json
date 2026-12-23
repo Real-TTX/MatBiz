@@ -90,6 +90,8 @@
   "dispatch.Error.Cancelled": "Der Beleg ist storniert und wird nicht mehr versendet.",
   "dispatch.Error.NoMail": "Richte zuerst den Mailversand ein.",
   "dispatch.Error.NoAddress": "Trage eine Mailadresse ein.",
+  "dispatch.Error.NoCustomerAddress": "Trage zuerst beim Kunden eine Mailadresse ein.",
+  "dispatch.Error.RecipientFixed": "Diesen Beleg kannst du nur an den Kunden senden, weil er Preise zeigt.",
   "dispatch.Error.NoSubject": "Trage einen Betreff ein.",
   "dispatch.Error.BadAddress": "„{0}“ ist keine Mailadresse.",
   "dispatch.Error.Nothing": "Schicke die Dateien oder den Link mit.",
