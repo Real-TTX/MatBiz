@@ -1,5 +1,6 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
@@ -65,6 +66,21 @@ public abstract class DocumentPageModel(IServiceProvider services) : UiPageModel
         var here = Request.Path.Value ?? "/";
         var slash = here.TrimEnd('/').LastIndexOf('/');
         return slash > 0 ? here[..slash] : here;
+    }
+
+    /// <summary>
+    /// The answer to a post for the document <paramref name="id"/> that is no draft any more (sent or cancelled in another window, also while the
+    /// post waited for that): its view, which says that nothing was saved. Null for a draft, a new document and the script, which draws no form.
+    /// </summary>
+    protected async Task<IActionResult?> FixedAsync(DocumentTypeDto type, Guid? id, CancellationToken ct)
+    {
+        if (WantsJson || id is not { } key || await Documents.GetAsync(key, ct) is not { } stored || stored.TypeId != TypeId || stored.Phase == DocumentPhase.Draft)
+        {
+            return null;
+        }
+
+        FlashError(T("doc.Editor.Fixed"));
+        return Redirect(ListHref(type) + "/Details?id=" + key);
     }
 
     /// <summary>Whether the request asks for JSON (the script of the editor) rather than the page.</summary>

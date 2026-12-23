@@ -187,10 +187,11 @@ internal sealed class DocumentEditor(
         var lines = new List<DocumentLineInput>();
         foreach (var line in input.Lines ?? [])
         {
-            if (agreed(line))
+            if (agreed(line) is { } origin)
             {
-                // the price agreed in the document before (an order, a quote) stays; it is no price of the item, and the hint says where it comes from
-                lines.Add(line with { PriceSource = Text.In(Actor.Language, AgreedKey) });
+                // the price agreed in the document before (an order, a quote) stays; it is no price of the item, and the hint says where it comes
+                // from, but only to somebody who may read that document
+                lines.Add(line with { PriceSource = origin.Readable ? Text.In(Actor.Language, AgreedKey) : string.Empty });
                 continue;
             }
 
@@ -232,10 +233,10 @@ internal sealed class DocumentEditor(
         var changed = new List<Guid>();
         var missing = new List<Guid>();
         var agreed = await AgreedAsync(after with { Id = after.Id ?? before.Id }, ct);
-        var percents = before.PriceMode != after.PriceMode && (after.Lines ?? []).Any(agreed) ? await PercentsAsync(typeId, after, ct) : null;
+        var percents = before.PriceMode != after.PriceMode && (after.Lines ?? []).Any(l => agreed(l) is not null) ? await PercentsAsync(typeId, after, ct) : null;
         foreach (var line in after.Lines ?? [])
         {
-            if (agreed(line))
+            if (agreed(line) is not null)
             {
                 // an agreed price stays through quantity, date and contact; only the price mode converts it, with the core's decision of the line
                 if (line.Id is { } sourced && old.TryGetValue(sourced, out var stored) && stored.UnitPrice == line.UnitPrice && percents is not null)
@@ -339,10 +340,10 @@ internal sealed class DocumentEditor(
         var kept = new List<Guid>();
         var numbered = input with { Lines = [.. (input.Lines ?? []).Select(l => l.Id is { } id && id != Guid.Empty ? l : l with { Id = Guid.CreateVersion7() })] };
         var agreed = await AgreedAsync(numbered, ct);
-        var percents = input.PriceMode != priceMode && numbered.Lines.Any(agreed) ? await PercentsAsync(typeId, numbered, ct) : null;
+        var percents = input.PriceMode != priceMode && numbered.Lines.Any(l => agreed(l) is not null) ? await PercentsAsync(typeId, numbered, ct) : null;
         foreach (var line in numbered.Lines)
         {
-            if (agreed(line) && percents is not null)
+            if (agreed(line) is not null && percents is not null)
             {
                 // an agreed price is converted with the core's decision of the line (0 % stays as it is); without a decision it stays and is named
                 var (converted, undecided) = Convert(line, priceMode, percents);
@@ -485,20 +486,20 @@ internal sealed class DocumentEditor(
     }
 
     /// <summary>
-    /// Which lines of <paramref name="input"/> carry an agreed price: a line made from a line of a document before it (an order, a quote, the original
-    /// of a counter document) while it still has the item of that line, as both are stored in the chain of the document. Another item, or a source
-    /// that is not in the chain, makes the price the item's again. The core answers it for every person alike: who may not read the quote does not
-    /// change what was agreed in it.
+    /// The line before that a line of <paramref name="input"/> has its agreed price from; null for a price that is not agreed. A line made from a
+    /// line of a document before it (an order, a quote, the original of a counter document) keeps that price while it still has the item of that
+    /// line, as both are stored in the chain of the document. Another item, or a source that is not in the chain, makes the price the item's again.
+    /// The price is the same for every person: who may not read the quote does not change what was agreed in it, and is not told of it.
     /// </summary>
-    private async Task<Func<DocumentLineInput, bool>> AgreedAsync(DocumentInput input, CancellationToken ct)
+    private async Task<Func<DocumentLineInput, LineOrigin?>> AgreedAsync(DocumentInput input, CancellationToken ct)
     {
         if (input.Id is not { } id || (input.Lines ?? []).All(l => l.SourceLineId is null))
         {
-            return _ => false;
+            return _ => null;
         }
 
-        var before = await origins.ItemsBeforeAsync(id, ct);
-        return line => line.SourceLineId is { } source && line.Kind == DocumentLineKind.Item && before.TryGetValue(source, out var item) && item == line.ItemId;
+        var before = await origins.LinesBeforeAsync(id, ct);
+        return line => line.SourceLineId is { } source && line.Kind == DocumentLineKind.Item && before.TryGetValue(source, out var origin) && origin.ItemId == line.ItemId ? origin : null;
     }
 
     public async Task<DocumentMarginDto?> MarginAsync(string typeId, DocumentInput input, CancellationToken ct = default)

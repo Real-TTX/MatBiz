@@ -4,12 +4,14 @@ using MatBiz.Contracts.Records;
 using MatBiz.Contracts.Sales;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Audit;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Sales;
 using MatBiz.Tests.Documents.Editing;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Sales;
@@ -284,6 +286,86 @@ public sealed class SalesPageTests(SalesFactory app)
         Assert.DoesNotContain("nicht gespeichert", await client.AssertPageAsync(view), StringComparison.Ordinal);
         var stored = (await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!;
         Assert.Equal(("sent", sent.Revision, sent.Subject, 2m), (stored.State, stored.Revision, stored.Subject, stored.Lines[0].Quantity));
+    }
+
+    [DatabaseFact]
+    public async Task A_post_that_waits_while_the_quote_is_sent_opens_its_view_too()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        foreach (var (page, handler) in new[] { ("Edit", "Save"), ("Edit", "Action&action=" + QuoteActions.Send), ("Edit", "Delete"), ("Line", "Save"), ("Line", "Delete") })
+        {
+            var draft = await app.QuoteAsync(admin);
+            var isLine = page == "Line";
+            var address = $"/sales/Quotes/{page}?id={draft.Id}" + (isLine ? "&line=" + draft.Lines[0].Id : string.Empty);
+            var form = EditorForms.FormOf(await RawAsync(client, address), isLine ? "line-form" : "doc-form");
+            form[isLine ? "Line.Quantity" : "Input.Subject"] = "99";
+
+            // another connection holds the row; the one who sends waits for it, then the post, which has read a draft
+            var (sent, response) = await app.AsAsync(admin, async sp =>
+            {
+                var db = sp.GetRequiredService<KernelDbContext>();
+                await using var holding = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"kernel\".\"Document\" WHERE \"AppId\" = {draft.Id} FOR UPDATE");
+                var sending = app.ActAsync(admin, draft, QuoteActions.Send);
+                await WaitingAsync(db, 1, sending);
+                var posting = client.PostFormAsync("/sales/Quotes/Edit", form, address + "&handler=" + handler);
+                await WaitingAsync(db, 2, posting);
+                await holding.RollbackAsync();
+                return (await sending, await posting);
+            });
+            using (response)
+            {
+                var view = "/sales/Quotes/Details?id=" + draft.Id;
+                Assert.Equal((page, handler, HttpStatusCode.Redirect, view), (page, handler, response.StatusCode, response.Headers.Location?.ToString()));
+                Assert.Contains("deine \u00c4nderung wurde nicht gespeichert", await client.AssertPageAsync(view), StringComparison.Ordinal);
+                var stored = (await app.DocsAsync(admin, d => d.GetAsync(draft.Id)))!;
+                Assert.Equal(("sent", sent.Revision, draft.Subject, 2m), (stored.State, stored.Revision, stored.Subject, stored.Lines.Single().Quantity));
+            }
+        }
+    }
+
+    /// <summary>Until <paramref name="count"/> connections to the database of the tests wait for a lock, <paramref name="last"/> being the last of them.</summary>
+    private static async Task WaitingAsync(KernelDbContext db, int count, Task last)
+    {
+        for (var round = 0; round < 600; round++)
+        {
+            Assert.False(last.IsCompleted, "The call went through without waiting.");
+
+            // inside a transaction the list of the connections stays as it was first read, without the ones opened since
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_stat_clear_snapshot()");
+            if (await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0").SingleAsync() >= count)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Nobody waits, and the call does not end.");
+    }
+
+    [DatabaseFact]
+    public async Task The_page_of_a_line_names_a_quote_only_to_somebody_who_may_read_it()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var item = await app.ItemAsync(admin, "A-00100", "Subwoofer", 100m);
+        var quote = await app.SentQuoteAsync(admin, SalesFactory.Line(item, 2m) with { UnitPrice = 90m });
+        var order = await app.SalesAsync(admin, s => s.ToOrderAsync(quote.Id));
+        var address = $"/sales/Orders/Line?id={order.Id}&line={order.Lines[0].Id}";
+        const string Hint = "aus dem Vorg\u00e4nger";
+        foreach (var (actor, named) in new[] { (admin, true), (TestActors.Person(company, SalesModule.OrdersRead, SalesModule.OrdersWrite), false) })
+        {
+            using var client = app.ClientAs(actor);
+            var html = await RawAsync(client, address);
+            Assert.Equal(named, WebUtility.HtmlDecode(html).Contains(Hint, StringComparison.Ordinal));
+            var form = EditorForms.FormOf(html, "line-form");
+            form["Line.Quantity"] = "1";
+            var (status, answer) = await client.PostForJsonAsync(address, form, address + "&handler=Calculate");
+            Assert.Equal((HttpStatusCode.OK, "90,00"), (status, answer.GetProperty("unitPrice").GetString()));
+            Assert.Equal((named ? Hint : null, named ? Hint : string.Empty), (answer.GetProperty("priceHint").GetString(), answer.GetProperty("priceSource").GetString()));
+        }
     }
 
     /// <summary>The message at the field of the reason of a cancellation.</summary>

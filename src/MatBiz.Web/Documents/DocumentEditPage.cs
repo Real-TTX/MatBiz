@@ -13,6 +13,7 @@ using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace MatBiz.Web.Documents;
 
@@ -511,8 +512,8 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
     /// <summary>
     /// Runs a handler that posts the form: type, right, the form read; another contact named in the picker is taken first. A document that is no
-    /// draft any more (sent or cancelled in another window meanwhile) is never drawn as a form: its view opens and says that nothing was saved. A
-    /// refusal of the core is 403/404 only for the page itself; every other one stands at its field.
+    /// draft any more (sent or cancelled in another window, before the post or while it waited) is never drawn as a form
+    /// (<see cref="DocumentPageModel.FixedAsync"/>). A refusal of the core is 403/404 only for the page itself; every other one stands at its field.
     /// </summary>
     private async Task<IActionResult> RunAsync(Func<DocumentTypeDto, DocumentBinding, Task<IActionResult>> handler, CancellationToken ct)
     {
@@ -528,15 +529,17 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
         try
         {
-            if (!WantsJson && Id is { } id && await Documents.GetAsync(id, ct) is { } stored && stored.TypeId == TypeId && stored.Phase != DocumentPhase.Draft)
+            if (await FixedAsync(type, Id, ct) is { } view)
             {
-                FlashError(T("doc.Editor.Fixed"));
-                return Redirect(ListHref(type) + "/Details?id=" + id);
+                return view;
             }
 
             var binding = await BindAsync(type, ct);
             binding = await TakeContactAsync(type, binding, ct);
-            return await handler(type, binding);
+            var answer = await handler(type, binding);
+
+            // the save may have waited for the one who was issuing it
+            return answer is PageResult ? await FixedAsync(type, Id, ct) ?? answer : answer;
         }
         catch (BizException ex) when (Refusal(ex) is { } refused && ex.Field is null)
         {
@@ -550,6 +553,11 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 {
                     StatusCode = StatusCodes.Status422UnprocessableEntity,
                 };
+            }
+
+            if (await FixedAsync(type, Id, ct) is { } view)
+            {
+                return view;
             }
 
             ClearPosted();

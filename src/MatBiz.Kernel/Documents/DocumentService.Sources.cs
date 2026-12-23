@@ -10,24 +10,32 @@ namespace MatBiz.Kernel.Documents;
 /// </summary>
 internal interface IDocumentOrigins
 {
-    /// <summary>The item of each line of the documents before <paramref name="appId"/>, by the id of the line; empty for a document that is not stored.</summary>
-    Task<IReadOnlyDictionary<Guid, Guid?>> ItemsBeforeAsync(Guid appId, CancellationToken ct);
+    /// <summary>The lines of the documents before <paramref name="appId"/>, by the id of the line; empty for a document that is not stored.</summary>
+    Task<IReadOnlyDictionary<Guid, LineOrigin>> LinesBeforeAsync(Guid appId, CancellationToken ct);
 }
+
+/// <summary>A line of a document before the one at hand.</summary>
+/// <param name="ItemId">Its item; null for none.</param>
+/// <param name="Readable">Whether the person may read its document, as the chain shows it; only then a page says that there is one.</param>
+internal sealed record LineOrigin(Guid? ItemId, bool Readable);
 
 /// <summary>What a document was made from, for the rules of the modules (<see cref="DocumentValidationContext.SourcesAsync"/>), and the dates its type has (V-06).</summary>
 internal sealed partial class DocumentService : IDocumentOrigins
 {
-    async Task<IReadOnlyDictionary<Guid, Guid?>> IDocumentOrigins.ItemsBeforeAsync(Guid appId, CancellationToken ct)
+    async Task<IReadOnlyDictionary<Guid, LineOrigin>> IDocumentOrigins.LinesBeforeAsync(Guid appId, CancellationToken ct)
     {
         var document = await db.Set<Document>().AsNoTracking().Where(d => d.AppId == appId).Select(d => new { d.Id, d.TypeId }).FirstOrDefaultAsync(ct);
         if (document is null)
         {
-            return new Dictionary<Guid, Guid?>();
+            return new Dictionary<Guid, LineOrigin>();
         }
 
         Read(document.TypeId);
         var before = await WalkAsync(document.Id, back: true, ct);
-        return await db.Set<DocumentLine>().AsNoTracking().Where(l => before.Contains(l.DocumentId)).ToDictionaryAsync(l => l.AppId, l => l.ItemAppId, ct);
+        var readable = types.On(Actor.CompanyId).Where(t => Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id).ToHashSet(StringComparer.Ordinal);
+        return await db.Set<DocumentLine>().AsNoTracking().Where(l => before.Contains(l.DocumentId))
+            .Select(l => new { l.AppId, l.ItemAppId, l.Document!.TypeId })
+            .ToDictionaryAsync(l => l.AppId, l => new LineOrigin(l.ItemAppId, readable.Contains(l.TypeId)), ct);
     }
 
     /// <summary>

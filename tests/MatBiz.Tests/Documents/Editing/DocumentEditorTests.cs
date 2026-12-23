@@ -403,7 +403,9 @@ public sealed class DocumentEditorTests(EditorFactory app)
         var clerk = TestActors.Person(company, EditorTestModule.OrdersRead, EditorTestModule.OrdersWrite);
         Assert.Empty((await app.DocsAsync(clerk, d => d.ChainAsync(order.Id))).Predecessors);
         var theirs = await app.EditorAsync(clerk, e => e.RepriceAsync(Order, input with { Lines = [line with { Quantity = 4m, PriceSource = string.Empty }] }));
-        Assert.Equal(13m, theirs.Lines[0].UnitPrice);
+        Assert.Equal((string.Empty, 13m), (theirs.Lines[0].PriceSource, theirs.Lines[0].UnitPrice));
+        var looked = await app.EditorAsync(clerk, e => e.RepriceAsync(Order, input, recognise: true));
+        Assert.Equal((string.Empty, 13m), (looked.Lines[0].PriceSource, looked.Lines[0].UnitPrice));
         var moved = await app.EditorAsync(clerk, e => e.FollowPricesAsync(Order, input, input with { ContactId = dealer, DocumentDate = new DateOnly(2027, 1, 4) }));
         Assert.Equal((13m, 0), (moved.Input.Lines[0].UnitPrice, moved.Changed.Count));
 

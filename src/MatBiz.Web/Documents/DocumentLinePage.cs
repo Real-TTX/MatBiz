@@ -8,6 +8,7 @@ using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatUi.Razor;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace MatBiz.Web.Documents;
 
@@ -259,7 +260,10 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
                 return Redirect(DocumentHref(type, document.Id, null));
             }
 
-            return await handler(type, document);
+            var answer = await handler(type, document);
+
+            // the save may have waited for the one who was issuing the document: the line is not drawn as a form then
+            return answer is PageResult && HttpMethods.IsPost(Request.Method) ? await FixedAsync(type, document.Id, ct) ?? answer : answer;
         }
         catch (BizException ex) when (Refusal(ex) is { } refused && ex.Field is null)
         {

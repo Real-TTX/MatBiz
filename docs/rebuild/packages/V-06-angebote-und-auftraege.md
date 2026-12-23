@@ -188,8 +188,9 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
     ausgestellt" meint, fragt immer `IssuedAt`.
   - Ein Übergang speichert einen Grund nur, wenn seine Aktion einen verlangt oder anbietet; der Editor schickt sein Feld mit jedem Knopf.
   - Vereinbarte Preise bleiben auch bei dem, der den Beleg davor nicht lesen darf: Der Editor fragt den Kern (`IDocumentOrigins`, nur im Kern).
-    `ChainAsync` und die API verraten nichts davon.
-  - Editor und Positionsseite: Ist der Beleg inzwischen kein Entwurf mehr, öffnet sich seine Ansicht und sagt, dass nichts gespeichert wurde.
+    `ChainAsync` verrät nichts davon, und „aus dem Vorgänger" steht nur bei dem am Preis, der ihn lesen darf.
+  - Editor und Positionsseite: Ist der Beleg inzwischen kein Entwurf mehr, öffnet sich seine Ansicht und sagt, dass nichts gespeichert
+    wurde, auch wenn das Speichern auf das Ausstellen gewartet hat (`DocumentPageModel.FixedAsync`).
 - **Listen und Ansichten:** `ListSource.Describe` darf `null` antworten (kein Leserecht); `ListCatalog` lässt die Liste dann weg.
 - **„Zu erledigen":** Ein Punkt verlangt auch das Leserecht seiner Datensatzart, wie es K-17 für Benachrichtigungen hält. `RecordType(…, decideRight:)`
   nennt ein Recht, das ohne Leserecht genügt (`staff.approve`: Wer nur entscheidet, kommt allein über den Punkt zum Antrag).
