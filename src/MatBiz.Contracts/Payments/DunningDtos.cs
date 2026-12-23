@@ -181,7 +181,7 @@ public sealed record DunningNoticeDetailDto : DunningNoticeDto
     /// <summary>Whether a letter of now would ask for less for its invoices (something was paid or credited since then): it is not sent any more, the next run asks for what is open.</summary>
     public bool Changed { get; init; }
 
-    /// <summary>Of a letter that <see cref="Changed"/>: whether no run asks for its invoices again, for they have the last level.</summary>
+    /// <summary>Of a letter with <c>changed</c>: whether no run asks for its invoices again, for they have the last level.</summary>
     public bool IsLast { get; init; }
 
     /// <summary>Whether the PDF is stored.</summary>

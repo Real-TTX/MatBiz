@@ -6942,6 +6942,13 @@
                 "format": "uuid"
               }
             }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -13709,7 +13716,11 @@
           },
           "changed": {
             "type": "boolean",
-            "description": "Whether less is open now than the letter asks for: it is not sent any more, the next run asks for what is open."
+            "description": "Whether a letter of now would ask for less for its invoices (something was paid or credited since then): it is not sent any more, the next run asks for what is open."
+          },
+          "isLast": {
+            "type": "boolean",
+            "description": "Of a letter with \u0060changed\u0060: whether no run asks for its invoices again, for they have the last level."
           },
           "hasPdf": {
             "type": "boolean",
