@@ -52,6 +52,16 @@ public sealed class DiscountShareTests
     }
 
     [Fact]
+    public void A_draft_of_a_correction_counts_by_the_value_of_its_pieces()
+    {
+        // two lines of 1000.00 less 200.00, drafts take back the first one: the second has its 100.00
+        Assert.Equal(100m, DiscountShare.OfSuccessor(200m, [new DiscountLine(10m, 100m, 0m, 0m, 0m, -10m, -10m), new DiscountLine(10m, 100m, 0m, 10m, 10m)], 0m, 0m));
+
+        // 10 x 100.00 less 100.00, 3 taken back with 30.00 and 2 in a draft: 50.00 for the other 5
+        Assert.Equal(50m, DiscountShare.OfSuccessor(100m, [new DiscountLine(10m, 100m, 0m, 5m, 5m, -5m, -2m)], -30m, 0m));
+    }
+
+    [Fact]
     public void A_discount_changed_by_hand_is_caught_up_and_never_turned_around()
     {
         // 10 x 100.00 less 100.00, 5 pieces billed with a discount changed by hand

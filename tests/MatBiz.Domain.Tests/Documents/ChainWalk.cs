@@ -21,6 +21,15 @@ internal interface IChainBook
     /// <summary>An issued counter document: the quantities per line, or everything that is left.</summary>
     Task<WalkDocument> CounterAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities);
 
+    /// <summary>A draft of a counter document, some of its quantities then changed by hand (both with the sign of the line it takes back).</summary>
+    Task<WalkDocument> CounterDraftAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities, IReadOnlyDictionary<Guid, decimal>? byHand);
+
+    /// <summary>Issues the draft of a counter document.</summary>
+    Task<WalkDocument> IssueAsync(WalkDocument draft);
+
+    /// <summary>Deletes the draft of a counter document.</summary>
+    Task DeleteAsync(WalkDocument draft);
+
     /// <summary>Takes an issued note out of use, without a counter document.</summary>
     Task WithdrawAsync(WalkDocument note);
 }
@@ -38,6 +47,8 @@ internal sealed record WalkDocument(Guid Id, string Type, IReadOnlyList<WalkLine
 /// One random chain of documents: one or two notes, orders and deliveries in parts, bills from any of them, corrections and cancellations of
 /// each, then everything that is still open is billed. The walk keeps its own account of the pieces and of the money and holds after every
 /// step that no piece stands billed twice, and at the end that the bills less their corrections give the total of the notes less theirs.
+/// With drafts, counter documents lie around for a while too, right ones, some turned around by hand and some that take back the same pieces
+/// as another, until they are issued or deleted.
 /// </summary>
 internal sealed class ChainWalk
 {
@@ -50,13 +61,17 @@ internal sealed class ChainWalk
     private readonly Random _random;
     private readonly List<Paper> _papers = [];
     private readonly List<Position> _notes = [];
+    private readonly List<(Paper Paper, WalkDocument Document, int Number)> _drafts = [];
+    private readonly bool _withDrafts;
+    private int _numbers;
     private bool _amount;
     private decimal _step = 1m;
 
-    private ChainWalk(IChainBook book, int seed)
+    private ChainWalk(IChainBook book, int seed, bool drafts)
     {
         _book = book;
         _random = new Random(seed);
+        _withDrafts = drafts;
     }
 
     /// <summary>What happened, one line per document: the same for the rules and for the server.</summary>
@@ -65,10 +80,13 @@ internal sealed class ChainWalk
     /// <summary>How many cents the bills are off the notes, and how many documents were written.</summary>
     public (decimal Off, int Documents) Result { get; private set; }
 
-    /// <summary>Walks the chain of <paramref name="seed"/> with up to <paramref name="steps"/> documents before everything is billed.</summary>
-    public static async Task<ChainWalk> RunAsync(IChainBook book, int seed, int steps = 12)
+    /// <summary>
+    /// Walks the chain of <paramref name="seed"/> with up to <paramref name="steps"/> documents before everything is billed, with
+    /// <paramref name="drafts"/> of counter documents among them or without.
+    /// </summary>
+    public static async Task<ChainWalk> RunAsync(IChainBook book, int seed, int steps = 12, bool drafts = false)
     {
-        var walk = new ChainWalk(book, seed);
+        var walk = new ChainWalk(book, seed, drafts);
         try
         {
             await walk.WalkAsync(steps);
@@ -90,14 +108,29 @@ internal sealed class ChainWalk
             Check();
         }
 
-        // bill whatever is open, in any order
+        // bill whatever is open, in any order; then what the drafts held, once they are issued or deleted
+        await BillAllAsync();
+        if (_drafts.Count > 0)
+        {
+            while (_drafts.Count > 0)
+            {
+                await SettleAsync();
+                Check();
+            }
+
+            await BillAllAsync();
+        }
+
+        Finish();
+    }
+
+    private async Task BillAllAsync()
+    {
         for (var bills = 0; await BillAsync(all: true); bills++)
         {
             Check();
             Hold(bills < 200, "the billing never ends");
         }
-
-        Finish();
     }
 
     // ------------------------------------------------------------------------------------------------------------- steps
@@ -145,8 +178,14 @@ internal sealed class ChainWalk
 
     private async Task StepAsync()
     {
-        switch (_random.Next(12))
+        switch (_random.Next(_withDrafts ? 18 : 12))
         {
+            case 12 or 13 or 14 or 15:
+                await DraftAsync();
+                break;
+            case 16 or 17:
+                await SettleAsync();
+                break;
             case 0 or 1 or 2:
                 await BillAsync(all: false);
                 break;
@@ -243,30 +282,92 @@ internal sealed class ChainWalk
 
     private async Task CounterAsync(string type)
     {
-        var standing = Standing(type);
-        if (standing.Count == 0)
+        if (ToTakeBack(type) is not { } paper)
         {
             return;
         }
 
-        var paper = standing[_random.Next(standing.Count)];
-        Dictionary<Guid, decimal>? quantities = null;
-        if (_random.Next(3) > 0)
-        {
-            quantities = [];
-            foreach (var line in paper.Lines.Where(l => l.Left > 0m))
-            {
-                var part = _step * _random.Next(0, (int)(line.Left / _step) + 1);
-                if (part > 0m)
-                {
-                    quantities[line.Id] = line.Sign * part;
-                }
-            }
+        var quantities = _random.Next(3) > 0 ? PartOf(paper) : null;
+        TakeBack(paper, await _book.CounterAsync(paper.Document, quantities));
+        Hold(quantities is not null || paper.Lines.All(l => Free(l) == 0m), "a cancellation takes back everything");
+    }
 
-            quantities = quantities.Count == 0 ? null : quantities;
+    /// <summary>
+    /// A draft of a counter document: as it is made, or one of its lines turned around or set to any quantity up to twice the line, so that it
+    /// takes back what another one takes back as well.
+    /// </summary>
+    private async Task DraftAsync()
+    {
+        if (ToTakeBack(NoteType, OrderType, SlipType, BillType) is not { } paper || PartOf(paper) is not { } quantities)
+        {
+            return;
         }
 
-        var counter = await _book.CounterAsync(paper.Document, quantities);
+        Dictionary<Guid, decimal>? byHand = null;
+        var kind = _random.Next(3);
+        if (kind > 0)
+        {
+            var line = paper.Lines.Where(l => quantities.ContainsKey(l.Id)).ElementAt(_random.Next(quantities.Count));
+            byHand = new() { [line.Id] = kind == 1 ? -quantities[line.Id] : line.Sign * _step * _random.Next(1, (int)(2m * line.Size / _step) + 1) };
+        }
+
+        var draft = await _book.CounterDraftAsync(paper.Document, quantities, byHand);
+        _drafts.Add((paper, draft, ++_numbers));
+        Log.Add($"draft {_numbers}: {Taking(paper, draft)}");
+    }
+
+    /// <summary>Issues a draft that takes back what is there to take back, or deletes it.</summary>
+    private async Task SettleAsync()
+    {
+        if (_drafts.Count == 0)
+        {
+            return;
+        }
+
+        var draft = _drafts[_random.Next(_drafts.Count)];
+        _drafts.Remove(draft);
+        var right = !draft.Paper.Withdrawn && draft.Paper.Lines.All(l => draft.Document.Lines.Where(d => d.Before == l.Id).All(d => d.Quantity * l.Sign < 0m && Math.Abs(d.Quantity) <= Free(l)));
+        if (right && _random.Next(3) > 0)
+        {
+            Log.Add($"draft {draft.Number} issued");
+            TakeBack(draft.Paper, await _book.IssueAsync(draft.Document));
+        }
+        else
+        {
+            await _book.DeleteAsync(draft.Document);
+            Log.Add($"draft {draft.Number} deleted");
+        }
+    }
+
+    /// <summary>A document with something left to take back, the drafts apart.</summary>
+    private Paper? ToTakeBack(params string[] types)
+    {
+        var standing = Standing(types).Where(p => p.Lines.Any(l => Free(l) > 0m)).ToList();
+        return standing.Count == 0 ? null : standing[_random.Next(standing.Count)];
+    }
+
+    /// <summary>Some of what is left of the lines of a document; null for nothing.</summary>
+    private Dictionary<Guid, decimal>? PartOf(Paper paper)
+    {
+        var quantities = new Dictionary<Guid, decimal>();
+        foreach (var line in paper.Lines.Where(l => Free(l) > 0m))
+        {
+            var part = _step * _random.Next(0, (int)(Free(line) / _step) + 1);
+            if (part > 0m)
+            {
+                quantities[line.Id] = line.Sign * part;
+            }
+        }
+
+        return quantities.Count == 0 ? null : quantities;
+    }
+
+    /// <summary>What neither issued counter documents nor drafts of them take back of a line; a draft turned around takes nothing.</summary>
+    private decimal Free(Position line) =>
+        Math.Max(0m, line.Left - _drafts.SelectMany(d => d.Document.Lines).Where(l => l.Before == line.Id).Sum(l => Math.Max(0m, -l.Quantity * line.Sign)));
+
+    private void TakeBack(Paper paper, WalkDocument counter)
+    {
         foreach (var back in counter.Lines)
         {
             var line = paper.Lines.Single(l => l.Id == back.Before);
@@ -274,12 +375,14 @@ internal sealed class ChainWalk
             line.Left -= Math.Abs(back.Quantity);
         }
 
-        Hold(quantities is not null || paper.Lines.All(l => l.Left == 0m), "a cancellation takes back everything");
         paper.Net += counter.Net;
         paper.Tax += counter.Tax;
         paper.Counters.Add(Lever([.. counter.Lines.Select(l => paper.Lines.Single(p => p.Id == l.Before).Value(Math.Abs(l.Quantity)))]));
-        Log.Add($"{Short(paper.Document.Type)} {paper.Number} takes back [{string.Join(' ', counter.Lines.Select(l => $"{paper.Lines.FindIndex(p => p.Id == l.Before)}:{Text(l.Quantity)}"))}] discount {Text(counter.DiscountAmount)} = {Text(counter.Net)}");
+        Log.Add(Taking(paper, counter));
     }
+
+    private static string Taking(Paper paper, WalkDocument counter) =>
+        $"{Short(paper.Document.Type)} {paper.Number} takes back [{string.Join(' ', counter.Lines.Select(l => $"{paper.Lines.FindIndex(p => p.Id == l.Before)}:{Text(l.Quantity)}"))}] discount {Text(counter.DiscountAmount)} = {Text(counter.Net)}";
 
     // ------------------------------------------------------------------------------------------------------------- the account of the walk
 

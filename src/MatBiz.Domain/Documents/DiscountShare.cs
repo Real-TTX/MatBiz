@@ -6,8 +6,9 @@ namespace MatBiz.Domain.Documents;
 /// <param name="DiscountPercent">Its own discount in percent.</param>
 /// <param name="Taken">What all those documents have of it, the document at hand included, with the sign of the line.</param>
 /// <param name="Now">What the document at hand has of it, with the sign of the line.</param>
-/// <param name="Countered">What counter documents took back of it, with the other sign.</param>
-public sealed record DiscountLine(decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal Taken, decimal Now, decimal Countered = 0m)
+/// <param name="Countered">What counter documents took back of it, drafts too, with the other sign.</param>
+/// <param name="CounterDrafted">The part of <paramref name="Countered"/> that only drafts take back.</param>
+public sealed record DiscountLine(decimal Quantity, decimal UnitPrice, decimal DiscountPercent, decimal Taken, decimal Now, decimal Countered = 0m, decimal CounterDrafted = 0m)
 {
     internal decimal Value(decimal quantity) => DocumentMath.LineAmount(quantity, UnitPrice, DiscountPercent);
 }
@@ -18,9 +19,16 @@ public sealed record DiscountLine(decimal Quantity, decimal UnitPrice, decimal D
 /// the next document instead of piling up, the last one takes what is left, and a deduction carries its share with the other sign, which keeps
 /// every rate as it was charged. A discount in percent needs none of this, and documents with an amount are never merged.
 /// </summary>
+/// <remarks>
+/// Pieces and money come from the same documents. The amount of an issued counter document counts as it stands; a draft may be turned around by
+/// hand or be there twice, so for it counts the value of the pieces the ledger grants it, never the amount it says.
+/// </remarks>
 public static class DiscountShare
 {
-    /// <summary>The discount of a counter document (with the other sign), <paramref name="others"/> being that of the other counter documents.</summary>
+    /// <summary>
+    /// The discount of a counter document (with the other sign), <paramref name="others"/> being that of the other issued counter documents.
+    /// Drafts count neither there nor in <see cref="DiscountLine.Taken"/>: each is worked out again at its own issue.
+    /// </summary>
     /// <exception cref="OverflowException">The amounts are at the limit of <see cref="decimal"/>.</exception>
     public static decimal OfCounter(decimal discount, IReadOnlyCollection<DiscountLine> lines, decimal others)
     {
@@ -34,13 +42,14 @@ public static class DiscountShare
     /// </summary>
     /// <param name="discount">The discount of the source.</param>
     /// <param name="lines">The item lines of the source.</param>
-    /// <param name="countered">What counter documents of the source took back of the discount, with the other sign.</param>
+    /// <param name="countered">What issued counter documents of the source took back of the discount, with the other sign.</param>
     /// <param name="granted">The discount on the documents made from the source before, less what their counter documents took back.</param>
     /// <exception cref="OverflowException">The amounts are at the limit of <see cref="decimal"/>.</exception>
     public static decimal OfSuccessor(decimal discount, IReadOnlyCollection<DiscountLine> lines, decimal countered, decimal granted)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var share = SoFar(discount, lines, countered) - granted;
+        var drafted = ByValue(discount, lines.Sum(l => l.Value(l.CounterDrafted)), lines.Sum(l => l.Value(l.Quantity)));
+        var share = SoFar(discount, lines, countered + drafted) - granted;
         var direction = Math.Sign(lines.Sum(l => l.Value(l.Now))) * Math.Sign(lines.Sum(l => l.Value(l.Quantity)));
         return Math.Sign(share) == -Math.Sign(discount) * (direction == 0 ? 1 : direction) ? 0m : share;
     }

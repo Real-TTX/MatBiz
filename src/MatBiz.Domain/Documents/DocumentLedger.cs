@@ -83,6 +83,9 @@ public sealed class DocumentLedger
     /// <summary>What counter documents of its own document take back of the line (drafts too): with the other sign.</summary>
     public decimal Countered(Guid line) => Find(line)?.Countered ?? 0m;
 
+    /// <summary>The part of <see cref="Countered"/> that only drafts take back, after the issued ones: at most what those leave.</summary>
+    public decimal CounterDrafted(Guid line) => Find(line)?.CounterDrafted ?? 0m;
+
     /// <summary>The lines of the documents that took from the line (issued less their counter documents, and drafts), one entry per line.</summary>
     public IReadOnlyList<(Guid Document, decimal Quantity)> Targets(Guid line) => Find(line)?.Targets ?? [];
 
@@ -196,7 +199,9 @@ public sealed class DocumentLedger
         var limit = left;
         foreach (var counter in _after[line.Id].Where(IsCounter).OrderBy(Moment))
         {
-            left -= Math.Min(left, entry.Size(-counter.Quantity));
+            var back = Math.Min(left, entry.Size(-counter.Quantity));
+            left -= back;
+            entry.CounterDrafted -= counter.Phase == DocumentPhase.Draft ? entry.Sign * back : 0m;
             limit = Math.Min(limit, Math.Max(left, held.Where(h => IsBefore(h.Line, counter)).Sum(h => h.Size)));
         }
 
@@ -217,6 +222,8 @@ public sealed class DocumentLedger
         public decimal Drafted { get; set; }
 
         public decimal Countered { get; set; }
+
+        public decimal CounterDrafted { get; set; }
 
         /// <summary>What the lines after this one may take in all: what is left after its counter documents, or what others hold of it, when that is more.</summary>
         public decimal Standing { get; set; }

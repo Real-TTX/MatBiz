@@ -128,6 +128,31 @@ public sealed class DocumentLedgerTests
     }
 
     [Fact]
+    public void What_only_drafts_take_back_is_told_apart_and_never_more_than_the_issued_ones_leave()
+    {
+        // 3 of 10 taken back; one draft turned around, two over 5 each: 7 are left for them, not 10 and not 5
+        var note = Line("note", null, 10m);
+        Back(note, 3m);
+        Assert.Equal((-3m, 0m), Countered(note));
+        foreach (var quantity in new[] { 5m, -5m, -5m })
+        {
+            _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = note, Quantity = quantity, Document = Guid.NewGuid(), TypeId = "note", Kind = DocumentKind.Correction });
+        }
+
+        Assert.Equal((-10m, -7m), Countered(note));
+
+        var deduction = Line("note", null, -4m);
+        _lines.Add(new ChainLine { Id = Guid.NewGuid(), Before = deduction, Quantity = 1m, Document = Guid.NewGuid(), TypeId = "note", Kind = DocumentKind.Correction });
+        Assert.Equal((1m, 1m), Countered(deduction));
+
+        (decimal All, decimal Drafts) Countered(Guid line)
+        {
+            var ledger = new DocumentLedger(_lines, "bill");
+            return (ledger.Countered(line), ledger.CounterDrafted(line));
+        }
+    }
+
+    [Fact]
     public void Drafts_count_and_the_document_at_hand_does_not()
     {
         var note = Line("note", null, 10m);

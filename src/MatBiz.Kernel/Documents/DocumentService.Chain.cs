@@ -25,7 +25,7 @@ internal sealed partial class DocumentService
         var type = Write(originalType.CounterTypeId ?? originalType.Id);
         await RequireFreeIdAsync(input.Id, ct);
         var items = original.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToDictionary(l => l.AppId);
-        var open = await CounterOpenAsync(items.Keys, null, ct);
+        var open = await CounterOpenAsync(items.Keys, null, drafts: true, ct);
 
         Dictionary<Guid, decimal> quantities;
         var partial = input.Lines is { Count: > 0 };
@@ -256,13 +256,14 @@ internal sealed partial class DocumentService
                 Lines = db.Set<DocumentLine>().Count(l => l.DocumentId == d.Id && l.Kind == DocumentLineKind.Item && l.SourceLineAppId != null),
             })
             .ToListAsync(ct);
-        var countered = await db.Set<Document>().AsNoTracking().Where(c => c.CounterOfAppId == source.AppId && c.Phase != DocumentPhase.Cancelled).SumAsync(c => c.DiscountAmount ?? 0m, ct);
+        var countered = await db.Set<Document>().AsNoTracking().Where(c => c.CounterOfAppId == source.AppId && c.Phase == DocumentPhase.Issued).SumAsync(c => c.DiscountAmount ?? 0m, ct);
         return ShareOf(() =>
         {
             // a document that has lines of other documents too (merged before that was refused) counts by the value of its lines from here
             var total = items.Sum(l => l.Amount);
             var granted = before.Sum(d => parts[d.AppId].Count() == d.Lines ? d.Discount + d.Countered : DiscountShare.ByValue(discount, parts[d.AppId].Sum(), total));
-            var lines = items.Select(l => new DiscountLine(l.Quantity, l.UnitPrice, l.DiscountPercent, ledger.Used(l.AppId), wanted.GetValueOrDefault(l.AppId), ledger.Countered(l.AppId))).ToList();
+            var lines = items.Select(l => new DiscountLine(
+                l.Quantity, l.UnitPrice, l.DiscountPercent, ledger.Used(l.AppId), wanted.GetValueOrDefault(l.AppId), ledger.Countered(l.AppId), ledger.CounterDrafted(l.AppId))).ToList();
             return DiscountShare.OfSuccessor(discount, lines, countered, granted);
         });
     }
@@ -348,10 +349,13 @@ internal sealed partial class DocumentService
         return new DocumentLedger(found.Values, targetTypeId, document);
     }
 
-    /// <summary>What may still be taken back of lines of an original, each with its sign, but for the counter document <paramref name="document"/>.</summary>
-    private async Task<Dictionary<Guid, decimal>> CounterOpenAsync(IReadOnlyCollection<Guid> lineIds, Guid? document, CancellationToken ct)
+    /// <summary>
+    /// What may still be taken back of lines of an original, each with its sign, but for the counter document <paramref name="document"/>; without
+    /// <paramref name="drafts"/> only issued counter documents count.
+    /// </summary>
+    private async Task<Dictionary<Guid, decimal>> CounterOpenAsync(IReadOnlyCollection<Guid> lineIds, Guid? document, bool drafts, CancellationToken ct)
     {
-        var after = (await ChainLinesAsync(lineIds, after: true, ct)).ToLookup(l => l.Before);
+        var after = (await ChainLinesAsync(lineIds, after: true, ct)).Where(l => drafts || l.Phase == DocumentPhase.Issued).ToLookup(l => l.Before);
         return (await ChainLinesAsync(lineIds, after: false, ct)).ToDictionary(l => l.Id, l => DocumentLedger.CounterOpen(l, after[l.Id], document));
     }
 

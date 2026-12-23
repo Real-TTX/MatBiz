@@ -385,8 +385,9 @@ internal sealed partial class DocumentService
 
     /// <summary>
     /// The amount discount of a counter document: the share of the value it takes back in the value of the original, so every rate goes back
-    /// as it was charged. Worked out over all counter documents so far less what the others have of it: a cent of rounding goes to the next
-    /// one, and the one that takes back the last quantity takes what is left. Together they take back the discount exactly once.
+    /// as it was charged. Worked out over the issued counter documents and this one, less what the others have of it: a cent of rounding goes to
+    /// the next one, and the one that takes back the last quantity takes what is left. Together they take back the discount exactly once. Other
+    /// drafts count neither with their pieces nor with their money: each is worked out again at its own issue.
     /// </summary>
     private async Task<decimal?> CounterDiscountAsync(Document counter, CancellationToken ct)
     {
@@ -405,14 +406,14 @@ internal sealed partial class DocumentService
             .ToListAsync(ct);
 
         // with the sign of the line: what the others and this one take back of it
-        var open = await CounterOpenAsync([.. items.Select(i => i.AppId)], counter.AppId, ct);
+        var open = await CounterOpenAsync([.. items.Select(i => i.AppId)], counter.AppId, drafts: false, ct);
         var lines = items.Select(i =>
         {
             var now = -counter.Lines.Where(l => l.SourceLineAppId == i.AppId).Sum(l => l.Quantity);
             return new DiscountLine(i.Quantity, i.UnitPrice, i.DiscountPercent, i.Quantity - open[i.AppId] + now, now);
         }).ToList();
         var others = await db.Set<Document>().AsNoTracking()
-            .Where(d => d.CounterOfAppId == counter.CounterOfAppId && d.AppId != counter.AppId && d.Phase != DocumentPhase.Cancelled)
+            .Where(d => d.CounterOfAppId == counter.CounterOfAppId && d.AppId != counter.AppId && d.Phase == DocumentPhase.Issued)
             .SumAsync(d => d.DiscountAmount ?? 0m, ct);
         return ShareOf(() => DiscountShare.OfCounter(discount, lines, others));
     }
@@ -465,7 +466,7 @@ internal sealed partial class DocumentService
             return;
         }
 
-        var left = await CounterOpenAsync([.. sourced.Select(l => l.SourceLineAppId!.Value)], document.AppId, ct);
+        var left = await CounterOpenAsync([.. sourced.Select(l => l.SourceLineAppId!.Value)], document.AppId, drafts: true, ct);
         foreach (var line in sourced)
         {
             var open = left.GetValueOrDefault(line.SourceLineAppId!.Value);

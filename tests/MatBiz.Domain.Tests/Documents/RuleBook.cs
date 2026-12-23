@@ -10,7 +10,7 @@ internal sealed class RuleBook : IChainBook
     private readonly List<Paper> _papers = [];
 
     public Task<WalkDocument> NoteAsync(IReadOnlyList<WalkPosition> positions, decimal? discountPercent, decimal? discountAmount) =>
-        Task.FromResult(Add(ChainWalk.NoteType, null, [.. positions.Select(p => new Item(Guid.NewGuid(), null, p.Quantity, p))], discountPercent, discountAmount));
+        Task.FromResult(Add(ChainWalk.NoteType, [.. positions.Select(p => new Item(Guid.NewGuid(), null, p.Quantity, p))], discountPercent, discountAmount));
 
     public Task<IReadOnlyList<decimal>> OpenAsync(WalkDocument document, string type)
     {
@@ -44,41 +44,93 @@ internal sealed class RuleBook : IChainBook
         {
             // every document made from it has all its lines from it: its discount counts as it stands
             var made = from[0].Items.SelectMany(l => ledger.Targets(l.Id)).Select(t => t.Document).ToHashSet();
-            var granted = _papers.Where(p => made.Contains(p.CounterOf ?? p.Id)).Sum(p => p.DiscountAmount ?? 0m);
+            var granted = _papers.Where(p => p.Phase != DocumentPhase.Draft && made.Contains(p.CounterOf ?? p.Id)).Sum(p => p.DiscountAmount ?? 0m);
             var lines = from[0].Items.Select(l => new DiscountLine(
-                l.Quantity, l.Price.Price, l.Price.DiscountPercent, ledger.Used(l.Id), items.Where(i => i.Before == l.Id).Sum(i => i.Quantity), ledger.Countered(l.Id)));
-            discount = DiscountShare.OfSuccessor(amount, [.. lines], _papers.Where(p => p.CounterOf == from[0].Id).Sum(p => p.DiscountAmount ?? 0m), granted);
+                l.Quantity, l.Price.Price, l.Price.DiscountPercent, ledger.Used(l.Id), items.Where(i => i.Before == l.Id).Sum(i => i.Quantity), ledger.Countered(l.Id), ledger.CounterDrafted(l.Id)));
+            discount = DiscountShare.OfSuccessor(amount, [.. lines], CounterDiscounts(from[0].Id), granted);
         }
 
-        return Task.FromResult(Add(type, null, items, from[0].DiscountPercent, discount == 0m ? null : discount));
+        return Task.FromResult(Add(type, items, from[0].DiscountPercent, discount == 0m ? null : discount));
     }
 
-    public Task<WalkDocument> CounterAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities)
+    public async Task<WalkDocument> CounterAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities) =>
+        await IssueAsync(await CounterDraftAsync(original, quantities, null));
+
+    public Task<WalkDocument> CounterDraftAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities, IReadOnlyDictionary<Guid, decimal>? byHand)
     {
         var paper = Find(original.Id);
-        var after = Lines().ToLookup(l => l.Before);
-        var open = Lines().Where(l => l.Document == paper.Id).ToDictionary(l => l.Id, l => DocumentLedger.CounterOpen(l, after[l.Id]));
-        var items = paper.Items.Select(l => new Item(Guid.NewGuid(), l.Id, -(quantities is null ? open[l.Id] : quantities.GetValueOrDefault(l.Id)), l.Price)).Where(l => l.Quantity != 0m).ToList();
-        decimal? discount = null;
-        if (paper.DiscountAmount is { } amount)
+        var open = CounterOpen(paper, null, drafts: true);
+        var items = new List<Item>();
+        foreach (var line in paper.Items)
         {
-            var lines = paper.Items.Select(l =>
+            var quantity = quantities is null ? open[line.Id] : quantities.GetValueOrDefault(line.Id);
+            if (quantity != 0m)
             {
-                var now = -items.Where(i => i.Before == l.Id).Sum(i => i.Quantity);
-                return new DiscountLine(l.Quantity, l.Price.Price, l.Price.DiscountPercent, l.Quantity - open[l.Id] + now, now);
-            });
-            discount = DiscountShare.OfCounter(amount, [.. lines], _papers.Where(p => p.CounterOf == paper.Id).Sum(p => p.DiscountAmount ?? 0m));
+                Assert.True(Math.Abs(quantity) <= Math.Abs(open[line.Id]), "quantity_exceeds_open");
+                items.Add(new Item(Guid.NewGuid(), line.Id, -(byHand?.GetValueOrDefault(line.Id, quantity) ?? quantity), line.Price));
+            }
         }
 
-        var counter = Add(paper.Type, paper.Id, items, paper.DiscountPercent, discount == 0m ? null : discount);
-        paper.Cancelled = paper.Items.All(l => open[l.Id] == -items.Where(i => i.Before == l.Id).Sum(i => i.Quantity));
-        return Task.FromResult(counter);
+        var draft = new Paper(Guid.NewGuid(), paper.Type, paper.Id, items, paper.DiscountPercent) { Phase = DocumentPhase.Draft };
+        draft.DiscountAmount = CounterDiscount(draft, paper);
+        _papers.Add(draft);
+        return Task.FromResult(Written(draft));
+    }
+
+    public Task<WalkDocument> IssueAsync(WalkDocument draft)
+    {
+        var counter = Find(draft.Id);
+        var paper = Find(counter.CounterOf!.Value);
+        var open = CounterOpen(paper, counter.Id, drafts: true);
+        Assert.True(paper.Phase == DocumentPhase.Issued, "source_cancelled");
+        Assert.All(counter.Items, i => Assert.True(Math.Sign(-i.Quantity) == Math.Sign(open[i.Before!.Value]) && Math.Abs(i.Quantity) <= Math.Abs(open[i.Before.Value]), "quantity_exceeds_open"));
+        counter.DiscountAmount = CounterDiscount(counter, paper);
+        counter.Phase = DocumentPhase.Issued;
+        if (CounterOpen(paper, null, drafts: false).Values.All(o => o == 0m))
+        {
+            paper.Phase = DocumentPhase.Cancelled;
+        }
+
+        return Task.FromResult(Written(counter));
+    }
+
+    public Task DeleteAsync(WalkDocument draft)
+    {
+        _papers.Remove(Find(draft.Id));
+        return Task.CompletedTask;
     }
 
     public Task WithdrawAsync(WalkDocument note)
     {
-        Find(note.Id).Cancelled = true;
+        Find(note.Id).Phase = DocumentPhase.Cancelled;
         return Task.CompletedTask;
+    }
+
+    /// <summary>The share of the discount a counter document takes back: over the issued ones and itself, other drafts count for nothing.</summary>
+    private decimal? CounterDiscount(Paper counter, Paper original)
+    {
+        if (original.DiscountAmount is not { } amount)
+        {
+            return null;
+        }
+
+        var open = CounterOpen(original, counter.Id, drafts: false);
+        var lines = original.Items.Select(l =>
+        {
+            var now = -counter.Items.Where(i => i.Before == l.Id).Sum(i => i.Quantity);
+            return new DiscountLine(l.Quantity, l.Price.Price, l.Price.DiscountPercent, l.Quantity - open[l.Id] + now, now);
+        });
+        var discount = DiscountShare.OfCounter(amount, [.. lines], CounterDiscounts(original.Id));
+        return discount == 0m ? null : discount;
+    }
+
+    /// <summary>What the issued counter documents of a document took back of its discount.</summary>
+    private decimal CounterDiscounts(Guid original) => _papers.Where(p => p.CounterOf == original && p.Phase == DocumentPhase.Issued).Sum(p => p.DiscountAmount ?? 0m);
+
+    private Dictionary<Guid, decimal> CounterOpen(Paper original, Guid? counter, bool drafts)
+    {
+        var after = Lines().Where(l => drafts || l.Phase == DocumentPhase.Issued).ToLookup(l => l.Before);
+        return Lines().Where(l => l.Document == original.Id).ToDictionary(l => l.Id, l => DocumentLedger.CounterOpen(l, after[l.Id], counter));
     }
 
     private Paper Find(Guid id) => _papers.Single(p => p.Id == id);
@@ -93,20 +145,25 @@ internal sealed class RuleBook : IChainBook
         Document = p.Id,
         TypeId = p.Type,
         Kind = p.CounterOf is null ? DocumentKind.Regular : DocumentKind.Correction,
-        Phase = p.Cancelled ? DocumentPhase.Cancelled : DocumentPhase.Issued,
-        IssuedAt = Moment,
+        Phase = p.Phase,
+        IssuedAt = p.Phase == DocumentPhase.Draft ? null : Moment,
         Order = order,
     }));
 
-    private WalkDocument Add(string type, Guid? counterOf, List<Item> items, decimal? percent, decimal? amount)
+    private WalkDocument Add(string type, List<Item> items, decimal? percent, decimal? amount)
     {
-        var paper = new Paper(Guid.NewGuid(), type, counterOf, items, percent, amount);
+        var paper = new Paper(Guid.NewGuid(), type, null, items, percent) { DiscountAmount = amount };
         _papers.Add(paper);
+        return Written(paper);
+    }
+
+    private static WalkDocument Written(Paper paper)
+    {
         var totals = DocumentMath.Totals(
-            items.Select(i => new DocumentAmount(Decision(i.Price.Reduced), DocumentMath.LineAmount(i.Quantity, i.Price.Price, i.Price.DiscountPercent))),
+            paper.Items.Select(i => new DocumentAmount(Decision(i.Price.Reduced), DocumentMath.LineAmount(i.Quantity, i.Price.Price, i.Price.DiscountPercent))),
             PriceMode.Net,
-            new DocumentDiscount(percent, amount));
-        return new WalkDocument(paper.Id, type, [.. items.Select(i => new WalkLine(i.Id, i.Before, i.Quantity))], amount, totals.Net, totals.Tax);
+            new DocumentDiscount(paper.DiscountPercent, paper.DiscountAmount));
+        return new WalkDocument(paper.Id, paper.Type, [.. paper.Items.Select(i => new WalkLine(i.Id, i.Before, i.Quantity))], paper.DiscountAmount, totals.Net, totals.Tax);
     }
 
     private static readonly TaxDecision Standard = Decide(TaxRateClasses.Standard);
@@ -118,8 +175,10 @@ internal sealed class RuleBook : IChainBook
 
     private sealed record Item(Guid Id, Guid? Before, decimal Quantity, WalkPosition Price);
 
-    private sealed record Paper(Guid Id, string Type, Guid? CounterOf, List<Item> Items, decimal? DiscountPercent, decimal? DiscountAmount)
+    private sealed record Paper(Guid Id, string Type, Guid? CounterOf, List<Item> Items, decimal? DiscountPercent)
     {
-        public bool Cancelled { get; set; }
+        public decimal? DiscountAmount { get; set; }
+
+        public DocumentPhase Phase { get; set; } = DocumentPhase.Issued;
     }
 }

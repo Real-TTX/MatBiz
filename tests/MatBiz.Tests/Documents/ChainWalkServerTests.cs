@@ -16,10 +16,11 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
     [DatabaseFact]
     public async Task The_server_writes_the_documents_the_rules_ask_for()
     {
-        foreach (var seed in Enumerable.Range(0, 8))
+        foreach (var seed in Enumerable.Range(0, 14))
         {
-            var rules = await ChainWalk.RunAsync(new RuleBook(), seed);
-            var server = await ChainWalk.RunAsync(new ServerBook(app, await app.CompanyAsync()), seed);
+            var drafts = seed >= 8;
+            var rules = await ChainWalk.RunAsync(new RuleBook(), seed, drafts: drafts);
+            var server = await ChainWalk.RunAsync(new ServerBook(app, await app.CompanyAsync()), seed, drafts: drafts);
             Assert.Equal(rules.Log, server.Log);
         }
     }
@@ -53,14 +54,33 @@ public sealed class ChainWalkServerTests(DocumentsFactory app)
         public Task<WalkDocument> CounterAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities) =>
             IssueAsync(d => d.CreateCounterAsync(original.Id, new CounterInput(quantities is null ? null : [.. quantities.Select(q => new CounterLineInput(q.Key, q.Value))])));
 
+        public async Task<WalkDocument> CounterDraftAsync(WalkDocument original, IReadOnlyDictionary<Guid, decimal>? quantities, IReadOnlyDictionary<Guid, decimal>? byHand)
+        {
+            var draft = await app.DocsAsync(company, d => d.CreateCounterAsync(original.Id, new CounterInput(quantities is null ? null : [.. quantities.Select(q => new CounterLineInput(q.Key, q.Value))])));
+            return Written(byHand is null ? draft : await app.DocsAsync(company, d => d.UpdateAsync(draft.Id, DocumentsFactory.Input() with
+            {
+                Lines = [.. draft.Lines.Select(l => new DocumentLineInput { Id = l.Id, Name = l.Name, Quantity = -byHand.GetValueOrDefault(l.SourceLineId!.Value, -l.Quantity) })],
+            }, draft.Revision)));
+        }
+
+        public async Task<WalkDocument> IssueAsync(WalkDocument draft) => Written(await app.DocsAsync(company, d => d.TransitionAsync(draft.Id, "issue", null)));
+
+        public Task DeleteAsync(WalkDocument draft) => app.DocsAsync(company, async d =>
+        {
+            await d.DeleteDraftAsync(draft.Id, null);
+            return true;
+        });
+
         public Task WithdrawAsync(WalkDocument note) => app.DocsAsync(company, d => d.TransitionAsync(note.Id, "withdraw", null, "Kunde sagt ab"));
 
         private async Task<WalkDocument> IssueAsync(Func<IDocuments, Task<DocumentDto>> make)
         {
             var draft = await app.DocsAsync(company, make);
             Assert.Empty(draft.Problems);
-            var issued = await app.IssueAsync(company, draft);
-            return new WalkDocument(issued.Id, issued.TypeId, [.. issued.Lines.Select(l => new WalkLine(l.Id, l.SourceLineId, l.Quantity))], issued.DiscountAmount, issued.Totals.Net, issued.Totals.Tax);
+            return Written(await app.IssueAsync(company, draft));
         }
+
+        private static WalkDocument Written(DocumentDto document) => new(
+            document.Id, document.TypeId, [.. document.Lines.Select(l => new WalkLine(l.Id, l.SourceLineId, l.Quantity))], document.DiscountAmount, document.Totals.Net, document.Totals.Tax);
     }
 }
