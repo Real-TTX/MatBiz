@@ -29,7 +29,7 @@
             </p>
             @if (dry.Conditions.Count > 0)
             {
-                <h3>@L["automation.Section.Conditions"]</h3>
+                <h3 class="mat-mt-3 mat-mb-2">@L["automation.Section.Conditions"]</h3>
                 <div class="mat-stack mat-stack--sm" id="dry-conditions">
                     @foreach (var c in dry.Conditions)
                     {
@@ -41,7 +41,7 @@
                     }
                 </div>
             }
-            <h3>@L["automation.Section.Actions"]</h3>
+            <h3 class="mat-mt-4 mat-mb-2">@L["automation.Section.Actions"]</h3>
             <div class="mat-stack mat-stack--sm" id="dry-steps">
                 @foreach (var step in dry.Steps)
                 {
