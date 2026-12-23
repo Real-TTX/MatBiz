@@ -13,5 +13,7 @@ public sealed class IndexModel(IServiceProvider services) : DocumentListPage(ser
 {
     protected override string TypeId => SalesDocuments.Delivery;
 
+    protected override string? EmptyKey => "sales.Delivery.None";
+
     protected override IReadOnlyList<FilterDefinitionDto> Filters(IReadOnlyList<DocumentTypeDto> types) => SalesModule.DeliveryFilters(types, Language);
 }

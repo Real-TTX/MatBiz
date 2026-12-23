@@ -246,6 +246,91 @@ public sealed class DeliveryTests(SalesFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_paper_names_the_customer_the_items_and_their_numbers()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var item = await app.ItemAsync(admin, "DL-6", "Deckenlautsprecher", 89m);
+        var order = await OrderAsync(admin, SalesFactory.Line(item, 8m));
+        var delivery = await app.ShipAsync(admin, order, 4m);
+        var text = Squeezed(await app.PdfTextAsync(admin, delivery.Id));
+        Assert.Contains("Caf\u00e9ElbblickAnlieferungHofElbchaussee20922605Hamburg", text, StringComparison.Ordinal);
+        Assert.Contains("Pos.Artikel", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Leistung", text, StringComparison.Ordinal);
+        Assert.Matches("DeckenlautsprecherDL-6|DL-6Deckenlautsprecher", text);
+
+        // the order as before; both languages have their word
+        text = Squeezed(await app.PdfTextAsync(admin, order.Id));
+        Assert.Contains("Leistung", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("DL-6", text, StringComparison.Ordinal);
+        var english = await app.PackAsync(admin, order, 1m);
+        await app.DeliveriesAsync(admin, d => d.UpdateAsync(english.Id, new DeliveryInput { Language = "en" }, english.Revision));
+        text = Squeezed(await app.PdfTextAsync(admin, english.Id));
+        Assert.Contains("Item", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Description", text, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task With_more_allowed_a_line_still_goes_only_its_own_way()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.AllowOverAsync(company);
+        var order = await OrderAsync(admin, SalesFactory.Line("Lautsprecher", 10m, 100m), SalesFactory.Line("Abzug", -1m, 50m));
+        var draft = await app.ChangeAsync(admin, await app.PackAsync(admin, order), 10m, 1m);
+        Assert.Equal([("quantity_exceeds_open", draft.Lines[1].Id)], (await app.NowAsync(admin, draft.Id)).Problems.Where(p => p.Blocking).Select(p => (p.Code, p.LineId!.Value)));
+        Assert.Equal("document_problems", await CodeAsync(() => app.DeliveriesAsync(admin, d => d.IssueAsync(draft.Id, draft.Revision))));
+        draft = await app.ChangeAsync(admin, draft, 10m, -2m);
+        await app.DeliveriesAsync(admin, d => d.IssueAsync(draft.Id, draft.Revision));
+        Assert.Equal(OrderStates.Delivered, (await app.NowAsync(admin, order.Id)).State);
+
+        // nothing is open any more: one more deduction is still more of the same, one the other way is not
+        Assert.Null(await CodeAsync(() => app.PackAsync(admin, order, 0m, -1m)));
+        var again = await app.PackAsync(admin, order, 1m);
+        Assert.Equal("invalid", await CodeAsync(() => app.PackAsync(admin, order, -1m)));
+        Assert.Contains((await app.NowAsync(admin, (await app.ChangeAsync(admin, again, -1m)).Id)).Problems, p => p.Code == "quantity_exceeds_open");
+    }
+
+    [DatabaseFact]
+    public async Task A_completed_order_makes_no_delivery_on_any_way_of_its_page()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        using var client = app.ClientAs(admin);
+        var order = await OrderAsync(admin, SalesFactory.Line("Lautsprecher", 10m, 100m));
+        var page = "/sales/Orders/Details?id=" + order.Id;
+
+        // the button of the page while the order is open
+        var form = page + "&handler=Successor";
+        using (var made = await client.PostFormAsync(page, new Dictionary<string, string> { ["target"] = SalesDocuments.Delivery }, form))
+        {
+            Assert.StartsWith("/sales/Deliveries/Edit?id=", made.Headers.Location?.ToString(), StringComparison.Ordinal);
+        }
+
+        var draft = (await app.DeliveriesAsync(admin, d => d.ListAsync(new DeliveryQuery()))).Items.Single();
+        var delivery = await app.ChangeAsync(admin, (await app.DeliveriesAsync(admin, d => d.GetAsync(draft.Id)))!, 4m);
+        await app.DeliveriesAsync(admin, d => d.IssueAsync(delivery.Id, delivery.Revision));
+        await app.ActAsync(admin, await app.NowAsync(admin, order.Id), OrderActions.Complete);
+        using (var refused = await client.PostFormAsync(page, new Dictionary<string, string> { ["target"] = SalesDocuments.Delivery }, form))
+        {
+            var html = refused.StatusCode == HttpStatusCode.Redirect ? await client.GetStringAsync(refused.Headers.Location) : await refused.Content.ReadAsStringAsync();
+            Assert.Contains("Der Auftrag ist abgeschlossen.", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(1, (await app.DeliveriesAsync(admin, d => d.ListAsync(new DeliveryQuery()))).Total);
+    }
+
+    [DatabaseFact]
+    public async Task An_empty_list_of_deliveries_says_so_in_plain_words()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        using var client = app.ClientAs(admin);
+        Assert.Contains("Noch kein Lieferschein.", Body(await client.AssertPageAsync("/sales/Deliveries")), StringComparison.Ordinal);
+        using var english = app.ClientAs(admin with { Language = "en" });
+        Assert.Contains("No delivery note yet.", Body(await english.AssertPageAsync("/sales/Deliveries")), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task Whoever_reads_only_deliveries_never_meets_a_price()
     {
         var company = await app.CompanyAsync();
@@ -518,6 +603,17 @@ public sealed class DeliveryTests(SalesFactory app)
         using (var next = await client.PostFormAsync(page, line, page + "&handler=Save&next=true"))
         {
             Assert.Equal($"/sales/Deliveries/Line?id={draft.Id}&line={now.Lines[1].Id}", next.Headers.Location?.ToString());
+        }
+
+        // a quantity that is none: it is still there, and so is the unit beside it
+        line = EditorForms.FormOf(await client.GetStringAsync(new Uri(page, UriKind.Relative)), "line-form");
+        line["Line.Quantity"] = "vier";
+        using (var unread = await client.PostFormAsync(page, line, page + "&handler=Save"))
+        {
+            html = WebUtility.HtmlDecode(await unread.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.OK, unread.StatusCode);
+            Assert.Contains("value=\"vier\"", html, StringComparison.Ordinal);
+            Assert.Matches("data-doc-fixed-unit[^>]*>\\s*Stk", html);
         }
 
         Assert.DoesNotContain("data-line-next", Body(await client.AssertPageAsync($"/sales/Deliveries/Line?id={draft.Id}&line={now.Lines[1].Id}")), StringComparison.Ordinal);

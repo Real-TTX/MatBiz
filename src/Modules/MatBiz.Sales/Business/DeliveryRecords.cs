@@ -23,6 +23,9 @@ internal sealed class DeliveryPaper : IPrintCustomizer
         var language = BizLanguages.Normalize(document.Language);
         return print with
         {
+            // whoever packs and whoever unpacks looks for the item, not for a service
+            LinesTitle = Text.In(language, "sales.Paper.Item"),
+            ShowItemNumbers = true,
             SignatureTitle = Text.In(language, "sales.Paper.Received"),
             SignatureFields = [Text.In(language, "sales.Paper.Date"), Text.In(language, "sales.Paper.Signature")],
         };

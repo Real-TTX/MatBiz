@@ -20,14 +20,12 @@ public sealed class DetailsModel(IServiceProvider services, DeliveryService deli
 
     protected override string Icon => SalesModule.OrderIcon;
 
-    protected override string SuccessorHandler => "Take";
-
     /// <summary>Takes the order over into a draft of <paramref name="target"/> and opens it; a delivery note gets everything still open.</summary>
-    public async Task<IActionResult> OnPostTakeAsync(string? target, CancellationToken ct)
+    public override async Task<IActionResult> OnPostSuccessorAsync(string? target, CancellationToken ct)
     {
         if (target != SalesDocuments.Delivery)
         {
-            return await OnPostSuccessorAsync(target, ct);
+            return await base.OnPostSuccessorAsync(target, ct);
         }
 
         try

@@ -9,8 +9,8 @@ using MatBiz.Kernel.Documents;
 namespace MatBiz.Sales.Business;
 
 /// <summary>
-/// What follows from a transition of a quote, an order or a delivery note: its event in the outbox, in the transaction of the change. A confirmed order or
-/// an issued delivery note something was already made from is not cancelled. A delivery note moves its order to partly delivered, delivered or back (W-02).
+/// What follows from a transition of a quote, an order or a delivery note: its event in the outbox, in the transaction of the change. A confirmed order
+/// something was already made from is not cancelled, nor a delivery note while something of it is billed. A delivery note moves its order to partly delivered, delivered or back (W-02).
 /// </summary>
 public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
 {
@@ -53,9 +53,9 @@ public sealed class SalesHandler(IDocuments documents) : IDocumentTypeHandler
     {
         var document = context.Document;
         var cancelled = context.Transition.Action == DeliveryActions.Cancel;
-        if (cancelled && await documents.HasSuccessorsAsync(document.Id, ct))
+        if (cancelled && await documents.IsTakenAsync(document.Id, ct))
         {
-            // what was billed is billed: the credit note first, then the goods come back
+            // what is billed is billed: the credit note over all of it first, then the goods come back
             throw new BizException(HasSuccessors, "sales.Error.DeliveryInvoiced");
         }
 
