@@ -9581,6 +9581,1385 @@
         }
       }
     },
+    "/api/apps/v1/purchasing/orders": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrders",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DocumentPhase"
+            }
+          },
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/calculate": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersCalculate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.putPurchasingOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.deletePurchasingOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/actions/{action}": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersByIdActionsByAction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/counter": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersByIdCounter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/from": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersFrom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuccessorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/prepare": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersPrepare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/line": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersLine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLineInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/price-mode": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersPriceMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceModeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceModeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/chain": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdChain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentChainDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/open-quantities": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdOpenQuantities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentOpenQuantity"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/pdf": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/preview": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "dpi",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/xml": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdXml",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/files": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentArtifactDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/mail": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/send": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersByIdSend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/sent": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersByIdSent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/dispatches": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdDispatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DispatchDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/shares": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShareDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersByIdShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.deletePurchasingOrdersByIdSharesByShareId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/orders/{id}/receipts": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingOrdersByIdReceipts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingOrdersByIdReceipts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReceiptInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/receipts/expected": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingReceiptsExpected",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExpectedOrderDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/receipts/{id}": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingReceiptsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/receipts/{id}/reverse": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingReceiptsByIdReverse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptReverseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/conditions": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingConditions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfSupplierConditionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingConditions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierConditionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConditionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/conditions/{id}": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingConditionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConditionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.putPurchasingConditionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierConditionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierConditionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.deletePurchasingConditionsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PurchasingRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/suppliers/{id}": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingSuppliersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.putPurchasingSuppliersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/reorder-proposal": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingReorderProposal",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReorderProposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/purchasing/reorder-proposal/orders": {
+      "post": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.postPurchasingReorderProposalOrders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReorderOrdersInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReorderResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/documents": {
       "get": {
         "tags": [
@@ -16720,6 +18099,73 @@
         },
         "description": "What makes an employee: to create one (the server gives the personnel number), to change one, and the revision to delete one."
       },
+      "ExpectedOrderDto": {
+        "required": [
+          "orderId",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state of the order (PurchaseOrderStates)."
+          },
+          "stateLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the state in the language of the one who acts."
+          },
+          "expectedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the goods are expected; null when nobody said one.",
+            "format": "date"
+          },
+          "isLate": {
+            "type": "boolean",
+            "description": "Whether DateOnly? ExpectedOrderDto.ExpectedDate is over."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenLineDto"
+            },
+            "description": "What is ordered, received and open of every item line."
+          }
+        },
+        "description": "An order whose goods are expected, as whoever books them in sees it: no price."
+      },
       "FeeInput": {
         "type": "object",
         "properties": {
@@ -18986,6 +20432,91 @@
         },
         "description": "What is open, per currency, and the counts of the fixed views."
       },
+      "OpenLineDto": {
+        "required": [
+          "orderLineId"
+        ],
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierSku": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number the supplier has for the item."
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ordered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "received": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What booked goods receipts have.",
+            "format": "double"
+          },
+          "drafted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What drafts of goods receipts have.",
+            "format": "double"
+          },
+          "open": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What a further goods receipt can take; 0 for a cancelled order.",
+            "format": "double"
+          }
+        },
+        "description": "What is ordered, received and open of a line of an order; no price."
+      },
       "OrderToDeliveryInput": {
         "type": "object",
         "properties": {
@@ -19660,6 +21191,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfSupplierConditionDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierConditionDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PaymentDto": {
         "required": [
           "id",
@@ -20274,6 +21870,22 @@
         },
         "description": "An item of a proposal."
       },
+      "PurchasingRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "What a delete of a record of the module carries."
+      },
       "QuoteToOrderInput": {
         "type": "object",
         "properties": {
@@ -20297,6 +21909,314 @@
           }
         },
         "description": "What \u0060POST quotes/{appId}/order\u0060 takes: nothing for everything that is open, or lines of the quote with their quantities."
+      },
+      "ReceiptDto": {
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number (\u0060WE-2026-0031\u0060), taken when it is booked; null for a draft."
+          },
+          "state": {
+            "type": "string",
+            "description": "The state (ReceiptStates)."
+          },
+          "stateLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the state in the language of the one who acts."
+          },
+          "stateReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it was taken back."
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DocumentPhase"
+          },
+          "receiptDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the goods came; null for a draft that takes the day it is booked.",
+            "format": "date"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The order the goods came for.",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number on the supplier\u0027s delivery note."
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location the goods go to; null for the default one of the stock.",
+            "format": "uuid"
+          },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of Guid? ReceiptDto.LocationId; null without the module stock."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLineDto"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentProblemDto"
+            },
+            "description": "What has to be put right before a draft can be booked."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentActionDto"
+            },
+            "description": "What the one who acts may do with it now."
+          },
+          "bookedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was booked (UTC).",
+            "format": "date-time"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A goods receipt (W-03). It has no prices: who books it sees what came, not what it costs."
+      },
+      "ReceiptInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the goods receipt gets; null to let the server choose. Sent twice, it is booked once.",
+            "format": "uuid"
+          },
+          "receiptDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the goods came; null for today.",
+            "format": "date"
+          },
+          "deliveryNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number on the supplier\u0027s delivery note."
+          },
+          "locationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The location the goods go to; null for the default one.",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLineInput"
+            },
+            "description": "What came of which line, 0 for nothing; null or empty for everything that is open."
+          }
+        },
+        "description": "What came of an order (\u0060POST orders/{id}/receipts\u0060): booked in one call."
+      },
+      "ReceiptLineDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocumentLineKind"
+          },
+          "orderLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The line of the order it came for.",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A line of a goods receipt."
+      },
+      "ReceiptLineInput": {
+        "required": [
+          "orderLineId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "string",
+            "description": "The line of the order.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much came.",
+            "format": "double"
+          }
+        },
+        "description": "What came of one line of an order."
+      },
+      "ReceiptReverseInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reason, required."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "Why a goods receipt is taken back (\u0060POST receipts/{id}/reverse\u0060)."
       },
       "RecordRef": {
         "required": [
@@ -20414,6 +22334,277 @@
           }
         },
         "description": "When an item has to be ordered again (\u0060PUT stock/levels/{itemId}/reorder\u0060)."
+      },
+      "ReorderLineDto": {
+        "required": [
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What can still be promised of the stock.",
+            "format": "double"
+          },
+          "reorderLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "target": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The stock an order fills up to: the target level, else the reorder level.",
+            "format": "double"
+          },
+          "ordered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What is ordered already and has not come yet.",
+            "format": "double"
+          },
+          "drafted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What drafts of orders have.",
+            "format": "double"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What to order.",
+            "format": "double"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The supplier: the preferred one, else the cheapest; null when no supplier has the item.",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The net price of one unit; null without a supplier.",
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "decimal ReorderLineDto.Quantity times decimal? ReorderLineDto.Price, two places.",
+            "format": "double"
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days the goods take.",
+            "format": "int32"
+          }
+        },
+        "description": "An item to order."
+      },
+      "ReorderOrderDto": {
+        "required": [
+          "orderId",
+          "supplierId",
+          "supplierName",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "The order.",
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Its supplier.",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the supplier."
+          },
+          "lines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many items it has.",
+            "format": "int32"
+          }
+        },
+        "description": "A draft made from the proposal."
+      },
+      "ReorderOrdersInput": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The items; null or empty for every one that has a supplier."
+          }
+        },
+        "description": "Which items of the proposal become orders (\u0060POST reorder-proposal/orders\u0060)."
+      },
+      "ReorderProposalDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReorderLineDto"
+            },
+            "description": "The items below their reorder level that need goods, those with a supplier first, by supplier and number."
+          },
+          "covered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The items below their reorder level whose goods are on their way (or in a draft) already.",
+            "format": "int32"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReorderTotalDto"
+            },
+            "description": "What IReadOnlyList\u0026lt;ReorderLineDto\u0026gt; ReorderProposalDto.Lines cost, net, for each currency."
+          },
+          "suppliers": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The suppliers of IReadOnlyList\u0026lt;ReorderLineDto\u0026gt; ReorderProposalDto.Lines.",
+            "format": "int32"
+          }
+        },
+        "description": "What should be ordered now (\u0060GET reorder-proposal\u0060)."
+      },
+      "ReorderResultDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReorderOrderDto"
+            },
+            "description": "The drafts that were made, one for each supplier and currency."
+          },
+          "covered": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The items that needed nothing any more: somebody ordered them (or made a draft) meanwhile."
+          },
+          "withoutSupplier": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The items no supplier has."
+          }
+        },
+        "description": "What became of a proposal."
+      },
+      "ReorderTotalDto": {
+        "required": [
+          "currency",
+          "net"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "The currency."
+          },
+          "net": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The net sum.",
+            "format": "double"
+          }
+        },
+        "description": "What a proposal costs in one currency."
       },
       "ReservationDto": {
         "required": [
@@ -21726,6 +23917,31 @@
             ],
             "description": "When the stock changed last (UTC): a movement or a reservation.",
             "format": "date-time"
+          },
+          "ordered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What placed orders still bring of the item (W-03), on its first row only: nobody knows yet where the goods will lie. Null without the module purchasing.",
+            "format": "double"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the order that brings it first; null for none and for whoever may not read orders."
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The order of string? StockRowDto.OrderNumber.",
+            "format": "uuid"
           }
         },
         "description": "A row of the list of stocks (\u0060GET stock/levels\u0060): an item at a location, with the figures of the item over every location beside it."
@@ -21779,6 +23995,16 @@
               "string"
             ],
             "description": "Those below their reorder level.",
+            "format": "int32"
+          },
+          "belowAndOrdered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The items of int StockSummaryDto.BelowReorderLevel that are ordered already (W-03); null without the module purchasing.",
             "format": "int32"
           },
           "shortages": {
@@ -22122,6 +24348,293 @@
           }
         },
         "description": "A line of a successor: which line of a source and how much of it."
+      },
+      "SupplierConditionDto": {
+        "required": [
+          "id",
+          "supplierId",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier (a contact).",
+            "format": "uuid"
+          },
+          "supplierNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The label of the unit the item is counted in."
+          },
+          "supplierSku": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number the supplier has for the item."
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The net price of one unit in string SupplierConditionDto.Currency, four places.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the price (ISO 4217)."
+          },
+          "minQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The least quantity the supplier delivers.",
+            "format": "double"
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many days the goods take.",
+            "format": "int32"
+          },
+          "isPreferred": {
+            "type": "boolean",
+            "description": "Whether the item is bought here when nobody says otherwise."
+          },
+          "supplierBlocked": {
+            "type": "boolean",
+            "description": "Whether nothing is ordered from the supplier at the moment."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "What an item costs at a supplier (W-03): at most one condition for each pair, exactly one of an item is the preferred one."
+      },
+      "SupplierConditionInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The condition; for a new one the id the client chose, or null.",
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierSku": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The net price of one unit, from 0.",
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The currency of the price; null for the one of the company."
+          },
+          "minQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The least quantity, above 0; null for 1.",
+            "format": "double"
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days the goods take, 0 to 365; null for 0.",
+            "format": "int32"
+          },
+          "isPreferred": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True makes it the preferred one, in place of the one before; the first one of an item always is."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A condition to create or change (\u0060POST conditions\u0060, \u0060PUT conditions/{id}\u0060)."
+      },
+      "SupplierProfileDto": {
+        "required": [
+          "supplierId"
+        ],
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier (a contact).",
+            "format": "uuid"
+          },
+          "customerAccount": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Our customer number there."
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The days we have to pay; null for the usual term of the company.",
+            "format": "int32"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "description": "Whether nothing is ordered there at the moment. Orders that were placed stay."
+          },
+          "blockReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0 while nothing was saved yet.",
+            "format": "int64"
+          }
+        },
+        "description": "What the company knows of a supplier beyond the contact."
+      },
+      "SupplierProfileInput": {
+        "type": "object",
+        "properties": {
+          "customerAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentTermDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "0 to 3650; null for the usual term of the company.",
+            "format": "int32"
+          },
+          "isBlocked": {
+            "type": "boolean"
+          },
+          "blockReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why nothing is ordered there; kept only while bool SupplierProfileInput.IsBlocked."
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A supplier profile to save (\u0060PUT suppliers/{id}\u0060)."
       },
       "TaxCategory": {
         "enum": [
@@ -22873,6 +25386,9 @@
     },
     {
       "name": "stock"
+    },
+    {
+      "name": "purchasing"
     },
     {
       "name": "documents"

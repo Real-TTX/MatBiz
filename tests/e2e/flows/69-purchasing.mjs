@@ -95,6 +95,7 @@ export default async function purchasing({ page, base, view, check, shot, noOver
   check(await noOverflow(page), `the stock fits ${view.width} px`);
   await tableFits(page, 'main', view, check, 'the stock');
   await calm(page);
+  await page.locator('#stock-reorder').scrollIntoViewIfNeeded();
   await shot('purchasing-stock-card');
   await go('#stock-reorder [data-reorder-adjust]');
   const mine = `[data-reorder-item]:has(input[value="${item}"])`;

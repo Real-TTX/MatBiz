@@ -33,6 +33,14 @@ public sealed class LayerTests
     public void Domain_references_only_pure_domain_packages() =>
         Expect.None(ArchitectureRules.DomainReferences(Layers.Domain, Project("MatBiz.Domain"), PureDomainPackages));
 
+    /// <summary>
+    /// The description of the client API knows a type by its name alone: of two with the same name one replaces the other without a word, and a client
+    /// made from it loses fields (W-03).
+    /// </summary>
+    [Fact]
+    public void Every_type_of_the_contracts_has_a_name_of_its_own() =>
+        Expect.None([.. Layers.Contracts.GetExportedTypes().Where(t => !t.IsNested).GroupBy(t => t.Name).Where(g => g.Count() > 1).Select(g => string.Join(" and ", g.Select(t => t.FullName)))]);
+
     [Fact]
     public void Contracts_reference_only_the_domain() =>
         Expect.None(ArchitectureRules.ContractsReferences(Layers.Contracts, Project("MatBiz.Contracts"), PureDomainPackages));

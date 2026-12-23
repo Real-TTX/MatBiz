@@ -10,7 +10,7 @@ public sealed class NullPurchaseReader : IPurchaseReader
     public Task<IReadOnlyList<OnOrderDto>> OnOrderAsync(IReadOnlyCollection<Guid>? itemIds = null, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<OnOrderDto>>([]);
 
-    public Task<ConditionDto?> PreferredSourceAsync(Guid itemId, CancellationToken ct = default) => Task.FromResult<ConditionDto?>(null);
+    public Task<SupplierConditionDto?> PreferredSourceAsync(Guid itemId, CancellationToken ct = default) => Task.FromResult<SupplierConditionDto?>(null);
 
     public Task<ReorderProposalDto?> ProposalAsync(CancellationToken ct = default) => Task.FromResult<ReorderProposalDto?>(null);
 

@@ -209,7 +209,7 @@ public sealed class PurchasingTests(PurchasingFactory app)
         var receipt = await worker.GetJsonAsync<ReceiptDto>($"{Api}receipts/{input.Id}");
         Assert.Equal(("LS-1", ReceiptStates.Booked, 4m), (receipt.DeliveryNote, receipt.State, receipt.Lines.Single().Quantity));
         Assert.Equal(order.Id, Assert.Single(await worker.GetJsonAsync<List<ExpectedOrderDto>>($"{Api}receipts/expected")).OrderId);
-        var back = await worker.PostJsonAsync<ReverseInput, ReceiptDto>($"{Api}receipts/{input.Id}/reverse", new ReverseInput("Falsch", receipt.Revision));
+        var back = await worker.PostJsonAsync<ReceiptReverseInput, ReceiptDto>($"{Api}receipts/{input.Id}/reverse", new ReceiptReverseInput("Falsch", receipt.Revision));
         Assert.Equal(ReceiptStates.Reversed, back.State);
         using var forbidden = await worker.GetAsync(new Uri($"{Api}orders/{order.Id}", UriKind.Relative));
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -283,7 +283,7 @@ public sealed class PurchasingTests(PurchasingFactory app)
 
         // one condition for each pair; the preferred one does not stop being it without another one
         Assert.Equal("condition_exists", await DeliveryKit.CodeAsync(() => app.ConditionAsync(admin, second, item, 9m)));
-        await app.ConditionsAsync(admin, c => c.SaveAsync(new ConditionInput { Id = dear.Id, Price = 14m, IsPreferred = false }));
+        await app.ConditionsAsync(admin, c => c.SaveAsync(new SupplierConditionInput { Id = dear.Id, Price = 14m, IsPreferred = false }));
         Assert.Equal(["Drei"], await PreferredAsync());
 
         // deleted: the cheapest of the others takes its place
@@ -301,7 +301,7 @@ public sealed class PurchasingTests(PurchasingFactory app)
     {
         var (company, admin) = await app.CompanyAsync();
         var item = await app.ItemAsync(admin);
-        var conditions = new List<ConditionDto>();
+        var conditions = new List<SupplierConditionDto>();
         for (var i = 0; i < 6; i++)
         {
             conditions.Add(await app.ConditionAsync(admin, await app.SupplierAsync(admin, "Lieferant " + i), item, 10m + i));
@@ -309,7 +309,7 @@ public sealed class PurchasingTests(PurchasingFactory app)
 
         for (var round = 0; round < 3; round++)
         {
-            await Task.WhenAll(conditions.Select(c => Task.Run(() => app.ConditionsAsync(admin, s => s.SaveAsync(new ConditionInput { Id = c.Id, Price = c.Price, IsPreferred = true })))))
+            await Task.WhenAll(conditions.Select(c => Task.Run(() => app.ConditionsAsync(admin, s => s.SaveAsync(new SupplierConditionInput { Id = c.Id, Price = c.Price, IsPreferred = true })))))
                 .WaitAsync(TimeSpan.FromSeconds(60));
             Assert.Single(await app.ConditionsAsync(admin, c => c.SourcesAsync(item.Id)), c => c.IsPreferred);
         }
@@ -317,7 +317,7 @@ public sealed class PurchasingTests(PurchasingFactory app)
         // new ones at once for an item without any: one of them is it, and nobody fails
         var other = await app.ItemAsync(admin, "Kabel");
         var suppliers = conditions.Select(c => c.SupplierId).ToList();
-        await Task.WhenAll(suppliers.Select(s => Task.Run(() => app.ConditionsAsync(admin, c => c.SaveAsync(new ConditionInput { SupplierId = s, ItemId = other.Id, Price = 5m }))))).WaitAsync(TimeSpan.FromSeconds(60));
+        await Task.WhenAll(suppliers.Select(s => Task.Run(() => app.ConditionsAsync(admin, c => c.SaveAsync(new SupplierConditionInput { SupplierId = s, ItemId = other.Id, Price = 5m }))))).WaitAsync(TimeSpan.FromSeconds(60));
         Assert.Equal((6, 1), ((await app.ConditionsAsync(admin, c => c.SourcesAsync(other.Id))).Count, (await app.ConditionsAsync(admin, c => c.SourcesAsync(other.Id))).Count(c => c.IsPreferred)));
 
         // the database allows no second one either, whoever writes it
@@ -337,15 +337,15 @@ public sealed class PurchasingTests(PurchasingFactory app)
         var (supplier, item) = (await app.SupplierAsync(admin), await app.ItemAsync(admin));
         var condition = await app.ConditionAsync(admin, supplier, item, 47.11m);
         var reader = TestActors.Person(company.Id, PurchasingModule.Read, "items.read", "contacts.read");
-        Assert.Equal("forbidden", await DeliveryKit.CodeAsync(() => app.ConditionsAsync(reader, c => c.SaveAsync(new ConditionInput { Id = condition.Id, Price = 1m }))));
+        Assert.Equal("forbidden", await DeliveryKit.CodeAsync(() => app.ConditionsAsync(reader, c => c.SaveAsync(new SupplierConditionInput { Id = condition.Id, Price = 1m }))));
         using (var client = app.ClientAs(reader))
         {
             // reading shows them, changing them needs the right: pages and API
             Assert.Contains("47,11", await client.TextAsync("/purchasing/Conditions"), StringComparison.Ordinal);
             Assert.DoesNotContain("/purchasing/Conditions/Edit", await client.TextAsync("/purchasing/Conditions"), StringComparison.Ordinal);
-            Assert.Equal(47.11m, (await client.GetJsonAsync<PageResult<ConditionDto>>(Api + "conditions")).Items.Single().Price);
+            Assert.Equal(47.11m, (await client.GetJsonAsync<PageResult<SupplierConditionDto>>(Api + "conditions")).Items.Single().Price);
             using var page = await client.GetAsync(new Uri("/purchasing/Conditions/Edit?id=" + condition.Id, UriKind.Relative));
-            using var post = await client.PostJsonAsync(Api + "conditions", new ConditionInput { SupplierId = supplier.Id, ItemId = item.Id, Price = 1m });
+            using var post = await client.PostJsonAsync(Api + "conditions", new SupplierConditionInput { SupplierId = supplier.Id, ItemId = item.Id, Price = 1m });
             Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (page.StatusCode, post.StatusCode));
         }
 
@@ -369,7 +369,7 @@ public sealed class PurchasingTests(PurchasingFactory app)
             Assert.Equal((48.5m, 2m, 3), await PriceAsync());
             Assert.Contains("48,50", await client.TextAsync("/purchasing/Item?id=" + item.Id), StringComparison.Ordinal);
             Assert.Contains("48,50", await client.TextAsync("/purchasing/Supplier?id=" + supplier.Id), StringComparison.Ordinal);
-            using var stale = await client.PutAsync(new Uri(Api + "conditions/" + id, UriKind.Relative), System.Net.Http.Json.JsonContent.Create(new ConditionInput { Price = 1m, Revision = condition.Revision }));
+            using var stale = await client.PutAsync(new Uri(Api + "conditions/" + id, UriKind.Relative), System.Net.Http.Json.JsonContent.Create(new SupplierConditionInput { Price = 1m, Revision = condition.Revision }));
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         }
 

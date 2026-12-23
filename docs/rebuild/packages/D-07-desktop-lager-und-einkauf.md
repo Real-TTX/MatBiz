@@ -23,7 +23,7 @@ so vollständig wie die Kette „Verkauf" nach D-06. Die Lieferscheine im Client
 - Paket W-01 (Abschnitte „Dienste" und „Schnittstellen": Endpunkte unter `/api/apps/v1/stock`, DTOs `StockLevelDto`, `StockSummaryDto`,
   `MovementDto`, `LocationDto`, `ReservationDto`, `StocktakeDto`, Rechte `stock.read`, `stock.book`, `stock.manage`).
 - Paket W-03 (Endpunkte unter `/api/apps/v1/purchasing`, DTOs `PurchaseOrderDto`, `ReceiptDto`, `OpenLineDto`, `ReorderLineDto`,
-  `OnOrderDto`, `ConditionDto`, Rechte `purchasing.read`, `purchasing.write`, `purchasing.receive`), Paket W-02 (Lieferscheine).
+  `OnOrderDto`, `SupplierConditionDto`, Rechte `purchasing.read`, `purchasing.write`, `purchasing.receive`), Paket W-02 (Lieferscheine).
 - Mockups `docs/rebuild/mockups/05-lager.html` (Aufbau der Lagerseite im Web) und `09-desktop-mac.html` (Karte „Lager" neben den Positionen).
 - Im eigenen Repo: die Seiten aus D-05 (`ItemPages.cs` als Muster) und aus D-06 `DocumentKinds`, `DocumentListPage`, `DocumentForm`.
 - MatBillDesktop hat weder Lager noch Einkauf; Vorlage sind nur die Bausteine (`EntryList`, `DataTable`, `PageFrame`, `StatTile` in

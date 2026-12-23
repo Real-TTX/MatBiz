@@ -67,7 +67,7 @@ public sealed class PurchasingApi : IModuleApi
             .RequireRight(PurchasingRights.Receive)
             .Produces<ReceiptDto>();
 
-        module.MapPost("/receipts/{id:guid}/reverse", (Guid id, ReverseInput input, ReceiptService receipts, CancellationToken ct) => CompanyApi.Run(() =>
+        module.MapPost("/receipts/{id:guid}/reverse", (Guid id, ReceiptReverseInput input, ReceiptService receipts, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.ChangeAsync(async () => Results.Ok(await receipts.ReverseAsync(id, input.Reason, input.Revision, ct)), () => receipts.GetAsync(id, ct))))
             .RequireRight(PurchasingRights.Receive)
             .Produces<ReceiptDto>();
@@ -78,22 +78,22 @@ public sealed class PurchasingApi : IModuleApi
         module.MapGet("/conditions", (HttpRequest request, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await conditions.ListAsync(ListRequests.Read(request, await conditions.ListDefinitionAsync(ct), pageSize: true), ct))))
             .RequireRight(PurchasingModule.Read)
-            .Produces<PageResult<ConditionDto>>();
+            .Produces<PageResult<SupplierConditionDto>>();
 
-        module.MapPost("/conditions", (ConditionInput input, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(() =>
+        module.MapPost("/conditions", (SupplierConditionInput input, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.CreateAsync(input.Id, id => conditions.GetAsync(id, ct), () => conditions.SaveAsync(input, create: true, ct), c => "purchasing/conditions/" + c.Id)))
             .RequireRight(PurchasingModule.Conditions)
-            .Produces<ConditionDto>(StatusCodes.Status201Created);
+            .Produces<SupplierConditionDto>(StatusCodes.Status201Created);
 
         module.MapGet("/conditions/{id:guid}", (Guid id, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(async () =>
             Results.Ok(await conditions.GetAsync(id, ct) ?? throw new BizException("not_found", "purchasing.Error.ConditionNotFound"))))
             .RequireRight(PurchasingModule.Read)
-            .Produces<ConditionDto>();
+            .Produces<SupplierConditionDto>();
 
-        module.MapPut("/conditions/{id:guid}", (Guid id, ConditionInput input, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(() =>
+        module.MapPut("/conditions/{id:guid}", (Guid id, SupplierConditionInput input, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.ChangeAsync(async () => Results.Ok(await conditions.SaveAsync(input with { Id = id }, ct: ct)), () => conditions.GetAsync(id, ct))))
             .RequireRight(PurchasingModule.Conditions)
-            .Produces<ConditionDto>();
+            .Produces<SupplierConditionDto>();
 
         module.MapDelete("/conditions/{id:guid}", (Guid id, [FromBody] PurchasingRevisionInput? input, ConditionService conditions, CancellationToken ct) => CompanyApi.Run(() =>
             ApiRevision.ChangeAsync(

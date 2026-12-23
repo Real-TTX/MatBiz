@@ -113,7 +113,7 @@ public sealed record ReceiptLineInput(Guid OrderLineId, decimal Quantity);
 /// <summary>Why a goods receipt is taken back (<c>POST receipts/{id}/reverse</c>).</summary>
 /// <param name="Reason">The reason, required.</param>
 /// <param name="Revision">The revision the client saw; null does not check.</param>
-public sealed record ReverseInput(string? Reason, long? Revision = null);
+public sealed record ReceiptReverseInput(string? Reason, long? Revision = null);
 
 /// <summary>What is ordered, received and open of a line of an order; no price.</summary>
 public sealed record OpenLineDto

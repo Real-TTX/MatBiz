@@ -14,12 +14,12 @@
     var table = BizTable.Of(
         list,
         [
-            BizTable.Column<ConditionDto>("item", @<text>@if (Model.CanManage) { <a href="@PurchasingView.ConditionHref(item.Id)">@item.ItemName</a> } else { <a href="@PurchasingView.ItemHref(item.ItemId)">@item.ItemName</a> }<span class="mat-hint mat-d-block">@item.ItemNumber</span></text>),
-            BizTable.Column<ConditionDto>("supplier", @<text>@item.SupplierName@if (item.IsPreferred) { <text> </text><span class="mat-pill mat-pill--ok">@L["purchasing.Column.Preferred"]</span> }@if (item.SupplierBlocked) { <text> </text><span class="mat-pill mat-pill--error">@L["purchasing.Supplier.Blocked"]</span> }</text>),
-            BizTable.Column<ConditionDto>("sku", @<text>@(item.SupplierSku ?? "\u2013")</text>, hideOnPhone: true),
-            BizTable.Column<ConditionDto>("price", @<span class="mat-nowrap">@PurchasingView.Price(item.Price, item.Currency)</span>),
-            BizTable.Column<ConditionDto>("min", @<span class="mat-nowrap">@PurchasingView.Quantity(item.MinQuantity, item.Unit)</span>, keepLabel: true),
-            BizTable.Column<ConditionDto>("leadTime", @<span class="mat-nowrap">@PurchasingView.Days(item.LeadTimeDays)</span>, keepLabel: true),
+            BizTable.Column<SupplierConditionDto>("item", @<text>@if (Model.CanManage) { <a href="@PurchasingView.ConditionHref(item.Id)">@item.ItemName</a> } else { <a href="@PurchasingView.ItemHref(item.ItemId)">@item.ItemName</a> }<span class="mat-hint mat-d-block">@item.ItemNumber</span></text>),
+            BizTable.Column<SupplierConditionDto>("supplier", @<text>@item.SupplierName@if (item.IsPreferred) { <text> </text><span class="mat-pill mat-pill--ok">@L["purchasing.Column.Preferred"]</span> }@if (item.SupplierBlocked) { <text> </text><span class="mat-pill mat-pill--error">@L["purchasing.Supplier.Blocked"]</span> }</text>),
+            BizTable.Column<SupplierConditionDto>("sku", @<text>@(item.SupplierSku ?? "\u2013")</text>, hideOnPhone: true),
+            BizTable.Column<SupplierConditionDto>("price", @<span class="mat-nowrap">@PurchasingView.Price(item.Price, item.Currency)</span>),
+            BizTable.Column<SupplierConditionDto>("min", @<span class="mat-nowrap">@PurchasingView.Quantity(item.MinQuantity, item.Unit)</span>, keepLabel: true),
+            BizTable.Column<SupplierConditionDto>("leadTime", @<span class="mat-nowrap">@PurchasingView.Days(item.LeadTimeDays)</span>, keepLabel: true),
         ]);
 }
 @if (Model.CanManage && !none)

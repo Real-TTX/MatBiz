@@ -27,7 +27,7 @@ public sealed class ItemModel(ConditionService conditions, IPurchaseReader purch
     public ItemRef Item { get; private set; } = null!;
 
     /// <summary>Where the item is bought, the preferred supplier first.</summary>
-    public IReadOnlyList<ConditionDto> Sources { get; private set; } = [];
+    public IReadOnlyList<SupplierConditionDto> Sources { get; private set; } = [];
 
     /// <summary>What placed orders still expect; null for nothing.</summary>
     public OnOrderDto? OnOrder { get; private set; }

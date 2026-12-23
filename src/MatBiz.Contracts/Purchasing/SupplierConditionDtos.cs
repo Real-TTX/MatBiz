@@ -1,7 +1,7 @@
 namespace MatBiz.Contracts.Purchasing;
 
 /// <summary>What an item costs at a supplier (W-03): at most one condition for each pair, exactly one of an item is the preferred one.</summary>
-public sealed record ConditionDto
+public sealed record SupplierConditionDto
 {
     public required Guid Id { get; init; }
 
@@ -48,7 +48,7 @@ public sealed record ConditionDto
 }
 
 /// <summary>A condition to create or change (<c>POST conditions</c>, <c>PUT conditions/{id}</c>).</summary>
-public sealed record ConditionInput
+public sealed record SupplierConditionInput
 {
     /// <summary>The condition; for a new one the id the client chose, or null.</summary>
     public Guid? Id { get; init; }

@@ -14,7 +14,7 @@ namespace MatBiz.Web.Areas.Purchasing.Pages.Conditions;
 [RequireRight(PurchasingModule.Read)]
 public sealed class IndexModel(ConditionService conditions, SavedViewService views, ITransfers transfers) : PageModel
 {
-    public ListPage<ConditionDto> List { get; private set; } = null!;
+    public ListPage<SupplierConditionDto> List { get; private set; } = null!;
 
     public bool CanManage => conditions.CanManage;
 

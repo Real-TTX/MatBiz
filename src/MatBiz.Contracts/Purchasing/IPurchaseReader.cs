@@ -14,7 +14,7 @@ public interface IPurchaseReader
     Task<IReadOnlyList<OnOrderDto>> OnOrderAsync(IReadOnlyCollection<Guid>? itemIds = null, CancellationToken ct = default);
 
     /// <summary>The preferred condition of an item; null when no supplier has it, and for whoever may not read purchase prices of the module.</summary>
-    Task<ConditionDto?> PreferredSourceAsync(Guid itemId, CancellationToken ct = default);
+    Task<SupplierConditionDto?> PreferredSourceAsync(Guid itemId, CancellationToken ct = default);
 
     /// <summary>
     /// What should be ordered now, for the page of the stock; null without the module stock and for whoever may not read purchase prices of the module.

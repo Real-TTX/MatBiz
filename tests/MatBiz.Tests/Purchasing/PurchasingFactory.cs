@@ -60,8 +60,8 @@ public sealed class PurchasingFactory : BizFactory
     public Task<T> DocsAsync<T>(BizActor actor, Func<IDocuments, Task<T>> action) => AsAsync(actor, sp => action(sp.GetRequiredService<IDocuments>()));
 
     /// <summary>What an item costs at a supplier.</summary>
-    public Task<ConditionDto> ConditionAsync(BizActor actor, ContactDto supplier, ItemDto item, decimal price, bool preferred = false, decimal least = 1m, int days = 0, string? sku = null, string? currency = null) =>
-        ConditionsAsync(actor, c => c.SaveAsync(new ConditionInput
+    public Task<SupplierConditionDto> ConditionAsync(BizActor actor, ContactDto supplier, ItemDto item, decimal price, bool preferred = false, decimal least = 1m, int days = 0, string? sku = null, string? currency = null) =>
+        ConditionsAsync(actor, c => c.SaveAsync(new SupplierConditionInput
         {
             SupplierId = supplier.Id, ItemId = item.Id, Price = price, IsPreferred = preferred, MinQuantity = least, LeadTimeDays = days, SupplierSku = sku, Currency = currency,
         }));

@@ -34,7 +34,7 @@ public sealed class SupplierModel(ConditionService conditions, IDocuments docume
 
     public SupplierProfileDto Profile { get; private set; } = null!;
 
-    public IReadOnlyList<ConditionDto> Conditions { get; private set; } = [];
+    public IReadOnlyList<SupplierConditionDto> Conditions { get; private set; } = [];
 
     /// <summary>The type of the orders.</summary>
     public DocumentTypeDto? OrderType { get; private set; }

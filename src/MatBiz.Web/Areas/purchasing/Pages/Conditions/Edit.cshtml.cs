@@ -58,7 +58,7 @@ public sealed class EditModel(ConditionService conditions, IContactReader contac
     public bool IsPreferred { get; set; }
 
     /// <summary>The condition as it is stored; null for a new one.</summary>
-    public ConditionDto? Stored { get; private set; }
+    public SupplierConditionDto? Stored { get; private set; }
 
     /// <summary>The chosen supplier.</summary>
     public ContactRef? Supplier { get; private set; }
@@ -88,7 +88,7 @@ public sealed class EditModel(ConditionService conditions, IContactReader contac
 
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)
     {
-        var input = new ConditionInput
+        var input = new SupplierConditionInput
         {
             Id = Id,
             SupplierId = SupplierId ?? Guid.Empty,
@@ -101,7 +101,7 @@ public sealed class EditModel(ConditionService conditions, IContactReader contac
             IsPreferred = IsPreferred,
             Revision = Revision,
         };
-        ConditionDto? saved = null;
+        SupplierConditionDto? saved = null;
         if (!await TryFormAsync(async () => saved = await conditions.SaveAsync(input, ct: ct)))
         {
             return await LoadAsync(ct) ? Page() : NotFound();
@@ -173,9 +173,9 @@ public sealed class EditModel(ConditionService conditions, IContactReader contac
         {
             await action();
         }
-        catch (BizException ex) when (ex.Field is nameof(ConditionInput.SupplierId) or nameof(ConditionInput.ItemId))
+        catch (BizException ex) when (ex.Field is nameof(SupplierConditionInput.SupplierId) or nameof(SupplierConditionInput.ItemId))
         {
-            throw new BizException(ex.Code, ex.TextKey, [.. ex.Args]) { Field = ex.Field == nameof(ConditionInput.ItemId) ? "item" : "supplier" };
+            throw new BizException(ex.Code, ex.TextKey, [.. ex.Args]) { Field = ex.Field == nameof(SupplierConditionInput.ItemId) ? "item" : "supplier" };
         }
     });
 

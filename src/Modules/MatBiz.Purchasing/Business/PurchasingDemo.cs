@@ -53,7 +53,7 @@ internal sealed class PurchasingDemo(
             if (await ItemAsync(number, ct) is { } item)
             {
                 await conditions.SaveAsync(
-                    new ConditionInput { SupplierId = supplier, ItemId = item, SupplierSku = sku, Price = price, MinQuantity = least, LeadTimeDays = days, IsPreferred = preferred }, create: true, ct);
+                    new SupplierConditionInput { SupplierId = supplier, ItemId = item, SupplierSku = sku, Price = price, MinQuantity = least, LeadTimeDays = days, IsPreferred = preferred }, create: true, ct);
             }
         }
 

@@ -42,7 +42,7 @@ public sealed class ConditionService
 
     /// <summary>A page of the conditions, by item.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
-    public async Task<PageResult<ConditionDto>> ListAsync(ListRequest request, CancellationToken ct = default)
+    public async Task<PageResult<SupplierConditionDto>> ListAsync(ListRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         _context.Demand(PurchasingModule.Read);
@@ -51,7 +51,7 @@ public sealed class ConditionService
 
     /// <summary>Every condition the request selects, for the export (K-21).</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
-    public async IAsyncEnumerable<ConditionDto> ExportAsync(ListRequest request, [EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerable<SupplierConditionDto> ExportAsync(ListRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         _context.Demand(PurchasingModule.Export);
@@ -64,7 +64,7 @@ public sealed class ConditionService
 
     /// <summary>Where an item can be bought, the preferred supplier first, then by price.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
-    public async Task<IReadOnlyList<ConditionDto>> SourcesAsync(Guid itemId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<SupplierConditionDto>> SourcesAsync(Guid itemId, CancellationToken ct = default)
     {
         _context.Demand(PurchasingModule.Read);
         return Sorted(await AllAsync([itemId], null, ct));
@@ -72,7 +72,7 @@ public sealed class ConditionService
 
     /// <summary>What can be bought at a supplier, by item.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
-    public async Task<IReadOnlyList<ConditionDto>> OfSupplierAsync(Guid supplierId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<SupplierConditionDto>> OfSupplierAsync(Guid supplierId, CancellationToken ct = default)
     {
         _context.Demand(PurchasingModule.Read);
         return [.. (await AllAsync(null, supplierId, ct)).OrderBy(c => c.ItemName, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.ItemNumber, StringComparer.Ordinal)];
@@ -80,46 +80,46 @@ public sealed class ConditionService
 
     /// <summary>One condition; null when there is none.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
-    public async Task<ConditionDto?> GetAsync(Guid id, CancellationToken ct = default)
+    public async Task<SupplierConditionDto?> GetAsync(Guid id, CancellationToken ct = default)
     {
         _context.Demand(PurchasingModule.Read);
         return await FindAsync(id, ct);
     }
 
     /// <summary>
-    /// Creates (<see cref="ConditionInput.Id"/> null, or with <paramref name="create"/> the id the client chose) or changes a condition. The first one of
+    /// Creates (<see cref="SupplierConditionInput.Id"/> null, or with <paramref name="create"/> the id the client chose) or changes a condition. The first one of
     /// an item is the preferred one; preferring another takes it from the one before. Supplier and item of a stored one stay.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>required</c>, <c>unknown_supplier</c>, <c>unknown_item</c>, <c>invalid_price</c>,
     /// <c>invalid_currency</c>, <c>invalid_quantity</c>, <c>invalid_days</c>, <c>too_long</c>, <c>condition_exists</c>, <c>condition_fixed</c>, <c>not_found</c>,
     /// <c>conflict</c>.</exception>
-    public async Task<ConditionDto> SaveAsync(ConditionInput input, bool create = false, CancellationToken ct = default)
+    public async Task<SupplierConditionDto> SaveAsync(SupplierConditionInput input, bool create = false, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         _context.Demand(PurchasingModule.Conditions);
-        var sku = PurchasingError.Clean(input.SupplierSku, SupplierCondition.SkuLength, nameof(ConditionInput.SupplierSku));
-        var price = input.Price is { } given ? Rounding.Commercial(given, 4) : throw PurchasingError.Of("required", "purchasing.Error.PriceRequired", nameof(ConditionInput.Price));
+        var sku = PurchasingError.Clean(input.SupplierSku, SupplierCondition.SkuLength, nameof(SupplierConditionInput.SupplierSku));
+        var price = input.Price is { } given ? Rounding.Commercial(given, 4) : throw PurchasingError.Of("required", "purchasing.Error.PriceRequired", nameof(SupplierConditionInput.Price));
         if (price is < 0m or > MaxPrice)
         {
-            throw PurchasingError.Of("invalid_price", "purchasing.Error.Price", nameof(ConditionInput.Price));
+            throw PurchasingError.Of("invalid_price", "purchasing.Error.Price", nameof(SupplierConditionInput.Price));
         }
 
         var least = StockRules.Round(input.MinQuantity ?? 1m);
         if (least is <= 0m or > StockRules.MaxQuantity)
         {
-            throw PurchasingError.Of("invalid_quantity", "purchasing.Error.MinQuantity", nameof(ConditionInput.MinQuantity));
+            throw PurchasingError.Of("invalid_quantity", "purchasing.Error.MinQuantity", nameof(SupplierConditionInput.MinQuantity));
         }
 
         var days = input.LeadTimeDays ?? 0;
         if (days is < 0 or > MaxLeadTimeDays)
         {
-            throw PurchasingError.Of("invalid_days", "purchasing.Error.LeadTime", nameof(ConditionInput.LeadTimeDays), MaxLeadTimeDays);
+            throw PurchasingError.Of("invalid_days", "purchasing.Error.LeadTime", nameof(SupplierConditionInput.LeadTimeDays), MaxLeadTimeDays);
         }
 
         var currency = string.IsNullOrWhiteSpace(input.Currency) ? await _context.CurrencyAsync(ct) : input.Currency.Trim().ToUpperInvariant();
         if (currency.Length != 3 || !currency.All(char.IsAsciiLetterUpper))
         {
-            throw PurchasingError.Of("invalid_currency", "purchasing.Error.Currency", nameof(ConditionInput.Currency));
+            throw PurchasingError.Of("invalid_currency", "purchasing.Error.Currency", nameof(SupplierConditionInput.Currency));
         }
 
         var isNew = input.Id is null || create;
@@ -139,7 +139,7 @@ public sealed class ConditionService
         {
             if (await db.SupplierCondition.AnyAsync(c => c.SupplierId == input.SupplierId && c.ItemId == input.ItemId, ct))
             {
-                throw PurchasingError.Of("condition_exists", "purchasing.Error.ConditionExists", nameof(ConditionInput.SupplierId));
+                throw PurchasingError.Of("condition_exists", "purchasing.Error.ConditionExists", nameof(SupplierConditionInput.SupplierId));
             }
 
             condition = new SupplierCondition
@@ -286,7 +286,7 @@ public sealed class ConditionService
     /// The conditions with the names of supplier and item, for whoever may read them already; without those whose supplier or item is gone. The names come
     /// from two other modules, so the list is worked out in memory (as the stocks of W-01).
     /// </summary>
-    internal async Task<IReadOnlyList<ConditionDto>> AllAsync(IReadOnlyCollection<Guid>? items, Guid? supplierId, CancellationToken ct, IReadOnlyCollection<Guid>? ids = null)
+    internal async Task<IReadOnlyList<SupplierConditionDto>> AllAsync(IReadOnlyCollection<Guid>? items, Guid? supplierId, CancellationToken ct, IReadOnlyCollection<Guid>? ids = null)
     {
         var query = _context.Db.SupplierCondition.AsNoTracking();
         if (items is not null)
@@ -315,7 +315,7 @@ public sealed class ConditionService
         var blocked = (await _context.Db.SupplierProfile.AsNoTracking().Where(p => p.IsBlocked).Select(p => p.SupplierId).ToListAsync(ct)).ToHashSet();
         return
         [
-            .. found.Where(c => suppliers.ContainsKey(c.SupplierId) && known.ContainsKey(c.ItemId)).Select(c => new ConditionDto
+            .. found.Where(c => suppliers.ContainsKey(c.SupplierId) && known.ContainsKey(c.ItemId)).Select(c => new SupplierConditionDto
             {
                 Id = c.AppId,
                 SupplierId = c.SupplierId,
@@ -338,10 +338,10 @@ public sealed class ConditionService
         ];
     }
 
-    internal static IReadOnlyList<ConditionDto> Sorted(IEnumerable<ConditionDto> conditions) =>
+    internal static IReadOnlyList<SupplierConditionDto> Sorted(IEnumerable<SupplierConditionDto> conditions) =>
         [.. conditions.OrderByDescending(c => c.IsPreferred).ThenBy(c => c.Price).ThenBy(c => c.SupplierName, StringComparer.CurrentCultureIgnoreCase)];
 
-    private async Task<ConditionDto?> FindAsync(Guid id, CancellationToken ct) => (await AllAsync(null, null, ct, [id])).FirstOrDefault();
+    private async Task<SupplierConditionDto?> FindAsync(Guid id, CancellationToken ct) => (await AllAsync(null, null, ct, [id])).FirstOrDefault();
 
     /// <summary>Removes conditions inside the transaction of the caller, who holds the lock; an item that loses its preferred supplier gets the next one.</summary>
     private async Task RemoveAsync(IReadOnlyList<SupplierCondition> gone, CancellationToken ct)
@@ -374,22 +374,22 @@ public sealed class ConditionService
     {
         if (supplierId == Guid.Empty)
         {
-            throw PurchasingError.Of("required", "purchasing.Error.SupplierRequired", nameof(ConditionInput.SupplierId));
+            throw PurchasingError.Of("required", "purchasing.Error.SupplierRequired", nameof(SupplierConditionInput.SupplierId));
         }
 
         if (itemId == Guid.Empty)
         {
-            throw PurchasingError.Of("required", "purchasing.Error.ItemRequired", nameof(ConditionInput.ItemId));
+            throw PurchasingError.Of("required", "purchasing.Error.ItemRequired", nameof(SupplierConditionInput.ItemId));
         }
 
         if (await _context.Contacts.FindAsync(supplierId, ct) is not { IsSupplier: true, Status: ContactStatus.Active })
         {
-            throw PurchasingError.Of("unknown_supplier", "purchasing.Error.SupplierUnknown", nameof(ConditionInput.SupplierId));
+            throw PurchasingError.Of("unknown_supplier", "purchasing.Error.SupplierUnknown", nameof(SupplierConditionInput.SupplierId));
         }
 
         if (await _context.Items.FindAsync(itemId, ct) is null)
         {
-            throw PurchasingError.Of("unknown_item", "purchasing.Error.ItemUnknown", nameof(ConditionInput.ItemId));
+            throw PurchasingError.Of("unknown_item", "purchasing.Error.ItemUnknown", nameof(SupplierConditionInput.ItemId));
         }
     }
 
@@ -421,14 +421,14 @@ internal static class ConditionList
 
     public const string ShowBlocked = "blocked";
 
-    public static ListSpec<ConditionDto> Spec { get; } = new()
+    public static ListSpec<SupplierConditionDto> Spec { get; } = new()
     {
         Id = Id,
         Title = "purchasing.Conditions.Title",
         Search = (query, _) => query,
         Filters =
         [
-            new FilterSpec<ConditionDto>(
+            new FilterSpec<SupplierConditionDto>(
                 ShowFilter,
                 "purchasing.Filter.Show",
                 [new FilterOptionDto(ShowPreferred, "purchasing.Filter.Preferred"), new FilterOptionDto(ShowBlocked, "purchasing.Filter.Blocked")],
@@ -436,9 +436,9 @@ internal static class ConditionList
         ],
         Sorts =
         [
-            SortSpec<ConditionDto>.By("item", "purchasing.Column.Item", c => c.ItemName),
-            SortSpec<ConditionDto>.By("supplier", "purchasing.Column.Supplier", c => c.SupplierName),
-            SortSpec<ConditionDto>.By("price", "purchasing.Column.Price", c => c.Price),
+            SortSpec<SupplierConditionDto>.By("item", "purchasing.Column.Item", c => c.ItemName),
+            SortSpec<SupplierConditionDto>.By("supplier", "purchasing.Column.Supplier", c => c.SupplierName),
+            SortSpec<SupplierConditionDto>.By("price", "purchasing.Column.Price", c => c.Price),
         ],
         DefaultSort = "item",
         Columns =
@@ -452,16 +452,16 @@ internal static class ConditionList
         ],
     };
 
-    public static PageResult<ConditionDto> Page(IReadOnlyList<ConditionDto> all, ListRequest request)
+    public static PageResult<SupplierConditionDto> Page(IReadOnlyList<SupplierConditionDto> all, ListRequest request)
     {
         var found = Rows(all, request);
         var size = Math.Clamp(request.PageSize ?? Spec.PageSize, 1, ListRequest.MaxPageSize);
         var page = Math.Clamp(request.Page, 1, Math.Max(1, (found.Count + size - 1) / size));
-        return new PageResult<ConditionDto>([.. found.Skip((page - 1) * size).Take(size)], all.Count, found.Count, page, size);
+        return new PageResult<SupplierConditionDto>([.. found.Skip((page - 1) * size).Take(size)], all.Count, found.Count, page, size);
     }
 
     /// <summary>The rows the search and the filters let through, sorted; every word of the search is in a name, a number or the supplier's number.</summary>
-    public static IReadOnlyList<ConditionDto> Rows(IReadOnlyList<ConditionDto> all, ListRequest request)
+    public static IReadOnlyList<SupplierConditionDto> Rows(IReadOnlyList<SupplierConditionDto> all, ListRequest request)
     {
         var words = (request.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var query = all.Where(c => words.All(w => new[] { c.ItemName, c.ItemNumber, c.SupplierName, c.SupplierNumber, c.SupplierSku }.Any(t => t?.Contains(w, StringComparison.CurrentCultureIgnoreCase) == true)))
