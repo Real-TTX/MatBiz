@@ -140,6 +140,29 @@ public sealed class ArchitectureRulesTests
     }
 
     [Theory]
+    [InlineData("<form method=\"post\" asp-page-handler=\"\"></form>", "id list")]
+    [InlineData("<form method=\"post\" asp-page-handler=\"\" asp-route-id=\"@Model.Id\"></form>", "list")]
+    [InlineData("<form method=\"post\" asp-page-handler=\"\" asp-route-id=\"@Model.Id\" asp-route-list=\"@Model.ListId\"></form>", "")]
+    [InlineData("<form method=\"post\" asp-page-handler=\"Delete\"></form>", "")]
+    [InlineData("<form method=\"post\"></form>", "")]
+    public void A_form_for_its_own_handler_without_the_record_of_its_page_is_found(string page, string missing)
+    {
+        const string Model = """
+            [BindProperty(SupportsGet = true)]
+            public Guid? Id { get; set; }
+            [BindProperty(SupportsGet = true, Name = "list")]
+            public string? ListId { get; set; }
+            [BindProperty(SupportsGet = true)]
+            public string? ReturnUrl { get; set; }
+            [BindProperty(SupportsGet = true)]
+            public ContactKind Kind { get; set; }
+            [BindProperty]
+            public string? Name { get; set; }
+            """;
+        Assert.Equal(missing, string.Join(' ', ArchitectureRules.FormsWithoutTheirRecord(page, Model).Select(m => m.Key)));
+    }
+
+    [Theory]
     [InlineData("var all = db.Note.IgnoreQueryFilters().ToList();", true)]
     [InlineData("var all = db.Note.IgnoreQueryFilters([BizDbContext.CompanyFilter]);", true)]
     [InlineData("var all = db.Note.IgnoreQueryFilters([\"Company\", \"SoftDelete\"]);", true)]

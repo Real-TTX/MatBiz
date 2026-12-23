@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Payments;
@@ -255,6 +256,87 @@ public sealed class PaymentReviewTests(PaymentsFactory app)
         using var refused = await client.PostJsonAsync($"{PaymentsApi}payments/{receipt.Id}/reverse", new ReverseInput("x"));
         await refused.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
         Assert.Equal(200m, (await app.AgreeAsync(admin, invoice.Id)).Open);
+    }
+
+    [DatabaseFact]
+    public async Task Whoever_records_payments_takes_one_back_over_the_api_without_another_right()
+    {
+        var company = await app.CompanyAsync();
+        var contact = await app.CustomerAsync(TestActors.Admin(company));
+        using var client = app.ClientAs(TestActors.Person(company, PaymentsModule.Record));
+        Task<PaymentDto> RecordAsync() => client.PostJsonAsync<PaymentInput, PaymentDto>(PaymentsApi + "payments", new PaymentInput { Date = Today, Amount = 100m, ContactId = contact });
+        static string Reverse(Guid id) => $"{PaymentsApi}payments/{id}/reverse";
+        using (var back = await client.PostJsonAsync(Reverse((await RecordAsync()).Id), new ReverseInput("Falsch")))
+        {
+            Assert.Equal(HttpStatusCode.Created, back.StatusCode);
+        }
+
+        // who only reads does not, and does not learn which bookings there are
+        using var reader = app.ClientAs(TestActors.Person(company, PaymentsModule.Read, Invoices));
+        foreach (var id in new[] { (await RecordAsync()).Id, Guid.NewGuid() })
+        {
+            using var refused = await reader.PostJsonAsync(Reverse(id), new ReverseInput("Falsch"));
+            await refused.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
+        }
+    }
+
+    [DatabaseFact]
+    public async Task Money_that_is_given_back_is_no_day_of_payment()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var invoice = await app.InvoiceForAsync(admin, await app.CustomerAsync(admin), d => d with { DocumentDate = Today.AddDays(-20) }); // 2 x 100.00 = 238.00
+        var wrong = await app.PayAsync(admin, invoice.Id, 238m, day: Today.AddDays(-5));
+        await app.IssueAsync(admin, await app.CreditAsync(admin, invoice, 1m));
+        var credit = Assert.Single((await app.AgreeAsync(admin, invoice.Id)).Family, i => i.Open < 0m).Id;
+        await app.PayAsync(admin, p => p.RefundAsync(new RefundInput { ItemId = credit }));
+
+        // the wrong day, corrected after the refund of today
+        await app.PayAsync(admin, p => p.ReverseAsync(wrong.Id, new ReverseInput("Falscher Tag")));
+        await app.AgreeAsync(admin, invoice.Id);
+        await app.PayAsync(admin, invoice.Id, 238m, day: Today.AddDays(-15));
+        await app.AgreeAsync(admin, invoice.Id);
+        Assert.Equal(Today.AddDays(-15), await ToldAsync(admin, invoice.Id));
+        Assert.Equal(Today.AddDays(-15), (await app.BalanceAsync(admin, invoice.Id)).PaidDate);
+    }
+
+    [DatabaseFact]
+    public async Task A_second_payment_is_booked_in_the_currency_of_its_invoice()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var contact = await app.CustomerAsync(admin);
+        var invoice = await app.InvoiceForAsync(admin, contact, d => d with { Currency = "CHF" });
+        await app.DispatchAsync();
+        var item = (await app.ItemOfAsync(admin, invoice.Id)).Item;
+        await app.PayAsync(admin, invoice.Id, item.Open);
+        using var client = app.ClientAs(admin);
+        Assert.Equal(("CHF", 100m), await BookAsync("?item=" + item.Id));
+
+        // and of a customer with invoices in francs only, none of them ticked
+        await app.InvoiceForAsync(admin, contact, d => d with { Currency = "CHF" });
+        await app.DispatchAsync();
+        Assert.Equal(("CHF", 100m), await BookAsync("?contact=" + contact));
+
+        // both steps as a browser sends them: the second one with what the first one wrote into its form
+        async Task<(string Currency, decimal Left)> BookAsync(string query)
+        {
+            var address = "/payments/Payments/New" + query;
+            var fields = new Dictionary<string, string> { ["Contact"] = contact.ToString(), ["Amount"] = "100", ["Date"] = "2026-06-15", ["Key"] = Guid.CreateVersion7().ToString() };
+            if (query.StartsWith("?item=", StringComparison.Ordinal))
+            {
+                fields["Item"] = query[6..];
+            }
+
+            using var check = await client.PostFormAsync(address, fields, "/payments/Payments/New?handler=Check");
+            var page = await check.Content.ReadAsStringAsync();
+            Assert.Contains("100,00\u00a0CHF", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+            var form = page[page.IndexOf("id=\"payment-book\"", StringComparison.Ordinal)..];
+            fields = Regex.Matches(form[..form.IndexOf("</form>", StringComparison.Ordinal)], "<input type=\"hidden\" name=\"([^\"]+)\" value=\"([^\"]*)\"")
+                .ToDictionary(m => m.Groups[1].Value, m => WebUtility.HtmlDecode(m.Groups[2].Value));
+            using var booked = await client.PostFormAsync(address, fields, "/payments/Payments/New");
+            Assert.Equal(HttpStatusCode.Redirect, booked.StatusCode);
+            var payment = (await app.PayAsync(admin, p => p.GetAsync(Guid.Parse(fields["Key"]))))!;
+            return (payment.Currency, payment.Unallocated);
+        }
     }
 
     [DatabaseFact]

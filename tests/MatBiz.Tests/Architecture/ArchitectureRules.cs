@@ -499,6 +499,31 @@ public static partial class ArchitectureRules
             .Select(m => LineOf(page, m.Index))];
     }
 
+    /// <summary>
+    /// A form for <c>OnPost</c> (<c>asp-page-handler=""</c>) below <paramref name="folders"/> that leaves out what the page reads from its address: without <c>asp-route-…</c> it posts to
+    /// the page alone, and whoever has to sign in in between comes back to an empty one.
+    /// </summary>
+    public static IReadOnlyList<string> FormsWithoutTheirRecord(IEnumerable<string> folders) =>
+        [.. folders
+            .SelectMany(f => Repo.SourceFiles(f, ".cshtml"))
+            .Where(f => File.Exists(f + ".cs"))
+            .SelectMany(f => FormsWithoutTheirRecord(File.ReadAllText(f), File.ReadAllText(f + ".cs")).Select(m => $"{Repo.Relative(f)}:{m.Line}: a form without asp-route-{m.Key}"))];
+
+    /// <summary>
+    /// The lines of such forms in <paramref name="page"/> with the key they lack: every id, number or text the model <paramref name="model"/> binds with <c>SupportsGet</c>, but the way on
+    /// after the page (<c>ReturnUrl</c>), which is no record.
+    /// </summary>
+    public static IReadOnlyList<(int Line, string Key)> FormsWithoutTheirRecord(string page, string model)
+    {
+        var keys = AddressKeyRegex().Matches(model)
+            .Select(m => (BoundNameRegex().Match(m.Groups["args"].Value) is { Success: true } named ? named.Groups["name"].Value : m.Groups["name"].Value).ToLowerInvariant())
+            .Where(k => k != "returnurl")
+            .ToList();
+        return [.. PostFormRegex().Matches(page)
+            .Where(m => m.Groups["tag"].Value.Contains("asp-page-handler=\"\"", StringComparison.Ordinal))
+            .SelectMany(m => keys.Where(k => !m.Groups["tag"].Value.Contains($"asp-route-{k}=", StringComparison.Ordinal)).Select(k => (LineOf(page, m.Index), k)))];
+    }
+
     // ---------------------------------------------------------------- texts
 
     /// <summary>Every text of the MatBiz assemblies that carry texts (MatBiz.Web, the host, and any other with <c>Resources/Texts</c>).</summary>
@@ -851,6 +876,12 @@ public static partial class ArchitectureRules
 
     [GeneratedRegex(@"<form\b(?<tag>[^>]*\bmethod=""post""[^>]*)>(?<body>.*?)</form\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex PostFormRegex();
+
+    [GeneratedRegex(@"\[BindProperty\((?<args>[^)]*\bSupportsGet = true[^)]*)\)\]\s*(?:\[[^\]]*\]\s*)*public (?:Guid|long|int|string)\?? (?<name>\w+)")]
+    private static partial Regex AddressKeyRegex();
+
+    [GeneratedRegex(@"\bName = ""(?<name>[^""]+)""")]
+    private static partial Regex BoundNameRegex();
 
     [GeneratedRegex(@"\b(asp-page-handler|asp-page|action)=")]
     private static partial Regex FormTargetRegex();

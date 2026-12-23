@@ -15,6 +15,7 @@ using MatBiz.Kernel.Rights;
 using MatBiz.Kernel.Todos;
 using MatBiz.Payments;
 using MatBiz.Payments.Business;
+using MatBiz.Tests.Client;
 using MatBiz.Tests.Notifications;
 using MatBiz.Tests.Rules;
 using MatBiz.Tests.Support;
@@ -82,16 +83,91 @@ public sealed class DunningReviewTests(PaymentsFactory app)
         await app.SendMailAsync();
         Assert.Empty(To(to));
 
-        async Task RefusedAsync(Guid id)
+        Task RefusedAsync(Guid id) => this.RefusedAsync(admin, id, "Mahnlauf fragt nach dem, was offen ist.");
+    }
+
+    [DatabaseFact]
+    public async Task A_letter_holds_when_the_credit_it_took_off_goes_to_its_invoice()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var to = Address();
+        var contact = await app.CustomerAsync(admin, c => c with { InvoiceEmail = to });
+        var invoice = await app.OverdueAsync(admin, contact, 30);
+        var rest = await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 100m, ContactId = contact }));
+        var notice = await RunAsync(admin, invoice.Id);
+        Assert.Equal((138m, 100m), ((await NoticeAsync(admin, notice)).Open, (await NoticeAsync(admin, notice)).Credit));
+
+        // allocated since then: 138.00 is asked for, and 138.00 is open
+        var item = (await app.ItemOfAsync(admin, invoice.Id)).Item.Id;
+        await app.PayAsync(admin, p => p.AllocateAsync(rest.Id, new AllocateInput([new AllocationInput(item, 100m)])));
+        Assert.Equal(138m, (await app.AgreeAsync(admin, invoice.Id)).Open);
+        Assert.Equal((true, false), ((await NoticeAsync(admin, notice)).CanSend, (await NoticeAsync(admin, notice)).Changed));
+        await app.DunAsync(admin, d => d.SendAsync(notice, new DunningMailInput()));
+        await app.SendMailAsync();
+        Assert.Contains("138,00", Assert.Single(To(to)).TextBody, StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_letter_does_not_go_out_once_the_money_is_there_without_an_invoice()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var to = Address();
+        var contact = await app.CustomerAsync(admin, c => c with { InvoiceEmail = to });
+        var invoice = await app.OverdueAsync(admin, contact, 30);
+        var notice = await RunAsync(admin, invoice.Id);
+        Assert.True((await NoticeAsync(admin, notice)).CanSend);
+
+        // the money of somebody else, and in another currency, changes nothing
+        await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 238m, Currency = "CHF", ContactId = contact }));
+        var other = await app.CustomerAsync(admin);
+        await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 238m, ContactId = other }));
+        Assert.True((await NoticeAsync(admin, notice)).CanSend);
+
+        await app.PayAsync(admin, p => p.RecordAsync(new PaymentInput { Date = Today, Amount = 238m, ContactId = contact }));
+        await RefusedAsync(admin, notice, "Mahnlauf fragt nach dem, was offen ist.");
+        await app.SendMailAsync();
+        Assert.Empty(To(to));
+    }
+
+    [DatabaseFact]
+    public async Task A_letter_without_a_contact_looks_at_its_own_invoice()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        List<(Guid Item, Guid Invoice)> due = [];
+        for (var i = 0; i < 2; i++)
         {
-            var detail = (await app.DunAsync(admin, d => d.NoticeAsync(id)))!;
-            Assert.Equal((false, true), (detail.CanSend, detail.Changed));
-            using var client = app.ClientAs(admin);
-            var page = await client.AssertPageAsync("/payments/Dunning/Notice?id=" + id);
-            Assert.Contains("Seitdem hat sich etwas ge\u00e4ndert", page, StringComparison.Ordinal);
-            Assert.DoesNotContain("id=\"notice-send\"", page, StringComparison.Ordinal);
-            Assert.Equal("notice_changed", await CodeAsync(() => app.DunAsync(admin, d => d.SendAsync(id, new DunningMailInput()))));
+            var invoice = await app.IssueAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(Contracts.Invoicing.InvoicingDocuments.Invoice, new Contracts.Documents.DocumentInput
+            {
+                DocumentDate = Today.AddDays(-44),
+                Contact = new Contracts.Documents.DocumentPartyDto { Name = "Laufkunde", Country = "DE" },
+                BillingAddress = new Contracts.Documents.DocumentAddressDto { Name = "Laufkunde", Street = "Kaistrasse 7", PostalCode = "22767", City = "Hamburg", Country = "DE" },
+                Lines = [Line("Kabel", 1m, 100m)],
+            })));
+            await app.DispatchAsync();
+            due.Add(((await app.ItemOfAsync(admin, invoice.Id)).Item.Id, invoice.Id));
         }
+
+        var notice = await RunAsync(admin, due[0].Invoice);
+        await app.PayAsync(admin, due[1].Invoice, 119m); // no money of this one
+        Assert.False((await NoticeAsync(admin, notice)).Changed);
+        await app.PayAsync(admin, due[0].Invoice, 19m);
+        Assert.True((await NoticeAsync(admin, notice)).Changed);
+    }
+
+    [DatabaseFact]
+    public async Task After_the_last_level_no_further_run_is_promised()
+    {
+        var admin = TestActors.Admin(await app.CompanyAsync());
+        var levels = await app.DunAsync(admin, d => d.LevelsAsync());
+        var only = await app.DunAsync(admin, d => d.SaveLevelsAsync([levels.Levels[0]], levels.Revision));
+        var invoice = await app.OverdueAsync(admin, await app.CustomerAsync(admin, c => c with { InvoiceEmail = Address() }), 30);
+        var notice = await RunAsync(admin, invoice.Id);
+        await app.PayAsync(admin, invoice.Id, 100m);
+        await RefusedAsync(admin, notice, "Schreib dem Kunden selbst.");
+
+        // with a level after it the next run asks
+        await app.DunAsync(admin, d => d.SaveLevelsAsync([levels.Levels[0], levels.Levels[1]], only.Revision));
+        await RefusedAsync(admin, notice, "Mahnlauf fragt nach dem, was offen ist.");
     }
 
     [DatabaseFact]
@@ -172,6 +248,32 @@ public sealed class DunningReviewTests(PaymentsFactory app)
         Assert.Equal(Today.AddDays(14), until);
         Assert.Empty((await own.DunAsync(admin, d => d.ProposeAsync(until))).Contacts);
         Assert.Equal(2, Assert.Single((await own.DunAsync(admin, d => d.ProposeAsync(until.AddDays(1)))).Contacts).Level);
+    }
+
+    [DatabaseFact]
+    public async Task The_next_level_waits_for_the_day_the_last_letter_of_the_invoice_says()
+    {
+        await using var own = new PaymentsFactory();
+        var admin = TestActors.Admin(await own.CompanyAsync());
+        var levels = await own.DunAsync(admin, d => d.LevelsAsync());
+        levels = await own.DunAsync(admin, d => d.SaveLevelsAsync([levels.Levels[0], levels.Levels[1] with { PaymentDays = 21 }, levels.Levels[2]], levels.Revision));
+        var contact = await own.CustomerAsync(admin);
+        var old = (await own.ItemOfAsync(admin, (await own.OverdueAsync(admin, contact, 45)).Id)).Item.Id;
+        await own.DunAsync(admin, d => d.RunAsync(new DunningSelection([old])));
+        own.Clock.Advance(TimeSpan.FromDays(14));
+        var day = Today.AddDays(14);
+
+        // one letter over both, of the second level: the younger invoice gets the first one, whose days would be over earlier
+        var young = await own.InvoiceForAsync(admin, contact, d => d with { DocumentDate = day.AddDays(-24) });
+        await own.DispatchAsync();
+        var other = (await own.ItemOfAsync(admin, young.Id)).Item.Id;
+        var notice = Assert.Single((await own.DunAsync(admin, d => d.RunAsync(new DunningSelection([old, other])))).Notices);
+        Assert.Equal((2, day.AddDays(21)), (notice.Level, notice.PayUntil));
+        await own.DunAsync(admin, d => d.SaveLevelsAsync([.. levels.Levels.Select(l => l with { PaymentDays = 0 })], levels.Revision)); // changed later: the letter says what it said
+        Assert.Empty((await own.DunAsync(admin, d => d.ProposeAsync(day.AddDays(14)))).Contacts);
+        Assert.Empty((await own.DunAsync(admin, d => d.ProposeAsync(notice.PayUntil))).Contacts);
+        var next = Assert.Single((await own.DunAsync(admin, d => d.ProposeAsync(notice.PayUntil.AddDays(1)))).Contacts);
+        Assert.Equal([3, 2], next.Items.Select(i => i.Level));
     }
 
     [DatabaseFact]
@@ -327,6 +429,22 @@ public sealed class DunningReviewTests(PaymentsFactory app)
         var page = await client.TextAsync(target);
         Assert.DoesNotContain("nicht gemahnt", page, StringComparison.Ordinal);
         Assert.Contains($"Heute schon gemahnt: {number}.", page, StringComparison.Ordinal);
+    }
+
+    private async Task<DunningNoticeDetailDto> NoticeAsync(BizActor admin, Guid id) => (await app.DunAsync(admin, d => d.NoticeAsync(id)))!;
+
+    /// <summary>The letter is not sent any more: the page and the refusal say <paramref name="why"/>.</summary>
+    private async Task RefusedAsync(BizActor admin, Guid id, string why)
+    {
+        var detail = await NoticeAsync(admin, id);
+        Assert.Equal((false, true), (detail.CanSend, detail.Changed));
+        using var client = app.ClientAs(admin);
+        var page = await client.AssertPageAsync("/payments/Dunning/Notice?id=" + id);
+        Assert.Contains("Seitdem hat sich etwas ge\u00e4ndert", page, StringComparison.Ordinal);
+        Assert.Contains(why, page, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"notice-send\"", page, StringComparison.Ordinal);
+        using var refused = await client.PostJsonAsync($"/api/apps/v1/payments/dunning/notices/{id}/send", new DunningMailInput());
+        Assert.Contains(why, (await refused.ProblemAsync(HttpStatusCode.UnprocessableEntity, "notice_changed")).GetProperty("detail").GetString()!, StringComparison.Ordinal);
     }
 
     private static string Address() => "kunde-" + Guid.NewGuid().ToString("N")[..10] + "@mahn.example";
