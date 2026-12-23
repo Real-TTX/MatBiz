@@ -181,6 +181,8 @@ Keine eigene Tabelle. Angebot und Auftrag sind Zeilen in `kernel.Document` und `
   - `IDocuments.SummaryAsync` (Anzahl und Summen je Währung) für Kacheln und Zähler, `DocumentQuery.ValidUntilTo`.
   - `DocumentViewPage.SuccessorHandler` und `OffersSuccessor`; `DocumentApi.MapDocumentType` nimmt die Vorgaben aus dem Scope der Anfrage.
   - `DemoSeeder` macht den Seeder eines Moduls erst in der Firma: Vorher bekam er von anderen Modulen immer den leeren Lesevertrag (`IContactReader`).
+  - Ansicht des Belegs: „Als … übernehmen" steht als nächster Schritt vor den Aktionen; eine Anschrift nennt das Land beim Namen und nur, wenn es
+    ein anderes ist als das der Firma; `DocumentViewPage.Icon` ist das Zeichen des Reiters (wie im Menü).
   - Eine Kopie steht im Verlauf („Aus AN-2026-0188 kopiert", Aktion `copied`).
 - **Sperren:** Das Modul nimmt keine eigenen; es gilt die eine Regel des Belegkerns (R-01). Bewiesen am echten Auftrag:
   `Two_clicks_at_the_same_moment_make_one_order`, `Cancelling_waits_for_the_successor_that_is_being_issued`.
