@@ -225,7 +225,9 @@ export default async function connections({ page, base, view, check, shot, noOve
     check((await look(page)) === 'airy', 'the page has data-look="airy"');
     check(await page.locator('[data-connection="matcloud"][data-state="NotConnected"]').count() === 1, 'MatCloud is a card and not connected');
     check(await page.locator(`.mat-nav__item[href="${overview}"][aria-current="page"]`).count() === 1, '"Verbindungen" is the current entry of the menu');
-    check(await page.locator('#connections-check').count() === 0, '"Alle prüfen" waits for something to check');
+    // an earlier flow may have left a mail server: then its card has something to check (C-10)
+    const checkable = await page.locator('#connections form[action*="handler=CheckOne"]').count();
+    check(await page.locator('#connections-check').count() === (checkable > 0 ? 1 : 0), '"Alle prüfen" is there only with something to check');
     check(!/cloud\.account/.test(await page.content()), 'MatCloud stands on the page once: the card, no second row with a form');
     await fits('the overview');
     await shot('connections');

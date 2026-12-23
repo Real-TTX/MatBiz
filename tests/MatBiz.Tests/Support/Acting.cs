@@ -1,4 +1,6 @@
+using MatBiz.Host.Connections.Cards;
 using MatBiz.Host.Platform;
+using MatBiz.Kernel.Connections;
 using MatBiz.Kernel.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,10 +20,19 @@ public static class Acting
     /// <summary>A person who is no administrator.</summary>
     public static BizActor Person { get; } = BizActor.Nobody with { PersonId = 2, DisplayName = "Person" };
 
-    /// <summary>The app of <paramref name="app"/> whose requests all run as <paramref name="actor"/>.</summary>
+    /// <summary>
+    /// The app of <paramref name="app"/> whose requests all run as <paramref name="actor"/>. The cards of the core on the page of the connections (C-10) count
+    /// people, devices and backups in the database, so they are away here; <c>ConnectionCardTests</c> has them.
+    /// </summary>
     public static WebApplicationFactory<Program> As(this TestApp app, BizActor actor) =>
         app.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
-            services.AddScoped<IBizHost>(sp => new FixedActorHost(ActivatorUtilities.CreateInstance<StandaloneBizHost>(sp), actor))));
+        {
+            services.AddScoped<IBizHost>(sp => new FixedActorHost(ActivatorUtilities.CreateInstance<StandaloneBizHost>(sp), actor));
+            foreach (var card in services.Where(s => s.ServiceType == typeof(IConnectionCard) && s.ImplementationType?.Namespace == typeof(IdentityCard).Namespace).ToList())
+            {
+                services.Remove(card);
+            }
+        }));
 
     private sealed class FixedActorHost(IBizHost inner, BizActor actor) : IBizHost
     {

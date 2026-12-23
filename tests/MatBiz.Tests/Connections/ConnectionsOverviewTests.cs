@@ -48,6 +48,51 @@ public sealed class ConnectionsOverviewTests
     }
 
     [Fact]
+    public async Task A_card_shows_its_size_its_days_its_rows_and_what_to_do()
+    {
+        await using var app = new TestApp(db: null, sample: false);
+        await using var admin = app.As(Acting.Admin);
+        await using var with = admin.WithWebHostBuilder(b => b.ConfigureTestServices(services => services
+            .AddSingleton(new Counter())
+            .AddConnectionCard<WideCard>()
+            .AddConnectionCard<TallCard>()));
+
+        var html = await with.CreateClient().AssertPageAsync(Overview, "Verbindungen");
+
+        // wide: at most three rows, whose they are, a question before the button of a row, the sentence as a note
+        var wide = Card(html, "wide");
+        Assert.Matches("mat-col-sm-2\"\\s+data-connection=\"wide\"", html);
+        Assert.Equal(3, Count(wide, "class=\"mat-item\""));
+        Assert.Contains("Zeile 1", wide, StringComparison.Ordinal);
+        Assert.Contains("p1@example.com", wide, StringComparison.Ordinal);
+        Assert.Contains("action=\"/Settings/Connections/Wide?handler=End&id=1\"", wide, StringComparison.Ordinal);
+        Assert.Contains("data-confirm=\"Zeile 1 beenden?\"", wide, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Zeile 1 beenden\"", wide, StringComparison.Ordinal);
+        Assert.Matches("mat-alert--info\" data-hint", wide);
+        Assert.Contains("Mach das.", wide, StringComparison.Ordinal);
+
+        // nothing to check: no button for it; no way to end it: no "Trennen"
+        Assert.DoesNotContain("handler=CheckOne", wide, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-strip", wide, StringComparison.Ordinal);
+
+        // tall: at most seven days, each in words too; a problem stands out; "Prüfen" and "Trennen" on the card; another app opens beside MatBiz
+        var tall = Card(html, "tall");
+        Assert.Matches("biz-tall\"\\s+data-connection=\"tall\"", html);
+        Assert.Equal(7, Count(tall, "data-day="));
+        Assert.Contains("title=\"Tag 2 ist gescheitert\"", tall, StringComparison.Ordinal);
+        Assert.Contains("data-day=\"Failed\"", tall, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-rows", tall, StringComparison.Ordinal);
+        Assert.Matches("mat-alert--warning\" data-hint", tall);
+        Assert.Contains("handler=CheckOne&id=tall", tall, StringComparison.Ordinal);
+        Assert.Matches("href=\"/Settings/Connections/Tall/End\"[^>]*>Trennen<", tall);
+        Assert.Matches("href=\"https://other.test/\" target=\"_blank\" rel=\"noopener noreferrer\"", tall);
+
+        // MatCloud has none of it: it looks as before
+        var cloud = Card(html, "matcloud");
+        Assert.All(new[] { "data-hint", "data-strip", "data-rows", "handler=CheckOne", ">Trennen<" }, part => Assert.DoesNotContain(part, cloud, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Without_any_platform_variable_the_page_says_not_connected()
     {
         var cloud = new FakeMatCloud();
@@ -99,6 +144,15 @@ public sealed class ConnectionsOverviewTests
         Assert.Empty(cloud.Requests);
     }
 
+    /// <summary>The markup of one card.</summary>
+    private static string Card(string html, string id)
+    {
+        var card = html[html.IndexOf($"data-connection=\"{id}\"", StringComparison.Ordinal)..];
+        return card[..card.IndexOf("</section>", StringComparison.Ordinal)];
+    }
+
+    private static int Count(string html, string part) => html.Split(part).Length - 1;
+
     private sealed class Counter
     {
         public List<string> Checked { get; } = [];
@@ -134,6 +188,43 @@ public sealed class ConnectionsOverviewTests
         public int Order => 20;
 
         public Task<ConnectionCardDto> DescribeAsync(CancellationToken ct = default) => Task.FromResult(Describe(Id, ConnectionState.NotSetUp, canCheck: false));
+    }
+
+    private sealed class WideCard : IConnectionCard
+    {
+        public string Id => "wide";
+
+        public int Order => 50;
+
+        public Task<ConnectionCardDto> DescribeAsync(CancellationToken ct = default) => Task.FromResult(Describe(Id, ConnectionState.Connected, canCheck: false) with
+        {
+            Size = ConnectionCardSize.Wide,
+            CheckHere = true,
+            Rows = [.. Enumerable.Range(1, 5).Select(n => new ConnectionRowDto("monitor", "Zeile " + n, "Unterzeile")
+            {
+                Person = $"p{n}@example.com",
+                Action = new ConnectionRowActionDto("Beenden", "/Settings/Connections/Wide?handler=End&id=" + n, $"Zeile {n} beenden?", $"Zeile {n} beenden"),
+            })],
+            Hint = "Mach das.",
+        });
+    }
+
+    private sealed class TallCard : IConnectionCard
+    {
+        public string Id => "tall";
+
+        public int Order => 60;
+
+        public Task<ConnectionCardDto> DescribeAsync(CancellationToken ct = default) =>
+            Task.FromResult(Describe(Id, ConnectionState.Problem, canCheck: true) with
+            {
+                Href = "https://other.test/",
+                Size = ConnectionCardSize.Tall,
+                CheckHere = true,
+                DisconnectHref = "/Settings/Connections/Tall/End",
+                Strip = [.. Enumerable.Range(1, 9).Select(n => new ConnectionDayDto("T" + n, n == 2 ? ConnectionDayState.Failed : ConnectionDayState.Ok, n == 2 ? "Tag 2 ist gescheitert" : "Tag " + n))],
+                Hint = "Sieh nach.",
+            });
     }
 
     private sealed class BrokenCard(Counter counter) : IConnectionCard

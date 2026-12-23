@@ -45,7 +45,7 @@
 
   "connections.Nas.Title": "NAS",
   "connections.Nas.Text": "Backup to a drive in your own network.",
-  "connections.Nas.Plan": "{0} to {1}",
+  "connections.Nas.Plan": "Backup {0} to {1}",
   "connections.Nas.NoPlan": "Set up a plan so that MatBiz backs up to the NAS.",
   "connections.Nas.Last": "Last backup {0} · {1}",
   "connections.Nas.LastFailed": "Backup failed {0}",

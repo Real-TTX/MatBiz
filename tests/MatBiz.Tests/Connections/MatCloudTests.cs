@@ -24,6 +24,13 @@ public sealed class MatCloudTests(CloudFactory app)
     private const string Overview = "/Settings/Connections";
     private const string Page = "/Settings/Connections/MatCloud";
 
+    /// <summary>The card of MatCloud on the overview: the other cards (C-10) have states of their own.</summary>
+    private static string Card(string overview)
+    {
+        var card = overview[overview.IndexOf("data-connection=\"matcloud\"", StringComparison.Ordinal)..];
+        return card[..card.IndexOf("</section>", StringComparison.Ordinal)];
+    }
+
     [DatabaseFact]
     public async Task MatBiz_signs_in_as_matbiz_on_a_server()
     {
@@ -71,8 +78,8 @@ public sealed class MatCloudTests(CloudFactory app)
         Assert.DoesNotContain("cloud-link.js", html, StringComparison.Ordinal);
 
         html = await client.AssertPageAsync(Overview, "Verbindungen");
-        Assert.Contains("1 von 1 verbunden", html, StringComparison.Ordinal);
-        Assert.Contains("Muster GmbH · cloud.test", html, StringComparison.Ordinal);
+        Assert.Contains("data-state=\"Connected\"", Card(html), StringComparison.Ordinal);
+        Assert.Contains("Muster GmbH · cloud.test", Card(html), StringComparison.Ordinal);
         Assert.True(await app.InScopeAsync(sp => Task.FromResult(sp.GetRequiredService<ICloudAccount>().IsConnected)));
 
         // one entry in the audit log, of the person who started it
@@ -120,7 +127,7 @@ public sealed class MatCloudTests(CloudFactory app)
         Assert.Contains("MatCloud kennt dieses Gerät nicht mehr.", html, StringComparison.Ordinal);
         Assert.Contains(">Neu verbinden<", html, StringComparison.Ordinal);
         Assert.Contains(">Trennen<", html, StringComparison.Ordinal);
-        Assert.Contains("0 von 1 verbunden", await client.AssertPageAsync(Overview), StringComparison.Ordinal);
+        Assert.Contains("data-state=\"Problem\"", Card(await client.AssertPageAsync(Overview)), StringComparison.Ordinal);
 
         // "Neu verbinden" goes to the old address and needs nothing typed; a problem stands on the page
         app.Cloud.Unreachable = true;
@@ -687,7 +694,7 @@ public sealed class MatCloudTests(CloudFactory app)
         var page = await client.AssertPageAsync(Page);
         Assert.Contains("MatCloud hat bei der letzten Prüfung nicht geantwortet.", page, StringComparison.Ordinal);
         Assert.Matches("mat-pill--warn\"[^>]*>Nicht erreichbar<", page);
-        Assert.Contains(">Nicht erreichbar<", await client.AssertPageAsync(Overview), StringComparison.Ordinal);
+        Assert.Contains(">Nicht erreichbar<", Card(await client.AssertPageAsync(Overview)), StringComparison.Ordinal);
 
         app.Cloud.Unreachable = false;
         status = await app.CloudAsync(c => c.CheckAsync());
@@ -705,7 +712,7 @@ public sealed class MatCloudTests(CloudFactory app)
 
         // MatCloud answered, so nobody goes looking for a problem of the network
         Assert.Equal((CloudState.Connected, "connections.MatCloud.Check.Refused"), (status.State, status.MessageKey));
-        var overview = await client.AssertPageAsync(Overview);
+        var overview = Card(await client.AssertPageAsync(Overview));
         var page = await client.AssertPageAsync(Page);
         Assert.Contains("MatCloud hat die letzte Prüfung abgelehnt.", page, StringComparison.Ordinal);
         Assert.All(new[] { overview, page }, html =>

@@ -45,7 +45,7 @@
 
   "connections.Nas.Title": "NAS",
   "connections.Nas.Text": "Sicherung auf ein Laufwerk im eigenen Netz.",
-  "connections.Nas.Plan": "{0} nach {1}",
+  "connections.Nas.Plan": "Sicherung {0} auf {1}",
   "connections.Nas.NoPlan": "Richte einen Plan ein, damit MatBiz auf das NAS sichert.",
   "connections.Nas.Last": "Letzte Sicherung {0} · {1}",
   "connections.Nas.LastFailed": "Sicherung fehlgeschlagen {0}",
