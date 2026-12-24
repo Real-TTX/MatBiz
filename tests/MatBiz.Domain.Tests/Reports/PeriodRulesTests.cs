@@ -170,6 +170,28 @@ public sealed class PeriodRulesTests
         Assert.Equal(Span("2025-12-01", "2026-02-28"), PeriodRules.Previous(Span("2026-03-01", "2026-05-31")));
     }
 
+    [Theory]
+    [InlineData("2026-01-01", "2026-03-31", "2026-04-01", "2026-06-30")]
+    [InlineData("2025-12-01", "2026-02-28", "2026-03-01", "2026-05-31")]
+    [InlineData("2026-02-01", "2026-02-28", "2026-03-01", "2026-03-31")]
+    [InlineData("2026-03-10", "2026-03-19", "2026-03-20", "2026-03-29")]
+    [InlineData("2026-12-28", "2027-01-03", "2027-01-04", "2027-01-10")]
+    public void The_next_period_is_the_other_way_of_the_previous_one(string from, string to, string nextFrom, string nextTo)
+    {
+        Assert.Equal(Span(nextFrom, nextTo), PeriodRules.Next(Span(from, to)));
+        Assert.Equal(Span(from, to), PeriodRules.Previous(Span(nextFrom, nextTo)));
+    }
+
+    [Fact]
+    public void A_period_that_runs_is_compared_with_its_days_up_to_today()
+    {
+        var june = Span("2026-06-01", "2026-06-30");
+        Assert.Equal(Span("2026-06-01", "2026-06-15"), PeriodRules.ToDate(june, Day("2026-06-15")));
+        Assert.Equal(june, PeriodRules.ToDate(june, Day("2026-06-30")));
+        Assert.Equal(june, PeriodRules.ToDate(june, Day("2026-07-01")));
+        Assert.Equal(june, PeriodRules.ToDate(june, Day("2026-05-31")));
+    }
+
     [Fact]
     public void Nothing_grows_from_nothing()
     {

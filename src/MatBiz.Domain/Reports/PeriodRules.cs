@@ -153,6 +153,11 @@ public static class PeriodRules
         return new DateSpan(span.From.AddDays(-span.Days), span.From.AddDays(-1));
     }
 
+    /// <summary>The period of the same length right after <paramref name="span"/>, the other way of <see cref="Previous"/>.</summary>
+    public static DateSpan Next(DateSpan span) => WholeMonths(span) is { } months
+        ? Months(span.From.AddMonths(months), months)
+        : new DateSpan(span.To.AddDays(1), span.To.AddDays(span.Days));
+
     /// <summary>The same period a year earlier.</summary>
     public static DateSpan LastYear(DateSpan span)
     {
@@ -168,6 +173,12 @@ public static class PeriodRules
 
     /// <summary>Whether <paramref name="span"/> still runs on <paramref name="today"/>: its last day is not reached.</summary>
     public static bool Runs(DateSpan span, DateOnly today) => span.Contains(today) && today < span.To;
+
+    /// <summary>
+    /// The days of <paramref name="span"/> up to <paramref name="today"/> while it still runs, else all of them. What is dated ahead belongs to the period; its change to an earlier
+    /// one is worked out without it, because the earlier one ends on the same day (<see cref="PreviousToDate"/>, <see cref="LastYearToDate"/>).
+    /// </summary>
+    public static DateSpan ToDate(DateSpan span, DateOnly today) => Runs(span, today) ? span with { To = today } : span;
 
     /// <summary><see cref="Previous"/>, up to the same day while <paramref name="span"/> still runs.</summary>
     public static DateSpan PreviousToDate(DateSpan span, DateOnly today)
