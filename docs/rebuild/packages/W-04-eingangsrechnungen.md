@@ -175,7 +175,10 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 - **Freigabe:** Jede Abweichung braucht eine Begründung, auch eine der Summe. Vier Augen heißt: Wer den Entwurf angelegt hat, gibt ihn nicht frei.
 - **Berechneter Wareneingang:** Stornieren ist gesperrt (`receipt_billed`), solange eine freigegebene Rechnung ihn berechnet oder die übrigen Wareneingänge für die berechnete Menge nicht
   reichten. Zuerst wird die Rechnung storniert.
-- **Abgleich:** eine Seite je Position mit einer Auswahlliste der Bestellpositionen und „Speichern und nächste"; „Neu vorschlagen" verwirft die eigene Wahl.
+- **Abgleich:** eine Seite je Position mit einer Auswahlliste der Bestellpositionen und „Speichern und nächste"; „Neu vorschlagen" verwirft die eigene Wahl. Eine Position hat ein
+  Ergebnis, das schwerste (nicht angekommen, Menge, Preis); weicht daneben auch der Preis ab, steht er als eigener Punkt in der Prüfung.
+- **Artikel:** Nennt das Papier keine bekannte Nummer, gilt der Artikel der Bestellposition mit derselben Lieferantennummer oder demselben Namen. Ordnet eine Person die Position von Hand
+  zu, trägt das Ereignis den Artikel der Bestellposition.
 - **InvoiceMesh:** Gelesen wird `/api/v1/invoices/{id}/extracted`, nicht `/normalized`: Dessen Form legt der Benutzer von InvoiceMesh selbst fest, `/extracted` hat immer die Begriffe der
   EN 16931. Gefragt wird nur bei PDF und Bildern ohne E-Rechnungsdaten, höchstens 30 Sekunden. Antwortet es nicht, entsteht der Entwurf wie ohne, mit einem Hinweis. Der Prüfbericht
   liegt als Text am Entwurf (`GET invoices/{id}/report`). Was es liest, ist nie `Exact`.
@@ -200,7 +203,7 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
   Null heißt „nicht eingerichtet", `Failed` „hat nicht geantwortet". Der Einkauf setzt `Source = recognized` und `Exact = false` selbst.
 - **C-07:** `IncomingInvoiceService.ImportAsync(FileUpload)`; `AlreadyThere` sagt, dass es die Datei schon gab.
 - **D-08:** `POST purchasing/invoices/import` (Feld `file`, Recht `purchasing.invoices.write`): Der Server erkennt dieselbe Datei am SHA-256 und antwortet 200 statt 201.
-- **W-05, E-11:** `purchasing.invoice.approved` gibt es für Rechnungen, Gutschriften und Gegenbelege; was mindert, ist negativ. Je Position Artikel, Menge, Netto, Steuerfall, Satz und
+- **W-05, E-11:** `purchasing.invoice.approved` gibt es für Rechnungen, Gutschriften und Gegenbelege; was mindert, ist negativ. Je Position Artikel (sonst der der Bestellposition), Menge, Netto, Steuerfall, Satz und
   Aufwandsart; `IsDifference` ist die Zeile, die Rundungen des Lieferanten ausgleicht. Ein Storno ist zuerst ein `approved` des Gegenbelegs, dann `cancelled` des Originals: Wer
   Aufwand summiert, nimmt nur `approved`.
 - **Belegkern:** `DocumentTypeDefinition` mit `Direction = Input` und Papier von anderen: Seiten zeigen Lieferantennummer, Original statt PDF und `Stated`. `transition.NameSourcesAsync`
