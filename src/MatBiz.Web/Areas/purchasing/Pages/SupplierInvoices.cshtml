@@ -1,0 +1,58 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.SupplierInvoicesModel
+@using MatBiz.Contracts.Purchasing
+@using MatBiz.Kernel.Documents.Editing
+@using MatBiz.Purchasing
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Contact.Name;
+    ViewData["PageSub"] = Model.Contact.Number;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = Model.Head is null ? SupplierInvoiceTypes.InvoicePages : "/contacts?role=supplier";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+@if (Model.Open.Count > 0)
+{
+    <div class="mat-card" data-supplier-open>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                @foreach (var sum in Model.Open)
+                {
+                    <dt>@L["purchasing.Payables.Status.open"]</dt>
+                    <dd class="mat-nowrap"><a href="@PurchasingModule.PayablesPage?@DocumentLists.ContactFilter=@Model.Id"><strong>@PurchasingView.Money(sum.Open, sum.Currency)</strong></a></dd>
+                    @if (sum.Overdue != 0m)
+                    {
+                        <dt>@L["purchasing.Payables.Status.overdue"]</dt>
+                        <dd class="mat-nowrap mat-text-danger">@PurchasingView.Money(sum.Overdue, sum.Currency)</dd>
+                    }
+                }
+            </dl>
+        </div>
+    </div>
+}
+<div class="mat-card" id="purchasing-supplier-invoices">
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["purchasing.Invoices.Title"]</h2>
+        @if (Model.Has(PurchasingRights.InvoicesWrite))
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SupplierInvoiceTypes.InvoicePages/Edit?contact=@Model.Id" data-doc-new>@L["purchasing.Invoices.New"]</a>
+        }
+    </div>
+    @if (Model.Invoices.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["purchasing.Invoices.None"]</p></div>
+    }
+    else
+    {
+        <partial name="/Areas/purchasing/Pages/Shared/_SupplierInvoiceTable.cshtml" model="Model.Invoices" />
+        @if (Model.Count > Model.Invoices.Count)
+        {
+            <div class="mat-card__body"><a href="@SupplierInvoiceTypes.InvoicePages?@DocumentLists.ContactFilter=@Model.Id">@L["purchasing.Supplier.AllInvoices", Model.Count]</a></div>
+        }
+    }
+</div>

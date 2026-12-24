@@ -1,0 +1,28 @@
+@model IReadOnlyList<MatBiz.Contracts.Purchasing.PurchaseInvoiceListItem>
+@using MatBiz.Contracts.Purchasing
+@using MatBiz.Domain.Documents
+@using MatBiz.Web.Areas.Purchasing
+<mat-table caption="@L["purchasing.Invoices.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["purchasing.Column.ExternalNumber"]</th>
+            <th scope="col">@L["doc.List.Column.Date"]</th>
+            <th scope="col">@L["doc.List.Column.State"]</th>
+            <th scope="col" class="mat-num">@L["doc.List.Column.Gross"]</th>
+            <th scope="col" class="mat-num">@L["purchasing.Column.Open"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var i in Model)
+        {
+            var (label, css) = SupplierInvoiceView.State(i);
+            <tr data-supplier-invoice="@i.Id">
+                <td class="mat-table__primary" data-label="@L["purchasing.Column.ExternalNumber"]"><a class="mat-mono" href="@SupplierInvoiceView.Href(i.TypeId, i.Id)">@(i.ExternalNumber ?? L["purchasing.Invoices.NoNumber"].Value)</a>@if (i.TypeId == PurchasingDocuments.CreditNote) { <text> </text><span class="mat-pill">@L["purchasing.Invoices.Kind.creditNote"]</span> }</td>
+                <td class="mat-nowrap" data-label="@L["doc.List.Column.Date"]">@PurchasingView.Day(i.DocumentDate)</td>
+                <td data-label="@L["doc.List.Column.State"]"><span class="@css">@label</span></td>
+                <td class="mat-num mat-nowrap" data-label="@L["doc.List.Column.Gross"]">@PurchasingView.Money(i.GrossTotal, i.Currency)</td>
+                <td class="mat-num mat-nowrap" data-label="@L["purchasing.Column.Open"]">@(i.Phase == DocumentPhase.Draft ? "\u2013" : PurchasingView.Money(i.Open, i.Currency))</td>
+            </tr>
+        }
+    </tbody>
+</mat-table>

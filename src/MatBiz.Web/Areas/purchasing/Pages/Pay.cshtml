@@ -1,0 +1,51 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.PayModel
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var b = Model.Balance;
+    var title = L[Model.IsRefund ? "purchasing.Pay.Refund" : "purchasing.Pay.Title"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L[Model.IsRefund ? "purchasing.Pay.Sub.Credit" : "purchasing.Pay.Sub.Open", PurchasingView.Money(Math.Abs(b.Open), b.Currency)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, SupplierInvoiceTypes.InvoicePages), (Model.DocumentNumber, Model.BackHref), (title, null) };
+    ViewData["ActiveHref"] = "/purchasing/Payables";
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-id="@Model.Id" id="supplier-pay">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-stack">
+            <dl class="mat-kv">
+                <dt>@L["purchasing.Column.Supplier"]</dt>
+                <dd>@(b.SupplierName ?? "\u2013")</dd>
+                @if (b.Iban is { Length: > 0 } iban && !Model.IsRefund)
+                {
+                    <dt>@L["purchasing.Field.Iban"]</dt>
+                    <dd class="mat-mono" data-pay-iban>@MatBiz.Domain.Companies.Iban.Format(iban)</dd>
+                }
+                <dt>@L["purchasing.Column.ExternalNumber"]</dt>
+                <dd class="mat-mono">@Model.DocumentNumber</dd>
+                @if (Model.DiscountUntil is { } until)
+                {
+                    <dt>@L["purchasing.Payments.DiscountUntil", PurchasingView.Day(until)]</dt>
+                    <dd class="mat-nowrap">@PurchasingView.Money(b.CashDiscount, b.Currency)</dd>
+                }
+            </dl>
+            <div class="mat-form__grid">
+                <mat-field name="Amount" label="@L[Model.IsRefund ? "purchasing.Pay.AmountIn" : "purchasing.Pay.Amount"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required autofocus />
+                @if (Model.OffersDiscount)
+                {
+                    <mat-field name="CashDiscount" label="@L["purchasing.Column.CashDiscount"]" value="@Model.CashDiscount" inputmode="decimal" maxlength="24" optional />
+                }
+                <mat-field name="Date" kind="date" label="@L["purchasing.Column.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+                <mat-field name="Method" kind="select" label="@L["purchasing.Pay.Method"]" value="@Model.Method" options="Model.Methods" />
+                <mat-field name="Reference" label="@L["purchasing.Pay.Reference"]" value="@Model.Reference" maxlength="300" autocomplete="off" optional />
+            </div>
+        </div>
+    </div>
+    <mat-buttons save="@L["purchasing.Pay.Do"].Value" back="@Model.BackHref" />
+</form>

@@ -1,0 +1,51 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Invoices.MatchModel
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    var line = Model.Current;
+    var title = L["purchasing.Match.Title", line.Position].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L["purchasing.Match.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, SupplierInvoiceTypes.InvoicePages), (Model.DocumentTitle, Model.BackHref), (title, null) };
+    ViewData["ActiveHref"] = SupplierInvoiceTypes.InvoicePages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-id="@Model.Id" asp-route-line="@line.LineId" id="invoice-match">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Line" value="@line.LineId" />
+    <input type="hidden" name="Revision" value="@Model.Match.Revision" />
+    <div class="mat-card" data-match-line="@line.Position">
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between mat-gap-3">
+            <h2 class="mat-card__title">@line.Name</h2>
+            <span class="mat-small mat-text-muted mat-nowrap">@L["purchasing.Match.Of", Model.Place, Model.Match.Lines.Count]</span>
+        </div>
+        <div class="mat-card__body mat-stack">
+            <dl class="mat-kv">
+                @if (line.ItemNumber is { Length: > 0 } number)
+                {
+                    <dt>@L["purchasing.Column.ItemNumber"]</dt>
+                    <dd class="mat-mono">@number</dd>
+                }
+                <dt>@L["purchasing.Column.Quantity"]</dt>
+                <dd class="mat-nowrap">@PurchasingView.Quantity(line.Quantity, line.Unit)</dd>
+                <dt>@L["purchasing.Column.Price"]</dt>
+                <dd class="mat-nowrap">@PurchasingView.Price(line.UnitPrice, Model.Currency)</dd>
+                <dt>@L["purchasing.Column.State"]</dt>
+                <dd><span class="mat-pill @(line.IsDeviation ? "mat-pill--warn" : line.OrderLineId is null ? null : "mat-pill--ok")" data-match-result="@line.Result">@line.Text</span></dd>
+            </dl>
+            <mat-field name="OrderLine" kind="select" label="@L["purchasing.Match.OrderLine"]" value="@(Model.OrderLine ?? string.Empty)" options="Model.Choices" full />
+        </div>
+    </div>
+    <div class="mat-btn-row">
+        @if (Model.Next is not null)
+        {
+            <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Next" asp-route-id="@Model.Id" asp-route-line="@line.LineId" data-match-next>@UiHtml.Icon("arrow-right")<span>@L["purchasing.Match.SaveNext"]</span></button>
+        }
+        <button type="submit" class="mat-btn @(Model.Next is null ? "mat-btn--primary" : "mat-btn--secondary")" data-match-save>@UiHtml.Icon("save")<span>@L["purchasing.Match.Save"]</span></button>
+        <a class="mat-btn mat-btn--secondary" href="@Model.BackHref">@UiHtml.Icon("back")<span>@L["purchasing.Match.Back"]</span></a>
+        <button type="submit" class="mat-btn mat-btn--ghost" asp-page-handler="Propose" asp-route-id="@Model.Id" asp-route-line="@line.LineId" data-match-propose>@UiHtml.Icon("refresh")<span>@L["purchasing.Match.Propose"]</span></button>
+    </div>
+</form>

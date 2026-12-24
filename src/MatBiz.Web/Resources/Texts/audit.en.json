@@ -56,5 +56,6 @@
   "audit.Record.staff.workSession": "Working time",
   "audit.Error.Forbidden": "You may not read the audit log.",
   "audit.Record.payments.allocation": "Allocation",
-  "audit.Record.payments.dunningNoticeItem": "Dunned invoice"
+  "audit.Record.payments.dunningNoticeItem": "Dunned invoice",
+  "audit.Record.purchasing.invoicePayment": "Payment"
 }

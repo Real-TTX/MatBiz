@@ -1,0 +1,59 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.OrderInvoicesModel
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head.Record.Title;
+    ViewData["OwnHead"] = true;
+    ViewData["ActiveHref"] = "/purchasing";
+}
+<partial name="_RecordHead" model="Model.Head" />
+<div class="mat-card" data-order-billed>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["doc.Lines.Title"]</h2>
+        @if (Model.CanBill)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@SupplierInvoiceView.FromOrderHref(Model.Id)" data-bill>@L["purchasing.FromOrder.Title"]</a>
+        }
+    </div>
+    <mat-table caption="@L["doc.Lines.Title"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["purchasing.Column.Item"]</th>
+                <th scope="col" class="mat-num">@L["purchasing.Column.Ordered"]</th>
+                <th scope="col" class="mat-num">@L["purchasing.Column.Received"]</th>
+                <th scope="col" class="mat-num">@L["purchasing.Column.Billed"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Model.Lines)
+            {
+                <tr data-order-line="@line.OrderLineId">
+                    <td class="mat-table__primary" data-label="@L["purchasing.Column.Item"]">
+                        <div class="mat-text-start">
+                            <span>@line.Name</span>
+                            @if (line.ItemNumber is { Length: > 0 } number)
+                            {
+                                <div class="mat-small mat-text-muted mat-mono mat-nowrap">@number</div>
+                            }
+                        </div>
+                    </td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Ordered"]">@PurchasingView.Quantity(line.Ordered, line.Unit)</td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Received"]">@PurchasingView.Quantity(line.Received, line.Unit)</td>
+                    <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Billed"]" data-billed><strong class="@(line.Billed > line.Received ? "mat-text-warning" : null)">@PurchasingView.Quantity(line.Billed, line.Unit)</strong></td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+</div>
+<div class="mat-card" data-order-invoices>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Invoices.Title"]</h2></div>
+    @if (Model.Invoices.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["purchasing.Invoices.None"]</p></div>
+    }
+    else
+    {
+        <partial name="/Areas/purchasing/Pages/Shared/_SupplierInvoiceTable.cshtml" model="Model.Invoices" />
+    }
+</div>

@@ -1,0 +1,19 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Invoices.LineModel
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    var title = view.LineId is null
+        ? (view.IsText ? L["doc.Line.NewText"].Value : L["doc.Line.New"].Value)
+        : (view.IsText ? L["doc.Line.TextLabel"].Value : L["doc.Line.Label", view.Position].Value);
+    var document = SupplierInvoiceView.TitleOf(view.Type, view.Document);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = document;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, "/purchasing/Invoices"), (document, view.DocumentHref), (title, null) };
+    ViewData["ActiveHref"] = "/purchasing/Invoices";
+}
+@section Scripts {
+    <script src="/_content/MatBiz.Web/js/documents.js" asp-append-version="true"></script>
+}
+<partial name="/Pages/Shared/Documents/_DocumentLineEditor.cshtml" model="view" />

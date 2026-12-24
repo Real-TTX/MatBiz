@@ -1,0 +1,21 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Invoices.ImportModel
+@using MatBiz.Purchasing.Business
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["purchasing.Import.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Import.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, SupplierInvoiceTypes.InvoicePages), (L["purchasing.Import.Title"].Value, null) };
+    ViewData["ActiveHref"] = SupplierInvoiceTypes.InvoicePages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" enctype="multipart/form-data" novalidate id="invoice-import">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mat-field name="file" kind="file" label="@L["purchasing.Import.File"]" required accept="@IncomingInvoiceService.Accept" max-size="@(Model.MaxSizeMb + " MB")"
+                       msg-required="@L["purchasing.Error.FileRequired"]" full />
+        </div>
+    </div>
+    <mat-buttons save="@L["purchasing.Import.Do"].Value" save-icon="upload" back="@SupplierInvoiceTypes.InvoicePages" />
+</form>

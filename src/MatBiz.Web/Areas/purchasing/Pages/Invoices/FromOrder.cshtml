@@ -1,0 +1,47 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Invoices.FromOrderModel
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var bill = Model.Bill;
+    ViewData["Title"] = L["purchasing.FromOrder.Title"].Value;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { L["purchasing.Record.OrderTitle", bill.Number ?? string.Empty].Value, bill.SupplierName }.Where(p => !string.IsNullOrEmpty(p)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, SupplierInvoiceTypes.InvoicePages), (L["purchasing.FromOrder.Title"].Value, null) };
+    ViewData["ActiveHref"] = SupplierInvoiceTypes.InvoicePages;
+    ViewData["Width"] = "narrow";
+}
+@if (bill.Receipts.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("file", L["purchasing.FromOrder.Empty.Title"].Value, L["purchasing.Error.NothingToBill"].Value, false, SupplierInvoiceTypes.InvoicePages + "/Edit", L["purchasing.Invoices.Kind.invoice"].Value))" />
+}
+else
+{
+    <form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-order="@Model.Order" asp-route-receipt="@Model.Receipt" id="invoice-from-order">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Order" value="@Model.Order" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="ExternalNumber" label="@L["purchasing.Field.ExternalNumber"]" value="@Model.ExternalNumber" maxlength="100" autocomplete="off" autofocus />
+                <mat-field name="InvoiceDate" kind="date" label="@L["doc.Head.DocumentDate"]" value="@DocumentFormat.Iso(Model.InvoiceDate)" required />
+            </div>
+        </div>
+        <div class="mat-card" id="Receipts">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Receipts.Title"]</h2></div>
+            <div class="mat-card__body">
+                <div class="mat-checks" role="group" aria-label="@L["purchasing.Receipts.Title"]">
+                    @foreach (var r in bill.Receipts)
+                    {
+                        <label class="mat-check">
+                            <input type="checkbox" name="Receipts" value="@r.ReceiptId" checked="@Model.Receipts.Contains(r.ReceiptId)" />
+                            <span class="mat-check__text"><span><strong class="mat-mono">@r.Number</strong> · <span class="mat-nowrap">@PurchasingView.Day(r.Date)</span></span>@if (r.DeliveryNote is { } note) { <small class="mat-muted">@L["purchasing.FromOrder.DeliveryNote", note]</small> }</span>
+                        </label>
+                    }
+                </div>
+            </div>
+        </div>
+        <mat-buttons save="@L["purchasing.FromOrder.Do"].Value" back="@Model.BackHref" />
+    </form>
+}

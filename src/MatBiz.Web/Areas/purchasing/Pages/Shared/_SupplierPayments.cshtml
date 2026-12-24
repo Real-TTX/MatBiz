@@ -1,0 +1,72 @@
+@model MatBiz.Web.Areas.Purchasing.SupplierPaymentsCard
+@using MatBiz.Web.Areas.Purchasing
+@{
+    var b = Model.Payments.Balance;
+    string Money(decimal amount) => PurchasingView.Money(amount, b.Currency);
+}
+<div class="mat-card" data-supplier-payments>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["purchasing.Payments.Title"]</h2>
+        @if (b.Overdue)
+        {
+            <span class="mat-pill mat-pill--error" data-invoice-overdue>@L["purchasing.Payables.Status.overdue"]</span>
+        }
+    </div>
+    <div class="mat-card__body mat-stack">
+        <dl class="mat-kv">
+            <dt>@L["purchasing.Column.Payable"]</dt>
+            <dd class="mat-num mat-nowrap" data-pay="payable">@Money(b.Payable)</dd>
+            @if (b.Credited != 0m)
+            {
+                <dt>@L["purchasing.Payments.Credited"]</dt>
+                <dd class="mat-num mat-nowrap" data-pay="credited">@Money(-b.Credited)</dd>
+            }
+            @if (b.Paid != 0m)
+            {
+                <dt>@L["purchasing.Payments.Paid"]</dt>
+                <dd class="mat-num mat-nowrap" data-pay="paid">@Money(-b.Paid)</dd>
+            }
+            @if (b.Discount != 0m)
+            {
+                <dt>@L["purchasing.Column.CashDiscount"]</dt>
+                <dd class="mat-num mat-nowrap" data-pay="discount">@Money(-b.Discount)</dd>
+            }
+            @if (b.Offset != 0m)
+            {
+                <dt>@L["purchasing.Payments.Offset"]</dt>
+                <dd class="mat-num mat-nowrap" data-pay="offset">@Money(-b.Offset)</dd>
+            }
+            <dt><strong>@L[b.Open < 0m ? "purchasing.Payables.Status.credit" : "purchasing.Column.Open"]</strong></dt>
+            <dd class="mat-num mat-nowrap"><strong data-pay="open">@Money(Math.Abs(b.Open))</strong></dd>
+            @if (b.Open > 0m && b.DueDate is { } due)
+            {
+                <dt>@L["purchasing.Column.Due"]</dt>
+                <dd class="mat-num mat-nowrap @(b.Overdue ? "mat-text-danger" : null)">@PurchasingView.Day(due)</dd>
+            }
+            @if (b.Open > 0m && b.CashDiscount > 0m && b.CashDiscountUntil is { } until && until >= Model.Today)
+            {
+                <dt>@L["purchasing.Payments.DiscountUntil", PurchasingView.Day(until)]</dt>
+                <dd class="mat-num mat-nowrap" data-pay="possible-discount">@Money(b.CashDiscount)</dd>
+            }
+        </dl>
+        @if (Model.Payments.Payments.Count > 0)
+        {
+            <ul class="mat-listgroup mat-listgroup--flush" data-pay-bookings>
+                @foreach (var p in Model.Payments.Payments)
+                {
+                    <li class="mat-listgroup__item" data-booking="@p.Kind">
+                        <span class="mat-listgroup__text">
+                            <span>@SupplierInvoiceView.Kind(p)</span>
+                            <small>@string.Join(" \u00b7 ", new[] { PurchasingView.Day(p.Date), p.MethodName, p.Reference, p.Reason }.Where(t => !string.IsNullOrWhiteSpace(t)))</small>
+                            @if (p.CanReverse)
+                            {
+                                <a class="mat-small" href="@SupplierInvoiceView.ReverseHref(p.Id)" data-reverse>@L["purchasing.Reverse.Do"]</a>
+                            }
+                        </span>
+                        <span class="mat-num mat-nowrap">@Money(SupplierInvoiceView.Amount(p))</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

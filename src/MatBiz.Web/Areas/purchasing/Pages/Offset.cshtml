@@ -1,0 +1,32 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.OffsetModel
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    var b = Model.Balance;
+    ViewData["Title"] = L["purchasing.Offset.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Pay.Sub.Credit", PurchasingView.Money(-b.Open, b.Currency)].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, SupplierInvoiceTypes.InvoicePages), (Model.DocumentNumber, Model.BackHref), (L["purchasing.Offset.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/purchasing/Payables";
+    ViewData["Width"] = "narrow";
+}
+@if (Model.Targets.Count == 0)
+{
+    <partial name="_MatEmpty" model="@(new EmptyStateModel("link", L["purchasing.Offset.None.Title"].Value, L["purchasing.Offset.None.Text"].Value, false, SupplierInvoiceView.PayHref(Model.Id), L["purchasing.Pay.Refund"].Value))" />
+}
+else
+{
+    <form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-id="@Model.Id" id="supplier-offset">
+        <partial name="_MatFormSummary" model="ViewData.ModelState" />
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Key" value="@Model.Key" />
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="Invoice" kind="select" label="@L["purchasing.Offset.Invoice"]" value="@Model.Invoice?.ToString("D")" options="Model.Targets" required full />
+                <mat-field name="Amount" label="@L["purchasing.Pay.AmountPlain"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required />
+            </div>
+        </div>
+        <mat-buttons save="@L["purchasing.Offset.Title"].Value" back="@Model.BackHref" />
+    </form>
+}

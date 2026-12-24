@@ -1,0 +1,47 @@
+@model MatBiz.Web.Areas.Purchasing.SupplierChecksCard
+@using MatBiz.Web.Areas.Purchasing
+@*
+    What the checks of an invoice or credit note of a supplier found (W-04), before its head: each with how much it matters, then why a deviation was approved and
+    the report of a connected recogniser.
+*@
+<div class="mat-card" data-invoice-checks>
+    <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Checks.Title"]</h2></div>
+    <div class="mat-card__body mat-stack">
+        @if (Model.AllFits)
+        {
+            <div><span class="mat-pill mat-pill--ok" data-checks-ok>@L["purchasing.Checks.Ok"]</span></div>
+        }
+        @if (Model.Rows.Count > 0)
+        {
+            <ul class="mat-listgroup mat-listgroup--flush">
+                @foreach (var row in Model.Rows)
+                {
+                    var (label, css) = SupplierInvoiceView.Severity(row.Severity);
+                    <li class="mat-listgroup__item" data-check="@row.Code">
+                        <span class="mat-listgroup__text">@row.Text</span>
+                        @if (row.Href is { } href)
+                        {
+                            <a class="mat-nowrap" href="@href">@row.Label</a>
+                        }
+                        <span class="@css">@label</span>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Model.Own)
+        {
+            <p data-checks-own>@L["purchasing.Error.FourEyes"]</p>
+        }
+        @if (Model.Reason is { Length: > 0 } reason)
+        {
+            <dl class="mat-kv">
+                <dt>@L["purchasing.Checks.Reason"]</dt>
+                <dd data-checks-reason>@reason</dd>
+            </dl>
+        }
+        @if (Model.ReportHref is { } report)
+        {
+            <div><a class="mat-btn mat-btn--secondary mat-btn--sm" href="@report" download data-checks-report>@UiHtml.Icon("download")<span>@L["purchasing.Checks.Report"]</span></a></div>
+        }
+    </div>
+</div>

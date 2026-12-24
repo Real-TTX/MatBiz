@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using MatBiz.Contacts.Business;
 using MatBiz.Contracts.Contacts;
@@ -8,6 +9,7 @@ using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Settings;
 using MatBiz.Contracts.Stock;
+using MatBiz.Contracts.Tax;
 using MatBiz.Items.Business;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
@@ -18,6 +20,7 @@ using MatBiz.Kernel.Settings;
 using MatBiz.Purchasing.Business;
 using MatBiz.Purchasing.Data;
 using MatBiz.Stock.Business;
+using MatBiz.Tests.Payments;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +32,18 @@ public sealed class PurchasingFactory : BizFactory
 {
     /// <summary>The API of the module.</summary>
     public const string Api = "/api/apps/v1/purchasing/";
+
+    public PurchasingFactory()
+        : base(services =>
+        {
+            services.AddSingleton<PeriodProbe>();
+            services.AddScoped<IPeriodLocks>(sp => new TestPeriodLocks(sp.GetRequiredService<PeriodProbe>(), sp.GetRequiredService<IBizHost>()));
+        })
+    {
+    }
+
+    /// <summary>The last closed day of a company.</summary>
+    public ConcurrentDictionary<long, DateOnly> Locks => Services.GetRequiredService<PeriodProbe>().Until;
 
     /// <summary>A company of its own with every core module on, and an administrator of it.</summary>
     public async Task<(TestCompany Company, BizActor Admin)> CompanyAsync(string name = "Einkauf")

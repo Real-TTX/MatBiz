@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.CreditNotes.DetailsModel
+@using MatBiz.Web.Areas.Purchasing
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    var title = SupplierInvoiceView.TitleOf(view.Type, view.Document);
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = string.Join(" \u00b7 ", new[] { view.Document.Contact?.Name, view.Document.Number, view.Document.StateLabel ?? view.Document.State }.Where(p => !string.IsNullOrEmpty(p)));
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, "/purchasing/Invoices"), (title, null) };
+    ViewData["ActiveHref"] = "/purchasing/Invoices";
+    ViewData["Width"] = "wide";
+}
+@if (view.Tabs is { } tabs)
+{
+    <partial name="_RecordTabs" model="tabs" />
+}
+<partial name="_MatFormSummary" model="ViewData.ModelState" />
+@if (view.Attachments is { } attachments)
+{
+    <partial name="_Attachments" model="attachments" />
+}
+else
+{
+    <partial name="/Pages/Shared/Documents/_DocumentView.cshtml" model="view" />
+}

@@ -1,0 +1,39 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.PayablesModel
+@using MatBiz.Contracts.Purchasing
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["purchasing.Payables.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PayableDto>("external", @<text><a class="mat-mono" href="@SupplierInvoiceView.Href(item.TypeId, item.InvoiceId)">@(item.ExternalNumber ?? item.Number ?? "\u2013")</a>@if (item.TypeId == PurchasingDocuments.CreditNote) { <text> </text><span class="mat-pill">@L["purchasing.Invoices.Kind.creditNote"]</span> }</text>),
+            BizTable.Column<PayableDto>("contact", @<text>@(item.SupplierName ?? "\u2013")</text>),
+            BizTable.Column<PayableDto>("number", @<text>@(item.Number ?? "\u2013")</text>, mono: true, hideOnPhone: true),
+            BizTable.Column<PayableDto>("date", @<span class="mat-nowrap">@PurchasingView.Day(item.InvoiceDate)</span>, hideOnPhone: true),
+            BizTable.Column<PayableDto>("due", @<span class="mat-nowrap @(item.Overdue ? "mat-text-danger mat-fw-strong" : null)">@(item.Open < 0m ? "\u2013" : item.DueDate is null ? L["purchasing.Payables.Now"].Value : PurchasingView.Day(item.DueDate))</span>),
+            BizTable.Column<PayableDto>("discount", @<span class="mat-nowrap">@(Model.HasDiscount(item) ? L["purchasing.Payables.DiscountUntil", PurchasingView.Money(item.CashDiscount, item.Currency), PurchasingView.Day(item.CashDiscountUntil)].Value : "\u2013")</span>),
+            BizTable.Column<PayableDto>("amount", @<span class="mat-nowrap">@PurchasingView.Money(item.Payable, item.Currency)</span>, hideOnPhone: true),
+            BizTable.Column<PayableDto>("open", @<strong class="mat-nowrap">@PurchasingView.Money(item.Open, item.Currency)</strong>),
+        ],
+        i => i.Open != 0m && Model.Has(PurchasingRights.InvoicesPay)
+            ? [new RowAction("dollar", L[i.Open > 0m ? "purchasing.Pay.Title" : "purchasing.Pay.Refund"].Value, SupplierInvoiceView.PayHref(i.InvoiceId))]
+            : [new RowAction("eye", L["purchasing.Checks.Open"].Value, SupplierInvoiceView.Href(i.TypeId, i.InvoiceId))]);
+}
+<div class="mat-list" data-payables>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("list", L["purchasing.Payables.Empty.Title"].Value, L["purchasing.Payables.Empty.Text"].Value, null, null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

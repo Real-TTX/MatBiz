@@ -1,0 +1,55 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.Invoices.IndexModel
+@using MatBiz.Contracts.Purchasing
+@using MatBiz.Domain.Documents
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["purchasing.Invoices.Title"].Value;
+    ViewData["PageSub"] = Model.Sub;
+    var list = Model.List;
+    var canWrite = Model.Has(PurchasingRights.InvoicesWrite);
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<PurchaseInvoiceListItem>("external", @<text><a class="mat-mono" href="@SupplierInvoiceView.Href(item.TypeId, item.Id)">@(item.ExternalNumber ?? L["purchasing.Invoices.NoNumber"].Value)</a>@if (item.TypeId == PurchasingDocuments.CreditNote) { <text> </text><span class="mat-pill">@L["purchasing.Invoices.Kind.creditNote"]</span> }</text>),
+            BizTable.Column<PurchaseInvoiceListItem>("contact", @<text>@(item.ContactName ?? L["purchasing.Invoices.NoSupplier"].Value)</text>),
+            BizTable.Column<PurchaseInvoiceListItem>("date", @<span class="mat-nowrap">@PurchasingView.Day(item.DocumentDate)</span>),
+            BizTable.Column<PurchaseInvoiceListItem>("due", @<span class="mat-nowrap @(item.Overdue ? "mat-text-danger mat-fw-strong" : null)">@PurchasingView.Day(item.DueDate)</span>, hideOnPhone: true),
+            BizTable.Column<PurchaseInvoiceListItem>("number", @<text>@(item.Number ?? "\u2013")</text>, mono: true, hideOnPhone: true),
+            BizTable.Column<PurchaseInvoiceListItem>("kind", @<text>@L["purchasing.Invoices.Kind." + (item.TypeId == PurchasingDocuments.CreditNote ? "creditNote" : "invoice")]</text>, hideOnPhone: true),
+            BizTable.Column<PurchaseInvoiceListItem>("net", @<span class="mat-nowrap">@PurchasingView.Money(item.NetTotal, item.Currency)</span>, hideOnPhone: true),
+            BizTable.Column<PurchaseInvoiceListItem>("gross", @<span class="mat-nowrap">@PurchasingView.Money(item.GrossTotal, item.Currency)</span>),
+            BizTable.Column<PurchaseInvoiceListItem>("open", @<span class="mat-nowrap">@(item.Phase == DocumentPhase.Draft ? "\u2013" : PurchasingView.Money(item.Open, item.Currency))</span>, hideOnPhone: true),
+            BizTable.Column<PurchaseInvoiceListItem>("state", @<span class="@SupplierInvoiceView.State(item).Css">@SupplierInvoiceView.State(item).Label</span>),
+        ],
+        i => i.Open > 0m && Model.Has(PurchasingRights.InvoicesPay)
+            ? [new RowAction("dollar", L["purchasing.Pay.Title"].Value, SupplierInvoiceView.PayHref(i.Id))]
+            : [new RowAction("eye", L["purchasing.Checks.Open"].Value, SupplierInvoiceView.Href(i.TypeId, i.Id))]);
+}
+@section TopActions {
+    @if (canWrite)
+    {
+        @if (!Model.IsEmpty)
+        {
+            <a class="mat-btn mat-btn--primary" href="@SupplierInvoiceTypes.InvoicePages/Import" data-invoice-upload>@UiHtml.Icon("upload")<span>@L["purchasing.Import.Title"]</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary" href="@SupplierInvoiceTypes.InvoicePages/Edit" data-invoice-new>@UiHtml.Icon("plus")<span>@L["purchasing.Invoices.Kind.invoice"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="@SupplierInvoiceTypes.CreditNotePages/Edit" data-credit-note-new>@UiHtml.Icon("plus")<span>@L["purchasing.Invoices.Kind.creditNote"]</span></a>
+    }
+}
+<div class="mat-list" data-supplier-invoices>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("file", L["purchasing.Invoices.Empty.Title"].Value, L["purchasing.Invoices.Empty.Text"].Value, canWrite ? SupplierInvoiceTypes.InvoicePages + "/Import" : null, canWrite ? L["purchasing.Import.Title"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

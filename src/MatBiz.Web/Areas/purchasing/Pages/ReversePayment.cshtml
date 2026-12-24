@@ -1,0 +1,27 @@
+@page
+@model MatBiz.Web.Areas.Purchasing.Pages.ReversePaymentModel
+@using MatBiz.Purchasing.Business
+@using MatBiz.Web.Areas.Purchasing
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var p = Model.Payment;
+    var name = SupplierInvoiceView.Kind(p) + " " + PurchasingView.Money(SupplierInvoiceView.Amount(p), p.Currency);
+    ViewData["Title"] = L["purchasing.Reverse.Title"].Value;
+    ViewData["PageSub"] = L["purchasing.Reverse.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["purchasing.Invoices.Title"].Value, SupplierInvoiceTypes.InvoicePages), (Model.DocumentNumber, Model.BackHref), (L["purchasing.Reverse.Title"].Value, null) };
+    ViewData["ActiveHref"] = "/purchasing/Payables";
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" novalidate asp-page-handler="" asp-route-id="@Model.Id" id="supplier-reverse">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@name</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["doc.Action.Reason"]" value="@Model.Reason" maxlength="300" autocomplete="off" required autofocus full />
+            <mat-field name="Date" kind="date" label="@L["purchasing.Column.Date"]" value="@DocumentFormat.Iso(Model.Date)" required />
+        </div>
+    </div>
+    <mat-buttons save="@L["purchasing.Reverse.Do"].Value" back="@Model.BackHref" />
+</form>

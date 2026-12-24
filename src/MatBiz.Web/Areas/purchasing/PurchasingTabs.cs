@@ -11,4 +11,10 @@ public static class PurchasingTabs
 
     /// <summary>"Wareneingang" at an order.</summary>
     public const string Receipts = "purchasing.receipts";
+
+    /// <summary>"Rechnungen" at an order.</summary>
+    public const string OrderInvoices = "purchasing.orderInvoices";
+
+    /// <summary>"Eingangsrechnungen" at a supplier.</summary>
+    public const string SupplierInvoices = "purchasing.supplierInvoices";
 }
