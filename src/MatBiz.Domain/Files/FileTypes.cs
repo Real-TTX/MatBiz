@@ -72,7 +72,7 @@ public sealed record FileDetection(FileKind? Kind, FileRefusal? Refusal)
 /// ending only has to fit the family the bytes show. HTML, SVG, scripts and programs are never taken, under no name. Pure: it reads the
 /// head it is given (the first <see cref="HeadLength"/> bytes are enough) and nothing else.
 /// </summary>
-public static class FileTypes
+public static partial class FileTypes
 {
     /// <summary>How many bytes of the start of a file <see cref="Detect"/> looks at.</summary>
     public const int HeadLength = 4096;
@@ -232,19 +232,66 @@ public static class FileTypes
         var body = StartsWith(head, [0xEF, 0xBB, 0xBF]) ? head[3..] : head;
         if (!IsCleanUtf8(body))
         {
-            return null;
+            return OtherXml(head);
         }
 
         var text = Encoding.UTF8.GetString(body).TrimStart();
         var isXml = text.StartsWith('<');
-        var window = isXml ? text : text[..Math.Min(text.Length, MarkupWindow)];
-        if (Markup.Any(m => window.Contains(m, StringComparison.OrdinalIgnoreCase)))
+        return HasMarkup(isXml ? text : text[..Math.Min(text.Length, MarkupWindow)]) ? null : isXml ? FileFamily.Xml : FileFamily.Text;
+    }
+
+    private static bool HasMarkup(string text) => Markup.Any(m => text.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// XML in another encoding that says so itself: UTF-16 with its byte order mark, or one byte a character with a declaration that names a western code page.
+    /// The same rules as for UTF-8, on the text a reader sees; anything else is null, also a text without a declaration.
+    /// </summary>
+    private static FileFamily? OtherXml(ReadOnlySpan<byte> head)
+    {
+        string text;
+        if (StartsWith(head, [0xFF, 0xFE]) || StartsWith(head, [0xFE, 0xFF]))
         {
-            return null;
+            var units = head[2..];
+            text = (head[0] == 0xFF ? Encoding.Unicode : Encoding.BigEndianUnicode).GetString(units[..(units.Length & ~1)]);
+        }
+        else
+        {
+            // the declaration itself is ASCII in all of them
+            var declaration = XmlDeclaration().Match(Encoding.Latin1.GetString(head[..Math.Min(head.Length, 200)]));
+            if (!declaration.Success)
+            {
+                return null;
+            }
+
+            // 0x80 to 0x9F are letters and signs in Windows-1252 only; five of them are nothing there either
+            var windows = declaration.Groups[1].Value.StartsWith('w') || declaration.Groups[1].Value.StartsWith('W');
+            foreach (var b in head)
+            {
+                if (b is >= 0x80 and <= 0x9F && (!windows || b is 0x81 or 0x8D or 0x8F or 0x90 or 0x9D))
+                {
+                    return null;
+                }
+            }
+
+            text = Encoding.Latin1.GetString(head);
         }
 
-        return isXml ? FileFamily.Xml : FileFamily.Text;
+        foreach (var c in text)
+        {
+            if ((c < 0x20 && c is not ('\t' or '\n' or '\r' or '\f')) || c == 0x7F)
+            {
+                return null;
+            }
+        }
+
+        text = text.TrimStart();
+        return text.StartsWith('<') && !HasMarkup(text) ? FileFamily.Xml : null;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        """^\s*<\?xml\s[^<>]*?encoding\s*=\s*["'](iso-8859-1|iso-8859-15|windows-1252)["']""",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex XmlDeclaration();
 
     /// <summary>
     /// Valid UTF-8 (a sequence cut off by the end of the head counts as whole) without control characters but tab, line feed, carriage

@@ -72,6 +72,9 @@ public sealed record ReadInvoice
 
     public int CashDiscountDays { get; init; }
 
+    /// <summary>What the cash discount of the terms is for when that is not the whole amount due: percent and days are 0 then, for the document has one for all of it.</summary>
+    public decimal? CashDiscountBase { get; init; }
+
     public string? Note { get; init; }
 }
 

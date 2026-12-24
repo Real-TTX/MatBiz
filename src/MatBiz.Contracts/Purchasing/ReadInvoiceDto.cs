@@ -84,6 +84,9 @@ public sealed record ReadInvoiceDto
     /// <summary>The days of the cash discount from the date of the invoice.</summary>
     public int CashDiscountDays { get; init; }
 
+    /// <summary>The amount the cash discount of the paper is for when that is only a part of the invoice; it is not taken over then, percent and days are 0.</summary>
+    public decimal? CashDiscountBase { get; init; }
+
     /// <summary>The notes of the supplier.</summary>
     public string? Note { get; init; }
 }

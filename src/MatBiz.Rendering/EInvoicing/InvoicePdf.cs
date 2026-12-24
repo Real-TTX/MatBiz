@@ -140,12 +140,28 @@ internal static class InvoicePdf
                     }
                 }
 
-                text.Append(letter.Value);
+                // a font of a stranger maps a glyph to anything, also to a character no database and no XML takes
+                text.Append(IsText(letter.Value) ? letter.Value : " ");
                 before = letter;
             }
 
             return text.ToString().Trim();
         }
+    }
+
+    /// <summary>Whether <paramref name="value"/> is text: no control character and no half of a pair.</summary>
+    internal static bool IsText(string value)
+    {
+        foreach (var rune in value.EnumerateRunes())
+        {
+            // half a pair comes out as the replacement character
+            if (Rune.IsControl(rune) || rune == Rune.ReplacementChar)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

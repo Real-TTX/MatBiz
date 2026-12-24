@@ -138,6 +138,7 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger) : IIn
         PaymentTerms = read.PaymentTerms,
         CashDiscountPercent = read.CashDiscountPercent,
         CashDiscountDays = read.CashDiscountDays,
+        CashDiscountBase = read.CashDiscountBase,
         Note = read.Note,
     };
 

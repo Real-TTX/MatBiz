@@ -112,10 +112,12 @@ internal static partial class InvoiceXml
         var omitted = items.Count > options.MaxLines || items.Count == 0;
         var payment = Children(settlement, "SpecifiedTradePaymentTerms").ToList();
         var terms = string.Join('\n', payment.Select(p => Text(Child(p, "Description"), 2000)).OfType<string>());
-        var discount = payment.Select(p => Child(p, "ApplicableTradePaymentDiscountTerms")).OfType<XElement>()
-            .Select(d => (Percent: Number(Child(d, "CalculationPercent")), Days: Child(d, "BasisPeriodMeasure") is { } m && Attribute(m, "unitCode") is null or "DAY" ? Number(Child(d, "BasisPeriodMeasure")) : null))
-            .FirstOrDefault(d => d is { Percent: > 0m and < 100m, Days: >= 0m and <= 3650m });
-        var (percent, days) = Skonto(terms) ?? (discount.Percent ?? 0m, (int)(discount.Days ?? 0m));
+        var due = Amount(Child(sums, "DuePayableAmount")) ?? Amount(InCurrency(Children(sums, "GrandTotalAmount"), currency));
+        var discount = Skonto(terms, due) ?? payment.Select(p => Child(p, "ApplicableTradePaymentDiscountTerms")).OfType<XElement>()
+            .Select(d => (Percent: Number(Child(d, "CalculationPercent")), Days: Child(d, "BasisPeriodMeasure") is { } m && Attribute(m, "unitCode") is null or "DAY" ? Number(Child(d, "BasisPeriodMeasure")) : null, Base: Amount(Child(d, "BasisAmount"))))
+            .Where(d => d is { Percent: > 0m and < 100m, Days: >= 0m and <= 3650m })
+            .Select(d => CashDiscount.Of(d.Percent!.Value, (int)d.Days!.Value, d.Base, due))
+            .FirstOrDefault();
         var means = Children(settlement, "SpecifiedTradeSettlementPaymentMeans").ToList();
         var supply = Date(Child(Child(delivery, "ActualDeliverySupplyChainEvent"), "OccurrenceDateTime"));
         var period = Period([Child(settlement, "BillingSpecifiedPeriod")]) ?? Period(items.Select(l => Child(Child(l, "SpecifiedLineTradeSettlement", "SpecifiedSupplyChainTradeSettlement"), "BillingSpecifiedPeriod")));
@@ -152,6 +154,18 @@ internal static partial class InvoiceXml
                         Category(Child(tax, "CategoryCode")),
                         Rate(Child(tax, "RateApplicablePercent", "ApplicablePercent")));
                 }).Where(a => a.Amount != 0m),
+
+                // freight as an element of its own (ZUGFeRD 1, Factur-X EXTENDED)
+                .. Children(settlement, "SpecifiedLogisticsServiceCharge").Take(100).Select(c =>
+                {
+                    var tax = Child(c, "AppliedTradeTax");
+                    return new ReadInvoiceAllowance(
+                        true,
+                        Amount(Child(c, "AppliedAmount")) ?? 0m,
+                        Text(Child(c, "Description"), 200),
+                        Category(Child(tax, "CategoryCode")),
+                        Rate(Child(tax, "RateApplicablePercent", "ApplicablePercent")));
+                }).Where(c => c.Amount != 0m),
             ],
             Taxes = Taxes(Children(settlement, "ApplicableTradeTax").Select(t => new ReadInvoiceTax(
                 Category(Child(t, "CategoryCode")) ?? "S",
@@ -167,9 +181,10 @@ internal static partial class InvoiceXml
                 Amount(Child(sums, "TotalPrepaidAmount")) ?? 0m,
                 Amount(Child(sums, "RoundingAmount")) ?? 0m,
                 Amount(Child(sums, "DuePayableAmount"))),
-            PaymentTerms = WithoutSkonto(terms),
-            CashDiscountPercent = percent,
-            CashDiscountDays = days,
+            PaymentTerms = WithoutSkonto(terms, due),
+            CashDiscountPercent = discount.Percent,
+            CashDiscountDays = discount.Days,
+            CashDiscountBase = discount.Base,
             Note = Notes(Children(header, "IncludedNote").Select(n => Child(n, "Content"))),
         };
     }
@@ -239,7 +254,8 @@ internal static partial class InvoiceXml
         var omitted = items.Count > options.MaxLines || items.Count == 0;
         var sums = Child(root, "LegalMonetaryTotal");
         var terms = string.Join('\n', Children(root, "PaymentTerms").Select(p => Text(Child(p, "Note"), 2000)).OfType<string>());
-        var (percent, days) = Skonto(terms) ?? (0m, 0);
+        var due = Amount(Child(sums, "PayableAmount")) ?? Amount(Child(sums, "TaxInclusiveAmount"));
+        var discount = Skonto(terms, due) ?? default;
         var means = Children(root, "PaymentMeans").ToList();
         var account = means.Select(m => Child(m, "PayeeFinancialAccount")).FirstOrDefault(a => a is not null);
         var supply = Children(root, "Delivery").Select(d => Date(Child(d, "ActualDeliveryDate"))).FirstOrDefault(d => d is not null);
@@ -291,9 +307,10 @@ internal static partial class InvoiceXml
                 Amount(Child(sums, "PrepaidAmount")) ?? 0m,
                 Amount(Child(sums, "PayableRoundingAmount")) ?? 0m,
                 Amount(Child(sums, "PayableAmount"))),
-            PaymentTerms = WithoutSkonto(terms),
-            CashDiscountPercent = percent,
-            CashDiscountDays = days,
+            PaymentTerms = WithoutSkonto(terms, due),
+            CashDiscountPercent = discount.Percent,
+            CashDiscountDays = discount.Days,
+            CashDiscountBase = discount.Base,
             Note = Notes(Children(root, "Note")),
         };
     }
@@ -409,19 +426,39 @@ internal static partial class InvoiceXml
         return from is not { } start ? null : (start, to is { } end && end > start ? end : null);
     }
 
-    /// <summary>The cash discount the terms name as the XRechnung asks for (<c>#SKONTO#TAGE=14#PROZENT=2.00#</c>); the first one, which lasts the shortest.</summary>
-    private static (decimal Percent, int Days)? Skonto(string terms)
+    /// <summary>
+    /// The cash discount the terms name as the XRechnung asks for (<c>#SKONTO#TAGE=14#PROZENT=2.00#</c>, with <c>BASISBETRAG=…#</c> behind it for a part of the
+    /// amount <paramref name="due"/>); the first one, which lasts the shortest.
+    /// </summary>
+    private static CashDiscount? Skonto(string terms, decimal? due)
     {
         var match = SkontoLine().Match(terms);
         return match.Success
             && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
             && decimal.TryParse(match.Groups[2].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var percent)
             && percent is > 0m and < 100m
-                ? (percent, days)
+                ? CashDiscount.Of(percent, days, BaseOf(match), due)
                 : null;
     }
 
-    private static string? WithoutSkonto(string terms) => EInvoiceText.Clean(AnySkontoLine().Replace(terms, string.Empty));
+    private static decimal? BaseOf(Match skonto) =>
+        skonto.Groups[3].Success && decimal.TryParse(skonto.Groups[3].Value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var part) ? part : null;
+
+    /// <summary>The terms without the lines a machine reads; one MatBiz cannot take over (a discount for a part of the amount) stays for a person.</summary>
+    private static string? WithoutSkonto(string terms, decimal? due) =>
+        EInvoiceText.Clean(AnySkontoLine().Replace(terms, m => CashDiscount.IsPart(BaseOf(SkontoLine().Match(m.Value)), due) ? m.Value : string.Empty));
+
+    /// <summary>A cash discount as a document can have it: for the whole amount. One for a part of it is only named (<see cref="Base"/>).</summary>
+    private readonly record struct CashDiscount(decimal Percent, int Days, decimal? Base)
+    {
+        /// <summary>The most days a document can hold.</summary>
+        private const int MaxDays = 3650;
+
+        public static CashDiscount Of(decimal percent, int days, decimal? part, decimal? due) =>
+            IsPart(part, due) ? new(0m, 0, Math.Abs(part!.Value)) : new(percent, Math.Min(days, MaxDays), null);
+
+        public static bool IsPart(decimal? part, decimal? due) => part is { } amount && (due is not { } whole || Math.Abs(amount) != Math.Abs(whole));
+    }
 
     private static XElement? InCurrency(IEnumerable<XElement> amounts, string? currency)
     {
@@ -503,7 +540,7 @@ internal static partial class InvoiceXml
                 : null;
     }
 
-    [GeneratedRegex(@"#SKONTO#TAGE=(\d{1,4})#PROZENT=(\d{1,2}(?:\.\d{1,2})?)#", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"#SKONTO#TAGE=(\d{1,4})#PROZENT=(\d{1,2}(?:\.\d{1,2})?)#(?:BASISBETRAG=(-?\d{1,15}(?:\.\d{1,2})?)#)?", RegexOptions.CultureInvariant)]
     private static partial Regex SkontoLine();
 
     [GeneratedRegex(@"#(?:SKONTO|VERZUG)#[A-Z0-9=.#-]*", RegexOptions.CultureInvariant)]
