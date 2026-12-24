@@ -156,6 +156,61 @@ public sealed class EInvoiceReaderTests
         Assert.Equal((3m, 7, null), (read.CashDiscountPercent, read.CashDiscountDays, read.PaymentTerms));
     }
 
+    /// <summary>A document has one cash discount for all of it: one for a part of the amount is named and not taken over (BASISBETRAG of the XRechnung).</summary>
+    [Theory]
+    [InlineData("", 3, 7, null, null)]
+    [InlineData("BASISBETRAG=101.00#", 3, 7, null, null)]
+    [InlineData("BASISBETRAG=-101#", 3, 7, null, null)]
+    [InlineData("BASISBETRAG=50.00#", 0, 0, 50, "#SKONTO#TAGE=7#PROZENT=3.00#BASISBETRAG=50.00#")]
+    public void A_cash_discount_for_a_part_of_the_amount_is_not_one_for_all_of_it(string part, int percent, int days, int? of, string? terms)
+    {
+        var read = Read(Encoding.UTF8.GetBytes(Ubl.Replace("PROZENT=3.00#", "PROZENT=3.00#" + part, StringComparison.Ordinal)));
+        Assert.Equal((percent, days, of, terms), (read.CashDiscountPercent, read.CashDiscountDays, read.CashDiscountBase, read.PaymentTerms));
+
+        // the same in the other syntax, in the terms and as elements
+        var cii = Encoding.UTF8.GetString(EInvoiceWriter.Xml(Rich(), EInvoiceProfile.XRechnung));
+        var line = part.Replace("101", "968.13", StringComparison.Ordinal).Replace("968.13.00", "968.13", StringComparison.Ordinal);
+        read = Read(Encoding.UTF8.GetBytes(cii.Replace("PROZENT=2.00#", "PROZENT=2.00#" + line, StringComparison.Ordinal)));
+        Assert.Equal((percent == 0 ? 0m : 2m, of), (read.CashDiscountPercent, read.CashDiscountBase));
+
+        var amount = line.Length == 0 ? string.Empty : $"<ram:BasisAmount>{line["BASISBETRAG=".Length..^1]}</ram:BasisAmount>";
+        var elements = System.Text.RegularExpressions.Regex.Replace(cii, "#SKONTO#[^\\s<]*", string.Empty)
+            .Replace("</ram:SpecifiedTradePaymentTerms>", $"<ram:ApplicableTradePaymentDiscountTerms><ram:BasisPeriodMeasure unitCode=\"DAY\">10</ram:BasisPeriodMeasure>{amount}<ram:CalculationPercent>2</ram:CalculationPercent></ram:ApplicableTradePaymentDiscountTerms></ram:SpecifiedTradePaymentTerms>", StringComparison.Ordinal);
+        read = Read(Encoding.UTF8.GetBytes(elements));
+        Assert.Equal((percent == 0 ? 0m : 2m, percent == 0 ? 0 : 10, of), (read.CashDiscountPercent, read.CashDiscountDays, read.CashDiscountBase));
+    }
+
+    [Fact]
+    public void More_days_of_a_cash_discount_than_a_document_has_are_the_most_it_has()
+    {
+        var read = Read(Encoding.UTF8.GetBytes(Ubl.Replace("TAGE=7#", "TAGE=9999#", StringComparison.Ordinal)));
+        Assert.Equal((3m, 3650), (read.CashDiscountPercent, read.CashDiscountDays));
+    }
+
+    /// <summary>Freight has an element of its own in ZUGFeRD 1 and Factur-X EXTENDED; without it the lines do not give the total.</summary>
+    [Theory]
+    [InlineData("RateApplicablePercent")]
+    [InlineData("ApplicablePercent")]
+    public void Freight_as_an_element_of_its_own_is_a_charge(string percent)
+    {
+        var cii = Encoding.UTF8.GetString(EInvoiceWriter.Xml(Rich(), EInvoiceProfile.XRechnung));
+        var at = cii.IndexOf("<ram:SpecifiedTradePaymentTerms>", StringComparison.Ordinal);
+        var read = Read(Encoding.UTF8.GetBytes(cii.Insert(at,
+            "<ram:SpecifiedLogisticsServiceCharge><ram:Description>Versand</ram:Description><ram:AppliedAmount>12.50</ram:AppliedAmount>"
+            + $"<ram:AppliedTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:{percent}>19</ram:{percent}></ram:AppliedTradeTax></ram:SpecifiedLogisticsServiceCharge>")));
+        Assert.Equal((true, 12.50m, "Versand", "S", 19m), read.Allowances.Where(a => a.IsCharge).Select(a => (a.IsCharge, a.Amount, a.Reason!, a.TaxCategory!, a.TaxPercent)).Single());
+    }
+
+    [Theory]
+    [InlineData("windows-1252")]
+    [InlineData("ISO-8859-15")]
+    [InlineData("iso-8859-1")]
+    public void The_code_pages_of_old_programs_are_read(string encoding)
+    {
+        var xml = Ubl.Replace("encoding=\"UTF-8\"", $"encoding=\"{encoding}\"", StringComparison.Ordinal).Replace("Broschuere", "Brosch\u00fcre", StringComparison.Ordinal);
+        Assert.Equal("Brosch\u00fcre", Read(CodePagesEncodingProvider.Instance.GetEncoding(encoding)?.GetBytes(xml) ?? Encoding.Latin1.GetBytes(xml)).Lines[1].Name);
+    }
+
     /// <summary>A line that is 5 less than quantity times price: with a discount of its own it adds up, without one it is wrong; whoever compares must be able to tell.</summary>
     [Fact]
     public void A_discount_of_a_line_is_told_apart_from_an_arithmetic_error()
@@ -355,6 +410,20 @@ public sealed class EInvoiceReaderTests
         }
     }
 
+    /// <summary>A font may say that a glyph means a character no database takes: it becomes a blank.</summary>
+    [Fact]
+    public void A_glyph_that_means_no_text_is_a_blank()
+    {
+        const string Map = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange\n"
+            + "4 beginbfchar <41> <0000> <42> <0042> <43> <D800> <44> <0044> endbfchar endcmap end end";
+        var pdf = Pdf("BT /F1 12 Tf 50 700 Td (BADCB) Tj ET"u8.ToArray(), string.Empty, "/Font <</F1 5 0 R>>",
+            "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R>>", $"<</Length {Map.Length}>>\nstream\n{Map}\nendstream");
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        var line = Assert.Single(InvoicePdf.LinesOf(document.GetPage(1)));
+        Assert.DoesNotContain(line, c => char.IsControl(c) || char.IsSurrogate(c) || c == '\ufffd');
+        Assert.Equal("BDB", line.Replace(" ", string.Empty, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Reading_ends_when_it_is_told_to()
     {
@@ -364,7 +433,7 @@ public sealed class EInvoiceReaderTests
     }
 
     /// <summary>A PDF of one page with <paramref name="content"/> as what it draws.</summary>
-    private static byte[] Pdf(byte[] content, string filter)
+    private static byte[] Pdf(byte[] content, string filter, string resources = "", params string[] objects)
     {
         using var file = new MemoryStream();
         var offsets = new List<long>();
@@ -378,11 +447,16 @@ public sealed class EInvoiceReaderTests
         Write("%PDF-1.7\n");
         Object("<</Type /Catalog /Pages 2 0 R>>");
         Object("<</Type /Pages /Kids [3 0 R] /Count 1>>");
-        Object("<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources <<>> /Contents 4 0 R>>");
+        Object("<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources <<" + resources + ">> /Contents 4 0 R>>");
         offsets.Add(file.Position);
         Write($"4 0 obj\n<</Length {content.Length} {filter}>>\nstream\n");
         file.Write(content);
         Write("\nendstream\nendobj\n");
+        foreach (var text in objects)
+        {
+            Object(text);
+        }
+
         var xref = file.Position;
         Write($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
         offsets.ForEach(o => Write(o.ToString("0000000000", CultureInfo.InvariantCulture) + " 00000 n \n"));

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -63,9 +64,11 @@ internal static partial class InvoiceXml
             IgnoreWhitespace = true,
             CloseInput = true,
         };
+        var text = OldEncodingOf(xml)?.GetString(xml);
+        XmlReader Open() => text is null ? XmlReader.Create(new MemoryStream(xml, writable: false), settings) : XmlReader.Create(new StringReader(text), settings);
         try
         {
-            using (var walk = XmlReader.Create(new MemoryStream(xml, writable: false), settings))
+            using (var walk = Open())
             {
                 var elements = 0;
                 while (walk.Read())
@@ -82,7 +85,7 @@ internal static partial class InvoiceXml
                 }
             }
 
-            using var reader = XmlReader.Create(new MemoryStream(xml, writable: false), settings);
+            using var reader = Open();
             return XDocument.Load(reader);
         }
         catch (Exception e) when (e is XmlException or InvalidOperationException or ArgumentException or NotSupportedException or System.Text.DecoderFallbackException)
@@ -90,6 +93,12 @@ internal static partial class InvoiceXml
             return null;
         }
     }
+
+    /// <summary>The two western code pages old programs still write and the XML reader does not know by itself; null for every other encoding.</summary>
+    private static Encoding? OldEncodingOf(byte[] xml) =>
+        OldEncoding().Match(Encoding.Latin1.GetString(xml, 0, Math.Min(xml.Length, 200))) is { Success: true } match
+            ? CodePagesEncodingProvider.Instance.GetEncoding(match.Groups[1].Value)
+            : null;
 
     // ------------------------------------------------------------------------------------------------------------- CII
 
@@ -542,6 +551,9 @@ internal static partial class InvoiceXml
 
     [GeneratedRegex(@"#SKONTO#TAGE=(\d{1,4})#PROZENT=(\d{1,2}(?:\.\d{1,2})?)#(?:BASISBETRAG=(-?\d{1,15}(?:\.\d{1,2})?)#)?", RegexOptions.CultureInvariant)]
     private static partial Regex SkontoLine();
+
+    [GeneratedRegex("""^\s*<\?xml\s[^<>]*?encoding\s*=\s*["'](windows-1252|iso-8859-15)["']""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex OldEncoding();
 
     [GeneratedRegex(@"#(?:SKONTO|VERZUG)#[A-Z0-9=.#-]*", RegexOptions.CultureInvariant)]
     private static partial Regex AnySkontoLine();

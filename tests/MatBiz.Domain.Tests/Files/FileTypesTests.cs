@@ -101,6 +101,40 @@ public sealed class FileTypesTests
         Assert.Equal(FileRefusal.NotAllowed, FileTypes.Detect([0xFF, 0xFE, 0x41, 0x00], "a.txt").Refusal);
     }
 
+    /// <summary>What the e-invoice of an old program looks like (W-04): the reader takes these encodings, so the door does too.</summary>
+    [Theory]
+    [InlineData("iso-8859-1")]
+    [InlineData("ISO-8859-15")]
+    [InlineData("Windows-1252")]
+    [InlineData("utf-16")]
+    [InlineData("utf-16BE")]
+    public void Xml_that_names_its_encoding_is_xml(string name)
+    {
+        var encoding = name.StartsWith("utf", StringComparison.Ordinal) ? Encoding.GetEncoding(name) : Encoding.Latin1;
+        byte[] Bytes(string body, string? declared = null) => [.. encoding.GetPreamble(), .. encoding.GetBytes($"<?xml version=\"1.0\" encoding=\"{declared ?? name}\"?>{body}")];
+
+        var found = FileTypes.Detect(Bytes("<Invoice><Name>Verst\u00e4rker Gr\u00f6\u00dfe 3</Name></Invoice>"), "rechnung.xml");
+        Assert.Equal((true, FileFamily.Xml, "application/xml"), (found.IsAllowed, found.Kind?.Family ?? FileFamily.Text, found.Kind?.ContentType));
+
+        // the same rules as for UTF-8: nothing a browser runs, no control character, and it is no text
+        Assert.Equal(FileRefusal.NotAllowed, FileTypes.Detect(Bytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>1</script>\u00e4</svg>"), "bild.xml").Refusal);
+        Assert.Equal(FileRefusal.NotAllowed, FileTypes.Detect(Bytes("<a>\u00e4\u0001</a>"), "a.xml").Refusal);
+        Assert.Equal(FileRefusal.Mismatch, FileTypes.Detect(Bytes("<a>\u00e4</a>"), "a.txt").Refusal);
+    }
+
+    [Fact]
+    public void Bytes_beside_utf_8_need_a_declaration_that_fits()
+    {
+        Assert.Equal(FileRefusal.NotAllowed, FileTypes.Detect(Encoding.Latin1.GetBytes("<a>\u00e4</a>"), "a.xml").Refusal);
+        Assert.Equal(FileRefusal.NotAllowed, FileTypes.Detect(Encoding.Latin1.GetBytes("<?xml version=\"1.0\" encoding=\"utf-7\"?><a>\u00e4</a>"), "a.xml").Refusal);
+
+        // 0x80 is the euro sign in Windows-1252 and a control character in ISO-8859-1; 0x81 is nothing in either
+        byte[] Euro(string name, byte sign) => [.. Encoding.ASCII.GetBytes($"<?xml version='1.0' encoding='{name}'?><a>"), sign, .. "</a>"u8];
+        Assert.True(FileTypes.Detect(Euro("windows-1252", 0x80), "a.xml").IsAllowed);
+        Assert.False(FileTypes.Detect(Euro("windows-1252", 0x81), "a.xml").IsAllowed);
+        Assert.False(FileTypes.Detect(Euro("iso-8859-1", 0x80), "a.xml").IsAllowed);
+    }
+
     [Fact]
     public void Only_the_head_is_looked_at_and_a_cut_character_at_its_end_is_fine()
     {

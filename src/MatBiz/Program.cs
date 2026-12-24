@@ -11,6 +11,7 @@ using MatBiz.Host.Platform;
 using MatBiz.Host.Shell;
 using MatBiz.Kernel;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Documents.Reading;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Texts;
@@ -27,6 +28,12 @@ using Microsoft.Extensions.WebEncoders;
 if (args.Contains("--healthcheck"))
 {
     return await HealthCheck.RunAsync();
+}
+
+// MatBiz starts itself with this one argument to read the PDF of a stranger (W-04): nothing below runs, so there is no server, no database and no data folder.
+if (args is [InvoiceReaderProcess.Verb])
+{
+    return InvoiceReaderProcess.Run();
 }
 
 // dotnet MatBiz.dll --demo: database, then the demo data of every module (IDemoData), then exit. Without it there is never demo data.
@@ -60,6 +67,11 @@ builder.Services.AddSingleton(PlatformMail.From(builder.Configuration));
 // the documents of a company without stationery of its own take the accent of MatBiz (V-07)
 builder.Services.AddSingleton(new MatBiz.Kernel.Documents.Output.StationeryDefaults { AccentColor = AppPlatform.Accent });
 builder.Services.AddMatBizKernel(builder.Configuration);
+if (InvoiceReaderProgram.Of(typeof(HostSettings).Assembly) is { } reader)
+{
+    builder.Services.AddSingleton(reader);
+}
+
 builder.Services.AddMatBizWeb();
 
 // Accounts, sessions, the second step and the first start (K-03): the host's database (schema host), the session cookie, the gate of every page.

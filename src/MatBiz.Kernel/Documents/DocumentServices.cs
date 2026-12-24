@@ -83,8 +83,9 @@ internal static class DocumentServices
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<Files.IAttachments>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContactUsage, DocumentContactUsage>(sp => new DocumentContactUsage(sp.GetRequiredService<Data.KernelDbContext>())));
 
-        // W-04: the invoices of others; one for the whole application, it counts how many files are read at once
-        services.TryAddSingleton<Reading.IInvoiceFileReader>(sp => new Reading.InvoiceFileReader(sp.GetRequiredService<ILogger<Reading.InvoiceFileReader>>()));
+        // W-04: the invoices of others; one for the whole application, it counts how many files are read at once. The host says how a PDF is
+        // read in a process of its own (InvoiceReaderProgram)
+        services.TryAddSingleton<Reading.IInvoiceFileReader>(sp => new Reading.InvoiceFileReader(sp.GetRequiredService<ILogger<Reading.InvoiceFileReader>>(), sp.GetService<Reading.InvoiceReaderProgram>()));
 
         // V-07: the paper (PDF, page images, stationery, the PDF stored at the issue)
         Output.DocumentOutputServices.AddDocumentOutput(services);

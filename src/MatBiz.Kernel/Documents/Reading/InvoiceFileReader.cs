@@ -18,17 +18,19 @@ public interface IInvoiceFileReader
 }
 
 /// <summary>
-/// <see cref="IInvoiceFileReader"/>: every file on a thread of its own with a time limit, two at a time. A thread cannot be ended from outside, so one that
-/// hangs in a file keeps its place until it is through; the caller goes on without what the file says.
+/// <see cref="IInvoiceFileReader"/>. A PDF is read in a process of its own (<see cref="InvoiceReaderProcess"/>), for a harmful one ends the process it is read
+/// in; an XML, whose reader has limits on everything, on a thread of its own. Two of each kind at a time, all with a time limit: a PDF that takes long keeps
+/// nobody from an XML.
 /// </summary>
-internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger) : IInvoiceFileReader, IDisposable
+/// <param name="logger">Hears of files that could not be read, never what is in them.</param>
+/// <param name="program">How the process is started; null when the application does not say: then no PDF is read.</param>
+internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger, InvoiceReaderProgram? program = null) : IInvoiceFileReader, IDisposable
 {
     private const int AtOnce = 2;
 
-    /// <summary>A stack that parsers of nested files do not get to the end of before their own limits hold.</summary>
-    private const int StackSize = 16 * 1024 * 1024;
-
-    private readonly SemaphoreSlim _places = new(AtOnce);
+    private readonly SemaphoreSlim _processes = new(AtOnce);
+    private readonly SemaphoreSlim _threads = new(AtOnce);
+    private readonly CancellationTokenSource _ended = new();
 
     /// <summary>The longest time a file is read, waiting for a place included.</summary>
     internal TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(20);
@@ -37,13 +39,16 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger) : IIn
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(own);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (content.Length > new EInvoiceReadOptions().MaxBytes)
+        {
+            return null;
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, _ended.Token);
         limit.CancelAfter(Limit);
         try
         {
-            await _places.WaitAsync(limit.Token);
-            var read = await Run(() => EInvoiceReader.Read(content, new EInvoiceReadOptions { Own = own }, limit.Token)).WaitAsync(limit.Token);
-            return read is null ? null : Dto(read);
+            return await (EInvoiceReader.IsPdf(content) ? PdfAsync(content, own, limit.Token) : XmlAsync(content, own, limit.Token));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -52,8 +57,41 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger) : IIn
         }
     }
 
-    public void Dispose() => _places.Dispose();
+    /// <summary>The application ends: what is still read ends with it.</summary>
+    public void Dispose() => _ended.Cancel();
 
+    private async Task<ReadInvoiceDto?> PdfAsync(byte[] content, IReadOnlyList<string> own, CancellationToken ct)
+    {
+        if (program is null)
+        {
+            logger.LogWarning("No PDF is read: the application registers no {Program}.", nameof(InvoiceReaderProgram));
+            return null;
+        }
+
+        await _processes.WaitAsync(ct);
+        try
+        {
+            var (read, failure) = await InvoiceReaderProcess.ReadAsync(program, content, own, ct);
+            if (failure is not null)
+            {
+                logger.LogWarning("A PDF of {Length} bytes could not be read as an invoice ({Failure}).", content.Length, failure);
+            }
+
+            return read;
+        }
+        finally
+        {
+            _processes.Release();
+        }
+    }
+
+    private async Task<ReadInvoiceDto?> XmlAsync(byte[] content, IReadOnlyList<string> own, CancellationToken ct)
+    {
+        await _threads.WaitAsync(ct);
+        return await Run(() => EInvoiceReader.Read(content, new EInvoiceReadOptions { Own = own }, ct)).WaitAsync(ct) is { } read ? Dto(read) : null;
+    }
+
+    /// <summary>A thread cannot be ended from outside: it keeps its place until it is through, the caller goes on without what the file says.</summary>
     private Task<ReadInvoice?> Run(Func<ReadInvoice?> read)
     {
         var done = new TaskCompletionSource<ReadInvoice?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,16 +112,9 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger) : IIn
             }
             finally
             {
-                try
-                {
-                    _places.Release();
-                }
-                catch (ObjectDisposedException)
-                {
-                    // the application ended meanwhile
-                }
+                _threads.Release();
             }
-        }, StackSize)
+        }, InvoiceReaderProcess.StackSize)
         { IsBackground = true, Name = "invoice-reader", Priority = ThreadPriority.BelowNormal };
         thread.Start();
         return done.Task;

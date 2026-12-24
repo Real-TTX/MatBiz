@@ -11,6 +11,16 @@ public static class EInvoiceReader
     /// <summary>The pages of a PDF a guess looks at.</summary>
     internal const int GuessPages = 3;
 
+    /// <summary>
+    /// Whether <paramref name="content"/> is a PDF. The library that opens one can be brought to end the process it runs in (<see cref="StackOverflowException"/>,
+    /// all the memory there is): a server reads the PDF of a stranger in a process of its own.
+    /// </summary>
+    public static bool IsPdf(byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return InvoicePdf.IsPdf(content);
+    }
+
     /// <summary>What <paramref name="content"/> says; null when it is no invoice this can read.</summary>
     /// <param name="content">The bytes of the file; its name and type say nothing here.</param>
     /// <param name="options">The limits; null for the usual ones.</param>

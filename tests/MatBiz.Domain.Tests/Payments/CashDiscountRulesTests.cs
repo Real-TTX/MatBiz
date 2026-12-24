@@ -91,4 +91,29 @@ public sealed class CashDiscountRulesTests
     }
 
     private static decimal Dec(string text) => decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void A_discount_goes_back_with_the_amounts_it_was_taken_of()
+    {
+        TaxPart Part(decimal percent, decimal net, decimal tax) => new("de.input", percent, net, tax, net + tax);
+        TaxPart[] whole = [Part(19m, 1000m, 190m), Part(7m, 100m, 7m)];
+        TaxPart[] taken = [Part(19m, 20m, 3.8m), Part(7m, 2m, 0.14m)];
+
+        // half of one rate: half of its discount, nothing of the other
+        Assert.Equal([Part(19m, -10m, -1.9m)], CashDiscountRules.Back(taken, whole, [Part(19m, -500m, -95m)]));
+
+        // all of a rate: all of its discount to the cent; and only a third of the document counts
+        Assert.Equal([Part(7m, -2m, -0.14m)], CashDiscountRules.Back(taken, whole, [Part(7m, -100m, -7m)]));
+        Assert.Equal([Part(7m, -0.66m, -0.05m)], CashDiscountRules.Back(taken, whole, [Part(7m, -100m, -7m)], 1m / 3m));
+
+        // a rate without a discount and one the invoice does not have give nothing
+        Assert.Empty(CashDiscountRules.Back([], whole, [Part(19m, -500m, -95m)]));
+        Assert.Empty(CashDiscountRules.Back(taken, whole, [Part(0m, -5m, 0m)]));
+
+        // two parts and the rest are the whole again
+        var left = CashDiscountRules.Sum(whole.Concat([Part(19m, -333.33m, -63.33m)]));
+        var first = CashDiscountRules.Back(taken, whole, [Part(19m, -333.33m, -63.33m)]);
+        var rest = CashDiscountRules.Back(CashDiscountRules.Sum(taken.Concat(first)), left, [Part(19m, -666.67m, -126.67m), Part(7m, -100m, -7m)]);
+        Assert.Empty(CashDiscountRules.Sum(taken.Concat(first).Concat(rest)));
+    }
 }
