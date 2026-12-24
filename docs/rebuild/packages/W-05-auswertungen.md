@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-09, K-18]
-status: offen
+status: fertig
 ---
 
 # W-05 · Modul Auswertungen
@@ -105,20 +105,20 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
 
 ## Fertig, wenn
 
-- [ ] Übernommen aus Generation 2 und auf die neue API umgestellt: `Revenue_payments_and_the_best_customers_of_a_year` (Umsatz 5.000,
+- [x] Übernommen aus Generation 2 und auf die neue API umgestellt: `Revenue_payments_and_the_best_customers_of_a_year` (Umsatz 5.000,
       Zahlungen 3.570, vier Rechnungen, bester Kunde mit 80 % Anteil; eine stornierte Rechnung zählt mit ihrer Gutschrift null).
-- [ ] Reine Tests `PeriodRulesTests`: Woche über den Jahreswechsel, Quartal, angebrochener Monat gegen denselben Stand im Vorjahr,
+- [x] Reine Tests `PeriodRulesTests`: Woche über den Jahreswechsel, Quartal, angebrochener Monat gegen denselben Stand im Vorjahr,
       Schaltjahr, Geschäftsjahr ab einem anderen Monat, Veränderung ohne Basis.
-- [ ] Test `An_event_delivered_twice_counts_once` und `Rebuilding_twice_changes_nothing`.
-- [ ] Test `An_invoice_with_two_items_feeds_the_item_ranking` und `A_credit_note_lowers_revenue_and_ranking`.
-- [ ] Test `A_view_groups_revenue_by_tax_case_and_its_csv_has_the_same_rows` und `A_private_view_is_invisible_to_others`.
-- [ ] Test `Facts_of_another_company_never_show` und `With_the_module_off_handlers_do_not_run_and_switching_on_catches_up`.
-- [ ] API-Tests: `summary`, `series`, `top/items`, `views`; ohne `reports.read` 403, ohne `reports.export` kein CSV; Modul aus ergibt
+- [x] Test `An_event_delivered_twice_counts_once` und `Rebuilding_twice_changes_nothing`.
+- [x] Test `An_invoice_with_two_items_feeds_the_item_ranking` und `A_credit_note_lowers_revenue_and_ranking`.
+- [x] Test `A_view_groups_revenue_by_tax_case_and_its_csv_has_the_same_rows` und `A_private_view_is_invisible_to_others`.
+- [x] Test `Facts_of_another_company_never_show` und `With_the_module_off_handlers_do_not_run_and_switching_on_catches_up`.
+- [x] API-Tests: `summary`, `series`, `top/items`, `views`; ohne `reports.read` 403, ohne `reports.export` kein CSV; Modul aus ergibt
       404 `module_off` und die Kachel fehlt auf „Heute"; Vertragstest aktualisiert.
-- [ ] Ende zu Ende (Playwright, Rahmen aus F-06) mit den Demodaten: Seite zeigt Kennzahlen und Diagramm für beide Jahre, Wechsel auf
+- [x] Ende zu Ende (Playwright, Rahmen aus F-06) mit den Demodaten: Seite zeigt Kennzahlen und Diagramm für beide Jahre, Wechsel auf
       „Quartal" ändert die Zahlen, eine eigene Ansicht „Umsatz nach Kunde" anlegen, ausführen, als CSV laden; bei 390 px bedienbar.
-- [ ] Das Diagramm hat eine Tabelle als Rückfall und besteht in hell und dunkel; in `app.css` steht keine Farbe.
-- [ ] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Das Diagramm hat eine Tabelle als Rückfall und besteht in hell und dunkel; in `app.css` steht keine Farbe.
+- [x] Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -160,6 +160,9 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
 - **Diagramme** zeichnet `mat-chart` (MatUi 0.20.0), der gemeinsame Teil ist `Pages/Shared/_BizChart.cshtml` (Modell `BizChart`), auch für die Kacheln. Die Tabelle darunter ist der Rückfall.
 - **Freier Zeitraum** auf `/reports` nur über die Adresse (`?period=custom&from=…&to=…`), ohne Formular; im Formular einer Ansicht gibt es „Von – bis".
 - **„Aufwand"** fehlt: `purchasing.invoice.approved` (W-04) war beim Abschluss nicht in `next`.
+- **„Heute" am Handy:** Der Betrag einer Kachel brach dort vor dem Euro-Zeichen um, bei allen Kacheln. Eine Regel in `app.css` (nur die Größe, keine Farbe) hält ihn in einer Zeile.
+- **Summe einer Ansicht:** die letzte Zeile der Tabelle, kein `tfoot`; MatUi ordnet am Handy nur die Zeilen des Tabellenkörpers an.
+- **Architekturtests:** `Repo.ProjectFolder` merkt sich, was es gefunden hat. Die Prüfung der Texte lief sonst für jeden Schlüssel durch ganz `src`, unter Last länger als fünf Minuten.
 - **Demodaten:** Rechnungen, Aufträge und Zahlungen der Demo liegen alle im laufenden Jahr (V-09), das Vorjahr ist dort null. Der End-to-End-Ablauf schreibt sich eine Rechnung des Vorjahres.
 
 ### Für die nächsten Pakete
