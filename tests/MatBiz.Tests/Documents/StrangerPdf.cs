@@ -10,6 +10,9 @@ namespace MatBiz.Tests.Documents;
 /// </summary>
 internal static class StrangerPdf
 {
+    /// <summary>The name of the one that wants more memory than there is.</summary>
+    public const string ManyLetters = "a hundred million letters";
+
     /// <summary>Those that must not harm anybody, by what they do.</summary>
     public static IReadOnlyList<(string Name, Func<byte[]> Make)> Harmful { get; } =
     [
@@ -17,7 +20,7 @@ internal static class StrangerPdf
         ("a tree of targets whose child is itself", () => File(catalog: "/Names <</Dests 5 0 R>>", more: "<</Kids [5 0 R]>>")),
         ("two forms that draw each other", () => File(content: "/A Do"u8.ToArray(), resources: "/XObject <</A 5 0 R /B 6 0 R>>",
             more: [Form("/B Do", "/XObject <</A 5 0 R /B 6 0 R>>"), Form("/A Do", "/XObject <</A 5 0 R /B 6 0 R>>")])),
-        ("a hundred million letters", Letters),
+        (ManyLetters, Letters),
         ("a form drawn a billion times", Endless),
     ];
 

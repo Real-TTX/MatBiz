@@ -36,8 +36,8 @@ public sealed class ReportFiguresTests(ReportsFactory app)
         await app.DispatchAsync();
 
         var summary = await app.ReportAsync(admin, r => r.SummaryAsync(Year));
-        Assert.Equal([ReportMeasures.Revenue, ReportMeasures.Orders, ReportMeasures.Payments, ReportMeasures.Invoices, ReportMeasures.Average], summary.Figures.Select(f => f.Measure));
-        Assert.Equal([5000m, 0m, 3570m, 4m, 1666.67m], summary.Figures.Select(f => f.Value));
+        Assert.Equal([ReportMeasures.Revenue, ReportMeasures.Orders, ReportMeasures.Payments, ReportMeasures.Expense, ReportMeasures.Invoices, ReportMeasures.Average], summary.Figures.Select(f => f.Measure));
+        Assert.Equal([5000m, 0m, 3570m, 0m, 4m, 1666.67m], summary.Figures.Select(f => f.Value));
         Assert.Equal((1, 0, "EUR", "2026"), (summary.CancelledInvoices, summary.LeftOut, summary.Currency, summary.Period.Name));
 
         // nothing a year earlier: no change is made up
@@ -394,7 +394,7 @@ public sealed class ReportFiguresTests(ReportsFactory app)
     {
         var admin = TestActors.Admin(await app.CompanyAsync());
         var summary = await app.ReportAsync(admin, r => r.SummaryAsync(Year));
-        Assert.Equal([0m, 0m, 0m, 0m, null], summary.Figures.Select(f => f.Value));
+        Assert.Equal([0m, 0m, 0m, 0m, 0m, null], summary.Figures.Select(f => f.Value));
         Assert.All(summary.Figures, f => Assert.Equal((null, null), (f.PreviousChange, f.LastYearChange)));
         Assert.Equal((0, 0), (summary.LeftOut, summary.CancelledInvoices));
         Assert.Empty(await app.ReportAsync(admin, r => r.TopContactsAsync(Year)));

@@ -22,6 +22,8 @@ dem Inhalt, dazu die Seiten als PNG für die Vorschau.
   einer PDF, sonst Nummer, Datum, Summe und Steuer aus dem Text der ersten drei Seiten als Vermutung (`IsExact` false). Gelesen werden Dateien von
   Fremden: keine DTD, keine externen Entitäten, Grenzen für Größe, Tiefe, Elemente, Zeilen, Seiten, Anhänge und entpackte Menge (`EInvoiceReadOptions`);
   Bilder werden nie entpackt. Eine kaputte Datei ist `null`, kein Fehler; nur ein Abbruch wirft. Beträge einer Gutschrift sind immer negativ.
+  Eine fremde PDF kann trotzdem den ganzen Prozess beenden (PdfPig läuft in eine endlose Verschachtelung): Wer PDFs von Fremden liest, tut es in einem
+  eigenen Prozess mit begrenztem Speicher, wie MatBiz (`InvoiceReaderProcess`). XML braucht das nicht. Skonto auf einen Teil steht in `CashDiscountBase`.
 - `RenderingSetup.Configure()` setzt einmal die Lizenzangabe von QuestPDF (Community-Lizenz, Entscheidung des Inhabers).
 
 Das Paket kennt kein MatBiz-Projekt, kein EF Core und kein ASP.NET, nur QuestPDF, ZUGFeRD-csharp und PdfPig in fester Version. Die Version steht von Hand in

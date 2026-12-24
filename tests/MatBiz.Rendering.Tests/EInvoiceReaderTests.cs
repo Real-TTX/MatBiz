@@ -417,7 +417,10 @@ public sealed class EInvoiceReaderTests
         const string Map = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange\n"
             + "4 beginbfchar <41> <0000> <42> <0042> <43> <D800> <44> <0044> endbfchar endcmap end end";
         var pdf = Pdf("BT /F1 12 Tf 50 700 Td (BADCB) Tj ET"u8.ToArray(), string.Empty, "/Font <</F1 5 0 R>>",
-            "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R>>", $"<</Length {Map.Length}>>\nstream\n{Map}\nendstream");
+            // with widths of its own: for a bare standard font the library does not look at the map
+            "<</Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 65 /LastChar 68 /Widths [600 600 600 600] /FontDescriptor 7 0 R /ToUnicode 6 0 R>>",
+            $"<</Length {Map.Length}>>\nstream\n{Map}\nendstream",
+            "<</Type /FontDescriptor /FontName /Helvetica /Flags 32 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80>>");
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
         var line = Assert.Single(InvoicePdf.LinesOf(document.GetPage(1)));
         Assert.DoesNotContain(line, c => char.IsControl(c) || char.IsSurrogate(c) || c == '\ufffd');
