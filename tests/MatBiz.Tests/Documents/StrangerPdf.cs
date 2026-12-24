@@ -34,7 +34,7 @@ internal static class StrangerPdf
     private static byte[] Letters()
     {
         using var packed = new MemoryStream();
-        using (var zip = new ZLibStream(packed, CompressionLevel.Fastest, leaveOpen: true))
+        using (var zip = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
         {
             zip.Write("BT /F1 1 Tf ("u8);
             var part = Encoding.ASCII.GetBytes(new string('A', 1024 * 1024));

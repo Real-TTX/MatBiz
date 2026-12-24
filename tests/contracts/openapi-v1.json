@@ -12440,6 +12440,30 @@
         }
       }
     },
+    "/api/apps/v1/purchasing/invoices/{id}/report": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingInvoicesByIdReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/purchasing/invoices/{id}/checks": {
       "get": {
         "tags": [
@@ -12723,6 +12747,30 @@
         }
       }
     },
+    "/api/apps/v1/purchasing/credit-notes/{id}/report": {
+      "get": {
+        "tags": [
+          "purchasing"
+        ],
+        "operationId": "purchasing.getPurchasingCreditNotesByIdReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/purchasing/credit-notes/{id}/checks": {
       "get": {
         "tags": [
@@ -12978,6 +13026,512 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/summary": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsSummary",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/series": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsSeries",
+        "parameters": [
+          {
+            "name": "measure",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/top/contacts": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsTopContacts",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingRowDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/top/items": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsTopItems",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingRowDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/facts": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsFacts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfFactDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/rebuild": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.postReportsRebuild",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebuildDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/views": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsViews",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ViewDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.postReportsViews",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/views/{id}": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsViewsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.putReportsViewsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.deleteReportsViewsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/views/{id}/result": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsViewsByIdResult",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/reports/views/{id}/csv": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "operationId": "reports.getReportsViewsByIdCsv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -15532,6 +16086,92 @@
           }
         },
         "description": "The answer of \u0060GET changes\u0060: at most 2000 entries, of every record only the newest. With bool ChangesDto.Full the client drops its cache\r\nof this company first (no cursor, one that is no good any more, or one of another company)."
+      },
+      "ChartSeries": {
+        "required": [
+          "name",
+          "values",
+          "texts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name (\u00602026\u0060)."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            },
+            "description": "The values as numbers, one per label."
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values formatted, one per label."
+          },
+          "isComparison": {
+            "type": "boolean",
+            "description": "A series to compare with (the year before): drawn in grey.",
+            "default": false
+          }
+        },
+        "description": "A series of a chart: one value per category, raw and formatted."
+      },
+      "ChartTile": {
+        "required": [
+          "type",
+          "labels",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Bars, lines or a ring.",
+            "$ref": "#/components/schemas/ChartType"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The categories (\u0060Jan\u0060 \u2026 \u0060Dez\u0060)."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartSeries"
+            },
+            "description": "The series, the main one first; a comparison (the year before) has bool ChartSeries.IsComparison."
+          },
+          "partial": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The category of the running period (drawn lighter: the month is not over); null for none.",
+            "format": "int32"
+          }
+        },
+        "description": "A chart: the categories and up to four series (MatUi \u0060mat-chart\u0060, without it a table)."
+      },
+      "ChartType": {
+        "enum": [
+          "Bar",
+          "Line",
+          "Ring"
+        ],
+        "description": "The kind of a chart (MatUi \u0060mat-chart\u0060: \u0060data-chart=\u0022bar|line|ring\u0022\u0060)."
       },
       "ClockOutInput": {
         "type": "object",
@@ -20340,6 +20980,116 @@
         },
         "description": "An order whose goods are expected, as whoever books them in sees it: no price."
       },
+      "FactDto": {
+        "required": [
+          "kind",
+          "documentType",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FactKind"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "documentType": {
+            "type": "string",
+            "description": "The kind of record of the document (\u0060invoicing.invoice\u0060)."
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of the document, or the reference of a payment."
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer; null when there is none, and for one who may not read contacts.",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the document had; null when there is none, and for one who may not read contacts."
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "A single value (\u0060GET /api/apps/v1/reports/facts\u0060): every figure is a sum of these."
+      },
+      "FactKind": {
+        "enum": [
+          "Revenue",
+          "OrderIntake",
+          "Payment",
+          "Expense"
+        ],
+        "description": "What a single value is about."
+      },
       "FeeInput": {
         "type": "object",
         "properties": {
@@ -20379,6 +21129,81 @@
           }
         },
         "description": "What was left of a payment is the fee or the interest of a dunning letter."
+      },
+      "FigureDto": {
+        "required": [
+          "measure",
+          "title",
+          "value",
+          "previous",
+          "lastYear"
+        ],
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "description": "Its name (ReportMeasures)."
+          },
+          "title": {
+            "type": "string",
+            "description": "What a person calls it."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value of the whole period, with what is dated ahead of today; null when there is none (an average without an invoice).",
+            "format": "double"
+          },
+          "previous": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value of the period before.",
+            "format": "double"
+          },
+          "lastYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value a year earlier.",
+            "format": "double"
+          },
+          "previousChange": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero. While the period runs it is the change up to today: what is dated ahead,\r\nor takes back a document that is, is in decimal? FigureDto.Value, not in the change.",
+            "format": "double"
+          },
+          "lastYearChange": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The change to a year earlier as a share, up to today like the other one; null without a basis above zero.",
+            "format": "double"
+          },
+          "isCount": {
+            "type": "boolean",
+            "description": "A number of documents, no amount."
+          }
+        },
+        "description": "A figure of a period."
       },
       "FiledDocumentDto": {
         "required": [
@@ -23282,6 +24107,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfFactDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfInvoiceListItem": {
         "required": [
           "items",
@@ -24220,7 +25110,7 @@
               "number",
               "string"
             ],
-            "description": "The cash discount that may be taken today; zero for none.",
+            "description": "The cash discount that may be taken today, below zero at a credit: what comes back is less by it; zero for none.",
             "format": "double"
           }
         },
@@ -24714,6 +25604,25 @@
         },
         "description": "What a page or a client sends to save a payment term."
       },
+      "PeriodGrain": {
+        "enum": [
+          "Day",
+          "Week",
+          "Month",
+          "Quarter"
+        ],
+        "description": "How fine a series is."
+      },
+      "PeriodKind": {
+        "enum": [
+          "Week",
+          "Month",
+          "Quarter",
+          "Year",
+          "Custom"
+        ],
+        "description": "The period of a report."
+      },
       "PersonRolesInput": {
         "required": [
           "roleIds"
@@ -25131,6 +26040,65 @@
         },
         "description": "What \u0060POST quotes/{appId}/order\u0060 takes: nothing for everything that is open, or lines of the quote with their quantities."
       },
+      "RankingRowDto": {
+        "required": [
+          "id",
+          "name",
+          "number",
+          "amount",
+          "share",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The contact or the item.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the customer has now, or the item on its newest document."
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number of an item; null for a contact."
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The revenue of the period.",
+            "format": "double"
+          },
+          "share": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Its share of the whole revenue of the period; null when that is not above zero.",
+            "format": "double"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The quantity of an item; null for a contact.",
+            "format": "double"
+          }
+        },
+        "description": "A customer or an item with its part of the revenue (\u0060GET /api/apps/v1/reports/top/contacts\u0060, \u0060\u2026/top/items\u0060)."
+      },
       "ReadAllowanceDto": {
         "required": [
           "isCharge",
@@ -25350,6 +26318,16 @@
             ],
             "description": "The days of the cash discount from the date of the invoice.",
             "format": "int32"
+          },
+          "cashDiscountBase": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The amount the cash discount of the paper is for when that is only a part of the invoice; it is not taken over then, percent and days are 0.",
+            "format": "double"
           },
           "note": {
             "type": [
@@ -25684,6 +26662,34 @@
           }
         },
         "description": "The totals in a ReadInvoiceDto."
+      },
+      "RebuildDto": {
+        "required": [
+          "documents",
+          "changed"
+        ],
+        "type": "object",
+        "properties": {
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The documents that were read.",
+            "format": "int32"
+          },
+          "changed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Those whose values were missing or different; zero when everything was there already.",
+            "format": "int32"
+          }
+        },
+        "description": "What reading everything anew did."
       },
       "ReceiptDto": {
         "required": [
@@ -26381,6 +27387,213 @@
         },
         "description": "What a proposal costs in one currency."
       },
+      "ReportColumnDto": {
+        "required": [
+          "key",
+          "title",
+          "numeric"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "\u0060name\u0060, \u0060value\u0060, \u0060compared\u0060, \u0060change\u0060 or \u0060share\u0060."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its heading."
+          },
+          "numeric": {
+            "type": "boolean",
+            "description": "A number."
+          }
+        },
+        "description": "A column of a ReportResultDto."
+      },
+      "ReportPeriodDto": {
+        "required": [
+          "kind",
+          "from",
+          "to",
+          "name",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "Its kind.",
+            "$ref": "#/components/schemas/PeriodKind"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day.",
+            "format": "date"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name in the language of the person (\u0060Dezember 2026\u0060, \u00602. Quartal 2026/27\u0060)."
+          },
+          "runs": {
+            "type": "boolean",
+            "description": "It is not over yet: comparisons go up to the same day."
+          }
+        },
+        "description": "A period as it was worked out."
+      },
+      "ReportResultDto": {
+        "required": [
+          "period",
+          "currency",
+          "columns",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriodDto"
+          },
+          "compared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The days it is compared with, up to the same day while the period runs; null without a comparison.",
+                "$ref": "#/components/schemas/ReportPeriodDto"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "isCount": {
+            "type": "boolean",
+            "description": "The values are numbers of documents, no amounts."
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportColumnDto"
+            },
+            "description": "The columns, in the order of the cells: name, value, and the comparison with its change, or the share."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRowDto"
+            }
+          },
+          "total": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The sums of the rows; null when there is no row.",
+                "$ref": "#/components/schemas/ReportRowDto"
+              }
+            ]
+          },
+          "chart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The chart; null for a view that is only a table, without a row, and for a ring with a value below zero.",
+                "$ref": "#/components/schemas/ChartTile"
+              }
+            ]
+          },
+          "leftOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The documents of the period in another currency: they are in no row.",
+            "format": "int32"
+          },
+          "reading": {
+            "type": "boolean",
+            "description": "Older documents are still being read (right after the module was switched on): the values are not complete yet."
+          }
+        },
+        "description": "What a view shows now (\u0060GET /api/apps/v1/reports/views/{id}/result\u0060): a table, its totals and the chart of it."
+      },
+      "ReportRowDto": {
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The month, the customer, the item, the tax case."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value; null for a month that lies ahead.",
+            "format": "double"
+          },
+          "compared": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value it is compared with; null without a comparison.",
+            "format": "double"
+          },
+          "change": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The change as a share, while the period runs without what is dated ahead of today; null without a basis above zero.",
+            "format": "double"
+          },
+          "share": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The share of the total; null when that is not above zero.",
+            "format": "double"
+          },
+          "facts": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The filters of the list of single values that lead to the value (\u0060contact=\u2026\u0060), without the period; null when there are none to show."
+          },
+          "runs": {
+            "type": "boolean",
+            "description": "The month or quarter is not over yet."
+          }
+        },
+        "description": "A row of a ReportResultDto."
+      },
       "ReservationDto": {
         "required": [
           "id",
@@ -26979,6 +28192,109 @@
           }
         },
         "description": "What a page or a client sends to save a view."
+      },
+      "SeriesDto": {
+        "required": [
+          "measure",
+          "title",
+          "grain",
+          "period",
+          "currency",
+          "name",
+          "lastYearName",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "description": "The figure."
+          },
+          "title": {
+            "type": "string",
+            "description": "What a person calls it."
+          },
+          "grain": {
+            "description": "A point per day, week, month or quarter.",
+            "$ref": "#/components/schemas/PeriodGrain"
+          },
+          "period": {
+            "description": "The period.",
+            "$ref": "#/components/schemas/ReportPeriodDto"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the amounts."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the values (\u00602026\u0060)."
+          },
+          "lastYearName": {
+            "type": "string",
+            "description": "The name of the values a year earlier (\u00602025\u0060)."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesPointDto"
+            },
+            "description": "The points, the first day first."
+          }
+        },
+        "description": "A figure over time (\u0060GET /api/apps/v1/reports/series\u0060) beside the same time a year earlier."
+      },
+      "SeriesPointDto": {
+        "required": [
+          "from",
+          "to",
+          "label",
+          "value",
+          "lastYear",
+          "runs"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Its first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Its last day.",
+            "format": "date"
+          },
+          "label": {
+            "type": "string",
+            "description": "Its short name (\u0060Dez\u0060, \u0060KW 52\u0060)."
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The value; null while the point lies ahead and has none.",
+            "format": "double"
+          },
+          "lastYear": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The whole value a year earlier, also of a point that still runs; null for a day that did not exist (29 February).",
+            "format": "double"
+          },
+          "runs": {
+            "type": "boolean",
+            "description": "The point is not over yet."
+          }
+        },
+        "description": "A point of a SeriesDto."
       },
       "SettingsInput": {
         "type": "object",
@@ -28147,6 +29463,75 @@
         },
         "description": "A line of a successor: which line of a source and how much of it."
       },
+      "SummaryDto": {
+        "required": [
+          "period",
+          "previousFrom",
+          "previousTo",
+          "lastYearFrom",
+          "lastYearTo",
+          "currency",
+          "figures"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriodDto"
+          },
+          "previousFrom": {
+            "type": "string",
+            "description": "The days the figures are compared with as the period before: up to the same day while the period runs.",
+            "format": "date"
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastYearFrom": {
+            "type": "string",
+            "description": "The days a year earlier, up to the same day while the period runs.",
+            "format": "date"
+          },
+          "lastYearTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the company."
+          },
+          "figures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FigureDto"
+            },
+            "description": "The figures the person may see, in their order."
+          },
+          "cancelledInvoices": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Of the invoices issued in the period: how many were cancelled since, in whatever way and whenever.",
+            "format": "int32"
+          },
+          "leftOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The documents of the period in another currency: they are in no sum.",
+            "format": "int32"
+          },
+          "reading": {
+            "type": "boolean",
+            "description": "Older documents are still being read (right after the module was switched on): the figures are not complete yet."
+          }
+        },
+        "description": "The figures of a period (\u0060GET /api/apps/v1/reports/summary\u0060), each with the period before and the same one a year earlier. All amounts are in\r\nstring SummaryDto.Currency; documents in another currency are never added up with them, int SummaryDto.LeftOut counts them."
+      },
       "SupplierConditionDto": {
         "required": [
           "id",
@@ -28360,7 +29745,7 @@
               "number",
               "string"
             ],
-            "description": "How much; null for as much as both allow.",
+            "description": "How much; null for as much as both allow, less the cash discount.",
             "format": "double"
           },
           "date": {
@@ -28380,7 +29765,7 @@
             "format": "uuid"
           }
         },
-        "description": "A credit of a supplier goes against one of its invoices."
+        "description": "A credit of a supplier goes against one of its invoices. What comes back of an invoice paid with cash discount is worth less by it\r\n(decimal PayableDto.CashDiscount of the credit): an amount of all but that settles the credit."
       },
       "SupplierPaymentDto": {
         "required": [
@@ -29017,6 +30402,171 @@
         },
         "description": "The attributes of a main item (at most 3, each with 1 to 20 values)."
       },
+      "ViewDefinition": {
+        "type": "object",
+        "properties": {
+          "measure": {
+            "type": "string",
+            "description": "The figure (ReportMeasures)."
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "The rows (ReportGroups)."
+          },
+          "period": {
+            "type": "string",
+            "description": "The period (ReportPeriods)."
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day of the period string ReportPeriods.Fixed.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day of the period string ReportPeriods.Fixed.",
+            "format": "date"
+          },
+          "compare": {
+            "type": "string",
+            "description": "The comparison (ReportCompares)."
+          },
+          "display": {
+            "type": "string",
+            "description": "How it is drawn (ReportDisplays)."
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Only this customer; null for all.",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Only this item; null for all.",
+            "format": "uuid"
+          },
+          "taxCase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Only this tax case; null for all."
+          }
+        },
+        "description": "What a view shows (W-05): a figure, its rows, the period, a comparison, filters and how it is drawn. Stored as it is; the names are checked when it is\r\nsaved and again when it is run, because a figure can be gone since."
+      },
+      "ViewDto": {
+        "required": [
+          "id",
+          "name",
+          "shared",
+          "mine",
+          "mayEdit",
+          "position",
+          "definition",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The view.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Everyone with the right to its figure sees it."
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "The one who asks made it."
+          },
+          "mayEdit": {
+            "type": "boolean",
+            "description": "The one who asks may change and delete it."
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its place in the list.",
+            "format": "int32"
+          },
+          "definition": {
+            "description": "What it shows.",
+            "$ref": "#/components/schemas/ViewDefinition"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its revision, to send along when it is saved.",
+            "format": "int64"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it shows in words (\u0060Umsatz nach Kunde \u00B7 Letzte 12 Monate\u0060)."
+          }
+        },
+        "description": "A stored view: of one person, or shared with the company."
+      },
+      "ViewInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name, at most 100 characters; the views one keeps for oneself have different names, and so have the shared ones."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Share it with the company; needs \u0060reports.manage\u0060."
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Its place in the list; null keeps it, or puts a new one last.",
+            "format": "int32"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/ViewDefinition"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the change is based on; null for a new view.",
+            "format": "int64"
+          }
+        },
+        "description": "A view to store."
+      },
       "WebhookDeliveryDto": {
         "required": [
           "eventId",
@@ -29474,6 +31024,9 @@
     },
     {
       "name": "purchasing"
+    },
+    {
+      "name": "reports"
     },
     {
       "name": "documents"

@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Purchasing;
-using MatBiz.Host;
+using MatBiz.Host.Platform;
 using MatBiz.Kernel.Documents.Reading;
 using MatBiz.Rendering.EInvoicing;
 using MatBiz.Tests.Purchasing;
