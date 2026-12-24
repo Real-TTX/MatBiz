@@ -336,7 +336,7 @@ public sealed class ReceiptService
         }
     }
 
-    private string LabelOf(string state) => Text.In(_context.Actor.Language, PurchasingModule.StateKey(state));
+    private string LabelOf(string state) => Text.In(_context.Actor.Language, PurchasingModule.StateKey(PurchasingDocuments.Order, state));
 
     /// <summary>The goods receipt without prices; <paramref name="acts"/>: whether the one who asked may book (the caller reads in a stronger place).</summary>
     private async Task<ReceiptDto> ViewAsync(DocumentDto receipt, CancellationToken ct, bool acts = true)

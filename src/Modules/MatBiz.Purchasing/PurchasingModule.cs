@@ -10,6 +10,7 @@ using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Dispatch;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Kernel.Documents.Output;
+using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Lists;
 using MatBiz.Kernel.Modules;
@@ -61,8 +62,26 @@ public sealed class PurchasingModule : BizModule
     /// <summary>The text below the lines of a new order.</summary>
     public const string OrderClosing = "purchasing.orderClosing";
 
+    /// <summary>How far the price of a supplier invoice may be from its order, in percent (W-04).</summary>
+    public const string PriceToleranceKey = "purchasing.invoice.priceTolerancePercent";
+
+    /// <summary>How much more than what came a supplier invoice may bill, in units.</summary>
+    public const string QuantityToleranceKey = "purchasing.invoice.quantityTolerance";
+
+    /// <summary>Whether somebody else than who captured a supplier invoice has to approve it.</summary>
+    public const string FourEyesKey = "purchasing.invoice.fourEyes";
+
+    /// <summary>The address of a connected InvoiceMesh, which reads files without an XML; empty for none.</summary>
+    public const string RecognizerUrlKey = "purchasing.invoicemesh.url";
+
+    /// <summary>Its key (secret).</summary>
+    public const string RecognizerKeyKey = "purchasing.invoicemesh.key";
+
     /// <summary>What clients ask for: orders, goods receipts, conditions and the proposal.</summary>
     public const string OrdersFeature = "purchasing.orders";
+
+    /// <summary>What clients ask for: supplier invoices with their upload, the match and the payables.</summary>
+    public const string InvoicesFeature = "purchasing.invoices";
 
     /// <summary>A condition in the change log.</summary>
     public const string ConditionType = "purchasing.condition";
@@ -87,6 +106,15 @@ public sealed class PurchasingModule : BizModule
 
     /// <summary>The icon of a goods receipt.</summary>
     public const string ReceiptIcon = "download";
+
+    /// <summary>The icon of a supplier invoice.</summary>
+    public const string InvoiceIcon = "file";
+
+    /// <summary>The icon of a credit note of a supplier.</summary>
+    public const string CreditNoteIcon = "undo";
+
+    /// <summary>The page of what is open to suppliers.</summary>
+    public const string PayablesPage = "/purchasing/Payables";
 
     /// <summary>The page of whoever books goods in (<c>?id=</c> an order).</summary>
     public const string ReceivePage = "/purchasing/Receive";
@@ -123,24 +151,81 @@ public sealed class PurchasingModule : BizModule
         .Right(Delete, "purchasing.Right.Delete", RightLevel.Staff)
         .Right(Export, "purchasing.Right.Export", RightLevel.Staff)
         .Right(Conditions, "purchasing.Right.Conditions", RightLevel.Manager)
+        .Right(PurchasingRights.InvoicesRead, "purchasing.Right.InvoicesRead", RightLevel.Viewer)
+        .Right(PurchasingRights.InvoicesWrite, "purchasing.Right.InvoicesWrite", RightLevel.Staff)
+        .Right(PurchasingRights.InvoicesApprove, "purchasing.Right.InvoicesApprove", RightLevel.Manager)
+        .Right(PurchasingRights.InvoicesPay, "purchasing.Right.InvoicesPay", RightLevel.Manager)
         .Feature(OrdersFeature)
+        .Feature(InvoicesFeature)
         .Menu(
             new MenuEntry("purchasing.Menu.Orders", OrderPages, OrderIcon, Read, Order: 40),
-            new MenuEntry("purchasing.Menu.Receive", ReceivePage, ReceiptIcon, Receive, Order: 42))
+            new MenuEntry("purchasing.Menu.Receive", ReceivePage, ReceiptIcon, Receive, Order: 42),
+            new MenuEntry("purchasing.Menu.Invoices", SupplierInvoiceTypes.InvoicePages, InvoiceIcon, PurchasingRights.InvoicesRead, Order: 44),
+            new MenuEntry("purchasing.Menu.Payables", PayablesPage, "list", PurchasingRights.InvoicesRead, Order: 46))
         .Create("purchasing.New.Order", OrderPages + "/Edit", OrderIcon, Write, order: 60)
+        .Create("purchasing.New.Invoice", SupplierInvoiceTypes.InvoicePages + "/Import", InvoiceIcon, PurchasingRights.InvoicesWrite, order: 62)
         .Setting(new SettingDefinition(DeliveryAddressKey, "purchasing.Setting.DeliveryAddress", SettingType.Textarea) { Max = 300, HintKey = "purchasing.Setting.DeliveryAddress.Hint" })
         .Setting(new SettingDefinition(AllowOverDelivery, "purchasing.Setting.AllowOverDelivery", SettingType.Bool) { Default = "false" })
         .Setting(new SettingDefinition(OrderIntro, "purchasing.Setting.OrderIntro", SettingType.Textarea) { Max = TextLength, Group = "purchasing.Setting.Group.Texts" })
         .Setting(new SettingDefinition(OrderClosing, "purchasing.Setting.OrderClosing", SettingType.Textarea) { Max = TextLength, Group = "purchasing.Setting.Group.Texts" })
+        .Setting(new SettingDefinition(PriceToleranceKey, "purchasing.Setting.PriceTolerance", SettingType.Number)
+        {
+            Default = "1", Min = 0, Max = 100, HintKey = "purchasing.Setting.PriceTolerance.Hint", Group = "purchasing.Setting.Group.Invoices",
+        })
+        .Setting(new SettingDefinition(QuantityToleranceKey, "purchasing.Setting.QuantityTolerance", SettingType.Number)
+        {
+            Default = "0", Min = 0, Max = 100000, HintKey = "purchasing.Setting.QuantityTolerance.Hint", Group = "purchasing.Setting.Group.Invoices",
+        })
+        .Setting(new SettingDefinition(FourEyesKey, "purchasing.Setting.FourEyes", SettingType.Bool)
+        {
+            Default = "false", HintKey = "purchasing.Setting.FourEyes.Hint", Group = "purchasing.Setting.Group.Invoices",
+        })
+        .Setting(new SettingDefinition(RecognizerUrlKey, "purchasing.Setting.RecognizerUrl", SettingType.Text)
+        {
+            Max = 300, HintKey = "purchasing.Setting.RecognizerUrl.Hint", Group = "purchasing.Setting.Group.InvoiceMesh",
+        })
+        .Setting(new SettingDefinition(RecognizerKeyKey, "purchasing.Setting.RecognizerKey", SettingType.Secret) { Max = 300, Group = "purchasing.Setting.Group.InvoiceMesh" })
+        .Lookup(
+            SupplierInvoiceTypes.CostCategories,
+            "purchasing.Lookup.CostCategory",
+            new LookupSeed(SupplierInvoiceTypes.GoodsCategory, "purchasing.Cost.Goods"),
+            new LookupSeed("services", "purchasing.Cost.Services"),
+            new LookupSeed("freight", "purchasing.Cost.Freight"),
+            new LookupSeed("rent", "purchasing.Cost.Rent"),
+            new LookupSeed("energy", "purchasing.Cost.Energy"),
+            new LookupSeed("office", "purchasing.Cost.Office"),
+            new LookupSeed("telecom", "purchasing.Cost.Telecom"),
+            new LookupSeed("vehicles", "purchasing.Cost.Vehicles"),
+            new LookupSeed("travel", "purchasing.Cost.Travel"),
+            new LookupSeed("marketing", "purchasing.Cost.Marketing"),
+            new LookupSeed("insurance", "purchasing.Cost.Insurance"),
+            new LookupSeed("equipment", "purchasing.Cost.Equipment"),
+            new LookupSeed("other", "purchasing.Cost.Other"))
+        .Lookup(
+            SupplierInvoiceTypes.PaymentMethods,
+            "purchasing.Lookup.PaymentMethod",
+            new LookupSeed("transfer", "purchasing.Method.Transfer"),
+            new LookupSeed("direct-debit", "purchasing.Method.DirectDebit"),
+            new LookupSeed("card", "purchasing.Method.Card"),
+            new LookupSeed("cash", "purchasing.Method.Cash"),
+            new LookupSeed("online", "purchasing.Method.Online"))
         .Event<PurchaseOrderEvent>(PurchasingEvents.OrderPlaced, 1, "purchasing.Event.OrderPlaced", Read)
         .Event<PurchaseOrderEvent>(PurchasingEvents.OrderCancelled, 1, "purchasing.Event.OrderCancelled", Read)
         .Event<GoodsReceivedEvent>(PurchasingEvents.GoodsReceived, 1, "purchasing.Event.GoodsReceived", Read)
         .Event<GoodsReversedEvent>(PurchasingEvents.GoodsReversed, 1, "purchasing.Event.GoodsReversed", Receive)
         .Event<ConditionChangedEvent>(PurchasingEvents.ConditionChanged, 1, "purchasing.Event.ConditionChanged", Read)
+        .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoiceReceived, 1, "purchasing.Event.InvoiceReceived", PurchasingRights.InvoicesRead)
+        .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoiceApproved, 1, "purchasing.Event.InvoiceApproved", PurchasingRights.InvoicesRead)
+        .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoiceRejected, 1, "purchasing.Event.InvoiceRejected", PurchasingRights.InvoicesRead)
+        .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoiceCancelled, 1, "purchasing.Event.InvoiceCancelled", PurchasingRights.InvoicesRead)
+        .Event<PurchaseInvoiceEvent>(PurchasingEvents.InvoicePaid, 1, "purchasing.Event.InvoicePaid", PurchasingRights.InvoicesRead)
         .DocumentType<PurchasingHandler>(PurchaseOrder)
         .DocumentType<PurchasingHandler>(GoodsReceipt)
+        .DocumentType<SupplierInvoiceHandler>(SupplierInvoiceTypes.Invoice)
+        .DocumentType<SupplierInvoiceHandler>(SupplierInvoiceTypes.CreditNote)
         .DocumentMailTemplate(PurchasingDocuments.Order, "purchasing.Mail.Order")
         .DocumentValidator<PurchasingValidator>()
+        .DocumentValidator<SupplierInvoiceValidator>()
         .PriceSource<ConditionPrices>()
         .PrintCustomizer<OrderPaper>()
         .PrintCustomizer<ReceiptPaper>()
@@ -148,13 +233,29 @@ public sealed class PurchasingModule : BizModule
         .RecordSource<PurchaseOrderSource>()
         .RecordType(PurchasingDocuments.Receipt, "purchasing.Record.Receipt", ReceiptIcon, ReceiptPages + "/Details?id={id}", Receive)
         .RecordSource<ReceiptSource>()
+        .RecordType(
+            PurchasingDocuments.Invoice, "purchasing.Record.Invoice", InvoiceIcon, SupplierInvoiceTypes.InvoicePages + "/Details?id={id}", PurchasingRights.InvoicesRead,
+            decideRight: PurchasingRights.InvoicesApprove)
+        .RecordSource<SupplierInvoiceSource>()
+        .RecordType(
+            PurchasingDocuments.CreditNote, "purchasing.Record.CreditNote", CreditNoteIcon, SupplierInvoiceTypes.CreditNotePages + "/Details?id={id}", PurchasingRights.InvoicesRead,
+            decideRight: PurchasingRights.InvoicesApprove)
+        .RecordSource<SupplierCreditNoteSource>()
         .On<GoneHandler>(ItemDeletedEvent)
         .On<GoneHandler>(ContactDeletedEvent)
+        .On<InvoiceDraftGoneHandler>(DocumentEvents.Deleted)
+        .Provides<IPurchaseInvoiceReader, PurchaseInvoiceReader>()
+        .Provides<IPayablesReader, PayablesReader>()
+        .Provides<IPayablesBooking, PayablesBooking>()
         .RecordTabs<ItemSourcesTab>()
         .RecordTabs<SupplierTab>()
         .RecordTabs<OrderReceiptsTab>()
+        .RecordTabs<OrderInvoicesTab>()
+        .RecordTabs<SupplierInvoicesTab>()
         .ExportSource<ConditionExport>()
-        .ExportSource<PurchaseOrderExport>();
+        .ExportSource<PurchaseOrderExport>()
+        .ExportSource<SupplierInvoiceExport>()
+        .ExportSource<PayablesExport>();
 
     /// <summary>
     /// The document type of an order: numbered and fixed when it is placed. Its goods receipts move it on; cancelling one of which something came closes
@@ -260,9 +361,10 @@ public sealed class PurchasingModule : BizModule
         PagePath = ReceiptPages,
     };
 
-    /// <summary>The text key of a state of an order or a goods receipt.</summary>
-    internal static string StateKey(string state) =>
-        PurchaseOrder.States.Concat(GoodsReceipt.States).FirstOrDefault(s => s.Key == state)?.LabelKey ?? "purchasing.State.Draft";
+    /// <summary>The text key of a state of a document of <paramref name="typeId"/>.</summary>
+    internal static string StateKey(string typeId, string state) =>
+        new[] { PurchaseOrder, GoodsReceipt, SupplierInvoiceTypes.Invoice, SupplierInvoiceTypes.CreditNote }
+            .First(t => t.Id == typeId).States.FirstOrDefault(s => s.Key == state)?.LabelKey ?? "purchasing.State.Draft";
 
     public override void ConfigureServices(IServiceCollection services, ModuleContext context)
     {
@@ -271,17 +373,41 @@ public sealed class PurchasingModule : BizModule
         services.AddScoped(sp => new PurchaseReader(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<ConditionService>()));
         services.AddScoped(sp => new GoneHandler(sp.GetRequiredService<ConditionService>()));
         services.AddScoped(sp => new ReceiptService(sp.GetRequiredService<PurchasingContext>()));
+        services.AddScoped(sp => new InvoiceMatching(sp.GetRequiredService<PurchasingContext>()));
+        services.AddScoped(sp => new InvoiceChecks(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>()));
+        services.AddScoped(sp => new SupplierInvoiceHandler(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>(), sp.GetRequiredService<InvoiceChecks>()));
+        services.AddScoped(sp => new SupplierInvoiceValidator(sp.GetRequiredService<PurchasingContext>()));
+        services.AddScoped(sp => new InvoiceDraftGoneHandler(sp.GetRequiredService<PurchasingContext>()));
+        services.AddScoped(sp => new InvoiceRecognition(sp.GetRequiredService<PurchasingContext>()));
+        services.AddScoped(sp => new IncomingInvoiceService(
+            sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>(), sp.GetRequiredService<InvoiceChecks>(), sp.GetRequiredService<InvoiceRecognition>()));
+        services.AddScoped(sp => new PayablesService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<SupplierInvoiceHandler>()));
+        services.AddScoped(sp => new InvoiceMatchService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>(), sp.GetRequiredService<SupplierInvoiceHandler>()));
         services.AddDemoData<PurchasingDemo>();
         services.AddScoped(sp => new ReorderService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<ConditionService>(), sp.GetRequiredService<PurchaseReader>()));
         services.AddScoped(sp => new PurchasingDefaults(sp.GetRequiredService<IModuleSettings<PurchasingModule>>()));
         services.AddDocumentList(PurchasingDocuments.Order, OrderPages);
         services.AddDocumentList(PurchasingDocuments.Receipt, ReceiptPages);
         services.AddTodoSource<ExpectedTodoSource>();
+        services.AddTodoSource<InvoiceInboxTodoSource>();
+        services.AddTodoSource<PayableTodoSource>();
         services.AddMenuBadge<ExpectedBadge>();
+        services.AddMenuBadge<InvoiceInboxBadge>();
+        services.AddMenuBadge<PayablesBadge>();
+
+        // one list for both types, and what is open of them; who may not read invoices is not offered them
+        services.AddSingleton(new ListSource(SupplierInvoiceList.Id, SupplierInvoiceTypes.InvoicePages, (sp, _) => Task.FromResult(
+            MayReadInvoices(sp) ? sp.GetRequiredService<IncomingInvoiceService>().ListDefinition() : null)));
+        services.AddSingleton(new ListSource(PayablesList.Id, PayablesPage, (sp, _) => Task.FromResult(
+            MayReadInvoices(sp) ? sp.GetRequiredService<PayablesService>().ListDefinition() : null)));
         services.AddAttachmentAccess<PurchaseOrderAttachments>();
         services.AddAttachmentAccess<ReceiptAttachments>();
+        services.AddAttachmentAccess<SupplierInvoiceAttachments>();
+        services.AddAttachmentAccess<SupplierCreditNoteAttachments>();
         services.AddList(ConditionList.Id, "/purchasing/Conditions", (sp, ct) => sp.GetRequiredService<ConditionService>().ListDefinitionAsync(ct));
         services.AddChangeRecords<ConditionChangeRecords>();
         services.AddChangeRecords<SupplierChangeRecords>();
     }
+
+    private static bool MayReadInvoices(IServiceProvider services) => services.GetRequiredService<Kernel.Hosting.IBizHost>().Actor.Has(PurchasingRights.InvoicesRead);
 }

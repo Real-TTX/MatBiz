@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MatBiz.Web.Api.Purchasing;
 
 /// <summary>
-/// The API of the module purchasing under <c>/api/apps/v1/purchasing</c> (W-03): the same services as the pages. Purchase orders have the endpoints of
+/// The API of the module purchasing under <c>/api/apps/v1/purchasing</c> (W-03, W-04): the same services as the pages. Purchase orders have the endpoints of
 /// every document type; goods receipts have a view of their own without any price, so whoever only books goods in never meets one.
 /// </summary>
 public sealed class PurchasingApi : IModuleApi
@@ -23,7 +23,8 @@ public sealed class PurchasingApi : IModuleApi
     /// Maps <c>orders</c> (<see cref="DocumentApi.MapDocumentType"/>; actions <c>place</c>, <c>cancel</c>), <c>GET/POST orders/{id}/receipts</c> (body
     /// <see cref="ReceiptInput"/>: booked in one call; asked again with the same <c>id</c>, <c>200</c> with the one that exists), <c>GET receipts/expected</c>,
     /// <c>GET receipts/{id}</c>, <c>POST receipts/{id}/reverse</c>, <c>GET/POST conditions</c>, <c>GET/PUT/DELETE conditions/{id}</c>,
-    /// <c>GET/PUT suppliers/{id}</c>, <c>GET reorder-proposal</c> and <c>POST reorder-proposal/orders</c>.
+    /// <c>GET/PUT suppliers/{id}</c>, <c>GET reorder-proposal</c> and <c>POST reorder-proposal/orders</c>; the invoices of suppliers in
+    /// <see cref="SupplierInvoiceApi"/>.
     /// </summary>
     public void Map(RouteGroupBuilder module)
     {
@@ -31,6 +32,7 @@ public sealed class PurchasingApi : IModuleApi
         DocumentApi.MapDocumentType(module, PurchasingDocuments.Order, sp => sp.GetRequiredService<PurchasingDefaults>().Order, openFor: PurchasingDocuments.Receipt);
         MapReceipts(module);
         MapConditions(module);
+        SupplierInvoiceApi.Map(module);
 
         // ------------------------------------------------------------------------------------------------- what should be ordered
         module.MapGet("/reorder-proposal", (ReorderService reorder, CancellationToken ct) => CompanyApi.Run(async () => Results.Ok(await reorder.ProposeAsync(ct))))

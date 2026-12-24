@@ -61,6 +61,14 @@ internal sealed class PurchaseOrderSource(PurchasingContext context)
 internal sealed class ReceiptSource(PurchasingContext context)
     : PurchasingDocumentSource(context, PurchasingDocuments.Receipt, PurchasingRights.Receive, "purchasing.Record.ReceiptTitle", PurchasingModule.ReceiptIcon);
 
+/// <summary>The invoices of suppliers for the search, for links and for reference fields: found by the number of the supplier too.</summary>
+internal sealed class SupplierInvoiceSource(PurchasingContext context)
+    : PurchasingDocumentSource(context, PurchasingDocuments.Invoice, PurchasingRights.InvoicesRead, "purchasing.Record.InvoiceTitle", PurchasingModule.InvoiceIcon);
+
+/// <summary>The credit notes of suppliers for the search, for links and for reference fields.</summary>
+internal sealed class SupplierCreditNoteSource(PurchasingContext context)
+    : PurchasingDocumentSource(context, PurchasingDocuments.CreditNote, PurchasingRights.InvoicesRead, "purchasing.Record.CreditNoteTitle", PurchasingModule.CreditNoteIcon);
+
 /// <summary>The files at an order or a goods receipt (K-15): whoever reads the document sees them, whoever writes it adds and removes them, also after it is fixed.</summary>
 internal abstract class PurchasingAttachments(PurchasingContext context, string typeId, string read, string write) : IAttachmentAccess
 {
@@ -87,6 +95,14 @@ internal sealed class PurchaseOrderAttachments(PurchasingContext context)
 /// <summary>The files at a goods receipt (the supplier's delivery note).</summary>
 internal sealed class ReceiptAttachments(PurchasingContext context)
     : PurchasingAttachments(context, PurchasingDocuments.Receipt, PurchasingRights.Receive, PurchasingRights.Receive);
+
+/// <summary>What was added to an invoice of a supplier (a letter, a timesheet); the file it came in with is not among them, nobody removes that.</summary>
+internal sealed class SupplierInvoiceAttachments(PurchasingContext context)
+    : PurchasingAttachments(context, PurchasingDocuments.Invoice, PurchasingRights.InvoicesRead, PurchasingRights.InvoicesWrite);
+
+/// <summary>What was added to a credit note of a supplier.</summary>
+internal sealed class SupplierCreditNoteAttachments(PurchasingContext context)
+    : PurchasingAttachments(context, PurchasingDocuments.CreditNote, PurchasingRights.InvoicesRead, PurchasingRights.InvoicesWrite);
 
 /// <summary>The tab "Wareneingang" at an order, with the number of its goods receipts. A draft expects nothing and gets none.</summary>
 internal sealed class OrderReceiptsTab(PurchasingContext context) : IRecordTabs
@@ -154,7 +170,7 @@ internal sealed class PurchaseOrderExport(PurchasingContext context) : IExportSo
                 yield return
                 [
                     d.Number, d.ContactName, d.DocumentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    Text.In(language, PurchasingModule.StateKey(d.State)), d.Currency, Money(d.NetTotal), Money(d.GrossTotal),
+                    Text.In(language, PurchasingModule.StateKey(PurchasingDocuments.Order, d.State)), d.Currency, Money(d.NetTotal), Money(d.GrossTotal),
                 ];
             }
 

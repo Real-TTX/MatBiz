@@ -16,6 +16,9 @@ namespace MatBiz.Purchasing.Business;
 /// </summary>
 internal sealed class PurchasingHandler(PurchasingContext context) : IDocumentTypeHandler
 {
+    /// <summary>A goods receipt whose goods the supplier billed is not taken back before the invoice is.</summary>
+    public const string ReceiptBilled = "receipt_billed";
+
     public async Task OnTransitionAsync(DocumentTransitionContext transition, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(transition);
@@ -45,6 +48,10 @@ internal sealed class PurchasingHandler(PurchasingContext context) : IDocumentTy
         var source = await transition.SourceAsync(
             transition.Sources is [var one] ? one : throw new InvalidOperationException($"The goods receipt {receipt.Id} has no order."), ct);
         var state = StateOf(source.Lines);
+        if (reversed && await IsBilledAsync(transition, source.Lines, ct))
+        {
+            throw new BizException(ReceiptBilled, "purchasing.Error.ReceiptBilled");
+        }
 
         // the rest of a cancelled order is closed: taking back what came opens nothing any more
         if (source.Phase == DocumentPhase.Issued)
@@ -96,6 +103,23 @@ internal sealed class PurchasingHandler(PurchasingContext context) : IDocumentTy
             ],
             Complete = state == PurchaseOrderStates.Received,
         });
+    }
+
+    /// <summary>
+    /// Whether approved invoices bill goods of this receipt (W-04): one was made from it, or without it less came of a line of the order than is billed.
+    /// Both hold the order while they check, so an approval and a reversal at the same moment see each other.
+    /// </summary>
+    private async Task<bool> IsBilledAsync(DocumentTransitionContext transition, IReadOnlyList<DocumentSourceLine> left, CancellationToken ct)
+    {
+        if (await context.Documents.IsTakenAsync(transition.Document.Id, ct))
+        {
+            return true;
+        }
+
+        var lines = transition.Document.Lines.Where(l => l.Quantity != 0m).Select(l => l.SourceLineId).OfType<Guid>().ToHashSet();
+        await using var db = await context.JoinAsync(transition.Connection, transition.Transaction, ct);
+        var billed = await InvoiceMatching.BilledAsync(db, lines, null, ct);
+        return left.Any(l => billed.GetValueOrDefault(l.Id) > l.Taken);
     }
 
     /// <summary>

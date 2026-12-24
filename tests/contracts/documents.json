@@ -53,6 +53,11 @@
         "string"
       ],
       "created": "string",
+      "createdBy": [
+        "null",
+        "integer",
+        "string"
+      ],
       "currency": "string",
       "discountAmount": [
         "null",
@@ -146,6 +151,7 @@
         "null",
         "string"
       ],
+      "stated": "ref",
       "subject": [
         "null",
         "string"
@@ -216,6 +222,11 @@
         "null",
         "string"
       ],
+      "statedAmount": [
+        "null",
+        "number",
+        "string"
+      ],
       "taxCase": [
         "null",
         "string"
@@ -253,6 +264,10 @@
         "string"
       ],
       "payable": [
+        "number",
+        "string"
+      ],
+      "prepaid": [
         "number",
         "string"
       ],
@@ -352,6 +367,7 @@
         "string"
       ],
       "shippingAddress": "ref",
+      "stated": "ref",
       "subject": [
         "null",
         "string"
@@ -422,6 +438,11 @@
       ],
       "sourceLineId": [
         "null",
+        "string"
+      ],
+      "statedAmount": [
+        "null",
+        "number",
         "string"
       ],
       "taxCase": [

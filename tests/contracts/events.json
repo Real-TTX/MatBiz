@@ -2385,6 +2385,896 @@
     ]
   },
   {
+    "type": "purchasing.invoice.approved",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.InvoiceApproved",
+    "fields": [
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receivedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDateTo",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cashDiscountPercent",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "cashDiscountUntil",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "rounding",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "prepaid",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payable",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalFileId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "taxes",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.invoice.cancelled",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.InvoiceCancelled",
+    "fields": [
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receivedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDateTo",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cashDiscountPercent",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "cashDiscountUntil",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "rounding",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "prepaid",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payable",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalFileId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "taxes",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.invoice.paid",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.InvoicePaid",
+    "fields": [
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receivedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDateTo",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cashDiscountPercent",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "cashDiscountUntil",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "rounding",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "prepaid",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payable",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalFileId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "taxes",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.invoice.received",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.InvoiceReceived",
+    "fields": [
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receivedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDateTo",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cashDiscountPercent",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "cashDiscountUntil",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "rounding",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "prepaid",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payable",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalFileId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "taxes",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "purchasing.invoice.rejected",
+    "version": 1,
+    "moduleId": "purchasing",
+    "descriptionKey": "purchasing.Event.InvoiceRejected",
+    "fields": [
+      {
+        "name": "invoiceId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "typeId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "externalNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "supplierId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplierName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "invoiceDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "receivedDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "supplyDateTo",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cashDiscountPercent",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "cashDiscountUntil",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "priceMode",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "net",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "tax",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "gross",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "rounding",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "prepaid",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "payable",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "orderId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "orderNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "originalFileId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "taxes",
+        "type": "array",
+        "nullable": false
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
     "type": "purchasing.order.cancelled",
     "version": 1,
     "moduleId": "purchasing",

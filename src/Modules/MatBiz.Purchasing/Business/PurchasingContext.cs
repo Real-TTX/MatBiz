@@ -1,15 +1,22 @@
+using System.Data.Common;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Stock;
+using MatBiz.Contracts.Tax;
 using MatBiz.Kernel.Companies;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
+using MatBiz.Kernel.Documents.Reading;
+using MatBiz.Kernel.Fields;
+using MatBiz.Kernel.Files;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Settings;
 using MatBiz.Purchasing.Data;
+using MatBiz.Purchasing.Models;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Purchasing.Business;
@@ -62,11 +69,50 @@ internal sealed class PurchasingContext(IServiceProvider services)
     public IDisposable ReadOrders() =>
         Host.RunAs(Actor with { Rights = new HashSet<string>(Actor.Rights, StringComparer.Ordinal) { PurchasingRights.Read, PurchasingRights.Receive } });
 
+    public IFiles Files => field ??= services.GetRequiredService<IFiles>();
+
+    public ILookups Lookups => field ??= services.GetRequiredService<ILookups>();
+
+    public IPeriodLocks Periods => services.GetRequiredService<IPeriodLocks>();
+
+    public IInvoiceFileReader Reader => field ??= services.GetRequiredService<IInvoiceFileReader>();
+
+    /// <summary>What is known of the file a draft is being made of, while it is made: the handler of the document stores it with the draft (W-04).</summary>
+    public InvoiceImport? Importing { get; set; }
+
+    /// <summary>The database of the module in the transaction of the document core.</summary>
+    public Task<PurchasingDbContext> JoinAsync(DbConnection connection, DbTransaction transaction, CancellationToken ct) =>
+        services.JoinAsync<PurchasingDbContext>(connection, transaction, ct);
+
+    private (long Company, IReadOnlyDictionary<string, string> Labels)? _categories;
+
+    /// <summary>The names of the cost categories by their keys (writes nothing, so a handler may ask).</summary>
+    public async Task<IReadOnlyDictionary<string, string>> CostCategoriesAsync(CancellationToken ct)
+    {
+        if (_categories is not { } known || known.Company != Company)
+        {
+            known = (Company, await Lookups.LabelsAsync(SupplierInvoiceTypes.CostCategories, ct));
+            _categories = known;
+        }
+
+        return known.Labels;
+    }
+
+    /// <summary>The company of the actor.</summary>
+    public Task<CompanyDto> CompanyAsync(CancellationToken ct) => services.GetRequiredService<ICompanyReader>().CurrentAsync(ct);
+
+    /// <summary>
+    /// The person who acts with the rights of the module <paramref name="rights"/> for as long as the result lives: what the module reads or moves itself
+    /// after it checked the right of the call.
+    /// </summary>
+    public IDisposable With(params string[] rights) =>
+        Host.RunAs(Actor with { Rights = new HashSet<string>(Actor.Rights.Concat(rights), StringComparer.Ordinal) });
+
     /// <summary>Today in the company.</summary>
     public Task<DateOnly> TodayAsync(CancellationToken ct) => services.GetRequiredService<ICompanyClock>().TodayAsync(ct);
 
     /// <summary>The currency of the company.</summary>
-    public async Task<string> CurrencyAsync(CancellationToken ct) => (await services.GetRequiredService<ICompanyReader>().CurrentAsync(ct)).Currency;
+    public async Task<string> CurrencyAsync(CancellationToken ct) => (await CompanyAsync(ct)).Currency;
 }
 
 /// <summary>The errors of the module: a code, a text of the catalogue and the field of the input it belongs to.</summary>
