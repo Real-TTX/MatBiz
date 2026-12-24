@@ -55,9 +55,9 @@ public sealed class ChangesTests(ClientFactory app)
         var client = app.ClientAs(admin);
 
         // a page reads 2000 lines of the log: the company's own records and then the things; a record changed twice in it is one entry
-        // (K-22: the modules of a new company are written off, then its choice switches them on)
+        // (K-22: the modules of a new company are written off, then its choice switches them on: at most one line more for each of them)
         var page = (await client.JsonAsync(ClientKit.Api + "changes")).Deserialize<ChangesDto>(PageKit.Json)!;
-        Assert.InRange(page.Changes.Count, 1990, 2000);
+        Assert.InRange(page.Changes.Count, 2000 - app.Services.GetRequiredService<IModules>().All.Count, 2000);
         var first = await ChangesAsync(client, null);
         Assert.True(first.HasMore);
         var second = await ChangesAsync(client, first.Cursor);
