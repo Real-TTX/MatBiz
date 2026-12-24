@@ -182,7 +182,7 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
   übernimmt dessen Positionen und bringt darum den Namen mit, den der Artikel im Auftrag hatte, auch wenn er seither anders heißt. Übernommene Positionen hinter alle anderen zu stellen hilft nicht: Wo aus
   Angeboten Aufträge und aus Aufträgen Rechnungen werden, gewänne dann eine Jahre alte, von Hand geschriebene Rechnung gegen jede neuere.
 - **Freier Zeitraum** auf `/reports` nur über die Adresse (`?period=custom&from=…&to=…`), ohne Formular; im Formular einer Ansicht gibt es „Von – bis".
-- **„Aufwand"** fehlt: `purchasing.invoice.approved` (W-04) war beim Abschluss nicht in `next`.
+- **„Aufwand"** (`expense`) kam mit W-04 dazu: jede freigegebene Eingangsrechnung netto, Gutschriften mit Minus, Recht `purchasing.invoices.read`.
 - **„Heute" am Handy:** Der Betrag einer Kachel brach dort vor dem Euro-Zeichen um, bei allen Kacheln. Eine Regel in `app.css` (nur die Größe, keine Farbe) hält ihn in einer Zeile.
 - **Summe einer Ansicht:** die letzte Zeile der Tabelle, kein `tfoot`; MatUi ordnet am Handy nur die Zeilen des Tabellenkörpers an.
 - **Architekturtests:** `Repo.ProjectFolder` merkt sich, was es gefunden hat. Die Prüfung der Texte lief sonst für jeden Schlüssel durch ganz `src`, unter Last länger als fünf Minuten.

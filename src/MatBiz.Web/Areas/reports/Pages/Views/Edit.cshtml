@@ -46,10 +46,10 @@
             {
                 <mat-field name="ItemId" kind="picker" label="@L["reports.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.ChosenItem"
                            picker="source-url=/reports/Views/Edit?handler=Items" placeholder="@L["reports.View.AllItems"]" clearable full
-                           show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
+                           show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders,@ReportMeasures.Expense" />
             }
             <mat-field name="TaxCase" kind="select" label="@L["reports.Column.TaxCase"]" value="@Model.TaxCase" options="Model.TaxCases" full
-                       show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
+                       show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders,@ReportMeasures.Expense" />
         </div>
     </div>
     <mat-buttons save="@L["reports.View.Save"].Value" back="@(stored is null ? ReportsModule.Pages : ReportAddress.Run(stored.Id))" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["reports.Views.DeleteConfirm"]" />

@@ -17,6 +17,9 @@ public static class ReportMeasures
     /// <summary>The money that came in less what was given back, on the day of the payment.</summary>
     public const string Payments = "payments";
 
+    /// <summary>What approved supplier invoices cost, net, less credit notes, on the day of the invoice.</summary>
+    public const string Expense = "expense";
+
     /// <summary>How many invoices were issued, also those cancelled since.</summary>
     public const string Invoices = "invoices";
 
@@ -27,7 +30,7 @@ public static class ReportMeasures
     public const string Average = "average";
 
     /// <summary>All of them, in the order the page shows them.</summary>
-    public static IReadOnlyList<string> All { get; } = [Revenue, Orders, Payments, Invoices, Average];
+    public static IReadOnlyList<string> All { get; } = [Revenue, Orders, Payments, Expense, Invoices, Average];
 }
 
 /// <summary>What the rows of a view are (<see cref="ViewDefinition.GroupBy"/>).</summary>

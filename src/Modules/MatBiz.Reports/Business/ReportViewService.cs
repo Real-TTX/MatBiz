@@ -426,7 +426,7 @@ public sealed class ReportViewService
         string T(string key) => Text.In(_scope.Language, key);
         var columns = new List<ReportColumnDto>
         {
-            new("name", T("reports.Group." + plan.Definition.GroupBy), false),
+            new("name", T(plan.Measure.GroupKey(plan.Definition.GroupBy)), false),
             new("value", T(plan.Measure.TitleKey), true),
         };
         if (plan.Earlier is not null)
@@ -602,7 +602,7 @@ public sealed class ReportViewService
         var period = definition is { Period: ReportPeriods.Fixed, From: { } from, To: { } to } && from <= to
             ? ReportText.Days(new DateSpan(from, to), _scope.Language)
             : T("reports.Rolling." + definition.Period);
-        return T("reports.View.Summary", T(measure.TitleKey), T("reports.Group." + definition.GroupBy), period);
+        return T("reports.View.Summary", T(measure.TitleKey), T(measure.GroupKey(definition.GroupBy)), period);
     }
 
     private sealed record Plan(

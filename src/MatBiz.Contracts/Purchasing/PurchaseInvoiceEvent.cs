@@ -87,6 +87,9 @@ public sealed record PurchaseInvoiceEvent
 
     public string? CounterOfNumber { get; init; }
 
+    /// <summary>The date of the invoice a credit note of ours takes back; null for every paper of the supplier.</summary>
+    public DateOnly? CounterOfDate { get; init; }
+
     /// <summary>With <see cref="PurchasingEvents.InvoiceCancelled"/> the credit note that took back the rest; else null.</summary>
     public Guid? CounterId { get; init; }
 

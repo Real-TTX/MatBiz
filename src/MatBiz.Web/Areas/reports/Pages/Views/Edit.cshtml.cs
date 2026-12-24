@@ -191,7 +191,7 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
     public async Task<IActionResult> OnGetContactsAsync(string? q, [FromQuery(Name = "page")] int? page, CancellationToken ct)
     {
         var number = Math.Max(1, page ?? 1);
-        var found = SeesContacts && contacts.Available ? await contacts.SearchAsync(q, ContactRole.Customer, Math.Min((number * PickSize) + 1, 500), ct) : [];
+        var found = SeesContacts && contacts.Available ? await contacts.SearchAsync(q, SeesExpense ? null : ContactRole.Customer, Math.Min((number * PickSize) + 1, 500), ct) : [];
         return new JsonResult(new
         {
             items = found.Skip((number - 1) * PickSize).Take(PickSize)
@@ -244,6 +244,9 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
         return Id is null || Stored is { MayEdit: true };
     }
 
+    /// <summary>Whether a view may be about the expense: then a contact can be a supplier.</summary>
+    private bool SeesExpense => views.Choices().ContainsKey(ReportMeasures.Expense);
+
     private async Task ChoicesAsync(CancellationToken ct)
     {
         var choices = views.Choices();
@@ -254,7 +257,8 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
             Measure = string.Empty;
         }
 
-        Groups = Named(ReportGroups.All.Where(g => g != ReportGroups.Contact || SeesContacts), "reports.Group.");
+        Groups = [.. ReportGroups.All.Where(g => g != ReportGroups.Contact || SeesContacts)
+            .Select(g => new Choice(g, Text.T(g == ReportGroups.Contact && SeesExpense ? "reports.Group.either" : "reports.Group." + g)))];
         TaxCases = [new Choice(string.Empty, Text.T("reports.View.AllTaxCases")), .. (await reports.TaxCasesAsync(ct)).Select(o => new Choice(o.Value, o.Label))];
         if (!string.IsNullOrEmpty(TaxCase) && TaxCases.All(c => c.Value != TaxCase))
         {

@@ -14,7 +14,7 @@ namespace MatBiz.Purchasing.Business;
 /// <see cref="IPurchaseInvoiceReader"/> while the module is on (the kernel resolves it per call, <c>Provides</c> in the manifest): the register of the module says which
 /// documents belong to the period, the core has their amounts.
 /// </summary>
-internal sealed class PurchaseInvoiceReader(PurchasingContext context) : IPurchaseInvoiceReader
+internal sealed class PurchaseInvoiceReader(PurchasingContext context, InvoiceMatching matching) : IPurchaseInvoiceReader
 {
     public bool Available => true;
 
@@ -47,10 +47,38 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context) : IPurcha
             var ids = chunk.Select(r => r.DocumentAppId).ToList();
             var documents = (await context.Documents.IssuedAsync(new IssuedDocumentQuery(SupplierInvoiceTypes.Ids, Ids: ids), ct)).ToDictionary(d => d.Id);
             var corrected = await CorrectedAsync([.. documents.Values], ct);
-            found.AddRange(ids.Where(documents.ContainsKey).Select(id => Of(documents[id], categories, corrected.GetValueOrDefault(id))));
+            var papers = ids.Where(documents.ContainsKey).Select(id => Of(documents[id], categories, corrected.GetValueOrDefault(id))).ToList();
+            found.AddRange(await WithLinesAsync(papers, documents, categories, ct));
         }
 
         return found;
+    }
+
+    /// <summary>The lines of each document as its event said them: with the line of the order they were matched to, and its item.</summary>
+    private async Task<IEnumerable<ApprovedPurchaseInvoiceDto>> WithLinesAsync(
+        IReadOnlyList<ApprovedPurchaseInvoiceDto> papers, IReadOnlyDictionary<Guid, DocumentDto> documents, IReadOnlyDictionary<string, string> categories, CancellationToken ct)
+    {
+        var ids = papers.Select(p => p.Id).ToList();
+        var rows = await context.Db.InvoiceLineMatch.AsNoTracking()
+            .Where(m => ids.Contains(m.InvoiceAppId) && m.OrderId != null && m.OrderLineId != null)
+            .Select(m => new { m.InvoiceAppId, m.InvoiceLineId, OrderId = m.OrderId!.Value, OrderLineId = m.OrderLineId!.Value })
+            .ToListAsync(ct);
+        var matched = rows.ToLookup(r => r.InvoiceAppId);
+        var lines = papers.ToDictionary(p => p.Id, p => SupplierInvoiceFigures.Lines(documents[p.Id], matched[p.Id].ToDictionary(r => r.InvoiceLineId, r => r.OrderLineId), categories));
+
+        // all of them at once: one question for the orders, not one per invoice
+        var matches = rows.DistinctBy(r => r.InvoiceLineId).ToDictionary(r => r.InvoiceLineId, r => new OrderLineRef(r.OrderId, r.OrderLineId));
+        var all = await matching.WithItemsAsync([.. papers.SelectMany(p => lines[p.Id])], matches, ct);
+        var at = 0;
+        return
+        [
+            .. papers.Select(p =>
+            {
+                var count = lines[p.Id].Count;
+                at += count;
+                return p with { Lines = [.. all.Skip(at - count).Take(count)] };
+            }),
+        ];
     }
 
     private static ApprovedPurchaseInvoiceDto Of(DocumentDto document, IReadOnlyDictionary<string, string> categories, CorrectedInvoice? corrected)
@@ -86,6 +114,7 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context) : IPurcha
             Costs = SupplierInvoiceFigures.Costs(document, categories),
             CounterOfId = corrected?.Id,
             CounterOfNumber = corrected?.Number,
+            CounterOfDate = document.CounterOfId is null ? null : corrected?.Date,
             OriginalFileId = SupplierInvoiceFigures.FileOf(document),
         };
     }
@@ -108,26 +137,27 @@ internal sealed class PurchaseInvoiceReader(PurchasingContext context) : IPurcha
         var rows = await context.Db.SupplierInvoice.AsNoTracking()
             .Where(i => ids.Contains(i.DocumentAppId) || (i.TypeId == PurchasingDocuments.Invoice && suppliers.Contains(i.SupplierId) && keys.Contains(i.NumberKey)))
             .OrderBy(i => i.Cancelled).ThenBy(i => i.Id)
-            .Select(i => new { i.DocumentAppId, i.SupplierId, i.NumberKey, i.Number })
+            .Select(i => new { i.DocumentAppId, i.SupplierId, i.NumberKey, i.Number, i.InvoiceDate })
             .ToListAsync(ct);
         var found = new Dictionary<Guid, CorrectedInvoice>();
         foreach (var (id, original) in taken)
         {
-            found[id] = new CorrectedInvoice(original, rows.FirstOrDefault(r => r.DocumentAppId == original)?.Number);
+            var row = rows.FirstOrDefault(r => r.DocumentAppId == original);
+            found[id] = new CorrectedInvoice(original, row?.Number, row?.InvoiceDate);
         }
 
         foreach (var (id, supplier, key) in named)
         {
             if (rows.FirstOrDefault(r => r.SupplierId == supplier && r.NumberKey == key) is { } row)
             {
-                found[id] = new CorrectedInvoice(row.DocumentAppId, row.Number);
+                found[id] = new CorrectedInvoice(row.DocumentAppId, row.Number, row.InvoiceDate);
             }
         }
 
         return found;
     }
 
-    private sealed record CorrectedInvoice(Guid Id, string? Number);
+    private sealed record CorrectedInvoice(Guid Id, string? Number, DateOnly? Date);
 }
 
 /// <summary><see cref="IPayablesReader"/> while the module is on.</summary>

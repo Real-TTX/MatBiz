@@ -32,8 +32,8 @@ public static class ReportView
     /// <summary>A change (<c>+12,4 %</c>); a dash without a basis.</summary>
     public static string Change(decimal? change) => (change > 0m ? "+" : string.Empty) + Share(change);
 
-    /// <summary>The class of a change: up in green, down in red. Fewer or more documents are neither.</summary>
-    public static string ChangeClass(decimal? change) => change switch
+    /// <summary>The class of a change: up in green, down in red. More expense is neither good nor bad.</summary>
+    public static string ChangeClass(decimal? change, string measure) => measure == ReportMeasures.Expense ? "mat-stat__delta" : change switch
     {
         > 0m => "mat-stat__delta mat-stat__delta--up",
         < 0m => "mat-stat__delta mat-stat__delta--down",
@@ -45,6 +45,7 @@ public static class ReportView
     {
         ReportMeasures.Orders => FactKind.OrderIntake,
         ReportMeasures.Payments => FactKind.Payment,
+        ReportMeasures.Expense => FactKind.Expense,
         _ => FactKind.Revenue,
     };
 

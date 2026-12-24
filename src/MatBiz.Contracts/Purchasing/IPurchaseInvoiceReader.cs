@@ -108,10 +108,16 @@ public sealed record ApprovedPurchaseInvoiceDto
     /// <summary>The same amounts per cost category, tax case and rate; they add up to <see cref="Taxes"/> to the cent.</summary>
     public IReadOnlyList<PurchaseCostDto> Costs { get; init; } = [];
 
+    /// <summary>The item lines with their net amounts, as <see cref="PurchaseInvoiceEvent.Lines"/> said them when it was approved.</summary>
+    public IReadOnlyList<PurchaseInvoiceEventLine> Lines { get; init; } = [];
+
     /// <summary>The invoice a credit note takes back; null for an invoice and for a credit note that names none.</summary>
     public Guid? CounterOfId { get; init; }
 
     public string? CounterOfNumber { get; init; }
+
+    /// <summary>The date of the invoice a credit note of ours takes back; null for every paper of the supplier.</summary>
+    public DateOnly? CounterOfDate { get; init; }
 
     /// <summary>The file as it came in (K-15); null for one written by hand.</summary>
     public Guid? OriginalFileId { get; init; }

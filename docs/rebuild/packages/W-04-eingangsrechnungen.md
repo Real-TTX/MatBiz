@@ -170,7 +170,10 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 - **Zahlungen haben ihre eigene Tabelle** (`InvoicePayment`). `IPaymentBooking` aus V-10 bucht nur Geldeingänge: Es hängt an den offenen Posten und Rechten des Moduls `payments` und an
   `invoicing.*`; für ausgehendes Geld wäre jede Regel eine Ausnahme. Gemeinsam sind die Regeln in `MatBiz.Domain/Payments` (`SettlementRules`, `CashDiscountRules`).
 - **Skonto** nur in der Frist und nur, wenn danach nichts offen bleibt; Tage aus Kulanz gibt es bei Lieferanten nicht. Die Vorsteuer sinkt je Steuerfall und Satz im Zeitraum der Zahlung
-  (§ 17 UStG, wie in V-10). Wird die Rechnung ganz storniert, endet auch ihr Skonto (Zeile `Cancellation`).
+  (§ 17 UStG, wie in V-10). Die Rechnung und ihre Gegenbelege sind dabei eine Familie: Kommt ein Teil einer mit Skonto bezahlten Rechnung zurück, erstattet der Lieferant ihn abzüglich
+  des Skontos (`TakenBack`, `DiscountBack` an `SupplierInvoice`), auch bei einer Verrechnung. Wird die Rechnung ganz storniert, endet jedes Skonto der Familie (Zeile `Cancellation`),
+  und Skonto, Steuer und Offenes ergeben in jeder Reihenfolge 0 (`DiscountFamilyTests`). Skonto auf einen Teil (`BASISBETRAG` der XRechnung) wird nicht übernommen, sondern als Hinweis
+  gezeigt (`discount_of_part`).
 - **Zusätzlich gebaut:** eine Gutschrift mit einer Rechnung desselben Lieferanten verrechnen, Erstattung buchen, Zahlung mit Grund zurücknehmen; `IPayablesBooking` für E-06.
 - **Freigabe:** Jede Abweichung braucht eine Begründung, auch eine der Summe. Vier Augen heißt: Wer den Entwurf angelegt hat, gibt ihn nicht frei.
 - **Berechneter Wareneingang:** Stornieren ist gesperrt (`receipt_billed`), solange eine freigegebene Rechnung ihn berechnet oder die übrigen Wareneingänge für die berechnete Menge nicht
@@ -179,6 +182,16 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
   Ergebnis, das schwerste (nicht angekommen, Menge, Preis); weicht daneben auch der Preis ab, steht er als eigener Punkt in der Prüfung.
 - **Artikel:** Nennt das Papier keine bekannte Nummer, gilt der Artikel der Bestellposition mit derselben Lieferantennummer oder demselben Namen. Ordnet eine Person die Position von Hand
   zu, trägt das Ereignis den Artikel der Bestellposition.
+- **Schon berechnete Ware** findet der Abgleich auch, wenn das Papier keine Bestellung nennt: Er schlägt die zuletzt berechnete Bestellposition vor, und die Menge weicht ab. Was nie
+  bestellt wurde (Miete), bleibt ohne Bestellung.
+- **Was auf dem Papier steht, bleibt:** Einen Artikel wählen verknüpft ihn nur; Preis, Menge, Text, Einheit und Lieferantennummer kommen nur dorthin, wo nichts steht. Ein anderer
+  Lieferant ändert weder Fälligkeit noch Skonto. Eine Kostenposition auf einer Gutschrift behält ihr Vorzeichen; ein Rabatt als Betrag mindert auch dort.
+- **Lieferant erkennen:** USt-IdNr., dann IBAN, dann Name. Nennt das Papier eine andere USt-IdNr. als der Kontakt, wird er nicht vorgeschlagen; passt nur die IBAN und der Name ist ein
+  anderer, steht das als Hinweis in der Prüfung (`supplier_differs`).
+- **PDFs liest ein eigener Prozess:** Eine fremde PDF kann ihren Leser beenden (endlose Verschachtelung, Speicher). Deshalb startet der Server dasselbe Programm noch einmal mit
+  `--read-invoice` (`InvoiceReaderProgram`, `InvoiceReaderProcess`): Bytes auf stdin, gelesene Werte als JSON auf stdout, ohne Webserver, Datenbank, Datenordner und Geheimnisse, mit
+  höchstens 256 MB Heap, 8 MB Antwort und 20 Sekunden, zwei zugleich. Endet er ohne gültige Antwort, entsteht der Entwurf ohne Werte. XML (auch UTF-16, Windows-1252 und ISO-8859-15)
+  liest der Server selbst.
 - **InvoiceMesh:** Gelesen wird `/api/v1/invoices/{id}/extracted`, nicht `/normalized`: Dessen Form legt der Benutzer von InvoiceMesh selbst fest, `/extracted` hat immer die Begriffe der
   EN 16931. Gefragt wird nur bei PDF und Bildern ohne E-Rechnungsdaten, höchstens 30 Sekunden. Antwortet es nicht, entsteht der Entwurf wie ohne, mit einem Hinweis. Der Prüfbericht
   liegt als Text am Entwurf (`GET invoices/{id}/report`). Was es liest, ist nie `Exact`.
@@ -205,6 +218,8 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 - **D-08:** `POST purchasing/invoices/import` (Feld `file`, Recht `purchasing.invoices.write`): Der Server erkennt dieselbe Datei am SHA-256 und antwortet 200 statt 201.
 - **W-05, E-11:** `purchasing.invoice.approved` gibt es für Rechnungen, Gutschriften und Gegenbelege; was mindert, ist negativ. Je Position Artikel (sonst der der Bestellposition), Menge, Netto, Steuerfall, Satz und
   Aufwandsart; `IsDifference` ist die Zeile, die Rundungen des Lieferanten ausgleicht. Ein Storno ist zuerst ein `approved` des Gegenbelegs, dann `cancelled` des Originals: Wer
-  Aufwand summiert, nimmt nur `approved`.
+  Aufwand summiert, nimmt nur `approved`. Die Auswertungen tun das (`ExpenseSource`, Kennzahl `expense` mit dem Recht `purchasing.invoices.read`); `ApprovedPurchaseInvoiceDto.Lines` und
+  `CounterOfDate` sagen beim Neueinlesen dasselbe wie das Ereignis.
+- **Andere Programme mit dem Kern** (Prüfwerkzeuge, eigene Hosts) melden `InvoiceReaderProgram.Of(…)` an und beantworten `--read-invoice`; ohne das bleiben PDFs ungelesen.
 - **Belegkern:** `DocumentTypeDefinition` mit `Direction = Input` und Papier von anderen: Seiten zeigen Lieferantennummer, Original statt PDF und `Stated`. `transition.NameSourcesAsync`
   hängt Vorgänger auch nachträglich an.

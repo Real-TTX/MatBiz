@@ -61,6 +61,23 @@ internal sealed class InvoiceMatching(PurchasingContext context)
         ? []
         : await OpenAsync(new OpenLinesQuery(PurchasingDocuments.Order, PurchasingDocuments.Receipt, Billable) { DocumentIds = orders }, ct);
 
+    /// <summary>A line without an item of its own is about the one that was ordered, once somebody or MatBiz said which line of an order it is for.</summary>
+    public async Task<IReadOnlyList<PurchaseInvoiceEventLine>> WithItemsAsync(
+        IReadOnlyList<PurchaseInvoiceEventLine> lines, IReadOnlyDictionary<Guid, OrderLineRef> matches, CancellationToken ct)
+    {
+        var orders = lines.Where(l => l.ItemId is null).Select(l => matches.GetValueOrDefault(l.LineId)?.OrderId).OfType<Guid>().Distinct().ToList();
+        if (orders.Count == 0)
+        {
+            return lines;
+        }
+
+        var ordered = (await OrderLinesAsync(orders, ct)).Where(l => l.ItemId is not null).ToDictionary(l => l.LineId);
+        return
+        [
+            .. lines.Select(l => l.ItemId is null && l.OrderLineId is { } id && ordered.TryGetValue(id, out var order) ? l with { ItemId = order.ItemId, ItemNumber = order.ItemNumber } : l),
+        ];
+    }
+
     /// <summary>What approved documents but <paramref name="except"/> billed of <paramref name="orderLines"/>, credit notes taken off.</summary>
     public static async Task<Dictionary<Guid, decimal>> BilledAsync(PurchasingDbContext db, IReadOnlyCollection<Guid> orderLines, Guid? except, CancellationToken ct)
     {

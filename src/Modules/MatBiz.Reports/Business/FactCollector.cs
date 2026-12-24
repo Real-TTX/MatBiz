@@ -5,6 +5,7 @@ using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Reports;
 using MatBiz.Contracts.Sales;
 using MatBiz.Domain.Reports;
@@ -142,10 +143,11 @@ internal sealed class FactCollector(ReportScope scope)
         new RevenueSource(scope.Services.GetRequiredService<IInvoiceReader>()),
         new OrderSource(scope.Services.GetRequiredService<IDocuments>(), scope),
         new PaymentFacts(scope.Services.GetRequiredService<IReceivablesReader>()),
+        new ExpenseSource(scope.Services.GetRequiredService<IPurchaseInvoiceReader>()),
     ];
 
     /// <summary>
-    /// The days in pieces, so a company with many years is not read at once: a quarter each from the oldest to the newest invoice or order, and everything before
+    /// The days in pieces, so a company with many years is not read at once: a quarter each from the oldest to the newest invoice, order or supplier invoice, and everything before
     /// and after in one piece each (a payment can be older than the first invoice). A company without a document is one piece.
     /// </summary>
     private async Task<IReadOnlyList<DateSpan>> WindowsAsync(CancellationToken ct)
@@ -161,6 +163,11 @@ internal sealed class FactCollector(ReportScope scope)
         if (scope.IsOn(ModuleIds.Sales))
         {
             types.Add(SalesDocuments.Order);
+        }
+
+        if (scope.IsOn(ModuleIds.Purchasing))
+        {
+            types.AddRange([PurchasingDocuments.Invoice, PurchasingDocuments.CreditNote]);
         }
 
         foreach (var backwards in types.Count == 0 ? [] : new[] { false, true })
@@ -263,7 +270,7 @@ internal sealed class FactCollector(ReportScope scope)
 }
 
 /// <summary>
-/// An invoice, a credit note, an order or a payment was made or taken back: its single values follow (<see cref="FactCollector.HandleAsync"/>). The same event may
+/// An invoice, a credit note, an order, a payment or a supplier invoice was made or taken back: its single values follow (<see cref="FactCollector.HandleAsync"/>). The same event may
 /// come twice, late or in another order.
 /// </summary>
 internal sealed class FactHandler(FactCollector collector) : IEventHandler

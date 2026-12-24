@@ -463,10 +463,10 @@ Bestellung in fremder Währung bucht die Menge ohne Wert (kein erfundener Kurs).
 
 ### `reports` (Auswertungen, W-05)
 
-Umsatz, Auftragseingang, Zahlungen und Rechnungen eines Zeitraums, ihr Verlauf neben dem Vorjahr, beste Kunden und Artikel, eigene Ansichten. Rechte:
+Umsatz, Auftragseingang, Zahlungen, Aufwand und Rechnungen eines Zeitraums, ihr Verlauf neben dem Vorjahr, beste Kunden und Artikel, eigene Ansichten. Rechte:
 `reports.read`, `reports.export` (CSV), `reports.manage` (Ansichten freigeben, neu einlesen). Dazu braucht jede Kennzahl das Leserecht des Moduls, aus dem
 sie kommt, und dieses Modul muss an sein: `revenue`, `invoices`, `average` und `top/items` `invoicing.read`, `orders` `sales.orders.read`, `payments`
-`payments.read`; Kunden (Rangliste, Gruppierung, Filter, Namen) `contacts.read`. Was jemand nicht sehen darf, fehlt in `summary` und `facts`; danach
+`payments.read`, `expense` (genehmigte Eingangsrechnungen netto, Gutschriften mit Minus) `purchasing.invoices.read`; Kunden und Lieferanten (Rangliste, Gruppierung, Filter, Namen) `contacts.read`. Was jemand nicht sehen darf, fehlt in `summary` und `facts`; danach
 gefragt antwortet der Server `403 forbidden`.
 
 - Zeitraum in jeder Adresse: `period=week|month|quarter|year` mit `day` (`yyyy-MM-dd`, ohne: heute) oder `period=custom&from=…&to=…`. Quartal und Jahr folgen dem
@@ -479,7 +479,7 @@ gefragt antwortet der Server `403 forbidden`.
   früher; `value` ist `null`, solange der Punkt in der Zukunft liegt und noch kein Beleg dort steht.
 - `GET reports/top/contacts`, `GET reports/top/items` (`take`, sonst die Einstellung `reports.topCount`): Umsatz und Anteil am ganzen Umsatz des Zeitraums. Ein Kunde
   heißt, wie er heute in den Kontakten heißt, ein Artikel wie auf seinem jüngsten Beleg.
-- `GET reports/facts` (Liste `reports.facts`): die Einzelwerte, aus denen jede Kennzahl besteht. Filter `kind` (`Revenue`, `OrderIntake`, `Payment`), `period`
+- `GET reports/facts` (Liste `reports.facts`): die Einzelwerte, aus denen jede Kennzahl besteht. Filter `kind` (`Revenue`, `OrderIntake`, `Payment`, `Expense`), `period`
   (`2026-01-01..2026-12-31`), `contact`, `item` (Id oder `none`), `tax` (`taxable` oder `taxable:19`), `currency` (`own`, `other`).
 - `POST reports/rebuild` (`reports.manage`) liest alle Belege neu und antwortet `{ documents, changed }`; ein zweiter Lauf ändert nichts. Solange die Firma schon
   eingelesen wird, beginnt keiner: `409 read_running`.

@@ -182,6 +182,7 @@ internal static class SupplierInvoiceFigures
             OrderNumber = bought?.Number,
             CounterOfId = original?.Id ?? document.CounterOfId,
             CounterOfNumber = original?.Number,
+            CounterOfDate = original?.DocumentDate,
             CounterId = counter?.Id,
             CounterNumber = counter?.Number,
             Reason = reason,

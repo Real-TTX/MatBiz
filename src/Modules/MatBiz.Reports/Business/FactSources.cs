@@ -4,6 +4,7 @@ using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Reports;
 using MatBiz.Contracts.Sales;
 using MatBiz.Domain;
@@ -24,7 +25,7 @@ internal sealed record FactStep(Guid DocumentId, short Step, IReadOnlyList<Fact>
 
 /// <summary>
 /// Where single values come from: a kind of value of another module, by its events and once more by its read contract. Both ways give the same values for
-/// the same document, so it does not matter which one comes first, or how often. A new kind (the expense of W-04) is a class here, an entry in
+/// the same document, so it does not matter which one comes first, or how often. A new kind is a class here, an entry in
 /// <see cref="FactCollector"/>'s list, its events in the manifest and a line in <see cref="Measure.All"/>.
 /// </summary>
 internal abstract class FactSource
@@ -225,6 +226,70 @@ internal sealed class OrderSource(IDocuments documents, ReportScope scope) : Fac
 
         return Whole(facts, sign * order.Totals.Net, Make);
     }
+}
+
+/// <summary>
+/// The expense: every line of an approved supplier invoice with its net amount, a credit note with a minus on its own day. An invoice that is taken back keeps its values: the credit
+/// note that does it is approved itself, so only approvals are heard and what the cancelled invoice says afterwards adds nothing.
+/// </summary>
+internal sealed class ExpenseSource(IPurchaseInvoiceReader invoices) : FactSource
+{
+    public override string ModuleId => ModuleIds.Purchasing;
+
+    public override bool Hears(string type) => type is PurchasingEvents.InvoiceApproved;
+
+    public override Task<IReadOnlyList<FactStep>> OfAsync(EventEnvelope envelope, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        var said = envelope.DataAs<PurchaseInvoiceEvent>();
+        return Task.FromResult<IReadOnlyList<FactStep>>(
+            [Of(new Paper(said.InvoiceId, said.TypeId, said.InvoiceDate, said.CounterOfDate, said.Number, said.SupplierId, said.SupplierName, said.Currency, said.Net, said.Lines))]);
+    }
+
+    public override async Task<IReadOnlyList<FactStep>> ReadAsync(DateSpan window, CancellationToken ct) => !invoices.Available ? [] :
+    [
+        .. (await invoices.ApprovedAsync(window.From, window.To, ct: ct))
+            .Select(i => Of(new Paper(i.Id, i.TypeId, i.InvoiceDate, i.CounterOfDate, i.Number, i.SupplierId, i.SupplierName, i.Currency, i.Net, i.Lines))),
+    ];
+
+    private static FactStep Of(Paper paper)
+    {
+        Fact Make() => new()
+        {
+            Kind = FactKind.Expense,
+            FactDate = paper.Date,
+            ComparedFrom = ComparedFrom(paper.Date, paper.CounterOfDate),
+            DocumentType = paper.TypeId,
+            DocumentAppId = paper.Id,
+            Step = Fact.Made,
+            Reference = Cut(paper.Number, Fact.NameLength),
+            ContactAppId = paper.SupplierId,
+            ContactName = Cut(paper.SupplierName, Fact.NameLength),
+            Currency = paper.Currency,
+        };
+
+        var facts = new List<Fact>(paper.Lines.Count + 1);
+        foreach (var line in paper.Lines)
+        {
+            var fact = Make();
+            fact.Part = facts.Count + 1;
+            fact.ItemAppId = line.ItemId;
+            fact.ItemNumber = Cut(line.ItemNumber, Fact.NumberLength);
+            fact.ItemName = Cut(line.Name, Fact.NameLength);
+            fact.Quantity = Rounding.Commercial(line.Quantity, 3);
+            fact.Amount = Rounding.Commercial(line.Net, 2);
+            fact.TaxCase = line.TaxCase;
+            fact.TaxPercent = line.TaxPercent;
+            facts.Add(fact);
+        }
+
+        return new FactStep(paper.Id, Fact.Made, Whole(facts, paper.Net, Make));
+    }
+
+    /// <summary>What the event and the read contract both say of a document.</summary>
+    private sealed record Paper(
+        Guid Id, string TypeId, DateOnly Date, DateOnly? CounterOfDate, string? Number, Guid? SupplierId, string? SupplierName, string Currency, decimal Net,
+        IReadOnlyList<PurchaseInvoiceEventLine> Lines);
 }
 
 /// <summary>

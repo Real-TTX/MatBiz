@@ -421,26 +421,9 @@ internal sealed class SupplierInvoiceHandler(PurchasingContext context, InvoiceM
         CancellationToken ct = default)
     {
         var categories = await context.CostCategoriesAsync(ct);
-        var lines = await WithItemsAsync(SupplierInvoiceFigures.Lines(document, matches.ToDictionary(m => m.Key, m => m.Value.OrderLineId), categories), matches, ct);
+        var lines = await matching.WithItemsAsync(SupplierInvoiceFigures.Lines(document, matches.ToDictionary(m => m.Key, m => m.Value.OrderLineId), categories), matches, ct);
         var first = InvoiceMatching.Items(document).Select(l => matches.GetValueOrDefault(l.Id)).FirstOrDefault(m => m is not null);
         return SupplierInvoiceFigures.EventOf(document, origins, lines, state, reason, first, counter);
-    }
-
-    /// <summary>A line without an item of its own is about the one that was ordered, once somebody or MatBiz said which line of an order it is for.</summary>
-    private async Task<IReadOnlyList<PurchaseInvoiceEventLine>> WithItemsAsync(
-        IReadOnlyList<PurchaseInvoiceEventLine> lines, IReadOnlyDictionary<Guid, OrderLineRef> matches, CancellationToken ct)
-    {
-        var orders = lines.Where(l => l.ItemId is null).Select(l => matches.GetValueOrDefault(l.LineId)?.OrderId).OfType<Guid>().Distinct().ToList();
-        if (orders.Count == 0)
-        {
-            return lines;
-        }
-
-        var ordered = (await matching.OrderLinesAsync(orders, ct)).Where(l => l.ItemId is not null).ToDictionary(l => l.LineId);
-        return
-        [
-            .. lines.Select(l => l.ItemId is null && l.OrderLineId is { } id && ordered.TryGetValue(id, out var order) ? l with { ItemId = order.ItemId, ItemNumber = order.ItemNumber } : l),
-        ];
     }
 }
 

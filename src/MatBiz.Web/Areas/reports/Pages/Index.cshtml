@@ -82,7 +82,7 @@
             }
             else if (!f.IsCount && f.LastYearChange is not null)
             {
-                <span class="@ReportView.ChangeClass(f.LastYearChange)" data-change="lastYear">@L["reports.Page.ThanLastYear", ReportView.Change(f.LastYearChange)]</span>
+                <span class="@ReportView.ChangeClass(f.LastYearChange, f.Measure)" data-change="lastYear">@L["reports.Page.ThanLastYear", ReportView.Change(f.LastYearChange)]</span>
             }
             @if (f.IsCount && sum.CancelledInvoices > 0)
             {
@@ -90,7 +90,7 @@
             }
             else if (!f.IsCount && period.Kind != PeriodKind.Year && f.PreviousChange is not null)
             {
-                <span class="@ReportView.ChangeClass(f.PreviousChange)" data-change="previous">@ReportView.Change(f.PreviousChange) @ReportView.ThanBefore(period.Kind)</span>
+                <span class="@ReportView.ChangeClass(f.PreviousChange, f.Measure)" data-change="previous">@ReportView.Change(f.PreviousChange) @ReportView.ThanBefore(period.Kind)</span>
             }
         </a>
     }

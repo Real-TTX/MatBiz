@@ -1,6 +1,7 @@
 using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Payments;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Sales;
 using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Home;
@@ -86,6 +87,7 @@ public sealed class ReportsModule : BizModule
         .On<FactHandler>(SalesEvents.OrderCancelled)
         .On<FactHandler>(PaymentsEvents.PaymentRecorded)
         .On<FactHandler>(PaymentsEvents.PaymentReversed)
+        .On<FactHandler>(PurchasingEvents.InvoiceApproved)
         .On<SourceEnabledHandler>(ModuleEvents.Enabled)
         .Job<ReadJob>(ReadJob.Every)
         .Database<ReportsDbContext>()

@@ -52,10 +52,10 @@ export default async function reports({ page, base, view, check, shot, noOverflo
 
   check(same(earlier, before + price), `the invoice of ${lastYear} counts ${price} € (${before} -> ${earlier})`);
 
-  // the year: four figures, the chart of both years with its table, the best customers and items
+  // the year: five figures, the chart of both years with its table, the best customers and items
   await open('/reports?period=year');
   check((await look(page)) === 'airy', '/reports has data-look="airy"');
-  for (const name of ['revenue', 'orders', 'payments', 'invoices']) {
+  for (const name of ['revenue', 'orders', 'payments', 'expense', 'invoices']) {
     check(await value(name) > 0, `the demo has ${name} (${await value(name)})`);
   }
 

@@ -1,4 +1,5 @@
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Reports;
 
 namespace MatBiz.Reports.Business;
@@ -28,6 +29,7 @@ internal sealed record Measure(string Name, FactKind Kind, string ModuleId, stri
         new(ReportMeasures.Revenue, FactKind.Revenue, ModuleIds.Invoicing, ReadInvoices),
         new(ReportMeasures.Orders, FactKind.OrderIntake, ModuleIds.Sales, ReadOrders),
         new(ReportMeasures.Payments, FactKind.Payment, ModuleIds.Payments, ReadPayments) { Groups = [ReportGroups.Month, ReportGroups.Quarter, ReportGroups.Contact] },
+        new(ReportMeasures.Expense, FactKind.Expense, ModuleIds.Purchasing, PurchasingRights.InvoicesRead),
         new(ReportMeasures.Invoices, FactKind.Revenue, ModuleIds.Invoicing, ReadInvoices) { IsCount = true, Groups = [ReportGroups.Month, ReportGroups.Quarter, ReportGroups.Contact] },
         new(ReportMeasures.Average, FactKind.Revenue, ModuleIds.Invoicing, ReadInvoices) { Groups = [] },
     ];
@@ -40,6 +42,9 @@ internal sealed record Measure(string Name, FactKind Kind, string ModuleId, stri
 
     /// <summary>The key of its title.</summary>
     public string TitleKey => "reports.Measure." + Name;
+
+    /// <summary>The key of the name of its rows when they are <paramref name="group"/>: the contact of an expense is a supplier.</summary>
+    public string GroupKey(string group) => "reports.Group." + (Kind == FactKind.Expense && group == ReportGroups.Contact ? "supplier" : group);
 
     /// <summary>The figure called <paramref name="name"/>; null for one there is not (any more).</summary>
     public static Measure? Find(string? name) => All.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.Ordinal));

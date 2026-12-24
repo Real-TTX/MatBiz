@@ -5,7 +5,7 @@
 @{
     var part = Model.Items ? "Items" : "Contacts";
     var title = L["reports.Top." + part].Value;
-    var head = L[Model.Items ? "reports.Column.Item" : "reports.Column.Contact"].Value;
+    var head = L[Model.Items ? "reports.Column.Item" : "reports.Group.contact"].Value;
     var (from, to) = (Model.Summary.Period.From, Model.Summary.Period.To);
 }
 <section class="mat-card" id="reports-top-@part.ToLowerInvariant()">
