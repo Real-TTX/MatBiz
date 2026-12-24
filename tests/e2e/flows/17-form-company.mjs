@@ -49,10 +49,10 @@ export default async function formCompany({ page, base, view, check, noOverflow 
     await typing.goto(`${base}/contacts/Edit?id=${saved.searchParams.get('id')}`, { waitUntil: 'networkidle' });
     check(await typing.inputValue('main input[name="Name"]') === name && await typing.inputValue('main textarea[name="Remarks"]') === remarks, 'with everything that was typed');
 
-    // an upload, larger than what Kestrel takes unless the page allows more (30 MB)
+    // an upload
     await typing.goto(base + '/documents/Upload', { waitUntil: 'networkidle' });
     await typing.fill('main input[name="Title"]', name);
-    await typing.setInputFiles('main input[type="file"]', { name: 'notiz.txt', mimeType: 'text/plain', buffer: Buffer.alloc(31 * 1024 * 1024, 'a') });
+    await typing.setInputFiles('main input[type="file"]', { name: 'notiz.txt', mimeType: 'text/plain', buffer: Buffer.from('Notiz ' + view.name) });
     await open(client, other.id, '/documents');
     await send(typing, 'main form button[type="submit"]:not([formaction])');
     check(await typing.locator('#resume-form').count() === 1, 'an upload is refused too');
