@@ -235,6 +235,11 @@ public sealed partial class PwaTests
         Assert.Contains("'/account/logout'", script, StringComparison.Ordinal);
         Assert.Contains("'/company/switch'", script, StringComparison.Ordinal);
         Assert.Contains("type: 'clear-pages'", script, StringComparison.Ordinal);
+
+        // a link of the desktop client that opens another company meets no script of a page: the worker clears the cache itself, before it lets the call go
+        Assert.Contains("var OPENS_COMPANY = '/Company/Open';", worker, StringComparison.Ordinal);
+        var clears = fetch.IndexOf("startsWithSegment(url.pathname, OPENS_COMPANY)) { event.waitUntil(caches.delete(PAGES)); }", StringComparison.Ordinal);
+        Assert.InRange(clears, 0, fetch.IndexOf("isNever(url)", StringComparison.Ordinal));
     }
 
     private static HttpClient Anonymous(WebApplicationFactory<Program> app) =>

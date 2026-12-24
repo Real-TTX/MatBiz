@@ -8,7 +8,8 @@
      MatIdentity, this worker, the documents behind a link and the page that shows the links (V-11), every answer that is not an HTML page (PDF, XML, CSV) and every redirect. Writing without a connection does
      not exist: numbers, stock and documents are decided by the server.
    - The kept pages hold the data of one person in one company: pwa.js clears them (message clear-pages) when somebody signs out, on the
-     sign-in page and when the company changes.
+     sign-in page and when the company changes; a link that opens another company (/Company/Open) has no page of its own, so this worker
+     clears them itself.
    The version comes from the address the layout registers (sw.js?v=<build>-<hash of the sprite>). */
 'use strict';
 
@@ -22,6 +23,9 @@ var NETWORK_TIMEOUT = 6000;
 
 /* Paths that are never answered from a cache and never kept (tests/MatBiz.Tests/Pwa/PwaTests.cs reads this list). */
 var NEVER = ['/api', '/Account', '/Files', '/openapi', '/signout-backchannel', '/signin-oidc', '/signout-callback-oidc', '/Company', '/Offline', '/sw.js', '/s', '/doc/Dispatch'];
+
+/* The address that opens a page in another company (D-04): the kept pages belong to the company before. */
+var OPENS_COMPANY = '/Company/Open';
 
 /* Files of the interface that come from the cache first. */
 var STATIC_FOLDERS = ['/_content/MatUi/', '/_content/MatBiz.Web/', '/css/', '/js/', '/img/'];
@@ -87,6 +91,7 @@ self.addEventListener('fetch', function (event) {
   var request = event.request;
   if (request.method !== 'GET') { return; }
   var url = new URL(request.url);
+  if (url.origin === self.location.origin && startsWithSegment(url.pathname, OPENS_COMPANY)) { event.waitUntil(caches.delete(PAGES)); }
   if (url.origin !== self.location.origin || isNever(url)) { return; }
 
   if (isStatic(url)) {
