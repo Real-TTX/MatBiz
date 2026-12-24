@@ -72,7 +72,8 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
 
 | Tabelle (Schema `reports`) | Wichtige Spalten | Regel |
 |---|---|---|
-| `Fact` | `Kind` (`Revenue`, `OrderIntake`, `Payment`, `Expense`), `FactDate`, `ContactAppId`, `ContactName`, `ItemAppId`, `ItemNumber`, `ItemName`, `Quantity`, `Amount`, `TaxCase`, `DocumentType`, `DocumentAppId`, `Reference`, `EventId`, `Part` | eindeutig (`CompanyId`, `EventId`, `Part`); Index (`CompanyId`, `Kind`, `FactDate`); nie geändert, kein Audit, kein Eintrag im Änderungsprotokoll |
+| `Fact` | `Kind` (`Revenue`, `OrderIntake`, `Payment`, `Expense`), `FactDate`, `ContactAppId`, `ContactName`, `ItemAppId`, `ItemNumber`, `ItemName`, `Quantity`, `Amount`, `TaxCase`, `Stands` (die Rechnung gilt noch), `DocumentType`, `DocumentAppId`, `Reference`, `EventId`, `Part` | eindeutig (`CompanyId`, `EventId`, `Part`); Index (`CompanyId`, `Kind`, `FactDate`); nie geändert, kein Audit, kein Eintrag im Änderungsprotokoll |
+| `ReadMark` | `Round`, `DoneDate` | eine Zeile je Firma: ob alles eingelesen ist (siehe Umsetzung) |
 | `View` | `Name`, `OwnerAccountId`, `Shared`, `Position`, `Definition` (jsonb: Kennzahl, Gruppierung, Zeitraum, Vergleich, Filter, Darstellung) | Name eindeutig je Person und unter den freigegebenen |
 
 ### Dienste (Business)
@@ -142,8 +143,11 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
   Schritt gelöscht. Je Firma schreibt immer nur einer (`pg_advisory_xact_lock`). Doppelte, späte und vertauschte Zustellung und „Neu einlesen" im selben Moment verdoppeln und verlieren nichts.
 - **Summe je Beleg:** Die Einzelwerte eines Belegs ergeben auf den Cent seinen Nettobetrag. Der Rabatt des Belegs steckt in den Positionen (`InvoiceEventLine.Net`, `DocumentMath.SpreadNet`); bliebe
   ein Rest, steht er als eigener Teil (`Part` 0) da. Geprüft mit 3.000 erzeugten Rechnungen und 3.000 Aufträgen.
-- **Storno:** Behandelt werden nur `invoicing.invoice.issued` und `invoicing.creditNote.issued`. Eine stornierte Rechnung behält ihre Werte an ihrem Tag, der Gegenbeleg nimmt sie an seinem zurück. Ein
-  stornierter Auftrag zählt mit Minus am Tag des Stornos. Die Zahl der Rechnungen zählt auch die stornierten, die Seite nennt daneben „n storniert"; der Durchschnitt teilt durch die nicht stornierten.
+- **Storno:** Eine stornierte Rechnung behält ihre Werte an ihrem Tag, der Gegenbeleg nimmt sie an seinem zurück. Ein stornierter Auftrag zählt mit Minus am Tag des Stornos. Ob eine Rechnung noch gilt,
+  steht an ihren eigenen Einzelwerten (`Stands`): aus `invoicing.invoice.cancelled` und aus `Phase` des Lese-Vertrags, nie aus der Art eines Gegenbelegs. So ist es gleich, ob der Knopf, eine
+  Gutschrift über alles oder die letzte von mehreren Teilgutschriften sie storniert hat, wann das war und in welcher Reihenfolge die Ereignisse kommen; einmal storniert, bleibt sie es.
+- **Zahl, „n storniert" und Durchschnitt** gelten für die Rechnungen, die im Zeitraum ausgestellt wurden: ihre Zahl (auch die stornierten), wie viele davon seither storniert wurden, und der Nettobetrag
+  der übrigen geteilt durch deren Zahl. Der Durchschnitt sagt, was berechnet wurde: Eine Teilgutschrift senkt den Umsatz an ihrem Tag, den Durchschnitt nicht.
 - **Aufträge** liest der Sammler über `IDocuments` (das Ereignis sagt nur, welchen): Das Ereignis kennt weder den Rabatt je Position noch den Tag des Stornos.
 - **Zahlungen:** nur, was Geld bewegt. Verrechnung, Skonto, Ausbuchung und Anfangsbestand bringen nichts.
 - **Fremde Währung:** Es wird nie umgerechnet und nie zusammengezählt. Alle Kennzahlen, Ranglisten, Ansichten und Kacheln rechnen in der Währung der Firma; ein Satz nennt die Zahl der übrigen Belege und
@@ -151,13 +155,22 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
 - **Rechte je Kennzahl** (`Measure`), zusätzlich zu `reports.read`: Umsatz, Rechnungen, Durchschnitt, Artikel und Steuerfälle `invoicing.read`; Auftragseingang `sales.orders.read`; Zahlungen
   `payments.read`; alles mit Kunden (Rangliste, Gruppierung, Filter, Spalte, Suche, CSV) `contacts.read`. Ist das Modul aus oder fehlt das Recht, gibt es die Kennzahl nicht, auch nicht über eine
   freigegebene Ansicht. Margen und Einkaufspreise zeigt das Modul nirgends.
-- **Vergleiche:** Ein laufender Zeitraum wird mit dem Vorzeitraum und dem Vorjahr bis zum selben Tag verglichen, die Seite und die Kachel sagen es. Das Diagramm zeigt die Monate des Vorjahres ganz, der
+- **Belege mit einem Datum nach heute** gehören in den Zeitraum ihres Datums, überall gleich: Kennzahl, Diagramm, Ansicht, CSV, API und Einzelwerte. Nur in der Veränderung fehlen sie, denn auch der
+  frühere Zeitraum endet am selben Tag. Ein Diagramm reicht bis zum letzten Punkt mit einem Wert (`ReportService.Drawn`), leere Punkte davor zeigen „–".
+- **Vergleiche:** Ein laufender Zeitraum wird mit dem Vorzeitraum und dem Vorjahr bis zum selben Tag verglichen, die Seite, die Ansicht und die Kachel sagen es. Das Diagramm zeigt die Monate des Vorjahres ganz, der
   laufende ist heller. Ganze Monate gehen Monate zurück, ganze Wochen 52 Wochen (auch KW 53, auch Tag für Tag: Dienstag neben Dienstag), alles andere dieselben Tage des Vorjahres; für den 29. Februar
   gibt es im Vorjahr keinen Wert.
 - **Ansichten:** „Zeitraum davor" gibt es nicht für Monate und Quartale, die Linie nur für sie, den Ring nur für alles andere und nur ohne Werte unter null. Mehr als 200 Zeilen: der Rest steht als
-  „Übrige" da. Das CSV hat dieselben Zeilen, keine Summenzeile. Zurücknehmen kann eine Freigabe nur, wem die Ansicht gehört (`only_owner`).
+  „Übrige" da. Das CSV hat dieselben Zeilen, keine Summenzeile. Zurücknehmen kann eine Freigabe nur, wem die Ansicht gehört (`only_owner`). Ein Name ist einmalig unter den freigegebenen und unter den
+  eigenen, für sich; so verrät er niemandem eine fremde private Ansicht. Wer einen Filter oder die Kennzahl einer Ansicht nicht lesen darf (Kunde, Artikel mit `items.read`), kann sie nicht speichern
+  und liest im Formular, welches Recht fehlt; löschen geht.
+- **Erstes Einlesen:** `ReadMark` (eine Zeile je Firma) wird geöffnet, bevor alles gelesen wird, und danach geschlossen. Solange sie offen ist, sagen Seiten, Kachel und API, dass ältere Belege noch
+  eingelesen werden, und `ReadJob` (gleich nach dem Start, dann alle 15 Minuten) liest zu Ende. Einmal begonnen, hört das Einlesen nicht auf, weil der Browser weg ist. Offen bleibt der Augenblick zwischen
+  „an" und `OnEnabledAsync`, wenn das Modul schon einmal an war und der Server genau dort stirbt: Das Modul erfährt nicht, wann es eingeschaltet wurde; „Neu einlesen" holt es nach.
 - **Eine Ansicht, deren Kennzahl es nicht mehr gibt**, bleibt bei der Person in der Liste, sagt „Wähle eine neue Kennzahl." und führt zum Formular.
 - **Diagramme** zeichnet `mat-chart` (MatUi 0.20.0), der gemeinsame Teil ist `Pages/Shared/_BizChart.cshtml` (Modell `BizChart`), auch für die Kacheln. Die Tabelle darunter ist der Rückfall.
+- **Der jüngste Name** eines Kunden oder Artikels kommt von der jüngsten Rechnung oder dem jüngsten Auftrag. Zahlung, Gutschrift und Storno tragen den Namen eines älteren Belegs und zählen nur, wenn es
+  sonst nichts gibt.
 - **Freier Zeitraum** auf `/reports` nur über die Adresse (`?period=custom&from=…&to=…`), ohne Formular; im Formular einer Ansicht gibt es „Von – bis".
 - **„Aufwand"** fehlt: `purchasing.invoice.approved` (W-04) war beim Abschluss nicht in `next`.
 - **„Heute" am Handy:** Der Betrag einer Kachel brach dort vor dem Euro-Zeichen um, bei allen Kacheln. Eine Regel in `app.css` (nur die Größe, keine Farbe) hält ihn in einer Zeile.

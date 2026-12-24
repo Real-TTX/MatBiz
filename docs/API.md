@@ -469,9 +469,11 @@ gefragt antwortet der Server `403 forbidden`.
 - Zeitraum in jeder Adresse: `period=week|month|quarter|year` mit `day` (`yyyy-MM-dd`, ohne: heute) oder `period=custom&from=…&to=…`. Quartal und Jahr folgen dem
   Geschäftsjahr der Firma (Einstellung `reports.fiscalYearStartMonth`).
 - `GET reports/summary` (`SummaryDto`): je Kennzahl Wert, Zeitraum davor und Vorjahr mit der Veränderung als Anteil (`0.124` = 12,4 %; `null` ohne Basis über
-  null). Läuft der Zeitraum noch, gehen beide Vergleiche bis zum selben Tag (`previousTo`, `lastYearTo`). `average` ist `null` ohne Rechnung.
+  null). Läuft der Zeitraum noch, gehen beide Vergleiche bis zum selben Tag (`previousTo`, `lastYearTo`). Was ein Datum nach heute trägt, steckt im Wert, nicht in der
+  Veränderung. `invoices` zählt die im Zeitraum ausgestellten Rechnungen, `cancelledInvoices` die davon, die seither storniert wurden, gleich wie und wann. `average` ist der
+  Nettobetrag der übrigen geteilt durch ihre Zahl (eine Teilgutschrift ändert ihn nicht) und `null` ohne eine solche Rechnung. `reading`: ältere Belege werden noch eingelesen.
 - `GET reports/series?measure=revenue&grain=day|week|month|quarter` (`SeriesDto`; ohne `grain` passend zur Länge): je Punkt der Wert und der ganze Wert ein Jahr
-  früher; `value` ist `null`, solange der Punkt in der Zukunft liegt.
+  früher; `value` ist `null`, solange der Punkt in der Zukunft liegt und noch kein Beleg dort steht.
 - `GET reports/top/contacts`, `GET reports/top/items` (`take`, sonst die Einstellung `reports.topCount`): Umsatz und Anteil am ganzen Umsatz des Zeitraums.
 - `GET reports/facts` (Liste `reports.facts`): die Einzelwerte, aus denen jede Kennzahl besteht. Filter `kind` (`Revenue`, `OrderIntake`, `Payment`), `period`
   (`2026-01-01..2026-12-31`), `contact`, `item` (Id oder `none`), `tax` (`taxable` oder `taxable:19`), `currency` (`own`, `other`).
@@ -479,11 +481,12 @@ gefragt antwortet der Server `403 forbidden`.
 - `GET/POST reports/views`, `GET/PUT/DELETE reports/views/{id}` (`revision`; `ViewInput`: Name, `shared`, `definition` mit Kennzahl, Gruppierung `month|quarter|contact|
   item|taxCase`, Zeitraum `thisMonth` … `last12Months` oder `fixed` mit `from`/`to`, Vergleich `none|lastYear|previous`, Darstellung `bar|line|ring|table`, Filtern
   `contactId`, `itemId`, `taxCase`). Man sieht die eigenen und die freigegebenen Ansichten, deren Kennzahl man sehen darf. `GET …/{id}/result` rechnet sie aus
-  (`ReportResultDto`), `GET …/{id}/csv` (`reports.export`) liefert dieselben Zeilen als Datei.
+  (`ReportResultDto`, auch mit `reading`), `GET …/{id}/csv` (`reports.export`) liefert dieselben Zeilen als Datei. Speichern lässt sich eine Ansicht nur, wenn man lesen darf,
+  wovon sie handelt (Kennzahl, Kunde, Artikel mit `items.read`), gespeichert wie neu; sonst `403 forbidden`.
 
 Beträge sind in der Währung der Firma (`currency`); Belege in einer anderen zählt `leftOut`, addiert werden sie nie. Codes: `period_invalid`, `too_many_points`,
 `measure_unknown` (auch für eine Ansicht, deren Kennzahl es nicht mehr gibt), `group_invalid`, `filter_invalid`, `compare_invalid`, `display_invalid`, `required`,
-`too_long`, `only_owner`, `409 name_taken`, `409 conflict`.
+`too_long`, `name_invalid`, `only_owner`, `409 name_taken`, `409 conflict`.
 
 ### `staff` (Personal, E-13)
 
