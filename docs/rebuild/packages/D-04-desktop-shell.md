@@ -155,3 +155,41 @@ Browser. Dazu kommen die Startseite „Heute" und die Suche. Danach hängt jedes
   Führt die Anmeldung im Browser über MatIdentity auf einer fremden Domain, kommt der Rückweg als `cross-site` an und endet auf „/“.
 - **Für D-05 bis D-07:** Schlüssel `contacts.Menu.Customers`, `items.Menu.Items`, `sales.Menu.Quotes`, `invoicing.Menu.Invoices`,
   `stock.Menu.Stock`, `purchasing.Menu.Orders`. Belege nutzen den Vorgabewert `actions/`, andere Datensätze `Actions: ""`.
+
+## Nachtrag
+
+Korrekturen nach der zweiten Durchsicht, Branch `wp/D-04-nachtrag` in beiden Repos.
+
+**Client**
+
+- **Enter in der Suche** fragt den Server auch dann, wenn der Abgleich ihn für weg hält (`ShellService.SearchAsync(…, isAsked: true)`), wie es der Satz
+  auf der Seite sagt. Hat der Computer selbst Treffer, öffnet Enter den ersten davon, ohne zu warten. Antwortet der Server, erfährt es der Abgleich sofort.
+  Beim Tippen bleibt es dabei: Ein Server, der weg ist, wird nicht gefragt.
+- **Zweiter Druck auf „Erledigt“:** Gesperrt sind nur noch die Punkte, die gerade nachgerückt sind, und nur für die Zeit eines Doppelklicks ab dem
+  Nachrücken. Ein ignorierter Druck verlängert die Sperre nicht, ein Druck auf eine andere Zeile zählt immer.
+- **Menü nach dem Wechsel der Firma:** Das gemerkte Menü gilt nicht mehr als Antwort des Servers. „… steht dir nicht zur Verfügung“ kommt erst, wenn der
+  Server geantwortet hat oder nicht erreichbar ist; im zweiten Fall gilt das gemerkte Menü.
+- **Tastatur:** Geht ein „Erledigt“ mit dem Fokus aus (Aufruf unterwegs, Server weg), kommt der Fokus zum Knopf desselben Punkts zurück, sobald er
+  wieder an ist. Wer inzwischen woanders ist, bleibt dort.
+
+**Server**
+
+- **Ein Formular gehört zu seiner Firma** (`src/MatBiz/Platform/FormCompany.cs`). Die Firma steckt im Antiforgery-Token
+  (`IAntiforgeryAdditionalDataProvider`), den jedes POST-Formular und jedes Skript ohnehin mitschickt; keine Seite und kein Skript tut etwas dafür. Die
+  Middleware `FormCompanyGuard` vergleicht sie vor den Sperren für Modul und Recht mit der Firma der Anfrage. Passt sie nicht, wird nichts gespeichert:
+  Seite `/OtherCompany` mit 409, ein Satz mit dem Namen der Firma und ein Knopf. Skripte (`Accept: application/json`) bekommen `409 other_company`,
+  der Belegkopf zeigt den Satz als Meldung.
+- **Eingaben bleiben erhalten:** Die Seite trägt alle Felder verborgen weiter. Der Knopf schickt sie an `/Company/Resume`, das die Firma wechselt und mit
+  307 an die ursprüngliche Adresse weiterreicht; dort wird gespeichert wie sonst. „Zurück“ im Browser taugt dafür nicht, weil die Seiten `no-store` sind.
+  Dateien kann kein Browser noch einmal schicken: Die Seite nennt die fehlende Datei am Feld und behält den Rest. Eine Seite mit einer
+  **freiwilligen** Datei muss das selbst sagen, sonst speichert sie ohne sie; heute gibt es keine.
+- **Alte Tabs** (Token ohne Firma, vor dem Update geöffnet): Wer nur eine Firma hat, merkt nichts. Bei mehreren fragt die Seite, ob es in der offenen Firma
+  weitergehen soll; die Eingaben bleiben auch dann erhalten. Das ist harmlos und verhindert genau den Fehler, um den es geht.
+- **Ohne Firma** arbeiten Anmeldung, Konto, Einrichtung, Firmenwechsel, öffentliche Freigaben, Sicherung, Firmen- und Benutzerverwaltung und Sicherheit
+  (Liste `FormCompanyGuard.WithoutCompany`). API-Aufrufe mit Schlüssel haben kein Token und bleiben, wie sie sind.
+- **Service Worker:** Bei `/Company/Open` löscht er die behaltenen Seiten erst, wenn der Server umgeleitet hat. Ohne Netz kommt `/Offline`, die Seiten bleiben.
+  Ob die Firma dabei wirklich gewechselt hat, sieht er nicht; er löscht auch, wenn sie schon offen war.
+- **`/Company/Open` hinterlässt keine Spur:** Der Merker „zuletzt benutzt“ steht nicht mehr im Protokoll und nicht im Änderungsfeed. Ist die Firma schon offen,
+  wird gar nichts geschrieben.
+- **NUL-Zeichen** in Abfrage oder Formularfeld (`q=%00`) ergeben 400 statt 500, bei der API `invalid_value` (`src/MatBiz.Web/Hosting/NulGuard.cs`).
+  Ein `\u0000` im JSON-Körper ist davon nicht erfasst.

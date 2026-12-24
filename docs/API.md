@@ -61,6 +61,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
 | Status | `code` | Wann |
 |---|---|---|
 | 400 | `invalid_json` | Der Körper ist kein gültiges JSON (oder passt nicht zur Form). |
+| 400 | `invalid_value` | In der Abfrage oder einem Formularfeld steht ein NUL-Zeichen (`%00`). |
 | 401 | `unauthorized` | Kein, ein falscher oder ein getrennter Schlüssel (mit `WWW-Authenticate: Bearer`). |
 | 403 | `forbidden` | Das Recht fehlt. |
 | 403 | `company_forbidden` | Die Firma aus `X-MatBiz-Company` ist nicht erlaubt. |
