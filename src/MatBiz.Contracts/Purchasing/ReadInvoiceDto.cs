@@ -60,10 +60,10 @@ public sealed record ReadInvoiceDto
     /// <summary>ISO 4217.</summary>
     public string? Currency { get; init; }
 
-    /// <summary>The lines in their order; empty when <see cref="LinesOmitted"/>.</summary>
+    /// <summary>The lines in their order; empty with <see cref="LinesOmitted"/>.</summary>
     public IReadOnlyList<ReadLineDto> Lines { get; init; } = [];
 
-    /// <summary>The file has more lines than a document takes: only the amounts per tax are there.</summary>
+    /// <summary>The file has more lines than a document takes, or names none: only the amounts per tax are there.</summary>
     public bool LinesOmitted { get; init; }
 
     /// <summary>The discounts and extra costs of the whole document (BG-20, BG-21).</summary>
@@ -156,7 +156,7 @@ public sealed record ReadLineDto
 
 /// <summary>A discount or an extra cost of a whole document in a <see cref="ReadInvoiceDto"/>.</summary>
 /// <param name="IsCharge">An extra cost (freight); else a discount.</param>
-/// <param name="Amount">The net amount, above zero.</param>
+/// <param name="Amount">The net amount: above zero on an invoice, below it on a credit note; a discount takes it off, an extra cost adds it.</param>
 /// <param name="Reason">What it is.</param>
 /// <param name="TaxCategory">The category of its tax.</param>
 /// <param name="TaxPercent">Its rate.</param>

@@ -17,6 +17,7 @@ using MatBiz.Kernel.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -81,6 +82,9 @@ internal static class DocumentServices
         services.TryAddScoped(sp => new DocumentAttachmentsTab(
             sp.GetRequiredService<IBizHost>(), sp.GetRequiredService<Data.KernelDbContext>(), sp.GetRequiredService<IDocumentTypes>(), sp.GetRequiredService<Files.IAttachments>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContactUsage, DocumentContactUsage>(sp => new DocumentContactUsage(sp.GetRequiredService<Data.KernelDbContext>())));
+
+        // W-04: the invoices of others; one for the whole application, it counts how many files are read at once
+        services.TryAddSingleton<Reading.IInvoiceFileReader>(sp => new Reading.InvoiceFileReader(sp.GetRequiredService<ILogger<Reading.InvoiceFileReader>>()));
 
         // V-07: the paper (PDF, page images, stationery, the PDF stored at the issue)
         Output.DocumentOutputServices.AddDocumentOutput(services);

@@ -61,6 +61,13 @@ public interface IDocuments
     Task<DocumentDto> CreateSuccessorAsync(SuccessorInput input, CancellationToken ct = default);
 
     /// <summary>
+    /// Says which issued documents the draft of a received paper is for (<see cref="DocumentTypeDefinition.IsReceived"/>, W-04: the orders and goods receipts of
+    /// a supplier's invoice that was not made from them): they replace those named before, but for the ones its lines were taken from. They stand in its chain
+    /// and are held with it by every change of either. The rights to write the draft and to read those documents are needed.
+    /// </summary>
+    Task<DocumentDto> LinkSourcesAsync(Guid appId, IReadOnlyCollection<Guid> sources, long? revision, CancellationToken ct = default);
+
+    /// <summary>
     /// Refuses an id the client chose for a new document when a document has it already, also a deleted one (<c>invalid</c>). Every way that makes a
     /// document asks it itself; a module asks before a step of its own that comes first.
     /// </summary>

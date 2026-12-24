@@ -60,6 +60,9 @@ public sealed record DocumentHashContent
     /// <summary>The buyer reference of the e-invoice (Leitweg-ID, V-08).</summary>
     public string? BuyerReference { get; init; }
 
+    /// <summary>The amounts the partner stated on its own paper (<see cref="StatedTotals"/> as JSON, W-04); null for none, so documents without them keep their hash.</summary>
+    public string? Stated { get; init; }
+
     public decimal? DiscountPercent { get; init; }
 
     public decimal? DiscountAmount { get; init; }
@@ -137,6 +140,9 @@ public sealed record DocumentHashLine
 
     public decimal Amount { get; init; }
 
+    /// <summary>The amount the partner stated for the line (W-04); null for none, so documents without one keep their hash.</summary>
+    public decimal? StatedAmount { get; init; }
+
     public Guid? SourceLineAppId { get; init; }
 
     public string? Fields { get; init; }
@@ -210,6 +216,12 @@ public static class DocumentHash
             w.Text("buyerReference", buyerReference);
         }
 
+        // W-04: the same rule
+        if (content.Stated is { } stated)
+        {
+            w.Json("stated", stated);
+        }
+
         w.Percent("discountPercent", content.DiscountPercent);
         w.Amount("discountAmount", content.DiscountAmount);
         w.Text("discountLabel", content.DiscountLabel);
@@ -252,6 +264,11 @@ public static class DocumentHash
             w.Text("line.noteKey", d?.NoteKey);
             w.Text("line.selfAssessed", d is null ? null : d.SelfAssessed ? "1" : "0");
             w.Amount("line.amount", line.Amount);
+            if (line.StatedAmount is { } statedAmount)
+            {
+                w.Amount("line.statedAmount", statedAmount);
+            }
+
             w.Id("line.sourceLineId", line.SourceLineAppId);
             w.Json("line.fields", line.Fields);
             w.Json("line.extensions", line.Extensions);

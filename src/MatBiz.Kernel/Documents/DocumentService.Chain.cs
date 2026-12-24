@@ -81,7 +81,9 @@ internal sealed partial class DocumentService
         counter.DiscountPercent = original.DiscountPercent;
         counter.DiscountLabel = original.DiscountLabel;
         counter.Reference = original.Number;
-        counter.Fields = KeepFields(original.Fields, type.Fields);
+
+        // the company takes back a paper of its partner with one of its own: that one has neither the partner's number nor its file (W-04)
+        counter.Fields = KeepFields(original.Fields, type.IsReceived ? [.. type.Fields.Where(f => !f.OnlyThisDocument && !f.Fixed)] : type.Fields);
         counter.DueDate = DocumentMath.DueDate(counter.DocumentDate, counter.PaymentTermDays);
 
         var position = 0;
@@ -743,6 +745,7 @@ internal sealed partial class DocumentService
         Unit = from.Unit,
         UnitPrice = from.UnitPrice,
         DiscountPercent = from.DiscountPercent,
+        StatedAmount = type.IsReceived ? StatedShare(from, quantity) : null,
         TaxCase = from.TaxCase,
         TaxCaseOwn = from.TaxCaseOwn,
         RateClass = from.RateClass,

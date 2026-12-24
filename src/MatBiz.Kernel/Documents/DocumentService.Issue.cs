@@ -36,6 +36,12 @@ internal sealed partial class DocumentService
         await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
         var type = Read(document.TypeId);
+        if (type.IsReceived)
+        {
+            // a draft of a received paper may have been put to other orders while this one waited for its row (LinkSourcesAsync): now its links stand
+            await LockAsync([appId], ct);
+        }
+
         db.ExpectRevision(document, revision);
         var transition = Allowed(type, document).FirstOrDefault(t => t.Action == action)
             ?? throw new BizException("action_not_allowed", "doc.Error.ActionNotAllowed", action) { Field = "action" };

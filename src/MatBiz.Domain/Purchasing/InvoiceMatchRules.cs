@@ -47,10 +47,11 @@ public sealed record InvoiceMatchFacts
 /// </summary>
 public static class InvoiceMatchRules
 {
-    /// <summary>
-    /// Prices of the order and the invoice are shares of amounts rounded to the cent, so half a cent per unit is no deviation, whatever the tolerance.
-    /// </summary>
-    private const decimal Cent = 0.005m;
+    /// <summary>What a line may differ by through rounding alone, whatever the tolerance: both prices are shares of amounts rounded to the cent …</summary>
+    private const decimal Cents = 0.02m;
+
+    /// <summary>… and cut to four places for one unit.</summary>
+    private const decimal Place = 0.0001m;
 
     /// <summary>Compares a line with its order.</summary>
     /// <param name="facts">What is known; null for a line without an order.</param>
@@ -82,16 +83,20 @@ public static class InvoiceMatchRules
             return InvoiceMatchResult.QuantityDeviation;
         }
 
-        return facts.Quantity > 0m && facts.OrderPrice is { } agreed && !PriceFits(facts.UnitPrice, agreed, priceTolerancePercent)
+        return facts.Quantity > 0m && facts.OrderPrice is { } agreed && !PriceFits(facts.UnitPrice, agreed, facts.Quantity, priceTolerancePercent)
             ? InvoiceMatchResult.PriceDeviation
             : InvoiceMatchResult.Ok;
     }
 
-    /// <summary>Whether <paramref name="price"/> is within <paramref name="tolerancePercent"/> of <paramref name="agreed"/>; half a cent never counts.</summary>
-    public static bool PriceFits(decimal price, decimal agreed, decimal tolerancePercent)
+    /// <summary>
+    /// Whether <paramref name="price"/> is within <paramref name="tolerancePercent"/> of <paramref name="agreed"/>. What rounding can make of
+    /// <paramref name="quantity"/> units never counts; half a cent on ten thousand screws does.
+    /// </summary>
+    public static bool PriceFits(decimal price, decimal agreed, decimal quantity, decimal tolerancePercent)
     {
         var difference = Math.Abs(price - agreed);
-        return difference <= Cent || difference * 100m <= Math.Abs(agreed) * Math.Max(0m, tolerancePercent);
+        return difference * Math.Abs(quantity) <= Cents + (Math.Abs(quantity) * Place)
+            || difference * 100m <= Math.Abs(agreed) * Math.Max(0m, tolerancePercent);
     }
 
     /// <summary>Whether <paramref name="result"/> keeps an invoice from being approved without a reason.</summary>

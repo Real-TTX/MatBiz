@@ -55,6 +55,11 @@ internal sealed class DocumentOutput(IBizHost host, IDocuments documents, IDocum
     public async Task<DocumentFile> PdfAsync(Guid appId, CancellationToken ct = default)
     {
         var document = await ReadAsync(appId, ct);
+        if (TypeOf(document).IsReceived)
+        {
+            throw NoFile();
+        }
+
         if (NeverIssued(document))
         {
             var model = await DraftAsync(document, ct);
@@ -95,6 +100,12 @@ internal sealed class DocumentOutput(IBizHost host, IDocuments documents, IDocum
         }
 
         var document = await ReadAsync(appId, ct);
+        if (TypeOf(document).IsReceived)
+        {
+            // the company has no paper of its own of what a partner wrote (W-04): the file that came is the document
+            throw NoFile();
+        }
+
         PrintDocument print;
         PrintStationery stationery;
         if (NeverIssued(document))
@@ -207,6 +218,11 @@ internal sealed class PdfIssueStep(KernelDbContext db, PrintDocumentBuilder buil
     public async Task OnIssuingAsync(DocumentIssueContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.Type.IsReceived)
+        {
+            return;
+        }
+
         var model = await builder.BuildAsync(context.Paper, context.Type, ct);
 
         // ZUGFeRD (V-08): a PDF/A-3 with the XML the EInvoiceIssueStep stored just before; an XRechnung keeps the PDF as a copy to read

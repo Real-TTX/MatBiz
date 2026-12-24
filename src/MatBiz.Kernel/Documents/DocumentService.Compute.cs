@@ -46,6 +46,12 @@ internal sealed partial class DocumentService
         public const string SourceCancelled = "source_cancelled";
         public const string DiscountExceedsSource = "discount_exceeds_source";
         public const string DiscountLeft = "discount_left";
+
+        // W-04: how the amounts of a partner's paper fit its lines
+        public const string StatedRounded = "stated_rounded";
+        public const string StatedDiffers = "stated_differs";
+        public const string StatedUnusable = "stated_unusable";
+        public const string StatedLineDiffers = "stated_line_differs";
     }
 
     /// <summary>
@@ -80,6 +86,7 @@ internal sealed partial class DocumentService
         Check(input.EInvoiceFormat is null or EInvoiceFormat.None || type.SupportsEInvoice, nameof(DocumentInput.EInvoiceFormat), "doc.Error.EInvoiceNotSupported");
         Check(input.EInvoiceFormat is null || Enum.IsDefined(input.EInvoiceFormat.Value), nameof(DocumentInput.EInvoiceFormat), "doc.Error.EInvoiceFormat");
         Check(Clean(input.BuyerReference) is not { Length: > EInvoiceFormats.BuyerReferenceLength }, nameof(DocumentInput.BuyerReference), "doc.Error.TooLong", EInvoiceFormats.BuyerReferenceLength);
+        Check(input.Stated is null || type.IsReceived, nameof(DocumentInput.Stated), "doc.Error.StatedNotSupported");
 
         var party = input.Contact is null ? null : input.Contact with { Country = Clean(input.Contact.Country)?.ToUpperInvariant(), VatId = Clean(input.Contact.VatId) };
         document.DocumentDate = input.DocumentDate ?? document.DocumentDate;
@@ -120,7 +127,11 @@ internal sealed partial class DocumentService
         document.IntroText = Clean(input.IntroText);
         document.ClosingText = Clean(input.ClosingText);
         document.Language = Clean(input.Language) is { } language ? Texts.BizLanguages.Normalize(language) : Texts.BizLanguages.Normalize(party?.Language ?? company.Language);
-        document.Fields = FieldsJson(input.Fields, type.Fields, problems, null, "Fields");
+        document.Fields = FieldsJson(WithFixed(document, input.Fields, type), type.Fields, problems, null, "Fields");
+        if (document.Kind == DocumentKind.Regular)
+        {
+            document.Stated = Json(StatedOf(input.Stated));
+        }
 
         var existing = document.Lines.ToDictionary(l => l.AppId);
         var kept = new List<DocumentLine>();
@@ -132,6 +143,7 @@ internal sealed partial class DocumentService
             Check(lineInput.DiscountPercent is >= 0m and <= 100m, "Lines.DiscountPercent", "doc.Error.Percent");
             Check(lineInput.Description is not { Length: > MaxText }, "Lines.Description", "doc.Error.TooLong", MaxText);
             var line = lineInput.Id is { } id && existing.Remove(id, out var found) ? found : null;
+            var isNew = line is null;
             if (line is null)
             {
                 line = new DocumentLine
@@ -143,6 +155,7 @@ internal sealed partial class DocumentService
             }
 
             var isText = lineInput.Kind == DocumentLineKind.Text;
+            line.StatedAmount = StatedAmountOf(line, lineInput, type, keep: isNew || document.Kind != DocumentKind.Regular);
             line.Position = ++position;
             line.Kind = lineInput.Kind;
             line.ItemAppId = isText ? null : lineInput.ItemId;
@@ -226,7 +239,7 @@ internal sealed partial class DocumentService
             Lines =
             [
                 .. (input.Lines ?? []).Select(l => l.Id is { } id && lines.TryGetValue(id, out var original)
-                    ? l with { UnitPrice = original.UnitPrice, DiscountPercent = original.DiscountPercent }
+                    ? l with { UnitPrice = original.UnitPrice, DiscountPercent = original.DiscountPercent, StatedAmount = StatedShare(original, l.Quantity) }
                     : l),
             ],
         };
@@ -241,6 +254,7 @@ internal sealed partial class DocumentService
     {
         var problems = new List<DocumentProblemDto>(inputProblems);
         WithoutForeignDates(document, type);
+        document.PartnerNumber = PartnerNumberOf(document, type);
         var profile = await taxes.ForCompanyAsync(ct);
         var party = Read<DocumentPartyDto>(document.Contact);
         var situation = await taxes.SituationAsync(type.Direction, party, ct: ct);
@@ -300,8 +314,13 @@ internal sealed partial class DocumentService
                 }
             }
 
-            line.Amount = DocumentMath.LineAmount(line.Quantity, line.UnitPrice, line.DiscountPercent);
+            line.Amount = line.StatedAmount ?? DocumentMath.LineAmount(line.Quantity, line.UnitPrice, line.DiscountPercent);
             Check(Math.Abs(line.Amount) <= MaxAmount, "Lines", "doc.Error.AmountTooLarge");
+            if (line.StatedAmount is not null && document.Kind == DocumentKind.Regular && !StatedTotals.LineFits(line.Amount, line.Quantity, line.UnitPrice, line.DiscountPercent))
+            {
+                LineNotice(problems, Codes.StatedLineDiffers, "Lines.UnitPrice", line.AppId,
+                    Money(line.Amount, document), Money(DocumentMath.LineAmount(line.Quantity, line.UnitPrice, line.DiscountPercent), document));
+            }
         }
 
         foreach (var (caseKey, lineId) in cases.Where(c => c.Case is not null && type.ShowPrices).DistinctBy(c => c.Case))
@@ -327,6 +346,11 @@ internal sealed partial class DocumentService
             document.DiscountPercent,
             document.DiscountAmount,
             profile);
+        if (type.IsReceived)
+        {
+            totals = await StatedAsync(document, totals, problems, ct);
+        }
+
         document.LinesTotal = totals.LinesTotal;
         document.DiscountTotal = totals.Discount;
         document.NetTotal = totals.Net;
@@ -350,7 +374,7 @@ internal sealed partial class DocumentService
 
         // goods go to the address for shipping, when there is one
         var toShipping = type.MovesGoods && !type.ShowPrices && !string.IsNullOrWhiteSpace(document.ShippingAddress);
-        if (string.IsNullOrWhiteSpace((toShipping ? Read<DocumentAddressDto>(document.ShippingAddress) : address)?.City))
+        if (!type.IsReceived && string.IsNullOrWhiteSpace((toShipping ? Read<DocumentAddressDto>(document.ShippingAddress) : address)?.City))
         {
             Add(problems, Codes.AddressMissing, type.MovesGoods && !type.ShowPrices ? nameof(DocumentInput.ShippingAddress) : nameof(DocumentInput.BillingAddress), null);
         }
@@ -530,6 +554,8 @@ internal sealed partial class DocumentService
         var language = document.Language;
         var taxLines = Read<List<TaxLine>>(document.TaxLines) ?? [];
         var state = type.Flow.State(document.State);
+        var stated = Read<StatedTotals>(document.Stated);
+        var rounding = RoundingOf(document, type, stated);
         var lines = document.Lines.OrderBy(l => l.Position).ToList();
         return new DocumentDto
         {
@@ -571,6 +597,7 @@ internal sealed partial class DocumentService
             ClosingText = document.ClosingText,
             Language = document.Language,
             Fields = Read<Dictionary<string, JsonElement>>(document.Fields) ?? [],
+            Stated = StatedDto(stated),
             Lines = [.. lines.Select(LineDto)],
             Totals = new DocumentTotalsDto(
                 document.LinesTotal,
@@ -580,12 +607,12 @@ internal sealed partial class DocumentService
                 document.GrossTotal,
                 [.. taxLines.Select(t => new DocumentTaxLineDto(t.CaseKey, t.Percent, t.Category, t.Net, t.Tax, t.Gross, t.SelfAssessedTax, TaxTexts.Get(TaxTexts.CaseName(t.CaseKey), language)))],
                 type.HasDueDate && document.CashDiscountPercent > 0m
-                    ? CashDto(document)
+                    ? CashDto(document, document.GrossTotal + rounding, type.IsReceived ? 0.01m : TaxProfiles.CashRoundingOf(document.Currency))
                     : null)
             {
-                // the amount to pay follows the currency of the document (CHF to 0.05, X-04), so it never changes after the issue
-                Rounding = DocumentMath.PayableRounding(document.GrossTotal, TaxProfiles.CashRoundingOf(document.Currency)),
-                Payable = document.GrossTotal + DocumentMath.PayableRounding(document.GrossTotal, TaxProfiles.CashRoundingOf(document.Currency)),
+                Rounding = rounding,
+                Prepaid = stated?.Prepaid ?? 0m,
+                Payable = document.GrossTotal + rounding - (stated?.Prepaid ?? 0m),
             },
             Notes = [.. lines.Select(l => l.Decision?.NoteKey).OfType<string>().Distinct(StringComparer.Ordinal).Select(k => new DocumentNoteDto(k, TaxTexts.Get(k, language)))],
             Problems = problems,
@@ -603,14 +630,19 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>
+    /// What the amount to pay is rounded by: it follows the currency of the document (CHF to 0.05, X-04), so it never changes after the issue. The paper of a
+    /// partner says itself what is to be paid (W-04).
+    /// </summary>
+    private static decimal RoundingOf(Document document, DocumentTypeDefinition type, StatedTotals? stated) =>
+        type.IsReceived ? stated?.Rounding ?? 0m : DocumentMath.PayableRounding(document.GrossTotal, TaxProfiles.CashRoundingOf(document.Currency));
+
+    /// <summary>
     /// The cash discount on the amount to pay (X-04: in CHF already rounded to 0.05), what is then to be paid rounded the same way; in EUR it is
     /// the discount on the gross total as before. The QR-bill and the amount to pay of the e-invoice (BT-115) stay the full amount: the
     /// discount is a condition in the terms (paper, and #SKONTO# in the XML), not a second amount.
     /// </summary>
-    private static DocumentCashDiscountDto CashDto(Document document)
+    private static DocumentCashDiscountDto CashDto(Document document, decimal payable, decimal step)
     {
-        var step = TaxProfiles.CashRoundingOf(document.Currency);
-        var payable = document.GrossTotal + DocumentMath.PayableRounding(document.GrossTotal, step);
         var cash = CashDiscount.Of(payable, document.CashDiscountPercent, document.CashDiscountDays, document.DocumentDate);
         var then = TaxMath.CashRound(cash.Payable, step);
         return new DocumentCashDiscountDto(document.CashDiscountPercent, document.CashDiscountDays, payable - then, then, cash.Until);
@@ -635,6 +667,7 @@ internal sealed partial class DocumentService
         TaxPercent = line.TaxPercent,
         TaxCategory = line.TaxCategory,
         Amount = line.Amount,
+        StatedAmount = line.StatedAmount,
         SourceLineId = line.SourceLineAppId,
         Fields = Read<Dictionary<string, JsonElement>>(line.Fields) ?? [],
         Extensions = Read<Dictionary<string, JsonElement>>(line.Extensions) ?? [],
@@ -655,8 +688,8 @@ internal sealed partial class DocumentService
         States = [.. d.States.Select(s => new DocumentStateDto(s.Key, s.Phase, T(s.LabelKey), s.Tone))],
         Predecessors = d.Predecessors,
         CounterTypeId = d.CounterTypeId,
-        Fields = [.. d.Fields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey)))],
-        LineFields = [.. d.LineFields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey)))],
+        Fields = [.. d.Fields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey), f.Fixed))],
+        LineFields = [.. d.LineFields.Select(f => new DocumentFieldDto(f.Key, f.Type, f.Required, T(f.LabelKey), f.Fixed))],
         Facts = d.Facts,
         CanWrite = Actor.Has(d.WritePermission),
         CanIssue = Actor.Has(d.IssuePermission),
@@ -667,6 +700,8 @@ internal sealed partial class DocumentService
         HasValidUntil = d.HasValidUntil,
         HasDueDate = d.HasDueDate,
         OnlyFromSource = d.OnlyFromSource,
+        IsReceived = d.IsReceived,
+        TakesBack = d.TakesBack,
         RecordType = d.RecordType,
     };
 
@@ -707,6 +742,7 @@ internal sealed partial class DocumentService
         ClosingText = d.ClosingText,
         Language = d.Language,
         Fields = d.Fields,
+        Stated = d.Stated,
         CounterOf = d.CounterOfAppId,
         IssuedAt = d.IssuedAt,
         IssuedBy = d.IssuedBy,
@@ -727,6 +763,7 @@ internal sealed partial class DocumentService
                 DiscountPercent = l.DiscountPercent,
                 Decision = l.Decision,
                 Amount = l.Amount,
+                StatedAmount = l.StatedAmount,
                 SourceLineAppId = l.SourceLineAppId,
                 Fields = l.Fields,
                 Extensions = l.Extensions,
@@ -821,6 +858,10 @@ internal sealed partial class DocumentService
             problems.Add(new DocumentProblemDto(code, field, null, false, T("doc.Problem." + code, args)));
         }
     }
+
+    /// <summary>A notice about one line.</summary>
+    private void LineNotice(List<DocumentProblemDto> problems, string code, string field, Guid lineId, params object[] args) =>
+        problems.Add(new DocumentProblemDto(code, field, lineId, false, T("doc.Problem." + code, args)));
 
     /// <summary>Adds a problem of the core (or of the tax engine) with its text <c>doc.Problem.&lt;code&gt;</c>.</summary>
     private void Add(List<DocumentProblemDto> problems, string code, string? field, Guid? lineId, params object[] args)

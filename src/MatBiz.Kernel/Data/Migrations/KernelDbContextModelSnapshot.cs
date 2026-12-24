@@ -881,6 +881,10 @@ namespace MatBiz.Kernel.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("PartnerNumber")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("PaymentTermDays")
                         .HasColumnType("integer");
 
@@ -919,6 +923,9 @@ namespace MatBiz.Kernel.Data.Migrations
                     b.Property<string>("StateReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Stated")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Subject")
                         .HasMaxLength(200)
@@ -1050,6 +1057,9 @@ namespace MatBiz.Kernel.Data.Migrations
 
                     b.Property<Guid?>("SourceLineAppId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("StatedAmount")
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<string>("TaxCase")
                         .HasMaxLength(100)

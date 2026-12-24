@@ -107,6 +107,7 @@ internal sealed partial class DocumentService
         PaymentTermDays = 0,
         CashDiscountPercent = 0m,
         CashDiscountDays = 0,
+        Stated = null,
         Totals = new DocumentTotalsDto(0m, 0m, 0m, 0m, 0m, [], null),
         Notes = [],
         Lines =
@@ -121,6 +122,7 @@ internal sealed partial class DocumentService
                 TaxPercent = 0m,
                 TaxCategory = null,
                 Amount = 0m,
+                StatedAmount = null,
             }),
         ],
     };
@@ -216,7 +218,7 @@ internal static class DocumentTypeSettings
         return type with
         {
             NumberAt = type.NumberAtSetting is { } numberAt && Enum.TryParse<NumberAt>(values.Get(numberAt), ignoreCase: true, out var at) ? at : type.NumberAt,
-            AllowOver = type.AllowOverSetting is { } over && values.GetBool(over),
+            AllowOver = type.AllowOver || (type.AllowOverSetting is { } over && values.GetBool(over)),
             PaperPrices = type.PaperPricesSetting is { } prices && values.GetBool(prices),
         };
     }

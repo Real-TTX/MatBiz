@@ -165,6 +165,12 @@ public sealed record DocumentLineInput
     /// <summary>The discount of the line in percent (0 to 100).</summary>
     public decimal DiscountPercent { get; init; }
 
+    /// <summary>
+    /// The amount the partner wrote for the line on its own paper (W-04; only a type with <c>IsReceived</c> has one): it counts instead of quantity times
+    /// price, which may round another way. Sent back unchanged with another quantity, price or discount it is dropped. Null: the amount is worked out.
+    /// </summary>
+    public decimal? StatedAmount { get; init; }
+
     /// <summary>The tax case of the line; null takes the case of the document.</summary>
     public string? TaxCase { get; init; }
 
@@ -276,9 +282,38 @@ public sealed record DocumentInput
     /// <summary>The fields of the document type (<c>Fields</c>), by key.</summary>
     public IReadOnlyDictionary<string, JsonElement>? Fields { get; init; }
 
+    /// <summary>The amounts the partner wrote on its own paper (W-04; only a type with <c>IsReceived</c> has them); null: the totals are worked out.</summary>
+    public DocumentStatedDto? Stated { get; init; }
+
     /// <summary>The lines, in their order.</summary>
     public IReadOnlyList<DocumentLineInput> Lines { get; init; } = [];
 }
+
+/// <summary>
+/// The amounts of a paper somebody else wrote (W-04: the invoice of a supplier): they are what is paid and booked. An e-invoice says net and tax per rate
+/// (<see cref="Taxes"/>), a person types the total (<see cref="Gross"/>).
+/// </summary>
+public sealed record DocumentStatedDto
+{
+    /// <summary>Net and tax per tax case and rate; empty when only the total is known.</summary>
+    public IReadOnlyList<DocumentStatedTaxDto> Taxes { get; init; } = [];
+
+    /// <summary>The total with tax; null when it is not known. With <see cref="Taxes"/> it is their sum, whatever is sent.</summary>
+    public decimal? Gross { get; init; }
+
+    /// <summary>What the partner rounded the amount to pay by (BT-114).</summary>
+    public decimal Rounding { get; init; }
+
+    /// <summary>What was paid before (BT-113).</summary>
+    public decimal Prepaid { get; init; }
+}
+
+/// <summary>Net and tax of one case and rate on the paper of a partner.</summary>
+/// <param name="TaxCase">The tax case.</param>
+/// <param name="Percent">The rate of the case (for a tax the buyer owes itself the rate it owes).</param>
+/// <param name="Net">The net amount.</param>
+/// <param name="Tax">The tax on the paper.</param>
+public sealed record DocumentStatedTaxDto(string TaxCase, decimal Percent, decimal Net, decimal Tax);
 
 /// <summary>A line of a document.</summary>
 public sealed record DocumentLineDto
@@ -322,6 +357,9 @@ public sealed record DocumentLineDto
 
     /// <summary>The amount (net or gross as the price mode); 0 for a line of text.</summary>
     public decimal Amount { get; init; }
+
+    /// <summary>The amount the partner wrote for the line (then it is <see cref="Amount"/>); null when it is worked out.</summary>
+    public decimal? StatedAmount { get; init; }
 
     /// <summary>The line of a predecessor this line took its quantity from.</summary>
     public Guid? SourceLineId { get; init; }
@@ -370,7 +408,10 @@ public sealed record DocumentTotalsDto(
     /// <summary>What rounding the amount to pay to the smallest cash amount of the currency adds to <see cref="Gross"/> (CHF: 0.05; X-04); 0 for EUR.</summary>
     public decimal Rounding { get; init; }
 
-    /// <summary>The amount to pay: <see cref="Gross"/> plus <see cref="Rounding"/>.</summary>
+    /// <summary>What was paid before, as the partner states it on its own paper (W-04); 0 on every document of the company.</summary>
+    public decimal Prepaid { get; init; }
+
+    /// <summary>The amount to pay: <see cref="Gross"/> plus <see cref="Rounding"/> less <see cref="Prepaid"/>.</summary>
     public decimal Payable { get; init; }
 }
 
@@ -484,6 +525,9 @@ public sealed record DocumentDto
 
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>();
 
+    /// <summary>The amounts the partner wrote on its own paper (W-04); null when the totals are worked out.</summary>
+    public DocumentStatedDto? Stated { get; init; }
+
     public IReadOnlyList<DocumentLineDto> Lines { get; init; } = [];
 
     public required DocumentTotalsDto Totals { get; init; }
@@ -544,6 +588,9 @@ public record DocumentListItem
 
     public string? Subject { get; init; }
 
+    /// <summary>The number the partner gave its own paper (W-04: the invoice number of a supplier); null for a document of the company.</summary>
+    public string? PartnerNumber { get; init; }
+
     public decimal NetTotal { get; init; }
 
     public decimal GrossTotal { get; init; }
@@ -560,7 +607,7 @@ public record DocumentListItem
 
 /// <summary>Which documents of a type a list shows; newest first (document date, then number).</summary>
 /// <param name="TypeId">The document type.</param>
-/// <param name="Search">Words in the number, the subject, the reference or the name of the partner.</param>
+/// <param name="Search">Words in the number, the number of the partner, the subject, the reference or the name of the partner.</param>
 /// <param name="State">Only this state.</param>
 /// <param name="Phase">Only this phase.</param>
 /// <param name="ContactId">Only documents of this contact.</param>
@@ -723,7 +770,8 @@ public sealed record DocumentStateDto(string Key, DocumentPhase Phase, string La
 /// <param name="Type">How it is entered.</param>
 /// <param name="Required">Whether it must be filled before the issue.</param>
 /// <param name="Label">Its name.</param>
-public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label);
+/// <param name="Fixed">Whether its value stays what it was when the document was made: no form asks for it.</param>
+public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false);
 
 /// <summary>A document type of a module that is on, as pages and clients see it.</summary>
 public sealed record DocumentTypeDto
@@ -787,6 +835,12 @@ public sealed record DocumentTypeDto
 
     /// <summary>Whether its documents fall due (an invoice).</summary>
     public bool HasDueDate { get; init; } = true;
+
+    /// <summary>Whether its documents are papers somebody else wrote (W-04): they have no PDF of the company, and their amounts are those of the partner.</summary>
+    public bool IsReceived { get; init; }
+
+    /// <summary>Whether its documents take something back (the credit note of a supplier): a quantity typed as 2 is −2.</summary>
+    public bool TakesBack { get; init; }
 
     /// <summary>Whether its documents are only made from another one (a delivery note from an order): no empty one, and no item line of its own.</summary>
     public bool OnlyFromSource { get; init; }

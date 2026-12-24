@@ -26,7 +26,7 @@ internal sealed class Document : CompanyEntity, IAuditSelective
         nameof(PaymentTermDays), nameof(CashDiscountPercent), nameof(CashDiscountDays), nameof(LinesTotal), nameof(DiscountTotal), nameof(NetTotal),
         nameof(TaxTotal), nameof(GrossTotal), nameof(TaxLines), nameof(DocumentLine.UnitPrice), nameof(DocumentLine.Amount), nameof(DocumentLine.TaxCaseOwn),
         nameof(DocumentLine.RateClass), nameof(DocumentLine.TaxPercent), nameof(DocumentLine.TaxCategory), nameof(DocumentLine.TaxExemptionCode),
-        nameof(DocumentLine.TaxNoteKey), nameof(DocumentLine.TaxSelfAssessed),
+        nameof(DocumentLine.TaxNoteKey), nameof(DocumentLine.TaxSelfAssessed), nameof(Stated), nameof(DocumentLine.StatedAmount),
     ], StringComparer.Ordinal);
 
     public const int KeyLength = 100;
@@ -112,6 +112,13 @@ internal sealed class Document : CompanyEntity, IAuditSelective
 
     /// <summary>The fields of the document type (JSON object).</summary>
     public string? Fields { get; set; }
+
+    /// <summary>The number the partner gave its own paper, from the field its type names (<see cref="DocumentTypeDefinition.PartnerNumberField"/>), for lists and the search.</summary>
+    [NoAudit]
+    public string? PartnerNumber { get; set; }
+
+    /// <summary>The amounts the partner stated on its own paper (<c>StatedTotals</c> as JSON, W-04); null when the totals are worked out.</summary>
+    public string? Stated { get; set; }
 
     public decimal LinesTotal { get; set; }
 
@@ -202,6 +209,9 @@ internal sealed class DocumentLine : CompanyEntity, IAuditChild, IAuditSelective
     public bool TaxSelfAssessed { get; set; }
 
     public decimal Amount { get; set; }
+
+    /// <summary>The amount the partner wrote for the line (W-04); null when it is worked out.</summary>
+    public decimal? StatedAmount { get; set; }
 
     /// <summary>The line it was made from; a key, so the history does not show it.</summary>
     [NoAudit]
@@ -294,6 +304,8 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(x => x.Subject).HasMaxLength(Document.TextLength);
         builder.Property(x => x.Language).HasMaxLength(10);
         builder.Property(x => x.Fields).HasColumnType("jsonb");
+        builder.Property(x => x.PartnerNumber).HasMaxLength(Document.TextLength);
+        builder.Property(x => x.Stated).HasColumnType("jsonb");
         builder.Property(x => x.TaxLines).HasColumnType("jsonb");
         builder.Property(x => x.ContentHash).HasMaxLength(64);
 

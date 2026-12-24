@@ -6,7 +6,7 @@ namespace MatBiz.Domain.Tests.Documents;
 
 public sealed class DocumentHashTests
 {
-    private static readonly string[] JsonProperties = ["Contact", "BillingAddress", "ShippingAddress", "Seller", "Fields", "Extensions"];
+    private static readonly string[] JsonProperties = ["Contact", "BillingAddress", "ShippingAddress", "Seller", "Fields", "Extensions", "Stated"];
 
     private static DocumentHashLine Line(int position) => new()
     {
@@ -181,6 +181,16 @@ public sealed class DocumentHashTests
     /// <summary>The first version of an XRechnung, worked out from the text form written down by hand, not with this code.</summary>
     private const string FirstHashOfEInvoice = "2ab566a989436625e1ee144a2b45d21a91d1f0b1dce8a78afb4a2611096bbfe1";
 
+    /// <summary>W-04: the amounts a partner stated are in the hash of its paper and leave no trace in every other document.</summary>
+    [Fact]
+    public void Stated_amounts_are_in_the_hash_only_where_they_are()
+    {
+        Assert.DoesNotContain("stated", DocumentHash.TextForm(Content()), StringComparison.OrdinalIgnoreCase);
+        var stated = Content() with { Stated = """{"taxes":[],"gross":119.00}""", Lines = [Content().Lines[0] with { StatedAmount = 712.01m }] };
+        Assert.Contains("\nstated={\"gross\":119.00,\"taxes\":[]}\n", DocumentHash.TextForm(stated), StringComparison.Ordinal);
+        Assert.Contains("\nline.amount=712.00\nline.statedAmount=712.01\n", DocumentHash.TextForm(stated), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_value_never_spans_lines()
     {
@@ -216,6 +226,7 @@ public sealed class DocumentHashTests
             TaxDecision d => d with { Percent = 7m },
             IReadOnlyList<TaxLine> lines => lines.Select(l => l with { Tax = l.Tax + 0.01m }).ToList(),
             null when type == typeof(string) => "x",
+            null when type == typeof(decimal) => 1m,
             null => throw new InvalidOperationException($"No other value for {property.Name}."),
             _ => throw new InvalidOperationException($"No other value for {property.Name} ({property.PropertyType.Name})."),
         };

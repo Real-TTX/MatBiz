@@ -11,7 +11,11 @@ namespace MatBiz.Kernel.Documents;
 /// <param name="Required">Whether it must be filled before the issue (a draft may leave it empty).</param>
 /// <param name="LabelKey">The text key of its name.</param>
 /// <param name="OnlyThisDocument">Whether it belongs to this one document (a promised day, the number of a confirmation): a copy starts without it.</param>
-public sealed record DocumentFieldDefinition(string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false);
+/// <param name="Fixed">
+/// Whether its value stays what it was when the document was made (W-04: the file an invoice was read from): a later input neither changes nor drops it, no
+/// form asks for it, and a copy starts without it.
+/// </param>
+public sealed record DocumentFieldDefinition(string Key, DocumentFieldType Type, bool Required, string LabelKey, bool OnlyThisDocument = false, bool Fixed = false);
 
 /// <summary>
 /// A document type (V-04): a module declares it in its manifest with <see cref="DocumentManifest.DocumentType"/> and gets the document core
@@ -84,8 +88,27 @@ public sealed record DocumentTypeDefinition
     /// <summary>A setting of the module (yes or no) that lets a line take more than its source line has open; null: never.</summary>
     public string? AllowOverSetting { get; init; }
 
-    /// <summary>Whether a line may take more than its source line has open in this company (<see cref="AllowOverSetting"/>).</summary>
-    internal bool AllowOver { get; init; }
+    /// <summary>
+    /// Whether a line may take more than its source line has open: for every document of the type (a supplier bills what it bills, W-04) or in this company
+    /// (<see cref="AllowOverSetting"/>).
+    /// </summary>
+    public bool AllowOver { get; init; }
+
+    /// <summary>
+    /// Whether its documents are papers somebody else wrote (W-04: the invoice of a supplier). The core draws no PDF of them, rounds no amount to pay to the
+    /// coins of a country and asks for no address; their amounts are the partner's when it stated them (<c>DocumentInput.Stated</c>,
+    /// <c>DocumentLineInput.StatedAmount</c>), and a difference to what the lines give is named, never changed in silence (<c>StatedTotals</c>).
+    /// </summary>
+    public bool IsReceived { get; init; }
+
+    /// <summary>
+    /// Whether its regular documents take something back (W-04: the credit note of a supplier): their quantities are negative, and the pages turn a quantity
+    /// typed as 2 into −2.
+    /// </summary>
+    public bool TakesBack { get; init; }
+
+    /// <summary>The field of the head (<see cref="Fields"/>) with the number the partner gave its own paper: lists show it and the search finds it. Null for none.</summary>
+    public string? PartnerNumberField { get; init; }
 
     /// <summary>Whether the document moves goods (delivery note, goods receipt); extensions of lines ask it (K-13).</summary>
     public bool MovesGoods { get; init; }
@@ -209,6 +232,11 @@ public sealed record DocumentTypeDefinition
         if (PaperPricesSetting is not null && PaperPricesPermission is null)
         {
             problems.Add($"The document type '{Id}' needs a right for the prices its setting puts on the paper.");
+        }
+
+        if (PartnerNumberField is { } partnerNumber && !Fields.Any(f => f.Key == partnerNumber && f.Type == DocumentFieldType.Text))
+        {
+            problems.Add($"The document type '{Id}' has no text field '{partnerNumber}' for the number of the partner.");
         }
 
         problems.AddRange(DocumentFlow.Problems(States, Transitions, CancelledState).Select(p => $"The document type '{Id}': {p}"));

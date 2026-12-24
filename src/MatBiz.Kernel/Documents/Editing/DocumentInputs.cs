@@ -44,6 +44,7 @@ public static class DocumentInputs
             ClosingText = document.ClosingText,
             Language = document.Language,
             Fields = document.Fields,
+            Stated = document.Stated,
             Lines = [.. document.Lines.Select(Line)],
         };
     }
@@ -64,6 +65,7 @@ public static class DocumentInputs
             Unit = line.Unit,
             UnitPrice = line.UnitPrice,
             DiscountPercent = line.DiscountPercent,
+            StatedAmount = line.StatedAmount,
             TaxCase = line.OwnTaxCase,
             RateClass = line.RateClass,
             SourceLineId = line.SourceLineId,

@@ -535,16 +535,17 @@ internal sealed class DocumentEditor(
             SupplyDateTo = null,
             DueDate = null,
             BuyerReference = original.BuyerReference == original.Contact?.BuyerReference ? null : original.BuyerReference,
+            Stated = null,
             ValidUntil = original.ValidUntil is { } until ? today.AddDays(Math.Max(0, until.DayNumber - original.DocumentDate.DayNumber)) : null,
             Fields = ForCopy(input.Fields, type.Fields),
-            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null, Fields = ForCopy(l.Fields, type.LineFields) })],
+            Lines = [.. input.Lines.Select(l => l with { Id = null, SourceLineId = null, StatedAmount = null, Fields = ForCopy(l.Fields, type.LineFields) })],
         };
 
         // a promised day or the number of a confirmation belongs to the one document
         static IReadOnlyDictionary<string, JsonElement>? ForCopy(IReadOnlyDictionary<string, JsonElement>? fields, IReadOnlyList<DocumentFieldDefinition> definitions) =>
-            fields is null || !definitions.Any(d => d.OnlyThisDocument)
+            fields is null || !definitions.Any(d => d.OnlyThisDocument || d.Fixed)
                 ? fields
-                : fields.Where(f => !definitions.Any(d => d.OnlyThisDocument && d.Key == f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
+                : fields.Where(f => !definitions.Any(d => (d.OnlyThisDocument || d.Fixed) && d.Key == f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
     }
 
     public async Task<DocumentInput> PrepareAsync(string typeId, PrepareInput prepare, DocumentDefaults? defaults = null, CancellationToken ct = default)

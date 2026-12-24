@@ -50,8 +50,11 @@ public sealed record DocumentTotals(decimal LinesTotal, decimal Discount, decima
     /// </summary>
     public decimal Rounding { get; init; }
 
-    /// <summary>The amount to pay: <see cref="Gross"/> plus <see cref="Rounding"/> (BT-115 before prepaid amounts).</summary>
-    public decimal Payable => Gross + Rounding;
+    /// <summary>What was paid before, as the partner states it on its own paper (BT-113, W-04); 0 on every document of the company.</summary>
+    public decimal Prepaid { get; init; }
+
+    /// <summary>The amount to pay: <see cref="Gross"/> plus <see cref="Rounding"/> less <see cref="Prepaid"/> (BT-115).</summary>
+    public decimal Payable => Gross + Rounding - Prepaid;
 }
 
 /// <summary>

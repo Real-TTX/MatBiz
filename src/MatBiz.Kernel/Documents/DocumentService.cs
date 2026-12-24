@@ -96,6 +96,7 @@ internal sealed partial class DocumentService(
                 ContactId = d.ContactAppId,
                 ContactName = d.ContactName,
                 Subject = d.Subject,
+                PartnerNumber = d.PartnerNumber,
                 NetTotal = unpriced.Contains(d.TypeId) ? 0m : d.NetTotal,
                 GrossTotal = unpriced.Contains(d.TypeId) ? 0m : d.GrossTotal,
                 Currency = d.Currency,
@@ -141,6 +142,7 @@ internal sealed partial class DocumentService(
                     || EF.Functions.ILike(d.Subject ?? string.Empty, pattern)
                     || EF.Functions.ILike(d.Reference ?? string.Empty, pattern)
                     || EF.Functions.ILike(d.ContactName ?? string.Empty, pattern)
+                    || EF.Functions.ILike(d.PartnerNumber ?? string.Empty, pattern)
 
                     // a delivery note is looked for by the number of its order, by whoever may read orders
                     || (bySource.Contains(d.TypeId) && db.Set<DocumentLink>().Any(l => l.Kind == DocumentLinkKind.Successor && l.ToDocumentId == d.Id
