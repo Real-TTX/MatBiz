@@ -21,6 +21,7 @@ Datenbank, ohne Reflection (trimmbar, `IsAotCompatible`).
 | `Companies.*` | Stammdaten einer Firma: `Slug` (Kürzel aus dem Namen), `Iban` (Prüfsumme modulo 97), `Bic` (Form), `SenderLine` (Absenderzeile), `LogoImage` (Art eines Logos an seinen ersten Bytes, SVG ohne Skript) |
 | `Transfer.*` | CSV wie Tabellenprogramme: `Csv` (Lesen mit `;`, `,` oder Tab, Anführungszeichen, Umbruch in der Zelle, UTF-8/UTF-16/Windows-1252, Zeile der Datei je Datensatz; Schreiben mit `;`, BOM, Zellen gegen Formeln entschärft, Zahlen bleiben Zahlen), `ImportValue` (Zahlen deutsch und international, Ja/Nein, Enums), `ColumnMatch.AutoMap` (Spalte zu Feld über Name, Bezeichnung, Alias) |
 | `Payments.*` | Zahlungen und Mahnen (V-10): Stand eines Postens und Verteilung einer Zahlung, älteste Fälligkeit zuerst (`SettlementRules`), Skonto innerhalb der Frist und seine Aufteilung auf Steuerfall und Satz (`CashDiscountRules`), nächste Mahnstufe, Abzug eines Guthabens, Zinsen (`DunningRules`) |
+| `Reports.*` | Auswertungen (W-05): Tage von Woche, Monat, Quartal und Geschäftsjahr, Zeitraum davor und Vorjahr (angebrochen bis zum selben Tag), Punkte einer Reihe samt ihren Tagen im Vorjahr, Veränderung und Anteil (`PeriodRules`) |
 | `Staff.*` | Personal (E-13, Abschnitt „Staff“): Stunden einer Zeit ohne Pause, vorgeschlagene Pause, Arbeitstage nach Wochenmuster ohne Feiertage, Zahlen eines Jahres (`StaffRules`, `StaffYear`), `AbsenceKind`, `AbsenceStatus` |
 
 ## Tax
