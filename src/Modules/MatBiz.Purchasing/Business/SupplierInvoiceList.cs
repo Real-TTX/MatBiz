@@ -99,7 +99,7 @@ public static class SupplierInvoiceList
         var kind = request.Filters.GetValueOrDefault(KindFilter);
         return DocumentLists.Query(kind == CreditNoteKind ? PurchasingDocuments.CreditNote : PurchasingDocuments.Invoice, request, definition, today) with
         {
-            AlsoTypes = kind is null ? [PurchasingDocuments.CreditNote] : [],
+            AlsoTypes = kind is null && status != Overdue ? [PurchasingDocuments.CreditNote] : [],
             States = status switch
             {
                 Draft => [PurchaseInvoiceStates.Draft],
@@ -109,7 +109,9 @@ public static class SupplierInvoiceList
                 Cancelled => [PurchaseInvoiceStates.Cancelled],
                 _ => [],
             },
-            DueBefore = status == Overdue ? today : null,
+
+            // what a supplier owes us is never overdue here: nobody pays it (one with a day to pay by has open money too, only below zero)
+            DueBefore = status != Overdue ? null : kind == CreditNoteKind ? DateOnly.MinValue : today,
         };
     }
 }

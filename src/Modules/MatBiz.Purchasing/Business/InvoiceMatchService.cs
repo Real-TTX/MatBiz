@@ -128,14 +128,16 @@ public sealed class InvoiceMatchService
             Revision = document.Revision,
             Lines =
             [
-                .. compared.Select(c =>
+                .. compared.Select((c, i) =>
                 {
                     var result = isDraft ? c.Result : results.GetValueOrDefault(c.Line.Id, InvoiceMatchResult.Ok);
                     var shown = c with { Result = result };
                     return new InvoiceLineMatchDto
                     {
                         LineId = c.Line.Id,
-                        Position = c.Line.Position,
+
+                        // the item lines are counted, as the view and the checks do
+                        Position = i + 1,
                         ItemNumber = c.Line.ItemNumber ?? PurchaseReader.TextOf(c.Line.Fields, PurchasingDocuments.SupplierSku),
                         Name = c.Line.Name,
                         Quantity = c.Line.Quantity,
@@ -166,13 +168,14 @@ public sealed class InvoiceMatchService
         var billed = await InvoiceMatching.BilledAsync(_context.Db, [.. lines.Select(l => l.LineId)], document.Id, ct);
         var matched = matches.Values.Select(m => m.OrderLineId).ToHashSet();
         var back = document.TypeId == PurchasingDocuments.CreditNote;
+        var places = lines.GroupBy(l => l.DocumentId).SelectMany(o => o.Select((l, i) => (l.LineId, Place: i + 1))).ToDictionary(l => l.LineId, l => l.Place);
         return
         [
             .. lines.Where(l => matched.Contains(l.LineId)
                     || (back ? billed.GetValueOrDefault(l.LineId) > 0m : Math.Max(l.Taken, l.Phase == DocumentPhase.Cancelled ? 0m : l.Quantity) > billed.GetValueOrDefault(l.LineId)))
                 .Take(MostCandidates)
                 .Select(l => new MatchCandidateDto(
-                    l.LineId, l.DocumentId, l.Number, l.Position, l.ItemId, l.ItemNumber, l.Name, l.Unit, l.Quantity, l.Taken, billed.GetValueOrDefault(l.LineId))),
+                    l.LineId, l.DocumentId, l.Number, places[l.LineId], l.ItemId, l.ItemNumber, l.Name, l.Unit, l.Quantity, l.Taken, billed.GetValueOrDefault(l.LineId))),
         ];
     }
 }

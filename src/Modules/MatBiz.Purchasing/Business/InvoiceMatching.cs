@@ -204,10 +204,13 @@ internal sealed class InvoiceMatching(PurchasingContext context)
                 same = [only];
             }
 
-            if (same.Count == 0 && named.Count > 0 && !back)
+            if (same.Count == 0 && !back)
             {
-                // the order it names has this line, but all of it is billed: that is what the comparison has to say, not "no order"
-                same = Same(line, [.. orderLines.Where(l => named.Contains(l.DocumentId))]);
+                // the goods were ordered, but all of them are billed: that is what the comparison has to say, not "no order"; without a number of an order the
+                // newest one something was billed of
+                same = Same(line, named.Count > 0
+                    ? [.. orderLines.Where(l => named.Contains(l.DocumentId))]
+                    : [.. orderLines.Where(l => billed.GetValueOrDefault(l.LineId) + used.GetValueOrDefault(l.LineId) > 0m).Reverse()]);
             }
 
             var best = same.FirstOrDefault(l => Rest(l, back) == wanted) ?? same.FirstOrDefault(l => Rest(l, back) >= wanted) ?? same.MaxBy(l => Rest(l, back));

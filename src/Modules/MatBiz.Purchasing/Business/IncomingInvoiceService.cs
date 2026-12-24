@@ -8,6 +8,7 @@ using MatBiz.Contracts.Purchasing;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Files;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Documents.Editing;
 using MatBiz.Purchasing.Models;
@@ -436,12 +437,14 @@ public sealed partial class IncomingInvoiceService
         }
 
         var company = await _context.CompanyAsync(ct);
-        var full = InvoiceMapping.Onto(bare, read, await _context.Taxes.ForCompanyAsync(ct), company.SmallBusiness, await ItemsAsync(read, import.SupplierId, ct), _context.Actor.Language);
+        var profile = await _context.Taxes.ForCompanyAsync(ct);
         try
         {
+            var full = InvoiceMapping.Onto(bare, read, profile, company.SmallBusiness, await ItemsAsync(read, import.SupplierId, ct), _context.Actor.Language);
             return await _context.Documents.CreateAsync(type, full, ct);
         }
-        catch (BizException e) when (e.Code is not SupplierInvoiceHandler.AlreadyImported and not "forbidden" and not "module_off" and not "no_company")
+        catch (Exception e) when (e is OverflowException
+            || (e is BizException { Code: not SupplierInvoiceHandler.AlreadyImported and not "forbidden" and not "module_off" and not "no_company" }))
         {
             // the file says something no document can hold (a price of a hundred digits): the person has the file and a draft to write it into
             return await _context.Documents.CreateAsync(type, bare, ct);
@@ -475,7 +478,7 @@ public sealed partial class IncomingInvoiceService
 
     /// <summary>
     /// The contact the seller of a paper is: by its VAT id, else its IBAN, else its name; of several the suppliers first, and only one that is certain among
-    /// them. Nobody is created.
+    /// them. An account or a name never decides against a VAT id that says somebody else. Nobody is created.
     /// </summary>
     private async Task<(Guid? Supplier, string? By)> SupplierOfAsync(ReadPartyDto? seller, CancellationToken ct)
     {
@@ -499,7 +502,7 @@ public sealed partial class IncomingInvoiceService
                 same = [.. same.Where(c => string.Equals(c.Name.Trim(), seller.Name?.Trim(), StringComparison.OrdinalIgnoreCase))];
             }
 
-            if (same is [var only])
+            if (same is [var only] && (by == ContactMatch.ByVatId || !await IsOtherAsync(only.AppId, seller, ct)))
             {
                 return (only.AppId, by);
             }
@@ -507,6 +510,11 @@ public sealed partial class IncomingInvoiceService
 
         return (null, null);
     }
+
+    /// <summary>Whether the paper and the contact both have a VAT id, and not the same one.</summary>
+    private async Task<bool> IsOtherAsync(Guid contact, ReadPartyDto seller, CancellationToken ct) =>
+        VatId.IsPlausible(seller.VatId) && VatId.Normalize((await _context.Contacts.SnapshotAsync(contact, null, ct))?.VatId) is { Length: > 0 } known
+        && known != VatId.Normalize(seller.VatId);
 
     /// <summary>Our items of the lines of a paper: by the supplier's number in its conditions, by the barcode, by our own number, by what was ordered.</summary>
     private async Task<IReadOnlyDictionary<int, PaperItem>> ItemsAsync(ReadInvoiceDto read, Guid? supplier, CancellationToken ct)

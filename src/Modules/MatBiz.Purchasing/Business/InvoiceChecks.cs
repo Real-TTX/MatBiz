@@ -85,6 +85,12 @@ public static class InvoiceCheckCodes
     /// <summary>The account on the invoice is none of the supplier's.</summary>
     public const string IbanUnknown = "iban_unknown";
 
+    /// <summary>The supplier was recognised by the account, and the paper names somebody else.</summary>
+    public const string SupplierDiffers = "supplier_differs";
+
+    /// <summary>The cash discount of the paper is for a part of the invoice, so it was not taken over.</summary>
+    public const string DiscountOfPart = "discount_of_part";
+
     /// <summary>The start of the codes of the match (<c>match_price</c>, <c>match_quantity</c>, <c>match_not_received</c>, <c>match_no_order</c>).</summary>
     public const string Match = "match_";
 
@@ -191,6 +197,18 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
             validation.Add(InvoiceCheckCodes.SupplierByName, "purchasing.Check.SupplierByName", nameof(DocumentInput.ContactId), blocking: false);
         }
 
+        if (import is { SupplierBy: Contracts.Contacts.ContactMatch.ByIban, SupplierId: { } byAccount } && byAccount == document.ContactId
+            && read.Seller?.Name is { } named && NameKey(named) is { Length: > 0 } key && key != NameKey(document.Contact?.Name))
+        {
+            validation.Add(InvoiceCheckCodes.SupplierDiffers, "purchasing.Check.SupplierDiffers", nameof(DocumentInput.ContactId), blocking: false, args: named.Trim());
+        }
+
+        if (read.CashDiscountBase is { } part)
+        {
+            validation.Add(InvoiceCheckCodes.DiscountOfPart, "purchasing.Check.DiscountOfPart", nameof(DocumentInput.CashDiscountPercent), blocking: false,
+                args: PurchasingText.Money(part, document.Currency, context.Actor.Language));
+        }
+
         if ((read.Totals?.Payable ?? read.Totals?.Gross) is { } payable && payable != document.Totals.Payable && document.Lines.Count > 0)
         {
             validation.Add(
@@ -262,10 +280,12 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
             return VatId.Normalize(buyer.VatId) == VatId.Normalize(company.VatId);
         }
 
-        static string Key(string? name) => string.Concat((name ?? string.Empty).Where(char.IsLetterOrDigit)).ToUpperInvariant();
-        var (theirs, ours) = (Key(buyer.Name), Key(company.Name));
+        var (theirs, ours) = (NameKey(buyer.Name), NameKey(company.Name));
         return theirs.Length > 0 && ours.Length > 0 && (theirs.Contains(ours, StringComparison.Ordinal) || ours.Contains(theirs, StringComparison.Ordinal));
     }
+
+    /// <summary>A name to compare: its letters and digits in upper case.</summary>
+    private static string NameKey(string? name) => string.Concat((name ?? string.Empty).Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     private async Task<InvoiceImport?> ImportAsync(DocumentDto document, CancellationToken ct) =>
         context.Importing is { } importing && importing.DocumentAppId == document.Id
