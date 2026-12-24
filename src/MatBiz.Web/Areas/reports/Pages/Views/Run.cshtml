@@ -1,0 +1,106 @@
+@page
+@model MatBiz.Web.Areas.Reports.Pages.Views.RunModel
+@using MatBiz.Contracts.Home
+@using MatBiz.Contracts.Reports
+@using MatBiz.Reports
+@using MatBiz.Web.Areas.Reports
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    var view = Model.View;
+    ViewData["Title"] = view.Name;
+    ViewData["PageSub"] = view.Summary;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["reports.Module.Name"].Value, ReportsModule.Pages), (view.Name, null) };
+    ViewData["ActiveHref"] = ReportsModule.Pages;
+}
+@section TopActions {
+    @if (Model.MayExport && Model.Result is { Rows.Count: > 0 })
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ReportsModule.ViewPages/Run?handler=Csv&amp;id=@view.Id" id="reports-view-csv" download>@UiHtml.Icon("download")<span>@L["reports.View.Csv"]</span></a>
+    }
+    @if (view.MayEdit)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ReportAddress.Edit(view.Id)" id="reports-view-edit">@UiHtml.Icon("edit")<span>@L["reports.View.Edit"]</span></a>
+    }
+}
+@if (Model.Error is { } error)
+{
+    <div class="mat-alert mat-alert--warning" role="alert" id="reports-view-error">
+        <div class="mat-alert__body">@error</div>
+    </div>
+    return;
+}
+@{
+    var result = Model.Result!;
+    var measure = result.Columns[1].Title;
+    string Cell(ReportColumnDto column, ReportRowDto row) => column.Key switch
+    {
+        "value" => ReportView.Value(row.Value, result.Currency, result.IsCount),
+        "compared" => ReportView.Value(row.Compared, result.Currency, result.IsCount),
+        "change" => ReportView.Change(row.Change),
+        _ => ReportView.Share(row.Share),
+    };
+    string? Href(ReportRowDto row) => row.Facts is null ? null : ReportAddress.Facts(row.Facts.Select(f => (f.Key, (string?)f.Value)));
+}
+@if (result.Rows.Count == 0)
+{
+    <div class="mat-card">
+        <div class="mat-empty" id="reports-view-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon(ReportsModule.ReportsIcon)</span>
+            <div class="mat-empty__title">@L["reports.View.Empty.Title"]</div>
+            <p>@L["reports.View.Empty.Text", ReportView.Day(result.Period.From), ReportView.Day(result.Period.To)]</p>
+        </div>
+    </div>
+}
+@if (result.LeftOut > 0)
+{
+    <p class="mat-muted" id="reports-left-out">@L[result.LeftOut == 1 ? "reports.LeftOut.One" : "reports.LeftOut.Many", result.LeftOut] <a href="@ReportAddress.LeftOut(result.Period.From, result.Period.To, ReportView.KindOf(view.Definition.Measure))">@L["reports.LeftOut.Show"]</a></p>
+}
+@if (result.Chart is { } chart)
+{
+    <section class="mat-card" id="reports-view-chart" data-display="@view.Definition.Display">
+        <div class="mat-card__head"><h2 class="mat-card__title">@measure</h2></div>
+        <partial name="~/Pages/Shared/_BizChart.cshtml" model="@(new BizChart(measure, ReportView.Short(chart)) { Category = result.Columns[0].Title, Total = chart.Type == ChartType.Ring ? ReportView.Value(result.Total?.Value, result.Currency, result.IsCount) : null })" />
+    </section>
+}
+@if (result.Rows.Count > 0)
+{
+    <section class="mat-card" id="reports-view-table">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title mat-flex-grow">@(result.Period.Kind == MatBiz.Domain.Reports.PeriodKind.Custom ? ReportView.Day(result.Period.From) + " \u2013 " + ReportView.Day(result.Period.To) : result.Period.Name)</h2>
+        </div>
+        <mat-table caption="@view.Name">
+            <thead>
+                <tr>
+                    @foreach (var column in result.Columns)
+                    {
+                        <th scope="col" class="@(column.Numeric ? "mat-num" : null)">@column.Title</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in result.Rows)
+                {
+                    <tr>
+                        <td class="mat-table__primary" data-label="@result.Columns[0].Title">@row.Name</td>
+                        @foreach (var column in result.Columns.Skip(1))
+                        {
+                            <td class="mat-num mat-nowrap" data-label="@column.Title" data-column="@column.Key">@if (column.Key == "value" && row.Value is not null && Href(row) is { } href) { <a href="@href">@Cell(column, row)</a> } else { @Cell(column, row) }</td>
+                        }
+                    </tr>
+                }
+                @* the last row and not a tfoot: on a phone MatUi lays out the rows of the body only *@
+                @if (result.Total is { } total)
+                {
+                    <tr data-total>
+                        <td class="mat-table__primary" data-label="@result.Columns[0].Title"><strong>@L["home.Chart.Total"]</strong></td>
+                        @foreach (var column in result.Columns.Skip(1))
+                        {
+                            <td class="mat-num mat-nowrap" data-label="@column.Title" data-column="@column.Key"><strong>@Cell(column, total)</strong></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </section>
+}

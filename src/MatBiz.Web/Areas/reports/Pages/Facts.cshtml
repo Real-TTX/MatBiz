@@ -1,0 +1,48 @@
+@page
+@model MatBiz.Web.Areas.Reports.Pages.FactsModel
+@using MatBiz.Contracts.Reports
+@using MatBiz.Reports
+@using MatBiz.Web.Areas.Reports
+@using MatBiz.Web.Documents
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["reports.Facts.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["reports.Module.Name"].Value, ReportsModule.Pages), (L["reports.Facts.Title"].Value, null) };
+    ViewData["ActiveHref"] = ReportsModule.Pages;
+    var list = Model.List;
+    var language = MatBiz.Kernel.Texts.BizLanguages.Current;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<FactDto>("date", @<span class="mat-nowrap">@ReportView.Day(item.Date)</span>),
+            BizTable.Column<FactDto>("document", @<text>@if (Model.Document(item) is { } href) { <a href="@href">@Model.Name(item)</a> } else { @Model.Name(item) }</text>),
+            BizTable.Column<FactDto>("kind", @<text>@L["reports.Kind." + item.Kind]</text>),
+            BizTable.Column<FactDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<FactDto>("item", @<text>@(item.ItemName ?? "\u2013")@if (item.ItemNumber is not null) { <span class="mat-hint mat-d-block">@item.ItemNumber</span> }</text>),
+            BizTable.Column<FactDto>("quantity", @<span class="mat-nowrap">@(item.Quantity == 0m ? "\u2013" : DocumentFormat.QuantityText(item.Quantity, language))</span>),
+            BizTable.Column<FactDto>("tax", @<text>@(item.TaxCase is { } tax ? Model.TaxCases.GetValueOrDefault(tax, tax) : "\u2013")@if (item.TaxPercent is > 0m) { <text> @DocumentFormat.PercentSign(item.TaxPercent.Value, language)</text> }</text>),
+            BizTable.Column<FactDto>("amount", @<span class="mat-nowrap">@ReportView.Value(item.Amount, item.Currency)</span>),
+        ]);
+}
+@section TopActions {
+    @if (Model.MayRebuild)
+    {
+        <form method="post" asp-page-handler="Rebuild">
+            <button type="submit" class="mat-btn mat-btn--secondary" id="reports-rebuild">@UiHtml.Icon("refresh")<span>@L["reports.Rebuild.Action"]</span></button>
+        </form>
+    }
+}
+<div class="mat-list" data-facts>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(ReportsModule.ReportsIcon, L["reports.Facts.Empty.Title"].Value, L["reports.Facts.Empty.Text"].Value)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

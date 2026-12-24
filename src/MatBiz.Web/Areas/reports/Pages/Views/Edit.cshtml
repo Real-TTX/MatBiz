@@ -1,0 +1,53 @@
+@page
+@model MatBiz.Web.Areas.Reports.Pages.Views.EditModel
+@using MatBiz.Contracts.Reports
+@using MatBiz.Reports
+@using MatBiz.Web.Areas.Reports
+@using MatBiz.Web.Areas.Reports.Pages.Views
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = L[stored is null ? "reports.Views.New" : "reports.Views.Change"].Value;
+    ViewData["Title"] = title;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["reports.Module.Name"].Value, ReportsModule.Pages), (title, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = ReportsModule.Pages;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="reports-view">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Name" label="@L["reports.Field.Name"]" value="@Model.Name" maxlength="100" required full />
+            <mat-field name="Measure" kind="select" label="@L["reports.Field.Measure"]" value="@Model.Measure" options="Model.Measures" required />
+            <mat-field name="GroupBy" kind="select" label="@L["reports.Field.GroupBy"]" value="@Model.GroupBy" options="Model.Groups" required />
+            <mat-field name="Period" kind="select" label="@L["reports.Field.Period"]" value="@Model.Period" options="@(EditModel.Named(ReportPeriods.All, "reports.Rolling."))" required />
+            <mat-field name="Compare" kind="select" label="@L["reports.Field.Compare"]" value="@Model.Compare" options="@(EditModel.Named(ReportCompares.All, "reports.Compare."))" required />
+            <mat-field name="From" kind="date" label="@L["reports.Field.From"]" value="@DocumentFormat.Iso(Model.From)" show-if="Period" show-value="@ReportPeriods.Fixed" />
+            <mat-field name="To" kind="date" label="@L["reports.Field.To"]" value="@DocumentFormat.Iso(Model.To)" show-if="Period" show-value="@ReportPeriods.Fixed" />
+            <mat-field name="Display" kind="select" label="@L["reports.Field.Display"]" value="@Model.Display" options="@(EditModel.Named(ReportDisplays.All, "reports.Display."))" required />
+            @if (Model.MayShare)
+            {
+                <mat-field name="Shared" kind="switch" label="@L["reports.Field.Shared"]" value="@(Model.Shared ? "true" : "false")" />
+            }
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["reports.View.Only"]</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            @if (Model.SeesContacts)
+            {
+                <mat-field name="ContactId" kind="picker" label="@L["reports.Column.Contact"]" value="@Model.ContactId?.ToString("D")" options="Model.ChosenContact"
+                           picker="source-url=/reports/Views/Edit?handler=Contacts" placeholder="@L["reports.View.AllContacts"]" full />
+            }
+            <mat-field name="ItemId" kind="picker" label="@L["reports.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.ChosenItem"
+                       picker="source-url=/reports/Views/Edit?handler=Items" placeholder="@L["reports.View.AllItems"]" full
+                       show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
+            <mat-field name="TaxCase" kind="select" label="@L["reports.Column.TaxCase"]" value="@Model.TaxCase" options="Model.TaxCases" full
+                       show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
+        </div>
+    </div>
+    <mat-buttons save="@L["reports.View.Save"].Value" back="@(stored is null ? ReportsModule.Pages : ReportAddress.Run(stored.Id))" delete-handler="@(stored is null ? null : "Delete")" delete-confirm="@L["reports.Views.DeleteConfirm"]" />
+</form>

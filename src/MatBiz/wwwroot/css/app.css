@@ -5,6 +5,9 @@
 /* A card of the page "Verbindungen" that is two rows high (C-10, ConnectionCardSize.Tall): MatUi has a span of columns (mat-col-sm-2), none of rows. */
 @media (min-width: 601px) { .biz-tall { grid-row-end: span 2; } }
 
+/* The amount of a key figure on "Heute" stays in one line on a phone, where two tiles share the width (W-05). */
+@media (max-width: 480px) { [data-tile-kind="kpi"] .mat-stat__value { font-size: var(--mat-fs-xl); } }
+
 /* A button that looks like a link (the title of a line of a document, which saves the head before its page opens): like the link of a list, flush with
    the text below it, and on a phone the title of the card. MatUi has no such button yet (P-16); this rule goes when it has. */
 .biz-link { appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: start; color: var(--mat-accent-text); cursor: pointer; }

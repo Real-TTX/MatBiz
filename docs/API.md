@@ -458,6 +458,33 @@ Codes: `quantity_exceeds_open` (außer mit der Einstellung `purchasing.allowOver
 `purchasing.goods.reversed` (ohne Kosten) mit `purchasing.receive`. Das Lager bucht den Eingang mit dem Nettopreis der Position nach Rabatten; eine
 Bestellung in fremder Währung bucht die Menge ohne Wert (kein erfundener Kurs).
 
+### `reports` (Auswertungen, W-05)
+
+Umsatz, Auftragseingang, Zahlungen und Rechnungen eines Zeitraums, ihr Verlauf neben dem Vorjahr, beste Kunden und Artikel, eigene Ansichten. Rechte:
+`reports.read`, `reports.export` (CSV), `reports.manage` (Ansichten freigeben, neu einlesen). Dazu braucht jede Kennzahl das Leserecht des Moduls, aus dem
+sie kommt, und dieses Modul muss an sein: `revenue`, `invoices`, `average` und `top/items` `invoicing.read`, `orders` `sales.orders.read`, `payments`
+`payments.read`; Kunden (Rangliste, Gruppierung, Filter, Namen) `contacts.read`. Was jemand nicht sehen darf, fehlt in `summary` und `facts`; danach
+gefragt antwortet der Server `403 forbidden`.
+
+- Zeitraum in jeder Adresse: `period=week|month|quarter|year` mit `day` (`yyyy-MM-dd`, ohne: heute) oder `period=custom&from=…&to=…`. Quartal und Jahr folgen dem
+  Geschäftsjahr der Firma (Einstellung `reports.fiscalYearStartMonth`).
+- `GET reports/summary` (`SummaryDto`): je Kennzahl Wert, Zeitraum davor und Vorjahr mit der Veränderung als Anteil (`0.124` = 12,4 %; `null` ohne Basis über
+  null). Läuft der Zeitraum noch, gehen beide Vergleiche bis zum selben Tag (`previousTo`, `lastYearTo`). `average` ist `null` ohne Rechnung.
+- `GET reports/series?measure=revenue&grain=day|week|month|quarter` (`SeriesDto`; ohne `grain` passend zur Länge): je Punkt der Wert und der ganze Wert ein Jahr
+  früher; `value` ist `null`, solange der Punkt in der Zukunft liegt.
+- `GET reports/top/contacts`, `GET reports/top/items` (`take`, sonst die Einstellung `reports.topCount`): Umsatz und Anteil am ganzen Umsatz des Zeitraums.
+- `GET reports/facts` (Liste `reports.facts`): die Einzelwerte, aus denen jede Kennzahl besteht. Filter `kind` (`Revenue`, `OrderIntake`, `Payment`), `period`
+  (`2026-01-01..2026-12-31`), `contact`, `item` (Id oder `none`), `tax` (`taxable` oder `taxable:19`), `currency` (`own`, `other`).
+- `POST reports/rebuild` (`reports.manage`) liest alle Belege neu und antwortet `{ documents, changed }`; ein zweiter Lauf ändert nichts.
+- `GET/POST reports/views`, `GET/PUT/DELETE reports/views/{id}` (`revision`; `ViewInput`: Name, `shared`, `definition` mit Kennzahl, Gruppierung `month|quarter|contact|
+  item|taxCase`, Zeitraum `thisMonth` … `last12Months` oder `fixed` mit `from`/`to`, Vergleich `none|lastYear|previous`, Darstellung `bar|line|ring|table`, Filtern
+  `contactId`, `itemId`, `taxCase`). Man sieht die eigenen und die freigegebenen Ansichten, deren Kennzahl man sehen darf. `GET …/{id}/result` rechnet sie aus
+  (`ReportResultDto`), `GET …/{id}/csv` (`reports.export`) liefert dieselben Zeilen als Datei.
+
+Beträge sind in der Währung der Firma (`currency`); Belege in einer anderen zählt `leftOut`, addiert werden sie nie. Codes: `period_invalid`, `too_many_points`,
+`measure_unknown` (auch für eine Ansicht, deren Kennzahl es nicht mehr gibt), `group_invalid`, `filter_invalid`, `compare_invalid`, `display_invalid`, `required`,
+`too_long`, `only_owner`, `409 name_taken`, `409 conflict`.
+
 ### `staff` (Personal, E-13)
 
 Was jemand sieht, entscheidet der Dienst: die eigenen Daten mit `staff.self`, die aller mit `staff.read` (Abwesenheiten auch mit

@@ -20,6 +20,18 @@ public sealed class HomeViewOptions
 /// <param name="Todos">The first open points.</param>
 public sealed record HomeTodoCard(TileDto Tile, IReadOnlyList<TodoDto> Todos);
 
+/// <summary>What the partial <c>_BizChart</c> draws: the content of a card.</summary>
+/// <param name="Title">The title, for a screen reader; the head of the card shows it.</param>
+/// <param name="Chart">The labels and the series.</param>
+public sealed record BizChart(string Title, ChartTile Chart)
+{
+    /// <summary>What the labels are (<c>Kunde</c>); null for a period.</summary>
+    public string? Category { get; init; }
+
+    /// <summary>The sum of a ring, in its middle.</summary>
+    public string? Total { get; init; }
+}
+
 /// <summary>What the partials of "Heute" (<c>Pages/Shared/Home</c>) share: classes from tones and sizes, numbers for attributes.</summary>
 public static class HomeView
 {

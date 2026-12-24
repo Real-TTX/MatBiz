@@ -1,0 +1,146 @@
+@page
+@model MatBiz.Web.Areas.Reports.Pages.IndexModel
+@using MatBiz.Contracts.Reports
+@using MatBiz.Domain.Reports
+@using MatBiz.Invoicing
+@using MatBiz.Reports
+@using MatBiz.Web.Areas.Reports
+@using MatBiz.Web.Pages.Shared.Home
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["reports.Module.Name"].Value;
+    ViewData["OwnHead"] = true;
+    var sum = Model.Summary;
+    var period = sum.Period;
+    var figures = sum.Figures.Where(f => f.Measure != ReportMeasures.Average).ToList();
+    var average = sum.Figures.FirstOrDefault(f => f.Measure == ReportMeasures.Average);
+}
+@*
+    The reports (W-05): the head with the period and its switch as links (mat-seg, as on "Heute"), the key figures, each a link to its single values, the revenue beside the
+    year before, the best customers and items, the stored views.
+*@
+<div class="mat-page__head mat-flex-wrap" id="reports-head">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["reports.Module.Name"]</h1>
+        <p class="mat-page__sub" id="reports-period" data-from="@period.From.ToString("yyyy-MM-dd")" data-to="@period.To.ToString("yyyy-MM-dd")">@(period.Runs ? L["reports.Page.Runs", period.Name].Value : period.Name)</p>
+    </div>
+    <div class="mat-row mat-row--nowrap mat-gap-2">
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.Previous" aria-label="@L["reports.Page.Previous"]" data-tip="@L["reports.Page.Previous"]" id="reports-previous">@UiHtml.Icon("chevron-left")</a>
+        <nav class="mat-seg" aria-label="@L["home.Period.Label"]" id="reports-kinds">
+            @foreach (var kind in ReportAddress.Kinds)
+            {
+                var on = kind == period.Kind;
+                <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@ReportAddress.Page(kind)" aria-current="@(on ? "page" : null)" data-period="@ReportPeriods.NameOf(kind)">@L["home.Period." + kind]</a>
+            }
+        </nav>
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.Next" aria-label="@L["reports.Page.Next"]" data-tip="@L["reports.Page.Next"]" id="reports-next">@UiHtml.Icon("chevron-right")</a>
+    </div>
+</div>
+
+@if (!Model.Any)
+{
+    <div class="mat-card">
+        <div class="mat-empty" id="reports-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon(ReportsModule.ReportsIcon)</span>
+            @if (!Model.SeesFigures)
+            {
+                <div class="mat-empty__title">@L["reports.Empty.NoRight.Title"]</div>
+                <p>@L["reports.Empty.NoRight.Text"]</p>
+            }
+            else
+            {
+                <div class="mat-empty__title">@L["reports.Empty.Title"]</div>
+                <p>@L["reports.Empty.Text"]</p>
+                @if (Model.MayInvoice)
+                {
+                    <a class="mat-btn mat-btn--primary" href="@InvoicingModule.InvoicePages/Edit">@L["invoicing.New.Invoice"]</a>
+                }
+            }
+        </div>
+    </div>
+    return;
+}
+
+<div class="mat-stats" id="reports-figures">
+    @foreach (var f in figures)
+    {
+        <a class="mat-stat" href="@ReportAddress.Facts(ReportView.KindOf(f.Measure), period.From, period.To)" data-figure="@f.Measure" data-value="@HomeView.Invariant(f.Value)">
+            <span class="mat-stat__label">@f.Title</span>
+            <span class="mat-stat__value mat-nowrap">@ReportView.Value(f.Value, sum.Currency, f.IsCount)</span>
+            @if (f.IsCount && average?.Value is { } each)
+            {
+                <span class="mat-stat__delta mat-muted" data-figure-average>@L["reports.Page.Average", ReportView.Value(each, sum.Currency)]</span>
+            }
+            else if (!f.IsCount && f.LastYearChange is not null)
+            {
+                <span class="@ReportView.ChangeClass(f.LastYearChange)" data-change="lastYear">@L["reports.Page.ThanLastYear", ReportView.Change(f.LastYearChange)]</span>
+            }
+            @if (f.IsCount && sum.CancelledInvoices > 0)
+            {
+                <span class="mat-stat__delta mat-muted" data-figure-cancelled>@L["reports.Page.Cancelled", sum.CancelledInvoices]</span>
+            }
+            else if (!f.IsCount && period.Kind != PeriodKind.Year && f.PreviousChange is not null)
+            {
+                <span class="@ReportView.ChangeClass(f.PreviousChange)" data-change="previous">@ReportView.Change(f.PreviousChange) @ReportView.ThanBefore(period.Kind)</span>
+            }
+        </a>
+    }
+</div>
+@if (sum.LeftOut > 0)
+{
+    <p class="mat-muted" id="reports-left-out">@L[sum.LeftOut == 1 ? "reports.LeftOut.One" : "reports.LeftOut.Many", sum.LeftOut] <a href="@ReportAddress.LeftOut(period.From, period.To)">@L["reports.LeftOut.Show"]</a></p>
+}
+@if (Model.Series is { } series)
+{
+    <section class="mat-card" id="reports-chart" data-grain="@series.Grain">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title mat-flex-grow">@series.Title</h2>
+            <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@ReportAddress.Facts(FactKind.Revenue, period.From, period.To)" data-reports-facts>@L["reports.Facts.Title"]</a>
+        </div>
+        <partial name="~/Pages/Shared/_BizChart.cshtml" model="new BizChart(series.Title, ReportView.Chart(series))" />
+    </section>
+}
+@if (Model.Items is not null)
+{
+    <div class="mat-cols">
+        @if (Model.Contacts is { } contacts)
+        {
+            <div class="mat-col-12 mat-col-lg-6">
+                <partial name="_Ranking" model="new RankingCard(false, contacts, sum)" />
+            </div>
+        }
+        <div class="mat-col-12 @(Model.Contacts is null ? null : "mat-col-lg-6")">
+            <partial name="_Ranking" model="new RankingCard(true, Model.Items, sum)" />
+        </div>
+    </div>
+}
+<section class="mat-card" id="reports-views">
+    <div class="mat-card__head">
+        <h2 class="mat-card__title mat-flex-grow">@L["reports.Views.Title"]</h2>
+        <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ReportsModule.ViewPages/Edit" id="reports-view-new">@L["reports.Views.New"]</a>
+    </div>
+    @if (Model.Views.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["reports.Views.Empty"]</p></div>
+    }
+    else
+    {
+        <ul class="mat-itemlist">
+            @foreach (var v in Model.Views)
+            {
+                <li class="mat-item mat-item--wrap" data-view="@v.Id">
+                    <a class="mat-item__main" href="@ReportAddress.Run(v.Id)">
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@v.Name</span>
+                            <span class="mat-item__text">@v.Summary</span>
+                        </span>
+                        @if (v.Shared)
+                        {
+                            <span class="mat-item__end"><span class="mat-pill mat-pill--plain">@L["reports.Views.Shared"]</span></span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</section>

@@ -22,6 +22,7 @@
   "home.Todos.All": "Alle Aufgaben",
   "home.Todos.Count": "{0} offen",
   "home.Chart.Category": "Zeitraum",
+  "home.Chart.Total": "Summe",
   "home.List.State": "Stand",
   "home.List.Empty": "Noch keine Einträge.",
   "home.Error.TileId": "Bitte die Kennung einer Kachel mit höchstens 100 Zeichen angeben.",

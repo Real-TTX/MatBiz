@@ -22,6 +22,7 @@
   "home.Todos.All": "All tasks",
   "home.Todos.Count": "{0} open",
   "home.Chart.Category": "Period",
+  "home.Chart.Total": "Total",
   "home.List.State": "State",
   "home.List.Empty": "No entries yet.",
   "home.Error.TileId": "Please give the id of a tile with at most 100 characters.",

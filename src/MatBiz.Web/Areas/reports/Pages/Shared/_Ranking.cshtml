@@ -1,0 +1,47 @@
+@model MatBiz.Web.Areas.Reports.RankingCard
+@using MatBiz.Contracts.Reports
+@using MatBiz.Web.Areas.Reports
+@using MatBiz.Web.Documents
+@{
+    var part = Model.Items ? "Items" : "Contacts";
+    var title = L["reports.Top." + part].Value;
+    var head = L[Model.Items ? "reports.Column.Item" : "reports.Column.Contact"].Value;
+    var (from, to) = (Model.Summary.Period.From, Model.Summary.Period.To);
+}
+<section class="mat-card" id="reports-top-@part.ToLowerInvariant()">
+    <div class="mat-card__head"><h2 class="mat-card__title">@title</h2></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="mat-card__body"><p class="mat-muted">@L["reports.Top.Empty"]</p></div>
+    }
+    else
+    {
+        <mat-table caption="@title">
+            <thead>
+                <tr>
+                    <th scope="col">@head</th>
+                    @if (Model.Items)
+                    {
+                        <th scope="col" class="mat-num">@L["reports.Column.Quantity"]</th>
+                    }
+                    <th scope="col" class="mat-num">@L["reports.Measure.revenue"]</th>
+                    <th scope="col" class="mat-num">@L["reports.View.Share"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr data-top="@row.Id">
+                        <td class="mat-table__primary" data-label="@head">@row.Name@if (row.Number is not null) { <span class="mat-hint mat-d-block">@row.Number</span> }</td>
+                        @if (Model.Items)
+                        {
+                            <td class="mat-num mat-nowrap" data-label="@L["reports.Column.Quantity"]">@DocumentFormat.QuantityText(row.Quantity, MatBiz.Kernel.Texts.BizLanguages.Current)</td>
+                        }
+                        <td class="mat-num mat-nowrap" data-label="@L["reports.Measure.revenue"]"><a href="@ReportAddress.Facts(FactKind.Revenue, from, to, Model.Items ? null : row.Id.ToString("D"), Model.Items ? row.Id.ToString("D") : null)">@ReportView.Value(row.Amount, Model.Summary.Currency)</a></td>
+                        <td class="mat-num mat-nowrap" data-label="@L["reports.View.Share"]">@ReportView.Share(row.Share)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    }
+</section>
