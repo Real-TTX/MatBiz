@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Host.Pages.OtherCompanyModel
+@{
+    // Drawn by FormCompanyGuard in place of the page a form was sent to (D-04): one sentence, and the button that switches back and sends the form on.
+    ViewData["Title"] = L["host.OtherCompany.Title"].Value;
+    ViewData["Width"] = "narrow";
+    var refusal = Model.Refusal;
+}
+<div class="mat-stack" id="other-company">
+    <div class="mat-alert mat-alert--warning" role="alert">
+        @UiHtml.Icon("briefcase")
+        <div class="mat-alert__body">@refusal.Message</div>
+    </div>
+    @if (refusal.Target is { } target)
+    {
+        <form method="post" action="/Company/Resume?company=@target.Id&amp;to=@Uri.EscapeDataString(refusal.Address)" asp-antiforgery="true" id="resume-form">
+            @foreach (var (name, value) in Model.Fields)
+            {
+                <input type="hidden" name="@name" value="@value" />
+            }
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("check")<span>@(refusal.IsKnown ? L["host.OtherCompany.Resume", target.Name] : L["host.OtherCompany.SendHere", target.Name])</span></button>
+            </div>
+        </form>
+    }
+</div>

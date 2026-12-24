@@ -1,7 +1,7 @@
 /* MatBiz as an installable app (K-23), on every page of the host's layouts (a static file: the content security policy forbids inline script).
    - Registers the service worker sw.js with the version of the build (data-sw on <html>: <build>-<hash of MatUi's sprite>).
    - Clears the kept pages (they hold the data of one person in one company): on the sign-in page (data-clear-kept on <html>), before
-     signing out (POST /Account/Logout) and before switching the company (POST /Company/Switch).
+     signing out (POST /Account/Logout) and before switching the company (POST /Company/Switch, POST /Company/Resume).
    - Without a connection: the banner "Keine Verbindung" of the frame, a kept copy says from when it is, the page reloads when the connection
      is back, and a form is not sent (nothing would be saved; the page and what was typed stay).
    Its words come from the text catalogue as attributes of <html> (data-net-*, ShellRoot). */
@@ -57,7 +57,7 @@
   function changesWhoseData(form) {
     var path;
     try { path = new URL(form.action, location.href).pathname.toLowerCase(); } catch (e) { return false; }
-    return path === '/account/logout' || path === '/company/switch';
+    return path === '/account/logout' || path === '/company/switch' || path === '/company/resume';
   }
 
   // ------------------------------------------------------------------------------------------------ without a connection

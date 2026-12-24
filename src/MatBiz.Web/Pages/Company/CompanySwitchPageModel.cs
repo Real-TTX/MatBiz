@@ -5,8 +5,8 @@ using MatUi.Razor;
 namespace MatBiz.Web.Pages.Company;
 
 /// <summary>
-/// The base of the two ways into another company: <c>POST /Company/Switch</c> (the choice of the shell) and <c>GET /Company/Open/{companyId}</c>
-/// (a link of the desktop client). Both check that the person may work there, keep the wish in the cookie
+/// The base of the ways into another company: <c>POST /Company/Switch</c> (the choice of the shell), <c>GET /Company/Open/{companyId}</c> (a link
+/// of the desktop client) and <c>POST /Company/Resume</c> (a form that goes on in the company it was drawn for). They check that the person may work there, keep the wish in the cookie
 /// <see cref="CompanyResolver.CookieName"/> (only the company's id; the host checks it again on every request) and note it as the last one used.
 /// </summary>
 public abstract class CompanySwitchPageModel(IBizHost host, CompanyResolver resolver, CompanyMemberService members) : UiPageModel
@@ -44,8 +44,15 @@ public abstract class CompanySwitchPageModel(IBizHost host, CompanyResolver reso
             return false;
         }
 
+        // the browser works there already: there is nothing to note (the desktop client opens every page through such a link)
+        var isOpen = actor.CompanyId == company.Id;
+        if (isOpen && Guid.TryParse(Request.Cookies[CompanyResolver.CookieName], out var kept) && kept == company.AppId)
+        {
+            return true;
+        }
+
         Remember(Response, company.AppId, Request.IsHttps);
-        if (actor.PersonId is { } personId)
+        if (!isOpen && actor.PersonId is { } personId)
         {
             await members.TouchAsync(personId, company.Id, ct);
         }

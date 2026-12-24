@@ -58,7 +58,8 @@ public static class ClientApi
 
         var signedIn = guard(api.MapGroup(string.Empty))
             .RequireRateLimiting(CallPolicy)
-            .AddEndpointFilter(IdempotencyFilter.InvokeAsync);
+            .AddEndpointFilter(IdempotencyFilter.InvokeAsync)
+            .AddEndpointFilter(NulGuard.Filter);
 
         foreach (var map in KernelApis())
         {

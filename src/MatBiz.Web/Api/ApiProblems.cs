@@ -27,7 +27,7 @@ public static class ApiProblems
     /// <summary>The status of a code: 400, 401, 403, 404, 409, 413, 429, else 422.</summary>
     public static int StatusOf(string code) => code switch
     {
-        ApiCodes.InvalidJson => StatusCodes.Status400BadRequest,
+        ApiCodes.InvalidJson or NulGuard.Code => StatusCodes.Status400BadRequest,
         ApiCodes.Unauthorized => StatusCodes.Status401Unauthorized,
         ApiCodes.Forbidden or ApiCodes.CompanyForbidden => StatusCodes.Status403Forbidden,
         ApiCodes.NotFound or ApiCodes.ModuleOff or "no_company" or "module_unknown" => StatusCodes.Status404NotFound,

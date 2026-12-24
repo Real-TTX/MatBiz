@@ -10,6 +10,16 @@
 // only the answer to the last choice and only fields nobody changed since the question; a post waits for it. A cleared item takes its number and
 // the source of its price with it. After a change it asks ?handler=Calculate for the amount and the price, when the price is still the editor's.
 (() => {
+    // the browser works in another company than the one this page was opened in: said once, sending the page says it again with the way back
+    let told = false;
+    const otherCompany = async response => {
+        const problem = await response.json().catch(() => null);
+        if (problem?.code === 'other_company' && !told) {
+            told = true;
+            window.MatUi?.toast?.(problem.detail, { tone: 'warning' });
+        }
+    };
+
     const post = async (form, url) => {
         const response = await fetch(url, {
             method: 'POST',
@@ -17,6 +27,10 @@
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
         });
+        if (response.status === 409) {
+            await otherCompany(response);
+        }
+
         if (!response.ok && response.status !== 422) {
             throw new Error('documents: ' + response.status);
         }

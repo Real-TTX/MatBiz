@@ -3,6 +3,7 @@
   "api.Error.CompanyForbidden": "You may not work in this company.",
   "api.Error.NotFound": "There is no such thing here.",
   "api.Error.InvalidJson": "The body of the request is no valid JSON.",
+  "api.Error.InvalidValue": "The request contains a character that is not allowed here.",
   "api.Error.TooLarge": "The request is too large (at most {0} MB).",
   "api.Error.RateLimited": "Too many requests. Wait a minute and try again.",
   "api.Error.Server": "An error happened on the server.",

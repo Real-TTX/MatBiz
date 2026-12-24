@@ -9,6 +9,9 @@ public sealed class RequestCompany
     /// <summary>The key of the company; null when the request works in none.</summary>
     public long? CompanyId { get; set; }
 
+    /// <summary>The id of that company outside the database; null when the request works in none.</summary>
+    public Guid? AppId { get; set; }
+
     /// <summary>The rights of the person of the request in that company (K-03, <c>IRightsResolver</c>); empty until resolved.</summary>
     public IReadOnlySet<string> Rights { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 }

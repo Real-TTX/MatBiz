@@ -127,17 +127,16 @@ public sealed class CompanyMemberService
         }
     }
 
-    /// <summary>Notes that the person chose the company now (the resolver takes the latest when nothing else is asked for); nothing without a membership.</summary>
+    /// <summary>
+    /// Notes that the person chose the company now (the resolver takes the latest when nothing else is asked for); nothing without a membership. It
+    /// is no change of the membership: no revision, no line in the history of the company, none in the change log.
+    /// </summary>
     public async Task TouchAsync(long personId, long companyId, CancellationToken ct = default)
     {
-        var member = await _db.Set<CompanyMember>().FirstOrDefaultAsync(m => m.PersonId == personId && m.CompanyId == companyId, ct);
-        if (member is null)
-        {
-            return;
-        }
-
-        member.LastUsedDate = _host.Clock.GetUtcNow().UtcDateTime;
-        await _db.SaveChangesAsync(ct);
+        var now = _host.Clock.GetUtcNow().UtcDateTime;
+        await _db.Set<CompanyMember>()
+            .Where(m => m.PersonId == personId && m.CompanyId == companyId)
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.LastUsedDate, now), ct);
     }
 
     /// <summary>

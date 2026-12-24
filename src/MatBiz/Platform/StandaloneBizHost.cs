@@ -129,6 +129,7 @@ public sealed class StandaloneBizHost(IHttpContextAccessor accessor, ActorScope 
         }
 
         company.CompanyId = resolved?.Id;
+        company.AppId = resolved?.AppId;
         if (actor.PersonId is { } personId)
         {
             company.Rights = await http.RequestServices.GetRequiredService<IRightsResolver>().ResolveAsync(personId, company.CompanyId, actor.IsAdmin, ct);

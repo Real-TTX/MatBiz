@@ -3,6 +3,7 @@ using MatBiz.Kernel.Editions;
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Api;
 using MatBiz.Web.Texts;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
@@ -40,6 +41,9 @@ public static class MatBizWeb
         // collection in its own setup
         services.PostConfigure<RazorPagesOptions>(o => o.Conventions.Add(new ModulePageConvention()));
 
+        // a form with the character NUL answers 400 (the query: UseNulGuard)
+        services.Configure<MvcOptions>(o => o.Filters.Add(new NulFormFilter()));
+
         foreach (var type in typeof(MatBizWeb).Assembly.GetTypes()
                      .Where(t => typeof(IModuleApi).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false } && t.GetConstructor(Type.EmptyTypes) is not null))
         {
@@ -53,6 +57,13 @@ public static class MatBizWeb
         services.AddOpenApi(ClientApiDocument.Name, ClientApiDocument.Configure);
 
         return services;
+    }
+
+    /// <summary>A query with the character NUL answers 400 (<see cref="NulGuard"/>): in front of everything that reads it, after the language of the request.</summary>
+    public static IApplicationBuilder UseNulGuard(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<NulGuard>();
     }
 
     /// <summary>The lock of the modules (<see cref="ModuleGuard"/>): after the routing and the sign-in, before the endpoints.</summary>

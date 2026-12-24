@@ -125,6 +125,9 @@ builder.Services.AddMatBizIdentity(platform);
 
 builder.Services.AddRazorPages();
 
+// every form carries the company it was drawn for, in its antiforgery token (D-04)
+builder.Services.AddFormCompany();
+
 var app = builder.Build();
 built = app.Services;
 
@@ -164,6 +167,9 @@ app.UseStaticFiles(PwaFiles.Options());
 app.UseAuthentication();
 app.UseRequestLocalization();
 
+// a query with the character NUL answers 400: PostgreSQL stores no text with one (D-04)
+app.UseNulGuard();
+
 // The company of the request (K-02): the cookie matbiz.company, checked against the memberships on every request.
 app.UseMiddleware<RequestCompanyMiddleware>();
 
@@ -180,6 +186,9 @@ app.UseRouting();
 // the edge of the client API: every answer of /api/apps/v1 is JSON, nothing cached, bodies up to 4 MB (K-16)
 app.UseClientApi();
 app.UseRateLimiter();
+
+// a form drawn for another company than the one the browser works in now is refused, before a lock or a page answers for the wrong one (D-04)
+app.UseMiddleware<FormCompanyGuard>();
 
 // a page or endpoint of a module that is off in the company of the request answers 404 (K-05); K-03 puts the sign-in before it
 app.UseModuleGuard();

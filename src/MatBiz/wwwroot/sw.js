@@ -9,7 +9,7 @@
      not exist: numbers, stock and documents are decided by the server.
    - The kept pages hold the data of one person in one company: pwa.js clears them (message clear-pages) when somebody signs out, on the
      sign-in page and when the company changes; a link that opens another company (/Company/Open) has no page of its own, so this worker
-     clears them itself.
+     clears them itself, once the server has answered with the way on. Without a connection nothing changed: they stay, and /Offline says so.
    The version comes from the address the layout registers (sw.js?v=<build>-<hash of the sprite>). */
 'use strict';
 
@@ -91,7 +91,7 @@ self.addEventListener('fetch', function (event) {
   var request = event.request;
   if (request.method !== 'GET') { return; }
   var url = new URL(request.url);
-  if (url.origin === self.location.origin && startsWithSegment(url.pathname, OPENS_COMPANY)) { event.waitUntil(caches.delete(PAGES)); }
+  if (url.origin === self.location.origin && request.mode === 'navigate' && startsWithSegment(url.pathname, OPENS_COMPANY)) { openCompany(event); return; }
   if (url.origin !== self.location.origin || isNever(url)) { return; }
 
   if (isStatic(url)) {
@@ -130,10 +130,25 @@ function networkFirst(request) {
   }).catch(function () {
     return caches.open(PAGES).then(function (cache) { return cache.match(request, { ignoreVary: true }); }).then(function (hit) {
       if (hit) { return markAsCopy(hit); }
-      return caches.match(OFFLINE).then(function (offline) {
-        return offline || new Response('', { status: 503, statusText: 'Offline' });
-      });
+      return offlinePage();
     });
+  });
+}
+
+/* A link into another company: the kept pages go when the server answers with a redirect (it switched); an error page switched nothing. No copy
+   stands in for the page asked for, it could be the one of the company before. An answer after the limit still clears the pages. */
+function openCompany(event) {
+  var answer = fetch(event.request).then(function (response) {
+    if (response.type !== 'opaqueredirect' && !response.redirected) { return response; }
+    return caches.delete(PAGES).catch(function () { }).then(function () { return response; });
+  });
+  event.waitUntil(answer.catch(function () { }));
+  event.respondWith(Promise.race([answer, timeout(NETWORK_TIMEOUT)]).catch(offlinePage));
+}
+
+function offlinePage() {
+  return caches.match(OFFLINE).then(function (offline) {
+    return offline || new Response('', { status: 503, statusText: 'Offline' });
   });
 }
 
