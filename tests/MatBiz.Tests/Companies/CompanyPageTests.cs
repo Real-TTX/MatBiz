@@ -159,6 +159,7 @@ public sealed class CompanyPageTests(BizFactory app)
 
         Assert.Contains($"value=\"Wechsel {tag} Zwei\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
 
+        app.Clock.Advance(TimeSpan.FromSeconds(1)); // two choices of one instant have no last one
         using (var back = await Switch(client, first.AppId, "https://evil.example/"))
         {
             // a foreign return address goes to the start page

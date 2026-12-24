@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Home;
@@ -6,6 +7,7 @@ using MatBiz.Kernel.Hosting;
 using MatBiz.Reports.Business;
 using MatBiz.Reports.Data;
 using MatBiz.Reports.Models;
+using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -299,10 +301,14 @@ public sealed class ReportViewTests(ReportsFactory app)
         Assert.Equal("name_invalid", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "a\0b" }))));
         Assert.Empty(await app.ViewsAsync(admin, v => v.ListAsync()));
 
-        // the filter of the single values takes such a text from the address: nothing is found, nothing breaks
+        // the filter of the single values: a text nobody has finds nothing, NUL in the address is refused at the edge (D-04)
         using var client = app.ClientAs(admin);
-        await client.AssertPageAsync("/reports/Facts?tax=a%00b");
-        Assert.Equal(0, (await client.GetJsonAsync<Contracts.Lists.PageResult<FactDto>>(ReportsApi + "facts?tax=a%00b")).Matching);
+        await client.AssertPageAsync("/reports/Facts?tax=nicht+da");
+        Assert.Equal(0, (await client.GetJsonAsync<Contracts.Lists.PageResult<FactDto>>(ReportsApi + "facts?tax=nicht+da")).Matching);
+        using var page = await client.GetAsync(new Uri("/reports/Facts?tax=a%00b", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
+        using var call = await client.GetAsync(new Uri(ReportsApi + "facts?tax=a%00b", UriKind.Relative));
+        await call.ProblemAsync(HttpStatusCode.BadRequest, "invalid_value");
     }
 
     private Task StoreAsync(long company, Guid id, string definition) => app.AsAsync(TestActors.Admin(company), sp =>
