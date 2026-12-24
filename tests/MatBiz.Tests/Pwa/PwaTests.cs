@@ -236,10 +236,15 @@ public sealed partial class PwaTests
         Assert.Contains("'/company/switch'", script, StringComparison.Ordinal);
         Assert.Contains("type: 'clear-pages'", script, StringComparison.Ordinal);
 
-        // a link of the desktop client that opens another company meets no script of a page: the worker clears the cache itself, before it lets the call go
+        // a link of the desktop client that opens another company meets no script of a page: the worker clears the cache itself, but only
+        // once the server answered with a redirect: an error and a missing connection switched nothing (what it does: flow 95-pwa)
         Assert.Contains("var OPENS_COMPANY = '/Company/Open';", worker, StringComparison.Ordinal);
-        var clears = fetch.IndexOf("startsWithSegment(url.pathname, OPENS_COMPANY)) { event.waitUntil(caches.delete(PAGES)); }", StringComparison.Ordinal);
-        Assert.InRange(clears, 0, fetch.IndexOf("isNever(url)", StringComparison.Ordinal));
+        var opens = fetch.IndexOf("startsWithSegment(url.pathname, OPENS_COMPANY)) { openCompany(event); return; }", StringComparison.Ordinal);
+        Assert.InRange(opens, 0, fetch.IndexOf("isNever(url)", StringComparison.Ordinal));
+        var open = worker[worker.IndexOf("function openCompany", StringComparison.Ordinal)..worker.IndexOf("function offlinePage", StringComparison.Ordinal)];
+        Assert.InRange(open.IndexOf("caches.delete(PAGES)", StringComparison.Ordinal), open.IndexOf("'opaqueredirect'", StringComparison.Ordinal), open.Length);
+        Assert.Contains("catch(offlinePage)", open, StringComparison.Ordinal);
+        Assert.Contains("'/company/resume'", script, StringComparison.Ordinal);
     }
 
     private static HttpClient Anonymous(WebApplicationFactory<Program> app) =>

@@ -179,6 +179,25 @@ export default async function pwa({ page, base, view, account, check, noOverflow
       await Promise.all([own.waitForNavigation({ waitUntil: 'networkidle' }), own.click(`#company-menu button[data-company="${back}"]`)]);
     }
 
+    // a link of the desktop client into a company (/Company/Open): the kept pages go only when the server switched
+    await own.goto(base + '/sample', { waitUntil: 'networkidle' });
+    check(await waitKept(own, '/sample'), 'the list is kept before the link');
+    const here = await own.locator('#company-menu button[aria-checked="true"]').evaluate(b => b.form.elements.Id.value);
+    const link = id => `${base}/Company/Open/${id}?returnUrl=${encodeURIComponent('/Search')}`;
+    await offline(context, own, true);
+    await own.goto(link(here)).catch(() => {});
+    await own.waitForLoadState('domcontentloaded').catch(() => {});
+    check(await own.locator('[data-offline-page]').count() === 1, 'a link into a company shows /Offline without a connection');
+    check((await kept(own)).includes('/sample'), 'and the kept pages stay');
+    await offline(context, own, false);
+    const refused = await own.goto(link('11111111-2222-4333-8444-555555555555')).catch(() => null);
+    check(refused?.status() === 404, `a company that is not there answers 404 (${refused?.status()})`);
+    await own.goto(base + '/Offline', { waitUntil: 'networkidle' });
+    check((await kept(own)).includes('/sample'), 'and the kept pages stay then too');
+    await own.goto(link(here), { waitUntil: 'networkidle' });
+    check(new URL(own.url()).pathname === '/Search', `the link leads to its page (${own.url()})`);
+    check(await waitNoneKept(own, ['/sample']), 'after the link no page from before is kept');
+
     // signing out clears the kept pages; without a connection the list is gone
     await own.goto(base + '/sample', { waitUntil: 'networkidle' });
     check(await waitKept(own, '/sample'), 'the list is kept before signing out');

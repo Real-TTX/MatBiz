@@ -4,6 +4,8 @@ using MatBiz.Contracts.Rights;
 using MatBiz.Kernel.Companies;
 using MatBiz.Sample;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Companies;
 
@@ -226,6 +228,50 @@ public sealed class CompanyPageTests(BizFactory app)
         }
 
         Assert.Contains($"value=\"Link {tag} Zwei\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_link_leaves_no_line_behind_and_writes_nothing_when_the_company_is_open()
+    {
+        var tag = CompanyTests.Tag();
+        var person = Random.Shared.NextInt64(10_000, 1_000_000_000);
+        var first = await app.CreateCompanyAsync($"Spur {tag} Eins", person);
+        var second = await app.CreateCompanyAsync($"Spur {tag} Zwei", person);
+        var client = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+        var before = await Traces();
+
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var chosen = app.Clock.GetUtcNow().UtcDateTime;
+        using (var opened = await Open(client, second.AppId, "/Company"))
+        {
+            Assert.True(opened.Headers.Contains("Set-Cookie"));
+        }
+
+        Assert.Equal(chosen, await LastUsed());
+
+        // the next link into the same company: no cookie, no new time
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        using (var again = await Open(client, second.AppId, "/Company"))
+        {
+            Assert.Equal("/Company", again.Headers.Location?.OriginalString);
+            Assert.False(again.Headers.Contains("Set-Cookie"));
+        }
+
+        Assert.Equal(chosen, await LastUsed());
+
+        // neither the history of a company nor the change log of the devices tells of a page somebody looked at
+        Assert.Equal(before, await Traces());
+
+        Task<DateTime?> LastUsed() => app.AsAsync(TestActors.System(null), async sp =>
+            (await sp.GetRequiredService<CompanyMemberService>().MembersAsync(second.AppId)).Single(m => m.PersonId == person).LastUsedDate);
+
+        Task<(int Audit, int Changes)> Traces() => app.AsAsync(TestActors.System(null), async sp =>
+        {
+            var db = sp.GetRequiredService<Kernel.Data.KernelDbContext>();
+            long[] ids = [first.Id, second.Id];
+            return (await db.Set<Kernel.Audit.AuditLog>().CountAsync(a => a.CompanyId != null && ids.Contains(a.CompanyId.Value)),
+                await db.ChangeLog.CountAsync(c => c.CompanyId != null && ids.Contains(c.CompanyId.Value)));
+        });
     }
 
     [DatabaseFact]
