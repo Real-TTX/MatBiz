@@ -16,7 +16,7 @@
             BizTable.Column<PayableDto>("number", @<text>@(item.Number ?? "\u2013")</text>, mono: true, hideOnPhone: true),
             BizTable.Column<PayableDto>("date", @<span class="mat-nowrap">@PurchasingView.Day(item.InvoiceDate)</span>, hideOnPhone: true),
             BizTable.Column<PayableDto>("due", @<span class="mat-nowrap @(item.Overdue ? "mat-text-danger mat-fw-strong" : null)">@(item.Open < 0m ? "\u2013" : item.DueDate is null ? L["purchasing.Payables.Now"].Value : PurchasingView.Day(item.DueDate))</span>),
-            BizTable.Column<PayableDto>("discount", @<span class="mat-nowrap">@(Model.HasDiscount(item) ? L["purchasing.Payables.DiscountUntil", PurchasingView.Money(item.CashDiscount, item.Currency), PurchasingView.Day(item.CashDiscountUntil)].Value : "\u2013")</span>),
+            BizTable.Column<PayableDto>("discount", @<text>@if (Model.HasDiscount(item)) {<span class="mat-nowrap">@L["purchasing.Payables.DiscountUntil", PurchasingView.Money(item.CashDiscount, item.Currency), PurchasingView.Day(item.CashDiscountUntil)]</span>}</text>),
             BizTable.Column<PayableDto>("amount", @<span class="mat-nowrap">@PurchasingView.Money(item.Payable, item.Currency)</span>, hideOnPhone: true),
             BizTable.Column<PayableDto>("open", @<strong class="mat-nowrap">@PurchasingView.Money(item.Open, item.Currency)</strong>),
         ],

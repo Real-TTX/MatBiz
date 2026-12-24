@@ -34,7 +34,7 @@
                 <dt>@L["purchasing.Column.Price"]</dt>
                 <dd class="mat-nowrap">@PurchasingView.Price(line.UnitPrice, Model.Currency)</dd>
                 <dt>@L["purchasing.Column.State"]</dt>
-                <dd><span class="mat-pill @(line.IsDeviation ? "mat-pill--warn" : line.OrderLineId is null ? null : "mat-pill--ok")" data-match-result="@line.Result">@line.Text</span></dd>
+                <dd><span class="mat-pill mat-text-wrap @(line.IsDeviation ? "mat-pill--warn" : line.OrderLineId is null ? null : "mat-pill--ok")" data-match-result="@line.Result">@line.Text</span></dd>
             </dl>
             <mat-field name="OrderLine" kind="select" label="@L["purchasing.Match.OrderLine"]" value="@(Model.OrderLine ?? string.Empty)" options="Model.Choices" full />
         </div>

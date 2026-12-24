@@ -508,7 +508,7 @@ public sealed partial class IncomingInvoiceService
         return (null, null);
     }
 
-    /// <summary>Our items of the lines of a paper: by the supplier's number in its conditions, by the barcode, by our own number.</summary>
+    /// <summary>Our items of the lines of a paper: by the supplier's number in its conditions, by the barcode, by our own number, by what was ordered.</summary>
     private async Task<IReadOnlyDictionary<int, PaperItem>> ItemsAsync(ReadInvoiceDto read, Guid? supplier, CancellationToken ct)
     {
         var items = new Dictionary<int, PaperItem>();
@@ -548,6 +548,16 @@ public sealed partial class IncomingInvoiceService
                     items[i] = found;
                     break;
                 }
+            }
+        }
+
+        if (supplier is { } from)
+        {
+            var ordered = await _matching.ItemsOfOrdersAsync(read, from, items.Keys, ct);
+            var there = (await _context.Items.FindManyAsync([.. ordered.Values.Distinct()], ct)).ToDictionary(i => i.AppId, i => i.Number);
+            foreach (var (place, id) in ordered.Where(o => there.ContainsKey(o.Value)))
+            {
+                items[place] = new PaperItem(id, there[id]);
             }
         }
 

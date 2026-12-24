@@ -262,6 +262,7 @@
   "doc.Action.ConfirmCancel": "Take the document back?",
   "doc.Action.ConfirmCounter": "Cancel the document? MatBiz issues the counter document at once.",
   "doc.Action.Reason": "Reason",
+  "doc.Action.ReasonFor": "Reason for “{0}”",
   "doc.Action.TakeOver": "Take over as {0}",
   "doc.View.ActionDone": "Done: the document is “{0}” now.",
   "doc.View.Edit": "Edit",

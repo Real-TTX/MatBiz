@@ -340,6 +340,8 @@ internal sealed class InvoiceChecks(PurchasingContext context, InvoiceMatching m
         }
 
         checks.AddRange(compared.Where(l => l.IsDeviation).Select(l => new InvoiceCheckDto(InvoiceCheckCodes.Of(l.Result), InvoiceCheckSeverity.Deviation, matching.TextOf(l), l.Line.Id)));
+        checks.AddRange(compared.Where(l => l.IsDeviation).Select(l => (l.Line.Id, Text: matching.PriceBesideOf(l))).Where(l => l.Text is not null)
+            .Select(l => new InvoiceCheckDto(InvoiceCheckCodes.Of(InvoiceMatchResult.PriceDeviation), InvoiceCheckSeverity.Deviation, l.Text!, l.Id)));
         if (document.ContactId is { } supplier)
         {
             if (PurchaseReader.TextOf(document.Fields, PurchasingDocuments.OrderReference) is { } reference && compared.All(l => l.Order is null)
@@ -352,7 +354,7 @@ internal sealed class InvoiceChecks(PurchasingContext context, InvoiceMatching m
             if (PurchaseReader.TextOf(document.Fields, PurchasingDocuments.Iban) is { } iban
                 && (await context.Contacts.MatchAsync(null, iban, null, ct)).All(m => m.By != Contracts.Contacts.ContactMatch.ByIban || m.Contact.AppId != supplier))
             {
-                checks.Add(new InvoiceCheckDto(InvoiceCheckCodes.IbanUnknown, InvoiceCheckSeverity.Warning, Text.In(language, "purchasing.Check.IbanUnknown", iban)));
+                checks.Add(new InvoiceCheckDto(InvoiceCheckCodes.IbanUnknown, InvoiceCheckSeverity.Warning, Text.In(language, "purchasing.Check.IbanUnknown", Domain.Companies.Iban.Format(iban))));
             }
         }
 

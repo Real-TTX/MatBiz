@@ -221,6 +221,35 @@ internal sealed class InvoiceMatching(PurchasingContext context)
     }
 
     /// <summary>
+    /// Our items of the lines of a paper by what was ordered: the line of the supplier's orders (those the paper names, when it names one) with the same number of
+    /// the supplier, our number or the same name, as long as all of them are one item. <paramref name="known"/> are the lines whose item is found already.
+    /// </summary>
+    public async Task<Dictionary<int, Guid>> ItemsOfOrdersAsync(ReadInvoiceDto read, Guid supplier, IReadOnlyCollection<int> known, CancellationToken ct)
+    {
+        var found = new Dictionary<int, Guid>();
+        if (known.Count == read.Lines.Count)
+        {
+            return found;
+        }
+
+        var pool = (await OrderLinesAsync(supplier, ct)).Where(l => l.ItemId is not null).ToList();
+        if (pool.Where(l => Names(read.OrderReference, l)).ToList() is { Count: > 0 } named)
+        {
+            pool = named;
+        }
+
+        for (var i = 0; i < read.Lines.Count; i++)
+        {
+            if (!known.Contains(i) && Same(null, read.Lines[i].SellerSku, read.Lines[i].Name, pool).Select(l => l.ItemId!.Value).Distinct().ToList() is [var only])
+            {
+                found[i] = only;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// The documents an invoice with <paramref name="matches"/> is for: its orders, and of their goods receipts those whose goods it bills (the oldest first,
     /// after what is billed already).
     /// </summary>
@@ -271,6 +300,16 @@ internal sealed class InvoiceMatching(PurchasingContext context)
         };
     }
 
+    /// <summary>
+    /// What is to be said of the price of a line whose quantity is the graver finding (nothing came yet, more than came): both need a reason, and whoever approves
+    /// must know of both. Null when the price is the agreed one or nobody can compare it.
+    /// </summary>
+    public string? PriceBesideOf(ComparedLine line) =>
+        line is { Result: InvoiceMatchResult.NotReceived or InvoiceMatchResult.QuantityDeviation, Line.Quantity: > 0m, OrderPrice: { } agreed }
+        && !InvoiceMatchRules.PriceFits(line.UnitPrice, agreed, line.Line.Quantity, PriceTolerance)
+            ? TextOf(line with { Result = InvoiceMatchResult.PriceDeviation })
+            : null;
+
     internal static List<DocumentLineDto> Items(DocumentDto document) => [.. document.Lines.Where(l => l.Kind == DocumentLineKind.Item)];
 
     /// <summary>
@@ -304,11 +343,10 @@ internal sealed class InvoiceMatching(PurchasingContext context)
         [.. orderLines.DistinctBy(l => l.DocumentId).Where(l => Names(invoice, l)).Select(l => l.DocumentId)];
 
     /// <summary>Whether <paramref name="invoice"/> names the order of <paramref name="line"/>: our number, or the one the supplier confirmed it with.</summary>
-    internal static bool Names(DocumentDto invoice, DocumentOpenLine line)
-    {
-        var reference = PurchaseReader.TextOf(invoice.Fields, PurchasingDocuments.OrderReference);
-        return Says(reference, line.Number) || (Key(PurchaseReader.TextOf(line.Fields, PurchasingDocuments.SupplierReference)) is { Length: > 0 } confirmation && Key(reference) == confirmation);
-    }
+    internal static bool Names(DocumentDto invoice, DocumentOpenLine line) => Names(PurchaseReader.TextOf(invoice.Fields, PurchasingDocuments.OrderReference), line);
+
+    private static bool Names(string? reference, DocumentOpenLine line) =>
+        Says(reference, line.Number) || (Key(PurchaseReader.TextOf(line.Fields, PurchasingDocuments.SupplierReference)) is { Length: > 0 } confirmation && Key(reference) == confirmation);
 
     /// <summary>Whether <paramref name="text"/> is the number, whatever its signs, or has it as a word of its own ("B-2026-0012 of 3 March", not "B-2026-00123").</summary>
     private static bool Says(string? text, string? number)
@@ -341,20 +379,23 @@ internal sealed class InvoiceMatching(PurchasingContext context)
     }
 
     /// <summary>The lines of <paramref name="pool"/> that are about the same thing: the item, else a number, else the name.</summary>
-    private static List<DocumentOpenLine> Same(DocumentLineDto line, List<DocumentOpenLine> pool)
+    private static List<DocumentOpenLine> Same(DocumentLineDto line, List<DocumentOpenLine> pool) =>
+        Same(line.ItemId, PurchaseReader.TextOf(line.Fields, PurchasingDocuments.SupplierSku), line.Name, pool);
+
+    private static List<DocumentOpenLine> Same(Guid? itemId, string? supplierSku, string? called, List<DocumentOpenLine> pool)
     {
-        if (line.ItemId is { } item && pool.Where(l => l.ItemId == item).ToList() is { Count: > 0 } items)
+        if (itemId is { } item && pool.Where(l => l.ItemId == item).ToList() is { Count: > 0 } items)
         {
             return items;
         }
 
-        var sku = Key(PurchaseReader.TextOf(line.Fields, PurchasingDocuments.SupplierSku));
+        var sku = Key(supplierSku);
         if (sku.Length > 0 && pool.Where(l => Key(PurchaseReader.TextOf(l.LineFields, PurchasingDocuments.SupplierSku)) == sku || Key(l.ItemNumber) == sku).ToList() is { Count: > 0 } numbers)
         {
             return numbers;
         }
 
-        var name = Key(line.Name);
+        var name = Key(called);
         return name.Length == 0 ? [] : [.. pool.Where(l => Key(l.Name) == name)];
     }
 

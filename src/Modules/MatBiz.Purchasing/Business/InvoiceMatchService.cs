@@ -119,8 +119,9 @@ public sealed class InvoiceMatchService
             ? []
             : (await _context.Db.InvoiceCheck.AsNoTracking()
                 .Where(c => c.InvoiceAppId == document.Id && c.LineId != null && c.Code.StartsWith(InvoiceCheckCodes.Match))
+                .OrderBy(c => c.Position)
                 .Select(c => new { c.LineId, c.Detail })
-                .ToListAsync(ct)).GroupBy(c => c.LineId!.Value).ToDictionary(g => g.Key, g => g.First().Detail);
+                .ToListAsync(ct)).GroupBy(c => c.LineId!.Value).ToDictionary(g => g.Key, g => string.Join(' ', g.Select(c => c.Detail)));
         return new InvoiceMatchDto
         {
             InvoiceId = document.Id,
@@ -148,7 +149,7 @@ public sealed class InvoiceMatchService
                         BilledBefore = c.Billed,
                         OrderPrice = c.OrderPrice,
                         Result = result,
-                        Text = texts.GetValueOrDefault(c.Line.Id) ?? _matching.TextOf(shown),
+                        Text = texts.GetValueOrDefault(c.Line.Id) ?? (_matching.PriceBesideOf(shown) is { } price ? $"{_matching.TextOf(shown)} {price}" : _matching.TextOf(shown)),
                         IsDeviation = isDraft ? c.IsDeviation : texts.ContainsKey(c.Line.Id),
                     };
                 }),

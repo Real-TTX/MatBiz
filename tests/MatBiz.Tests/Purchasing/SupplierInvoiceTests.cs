@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Contracts.Rights;
 using MatBiz.Domain.Documents;
@@ -156,12 +157,51 @@ public sealed class SupplierInvoiceTests(PurchasingFactory app)
         var order = await app.PlacedAsync(admin, supplier, (item, 5m));
         var draft = await app.ImportAsync(admin, new SupplierPaper { Order = order.Number, Lines = [new("Lautsprecher", 3m, 100m, "LS-1")] });
         Assert.Equal(InvoiceMatchResult.NotReceived, (await app.MatchAsync(admin, draft.Id)).Lines[0].Result);
+        Assert.DoesNotContain("match_price", await app.ChecksAsync(admin, draft.Id));
 
         // the goods come after the invoice: it fits by itself, and its approval names the goods receipt
         var receipt = await app.ReceiveAsync(admin, order, 3m);
         Assert.Equal(InvoiceMatchResult.Ok, (await app.MatchAsync(admin, draft.Id)).Lines[0].Result);
         await app.InvoicesAsync(admin, i => i.ApproveAsync(draft.Id));
         Assert.Contains((await app.DocsAsync(admin, d => d.ChainAsync(draft.Id))).Predecessors, p => p.Id == receipt.Id);
+    }
+
+    [DatabaseFact]
+    public async Task A_price_nobody_agreed_on_is_said_beside_goods_that_did_not_come()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        var supplier = await app.VendorAsync(admin);
+        var item = await app.ItemAsync(admin);
+        await app.ConditionAsync(admin, supplier, item, 100m, sku: "LS-1");
+        var order = await app.PlacedAsync(admin, supplier, (item, 5m));
+        var draft = await app.ImportAsync(admin, new SupplierPaper { Order = order.Number, Lines = [new("Lautsprecher", 1m, 120m, "LS-1")] });
+
+        // the graver finding is the result of the line, whoever approves knows of both
+        var line = (await app.MatchAsync(admin, draft.Id)).Lines[0];
+        Assert.Equal(InvoiceMatchResult.NotReceived, line.Result);
+        Assert.StartsWith("Noch nicht angekommen. Preis 120,00", line.Text, StringComparison.Ordinal);
+        var said = await app.ChecksAsync(admin, draft.Id);
+        Assert.Equal((InvoiceCheckSeverity.Deviation, InvoiceCheckSeverity.Deviation), (said["match_not_received"], said["match_price"]));
+        await app.InvoicesAsync(admin, i => i.ApproveAsync(draft.Id, "Vorkasse"));
+        Assert.Equal(line.Text, (await app.MatchAsync(admin, draft.Id)).Lines[0].Text);
+    }
+
+    [DatabaseFact]
+    public async Task A_line_without_a_number_takes_the_item_that_was_ordered()
+    {
+        var (company, admin) = await app.CompanyAsync();
+        var supplier = await app.VendorAsync(admin);
+        ItemDto[] items = [await app.ItemAsync(admin, "Lautsprecher", 100m), await app.ItemAsync(admin, "Kabel", 7.5m)];
+        var order = await app.PlacedAsync(admin, supplier, (items[0], 2m), (items[1], 10m));
+        await app.ReceiveAsync(admin, order);
+
+        // the paper names no number of anybody: the first line is called as it was ordered, the second one is assigned by a person
+        var draft = await app.ImportAsync(admin, new SupplierPaper { Order = order.Number, Lines = [new(order.Lines[0].Name, 2m, 100m), new("Meterware schwarz", 10m, 7.5m)] });
+        Assert.Equal([items[0].Id, null], draft.Lines.Select(l => l.ItemId));
+        await app.MatchesAsync(admin, m => m.SetAsync(draft.Id, new InvoiceMatchInput([new InvoiceLineMatchInput(draft.Lines[1].Id, order.Lines[1].Id)])));
+        await app.InvoicesAsync(admin, i => i.ApproveAsync(draft.Id, "geprueft"));
+        var approved = Assert.Single(await app.EventsAsync<PurchaseInvoiceEvent>(company.Id, PurchasingEvents.InvoiceApproved));
+        Assert.Equal([(items[0].Id, items[0].Number), (items[1].Id, items[1].Number)], approved.Lines.Select(l => (l.ItemId!.Value, l.ItemNumber!)));
     }
 
     [DatabaseFact]

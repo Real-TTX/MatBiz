@@ -6,7 +6,7 @@
 *@
 <div class="mat-card" data-invoice-checks>
     <div class="mat-card__head"><h2 class="mat-card__title">@L["purchasing.Checks.Title"]</h2></div>
-    <div class="mat-card__body mat-stack">
+    <div class="mat-card__body mat-stack @(Model.Rows.Count > 0 ? "mat-pt-2 mat-pb-2" : null)">
         @if (Model.AllFits)
         {
             <div><span class="mat-pill mat-pill--ok" data-checks-ok>@L["purchasing.Checks.Ok"]</span></div>

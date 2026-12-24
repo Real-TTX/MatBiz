@@ -120,7 +120,7 @@ public sealed record PurchaseInvoiceEventLine
     /// <summary>The line of the purchase order it was matched to; null for none.</summary>
     public Guid? OrderLineId { get; init; }
 
-    /// <summary>The item; null for a line without one (rent, freight).</summary>
+    /// <summary>The item of the line, else that of the line of the order it is for; null for a line without one (rent, freight).</summary>
     public Guid? ItemId { get; init; }
 
     public string? ItemNumber { get; init; }

@@ -21,7 +21,7 @@
                 <td class="mat-nowrap" data-label="@L["doc.List.Column.Date"]">@PurchasingView.Day(i.DocumentDate)</td>
                 <td data-label="@L["doc.List.Column.State"]"><span class="@css">@label</span></td>
                 <td class="mat-num mat-nowrap" data-label="@L["doc.List.Column.Gross"]">@PurchasingView.Money(i.GrossTotal, i.Currency)</td>
-                <td class="mat-num mat-nowrap" data-label="@L["purchasing.Column.Open"]">@(i.Phase == DocumentPhase.Draft ? "\u2013" : PurchasingView.Money(i.Open, i.Currency))</td>
+                <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@L["purchasing.Column.Open"]">@(i.Phase == DocumentPhase.Draft ? "\u2013" : PurchasingView.Money(i.Open, i.Currency))</td>
             </tr>
         }
     </tbody>

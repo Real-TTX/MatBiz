@@ -25,6 +25,9 @@
         DocumentEffect.Counter => L["doc.Action.ConfirmCounter"].Value,
         _ => null,
     };
+    // two fields for a reason below each other say which button each belongs to
+    var several = document.Actions.Count(a => a.RequiresReason || a.OffersReason) > 1;
+    string Reason(DocumentActionDto action) => several ? L["doc.Action.ReasonFor", action.Label].Value : L["doc.Action.Reason"].Value;
 }
 @if (document.Actions.Count > 0 || Model.Successors.Count > 0)
 {
@@ -46,7 +49,7 @@
                 <div class="mat-stack mat-stack--sm" data-action="@action.Action">
                     @if (action.RequiresReason || action.OffersReason)
                     {
-                        <mat-field name="reason" id="@("reason-" + action.Action)" label="@L["doc.Action.Reason"]" required="@action.RequiresReason" optional="@(!action.RequiresReason)" maxlength="1000" />
+                        <mat-field name="reason" id="@("reason-" + action.Action)" label="@Reason(action)" required="@action.RequiresReason" optional="@(!action.RequiresReason)" maxlength="1000" />
                     }
                     @if (confirm is not null)
                     {
@@ -65,7 +68,7 @@
                 <input type="hidden" name="revision" value="@document.Revision" />
                 @if (action.RequiresReason || action.OffersReason)
                 {
-                    <mat-field name="reason" id="@("reason-" + action.Action)" label="@L["doc.Action.Reason"]" required="@action.RequiresReason" optional="@(!action.RequiresReason)" maxlength="1000" />
+                    <mat-field name="reason" id="@("reason-" + action.Action)" label="@Reason(action)" required="@action.RequiresReason" optional="@(!action.RequiresReason)" maxlength="1000" />
                 }
                 @if (confirm is not null)
                 {

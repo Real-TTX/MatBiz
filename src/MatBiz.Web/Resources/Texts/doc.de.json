@@ -262,6 +262,7 @@
   "doc.Action.ConfirmCancel": "Beleg zurücknehmen?",
   "doc.Action.ConfirmCounter": "Beleg stornieren? MatBiz schreibt sofort den Gegenbeleg.",
   "doc.Action.Reason": "Grund",
+  "doc.Action.ReasonFor": "Grund für „{0}“",
   "doc.Action.TakeOver": "Als {0} übernehmen",
   "doc.View.ActionDone": "Erledigt: Der Beleg ist jetzt „{0}“.",
   "doc.View.Edit": "Bearbeiten",

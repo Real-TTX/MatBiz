@@ -27,6 +27,10 @@
         <input type="hidden" name="Input.TermShown" value="@form.TermShown" />
         <input type="hidden" name="Input.Reference" value="@form.Reference" />
         <input type="hidden" name="Input.Subject" value="@form.Subject" />
+        @foreach (var kept in Model.Type.Fields.Where(f => !f.Fixed && !typed.Contains(f) && !string.IsNullOrEmpty(form.Fields.GetValueOrDefault(f.Key))))
+        {
+            <input type="hidden" name="@("Input.Fields[" + kept.Key + "]")" value="@form.Fields[kept.Key]" />
+        }
         @if (first is not null)
         {
             <mat-field name="@("Input.Fields[" + first.Key + "]")" label="@first.Label" value="@form.Fields.GetValueOrDefault(first.Key)" maxlength="1000" />

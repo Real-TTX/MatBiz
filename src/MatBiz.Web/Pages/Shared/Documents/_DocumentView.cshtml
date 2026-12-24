@@ -9,7 +9,8 @@
     of the paper stands under the head. A draft says above everything what is still missing or worth a look before the issue; the module may add a card to the
     side (Panel). Amounts, percents and quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
     A type without prices (W-02: a delivery note) shows none, nor tax, terms and sums; goods show where they go. A paper of a partner (Type.IsReceived, W-04)
-    has the file it came in with instead of a PDF of the company, and what its module found (Lead) instead of the problems.
+    has the file it came in with instead of a PDF of the company, and what its module found (Lead) instead of the problems; it has no paper to show, so its chain
+    stands under the head as soon as the side has a card of the module.
 *@
 @{
     var d = Model.Document;
@@ -32,6 +33,7 @@
         : p.Text;
     var problems = d.Phase == DocumentPhase.Draft && Model.Type.CanWrite && Model.Lead is null ? d.Problems : [];
     var received = Model.Type.IsReceived;
+    var chainBelowHead = received && Model.Panel is not null;
     var fields = Model.Type.Fields.Where(f => d.Fields.ContainsKey(f.Key) && (!f.Fixed || Model.FieldChoices.ContainsKey(f.Key))).ToList();
 }
 <div class="mat-cols" data-doc-view>
@@ -166,6 +168,10 @@
                 </div>
             </div>
         }
+        @if (chainBelowHead)
+        {
+            <partial name="/Pages/Shared/Documents/_DocumentChain.cshtml" model="Model" />
+        }
     </div>
     <aside class="mat-col-12 mat-col-lg-4 mat-stack" aria-label="@L["doc.Side.Label"]">
         <div class="mat-card" data-doc-next>
@@ -205,7 +211,10 @@
         {
             <partial name="@panel.Partial" model="panel.Model" />
         }
-        <partial name="/Pages/Shared/Documents/_DocumentChain.cshtml" model="Model" />
+        @if (!chainBelowHead)
+        {
+            <partial name="/Pages/Shared/Documents/_DocumentChain.cshtml" model="Model" />
+        }
     </aside>
     <div class="mat-col-12">
         <mat-table caption="@L["doc.Lines.Title"]">
@@ -257,7 +266,7 @@
                                 }
                                 @if (Model.LineMarks.TryGetValue(line.Id, out var mark))
                                 {
-                                    <div class="mat-small" data-doc-mark="@mark.Tone"><span class="@DocumentFormat.Pill(mark.Tone)">@mark.Text</span>@if (mark.More is { } more) { <span class="mat-text-muted mat-mono mat-nowrap"> @more</span> }@if (mark.Href is { } change) { <text> </text><a class="mat-nowrap" href="@change">@mark.Label</a> }</div>
+                                    <div class="mat-small" data-doc-mark="@mark.Tone"><span class="@DocumentFormat.Pill(mark.Tone) mat-text-wrap">@mark.Text</span>@if (mark.More is { } more) { <span class="mat-text-muted mat-mono mat-nowrap"> @more</span> }@if (mark.Href is { } change) { <text> </text><a class="mat-nowrap" href="@change">@mark.Label</a> }</div>
                                 }
                             </div>
                         </td>

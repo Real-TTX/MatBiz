@@ -183,6 +183,11 @@ public abstract class SupplierPaperViewPage(IServiceProvider services, IncomingI
 /// <summary>The editor of an invoice or a credit note of a supplier: one that is captured by hand came in today.</summary>
 public abstract class SupplierPaperEditPage(IServiceProvider services) : DocumentEditPage(services)
 {
+    /// <summary>Only a credit note is asked for the invoice it corrects; what a file said of an invoice stays.</summary>
+    protected override Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> FieldChoicesAsync(CancellationToken ct) => TypeId == PurchasingDocuments.CreditNote
+        ? base.FieldChoicesAsync(ct)
+        : Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<Choice>>>(new Dictionary<string, IReadOnlyList<Choice>> { [PurchasingDocuments.InvoiceReference] = [] });
+
     protected override async Task<DocumentDefaults> DefaultsAsync(CancellationToken ct) => DocumentDefaults.None with
     {
         Fields = new Dictionary<string, JsonElement>

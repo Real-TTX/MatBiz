@@ -132,6 +132,8 @@ public sealed partial class SupplierInvoicePageTests(PurchasingFactory app)
         var page = await client.AssertPageAsync(address);
         Assert.Contains("id=\"reason-approve\"", page, StringComparison.Ordinal);
         Assert.Contains("Abweichung", page, StringComparison.Ordinal);
+        Assert.Contains("Grund f\u00fcr \u201eFreigeben\u201c", WebUtility.HtmlDecode(page), StringComparison.Ordinal); // two reasons on the page: each says its button
+        Assert.Contains("Grund f\u00fcr \u201eAblehnen\u201c", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
         Assert.Contains(Invoices + "/Match?id=" + draft.Id + "&line=", page, StringComparison.Ordinal);
         var revision = draft.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture);
         using (var refused = await client.PostFormAsync(address, new Dictionary<string, string> { ["action"] = "approve", ["revision"] = revision }, address + "&handler=Action"))
@@ -143,6 +145,10 @@ public sealed partial class SupplierInvoicePageTests(PurchasingFactory app)
         Assert.Equal(PurchaseInvoiceStates.Draft, await app.StateAsync(admin, draft.Id));
         await SendAsync(client, address, address + "&handler=Action", ("action", "approve"), ("revision", revision), ("reason", "Preis telefonisch geklaert"));
         Assert.Contains("Preis telefonisch geklaert", await client.AssertPageAsync(address), StringComparison.Ordinal);
+
+        // only a credit note is asked for the invoice it corrects
+        Assert.DoesNotContain("Input.Fields[invoiceReference]", await client.AssertPageAsync(Invoices + "/Edit"), StringComparison.Ordinal);
+        Assert.Contains("Input.Fields[invoiceReference]", await client.AssertPageAsync("/purchasing/CreditNotes/Edit"), StringComparison.Ordinal);
     }
 
     [DatabaseFact]

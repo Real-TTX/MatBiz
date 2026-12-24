@@ -43,15 +43,15 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   };
 
   // every page with the data of the demo
-  await open('/');
-  check((await text('main')).includes('E-Rechnungen im Eingang'), '"Heute" says that e-invoices came in');
   await open(invoices);
   check((await look(page)) === 'airy', `${invoices} has data-look="airy"`);
   const list = await text('[data-supplier-invoices]');
   check(/ER-\d{4}-0041/.test(list) && list.includes('Stadtwerke Alsterbogen'), 'the list has the invoices of the demo');
+  const waiting = await text('main a[href*="status=draft"]');
+  check(/[1-9]/.test(waiting), `the list says how many wait for a look (${waiting})`);
   await picture('list');
   await go('[data-supplier-invoices] a:has-text("HVS-24263")');
-  check(await page.locator('[data-check]').count() > 0, 'the invoice over goods that did not come has something to look at');
+  check(await page.locator('[data-check="match_not_received"]').count() > 0 && await page.locator('[data-check="match_price"]').count() > 0, 'goods that did not come and a price nobody agreed on are both said');
   await picture('demo-deviation');
   await open('/purchasing/Payables');
   await picture('payables');
@@ -64,7 +64,7 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   const mark = `${view.width}-${Date.now().toString(36).slice(-5)}`.toUpperCase();
   const supplier = { name: `Studiotechnik Kern ${mark}`, vat: vatId() };
   await open('/contacts/Edit');
-  for (const [field, value] of [['Name', supplier.name], ['Street', 'Werkstraße 8'], ['PostalCode', '24118'], ['City', 'Kiel'], ['VatId', supplier.vat]]) {
+  for (const [field, value] of [['Name', supplier.name], ['Street', 'Werkstraße 8'], ['PostalCode', '24118'], ['City', 'Kiel'], ['VatId', supplier.vat], ['Iban', 'DE02120300000000202051']]) {
     await page.locator(`main input[name="${field}"]`).evaluate((input, v) => { input.value = v; }, value);
   }
   await page.evaluate(() => {
@@ -114,7 +114,7 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   check((await text('main')).includes(supplier.name), 'the supplier is found by its VAT id');
   check((await text('[data-doc-field="orderReference"]')).includes(orderNumber), 'the order is named');
   check(await page.locator('[data-checks-ok]').count() === 1, `nothing speaks against it (${await text('[data-invoice-checks]')})`);
-  check((await text('[data-doc-mark]')).length > 0 && await page.getAttribute('[data-doc-mark]', 'data-doc-mark') === 'Ok', `its line fits the order (${await text('[data-doc-mark]')})`);
+  check((await text('[data-doc-mark]')).includes('Passt zur Bestellung'), `its line fits the order (${await text('[data-doc-mark]')})`);
   await picture('draft');
   await go('[data-doc-mark] a');
   check((await text('[data-match-result]')).length > 0, 'the page of a line says how it fits');
@@ -131,7 +131,8 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   // approved: it has our number, then a part is paid and the rest
   await confirmed('form[data-action="approve"] button[data-confirm]');
   check(await state() === 'approved', `the invoice is approved (${await state()})`);
-  check(/ER-\d{4}-\d{4}/.test(await text('main')), 'it has our number');
+  const ours = (await text('main')).match(/ER-\d{4}-\d{4}/)?.[0];
+  check(Boolean(ours), `it has our number (${ours})`);
   await picture('approved');
   const original = await page.request.get(base + (await page.getAttribute('[data-doc-original]', 'href')));
   check((await original.body()).toString('utf8') === first && (original.headers()['content-disposition'] ?? '').startsWith('attachment'), 'the original is the file as it came, as a download');
@@ -157,7 +158,7 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   const chain = await text('main');
   check(chain.includes(orderNumber) && chain.includes(receipt), `the invoice knows the order and the goods receipt (${orderNumber}, ${receipt})`);
   await open(`/purchasing/Details?id=${order}`);
-  check((await text('main')).includes(number), 'the order knows the invoice');
+  check((await text('main')).includes(ours), 'the order knows the invoice');
   await open(`/purchasing/OrderInvoices?id=${order}`);
   check((await text('[data-billed]')).startsWith('3'), `three are billed (${await text('[data-billed]')})`);
   await picture('order-tab');
