@@ -97,7 +97,7 @@ public sealed partial class HomePageTests(HomeFactory app)
         Assert.Contains("<figure class=\"mat-chart\" data-chart=\"bar\">", figure, StringComparison.Ordinal);
         Assert.Contains("<table class=\"mat-table mat-chart__data\">", figure, StringComparison.Ordinal);
         Assert.Contains("<th scope=\"row\">Feb</th>", figure, StringComparison.Ordinal);
-        Assert.Contains("<td data-label=\"2025\" data-value=\"150\">150,00 €</td>", figure, StringComparison.Ordinal);
+        Assert.Contains("<td class=\"mat-num\" data-label=\"2025\" data-value=\"150\">150,00 €</td>", figure, StringComparison.Ordinal);
         Assert.DoesNotContain("mat-meter", figure, StringComparison.Ordinal);
 
         // the script asks only whether the attribute is there: it stands at the running row and at no other

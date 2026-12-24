@@ -141,11 +141,13 @@ public sealed partial class LayoutTests
         var css = File.ReadAllText(Path.Combine(SourceTree.Src, "MatBiz", "wwwroot", "css", "app.css"));
         var rules = CssComment().Replace(css, string.Empty).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         // beside the accent only the height of a card of two rows (C-10: MatUi spans columns, not rows; no colour in it) and the button that looks like a
-        // link, until MatUi has one (P-16); it uses MatUi's colours, never one of its own
+        // link, until MatUi has one (P-16); it uses MatUi's colours, never one of its own; and the size of an amount on "Heute" on a phone, which broke before
+        // its sign of the currency (W-05; MatUi makes the value of a mat-stat smaller only inside mat-stats)
         Assert.Equal(
             [
                 "[data-app=\"matbiz\"] { --mat-app-accent: #17b0a7; --mat-app-on-accent: #0b1020; --mat-app-accent-text: #0a7570; }",
                 "@media (min-width: 601px) { .biz-tall { grid-row-end: span 2; } }",
+                "@media (max-width: 480px) { [data-tile-kind=\"kpi\"] .mat-stat__value { font-size: var(--mat-fs-xl); } }",
                 ".biz-link { appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; line-height: inherit; text-align: start; color: var(--mat-accent-text); cursor: pointer; }",
                 ".biz-link:hover { text-decoration: underline; text-underline-offset: 3px; }",
                 "@media (max-width: 720px) { .mat-table td.mat-table__primary .biz-link { color: inherit; } .mat-table td.mat-table__primary .biz-link:hover { text-decoration: none; } }",
