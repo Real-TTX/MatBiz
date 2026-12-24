@@ -365,6 +365,7 @@ internal sealed partial class DocumentService
         {
             ReadSource = (source, token) => SourceStateAsync(document, type, source, token),
             MoveSource = MoveSourceAsync,
+            MoveCounter = document.CounterOfAppId is { } takenBack ? (other, state, token) => MoveCounterAsync(takenBack, other, state, token) : null,
             Problems = problems ?? [],
             NameSources = transition.Effect == DocumentEffect.Issue && type.IsReceived && document.Kind == DocumentKind.Regular
                 ? (named, token) => NameSourcesAsync(document, type, named, checkRights: false, token)

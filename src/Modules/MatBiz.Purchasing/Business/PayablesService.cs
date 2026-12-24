@@ -166,6 +166,9 @@ public sealed class PayablesService
                 CheckOpen(row, input.Amount);
                 CheckDiscount(row, input, day);
                 var sign = Math.Sign(row.Open);
+
+                // an invoice lowers what was taken back of it no more, a part that comes back gives back what was taken of it
+                var parts = row.CounterOfAppId is null ? PurchaseParts.Read(row.Taxes) : PurchaseParts.DiscountLeft(row);
                 var payment = new InvoicePayment
                 {
                     AppId = id,
@@ -173,7 +176,7 @@ public sealed class PayablesService
                     PaymentDate = day,
                     Amount = sign * input.Amount,
                     CashDiscount = sign * input.CashDiscount,
-                    DiscountTaxes = PurchaseParts.Write(CashDiscountRules.Split(PurchaseParts.Read(row.Taxes), sign * input.CashDiscount)),
+                    DiscountTaxes = PurchaseParts.Write(CashDiscountRules.Split(parts, sign * input.CashDiscount)),
                     Method = method,
                     Reference = reference,
                     Source = source,
@@ -190,7 +193,10 @@ public sealed class PayablesService
         return (await FindAsync(id, ct))!;
     }
 
-    /// <summary>A credit of a supplier goes against one of its invoices; no money moves.</summary>
+    /// <summary>
+    /// A credit of a supplier goes against one of its invoices; no money moves. What comes back of an invoice paid with cash discount counts less that discount,
+    /// as with <see cref="PayAsync(Guid, SupplierPaymentInput, CancellationToken)"/>: the offset that settles the credit takes it back too.
+    /// </summary>
     /// <returns>The booking at the credit.</returns>
     /// <exception cref="BizException">
     /// <c>forbidden</c>, <c>not_found</c>, <c>not_approved</c>, <c>no_credit</c>, <c>nothing_open</c>, <c>exceeds_open</c>, <c>supplier_mismatch</c>, <c>currency_mismatch</c>,
@@ -235,11 +241,24 @@ public sealed class PayablesService
                     throw NothingOpen(invoice.Row);
                 }
 
-                var amount = input.Amount ?? Math.Min(-credit.Row.Open, invoice.Row.Open);
+                var less = credit.Row.CounterOfAppId is null ? 0m : MostDiscount(credit.Row, day);
+                var owed = -credit.Row.Open - less;
+                var amount = input.Amount ?? Math.Min(owed, invoice.Row.Open);
                 CheckOpen(credit.Row, amount);
                 CheckOpen(invoice.Row, amount);
                 var pair = Guid.CreateVersion7();
-                credit.Apply(new InvoicePayment { AppId = id, Kind = SupplierPaymentKind.Offset, PaymentDate = day, Offset = -amount, PairKey = pair, OffsetWith = input.InvoiceId });
+                var discount = amount == owed ? -less : 0m;
+                credit.Apply(new InvoicePayment
+                {
+                    AppId = id,
+                    Kind = SupplierPaymentKind.Offset,
+                    PaymentDate = day,
+                    Offset = -amount,
+                    CashDiscount = discount,
+                    DiscountTaxes = PurchaseParts.Write(CashDiscountRules.Split(PurchaseParts.DiscountLeft(credit.Row), discount)),
+                    PairKey = pair,
+                    OffsetWith = input.InvoiceId,
+                });
                 invoice.Apply(new InvoicePayment { Kind = SupplierPaymentKind.Offset, PaymentDate = day, Offset = amount, PairKey = pair, OffsetWith = creditId });
             }, ct);
         }
@@ -312,9 +331,7 @@ public sealed class PayablesService
                         PaymentDate = day,
                         Amount = -payment.Amount,
                         CashDiscount = -discount,
-                        DiscountTaxes = discount == 0m
-                            ? "[]"
-                            : PurchaseParts.Write([.. PurchaseParts.Read(payment.DiscountTaxes).Select(t => new TaxPart(t.TaxCase, t.Percent, -t.Net, -t.Tax, -t.Gross))]),
+                        DiscountTaxes = discount == 0m ? "[]" : PurchaseParts.Write(PurchaseParts.Turned(PurchaseParts.Read(payment.DiscountTaxes))),
                         Offset = -payment.Offset,
                         OffsetWith = payment.OffsetWith,
                         PairKey = original.PairKey is null ? null : pair,
@@ -331,8 +348,16 @@ public sealed class PayablesService
             {
                 if (family.FirstOrDefault(b => b.Row.DocumentAppId == family.Key) is { } root)
                 {
+                    var ended = root.Added.Any(p => p.CashDiscount != 0m);
                     foreach (var counter in family.Where(b => b != root).OrderBy(b => b.Row.Id))
                     {
+                        // the discount a part came back less by was one of the payment that is no more
+                        if (ended && SupplierInvoiceHandler.DiscountEnd(counter.Row, counter.Payments.Where(p => p.CashDiscount != 0m), day, root.Row.DocumentAppId) is { } end)
+                        {
+                            end.Reason = reason;
+                            counter.Apply(end);
+                        }
+
                         SupplierInvoice.SettleEachOther(root.Row, counter.Row);
                     }
                 }
@@ -548,16 +573,22 @@ public sealed class PayablesService
     }
 
     /// <summary>
-    /// The most cash discount a payment of <paramref name="day"/> may take of what is open, without a sign. Money that comes back for a part of an invoice that was
-    /// paid with cash discount is less by the same rate, whenever it comes.
+    /// The most cash discount a payment of <paramref name="day"/> may take of what is open, without a sign. What comes back for a part of an invoice that was
+    /// paid with cash discount is less by its share of that discount, whenever it comes.
     /// </summary>
     private static decimal MostDiscount(SupplierInvoice row, DateOnly day)
     {
-        var holds = row.Open > 0m
-            ? !row.Cancelled && CashDiscountRules.IsWithin(day, row.DiscountUntil)
-            : row.CounterOfAppId is not null || CashDiscountRules.IsWithin(day, row.DiscountUntil);
         var open = Math.Abs(row.Open);
-        return holds ? Math.Max(CashDiscountRules.On(open, row.DiscountPercent), CashDiscountRules.Printed(open, row.DiscountPercent, TaxProfiles.CashRoundingOf(row.Currency))) : 0m;
+        if (row.CounterOfAppId is not null)
+        {
+            return Math.Min(open, Math.Abs(PurchaseParts.DiscountLeft(row).Sum(t => t.Gross)));
+        }
+
+        // money that came back of a part before the payment was reversed is owed again, but no discount is taken of it
+        open = Math.Min(open, Math.Abs(row.Payable + row.TakenBack));
+        return !row.Cancelled && CashDiscountRules.IsWithin(day, row.DiscountUntil)
+            ? Math.Max(CashDiscountRules.On(open, row.DiscountPercent), CashDiscountRules.Printed(open, row.DiscountPercent, TaxProfiles.CashRoundingOf(row.Currency)))
+            : 0m;
     }
 
     private string Money(decimal amount, string currency) => HomeClock.Money(amount, currency, HomeClock.CultureOf(_context.Actor.Language));

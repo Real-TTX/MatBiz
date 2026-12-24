@@ -272,48 +272,102 @@ internal sealed class SupplierInvoiceHandler(PurchasingContext context, InvoiceM
 
         var row = RowOf(document);
         (row.CounterOfAppId, row.SupplierId, row.SupplierName) = (original.DocumentAppId, original.SupplierId, original.SupplierName);
-        var before = await db.SupplierInvoice.Where(i => i.CounterOfAppId == original.DocumentAppId).SumAsync(i => i.Payable, ct);
-        if (original.Payable + before + row.Payable == 0m)
+        var others = await db.SupplierInvoice.Where(i => i.CounterOfAppId == original.DocumentAppId).OrderBy(i => i.Id).ToListAsync(ct);
+        List<SupplierInvoice> family = [original, .. others];
+        var ids = family.Select(f => f.Id).ToList();
+        var bookings = await db.InvoicePayment.AsNoTracking().Where(p => ids.Contains(p.SupplierInvoiceId) && p.CashDiscount != 0m).ToListAsync(ct);
+        var before = PurchaseParts.Read(original.Taxes);
+        original.Taxes = PurchaseParts.Write(CashDiscountRules.Sum(before.Concat(PurchaseParts.Read(row.Taxes))));
+        original.TakenBack += row.Payable;
+        if (original.Payable + original.TakenBack == 0m)
         {
-            if (original.Discount != 0m)
+            EndDiscounts(family, bookings, document, db);
+
+            // what earlier parts came back less by first, then this one; an earlier part that is still open takes only what is left
+            foreach (var other in others.Where(o => bookings.Any(b => b.SupplierInvoiceId == o.Id)))
             {
-                await EndDiscountAsync(original, document, db, ct);
+                SupplierInvoice.SettleEachOther(original, other);
+            }
+
+            foreach (var other in others.Prepend(row))
+            {
+                SupplierInvoice.SettleEachOther(original, other);
             }
         }
-        else if (original.Discount != 0m)
+        else
         {
-            // the supplier pays back what it got: a part of an invoice paid with cash discount comes back less that discount
-            row.DiscountPercent = original.DiscountPercent;
+            SupplierInvoice.SettleEachOther(original, row);
+            var taken = CashDiscountRules.Sum(bookings.SelectMany(b => PurchaseParts.Read(b.DiscountTaxes)).Concat(others.SelectMany(PurchaseParts.DiscountLeft)));
+            if (row.Open != 0m && CashDiscountRules.Back(taken, before, PurchaseParts.Read(row.Taxes), row.Open / row.Payable) is { Count: > 0 } back)
+            {
+                // the supplier pays back what it got: a part of an invoice paid with cash discount comes back less that discount
+                (row.DiscountPercent, row.DiscountBack) = (original.DiscountPercent, PurchaseParts.Write(back));
+            }
         }
 
-        SupplierInvoice.SettleEachOther(original, row);
         db.Add(row);
+        var changed = others.Where(o => db.Entry(o).State == EntityState.Modified).ToList();
         await db.SaveChangesAsync(ct);
+        foreach (var other in changed)
+        {
+            await MoveOtherAsync(transition, other, db, ct);
+        }
+
         var approved = await EventAsync(document, await context.Documents.OriginsAsync([document.Id], ct), matches, reason: transition.Reason, ct: ct);
         transition.Publish(PurchasingEvents.InvoiceApproved, approved);
         MoveOn(transition, row, approved);
     }
 
-    /// <summary>The invoice is taken back completely: the cash discount that was taken of it is one of nothing. Its tax comes back with the day of the document that takes back.</summary>
-    private static async Task EndDiscountAsync(SupplierInvoice original, DocumentDto counter, PurchasingDbContext db, CancellationToken ct)
+    /// <summary>
+    /// The invoice is taken back completely: the cash discount that was taken of it is one of nothing, and so is what earlier parts came back less by. Each
+    /// document ends its own, with the day of the one that takes back the rest; together the tax is as if there never was a discount.
+    /// </summary>
+    private static void EndDiscounts(IReadOnlyList<SupplierInvoice> family, IReadOnlyList<InvoicePayment> bookings, DocumentDto counter, PurchasingDbContext db)
     {
-        var taken = (await db.InvoicePayment.AsNoTracking().Where(p => p.SupplierInvoiceId == original.Id && p.CashDiscount != 0m).Select(p => p.DiscountTaxes).ToListAsync(ct))
-            .SelectMany(PurchaseParts.Read)
-            .GroupBy(t => (t.TaxCase, t.Percent))
-            .Select(g => new TaxPart(g.Key.TaxCase, g.Key.Percent, -g.Sum(t => t.Net), -g.Sum(t => t.Tax), -g.Sum(t => t.Gross)))
-            .Where(t => t.Net != 0m || t.Tax != 0m)
-            .ToList();
-        db.Add(new InvoicePayment
+        foreach (var row in family)
         {
-            SupplierInvoice = original,
+            if (DiscountEnd(row, bookings.Where(b => b.SupplierInvoiceId == row.Id), counter.DocumentDate, counter.Id) is { } end)
+            {
+                end.SupplierInvoice = row;
+                end.Currency = row.Currency;
+                row.Discount = 0m;
+                db.Add(end);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The booking that ends the cash discount of <paramref name="row"/>; null when none is taken. A document that takes back has none to give back either from
+    /// then on.
+    /// </summary>
+    internal static InvoicePayment? DiscountEnd(SupplierInvoice row, IEnumerable<InvoicePayment> bookings, DateOnly day, Guid with)
+    {
+        if (row.CounterOfAppId is not null)
+        {
+            (row.DiscountPercent, row.DiscountBack) = (0m, "[]");
+        }
+
+        return row.Discount == 0m ? null : new InvoicePayment
+        {
             Kind = SupplierPaymentKind.Cancellation,
-            PaymentDate = counter.DocumentDate,
-            CashDiscount = -original.Discount,
-            Currency = original.Currency,
-            DiscountTaxes = PurchaseParts.Write(taken),
-            OffsetWith = counter.Id,
-        });
-        original.Discount = 0m;
+            PaymentDate = day,
+            CashDiscount = -row.Discount,
+            DiscountTaxes = PurchaseParts.Write(PurchaseParts.Turned(CashDiscountRules.Sum(bookings.SelectMany(b => PurchaseParts.Read(b.DiscountTaxes))))),
+            OffsetWith = with,
+        };
+    }
+
+    /// <summary>An earlier document that takes back the same invoice settled more with the last one: its state follows.</summary>
+    private async Task MoveOtherAsync(DocumentTransitionContext transition, SupplierInvoice row, PurchasingDbContext db, CancellationToken ct)
+    {
+        using var rights = context.With(PurchasingRights.InvoicesRead);
+        var document = await context.Documents.GetAsync(row.DocumentAppId, ct);
+        var state = StateOf(row);
+        await transition.MoveCounterAsync(row.DocumentAppId, state, ct);
+        if (state == PurchaseInvoiceStates.Paid && document is not null && document.State != state)
+        {
+            transition.Publish(PurchasingEvents.InvoicePaid, await PaidEventAsync(document, db, ct));
+        }
     }
 
     /// <summary>What is settled the moment it is approved (an invoice of nothing, one paid in advance) is paid at once.</summary>
@@ -396,6 +450,16 @@ internal static class PurchaseParts
     public static string Write(IReadOnlyList<TaxPart> parts) => JsonSerializer.Serialize(parts, BizJson.Options);
 
     public static IReadOnlyList<TaxPart> Read(string json) => JsonSerializer.Deserialize<List<TaxPart>>(json, BizJson.Options) ?? [];
+
+    /// <summary>The same amounts with the other sign.</summary>
+    public static IReadOnlyList<TaxPart> Turned(IReadOnlyList<TaxPart> parts) => [.. parts.Select(t => new TaxPart(t.TaxCase, t.Percent, -t.Net, -t.Tax, -t.Gross))];
+
+    /// <summary>The cash discount that still goes back with <paramref name="counter"/> (<see cref="SupplierInvoice.DiscountBack"/>), with its sign; nothing once it is settled.</summary>
+    public static IReadOnlyList<TaxPart> DiscountLeft(SupplierInvoice counter)
+    {
+        var back = Read(counter.DiscountBack);
+        return counter.Open == 0m || back.Count == 0 ? [] : CashDiscountRules.Split(back, back.Sum(t => t.Gross) - counter.Discount);
+    }
 }
 
 /// <summary>A draft of a supplier invoice was deleted: its file may come in again, and nothing of it is matched any more.</summary>

@@ -137,8 +137,20 @@ internal sealed class SupplierInvoice : CompanyEntity, INotAudited, INotInChange
 
     public DateOnly? DiscountUntil { get; set; }
 
-    /// <summary>The amounts per tax case and rate (<c>jsonb</c>, a list of <c>TaxPart</c>).</summary>
+    /// <summary>
+    /// The amounts per tax case and rate (<c>jsonb</c>, a list of <c>TaxPart</c>); of an invoice what the documents that take back left of it, so a cash
+    /// discount lowers only what still stands.
+    /// </summary>
     public string Taxes { get; set; } = "[]";
+
+    /// <summary>What the documents that take this one back ask for together, with their sign: <see cref="Payable"/> with the other sign when nothing is left.</summary>
+    public decimal TakenBack { get; set; }
+
+    /// <summary>
+    /// At a document that takes back a part of an invoice paid with cash discount: the discount that goes back with it, per tax case and rate and with its sign
+    /// (<c>jsonb</c>, a list of <c>TaxPart</c>). The supplier pays back that much less.
+    /// </summary>
+    public string DiscountBack { get; set; } = "[]";
 
     /// <summary>The account it asks to pay to.</summary>
     public string? Iban { get; set; }

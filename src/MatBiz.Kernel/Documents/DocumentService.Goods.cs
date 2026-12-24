@@ -166,16 +166,29 @@ internal sealed partial class DocumentService
     }
 
     /// <summary>Gives a document before the one at hand another state of its phase; the transaction holds its row.</summary>
-    private async Task MoveSourceAsync(Guid sourceId, string state, CancellationToken ct)
+    private async Task MoveSourceAsync(Guid sourceId, string state, CancellationToken ct) =>
+        MoveWithin(await LoadAsync(sourceId, tracking: true, ct) ?? throw NotFound(), state, changed: false);
+
+    /// <summary>
+    /// Moves another counter document of <paramref name="original"/>, whose row the transaction holds. Whoever holds that counter document went by the original
+    /// before, so nobody waits for this one.
+    /// </summary>
+    private async Task MoveCounterAsync(Guid original, Guid counterId, string state, CancellationToken ct)
     {
-        var source = await LoadAsync(sourceId, tracking: true, ct) ?? throw NotFound();
-        var type = types.Find(source.TypeId)?.Definition ?? throw NotFound();
-        if (type.Flow.State(state)?.Phase != source.Phase)
+        await LockAsync([counterId], ct);
+        var counter = await LoadAsync(counterId, tracking: true, ct) ?? throw NotFound();
+        MoveWithin(counter.CounterOfAppId == original ? counter : throw new ArgumentException($"{counterId} does not take back {original}.", nameof(counterId)), state, changed: true);
+    }
+
+    private void MoveWithin(Document document, string state, bool changed)
+    {
+        var type = types.Find(document.TypeId)?.Definition ?? throw NotFound();
+        if (type.Flow.State(state)?.Phase != document.Phase)
         {
-            throw new ArgumentException($"The document type '{type.Id}' has no state '{state}' of the phase {source.Phase}.", nameof(state));
+            throw new ArgumentException($"The document type '{type.Id}' has no state '{state}' of the phase {document.Phase}.", nameof(state));
         }
 
-        Move(source, state, changed: false);
+        Move(document, state, changed);
     }
 
     /// <summary>

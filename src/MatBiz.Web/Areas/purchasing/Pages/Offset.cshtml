@@ -24,7 +24,8 @@ else
         <div class="mat-card">
             <div class="mat-card__body mat-form__grid">
                 <mat-field name="Invoice" kind="select" label="@L["purchasing.Offset.Invoice"]" value="@Model.Invoice?.ToString("D")" options="Model.Targets" required full />
-                <mat-field name="Amount" label="@L["purchasing.Pay.AmountPlain"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required />
+                <mat-field name="Amount" label="@L["purchasing.Pay.AmountPlain"]" value="@Model.Amount" inputmode="decimal" maxlength="24" required
+                           hint="@(Model.Less == 0m ? null : L["purchasing.Offset.Less", PurchasingView.Money(Model.Less, b.Currency)].Value)" />
             </div>
         </div>
         <mat-buttons save="@L["purchasing.Offset.Title"].Value" back="@Model.BackHref" />

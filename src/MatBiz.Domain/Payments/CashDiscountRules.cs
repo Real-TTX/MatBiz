@@ -38,6 +38,55 @@ public static class CashDiscountRules
         return discount == 0m ? 0m : Math.Clamp(open - TaxMath.CashRound(open - discount, step), 0m, open);
     }
 
+    /// <summary>The amounts added up per tax case and rate, in the order they come; a group that adds up to nothing is left out.</summary>
+    /// <param name="parts">The amounts of several documents or bookings, each with its sign.</param>
+    public static IReadOnlyList<TaxPart> Sum(IEnumerable<TaxPart> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return
+        [
+            .. parts.GroupBy(p => (p.TaxCase, p.Percent))
+                .Select(g => new TaxPart(g.Key.TaxCase, g.Key.Percent, g.Sum(p => p.Net), g.Sum(p => p.Tax), g.Sum(p => p.Gross)))
+                .Where(p => p.Net != 0m || p.Tax != 0m || p.Gross != 0m),
+        ];
+    }
+
+    /// <summary>
+    /// The part of a cash discount that goes back with a part of the invoice: of every tax case and rate as much of what was taken as goes back of its amount,
+    /// so nothing is left of the discount of a rate of which nothing is left (W-04).
+    /// </summary>
+    /// <param name="taken">What was taken of the invoice as cash discount and is not back yet.</param>
+    /// <param name="before">What stood of the invoice before.</param>
+    /// <param name="back">The amounts of the document that takes back, with its own sign.</param>
+    /// <param name="share">How much of that document counts, from 0 to 1: what it settles of an invoice that is still open was paid without a discount.</param>
+    /// <returns>The parts with the sign of the document that takes back.</returns>
+    public static IReadOnlyList<TaxPart> Back(IReadOnlyList<TaxPart> taken, IReadOnlyList<TaxPart> before, IReadOnlyList<TaxPart> back, decimal share = 1m)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(back);
+        var parts = new List<TaxPart>();
+        foreach (var part in Sum(back))
+        {
+            var (taxCase, percent) = (part.TaxCase, part.Percent);
+            if (taken.FirstOrDefault(t => t.TaxCase == taxCase && t.Percent == percent) is not { Gross: not 0m } discount
+                || before.FirstOrDefault(t => t.TaxCase == taxCase && t.Percent == percent) is not { Gross: not 0m } whole)
+            {
+                continue;
+            }
+
+            var ratio = Math.Clamp(-part.Gross / whole.Gross, 0m, 1m) * Math.Clamp(share, 0m, 1m);
+            var gross = ratio == 1m ? discount.Gross : Rounding.Commercial(discount.Gross * ratio);
+            if (gross != 0m)
+            {
+                var tax = ratio == 1m ? discount.Tax : Rounding.Commercial(gross * (discount.Tax / discount.Gross));
+                parts.Add(new TaxPart(taxCase, percent, tax - gross, -tax, -gross));
+            }
+        }
+
+        return parts;
+    }
+
     /// <summary>
     /// Spreads <paramref name="discount"/> (gross) over the tax cases and rates of a document in proportion to their gross amounts and splits every part
     /// into net and tax as the document has them. The parts add up to the discount to the cent: the cents of rounding go to the largest group.

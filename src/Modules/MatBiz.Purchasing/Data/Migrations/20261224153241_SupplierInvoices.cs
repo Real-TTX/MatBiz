@@ -133,6 +133,8 @@ namespace MatBiz.Purchasing.Data.Migrations
                     DiscountPercent = table.Column<decimal>(type: "numeric(9,4)", nullable: false),
                     DiscountUntil = table.Column<DateOnly>(type: "date", nullable: true),
                     Taxes = table.Column<string>(type: "jsonb", nullable: false),
+                    TakenBack = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
+                    DiscountBack = table.Column<string>(type: "jsonb", nullable: false),
                     Iban = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
                     Cancelled = table.Column<bool>(type: "boolean", nullable: false),
                     ApprovalReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),

@@ -91,9 +91,12 @@ public sealed record SupplierPaymentInput
     public string? Reference { get; init; }
 }
 
-/// <summary>A credit of a supplier goes against one of its invoices.</summary>
+/// <summary>
+/// A credit of a supplier goes against one of its invoices. What comes back of an invoice paid with cash discount is worth less by it
+/// (<see cref="PayableDto.CashDiscount"/> of the credit): an amount of all but that settles the credit.
+/// </summary>
 /// <param name="InvoiceId">The invoice.</param>
-/// <param name="Amount">How much; null for as much as both allow.</param>
+/// <param name="Amount">How much; null for as much as both allow, less the cash discount.</param>
 /// <param name="Date">The day; null for today.</param>
 /// <param name="Id">The id a client chose, so that a call that comes twice books once; null for a new one.</param>
 public sealed record SupplierOffsetInput(Guid InvoiceId, decimal? Amount = null, DateOnly? Date = null, Guid? Id = null);
@@ -228,7 +231,7 @@ public sealed record PayableDto
     /// <summary>The last day of the cash discount.</summary>
     public DateOnly? CashDiscountUntil { get; init; }
 
-    /// <summary>The cash discount that may be taken today; zero for none.</summary>
+    /// <summary>The cash discount that may be taken today, below zero at a credit: what comes back is less by it; zero for none.</summary>
     public decimal CashDiscount { get; init; }
 }
 

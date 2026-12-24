@@ -558,6 +558,10 @@ namespace MatBiz.Purchasing.Data.Migrations
                     b.Property<decimal>("Discount")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("DiscountBack")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<decimal>("DiscountPercent")
                         .HasColumnType("numeric(9,4)");
 
@@ -625,6 +629,9 @@ namespace MatBiz.Purchasing.Data.Migrations
 
                     b.Property<DateOnly>("SupplyDay")
                         .HasColumnType("date");
+
+                    b.Property<decimal>("TakenBack")
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<string>("Taxes")
                         .IsRequired()

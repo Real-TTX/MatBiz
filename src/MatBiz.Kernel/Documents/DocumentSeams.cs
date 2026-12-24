@@ -262,6 +262,19 @@ public sealed class DocumentTransitionContext
         return (MoveSource ?? throw new InvalidOperationException("The context has no documents before."))(Known(source), state, ct);
     }
 
+    internal Func<Guid, string, CancellationToken, Task>? MoveCounter { get; init; }
+
+    /// <summary>
+    /// Gives another counter document of the same original another state of its phase, or only raises its revision when it has the state already: this one
+    /// changed what is open of it (W-04: with the last part everything of an invoice settles). No transition is heard for it.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="counter"/> takes back another document, or its type has no such state in its phase.</exception>
+    public Task MoveCounterAsync(Guid counter, string state, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(state);
+        return (MoveCounter ?? throw new InvalidOperationException("The document takes nothing back."))(counter, state, ct);
+    }
+
     internal Func<IReadOnlyCollection<Guid>, CancellationToken, Task<bool>>? NameSources { get; init; }
 
     /// <summary>What was found at an issue that does not stop it (<see cref="DocumentProblemDto.Blocking"/> false); empty for every other transition.</summary>

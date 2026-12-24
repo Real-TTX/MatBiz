@@ -21,6 +21,9 @@ public sealed class OffsetModel(PayablesService payables, ICompanyClock clock, I
     [BindProperty]
     public string? Amount { get; set; }
 
+    /// <summary>The cash discount that goes back with a part of an invoice paid with one: the credit is worth less by it.</summary>
+    public decimal Less => Balance.CashDiscountUntil is null ? Math.Abs(Balance.CashDiscount) : 0m;
+
     /// <summary>The open invoices of the supplier.</summary>
     public IReadOnlyList<Choice> Targets { get; private set; } = [];
 
@@ -77,7 +80,7 @@ public sealed class OffsetModel(PayablesService payables, ICompanyClock clock, I
         var open = await Payables.OffsetTargetsAsync(Id, ct);
         Targets = [.. open.Select(i => new Choice(i.InvoiceId.ToString("D"), (i.ExternalNumber ?? i.Number) + " \u00b7 " + PurchasingView.Money(i.Open, i.Currency)))];
         Invoice ??= open.FirstOrDefault()?.InvoiceId;
-        Amount ??= open.FirstOrDefault(i => i.InvoiceId == Invoice) is { } first ? DocumentFormat.Amount(Math.Min(first.Open, -Balance.Open), Language) : null;
+        Amount ??= open.FirstOrDefault(i => i.InvoiceId == Invoice) is { } first ? DocumentFormat.Amount(Math.Min(first.Open, -Balance.Open - Less), Language) : null;
         return Page();
     }
 }

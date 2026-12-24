@@ -84,6 +84,7 @@ internal sealed class PurchasingDbContext(DbContextOptions<PurchasingDbContext> 
             e.Property(x => x.Currency).HasMaxLength(3);
             e.Property(x => x.DiscountPercent).HasColumnType("numeric(9,4)");
             e.Property(x => x.Taxes).HasColumnType("jsonb");
+            e.Property(x => x.DiscountBack).HasColumnType("jsonb");
             e.Property(x => x.Iban).HasMaxLength(50);
             e.Property(x => x.ApprovalReason).HasMaxLength(Models.SupplierInvoice.ReasonLength);
         });
