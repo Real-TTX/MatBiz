@@ -6,7 +6,7 @@ lane: katalog
 repo: Matthix.Apps
 size: S
 depends: [F-05]
-status: offen
+status: fertig
 ---
 
 # C-09 · Kataloge: Matthix.Apps, Mattiverse, MatDesign
@@ -135,3 +135,18 @@ Das Paket ändert drei fremde Repos und keinen Code von MatBiz.
   `src/MatOS.Core/Catalog/apps`, nicht `src/Mattiverse.Core`.
 - Textdateien mit den Editor-Werkzeugen schreiben (Umlaute); in Matthix.Apps nie die alten Icon-Generatoren starten, nur
   `tools/build.mjs`.
+
+## Umsetzung (24.12.2026)
+
+- **Matthix.Apps** (`main`, a1dbad2): `data/inventory/MatBiz.json` neu aus dem Code von `next` (c545331f), Familie `biz` nur mit der
+  Web-Variante; der Client für Windows und macOS kommt mit D-10. In den erzeugten Dateien ändert sich nur MatBiz.
+- **Mattiverse** (Real-TTX/MatOS, Pull Request 75, auf `dev` gemergt): Der Eintrag beschreibt den Neubau und bleibt `preview`; `stateNote` nennt das
+  Vorschau-Image `matbiz-next:next` und dass `matbiz:latest` noch das alte Matbiz ist. Verbraucht `identity.oidc` und `mail.smtp`; `ai.openai`
+  steht in `/api`, wird aber noch nicht benutzt (C-06). Korrigiert: Der Eintrag legte den Datenbankbenutzer `matbiz` nicht an. Die Bilder der
+  Generation 2 sind weg, `CatalogTests` nimmt MatBiz bis V-12 davon aus.
+- **MatDesign** (Pull Request 19, auf `dev` gemergt): Name MatBiz, Akzent `#17b0a7` mit dunkler Schrift, Port 2501, Präfixe `mat-` und `biz-`;
+  `matui.apps.css`, Audit, `docs/APPS.md`, CHANGELOG (Unreleased) und die Golden-Seiten folgen. Keine neue Version.
+- **Stand MatCloud:** Der Vertrag mit `biz`/`matbiz` (1.42.0) liegt dort auf `dev` und auf `main`.
+- **Offen:** Store-Bilder (V-12), der Desktop-Eintrag (D-10), die MatUi-Kopie in Mattiverse (alter Akzent bis zum nächsten Update).
+- **Geprüft:** `CatalogTests` und `AppStateTests` (59), `RegistryTests` und `TemplateSiteTests` (33) grün. Nicht geprüft: eine
+  Installation aus dem Store.
