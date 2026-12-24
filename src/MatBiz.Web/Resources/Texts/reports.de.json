@@ -139,6 +139,7 @@
   "reports.Tile.Revenue.Year.ToDate": "zum Vorjahr bis {0}",
   "reports.Tile.Reading": "ältere Belege fehlen noch",
   "reports.Tile.Chart": "Umsatz netto",
+  "reports.Error.ReadRunning": "Versuch es später noch einmal, die Belege werden gerade eingelesen.",
   "reports.Error.MeasureUnknown": "Wähle eine Kennzahl, die bisherige gibt es nicht mehr.",
   "reports.Error.MeasureForbidden": "Für diese Kennzahl fehlt dir das Recht oder das Modul ist aus.",
   "reports.Error.ContactsForbidden": "Für Kunden brauchst du das Recht, Kontakte zu lesen.",

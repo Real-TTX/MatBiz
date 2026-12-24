@@ -72,6 +72,10 @@ public sealed class FactsModel(ReportService reports, SavedViewService views, IR
         {
             return StatusCode(StatusCodes.Status403Forbidden);
         }
+        catch (BizException ex)
+        {
+            FlashError(Text.T(ex.TextKey, [.. ex.Args]));
+        }
 
         return Redirect(ReportsModule.FactPages);
     }

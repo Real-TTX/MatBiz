@@ -109,11 +109,16 @@ public sealed class ReportsModule : BizModule
 
     /// <summary>
     /// Everything that was issued, ordered and paid before the module was there, or while it was off. It is read to its end, also when the one who switched it on closes the page or a
-    /// proxy gives up waiting; when the server stops meanwhile, <see cref="ReadJob"/> goes on after the start.
+    /// proxy gives up waiting; when the server stops meanwhile, <see cref="ReadJob"/> goes on after the start. A read from before the module was off may be at work still and past
+    /// what happened since: then the job reads once more after it, and nobody waits here.
     /// </summary>
     public override async Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        await context.Services.GetRequiredService<FactCollector>().RebuildAsync(null, CancellationToken.None);
+        var collector = context.Services.GetRequiredService<FactCollector>();
+        if (await collector.ReadAllAsync(CancellationToken.None) is null)
+        {
+            await collector.OpenAsync(CancellationToken.None);
+        }
     }
 }

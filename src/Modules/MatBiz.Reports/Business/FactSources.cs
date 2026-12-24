@@ -59,6 +59,9 @@ internal abstract class FactSource
         return facts;
     }
 
+    /// <summary>The day from which a value of <paramref name="day"/> is compared that takes back a document of <paramref name="original"/>: the later one (<see cref="Fact.ComparedFrom"/>).</summary>
+    protected static DateOnly ComparedFrom(DateOnly day, DateOnly? original) => original is { } later && later > day ? later : day;
+
     /// <summary>A text as the column holds it, never with half a character at its end (an emoji is two): the database would refuse it. Null for an empty one.</summary>
     protected static string? Cut(string? text, int length)
     {
@@ -98,6 +101,7 @@ internal sealed class RevenueSource(IInvoiceReader invoices) : FactSource
         {
             Kind = FactKind.Revenue,
             FactDate = invoice.InvoiceDate,
+            ComparedFrom = ComparedFrom(invoice.InvoiceDate, invoice.CounterOfDate),
             DocumentType = invoice.TypeId,
             DocumentAppId = invoice.AppId,
             Step = Fact.Made,
@@ -180,6 +184,7 @@ internal sealed class OrderSource(IDocuments documents, ReportScope scope) : Fac
         {
             Kind = FactKind.OrderIntake,
             FactDate = day,
+            ComparedFrom = ComparedFrom(day, order.DocumentDate),
             DocumentType = order.TypeId,
             DocumentAppId = order.Id,
             Step = step,
@@ -249,6 +254,7 @@ internal sealed class PaymentFacts(IReceivablesReader receivables) : FactSource
             {
                 Kind = FactKind.Payment,
                 FactDate = p.Date,
+                ComparedFrom = p.Date,
                 DocumentType = PaymentsNames.PaymentRecord,
                 DocumentAppId = p.Id,
                 Step = Fact.Made,

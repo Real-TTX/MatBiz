@@ -99,6 +99,9 @@ namespace MatBiz.Reports.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<DateOnly>("ComparedFrom")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("ContactAppId")
                         .HasColumnType("uuid");
 
@@ -193,7 +196,7 @@ namespace MatBiz.Reports.Data.Migrations
 
                     b.HasIndex("CompanyId", "Kind", "FactDate");
 
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "Kind", "FactDate"), new[] { "Amount", "Currency", "Documents", "Stands" });
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "Kind", "FactDate"), new[] { "Amount", "Currency", "Documents", "Stands", "ComparedFrom" });
 
                     b.HasIndex("CompanyId", "Kind", "DocumentAppId", "Step", "Part")
                         .IsUnique();

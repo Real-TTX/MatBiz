@@ -470,14 +470,16 @@ gefragt antwortet der Server `403 forbidden`.
   Geschäftsjahr der Firma (Einstellung `reports.fiscalYearStartMonth`).
 - `GET reports/summary` (`SummaryDto`): je Kennzahl Wert, Zeitraum davor und Vorjahr mit der Veränderung als Anteil (`0.124` = 12,4 %; `null` ohne Basis über
   null). Läuft der Zeitraum noch, gehen beide Vergleiche bis zum selben Tag (`previousTo`, `lastYearTo`). Was ein Datum nach heute trägt, steckt im Wert, nicht in der
-  Veränderung. `invoices` zählt die im Zeitraum ausgestellten Rechnungen, `cancelledInvoices` die davon, die seither storniert wurden, gleich wie und wann. `average` ist der
+  Veränderung; was einen solchen Beleg zurücknimmt, bis zu dessen Tag auch nicht. `invoices` zählt die im Zeitraum ausgestellten Rechnungen, `cancelledInvoices` die davon, die seither storniert wurden, gleich wie und wann. `average` ist der
   Nettobetrag der übrigen geteilt durch ihre Zahl (eine Teilgutschrift ändert ihn nicht) und `null` ohne eine solche Rechnung. `reading`: ältere Belege werden noch eingelesen.
 - `GET reports/series?measure=revenue&grain=day|week|month|quarter` (`SeriesDto`; ohne `grain` passend zur Länge): je Punkt der Wert und der ganze Wert ein Jahr
   früher; `value` ist `null`, solange der Punkt in der Zukunft liegt und noch kein Beleg dort steht.
-- `GET reports/top/contacts`, `GET reports/top/items` (`take`, sonst die Einstellung `reports.topCount`): Umsatz und Anteil am ganzen Umsatz des Zeitraums.
+- `GET reports/top/contacts`, `GET reports/top/items` (`take`, sonst die Einstellung `reports.topCount`): Umsatz und Anteil am ganzen Umsatz des Zeitraums. Ein Kunde
+  heißt, wie er heute in den Kontakten heißt, ein Artikel wie auf seinem jüngsten Beleg.
 - `GET reports/facts` (Liste `reports.facts`): die Einzelwerte, aus denen jede Kennzahl besteht. Filter `kind` (`Revenue`, `OrderIntake`, `Payment`), `period`
   (`2026-01-01..2026-12-31`), `contact`, `item` (Id oder `none`), `tax` (`taxable` oder `taxable:19`), `currency` (`own`, `other`).
-- `POST reports/rebuild` (`reports.manage`) liest alle Belege neu und antwortet `{ documents, changed }`; ein zweiter Lauf ändert nichts.
+- `POST reports/rebuild` (`reports.manage`) liest alle Belege neu und antwortet `{ documents, changed }`; ein zweiter Lauf ändert nichts. Solange die Firma schon
+  eingelesen wird, beginnt keiner: `409 read_running`.
 - `GET/POST reports/views`, `GET/PUT/DELETE reports/views/{id}` (`revision`; `ViewInput`: Name, `shared`, `definition` mit Kennzahl, Gruppierung `month|quarter|contact|
   item|taxCase`, Zeitraum `thisMonth` … `last12Months` oder `fixed` mit `from`/`to`, Vergleich `none|lastYear|previous`, Darstellung `bar|line|ring|table`, Filtern
   `contactId`, `itemId`, `taxCase`). Man sieht die eigenen und die freigegebenen Ansichten, deren Kennzahl man sehen darf. `GET …/{id}/result` rechnet sie aus
@@ -486,7 +488,7 @@ gefragt antwortet der Server `403 forbidden`.
 
 Beträge sind in der Währung der Firma (`currency`); Belege in einer anderen zählt `leftOut`, addiert werden sie nie. Codes: `period_invalid`, `too_many_points`,
 `measure_unknown` (auch für eine Ansicht, deren Kennzahl es nicht mehr gibt), `group_invalid`, `filter_invalid`, `compare_invalid`, `display_invalid`, `required`,
-`too_long`, `name_invalid`, `only_owner`, `409 name_taken`, `409 conflict`.
+`too_long`, `name_invalid`, `only_owner`, `409 name_taken`, `409 read_running`, `409 conflict`.
 
 ### `staff` (Personal, E-13)
 

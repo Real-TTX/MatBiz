@@ -1,5 +1,7 @@
 using System.Data.Common;
 using System.Text.Json;
+using MatBiz.Contacts.Business;
+using MatBiz.Contacts.Data;
 using MatBiz.Contracts;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Documents;
@@ -11,6 +13,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Reports;
 using MatBiz.Domain.Reports;
 using MatBiz.Items.Business;
+using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Settings;
 using MatBiz.Payments.Business;
@@ -64,6 +67,15 @@ public sealed class ReportsFactory : InvoicingFactory
     /// <summary>A customer called <paramref name="name"/>.</summary>
     public Task<Guid> CustomerAsync(BizActor actor, string name) => CustomerAsync(actor, c => c with { Name = name });
 
+    /// <summary>Calls the customer <paramref name="contact"/> <paramref name="name"/> from now on.</summary>
+    public Task RenameAsync(BizActor actor, Guid contact, string name) => AsAsync(actor, sp =>
+        sp.GetRequiredService<ContactService>().UpdateAsync(
+            contact, new ContactInput { Kind = ContactKind.Company, Name = name, IsCustomer = true, Street = "Elbchaussee 211", PostalCode = "22605", City = "Hamburg", Country = "DE", PaymentTermDays = 14 }, null));
+
+    /// <summary>Takes the customer <paramref name="contact"/> away as if it had been deleted, although documents name it.</summary>
+    public async Task ForgetAsync(BizActor actor, Guid contact) => Assert.Equal(1, await AsAsync(actor, sp =>
+        sp.GetRequiredService<ContactsDbContext>().Contact.Where(c => c.AppId == contact).ExecuteUpdateAsync(s => s.SetProperty(c => c.UpdateState, UpdateState.Deleted))));
+
     /// <summary>An item called <paramref name="name"/>.</summary>
     public Task<ItemDto> ItemAsync(BizActor actor, string name, decimal price) =>
         AsAsync(actor, sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemInput { Name = name, SalesPrice = price, TracksStock = false }));
@@ -100,7 +112,7 @@ public sealed class ReportsFactory : InvoicingFactory
     /// <summary>Revenue of <paramref name="amount"/> on <paramref name="day"/>: an invoice of its own with one line.</summary>
     internal static Fact Revenue(DateOnly day, decimal amount, Guid? contact = null, string? name = null, Guid? item = null, string? itemName = null) => new()
     {
-        Kind = FactKind.Revenue, FactDate = day, DocumentType = InvoicingDocuments.Invoice, DocumentAppId = Guid.CreateVersion7(), Part = 1, Reference = "RE-1", ContactAppId = contact, ContactName = name,
+        Kind = FactKind.Revenue, FactDate = day, ComparedFrom = day, DocumentType = InvoicingDocuments.Invoice, DocumentAppId = Guid.CreateVersion7(), Part = 1, Reference = "RE-1", ContactAppId = contact, ContactName = name,
         ItemAppId = item, ItemName = itemName, Quantity = 1m, Amount = amount, Currency = "EUR", TaxCase = "taxable", TaxPercent = 19m, Documents = 1, Stands = true,
     };
 
@@ -151,5 +163,17 @@ internal sealed class QueryCount : DbCommandInterceptor
         }
 
         return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+    }
+
+    /// <summary>What answers nothing (a lock, an update) is no query to count, but a test may come before it.</summary>
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        if (Before is { } before)
+        {
+            await before(command);
+        }
+
+        return await base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
     }
 }

@@ -186,7 +186,7 @@ public sealed class ReportViewService
         return new ReportResultDto
         {
             Period = _scope.PeriodOf(plan.Span, KindOf(plan), plan.Today),
-            Compared = plan.Earlier is { } earlier ? _scope.PeriodOf(earlier, PeriodKind.Custom, plan.Today) : null,
+            Compared = plan.Earlier is { } earlier ? _scope.PeriodOf(earlier.Span, PeriodKind.Custom, plan.Today) : null,
             Currency = plan.Currency,
             IsCount = plan.Measure.IsCount,
             Columns = Columns(plan),
@@ -321,44 +321,42 @@ public sealed class ReportViewService
             throw Invalid("too_many_points", "reports.Error.TooManyPoints", nameof(ViewDefinition.From));
         }
 
-        DateSpan? earlier = definition.Compare switch
+        ComparedDays? earlier = definition.Compare switch
         {
-            ReportCompares.LastYear => PeriodRules.LastYearToDate(span, today),
-            ReportCompares.Previous => PeriodRules.PreviousToDate(span, today),
+            ReportCompares.LastYear => ComparedDays.LastYear(span, today),
+            ReportCompares.Previous => ComparedDays.Previous(span, today),
             _ => null,
         };
         return new Plan(
             definition, measure, span, earlier, today, grain, overTime, (await _scope.CompanyAsync(ct)).Currency, new FactFilter(definition.ContactId, definition.ItemId, definition.TaxCase));
     }
 
-    /// <summary>The rows over time, and what they add up to by today: that is what the total compares.</summary>
+    /// <summary>The rows over time, and what of them is compared: the total goes by that.</summary>
     private async Task<(IReadOnlyList<ReportRowDto> Rows, decimal ToDate)> PointsAsync(Plan plan, CancellationToken ct)
     {
-        var facts = _facts.Facts(plan.Measure.Kind, plan.Currency, plan.Filter);
-        var points = await _facts.SeriesAsync(facts, plan.Span, plan.Grain, plan.Earlier is not null, plan.Earlier?.To ?? plan.Span.To, ct);
+        var points = await _facts.SeriesAsync(_facts.Facts(plan.Measure.Kind, plan.Currency, plan.Filter), plan.Span, plan.Grain, plan.Today, plan.Earlier, ct);
         if (points.All(p => p.Now.Value(plan.Measure) == 0m && p.Earlier is null or { Amount: 0m, Issued: 0 }))
         {
             return ([], 0m);
         }
 
-        // the point that runs is compared up to today, like the period: what is dated ahead in it is read once more, on its own
-        var running = plan.Earlier is null ? null : points.FirstOrDefault(p => PeriodRules.Runs(p.Bucket.Span, plan.Today));
-        var soFar = running is null ? 0m : (await FactQueries.TotalAsync(facts, PeriodRules.ToDate(running.Bucket.Span, plan.Today), ct)).Value(plan.Measure);
-        decimal ToDate(PointSums point) => ReferenceEquals(point, running) ? soFar : point.Now.Value(plan.Measure);
         var rows = points.Select(p =>
         {
             var compared = p.Earlier?.Value(plan.Measure);
             return new ReportRowDto(
-                ReportText.Point(p.Bucket.Span, plan.Span, plan.Grain, _scope.FiscalStart, _scope.Language), p.ValueOf(plan.Measure, plan.Today), compared, PeriodRules.Change(ToDate(p), compared))
+                ReportText.Point(p.Bucket.Span, plan.Span, plan.Grain, _scope.FiscalStart, _scope.Language),
+                p.ValueOf(plan.Measure, plan.Today),
+                compared,
+                PeriodRules.Change(p.ToDate.Value(plan.Measure), compared))
             {
                 Facts = Facts(plan, p.Bucket.Span),
                 Runs = PeriodRules.Runs(p.Bucket.Span, plan.Today),
             };
         });
-        return ([.. rows], points.Where(p => !PeriodRules.Runs(plan.Span, plan.Today) || p.Bucket.Span.From <= plan.Today).Sum(ToDate));
+        return ([.. rows], points.Sum(p => p.ToDate.Value(plan.Measure)));
     }
 
-    /// <summary>The rows by customer, item or tax case, and what they add up to by today: that is what the total compares.</summary>
+    /// <summary>The rows by customer, item or tax case, and what of them is compared: the total goes by that.</summary>
     private async Task<(IReadOnlyList<ReportRowDto> Rows, decimal ToDate)> GroupsAsync(Plan plan, CancellationToken ct)
     {
         var facts = _facts.Facts(plan.Measure.Kind, plan.Currency, plan.Filter);
@@ -371,9 +369,9 @@ public sealed class ReportViewService
         (decimal Value, decimal ToDate, decimal Then) rest = default;
         if (!byTax && groups.Count == MaxRows)
         {
-            var all = (await FactQueries.TotalAsync(facts, plan.Span, ct)).Value(plan.Measure);
-            var ahead = PeriodRules.ToDate(plan.Span, plan.Today);
-            var soFar = plan.Earlier is null || ahead == plan.Span ? all : (await FactQueries.TotalAsync(facts, ahead, ct)).Value(plan.Measure);
+            var all = (await FactQueries.TotalAsync(facts, ComparedDays.Whole(plan.Span), ct)).Value(plan.Measure);
+            var days = ComparedDays.ToDate(plan.Span, plan.Today);
+            var soFar = plan.Earlier is null || days.Span == plan.Span ? all : (await FactQueries.TotalAsync(facts, days, ct)).Value(plan.Measure);
             var then = plan.Earlier is { } earlier ? (await FactQueries.TotalAsync(facts, earlier, ct)).Value(plan.Measure) : 0m;
             rest = (all - total, soFar - toDate, then - before);
             (total, toDate) = (all, soFar);
@@ -392,7 +390,7 @@ public sealed class ReportViewService
         return (rows, toDate);
     }
 
-    /// <summary>How the rows are called: the newest name of a customer or an item, the tax case in words.</summary>
+    /// <summary>How the rows are called: the name of a customer now, the newest one of an item, the tax case in words.</summary>
     private async Task<Func<GroupSums, string>> NamesAsync(Plan plan, IReadOnlyList<GroupSums> groups, CancellationToken ct)
     {
         string T(string key) => Text.In(_scope.Language, key);
@@ -530,7 +528,7 @@ public sealed class ReportViewService
         if (plan.Earlier is { } earlier && !ring)
         {
             var compared = shown.Select(r => r.Compared ?? 0m).ToList();
-            series.Add(new ChartSeries(ReportText.Days(earlier, _scope.Language), compared, [.. compared.Select(Format)], IsComparison: true));
+            series.Add(new ChartSeries(ReportText.Days(earlier.Span, _scope.Language), compared, [.. compared.Select(Format)], IsComparison: true));
         }
 
         var running = plan.OverTime ? shown.FindIndex(r => r.Runs) : -1;
@@ -608,5 +606,5 @@ public sealed class ReportViewService
     }
 
     private sealed record Plan(
-        ViewDefinition Definition, Measure Measure, DateSpan Span, DateSpan? Earlier, DateOnly Today, PeriodGrain Grain, bool OverTime, string Currency, FactFilter Filter);
+        ViewDefinition Definition, Measure Measure, DateSpan Span, ComparedDays? Earlier, DateOnly Today, PeriodGrain Grain, bool OverTime, string Currency, FactFilter Filter);
 }

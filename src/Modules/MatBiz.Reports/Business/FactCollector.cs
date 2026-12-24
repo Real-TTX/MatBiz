@@ -1,3 +1,4 @@
+using System.Data;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Events;
 using MatBiz.Contracts.Invoicing;
@@ -21,7 +22,8 @@ namespace MatBiz.Reports.Business;
 /// Fills <c>reports.Fact</c>, from an event or by reading everything anew. What a document brings follows from the document alone, so writing is comparing: a
 /// step of a document that is there already and says the same stays as it is, anything else is put in its place. One writer per company at a time
 /// (<see cref="HoldAsync"/>), so an event and a rebuild that meet at the same document write it once. A step is never taken away, and an invoice that was cancelled stays so:
-/// a rebuild that read a document before it was cancelled leaves alone what the cancellation wrote, and so does the event of the issue when it comes last.
+/// a rebuild that read a document before it was cancelled leaves alone what the cancellation wrote, and so does the event of the issue when it comes last. Everything of a company
+/// is read by one at a time too (<see cref="ReadAllAsync"/>).
 /// </summary>
 internal sealed class FactCollector(ReportScope scope)
 {
@@ -39,48 +41,82 @@ internal sealed class FactCollector(ReportScope scope)
     }
 
     /// <summary>
-    /// Reads every document of the modules that are on (or only of <paramref name="moduleId"/>) and writes what is missing or different. It works as the system
-    /// of the company: the figures are the same whoever has them read. What came from a module that is off stays: its documents did not change. Reading everything leaves a mark
-    /// before and after (<see cref="ReadMark"/>), so a read that was cut off is known and <see cref="ReadJob"/> does it again.
+    /// Reads every document of the modules that are on and writes what is missing or different; null when the company is being read already, then nothing is done. It leaves a mark
+    /// before and after (<see cref="ReadMark"/>), so a read that was cut off is known and <see cref="ReadJob"/> does it again. While it runs it holds the advisory lock of its session, so
+    /// a read that is at work is told from one that was cut off: the lock is gone with the connection, however the server ended.
     /// </summary>
-    public async Task<RebuildDto> RebuildAsync(string? moduleId, CancellationToken ct)
+    public async Task<RebuildDto?> ReadAllAsync(CancellationToken ct)
     {
-        var company = scope.RequireCompany();
-        using (scope.Host.RunAs(BizActor.System(company)))
+        var db = scope.Db;
+        var key = LockKey("read");
+        db.ChangeTracker.Clear();
+        await db.Database.OpenConnectionAsync(ct);
+        try
         {
-            var round = moduleId is null ? await OpenAsync(ct) : (int?)null;
-            var sources = Sources().Where(s => (moduleId is null || s.ModuleId == moduleId) && scope.IsOn(s.ModuleId)).ToList();
-            var windows = sources.Count == 0 ? [] : await WindowsAsync(ct);
-            var (documents, changed) = (0, 0);
-            foreach (var source in sources)
+            // it never waits, so it is not cancelled either: nobody would know whether the lock was taken
+            if (!(await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock(hashtextextended({key}, 0)) AS \"Value\"").ToListAsync(CancellationToken.None)).Single())
             {
-                foreach (var window in windows)
+                return null;
+            }
+
+            try
+            {
+                var round = await OpenAsync(ct);
+                var done = await ReadAsync(null, ct);
+
+                // unless somebody wants it read once more (OpenAsync): then this one is not the last
+                var now = scope.Host.Clock.GetUtcNow().UtcDateTime;
+                await db.ReadMark.Where(m => m.Round == round).ExecuteUpdateAsync(s => s.SetProperty(m => m.DoneDate, now), ct);
+                return done;
+            }
+            finally
+            {
+                if (db.Database.GetDbConnection().State == ConnectionState.Open)
                 {
-                    var steps = await source.ReadAsync(window, ct);
-                    documents += steps.Select(s => s.DocumentId).Distinct().Count();
-                    foreach (var batch in steps.Chunk(BatchSize))
-                    {
-                        changed += await WriteAsync(batch, ct);
-                    }
+                    await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock(hashtextextended({key}, 0))", CancellationToken.None);
                 }
             }
-
-            if (round is { } mine)
-            {
-                // unless somebody began anew meanwhile: then theirs is the one that counts
-                var now = scope.Host.Clock.GetUtcNow().UtcDateTime;
-                await scope.Db.ReadMark.Where(m => m.Round == mine).ExecuteUpdateAsync(s => s.SetProperty(m => m.DoneDate, now), ct);
-            }
-
-            return new RebuildDto(documents, changed);
         }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    /// <summary>
+    /// Reads the documents of the modules that are on, or only of <paramref name="moduleId"/>, and writes what is missing or different. It works as the system of the company: the
+    /// figures are the same whoever has them read. What came from a module that is off stays: its documents did not change.
+    /// </summary>
+    public async Task<RebuildDto> ReadAsync(string? moduleId, CancellationToken ct)
+    {
+        using var system = scope.Host.RunAs(BizActor.System(scope.RequireCompany()));
+        var sources = Sources().Where(s => (moduleId is null || s.ModuleId == moduleId) && scope.IsOn(s.ModuleId)).ToList();
+        var windows = sources.Count == 0 ? [] : await WindowsAsync(ct);
+        var (documents, changed) = (0, 0);
+        foreach (var source in sources)
+        {
+            foreach (var window in windows)
+            {
+                var steps = await source.ReadAsync(window, ct);
+                documents += steps.Select(s => s.DocumentId).Distinct().Count();
+                foreach (var batch in steps.Chunk(BatchSize))
+                {
+                    changed += await WriteAsync(batch, ct);
+                }
+            }
+        }
+
+        return new RebuildDto(documents, changed);
     }
 
     /// <summary>Whether everything was read, so the figures are complete.</summary>
     public Task<bool> IsReadAsync(CancellationToken ct) => scope.Db.ReadMark.AsNoTracking().AnyAsync(m => m.DoneDate != null, ct);
 
-    /// <summary>Marks that everything is still to be read; returns the round the reader closes when it is through.</summary>
-    private async Task<int> OpenAsync(CancellationToken ct)
+    /// <summary>
+    /// Marks that everything is still to be read; returns the round a reader closes when it is through. A read that is at work then no longer closes it, and <see cref="ReadJob"/>
+    /// reads once more.
+    /// </summary>
+    public async Task<int> OpenAsync(CancellationToken ct)
     {
         var db = scope.Db;
         db.ChangeTracker.Clear();
@@ -179,20 +215,26 @@ internal sealed class FactCollector(ReportScope scope)
             var kind = step.Facts[0].Kind;
             if (stored.GetValueOrDefault((kind, step.DocumentId, step.Step)) is { } there)
             {
-                if (there.Any(f => !f.Stands))
-                {
-                    foreach (var fact in step.Facts)
-                    {
-                        fact.Stands = false;
-                    }
-                }
-
+                var stands = there.All(f => f.Stands) && step.Facts.All(f => f.Stands);
+                var rows = db.Fact.Where(f => f.Kind == kind && f.DocumentAppId == step.DocumentId && f.Step == step.Step);
                 if (there.Count == step.Facts.Count && there.Zip(step.Facts).All(p => p.First.Says(p.Second)))
                 {
+                    // an invoice that was cancelled keeps its rows and with them its place among the others of its day: the newest name goes by it
+                    if (there.Any(f => f.Stands != stands))
+                    {
+                        await rows.ExecuteUpdateAsync(s => s.SetProperty(f => f.Stands, stands), ct);
+                        changed.Add(step.DocumentId);
+                    }
+
                     continue;
                 }
 
-                await db.Fact.Where(f => f.Kind == kind && f.DocumentAppId == step.DocumentId && f.Step == step.Step).ExecuteDeleteAsync(ct);
+                foreach (var fact in step.Facts)
+                {
+                    fact.Stands = stands;
+                }
+
+                await rows.ExecuteDeleteAsync(ct);
             }
 
             db.AddRange(step.Facts);
@@ -212,10 +254,12 @@ internal sealed class FactCollector(ReportScope scope)
     /// <summary>Holds the values of the company until the end of the transaction: whoever writes them waits here.</summary>
     private async Task HoldAsync(CancellationToken ct)
     {
-        var db = scope.Db;
-        var key = db.DatabaseSchema + ":" + scope.RequireCompany().ToString(System.Globalization.CultureInfo.InvariantCulture) + ":facts";
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+        var key = LockKey("facts");
+        await scope.Db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
     }
+
+    /// <summary>What the lock over <paramref name="what"/> of the company is called.</summary>
+    private string LockKey(string what) => scope.Db.DatabaseSchema + ":" + scope.RequireCompany().ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + what;
 }
 
 /// <summary>
@@ -229,7 +273,7 @@ internal sealed class FactHandler(FactCollector collector) : IEventHandler
 
 /// <summary>
 /// Reads everything while that is still to be done: the module was switched on and the server stopped before all was read, or a core module came with an update and its start was cut
-/// off. The first look is right after a start. Everything read, it is one small question.
+/// off. The first look is right after a start. Everything read, it is one small question; while somebody reads, it leaves that to them.
 /// </summary>
 internal sealed class ReadJob(FactCollector collector) : IModuleJob
 {
@@ -240,7 +284,7 @@ internal sealed class ReadJob(FactCollector collector) : IModuleJob
     {
         if (!await collector.IsReadAsync(ct))
         {
-            await collector.RebuildAsync(null, ct);
+            await collector.ReadAllAsync(ct);
         }
     }
 }
@@ -253,6 +297,6 @@ internal sealed class SourceEnabledHandler(FactCollector collector) : IEventHand
         ArgumentNullException.ThrowIfNull(envelope);
 
         // the module itself is not among the sources: switching it on reads everything (ReportsModule.OnEnabledAsync)
-        await collector.RebuildAsync(envelope.DataAs<ModuleEventPayload>().ModuleId, ct);
+        await collector.ReadAsync(envelope.DataAs<ModuleEventPayload>().ModuleId, ct);
     }
 }

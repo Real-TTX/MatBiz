@@ -5,7 +5,7 @@ namespace MatBiz.Reports.Models;
 
 /// <summary>
 /// A single value (table <c>reports.Fact</c>): a line of an invoice, a credit note or an order, a payment. It is made from its document alone and never
-/// changed; reading the document again replaces it only when something is different, and an invoice that is cancelled later no longer <see cref="Stands"/>. Which one it
+/// changed; reading the document again replaces it only when something is different. An invoice that is cancelled later keeps its values, they only no longer <see cref="Stands"/>. Which one it
 /// is follows from <see cref="Kind"/>, <see cref="DocumentAppId"/>, <see cref="Step"/> and <see cref="Part"/>, never from the event that told of it: read again it has no event.
 /// Not audited and not in the change log: the documents say what happened.
 /// </summary>
@@ -31,6 +31,12 @@ internal sealed class Fact : BizEntity, ICompanyOwned, INotAudited, INotInChange
 
     /// <summary>The day it counts on.</summary>
     public DateOnly FactDate { get; set; }
+
+    /// <summary>
+    /// The day from which it is compared with an earlier period: <see cref="FactDate"/>, but for what takes back a document with a later date the day of that document. Else the minus of
+    /// the two would lower the change while the plus is still ahead.
+    /// </summary>
+    public DateOnly ComparedFrom { get; set; }
 
     /// <summary>The kind of record of the document (<c>invoicing.invoice</c>, <c>sales.order</c>, <c>payments.payment</c>).</summary>
     public string DocumentType { get; set; } = string.Empty;
@@ -79,9 +85,9 @@ internal sealed class Fact : BizEntity, ICompanyOwned, INotAudited, INotInChange
     /// </summary>
     public bool Stands { get; set; }
 
-    /// <summary>Whether <paramref name="other"/> says the same of the same part of the same document.</summary>
+    /// <summary>Whether <paramref name="other"/> says the same of the same part of the same document, whether it still <see cref="Stands"/> or not.</summary>
     public bool Says(Fact other) =>
-        (Kind, FactDate, DocumentType, DocumentAppId, Step, Part) == (other.Kind, other.FactDate, other.DocumentType, other.DocumentAppId, other.Step, other.Part)
+        (Kind, FactDate, ComparedFrom, DocumentType, DocumentAppId, Step, Part) == (other.Kind, other.FactDate, other.ComparedFrom, other.DocumentType, other.DocumentAppId, other.Step, other.Part)
         && (Reference, ContactAppId, ContactName, ItemAppId, ItemNumber, ItemName) == (other.Reference, other.ContactAppId, other.ContactName, other.ItemAppId, other.ItemNumber, other.ItemName)
-        && (Quantity, Amount, Currency, TaxCase, TaxPercent, Documents, Stands) == (other.Quantity, other.Amount, other.Currency, other.TaxCase, other.TaxPercent, other.Documents, other.Stands);
+        && (Quantity, Amount, Currency, TaxCase, TaxPercent, Documents) == (other.Quantity, other.Amount, other.Currency, other.TaxCase, other.TaxPercent, other.Documents);
 }

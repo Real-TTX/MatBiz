@@ -25,6 +25,7 @@ namespace MatBiz.Reports.Data.Migrations
                     CompanyId = table.Column<long>(type: "bigint", nullable: false),
                     Kind = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     FactDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    ComparedFrom = table.Column<DateOnly>(type: "date", nullable: false),
                     DocumentType = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: false),
                     DocumentAppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Step = table.Column<short>(type: "smallint", nullable: false),
@@ -164,7 +165,7 @@ namespace MatBiz.Reports.Data.Migrations
                 schema: "reports",
                 table: "Fact",
                 columns: new[] { "CompanyId", "Kind", "FactDate" })
-                .Annotation("Npgsql:IndexInclude", new[] { "Amount", "Currency", "Documents", "Stands" });
+                .Annotation("Npgsql:IndexInclude", new[] { "Amount", "Currency", "Documents", "Stands", "ComparedFrom" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessage_EventId",

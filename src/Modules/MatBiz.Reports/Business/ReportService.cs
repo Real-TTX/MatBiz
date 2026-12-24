@@ -73,7 +73,7 @@ public sealed class ReportService
 
     /// <summary>
     /// The figures of <paramref name="period"/> with the period before and the same one a year earlier: while the period runs both only up to the same day, and what is dated ahead of
-    /// today is in the figure, not in its change. The figures the one who acts may not see are left out.
+    /// today, or takes back a document that is, is in the figure, not in its change. The figures the one who acts may not see are left out.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>period_invalid</c>.</exception>
     public async Task<SummaryDto> SummaryAsync(PeriodInput? period, CancellationToken ct = default)
@@ -81,8 +81,8 @@ public sealed class ReportService
         _scope.Demand(ReportsModule.Read);
         var today = await _scope.TodayAsync(ct);
         var span = _scope.SpanOf(period, today);
-        var previous = PeriodRules.PreviousToDate(span, today);
-        var lastYear = PeriodRules.LastYearToDate(span, today);
+        var previous = ComparedDays.Previous(span, today);
+        var lastYear = ComparedDays.LastYear(span, today);
         var currency = (await _scope.CompanyAsync(ct)).Currency;
         var measures = _scope.Measures();
         var kinds = _scope.Kinds();
@@ -90,10 +90,10 @@ public sealed class ReportService
         return new SummaryDto
         {
             Period = _scope.PeriodOf(span, period?.Kind ?? PeriodKind.Month, today),
-            PreviousFrom = previous.From,
-            PreviousTo = previous.To,
-            LastYearFrom = lastYear.From,
-            LastYearTo = lastYear.To,
+            PreviousFrom = previous.Span.From,
+            PreviousTo = previous.Span.To,
+            LastYearFrom = lastYear.Span.From,
+            LastYearTo = lastYear.Span.To,
             Currency = currency,
             Figures =
             [
@@ -141,7 +141,7 @@ public sealed class ReportService
         }
 
         var currency = (await _scope.CompanyAsync(ct)).Currency;
-        var sums = await _facts.SeriesAsync(_facts.Facts(figure.Kind, currency), span, points, true, PeriodRules.LastYear(span).To, ct);
+        var sums = await _facts.SeriesAsync(_facts.Facts(figure.Kind, currency), span, points, today, ComparedDays.Whole(PeriodRules.LastYear(span)), ct);
         return new SeriesDto(
             figure.Name,
             Text.In(_scope.Language, figure.TitleKey),
@@ -161,7 +161,7 @@ public sealed class ReportService
             ]);
     }
 
-    /// <summary>The customers with the most revenue in <paramref name="period"/>, with their newest names; needs the right to read contacts.</summary>
+    /// <summary>The customers with the most revenue in <paramref name="period"/>, with the names they have now; needs the right to read contacts.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>period_invalid</c>.</exception>
     public Task<IReadOnlyList<RankingRowDto>> TopContactsAsync(PeriodInput? period, int? take = null, CancellationToken ct = default)
     {
@@ -225,14 +225,14 @@ public sealed class ReportService
 
     /// <summary>
     /// Reads every document of the modules that are on again and writes what is missing or different; the figures stay the same when nothing was. Needs
-    /// <see cref="ReportsModule.Manage"/>. Once begun it is read to its end, also when the caller does not wait for the answer.
+    /// <see cref="ReportsModule.Manage"/>. Once begun it is read to its end, also when the caller does not wait for the answer; there is never a second one beside it.
     /// </summary>
-    /// <exception cref="BizException"><c>forbidden</c>.</exception>
-    public Task<RebuildDto> RebuildAsync(CancellationToken ct = default)
+    /// <exception cref="BizException"><c>forbidden</c>; <c>read_running</c> while the company is being read already.</exception>
+    public async Task<RebuildDto> RebuildAsync(CancellationToken ct = default)
     {
         _scope.Demand(ReportsModule.Manage);
         ct.ThrowIfCancellationRequested();
-        return _collector.RebuildAsync(null, CancellationToken.None);
+        return await _collector.ReadAllAsync(CancellationToken.None) ?? throw new BizException("read_running", "reports.Error.ReadRunning");
     }
 
     /// <summary>
@@ -285,7 +285,7 @@ public sealed class ReportService
         return [.. options.OrderBy(o => o.Label, StringComparer.Create(Kernel.Home.HomeClock.CultureOf(_scope.Language), ignoreCase: true))];
     }
 
-    /// <summary>The newest name of a customer in the reports; null for one they do not know, and for one who may not read contacts.</summary>
+    /// <summary>The name of a customer now, or on its newest document when the contact is gone; null for one nobody knows, and for one who may not read contacts.</summary>
     public async Task<string?> ContactNameAsync(Guid id, CancellationToken ct = default)
     {
         _scope.Demand(ReportsModule.Read);
@@ -325,7 +325,7 @@ public sealed class ReportService
         var today = await _scope.TodayAsync(ct);
         var span = _scope.SpanOf(period, today);
         var facts = _facts.Facts(revenue.Kind, (await _scope.CompanyAsync(ct)).Currency);
-        var total = await FactQueries.TotalAsync(facts, span, ct);
+        var total = await FactQueries.TotalAsync(facts, ComparedDays.Whole(span), ct);
         var rows = await FactQueries.LargestAsync(facts, items, false, span, today, null, true, Math.Clamp(take ?? _scope.TopCount, 1, ReportsModule.MaxTopCount), ct);
 
         // who gave back as much as they bought is no best customer

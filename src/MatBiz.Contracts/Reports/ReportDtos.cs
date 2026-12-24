@@ -68,8 +68,8 @@ public sealed record SummaryDto
 public sealed record FigureDto(string Measure, string Title, decimal? Value, decimal? Previous, decimal? LastYear)
 {
     /// <summary>
-    /// The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero. While the period runs it is the change up to today: what is dated ahead
-    /// is in <see cref="Value"/>, not in the change.
+    /// The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero. While the period runs it is the change up to today: what is dated ahead,
+    /// or takes back a document that is, is in <see cref="Value"/>, not in the change.
     /// </summary>
     public decimal? PreviousChange { get; init; }
 
@@ -103,7 +103,7 @@ public sealed record SeriesPointDto(DateOnly From, DateOnly To, string Label, de
 
 /// <summary>A customer or an item with its part of the revenue (<c>GET /api/apps/v1/reports/top/contacts</c>, <c>…/top/items</c>).</summary>
 /// <param name="Id">The contact or the item.</param>
-/// <param name="Name">Its newest name.</param>
+/// <param name="Name">The name the customer has now, or the item on its newest document.</param>
 /// <param name="Number">The number of an item; null for a contact.</param>
 /// <param name="Amount">The revenue of the period.</param>
 /// <param name="Share">Its share of the whole revenue of the period; null when that is not above zero.</param>

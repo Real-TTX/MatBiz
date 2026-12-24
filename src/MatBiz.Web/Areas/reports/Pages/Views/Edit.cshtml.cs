@@ -262,10 +262,7 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
             TaxCases = [.. TaxCases, new Choice(TaxCase, await reports.TaxCaseNameAsync(TaxCase, null, ct))];
         }
 
-        ChosenContact = ContactId is { } contact ? [new Choice(contact.ToString("D"), await reports.ContactNameAsync(contact, ct) ?? (SeesContacts ? await NewContactAsync(contact, ct) : null) ?? Text.T("reports.Unknown.Contact"))] : [];
+        ChosenContact = ContactId is { } contact ? [new Choice(contact.ToString("D"), await reports.ContactNameAsync(contact, ct) ?? Text.T("reports.Unknown.Contact"))] : [];
         ChosenItem = ItemId is { } item ? [new Choice(item.ToString("D"), await reports.ItemNameAsync(item, ct) ?? (SeesItems ? (await items.FindAsync(item, ct))?.Name : null) ?? Text.T("reports.Unknown.Item"))] : [];
     }
-
-    /// <summary>The name of a customer without a document yet.</summary>
-    private async Task<string?> NewContactAsync(Guid id, CancellationToken ct) => (await contacts.FindAsync(id, ct))?.Name;
 }

@@ -139,6 +139,7 @@
   "reports.Tile.Revenue.Year.ToDate": "on the year before to {0}",
   "reports.Tile.Reading": "older documents are still missing",
   "reports.Tile.Chart": "Net revenue",
+  "reports.Error.ReadRunning": "Try again later, the documents are being read right now.",
   "reports.Error.MeasureUnknown": "Choose a figure, the previous one is gone.",
   "reports.Error.MeasureForbidden": "You lack the right for this figure, or its module is off.",
   "reports.Error.ContactsForbidden": "For customers you need the right to read contacts.",

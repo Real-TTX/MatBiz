@@ -18963,7 +18963,7 @@
               "number",
               "string"
             ],
-            "description": "The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero. While the period runs it is the change up to today: what is dated ahead\r\nis in decimal? FigureDto.Value, not in the change.",
+            "description": "The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero. While the period runs it is the change up to today: what is dated ahead,\r\nor takes back a document that is, is in decimal? FigureDto.Value, not in the change.",
             "format": "double"
           },
           "lastYearChange": {
@@ -22789,7 +22789,7 @@
           },
           "name": {
             "type": "string",
-            "description": "Its newest name."
+            "description": "The name the customer has now, or the item on its newest document."
           },
           "number": {
             "type": [

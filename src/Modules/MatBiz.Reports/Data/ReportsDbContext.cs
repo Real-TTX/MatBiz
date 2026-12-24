@@ -25,8 +25,8 @@ internal sealed class ReportsDbContext(DbContextOptions<ReportsDbContext> option
             // a part of a step of a document is there once, whoever writes it: an event, the same event again, or reading everything anew
             e.HasIndex(x => new { x.CompanyId, x.Kind, x.DocumentAppId, x.Step, x.Part }).IsUnique();
 
-            // the sums of a period; amount and currency stand in the index, so a sum need not read the table
-            e.HasIndex(x => new { x.CompanyId, x.Kind, x.FactDate }).IncludeProperties(x => new { x.Amount, x.Currency, x.Documents, x.Stands });
+            // the sums of a period; what they need stands in the index, so a sum need not read the table
+            e.HasIndex(x => new { x.CompanyId, x.Kind, x.FactDate }).IncludeProperties(x => new { x.Amount, x.Currency, x.Documents, x.Stands, x.ComparedFrom });
 
             // the newest name of a customer and of an item
             e.HasIndex(x => new { x.CompanyId, x.ContactAppId, x.FactDate });

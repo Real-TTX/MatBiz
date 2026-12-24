@@ -10,7 +10,7 @@ internal sealed class ReadMark : BizEntity, ICompanyOwned, INotAudited, INotInCh
 {
     public long CompanyId { get; set; }
 
-    /// <summary>Goes up with every read that begins: only the one that began last closes the mark.</summary>
+    /// <summary>Goes up with every read that begins, and when one that is at work is not enough: only the one that began last closes the mark.</summary>
     public int Round { get; set; }
 
     /// <summary>When everything was read (UTC); null while it is not.</summary>

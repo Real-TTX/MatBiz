@@ -220,6 +220,77 @@ public sealed class ReportFiguresTests(ReportsFactory app)
     }
 
     [DatabaseFact]
+    public async Task What_was_taken_back_before_its_own_day_waits_for_it_in_what_is_compared_with_too()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.AddAsync(
+            company,
+            Revenue(new(2026, 5, 10), 1000m), Revenue(new(2026, 5, 30), 1000m), Back(new(2026, 5, 12), new(2026, 5, 30), 1000m),
+            Revenue(new(2025, 6, 10), 1000m), Revenue(new(2025, 6, 30), 1000m), Back(new(2025, 6, 12), new(2025, 6, 30), 1000m),
+            Revenue(new(2026, 6, 10), 1000m),
+            Revenue(new(2026, 6, 30), 500m), Back(new(2026, 4, 20), new(2026, 6, 30), 500m),
+            Revenue(new(2025, 6, 30), 500m), Back(new(2025, 4, 20), new(2025, 6, 30), 500m));
+
+        // on 15 June: what was taken back of the 30th of May, or of the 30th of June a year ago, is no more in the first half of that month than the document itself
+        var june = (await app.ReportAsync(admin, r => r.SummaryAsync(Month))).Figures[0];
+        Assert.Equal((1500m, 1000m, 0m, 1000m, 0m), (june.Value, june.Previous, june.PreviousChange, june.LastYear, june.LastYearChange));
+        Assert.Equal(0m, (await TilesAsync(admin)).Single(t => t.Id == "reports.revenue").Kpi!.RawDelta);
+
+        // the year, however it is cut: 2,000 by today against 1,000; taken back in April of the 30th of June waits as well
+        var year = (await app.ReportAsync(admin, r => r.SummaryAsync(Year))).Figures[0];
+        Assert.Equal((2000m, 1000m, 1m), (year.Value, year.LastYear, year.LastYearChange));
+        foreach (var group in new[] { ReportGroups.Month, ReportGroups.Quarter, ReportGroups.Contact, ReportGroups.TaxCase })
+        {
+            var view = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { GroupBy = group, Period = "thisYear", Compare = ReportCompares.LastYear }));
+            Assert.Equal((2000m, 1000m, 1m), (view.Total!.Value, view.Total.Compared, view.Total.Change));
+            Assert.Equal((2000m, 1000m), (view.Rows.Sum(r => r.Value), view.Rows.Sum(r => r.Compared)));
+        }
+
+        // a period that is over is compared as it is, with everything dated in it
+        var may = (await app.ReportAsync(admin, r => r.SummaryAsync(new PeriodInput { Day = new DateOnly(2026, 5, 1) }))).Figures[0];
+        Assert.Equal((1000m, -500m), (may.Value, may.Previous));
+        var july = (await app.ReportAsync(admin, r => r.SummaryAsync(new PeriodInput { Day = new DateOnly(2025, 7, 1) }))).Figures[0];
+        Assert.Equal((0m, 1500m, -1m), (july.Value, july.Previous, july.PreviousChange));
+
+        static MatBiz.Reports.Models.Fact Back(DateOnly day, DateOnly original, decimal amount)
+        {
+            var fact = Revenue(day, -amount);
+            (fact.DocumentType, fact.ComparedFrom, fact.Documents, fact.Stands) = (Contracts.Invoicing.InvoicingDocuments.CreditNote, original, 0, false);
+            return fact;
+        }
+    }
+
+    [DatabaseFact]
+    public async Task A_customer_has_the_name_it_has_now_also_when_an_older_order_is_invoiced()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var contact = await app.CustomerAsync(admin, "Alt GmbH");
+        var input = await app.InputAsync(admin, SalesDocuments.Order, contact, Line("Regalbox", 1m, 100m));
+        var order = await app.ActAsync(admin, await app.DocsAsync(admin, d => d.CreateAsync(SalesDocuments.Order, input with { DocumentDate = new DateOnly(2026, 5, 10) })), OrderActions.Confirm);
+        await app.RenameAsync(admin, contact, "Neu GmbH");
+        await app.InvoiceOnAsync(admin, contact, new DateOnly(2026, 6, 5), 50m);
+        var invoice = await app.IssueAsync(admin, await app.PartAsync(admin, order));
+        Assert.Equal((contact, "Alt GmbH", Today), (invoice.ContactId, invoice.Contact!.Name, invoice.DocumentDate));
+        await app.DispatchAsync();
+
+        Assert.Equal(("Neu GmbH", 150m), (await app.ReportAsync(admin, r => r.TopContactsAsync(Year))).Single() is var top ? (top.Name, top.Amount) : default);
+        var view = await app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "Kunden", Definition = new ViewDefinition { GroupBy = ReportGroups.Contact, Period = "thisYear" } }));
+        Assert.Equal("Neu GmbH", (await app.ViewsAsync(admin, v => v.RunAsync(view.Id))).Rows.Single().Name);
+        Assert.Contains("Neu GmbH", System.Text.Encoding.UTF8.GetString((await app.ViewsAsync(admin, v => v.CsvAsync(view.Id))).Content), StringComparison.Ordinal);
+        var chosen = await app.ReportAsync(admin, r => r.FactsDefinitionAsync(new Dictionary<string, string> { ["contact"] = contact.ToString("D") }));
+        Assert.Equal("Neu GmbH", chosen.Filters.Single(f => f.Name == "contact").Options.Single(o => o.Value == contact.ToString("D")).Label);
+
+        // the single values still say what stands on the paper
+        Assert.Equal(["Alt GmbH", "Alt GmbH", "Neu GmbH"], (await app.FactsAsync(company)).Select(f => f.ContactName!).Order(StringComparer.Ordinal));
+
+        // one that is gone is called as its newest document says
+        await app.ForgetAsync(admin, contact);
+        Assert.Equal("Alt GmbH", (await app.ReportAsync(admin, r => r.TopContactsAsync(Year))).Single().Name);
+    }
+
+    [DatabaseFact]
     public async Task What_is_dated_ahead_stands_in_every_chart()
     {
         var company = await app.CompanyAsync();

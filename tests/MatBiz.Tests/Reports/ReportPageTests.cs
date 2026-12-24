@@ -232,9 +232,9 @@ public sealed partial class ReportPageTests(ReportsFactory app)
     /// <summary>That many invoices with a line each, straight into the table: 0.01, 0.02 and so on, turn by turn this year and the last one, over 50 customers and 40 items.</summary>
     private Task ManyAsync(long company, int count) => app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<ReportsDbContext>().Database.ExecuteSqlAsync(
         $"""
-        INSERT INTO reports."Fact" ("CompanyId", "Kind", "FactDate", "DocumentType", "DocumentAppId", "Step", "Part", "Reference", "ContactAppId", "ContactName", "ItemAppId", "ItemNumber", "ItemName",
+        INSERT INTO reports."Fact" ("CompanyId", "Kind", "FactDate", "ComparedFrom", "DocumentType", "DocumentAppId", "Step", "Part", "Reference", "ContactAppId", "ContactName", "ItemAppId", "ItemNumber", "ItemName",
             "Quantity", "Amount", "Currency", "TaxCase", "TaxPercent", "Documents", "Stands", "AppId", "Revision", "CreateDate", "UpdateDate")
-        SELECT {company}, 'Revenue', CASE WHEN n % 2 = 0 THEN DATE '2026-01-01' ELSE DATE '2025-01-01' END + (n % 160), 'invoicing.invoice', gen_random_uuid(), 0, 1, 'RE-' || n,
+        SELECT {company}, 'Revenue', CASE WHEN n % 2 = 0 THEN DATE '2026-01-01' ELSE DATE '2025-01-01' END + (n % 160), CASE WHEN n % 2 = 0 THEN DATE '2026-01-01' ELSE DATE '2025-01-01' END + (n % 160), 'invoicing.invoice', gen_random_uuid(), 0, 1, 'RE-' || n,
             md5('c' || (n % 50))::uuid, 'Kunde ' || (n % 50), md5('i' || (n % 40))::uuid, 'A-' || (n % 40), 'Artikel ' || (n % 40), 1, n / 100.0, 'EUR', 'taxable', 19, 1, TRUE, gen_random_uuid(), 1, now(), now()
         FROM generate_series(1, {count}) n
         """));
