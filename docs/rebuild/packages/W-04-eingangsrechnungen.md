@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [W-03, V-08]
-status: in-arbeit
+status: fertig
 ---
 
 # W-04 · Eingangsrechnungen, E-Rechnung lesen
@@ -127,20 +127,20 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 
 ## Fertig, wenn
 
-- [ ] Übernommen aus MatBill: `An_issued_invoice_reads_back`, hier mit dem Schreiber aus V-08 in beiden Profilen (ZUGFeRD-PDF und
+- [x] Übernommen aus MatBill: `An_issued_invoice_reads_back`, hier mit dem Schreiber aus V-08 in beiden Profilen (ZUGFeRD-PDF und
       XRechnung-XML); gelesen werden Nummer, Daten, Verkäufer, alle Positionen und die Steuer je Satz.
-- [ ] Test `A_pdf_without_xml_is_a_guess_and_a_broken_file_is_no_error` (`Exact` ist falsch, der Entwurf entsteht trotzdem).
-- [ ] Test `The_original_file_is_kept_unchanged` (Hash vor dem Hochladen gleich Hash nach `GET …/original`).
-- [ ] Test `The_same_invoice_twice_is_a_duplicate` (gleiche `ExternalNumber` und gleicher Datei-Hash).
-- [ ] Reine Tests für `InvoiceMatchRules`: Preisabweichung innerhalb und außerhalb der Toleranz, mehr berechnet als erhalten, ohne Bestellung.
-- [ ] Test `Approving_fixes_the_invoice_and_gives_it_a_number`, `A_deviation_needs_a_reason`, `Four_eyes_refuses_the_same_person`.
-- [ ] Test `Part_payments_add_up_to_paid` und `Payables_reader_returns_the_payments_of_a_period`.
-- [ ] Test `The_purchase_invoice_reader_returns_approved_invoices_and_credit_notes_with_tax_lines` (Gutschrift negativ, § 13b mit
+- [x] Test `A_pdf_without_xml_is_a_guess_and_a_broken_file_is_no_error` (`Exact` ist falsch, der Entwurf entsteht trotzdem).
+- [x] Test `The_original_file_is_kept_unchanged` (Hash vor dem Hochladen gleich Hash nach `GET …/original`).
+- [x] Test `The_same_invoice_twice_is_a_duplicate` (gleiche `ExternalNumber` und gleicher Datei-Hash).
+- [x] Reine Tests für `InvoiceMatchRules`: Preisabweichung innerhalb und außerhalb der Toleranz, mehr berechnet als erhalten, ohne Bestellung.
+- [x] Test `Approving_fixes_the_invoice_and_gives_it_a_number`, `A_deviation_needs_a_reason`, `Four_eyes_refuses_the_same_person`.
+- [x] Test `Part_payments_add_up_to_paid` und `Payables_reader_returns_the_payments_of_a_period`.
+- [x] Test `The_purchase_invoice_reader_returns_approved_invoices_and_credit_notes_with_tax_lines` (Gutschrift negativ, § 13b mit
       `SelfAssessedTax`); `A_supplier_credit_note_is_its_own_document_type`.
-- [ ] Test `Without_InvoiceMesh_nothing_is_missing` und, gegen einen nachgebauten Server im Test, `With_InvoiceMesh_the_report_is_attached`.
-- [ ] Ende zu Ende: XRechnung hochladen, Lieferant und Bestellung werden vorgeschlagen, Abgleich ist grün, freigeben, zahlen; die
+- [x] Test `Without_InvoiceMesh_nothing_is_missing` und, gegen einen nachgebauten Server im Test, `With_InvoiceMesh_the_report_is_attached`.
+- [x] Ende zu Ende: XRechnung hochladen, Lieferant und Bestellung werden vorgeschlagen, Abgleich ist grün, freigeben, zahlen; die
       Belegkette zeigt Bestellung, Wareneingang, Eingangsrechnung.
-- [ ] Vertragstest für die neuen Endpunkte; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
+- [x] Vertragstest für die neuen Endpunkte; Texte deutsch und englisch, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
