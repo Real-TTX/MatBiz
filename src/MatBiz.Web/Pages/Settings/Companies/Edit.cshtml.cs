@@ -122,7 +122,7 @@ public sealed class EditModel(IBizHost host, CompanyService companies, CompanyCr
                 {
                     // the company stays: working in it now, the page "Module" shows the half state and applies again
                     FlashError(Text.T("editions.Choice.Problems", string.Join(" ", created.Edition.Problems.Select(p => p.Message))));
-                    MatBiz.Web.Pages.Company.SwitchModel.Remember(Response, created.CompanyId, Request.IsHttps);
+                    MatBiz.Web.Pages.Company.CompanySwitchPageModel.Remember(Response, created.CompanyId, Request.IsHttps);
                     return Redirect(ModulesPath);
                 }
             }

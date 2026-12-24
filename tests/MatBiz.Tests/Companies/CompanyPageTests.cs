@@ -184,6 +184,139 @@ public sealed class CompanyPageTests(BizFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_link_opens_a_page_in_the_company_it_names()
+    {
+        var tag = CompanyTests.Tag();
+        var person = Random.Shared.NextInt64(10_000, 1_000_000_000);
+        var first = await app.CreateCompanyAsync($"Link {tag} Eins", person);
+        var second = await app.CreateCompanyAsync($"Link {tag} Zwei", person);
+        var client = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+
+        // what the desktop client opens: the page, with its own query, in the company of the link
+        using (var opened = await Open(client, second.AppId, "/Company?tab=1&q=a b"))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+            Assert.Equal("/Company?tab=1&q=a b", opened.Headers.Location?.OriginalString);
+            Assert.True(opened.Headers.CacheControl?.NoStore);
+            var cookie = Assert.Single(opened.Headers.GetValues("Set-Cookie"), c => c.StartsWith(CompanyResolver.CookieName + "=", StringComparison.Ordinal));
+            Assert.Contains(second.AppId.ToString("D"), cookie, StringComparison.Ordinal);
+            Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Contains($"value=\"Link {tag} Zwei\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
+
+        // it counts as used, as after the switch of the shell: a new browser of the same person starts there
+        var fresh = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+        Assert.Contains($"value=\"Link {tag} Zwei\"", await fresh.AssertPageAsync("/Company"), StringComparison.Ordinal);
+
+        // a typed address (none), a link of MatBiz itself and one of a sibling (same-site) open it too
+        foreach (var (site, company, name) in new[] { ("none", first, "Eins"), ("same-origin", second, "Zwei"), ("same-site", first, "Eins") })
+        {
+            using var opened = await Open(client, company.AppId, "/Company", site);
+            Assert.Equal((site, "/Company"), (site, opened.Headers.Location?.OriginalString));
+            Assert.Contains($"value=\"Link {tag} {name}\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
+        }
+
+        // the switch happens, but the way on is only an address of MatBiz
+        foreach (var returnUrl in new[] { null, "", "Company", "//evil.example/", "/\\evil.example/", "\\\\evil.example", "https://evil.example/", "javascript:alert(1)", "/\t/evil.example", "/Company\r\nX-Evil: 1" })
+        {
+            using var opened = await Open(client, second.AppId, returnUrl);
+            Assert.Equal(HttpStatusCode.Redirect, opened.StatusCode);
+            Assert.Equal((returnUrl, "/"), (returnUrl, opened.Headers.Location?.OriginalString));
+        }
+
+        Assert.Contains($"value=\"Link {tag} Zwei\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_link_into_a_company_that_is_not_open_to_the_person_answers_404_and_switches_nothing()
+    {
+        var tag = CompanyTests.Tag();
+        var person = Random.Shared.NextInt64(10_000, 1_000_000_000);
+        var own = await app.CreateCompanyAsync($"Link {tag} Eigene", person);
+        var foreign = await app.CreateCompanyAsync($"Link {tag} Fremde");
+        var archived = await app.CreateCompanyAsync($"Link {tag} Stillgelegt", person);
+        await app.AsAsync(TestActors.System(null), sp => CompanyTests.Companies(sp).SetActiveAsync(archived.AppId, false));
+        var client = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+        using (await Open(client, own.AppId, "/Company"))
+        {
+        }
+
+        var answers = new List<string>();
+        foreach (var id in new[] { foreign.AppId, Guid.NewGuid(), archived.AppId, Guid.Empty })
+        {
+            using var refused = await Open(client, id, "/Company");
+            Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+            Assert.False(refused.Headers.Contains("Set-Cookie"), "a refused link sets no cookie");
+            Assert.True(refused.Headers.CacheControl?.NoStore);
+            answers.Add(await refused.Content.ReadAsStringAsync());
+            Assert.Contains($"value=\"Link {tag} Eigene\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
+        }
+
+        // the same answer for each of them, and the name of none
+        Assert.Single(answers.Distinct());
+        Assert.DoesNotContain(tag, answers[0], StringComparison.Ordinal);
+
+        // nor does a refused link count as used
+        var fresh = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+        Assert.Contains($"value=\"Link {tag} Eigene\"", await fresh.AssertPageAsync("/Company"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task A_link_on_another_website_switches_nothing()
+    {
+        var tag = CompanyTests.Tag();
+        var person = Random.Shared.NextInt64(10_000, 1_000_000_000);
+        var first = await app.CreateCompanyAsync($"Fremdlink {tag} Eins", person);
+        var second = await app.CreateCompanyAsync($"Fremdlink {tag} Zwei", person);
+        var client = app.ClientAs(TestActors.Member(person, KernelRights.CompanyManage));
+        using (await Open(client, first.AppId, "/Company"))
+        {
+        }
+
+        using (var crossSite = await Open(client, second.AppId, "/Company", "cross-site"))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, crossSite.StatusCode);
+            Assert.Equal("/", crossSite.Headers.Location?.OriginalString);
+            Assert.False(crossSite.Headers.Contains("Set-Cookie"), "a link on another website sets no cookie");
+            Assert.True(crossSite.Headers.CacheControl?.NoStore);
+        }
+
+        Assert.Contains($"value=\"Fremdlink {tag} Eins\"", await client.AssertPageAsync("/Company"), StringComparison.Ordinal);
+
+        // nor through the sign-in of somebody who is not signed in: that would come back as a call of MatBiz itself
+        using var nobody = await Open(app.NewClient(), second.AppId, "/Company", "cross-site");
+        Assert.Equal("/", nobody.Headers.Location?.OriginalString);
+    }
+
+    [DatabaseFact]
+    public async Task A_link_leads_through_the_sign_in_into_its_company()
+    {
+        var tag = CompanyTests.Tag();
+        var account = await app.CreateAccountAsync();
+        await app.CreateCompanyAsync($"Anmeldung {tag} Eins", account.PersonId);
+        var second = await app.CreateCompanyAsync($"Anmeldung {tag} Zwei", account.PersonId);
+        await app.LoginAsync(account.Email); // the installation has its administrator now, so the sign-in is no setup
+        var browser = app.NewClient();
+
+        using var asked = await Open(browser, second.AppId, "/Account/Profile?tab=1");
+        Assert.Equal(HttpStatusCode.Redirect, asked.StatusCode);
+        Assert.False(asked.Headers.Contains("Set-Cookie"), "nobody switches nothing");
+        Assert.True(asked.Headers.CacheControl?.NoStore);
+        var signIn = asked.Headers.Location!.OriginalString;
+        Assert.StartsWith("/Account/Login?returnUrl=", signIn, StringComparison.Ordinal);
+
+        // the sign-in leads back to the address, the address into the company
+        using var signedIn = await browser.PostFormAsync(signIn, new Dictionary<string, string> { ["Email"] = account.Email, ["Password"] = account.Password });
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        var back = signedIn.Headers.Location!.OriginalString;
+        Assert.Equal(OpenAddress(second.AppId, "/Account/Profile?tab=1"), back);
+        using var opened = await browser.GetAsync(new Uri(back, UriKind.Relative));
+        Assert.Equal("/Account/Profile?tab=1", opened.Headers.Location?.OriginalString);
+        Assert.Contains(opened.Headers.GetValues("Set-Cookie"), c => c.StartsWith($"{CompanyResolver.CookieName}={second.AppId:D}", StringComparison.Ordinal));
+    }
+
+    [DatabaseFact]
     public async Task Without_the_right_the_pages_answer_403()
     {
         var company = await app.CreateCompanyAsync("Ohne Recht " + CompanyTests.Tag());
@@ -257,6 +390,21 @@ public sealed class CompanyPageTests(BizFactory app)
 
     private static Task<HttpResponseMessage> Switch(HttpClient client, Guid id, string returnUrl) =>
         client.PostFormAsync("/sample/Edit", new Dictionary<string, string> { ["Id"] = id.ToString(), ["ReturnUrl"] = returnUrl }, "/Company/Switch");
+
+    private static string OpenAddress(Guid id, string? returnUrl) =>
+        $"/Company/Open/{id:D}" + (returnUrl is null ? string.Empty : "?returnUrl=" + Uri.EscapeDataString(returnUrl));
+
+    /// <summary>What a browser asks for a link into a company; <paramref name="site"/>: what it says about where the link stood (null: a program, an old browser).</summary>
+    private static async Task<HttpResponseMessage> Open(HttpClient client, Guid id, string? returnUrl, string? site = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(OpenAddress(id, returnUrl), UriKind.Relative));
+        if (site is not null)
+        {
+            request.Headers.Add("Sec-Fetch-Site", site);
+        }
+
+        return await client.SendAsync(request);
+    }
 
     private static async Task<HttpResponseMessage> PostFileAsync(HttpClient client, string url, string field, string fileName, byte[] bytes)
     {

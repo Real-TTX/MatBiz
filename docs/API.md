@@ -42,6 +42,8 @@ Passworts trennt keine Geräte; „Trennen" und ein gesperrtes Konto beenden den
 | `Idempotency-Key: <uuid>` | Für `POST`, `PUT`, `PATCH`, `DELETE`, höchstens 100 Zeichen (siehe unten). |
 | `Accept-Language` | Sprache der Fehlertexte, wenn der Schlüssel keiner Person gehört; sonst gilt die Sprache des Kontos. |
 
+Der Browser kennt die Firma des Programms nicht: Damit eine Seite dort in ihr aufgeht, öffnet das Programm `/Company/Open/<id der Firma>?returnUrl=<lokaler Pfad>`.
+
 Jede Antwort trägt `Cache-Control: no-store`. Alle Aufrufe außer `device/start` und `device/poll`: höchstens 600 je Minute und Schlüssel.
 Ein Körper darf höchstens 4 MB groß sein (Dateien haben ihre eigene Grenze).
 
