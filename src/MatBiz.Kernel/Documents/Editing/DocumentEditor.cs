@@ -164,8 +164,9 @@ internal sealed class DocumentEditor(
             : standard;
         if (type.IsReceived)
         {
-            // the paper of a supplier has its own terms: only the days agreed with it are proposed, never a cash discount it did not name (W-04)
-            (term, untouched) = (null, !first || input is { PaymentTermDays: 0, CashDiscountPercent: 0m, CashDiscountDays: 0 });
+            // the paper of a supplier has its own terms, whoever it turns out to be from: only where it names none the days agreed with the supplier are
+            // proposed, never a cash discount it did not name (W-04)
+            (term, untouched) = (null, input is { PaymentTermDays: 0, CashDiscountPercent: 0m, CashDiscountDays: 0, DueDate: null });
         }
 
         return result with
@@ -173,7 +174,7 @@ internal sealed class DocumentEditor(
             PaymentTermDays = untouched ? ownDays ?? term?.NetDays ?? 0 : input.PaymentTermDays,
             CashDiscountPercent = untouched ? term?.CashDiscountPercent ?? 0m : input.CashDiscountPercent,
             CashDiscountDays = untouched ? term?.CashDiscountDays ?? 0 : input.CashDiscountDays,
-            DueDate = first ? input.DueDate : null,
+            DueDate = first || type.IsReceived ? input.DueDate : null,
             BuyerReference = first ? input.BuyerReference : null,
 
             // another buyer gets the e-invoice this one can take (V-09)

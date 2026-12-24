@@ -607,7 +607,7 @@ internal sealed partial class DocumentService
                 document.GrossTotal,
                 [.. taxLines.Select(t => new DocumentTaxLineDto(t.CaseKey, t.Percent, t.Category, t.Net, t.Tax, t.Gross, t.SelfAssessedTax, TaxTexts.Get(TaxTexts.CaseName(t.CaseKey), language)))],
                 type.HasDueDate && document.CashDiscountPercent > 0m
-                    ? CashDto(document, document.GrossTotal + rounding, type.IsReceived ? 0.01m : TaxProfiles.CashRoundingOf(document.Currency))
+                    ? CashDto(document, document.GrossTotal + rounding - (stated?.Prepaid ?? 0m), type.IsReceived ? 0.01m : TaxProfiles.CashRoundingOf(document.Currency))
                     : null)
             {
                 Rounding = rounding,

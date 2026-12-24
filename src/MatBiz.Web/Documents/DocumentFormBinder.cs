@@ -149,10 +149,12 @@ public static class DocumentFormBinder
             input = input with { Contact = party with { Country = country } };
         }
 
+        // a paper that takes something back by itself has amounts below zero (W-04): "10" takes ten off what comes back; what the file stated stays as it is
+        decimal? Back(decimal? amount) => type.TakesBack && amount is > 0m && amount != basis.DiscountAmount ? -amount : amount;
         var discountName = head + nameof(DocumentForm.Discount);
         var discount = errors.Number(form.Discount, discountName);
         input = string.Equals(form.DiscountKind, "amount", StringComparison.Ordinal)
-            ? input with { DiscountAmount = errors.Within(discount, -MaxAmount, MaxAmount, discountName, "doc.Error.TooLarge"), DiscountPercent = null }
+            ? input with { DiscountAmount = Back(errors.Within(discount, -MaxAmount, MaxAmount, discountName, "doc.Error.TooLarge")), DiscountPercent = null }
             : input with { DiscountPercent = errors.Within(discount, 0m, 100m, discountName, "doc.Error.Percent"), DiscountAmount = null };
 
         // the total on the paper of a partner (W-04): the one the form was drawn with leaves what an e-invoice stated, another one replaces it, an emptied one

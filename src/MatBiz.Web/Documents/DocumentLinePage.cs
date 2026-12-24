@@ -150,7 +150,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     /// </summary>
     public Task<IActionResult> OnPostItemAsync(CancellationToken ct) => RunAsync(async (type, document) =>
     {
-        var (taken, refused) = await TakeItemAsync(document, Line, ct);
+        var (taken, refused) = await TakeItemAsync(type, document, Line, ct);
         if (taken is null)
         {
             if (WantsJson)
@@ -306,7 +306,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         var binding = DocumentFormBinder.ToLine(Line, type, Language, stored, await KindsAsync(document, stored, ct));
         if (takeItem && binding.ItemChanged)
         {
-            var (taken, refused) = await TakeItemAsync(document, Line, ct);
+            var (taken, refused) = await TakeItemAsync(type, document, Line, ct);
             if (taken is null)
             {
                 // a number or an id nobody knows, a day without a tax rate: the line is not saved with the text and price of the item before
@@ -325,8 +325,9 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
             return binding with { Line = binding.Line with { Quantity = -Math.Sign(billed.Quantity) * Math.Abs(binding.Line.Quantity) } };
         }
 
-        // so has a paper that takes something back by itself (W-04: the credit note of a supplier); a cost on it has a negative price
-        return binding.Line.Kind == DocumentLineKind.Item && type.TakesBack && document.Kind == DocumentKind.Regular
+        // so has a paper that takes something back by itself (W-04: the credit note of a supplier); a cost on it has a negative price, or the file itself
+        // gave it a quantity above zero, which stays
+        return binding.Line.Kind == DocumentLineKind.Item && type.TakesBack && document.Kind == DocumentKind.Regular && stored is not { Quantity: > 0m }
             ? binding with { Line = binding.Line with { Quantity = -Math.Abs(binding.Line.Quantity) } }
             : binding;
     }
@@ -474,7 +475,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
     }
 
     /// <summary>The item chosen in <paramref name="line"/> (an id; without the script a number) with the price that fits, as the form of the line.</summary>
-    private async Task<(DocumentLineForm? Taken, string Refused)> TakeItemAsync(DocumentDto document, DocumentLineForm line, CancellationToken ct)
+    private async Task<(DocumentLineForm? Taken, string Refused)> TakeItemAsync(DocumentTypeDto type, DocumentDto document, DocumentLineForm line, CancellationToken ct)
     {
         var unknown = T("doc.Error.ItemNotFound");
         var picked = line.ItemId?.Trim();
@@ -509,6 +510,11 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         // another item replaces text, description, number, unit, rate and price of the one before; quantity, discount and the rest stay the person's
         // what the page drew stays the measure of what is saved (data of a module that is off is kept); an emptied quantity is named, never 1
         var taken = DocumentFormBinder.Line(resolved, Language);
+        if (type.IsReceived)
+        {
+            return (OnPaper(line, taken), unknown);
+        }
+
         taken.Drawn = line.Drawn;
 
         // the price of a supplier is for a least quantity (W-03): a smaller one becomes that
@@ -519,6 +525,34 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
         taken.Ext = line.Ext;
         taken.SourceLineId = line.SourceLineId;
         return (taken, unknown);
+    }
+
+    /// <summary>
+    /// The item on a line of a paper of a partner (W-04): it only says what the line is about, so what the paper states stays and the item fills what is empty.
+    /// Otherwise the agreed price would take the place of the billed one, and nobody would see the difference.
+    /// </summary>
+    private DocumentLineForm OnPaper(DocumentLineForm line, DocumentLineForm item)
+    {
+        static string? Stated(string? stated, string? other) => string.IsNullOrWhiteSpace(stated) ? other : stated;
+
+        // the price MatBiz proposed before is no stated one, and a new line begins with 0
+        var priced = !string.IsNullOrWhiteSpace(line.UnitPrice) && !(line.AutoPrice is { Length: > 0 } auto && auto == line.UnitPrice)
+            && !(LineId is null && DocumentFormat.TryRead(line.UnitPrice, Language, out var price) && price == 0m);
+        var fields = new Dictionary<string, string?>(line.Fields, StringComparer.Ordinal);
+        foreach (var (key, value) in item.Fields)
+        {
+            fields[key] = Stated(fields.GetValueOrDefault(key), value);
+        }
+
+        (item.Drawn, item.Quantity, item.DiscountPercent, item.RateClass, item.TaxCase) = (line.Drawn, line.Quantity, line.DiscountPercent, line.RateClass, line.TaxCase);
+        (item.Name, item.Description, item.Unit) = (Stated(line.Name, item.Name), Stated(line.Description, item.Description), Stated(line.Unit, item.Unit));
+        if (priced)
+        {
+            (item.UnitPrice, item.AutoPrice, item.PriceSource, item.PriceMissing) = (line.UnitPrice, null, null, false);
+        }
+
+        (item.Fields, item.Ext, item.SourceLineId) = (fields, line.Ext, line.SourceLineId);
+        return item;
     }
 
     /// <summary>Where the price came from: nothing for the sales price, the special price or the source; "eigener Preis" for a typed one.</summary>
