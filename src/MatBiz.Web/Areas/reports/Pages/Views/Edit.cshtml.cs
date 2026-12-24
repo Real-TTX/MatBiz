@@ -72,6 +72,9 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
     /// <summary>Whether the person may choose a customer.</summary>
     public bool SeesContacts => reports.SeesContacts;
 
+    /// <summary>Whether the person may choose an item.</summary>
+    public bool SeesItems => reports.SeesItems;
+
     /// <summary>The figures to choose from; an empty first one when the stored figure is gone.</summary>
     public IReadOnlyList<Choice> Measures { get; private set; } = [];
 
@@ -104,7 +107,19 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
         await ChoicesAsync(ct);
         if (Stored is not null && !Measures.Any(m => m.Value == Measure && m.Value.Length > 0))
         {
-            AddError(nameof(Measure), Text.T("reports.Error.MeasureUnknown"));
+            // gone for good, or only out of this person's reach
+            AddError(nameof(Measure), Text.T(ReportMeasures.All.Contains(view.Measure) ? "reports.Error.MeasureForbidden" : "reports.Error.MeasureUnknown"));
+        }
+
+        // a filter the person may not read is not on the form, and nobody saves a view without knowing what it is about
+        if (!SeesContacts && (view.GroupBy == ReportGroups.Contact || view.ContactId is not null))
+        {
+            AddError(null, Text.T("reports.Error.ContactsForbidden"));
+        }
+
+        if (!SeesItems && view.ItemId is not null)
+        {
+            AddError(null, Text.T("reports.Error.ItemsForbidden"));
         }
 
         return Page();
@@ -189,7 +204,7 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
     public async Task<IActionResult> OnGetItemsAsync(string? q, [FromQuery(Name = "page")] int? page, CancellationToken ct)
     {
         var number = Math.Max(1, page ?? 1);
-        var found = items.Available ? await items.SearchAsync(q ?? string.Empty, Math.Min((number * PickSize) + 1, 100), null, ct) : [];
+        var found = SeesItems && items.Available ? await items.SearchAsync(q ?? string.Empty, Math.Min((number * PickSize) + 1, 100), null, ct) : [];
         return new JsonResult(new
         {
             items = found.Skip((number - 1) * PickSize).Take(PickSize).Select(i => new { value = i.AppId.ToString("D"), name = i.Number + " \u00b7 " + i.Name, description = i.UnitLabel }),
@@ -211,7 +226,8 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
         }
         catch (BizException ex)
         {
-            AddError(ex.Field, Text.T(ex.TextKey, [.. ex.Args]));
+            // a field that is not on the form has no place for its error
+            AddError(ex.Field == nameof(ItemId) && !SeesItems ? null : ex.Field, Text.T(ex.TextKey, [.. ex.Args]));
             return null;
         }
     }
@@ -240,8 +256,14 @@ public sealed class EditModel(ReportViewService views, ReportService reports, IC
 
         Groups = Named(ReportGroups.All.Where(g => g != ReportGroups.Contact || SeesContacts), "reports.Group.");
         TaxCases = [new Choice(string.Empty, Text.T("reports.View.AllTaxCases")), .. (await reports.TaxCasesAsync(ct)).Select(o => new Choice(o.Value, o.Label))];
+        if (!string.IsNullOrEmpty(TaxCase) && TaxCases.All(c => c.Value != TaxCase))
+        {
+            // the one the view has, although no document has it (any more)
+            TaxCases = [.. TaxCases, new Choice(TaxCase, await reports.TaxCaseNameAsync(TaxCase, null, ct))];
+        }
+
         ChosenContact = ContactId is { } contact ? [new Choice(contact.ToString("D"), await reports.ContactNameAsync(contact, ct) ?? (SeesContacts ? await NewContactAsync(contact, ct) : null) ?? Text.T("reports.Unknown.Contact"))] : [];
-        ChosenItem = ItemId is { } item ? [new Choice(item.ToString("D"), await reports.ItemNameAsync(item, ct) ?? (await items.FindAsync(item, ct))?.Name ?? Text.T("reports.Unknown.Item"))] : [];
+        ChosenItem = ItemId is { } item ? [new Choice(item.ToString("D"), await reports.ItemNameAsync(item, ct) ?? (SeesItems ? (await items.FindAsync(item, ct))?.Name : null) ?? Text.T("reports.Unknown.Item"))] : [];
     }
 
     /// <summary>The name of a customer without a document yet.</summary>

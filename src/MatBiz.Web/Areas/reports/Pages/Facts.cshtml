@@ -20,9 +20,9 @@
             BizTable.Column<FactDto>("kind", @<text>@L["reports.Kind." + item.Kind]</text>),
             BizTable.Column<FactDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
             BizTable.Column<FactDto>("item", @<text>@(item.ItemName ?? "\u2013")@if (item.ItemNumber is not null) { <span class="mat-hint mat-d-block">@item.ItemNumber</span> }</text>),
-            BizTable.Column<FactDto>("quantity", @<span class="mat-nowrap">@(item.Quantity == 0m ? "\u2013" : DocumentFormat.QuantityText(item.Quantity, language))</span>),
+            BizTable.Column<FactDto>("quantity", @<span class="mat-nowrap">@(item.Quantity == 0m ? "\u2013" : DocumentFormat.QuantityText(item.Quantity, language))</span>, keepLabel: true),
             BizTable.Column<FactDto>("tax", @<text>@(item.TaxCase is { } tax ? Model.TaxCases.GetValueOrDefault(tax, tax) : "\u2013")@if (item.TaxPercent is > 0m) { <text> @DocumentFormat.PercentSign(item.TaxPercent.Value, language)</text> }</text>),
-            BizTable.Column<FactDto>("amount", @<span class="mat-nowrap">@ReportView.Value(item.Amount, item.Currency)</span>),
+            BizTable.Column<FactDto>("amount", @<span class="mat-nowrap">@ReportView.Value(item.Amount, item.Currency)</span>, keepLabel: true),
         ]);
 }
 @section TopActions {
@@ -32,6 +32,10 @@
             <button type="submit" class="mat-btn mat-btn--secondary" id="reports-rebuild">@UiHtml.Icon("refresh")<span>@L["reports.Rebuild.Action"]</span></button>
         </form>
     }
+}
+@if (Model.Reading)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="reports-reading"><div class="mat-alert__body">@L["reports.Page.Reading"]</div></div>
 }
 <div class="mat-list" data-facts>
     <partial name="_BizViews" model="list.Views" />

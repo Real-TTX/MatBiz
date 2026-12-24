@@ -53,6 +53,8 @@ public sealed class IndexModel(ReportService reports, ReportViewService views, I
     /// <summary>Whether the person may see any figure at all.</summary>
     public bool SeesFigures => Summary.Figures.Count > 0;
 
+    private bool SeesRevenue => Summary.Figures.Any(f => f.Measure == ReportMeasures.Revenue);
+
     /// <summary>Whether an empty company is offered to write an invoice.</summary>
     public bool MayInvoice => modules.IsOn(ModuleIds.Invoicing, host.Actor.CompanyId) && host.Actor.Has(InvoicingModule.Write);
 
@@ -60,7 +62,7 @@ public sealed class IndexModel(ReportService reports, ReportViewService views, I
     public string Previous => Beside(PeriodRules.Previous(new DateSpan(Summary.Period.From, Summary.Period.To)));
 
     /// <inheritdoc cref="Previous"/>
-    public string Next => Beside(new DateSpan(Summary.Period.To.AddDays(1), Summary.Period.To.AddDays(1)));
+    public string Next => Beside(PeriodRules.Next(new DateSpan(Summary.Period.From, Summary.Period.To)));
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -74,22 +76,22 @@ public sealed class IndexModel(ReportService reports, ReportViewService views, I
         {
             input = ModelState.IsValid ? ReportAddress.Read(PeriodName, Day, From, To) : new PeriodInput();
             Summary = await reports.SummaryAsync(input, ct);
+            Any = SeesFigures && await reports.AnyAsync(ct);
+            Series = Any && SeesRevenue ? await reports.SeriesAsync(ReportMeasures.Revenue, input, null, ct) : null;
         }
-        catch (BizException ex) when (ex.Code == "period_invalid")
+        catch (BizException ex) when (ex.Code is "period_invalid" or "too_many_points")
         {
-            // an address somebody changed by hand: this month
+            // an address somebody changed by hand, turned around or over a hundred years: this month
             return Redirect(ReportsModule.Pages);
         }
 
-        Any = SeesFigures && await reports.AnyAsync(ct);
         if (!Any)
         {
             return Page();
         }
 
-        if (Summary.Figures.Any(f => f.Measure == ReportMeasures.Revenue))
+        if (SeesRevenue)
         {
-            Series = await reports.SeriesAsync(ReportMeasures.Revenue, input, null, ct);
             Contacts = reports.SeesContacts ? await reports.TopContactsAsync(input, null, ct) : null;
             Items = await reports.TopItemsAsync(input, null, ct);
         }
@@ -99,7 +101,7 @@ public sealed class IndexModel(ReportService reports, ReportViewService views, I
     }
 
     private string Beside(DateSpan span) => Summary.Period.Kind == PeriodKind.Custom
-        ? ReportsModule.Pages + "?period=custom&from=" + Iso(span.From) + "&to=" + Iso(span.From.AddDays(Summary.Period.To.DayNumber - Summary.Period.From.DayNumber))
+        ? ReportsModule.Pages + "?period=custom&from=" + Iso(span.From) + "&to=" + Iso(span.To)
         : ReportAddress.Page(Summary.Period.Kind, span.From);
 
     private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

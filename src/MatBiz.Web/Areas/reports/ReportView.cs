@@ -1,8 +1,8 @@
-using System.Globalization;
 using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Reports;
 using MatBiz.Domain.Reports;
 using MatBiz.Kernel.Texts;
+using MatBiz.Reports.Business;
 using MatBiz.Web.Documents;
 
 namespace MatBiz.Web.Areas.Reports;
@@ -51,18 +51,18 @@ public static class ReportView
     /// <summary>The words for "than the period before" (<c>zum Vormonat</c>).</summary>
     public static string ThanBefore(PeriodKind kind) => Text.T("reports.Than." + kind);
 
-    /// <summary>The chart of a series: the days, weeks or months beside those a year earlier.</summary>
+    /// <summary>The chart of a series: the days, weeks or months beside those a year earlier, with every value the figure contains (<see cref="ReportService.Drawn"/>).</summary>
     public static ChartTile Chart(SeriesDto series)
     {
         ArgumentNullException.ThrowIfNull(series);
-        var values = series.Points.TakeWhile(p => p.Value is not null).Select(p => p.Value!.Value).ToList();
+        var values = ReportService.Drawn(series.Points.Select(p => p.Value));
         var earlier = series.Points.Select(p => p.LastYear ?? 0m).ToList();
         var running = series.Points.ToList().FindIndex(p => p.Runs);
         return new ChartTile(
             ChartType.Bar,
             [.. series.Points.Select(p => p.Label)],
             [
-                new ChartSeries(series.Name, values, [.. values.Select(v => Value(v, series.Currency))]),
+                new ChartSeries(series.Name, [.. values.Select(v => v ?? 0m)], [.. values.Select(v => Value(v, series.Currency))]),
                 new ChartSeries(series.LastYearName, earlier, [.. earlier.Select(v => Value(v, series.Currency))], IsComparison: true),
             ])
         {
@@ -77,7 +77,10 @@ public static class ReportView
         var length = chart.Type == ChartType.Ring ? RingLabelLength : LabelLength;
         return chart with
         {
-            Labels = [.. chart.Labels.Select(l => l.Length <= length ? l : string.Create(CultureInfo.InvariantCulture, $"{l[..(length - 1)].TrimEnd()}\u2026"))],
+            Labels = [.. chart.Labels.Select(l => l.Length <= length ? l : Cut(l, length - 1).TrimEnd() + "\u2026")],
         };
     }
+
+    /// <summary>The first characters of <paramref name="text"/>, never half of one (an emoji is two).</summary>
+    private static string Cut(string text, int length) => text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
 }

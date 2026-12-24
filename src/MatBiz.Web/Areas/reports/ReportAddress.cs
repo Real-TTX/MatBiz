@@ -43,8 +43,19 @@ public static class ReportAddress
         [(FactList.KindFilter, kind.ToString()), (FactList.PeriodFilter, FactList.PeriodValue(from, to)), (FactList.ContactFilter, contact), (FactList.ItemFilter, item), (FactList.CurrencyFilter, FactList.Own)]);
 
     /// <summary>The single values the figures from <paramref name="from"/> to <paramref name="to"/> leave out.</summary>
-    public static string LeftOut(DateOnly from, DateOnly to, FactKind? kind = null) => Facts(
-        [(FactList.KindFilter, kind?.ToString()), (FactList.PeriodFilter, FactList.PeriodValue(from, to)), (FactList.CurrencyFilter, FactList.Other)]);
+    public static string LeftOut(DateOnly from, DateOnly to) => Facts([(FactList.PeriodFilter, FactList.PeriodValue(from, to)), (FactList.CurrencyFilter, FactList.Other)]);
+
+    /// <summary>The single values a view leaves out in <paramref name="period"/>: those of its figure, its customer, its item and its tax case.</summary>
+    public static string LeftOut(ReportPeriodDto period, ViewDefinition view)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        ArgumentNullException.ThrowIfNull(view);
+        return Facts(
+        [
+            (FactList.KindFilter, ReportView.KindOf(view.Measure).ToString()), (FactList.PeriodFilter, FactList.PeriodValue(period.From, period.To)),
+            (FactList.ContactFilter, view.ContactId?.ToString("D")), (FactList.ItemFilter, view.ItemId?.ToString("D")), (FactList.TaxFilter, view.TaxCase), (FactList.CurrencyFilter, FactList.Other),
+        ]);
+    }
 
     /// <summary>The single values with these filters, whatever the person's own default view of the list says.</summary>
     public static string Facts(IEnumerable<(string Name, string? Value)> filters)

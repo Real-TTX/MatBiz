@@ -28,6 +28,9 @@ public sealed class FactsModel(ReportService reports, SavedViewService views, IR
     /// <summary>The names of the tax cases of the rows.</summary>
     public IReadOnlyDictionary<string, string> TaxCases { get; private set; } = new Dictionary<string, string>();
 
+    /// <summary>Whether older documents are still being read.</summary>
+    public bool Reading { get; private set; }
+
     /// <summary>Whether the person may have everything read again.</summary>
     public bool MayRebuild => host.Actor.Has(ReportsModule.Manage);
 
@@ -53,6 +56,7 @@ public sealed class FactsModel(ReportService reports, SavedViewService views, IR
         }
 
         TaxCases = cases;
+        Reading = await reports.ReadingAsync(ct);
         return Page();
     }
 

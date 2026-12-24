@@ -37,8 +37,17 @@
     </div>
 </div>
 
+@if (sum.Reading)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="reports-reading"><div class="mat-alert__body">@L["reports.Page.Reading"]</div></div>
+}
 @if (!Model.Any)
 {
+    if (sum.Reading && Model.SeesFigures)
+    {
+        // nobody is told to write a first invoice while the old ones are on their way
+        return;
+    }
     <div class="mat-card">
         <div class="mat-empty" id="reports-empty">
             <span class="mat-empty__icon">@UiHtml.Icon(ReportsModule.ReportsIcon)</span>

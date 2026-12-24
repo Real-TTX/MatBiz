@@ -40,7 +40,12 @@
         "change" => ReportView.Change(row.Change),
         _ => ReportView.Share(row.Share),
     };
+    var days = result.Period.Kind == MatBiz.Domain.Reports.PeriodKind.Custom ? ReportView.Day(result.Period.From) + " \u2013 " + ReportView.Day(result.Period.To) : result.Period.Name;
     string? Href(ReportRowDto row) => row.Facts is null ? null : ReportAddress.Facts(row.Facts.Select(f => (f.Key, (string?)f.Value)));
+}
+@if (result.Reading)
+{
+    <div class="mat-alert mat-alert--info" role="status" id="reports-reading"><div class="mat-alert__body">@L["reports.Page.Reading"]</div></div>
 }
 @if (result.Rows.Count == 0)
 {
@@ -54,7 +59,7 @@
 }
 @if (result.LeftOut > 0)
 {
-    <p class="mat-muted" id="reports-left-out">@L[result.LeftOut == 1 ? "reports.LeftOut.One" : "reports.LeftOut.Many", result.LeftOut] <a href="@ReportAddress.LeftOut(result.Period.From, result.Period.To, ReportView.KindOf(view.Definition.Measure))">@L["reports.LeftOut.Show"]</a></p>
+    <p class="mat-muted" id="reports-left-out">@L[result.LeftOut == 1 ? "reports.LeftOut.One" : "reports.LeftOut.Many", result.LeftOut] <a href="@ReportAddress.LeftOut(result.Period, view.Definition)">@L["reports.LeftOut.Show"]</a></p>
 }
 @if (result.Chart is { } chart)
 {
@@ -67,7 +72,7 @@
 {
     <section class="mat-card" id="reports-view-table">
         <div class="mat-card__head">
-            <h2 class="mat-card__title mat-flex-grow">@(result.Period.Kind == MatBiz.Domain.Reports.PeriodKind.Custom ? ReportView.Day(result.Period.From) + " \u2013 " + ReportView.Day(result.Period.To) : result.Period.Name)</h2>
+            <h2 class="mat-card__title mat-flex-grow">@(result.Period.Runs && result.Compared is not null ? L["reports.Page.Runs", days].Value : days)</h2>
         </div>
         <mat-table caption="@view.Name">
             <thead>
@@ -85,7 +90,7 @@
                         <td class="mat-table__primary" data-label="@result.Columns[0].Title">@row.Name</td>
                         @foreach (var column in result.Columns.Skip(1))
                         {
-                            <td class="mat-num mat-nowrap" data-label="@column.Title" data-column="@column.Key">@if (column.Key == "value" && row.Value is not null && Href(row) is { } href) { <a href="@href">@Cell(column, row)</a> } else { @Cell(column, row) }</td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@column.Title" data-column="@column.Key">@if (column.Key == "value" && row.Value is not null && Href(row) is { } href) { <a href="@href">@Cell(column, row)</a> } else { @Cell(column, row) }</td>
                         }
                     </tr>
                 }
@@ -96,7 +101,7 @@
                         <td class="mat-table__primary" data-label="@result.Columns[0].Title"><strong>@L["home.Chart.Total"]</strong></td>
                         @foreach (var column in result.Columns.Skip(1))
                         {
-                            <td class="mat-num mat-nowrap" data-label="@column.Title" data-column="@column.Key"><strong>@Cell(column, total)</strong></td>
+                            <td class="mat-num mat-nowrap mat-table__keep-label" data-label="@column.Title" data-column="@column.Key"><strong>@Cell(column, total)</strong></td>
                         }
                     </tr>
                 }

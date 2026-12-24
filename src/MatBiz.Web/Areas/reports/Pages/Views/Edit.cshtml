@@ -40,11 +40,14 @@
             @if (Model.SeesContacts)
             {
                 <mat-field name="ContactId" kind="picker" label="@L["reports.Column.Contact"]" value="@Model.ContactId?.ToString("D")" options="Model.ChosenContact"
-                           picker="source-url=/reports/Views/Edit?handler=Contacts" placeholder="@L["reports.View.AllContacts"]" full />
+                           picker="source-url=/reports/Views/Edit?handler=Contacts" placeholder="@L["reports.View.AllContacts"]" clearable full />
             }
-            <mat-field name="ItemId" kind="picker" label="@L["reports.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.ChosenItem"
-                       picker="source-url=/reports/Views/Edit?handler=Items" placeholder="@L["reports.View.AllItems"]" full
-                       show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
+            @if (Model.SeesItems)
+            {
+                <mat-field name="ItemId" kind="picker" label="@L["reports.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.ChosenItem"
+                           picker="source-url=/reports/Views/Edit?handler=Items" placeholder="@L["reports.View.AllItems"]" clearable full
+                           show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
+            }
             <mat-field name="TaxCase" kind="select" label="@L["reports.Column.TaxCase"]" value="@Model.TaxCase" options="Model.TaxCases" full
                        show-if="Measure" show-value="@ReportMeasures.Revenue,@ReportMeasures.Orders" />
         </div>
