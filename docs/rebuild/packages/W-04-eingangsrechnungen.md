@@ -151,3 +151,57 @@ Test, wenn der Belegkern keinen eigenen Index je Belegart erlaubt).
 - Beispieldateien für Tests entstehen mit dem eigenen Schreiber und von Hand; fremde Testdateien nur nach Prüfung ihrer Lizenz.
 - Skonto mindert die Vorsteuer. Prüfen: V-10 löst dasselbe für Ausgangsrechnungen; dieselbe Regel der Steuer-Engine verwenden.
 - Bietet V-10 einen allgemeinen Zahlungsdienst auch für ausgehende Zahlungen, wird er statt `InvoicePayment` genutzt (prüfen).
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Rechnung und Gutschrift sind Belegarten des Kerns** (`purchasing.invoice`, `purchasing.creditNote`). Anlegen, Ändern, Löschen und Lesen laufen über `IDocuments` und
+  `DocumentApi.MapDocumentType`; `IncomingInvoiceService` hat nur, was es sonst nirgends gibt (Import, aus Bestellung, Prüfungen, Original, Freigabe, Listen). Die Zusatzfelder heißen
+  `fields.externalNumber`, `receivedDate`, `sourceFormat`, `originalFileId` und je Position `costCategory`, `supplierSku`; Lieferdatum und Fälligkeit sind die des Belegs.
+- **Beträge des Lieferanten:** Ein Beleg kennt jetzt `Stated` (Beträge je Steuerfall und Satz, Rundung, Vorauszahlung) und je Position `StatedAmount`. Sie gelten, wie sie auf dem Papier
+  stehen; eine Abweichung von unserer Rechnung ist ein Hinweis, ab 0,02 eine Abweichung mit Begründung. Eine Zahlbetragsrundung (5 Rappen) gibt es bei Belegen mit
+  `Direction = Input` nicht. Von einer Schätzung wird nur die Summe übernommen, zum Vergleichen.
+- **Tabellen:** `InvoiceLineMatch`, `InvoiceCheck` und `InvoicePayment` wie geplant, dazu `InvoiceImport` (welche Datei, ihr Hash, was gelesen wurde) und `SupplierInvoice` (eine Zeile je
+  freigegebenem Beleg: was offen ist). `InvoiceCheck` wird erst mit der Freigabe geschrieben; im Entwurf rechnet MatBiz die Prüfungen bei jedem Lesen neu, sie sind also nie veraltet.
+- **Doppelte Rechnung:** ein eindeutiger Index je Firma über Lieferant und Nummer der freigegebenen Rechnungen (Leerzeichen, Groß- und Kleinschreibung zählen nicht). Zwei Freigaben im
+  selben Moment: Eine gewinnt, die andere bekommt `duplicate`. Im Entwurf ist dieselbe Nummer ein Hinweis. Dieselbe Datei führt zu dem Entwurf, den es schon gibt; nach Ablehnen, Löschen
+  oder Storno darf sie wieder herein.
+- **Zahlungen haben ihre eigene Tabelle** (`InvoicePayment`). `IPaymentBooking` aus V-10 bucht nur Geldeingänge: Es hängt an den offenen Posten und Rechten des Moduls `payments` und an
+  `invoicing.*`; für ausgehendes Geld wäre jede Regel eine Ausnahme. Gemeinsam sind die Regeln in `MatBiz.Domain/Payments` (`SettlementRules`, `CashDiscountRules`).
+- **Skonto** nur in der Frist und nur, wenn danach nichts offen bleibt; Tage aus Kulanz gibt es bei Lieferanten nicht. Die Vorsteuer sinkt je Steuerfall und Satz im Zeitraum der Zahlung
+  (§ 17 UStG, wie in V-10). Wird die Rechnung ganz storniert, endet auch ihr Skonto (Zeile `Cancellation`).
+- **Zusätzlich gebaut:** eine Gutschrift mit einer Rechnung desselben Lieferanten verrechnen, Erstattung buchen, Zahlung mit Grund zurücknehmen; `IPayablesBooking` für E-06.
+- **Freigabe:** Jede Abweichung braucht eine Begründung, auch eine der Summe. Vier Augen heißt: Wer den Entwurf angelegt hat, gibt ihn nicht frei.
+- **Berechneter Wareneingang:** Stornieren ist gesperrt (`receipt_billed`), solange eine freigegebene Rechnung ihn berechnet oder die übrigen Wareneingänge für die berechnete Menge nicht
+  reichten. Zuerst wird die Rechnung storniert.
+- **Abgleich:** eine Seite je Position mit einer Auswahlliste der Bestellpositionen und „Speichern und nächste"; „Neu vorschlagen" verwirft die eigene Wahl.
+- **InvoiceMesh:** Gelesen wird `/api/v1/invoices/{id}/extracted`, nicht `/normalized`: Dessen Form legt der Benutzer von InvoiceMesh selbst fest, `/extracted` hat immer die Begriffe der
+  EN 16931. Gefragt wird nur bei PDF und Bildern ohne E-Rechnungsdaten, höchstens 30 Sekunden. Antwortet es nicht, entsteht der Entwurf wie ohne, mit einem Hinweis. Der Prüfbericht
+  liegt als Text am Entwurf (`GET invoices/{id}/report`). Was es liest, ist nie `Exact`.
+- **Steuer:** Ausländische Umsatzsteuer und jede Steuer bei Kleinunternehmern ist keine Vorsteuer, sondern Aufwand (eigene Position). § 13b und innergemeinschaftlicher Erwerb rechnen mit
+  dem Regelsatz, bis jemand einen anderen wählt; das Papier nennt keinen. Die Grenze der Kleinbetragsrechnung (250 Euro, § 33 UStDV) steht im Steuerprofil von Deutschland und ist mit
+  `ToCheck` markiert.
+- **Eine Liste** zeigt Rechnungen und Gutschriften (wie im Rechnungsmodul); `/purchasing/CreditNotes` führt dorthin. Weitere Seiten: `Match`, `FromOrder`, `Pay`, `Offset`,
+  `ReversePayment`, `OrderInvoices`, `SupplierInvoices`.
+- **Demodaten:** fünf Rechnungen: bezahlt mit Skonto, bald fällig, angezahlt und überfällig, zwei E-Rechnungen im Eingang.
+
+### Für die nächsten Pakete
+
+- **S-01:** `IPurchaseInvoiceReader.ApprovedAsync(from, to, date)` liefert freigegebene Rechnungen, Gutschriften und Gegenbelege mit `TaxLines` (`SelfAssessedTax` bei § 13b und
+  innergemeinschaftlichem Erwerb), wahlweise nach Rechnungs-, Eingangs- oder Lieferdatum. Skonto kommt aus `IPayablesReader.PaymentsAsync`: `DiscountTaxes` je Steuerfall und Satz im
+  Zeitraum der Zahlung, Rücknahmen mit umgekehrtem Vorzeichen.
+- **S-02:** Dieselben Beträge je Aufwandsart (`Costs`), dazu `OriginalFileId`. Verrechnungen (`Offset`) bewegen kein Geld.
+- **S-03:** `IPeriodLocks` wird bei Zahlung, Verrechnung und Rücknahme gefragt, bei Freigabe und Storno noch nicht (so ist es auch bei
+  Ausgangsrechnungen): Das gehört in den Belegkern, für beide Richtungen auf einmal. Zum Export gehören die Originaldateien (`OriginalFileId`), nicht nur die Belege.
+- **E-06:** `IPayablesBooking.PayAsync("bank", rechnung, eingabe)` bucht mit einer eigenen `Id` genau einmal; offene Posten mit IBAN und Nummer des Lieferanten nennt
+  `IPayablesReader.OpenAsync`.
+- **C-06:** `IInvoiceRecognizer` (`MatBiz.Contracts/Purchasing`) mit `services.AddScoped<IInvoiceRecognizer>(…)` anmelden; `Order` größer als 10, dann wird InvoiceMesh zuerst gefragt.
+  Null heißt „nicht eingerichtet", `Failed` „hat nicht geantwortet". Der Einkauf setzt `Source = recognized` und `Exact = false` selbst.
+- **C-07:** `IncomingInvoiceService.ImportAsync(FileUpload)`; `AlreadyThere` sagt, dass es die Datei schon gab.
+- **D-08:** `POST purchasing/invoices/import` (Feld `file`, Recht `purchasing.invoices.write`): Der Server erkennt dieselbe Datei am SHA-256 und antwortet 200 statt 201.
+- **W-05, E-11:** `purchasing.invoice.approved` gibt es für Rechnungen, Gutschriften und Gegenbelege; was mindert, ist negativ. Je Position Artikel, Menge, Netto, Steuerfall, Satz und
+  Aufwandsart; `IsDifference` ist die Zeile, die Rundungen des Lieferanten ausgleicht. Ein Storno ist zuerst ein `approved` des Gegenbelegs, dann `cancelled` des Originals: Wer
+  Aufwand summiert, nimmt nur `approved`.
+- **Belegkern:** `DocumentTypeDefinition` mit `Direction = Input` und Papier von anderen: Seiten zeigen Lieferantennummer, Original statt PDF und `Stated`. `transition.NameSourcesAsync`
+  hängt Vorgänger auch nachträglich an.

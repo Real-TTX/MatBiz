@@ -185,7 +185,7 @@ public sealed class InvoiceMeshTests(PurchasingFactory app)
         await ConnectAsync(company.Id, "https://mesh.example");
         using var client = app.ClientAs(admin);
         Assert.DoesNotContain(Key, await client.TextAsync("/Settings/Module?id=purchasing"), StringComparison.Ordinal);
-        await Assert.ThrowsAnyAsync<BizException>(() => app.SetAsync(company.Id, ModuleIds.Purchasing, PurchasingModule.RecognizerUrlKey, "file:///etc/passwd"));
+        Assert.Equal([PurchasingModule.RecognizerUrlKey], (await app.TrySetAsync(company.Id, ModuleIds.Purchasing, PurchasingModule.RecognizerUrlKey, "file:///etc/passwd")).Errors.Keys);
         Assert.Null(InvoiceMeshRecognizer.AddressOf("file:///etc/passwd"));
         Assert.Null(InvoiceMeshRecognizer.AddressOf("https://person:word@mesh.example"));
         Assert.Null(InvoiceMeshRecognizer.AddressOf("https://mesh.example/?a=b"));

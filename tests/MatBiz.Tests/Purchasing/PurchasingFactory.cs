@@ -158,7 +158,10 @@ public sealed class PurchasingFactory : BizFactory
     internal Task<T> DbAsync<T>(long company, Func<PurchasingDbContext, Task<T>> read) => AsAsync(TestActors.Admin(company), sp => read(sp.GetRequiredService<PurchasingDbContext>()));
 
     /// <summary>Stores a setting of a module.</summary>
-    public Task SetAsync(long company, string module, string key, string? value) => AsAsync(TestActors.Admin(company), sp =>
+    public async Task SetAsync(long company, string module, string key, string? value) => Assert.Empty((await TrySetAsync(company, module, key, value)).Errors);
+
+    /// <summary>Stores a setting of a module, or says what is wrong with the value.</summary>
+    public Task<SettingsSaveResult> TrySetAsync(long company, string module, string key, string? value) => AsAsync(TestActors.Admin(company), sp =>
         sp.GetRequiredService<SettingsService>().SaveAsync(module, SettingScope.Company, new SettingsInput(new Dictionary<string, string?> { [key] = value })));
 
     /// <summary>The payload of an event as text.</summary>

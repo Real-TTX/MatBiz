@@ -210,7 +210,7 @@ public sealed class SupplierInvoiceImportTests(PurchasingFactory app)
     }
 
     [DatabaseFact]
-    public async Task A_credit_note_of_the_supplier_is_a_document_type_of_its_own()
+    public async Task A_supplier_credit_note_is_its_own_document_type()
     {
         var (_, admin) = await app.CompanyAsync();
         await app.VendorAsync(admin);
