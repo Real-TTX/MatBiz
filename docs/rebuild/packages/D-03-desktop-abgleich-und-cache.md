@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: L
 depends: [D-02]
-status: offen
+status: fertig
 ---
 
 # D-03 · Abgleich und lokaler Cache
@@ -139,3 +139,16 @@ Lokale SQLite-Datei, kein Schema des Servers. Ids sind die `AppId` (uuid) des Se
 - Eine statische Sperre nie über den UI-Kontext hinweg abwarten (hängende Headless-Tests): den gesperrten Teil in `Task.Run` legen.
 - Listen im Speicher reichen für einige zehntausend Datensätze je Art. Wird eine Art deutlich größer, bekommt sie eine eigene Abfrage
   in SQLite; das ist dann ein eigener Vorschlag. Zeitstempel als ISO-Text in UTC, Beträge bleiben im JSON der DTOs (kein `REAL`).
+
+## Umsetzung
+
+- **Ein Cache je Verbindung und Firma:** eine SQLite-Datei, Datensätze und Cursor in einer Transaktion. Eine ältere `revision` ersetzt nie
+  eine neuere. Verlässt die Person eine Firma oder trennt sie die Verbindung, geht die Datei mit.
+- **Abgleich:** `SyncService` folgt der `Session` und fragt alle zehn Sekunden `GET changes`. Ein Datensatz, der sich nicht lesen lässt, hält
+  den Abgleich nicht auf. „Ohne Netz“ ist ein eigener Zustand, keine verlorene Anmeldung.
+- **Schreiben nur mit Verbindung und nur über `Records`:** Jeder Aufruf braucht einen `WriteAttempt`. Ein Formular macht ihn beim Öffnen und
+  behält ihn bis zum Ende; er gehört zu Verbindung und Firma dieses Moments, in einer anderen Firma wird nichts gesendet.
+- **`Records.DeleteAsync`** gibt den Datensatz zurück, wenn der Server ihn behält (ein gesperrter Kontakt).
+- **Für D-05:** Die Arten werden mit `CacheKinds.Register` vor `SyncService.Start()` angemeldet. Kontakte liegen unter `contacts/{id}`; die
+  Kommentare von `RecordPaths` und der Selbsttest sagen noch `contacts/contacts`. Der Titel eines Treffers kann leer sein.
+- **Geprüft** mit `LiveServerTests` gegen einen echten Server mit Beispieldaten (5 von 5), dazu die CI auf Windows und macOS.
