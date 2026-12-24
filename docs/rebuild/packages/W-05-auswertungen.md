@@ -131,3 +131,43 @@ Tabelle und als CSV. Es liest nie das Schema eines anderen Moduls und bremst des
 - Die Tabelle wächst mit jeder Position. Summen laufen in der Datenbank (`GROUP BY`), nicht im Speicher wie in der Vorlage.
 - Solange U-01 nicht veröffentlicht ist, bleibt die Seite bei `mat-stat`, `mat-meter` und Tabellen; ein eigenes SVG in der Seite
   oder ein Diagramm-Skript von außen ist kein Ersatz.
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Schlüssel eines Einzelwerts:** nicht (`EventId`, `Part`), sondern der Beleg und sein Schritt: (`CompanyId`, `Kind`, `DocumentAppId`, `Step`, `Part`). Beim Einlesen über die Lese-Verträge
+  gibt es keine Nummer der Zustellung; mit ihr im Schlüssel stünde derselbe Beleg zweimal da. `Step` 0 ist „gemacht", 1 „zurückgenommen" (stornierter Auftrag). Eine Spalte `EventId` gibt es nicht.
+- **Gleicher Inhalt auf beiden Wegen:** Ereignis und Lese-Vertrag ergeben für denselben Beleg dieselben Werte. Schreiben heißt darum vergleichen: gleich bleibt stehen, anders wird ersetzt, nie wird ein
+  Schritt gelöscht. Je Firma schreibt immer nur einer (`pg_advisory_xact_lock`). Doppelte, späte und vertauschte Zustellung und „Neu einlesen" im selben Moment verdoppeln und verlieren nichts.
+- **Summe je Beleg:** Die Einzelwerte eines Belegs ergeben auf den Cent seinen Nettobetrag. Der Rabatt des Belegs steckt in den Positionen (`InvoiceEventLine.Net`, `DocumentMath.SpreadNet`); bliebe
+  ein Rest, steht er als eigener Teil (`Part` 0) da. Geprüft mit 3.000 erzeugten Rechnungen und 3.000 Aufträgen.
+- **Storno:** Behandelt werden nur `invoicing.invoice.issued` und `invoicing.creditNote.issued`. Eine stornierte Rechnung behält ihre Werte an ihrem Tag, der Gegenbeleg nimmt sie an seinem zurück. Ein
+  stornierter Auftrag zählt mit Minus am Tag des Stornos. Die Zahl der Rechnungen zählt auch die stornierten, die Seite nennt daneben „n storniert"; der Durchschnitt teilt durch die nicht stornierten.
+- **Aufträge** liest der Sammler über `IDocuments` (das Ereignis sagt nur, welchen): Das Ereignis kennt weder den Rabatt je Position noch den Tag des Stornos.
+- **Zahlungen:** nur, was Geld bewegt. Verrechnung, Skonto, Ausbuchung und Anfangsbestand bringen nichts.
+- **Fremde Währung:** Es wird nie umgerechnet und nie zusammengezählt. Alle Kennzahlen, Ranglisten, Ansichten und Kacheln rechnen in der Währung der Firma; ein Satz nennt die Zahl der übrigen Belege und
+  führt zu ihnen.
+- **Rechte je Kennzahl** (`Measure`), zusätzlich zu `reports.read`: Umsatz, Rechnungen, Durchschnitt, Artikel und Steuerfälle `invoicing.read`; Auftragseingang `sales.orders.read`; Zahlungen
+  `payments.read`; alles mit Kunden (Rangliste, Gruppierung, Filter, Spalte, Suche, CSV) `contacts.read`. Ist das Modul aus oder fehlt das Recht, gibt es die Kennzahl nicht, auch nicht über eine
+  freigegebene Ansicht. Margen und Einkaufspreise zeigt das Modul nirgends.
+- **Vergleiche:** Ein laufender Zeitraum wird mit dem Vorzeitraum und dem Vorjahr bis zum selben Tag verglichen, die Seite und die Kachel sagen es. Das Diagramm zeigt die Monate des Vorjahres ganz, der
+  laufende ist heller. Ganze Monate gehen Monate zurück, ganze Wochen 52 Wochen (auch KW 53, auch Tag für Tag: Dienstag neben Dienstag), alles andere dieselben Tage des Vorjahres; für den 29. Februar
+  gibt es im Vorjahr keinen Wert.
+- **Ansichten:** „Zeitraum davor" gibt es nicht für Monate und Quartale, die Linie nur für sie, den Ring nur für alles andere und nur ohne Werte unter null. Mehr als 200 Zeilen: der Rest steht als
+  „Übrige" da. Das CSV hat dieselben Zeilen, keine Summenzeile. Zurücknehmen kann eine Freigabe nur, wem die Ansicht gehört (`only_owner`).
+- **Eine Ansicht, deren Kennzahl es nicht mehr gibt**, bleibt bei der Person in der Liste, sagt „Wähle eine neue Kennzahl." und führt zum Formular.
+- **Diagramme** zeichnet `mat-chart` (MatUi 0.20.0), der gemeinsame Teil ist `Pages/Shared/_BizChart.cshtml` (Modell `BizChart`), auch für die Kacheln. Die Tabelle darunter ist der Rückfall.
+- **Freier Zeitraum** auf `/reports` nur über die Adresse (`?period=custom&from=…&to=…`), ohne Formular; im Formular einer Ansicht gibt es „Von – bis".
+- **„Aufwand"** fehlt: `purchasing.invoice.approved` (W-04) war beim Abschluss nicht in `next`.
+- **Demodaten:** Rechnungen, Aufträge und Zahlungen der Demo liegen alle im laufenden Jahr (V-09), das Vorjahr ist dort null. Der End-to-End-Ablauf schreibt sich eine Rechnung des Vorjahres.
+
+### Für die nächsten Pakete
+
+- **Eine neue Art von Einzelwert** (W-04, „Aufwand"): eine Klasse von `FactSource` (`Hears`, `OfAsync` aus dem Ereignis, `ReadAsync` aus dem Lese-Vertrag, beide mit demselben Inhalt), ein Eintrag in
+  `FactCollector.Sources()`, die Ereignisse mit `.On<FactHandler>` in `ReportsModule`, eine Zeile in `Measure.All` mit dem Recht des Moduls und die Texte `reports.Measure.<name>`. `FactKind.Expense` gibt
+  es schon. Das Recht muss das sein, mit dem der Einkauf Beträge zeigt.
+- **S-01:** Umsatz ist die Summe von `IInvoiceReader.IssuedAsync` nach Rechnungsdatum, netto, nur in der Währung der Firma. `ReportService.SummaryAsync` mit `PeriodKind.Custom` gibt sie für jeden Zeitraum.
+- **X-07:** `GET reports/summary`, `series`, `top/*` und `views/{id}/result` liefern fertige Zahlen, Namen und Texte (`ChartTile` wie auf „Heute"). `MatBizJson` kennt die DTOs noch nicht.
+- **E-05:** `Measure` ist nicht zum Erweitern durch andere Module gedacht; Zeiten bringen ihre eigenen Auswertungen oder eine eigene Art von Einzelwert (siehe oben).
+- **Perioden:** `MatBiz.Domain/Reports/PeriodRules` (Woche, Monat, Quartal, Geschäftsjahr, Vorjahr bis zum selben Tag, Veränderung ohne Basis) ist für jedes Modul da.

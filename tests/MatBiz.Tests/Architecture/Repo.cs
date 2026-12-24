@@ -1,9 +1,14 @@
+using System.Collections.Concurrent;
+
 namespace MatBiz.Tests.Architecture;
 
 /// <summary>The repository the tests run in: its root and its source files.</summary>
 public static class Repo
 {
     private static readonly Lazy<string> RootPath = new(FindRoot);
+
+    /// <summary>The folders found once: the rules of the texts ask for every key, and a walk through src for each took minutes.</summary>
+    private static readonly ConcurrentDictionary<string, string?> ProjectFolders = new(StringComparer.Ordinal);
 
     /// <summary>The folder with <c>MatBiz.slnx</c>, found upwards from the tests' output folder.</summary>
     public static string Root => RootPath.Value;
@@ -43,10 +48,10 @@ public static class Repo
     public static string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');
 
     /// <summary>The folder of the project that builds <paramref name="assemblyName"/> (<c>src/**/&lt;name&gt;.csproj</c>); null when there is none.</summary>
-    public static string? ProjectFolder(string assemblyName) =>
-        SourceFiles(Src, ".csproj").FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f), assemblyName, StringComparison.Ordinal)) is { } project
+    public static string? ProjectFolder(string assemblyName) => ProjectFolders.GetOrAdd(assemblyName, static name =>
+        SourceFiles(Src, ".csproj").FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f), name, StringComparison.Ordinal)) is { } project
             ? Path.GetDirectoryName(project)
-            : null;
+            : null);
 
     /// <summary>The project file of every module (<c>src/Modules/*/*.csproj</c>).</summary>
     public static IEnumerable<string> ModuleProjects() =>
