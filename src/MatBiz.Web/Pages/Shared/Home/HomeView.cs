@@ -1,18 +1,18 @@
 using System.Globalization;
 using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Todos;
+using Microsoft.AspNetCore.Html;
 
 namespace MatBiz.Web.Pages.Shared.Home;
 
 /// <summary>
-/// How "Heute" draws its charts (K-18). <see cref="MatChart"/>: with MatUi's <c>mat-chart</c> (U-01); without it the series are a table with a
-/// <c>mat-meter</c> per value. MatUi 0.18.1 has no <c>mat-chart</c> yet: the package that raises <c>MatUiVersion</c> to the version with it sets
-/// the default to true (configuration <c>Home:MatChart</c> switches it before that, the tests switch both ways).
+/// How "Heute" draws its charts (K-18). <see cref="MatChart"/>: with MatUi's <c>mat-chart</c> (U-01, MatUi 0.20.0), the default; without it
+/// (configuration <c>Home:MatChart</c> = <c>false</c>) the series are a table with a <c>mat-meter</c> per value.
 /// </summary>
 public sealed class HomeViewOptions
 {
     /// <summary>Draw charts with <c>mat-chart</c>.</summary>
-    public bool MatChart { get; set; }
+    public bool MatChart { get; set; } = true;
 }
 
 /// <summary>The card "Zu erledigen" of "Heute": its tile (title, count, link) and the first open points.</summary>
@@ -76,6 +76,12 @@ public static class HomeView
     /// <summary>A number for an attribute (<c>data-value</c>): invariant, a point as the decimal sign.</summary>
     public static string Invariant(decimal value) => value.ToString("0.############################", CultureInfo.InvariantCulture);
 
+    /// <summary>A value for <c>data-value</c>; empty where there is none yet, so the chart leaves a gap there instead of a zero.</summary>
+    public static string Invariant(decimal? value) => value is { } known ? Invariant(known) : string.Empty;
+
+    /// <summary>An attribute that is there or not: Razor writes a <c>data-*</c> attribute without a value as an empty one, and the script asks only whether it is there.</summary>
+    public static IHtmlContent Flag(string attribute, bool on) => on ? new HtmlString(attribute + "=\"true\"") : HtmlString.Empty;
+
     /// <summary>The largest value of every series of <paramref name="chart"/> that is not below zero (the full meter of the table).</summary>
     public static decimal MaxOf(ChartTile chart)
     {
@@ -95,17 +101,17 @@ public static class HomeView
         };
     }
 
-    /// <summary>The text of a cell of a series; empty when the series is shorter than the labels.</summary>
+    /// <summary>The text of a cell of a series; a dash where the series is shorter than the labels (the months that are still to come).</summary>
     public static string TextAt(ChartSeries series, int index)
     {
         ArgumentNullException.ThrowIfNull(series);
-        return index < series.Texts.Count ? series.Texts[index] : index < series.Values.Count ? Invariant(series.Values[index]) : string.Empty;
+        return index < series.Texts.Count ? series.Texts[index] : index < series.Values.Count ? Invariant(series.Values[index]) : "\u2013";
     }
 
-    /// <summary>The value of a cell of a series; zero when the series is shorter than the labels.</summary>
-    public static decimal ValueAt(ChartSeries series, int index)
+    /// <summary>The value of a cell of a series; null where the series is shorter than the labels.</summary>
+    public static decimal? ValueAt(ChartSeries series, int index)
     {
         ArgumentNullException.ThrowIfNull(series);
-        return index < series.Values.Count ? series.Values[index] : 0;
+        return index < series.Values.Count ? series.Values[index] : null;
     }
 }

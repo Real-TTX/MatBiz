@@ -91,9 +91,30 @@ public sealed partial class HomePageTests(HomeFactory app)
         var company = await app.CompanyWithTilesAsync("Diagramm");
         var client = app.ClientAs(TestActors.Admin(company.Id));
 
-        Assert.False(app.View.MatChart);
-        var table = await client.TextAsync("/");
-        var chart = Card(table, "tileone.chart");
+        // the default since MatUi 0.20.0
+        Assert.True(app.View.MatChart);
+        var figure = Card(await client.TextAsync("/"), "tileone.chart");
+        Assert.Contains("<figure class=\"mat-chart\" data-chart=\"bar\">", figure, StringComparison.Ordinal);
+        Assert.Contains("<table class=\"mat-table mat-chart__data\">", figure, StringComparison.Ordinal);
+        Assert.Contains("<th scope=\"row\">Feb</th>", figure, StringComparison.Ordinal);
+        Assert.Contains("<td data-label=\"2025\" data-value=\"150\">150,00 €</td>", figure, StringComparison.Ordinal);
+        Assert.DoesNotContain("mat-meter", figure, StringComparison.Ordinal);
+
+        // the script asks only whether the attribute is there: it stands at the running row and at no other
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(figure, "data-partial"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(figure, "data-comparison"));
+
+        string chart;
+        app.View.MatChart = false;
+        try
+        {
+            chart = Card(await client.TextAsync("/"), "tileone.chart");
+        }
+        finally
+        {
+            app.View.MatChart = true;
+        }
+
         Assert.Contains("data-chart-table", chart, StringComparison.Ordinal);
         Assert.DoesNotContain("class=\"mat-chart\"", chart, StringComparison.Ordinal);
         Assert.Contains("<th scope=\"col\" data-comparison=\"true\">2025</th>", chart, StringComparison.Ordinal);
@@ -102,21 +123,6 @@ public sealed partial class HomePageTests(HomeFactory app)
         Assert.Contains("<tr data-partial=\"true\">", chart, StringComparison.Ordinal);
         Assert.Contains("href=\"/tileone/Reports\" data-tile-more>Auswertungen</a>", chart, StringComparison.Ordinal);
         Assert.DoesNotContain("<svg", chart, StringComparison.Ordinal);
-
-        app.View.MatChart = true;
-        try
-        {
-            var figure = Card(await client.TextAsync("/"), "tileone.chart");
-            Assert.Contains("<figure class=\"mat-chart\" data-chart=\"bar\">", figure, StringComparison.Ordinal);
-            Assert.Contains("<table class=\"mat-table mat-chart__data\">", figure, StringComparison.Ordinal);
-            Assert.Contains("<th scope=\"row\">Feb</th>", figure, StringComparison.Ordinal);
-            Assert.Contains("<td data-label=\"2025\" data-value=\"150\">150,00 €</td>", figure, StringComparison.Ordinal);
-            Assert.DoesNotContain("mat-meter", figure, StringComparison.Ordinal);
-        }
-        finally
-        {
-            app.View.MatChart = false;
-        }
     }
 
     [DatabaseFact]

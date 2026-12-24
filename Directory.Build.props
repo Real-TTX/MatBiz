@@ -20,7 +20,7 @@
 
   <!-- The toolkit MatUi (NuGet package from GitHub Packages, source "matthix" in nuget.config): CSS, script, sprite, Razor helpers. -->
   <PropertyGroup>
-    <MatUiVersion>0.18.1</MatUiVersion>
+    <MatUiVersion>0.20.0</MatUiVersion>
   </PropertyGroup>
 
   <!-- ============================================================= -->

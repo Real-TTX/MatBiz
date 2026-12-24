@@ -3,7 +3,7 @@
 @inject HomeViewOptions Options
 @*
     A chart of "Heute" (K-18). With MatUi's mat-chart (U-01; HomeViewOptions.MatChart): a figure with one table (category per row, a column per
-    series, data-label and data-value in every cell), which matui.js draws. Without it the same series as a table with a mat-meter per value; a
+    series, data-label and data-value in every cell), which matui.js draws; a series shorter than the labels has no value there yet. Without it the same series as a table with a mat-meter per value; a
     comparison (the year before) is its second column. No SVG and no CSS of our own.
 *@
 @{
@@ -24,14 +24,14 @@
                             <th scope="col">@categoryHead</th>
                             @foreach (var series in chart.Series)
                             {
-                                <th scope="col" data-comparison="@(series.IsComparison ? "true" : null)">@series.Name</th>
+                                <th scope="col" @HomeView.Flag("data-comparison", series.IsComparison)>@series.Name</th>
                             }
                         </tr>
                     </thead>
                     <tbody>
                         @for (var i = 0; i < chart.Labels.Count; i++)
                         {
-                            <tr data-partial="@(chart.Partial == i ? "true" : null)">
+                            <tr @HomeView.Flag("data-partial", chart.Partial == i)>
                                 <th scope="row">@chart.Labels[i]</th>
                                 @foreach (var series in chart.Series)
                                 {
@@ -54,14 +54,14 @@
                         <th scope="col">@categoryHead</th>
                         @foreach (var series in chart.Series)
                         {
-                            <th scope="col" data-comparison="@(series.IsComparison ? "true" : null)">@series.Name</th>
+                            <th scope="col" @HomeView.Flag("data-comparison", series.IsComparison)>@series.Name</th>
                         }
                     </tr>
                 </thead>
                 <tbody>
                     @for (var i = 0; i < chart.Labels.Count; i++)
                     {
-                        <tr data-partial="@(chart.Partial == i ? "true" : null)">
+                        <tr @HomeView.Flag("data-partial", chart.Partial == i)>
                             <th scope="row" data-label="@categoryHead">@chart.Labels[i]</th>
                             @foreach (var series in chart.Series)
                             {
@@ -69,9 +69,12 @@
                                 <td data-label="@series.Name" data-value="@HomeView.Invariant(value)">
                                     <div class="mat-stack mat-stack--sm">
                                         <span class="mat-num">@HomeView.TextAt(series, i)</span>
-                                        <div class="mat-meter mat-meter--sm" role="presentation">
-                                            <div class="mat-meter__fill" data-value="@HomeView.Percent(Math.Abs(value), max)"></div>
-                                        </div>
+                                        @if (value is { } known)
+                                        {
+                                            <div class="mat-meter mat-meter--sm" role="presentation">
+                                                <div class="mat-meter__fill" data-value="@HomeView.Percent(Math.Abs(known), max)"></div>
+                                            </div>
+                                        }
                                     </div>
                                 </td>
                             }
