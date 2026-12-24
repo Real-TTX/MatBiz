@@ -21,6 +21,7 @@ export default async function reports({ page, base, view, check, shot, noOverflo
     check(await noOverflow(page), `${name} fits ${view.width} px`);
     check(await page.locator('table input:not([type="hidden"])').count() === 0, `${name}: nothing is typed inside a table`);
     await tableFits(page, 'main', view, check, name);
+    await named(page, view, check, name);
   };
   const open = async path => {
     const response = await page.goto(base + path, { waitUntil: 'networkidle' });
@@ -131,9 +132,23 @@ export default async function reports({ page, base, view, check, shot, noOverflo
   const first = (await text('#reports-view-table tbody tr:first-child td:first-child'));
   check(csv[1].startsWith(first) || csv[1].startsWith(`"${first}`), `the first row is the same (${csv[1]})`);
 
-  // the other ways to draw it
+  // about one customer, and about everyone again: the cross in the field empties it
   await go('#reports-view-edit');
   check(await page.inputValue('[name="GroupBy"]') === 'contact', 'the form has the stored view');
+  const hotel = (await (await page.request.get(`${base}/reports/Views/Edit?handler=Contacts&q=Hafenblick`)).json()).items[0].value;
+  await set(page, '#reports-view [name="ContactId"]', hotel);
+  await go('#reports-view button[type="submit"]:not([formaction])');
+  check(await page.locator('#reports-view-table tbody tr:not([data-total])').count() === 1, 'the view is about one customer');
+  await go('#reports-view-edit');
+  const customer = page.locator('.mat-picker', { has: page.locator('[name="ContactId"]') });
+  check((await customer.locator('.mat-picker__value').textContent()).includes('Hafenblick'), 'the form names the customer');
+  await picture('reports-view-edit-customer');
+  await customer.locator('.mat-picker__clear').click();
+  await go('#reports-view button[type="submit"]:not([formaction])');
+  check(await page.locator('#reports-view-table tbody tr:not([data-total])').count() === rows, 'emptied, it is about every customer again');
+
+  // the other ways to draw it
+  await go('#reports-view-edit');
   for (const [group, compare, display] of [['contact', 'none', 'ring'], ['month', 'lastYear', 'line'], ['taxCase', 'none', 'table']]) {
     await set(page, '#reports-view [name="GroupBy"]', group);
     await set(page, '#reports-view [name="Compare"]', compare);
@@ -211,6 +226,16 @@ async function set(page, selector, value) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, [selector, value]);
+}
+
+/** On a phone every figure of a table says what it is: the name of its column stands in front of it. */
+async function named(page, view, check, name) {
+  if (view.width >= 720) return;
+  const silent = await page.evaluate(() => [...document.querySelectorAll('main table:not(.mat-chart__data) tbody td.mat-num')].filter(td => {
+    const label = getComputedStyle(td, '::before');
+    return td.getBoundingClientRect().width > 1 && td.textContent.trim() && (label.position !== 'static' || label.content === 'none' || label.content === '""');
+  }).map(td => `${td.dataset.label}: ${td.textContent.trim()}`));
+  check(silent.length === 0, `${name}: every figure has its name${silent.length ? ` (${silent.slice(0, 5).join(', ')})` : ''}`);
 }
 
 /** The words of a chart lie inside it and not on each other. */
