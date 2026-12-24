@@ -143,3 +143,5 @@ setzt je Version ein Tag. Damit hat der Desktop-Client (D-01) etwas, das er einb
   aber nichts.
 - Ein `[DatabaseFact]`, der in CI mangels Datenbank übersprungen wird, lässt `build` scheitern (Schritt „Count skipped tests", liest
   die `.trx`). Pakete, die eigene Skip-Gründe einführen, zählen in der Zusammenfassung mit, brechen den Lauf aber nicht.
+- **Seit 24.12.2026** lädt die CI von `next` das Image als eigenes Paket `ghcr.io/real-ttx/matbiz-next` hoch (`:<version>`, `:next`). Das alte Paket
+  `matbiz` braucht weiter den Schreibzugriff des Inhabers, aber erst für `dev` und `main`.

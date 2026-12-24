@@ -1,6 +1,7 @@
 name: build
 
-# The solution without a warning, every test against a real PostgreSQL, then the image for linux/amd64 and linux/arm64 in ghcr.io/real-ttx/matbiz.
+# The solution without a warning, every test against a real PostgreSQL, then the image for linux/amd64 and linux/arm64 in ghcr.io/real-ttx/matbiz
+# (from next: ghcr.io/real-ttx/matbiz-next, the preview of the rebuild).
 # Channels: main -> release, dev -> nightly, next -> nightly (own tags only, see "Image tags"), everything else and every pull request -> local.
 # Pull requests build and test, but push nothing.
 
@@ -209,7 +210,11 @@ jobs:
       - name: Lowercase image name
         id: img
         shell: bash
-        run: echo "name=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+        run: |
+          name=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')
+          # next has a package of its own: this workflow made it, so its token may write to it (see "Log in to GHCR"), and nobody takes the preview for a release
+          if [ "${GITHUB_REF_NAME}" = "next" ]; then name="$name-next"; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       # The package ghcr.io/real-ttx/matbiz belongs to the earlier repository: the GITHUB_TOKEN of this one may write to it only once the owner
       # gives this repository write access in the settings of the package ("Manage Actions access", role "Write"). The alternative are the
@@ -222,7 +227,7 @@ jobs:
           username: ${{ secrets.GHCR_USER || github.actor }}
           password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
 
-      # main: <version>, latest, release   |   dev: <version>, nightly   |   next: <version>, next   |   anything else: <version> (never pushed).
+      # main: <version>, latest, release   |   dev: <version>, nightly   |   next: matbiz-next:<version>, matbiz-next:next   |   anything else: <version> (never pushed).
       # next never touches :nightly or :latest: :latest is still the old Matbiz of June 2026 in the catalogue of Mattiverse until a release on main.
       - name: Image tags
         id: tags
