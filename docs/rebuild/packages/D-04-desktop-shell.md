@@ -6,7 +6,7 @@ lane: desktop
 repo: MatBizDesktop
 size: M
 depends: [D-02, K-13, K-18]
-status: offen
+status: fertig
 ---
 
 # D-04 · Shell aus den Modulen des Servers, „Heute"
@@ -129,3 +129,29 @@ Browser. Dazu kommen die Startseite „Heute" und die Suche. Danach hängt jedes
 - `--snapshot` zeigt unter macOS keine Ampel; das Bild `mockups/png/09-desktop-mac.png` ist die Vorgabe für die Abstände.
 - Laufen D-03 und D-04 gleichzeitig, fassen beide den Fuß der Seitenleiste an: D-03 liefert das Steuerelement `SyncStateRows`, dieses
   Paket den Platz dafür (`Foot`). Wer später zusammenführt, behält beide.
+
+## Umsetzung
+
+- **Menü:** `NavModel.Build(me, menu, hasPage)` baut die Einträge aus `GET menu`, ohne den Endpunkt aus `me.modules` und der Tabelle
+  `ClientModules` mit denselben Schlüsseln, Symbolen und Adressen. Was nicht in `me.modules` steht, erscheint nicht. Das letzte Menü liegt
+  im Cache, ein Start ohne Server zeigt es wieder. Nur ein 404 mit dem Fehlercode von MatBiz gilt als „gibt es hier nicht“; bei jedem anderen
+  bleiben Menü und Zahlen stehen.
+- **Seiten:** `PageRegistry.Register(key, page, badge…)` für einen Eintrag, `RegisterRecord(type, key, page)` für einen Datensatz. Ohne Seite
+  öffnet sich der Browser. Das Fenster baut eine Seite einmal und behält sie bis zum Wechsel der Firma. Fehlt die offene Seite in der neuen
+  Firma, geht das Fenster auf „Heute“ und sagt: „‚Lager‘ steht dir in … nicht zur Verfügung.“ Ob das Modul aus ist oder ein Recht fehlt,
+  unterscheidet der Client nicht. Kennt er das Menü der Firma noch nicht, wartet er darauf.
+- **Browser:** Hat die Person mehrere Firmen, öffnet der Client `<Server>/Company/Open/<Firma>?returnUrl=<Pfad>`, damit die Seite in seiner
+  Firma aufgeht; bei einer Firma bleibt es `<Server><Href>`. Die Adresse ist mit diesem Paket am Server dazugekommen. Ein Aufruf, den eine fremde
+  Website auslöst (`Sec-Fetch-Site: cross-site`), wechselt nichts und führt auf „/“.
+- **„Heute“ und „Suche“** fragen über `ShellService`; `AnswerState` trennt „gibt es dort nicht“, „nicht erreicht“ und „gehört zur Firma
+  davor“. Unbekannte Kacheln werden ausgelassen, Diagramme zeigen bis X-07 ihren letzten Wert. Die Suche fragt `GET search?q=…&perType=50`; ab
+  50 Treffern einer Art steht „50+“. „Keine Treffer“ steht nur da, wenn der Server oder ohne Netz der Cache das geantwortet hat; sonst sagt ein Satz,
+  dass der Server nicht antwortet, und Enter oder die wiederkehrende Verbindung fragt neu. Aufgaben listet die Suche nicht.
+- **„Erledigt“** geht über `Records` und nur mit Verbindung. `RecordPaths` hat dafür `Actions`: Belege haben `actions/`, Aufgaben nichts. Ein zweiter
+  Druck innerhalb der Doppelklickzeit und ein gehaltenes Enter schließen keinen weiteren Punkt.
+- **Abweichungen:** kleinste Fensterbreite 860 statt 960, sonst wäre das 210 px breite Menü nie zu sehen. Das Zeichen „extern“ setzt der
+  Client selbst in den Eintrag, MatDesktop hat dafür noch keine Eigenschaft. „Aufgaben“ öffnet `/Todos`, die Adresse aus dem Menü.
+- **Offen:** Die Schlüssel von `channels` und `tax` sind angenommen, bis der Server diese Module hat.
+  Führt die Anmeldung im Browser über MatIdentity auf einer fremden Domain, kommt der Rückweg als `cross-site` an und endet auf „/“.
+- **Für D-05 bis D-07:** Schlüssel `contacts.Menu.Customers`, `items.Menu.Items`, `sales.Menu.Quotes`, `invoicing.Menu.Invoices`,
+  `stock.Menu.Stock`, `purchasing.Menu.Orders`. Belege nutzen den Vorgabewert `actions/`, andere Datensätze `Actions: ""`.
