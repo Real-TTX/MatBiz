@@ -1,6 +1,9 @@
 namespace MatBiz.Contracts.Purchasing;
 
-/// <summary>The events of the module purchasing, all of version 1. Those that name a price are only for whoever has <see cref="PurchasingRights.Read"/>.</summary>
+/// <summary>
+/// The events of the module purchasing, all of version 1. Those that name a price are only for whoever has <see cref="PurchasingRights.Read"/>, those of
+/// supplier invoices (W-04) only for whoever has <see cref="PurchasingRights.InvoicesRead"/>.
+/// </summary>
 public static class PurchasingEvents
 {
     /// <summary>An order was placed with a supplier (<see cref="PurchaseOrderEvent"/>).</summary>
@@ -17,6 +20,28 @@ public static class PurchasingEvents
 
     /// <summary>What an item costs at a supplier changed (<see cref="ConditionChangedEvent"/>).</summary>
     public const string ConditionChanged = "purchasing.condition.changed";
+
+    /// <summary>A supplier invoice or credit note came in and is a draft now (<see cref="PurchaseInvoiceEvent"/>): nothing of it is checked or fixed yet.</summary>
+    public const string InvoiceReceived = "purchasing.invoice.received";
+
+    /// <summary>
+    /// A supplier invoice or credit note was approved and is fixed (<see cref="PurchaseInvoiceEvent"/>). It is published for <b>every</b> document that
+    /// becomes final: an invoice, a credit note of the supplier, and the credit note that takes an invoice back. Credit notes have negative amounts and
+    /// quantities, so whoever adds up this event alone has what was bought; <see cref="InvoiceCancelled"/> is never counted on top of it.
+    /// </summary>
+    public const string InvoiceApproved = "purchasing.invoice.approved";
+
+    /// <summary>A draft was refused (<see cref="PurchaseInvoiceEvent"/>, with the reason). It never counted.</summary>
+    public const string InvoiceRejected = "purchasing.invoice.rejected";
+
+    /// <summary>
+    /// An approved invoice was taken back completely (<see cref="PurchaseInvoiceEvent"/>). It comes after the <see cref="InvoiceApproved"/> of the credit note
+    /// that took back the rest; the amounts are those of the invoice, <see cref="PurchaseInvoiceEvent.CounterId"/> is that credit note.
+    /// </summary>
+    public const string InvoiceCancelled = "purchasing.invoice.cancelled";
+
+    /// <summary>Nothing of an invoice is open any more (<see cref="PurchaseInvoiceEvent"/>). Published each time it gets there, never twice in a row.</summary>
+    public const string InvoicePaid = "purchasing.invoice.paid";
 }
 
 /// <summary>What <see cref="PurchasingEvents.OrderPlaced"/> and <see cref="PurchasingEvents.OrderCancelled"/> say: the order as it stands.</summary>

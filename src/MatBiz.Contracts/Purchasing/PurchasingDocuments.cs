@@ -1,6 +1,6 @@
 namespace MatBiz.Contracts.Purchasing;
 
-/// <summary>The document types of the module <c>purchasing</c> (W-03) and the keys of their fields.</summary>
+/// <summary>The document types of the module <c>purchasing</c> (W-03, W-04) and the keys of their fields.</summary>
 public static class PurchasingDocuments
 {
     /// <summary>A purchase order: numbered and fixed when it is placed.</summary>
@@ -8,6 +8,14 @@ public static class PurchasingDocuments
 
     /// <summary>A goods receipt: made from one purchase order, without prices for everybody.</summary>
     public const string Receipt = "purchasing.receipt";
+
+    /// <summary>An invoice of a supplier (W-04): numbered and fixed when it is approved.</summary>
+    public const string Invoice = "purchasing.invoice";
+
+    /// <summary>
+    /// A credit note of a supplier: a paper of its own, or the document that takes an approved invoice back. Its amounts and quantities are negative.
+    /// </summary>
+    public const string CreditNote = "purchasing.creditNote";
 
     /// <summary>The field of an order: the day the goods are expected (<c>yyyy-MM-dd</c>).</summary>
     public const string ExpectedDate = "expectedDate";
@@ -29,6 +37,84 @@ public static class PurchasingDocuments
 
     /// <summary>The field of a goods receipt: the location of the stock the goods go to (its id); empty for the default one.</summary>
     public const string Location = "location";
+
+    /// <summary>The field of an invoice and a credit note: the number the supplier gave it.</summary>
+    public const string ExternalNumber = "externalNumber";
+
+    /// <summary>The field of an invoice and a credit note: the day it came in (<c>yyyy-MM-dd</c>).</summary>
+    public const string ReceivedDate = "receivedDate";
+
+    /// <summary>The field of an invoice and a credit note: the number of our order as the supplier wrote it.</summary>
+    public const string OrderReference = "orderReference";
+
+    /// <summary>The field of an invoice and a credit note: the account it asks to pay to (an IBAN).</summary>
+    public const string Iban = "iban";
+
+    /// <summary>The field of an invoice and a credit note: how it came in (<see cref="InvoiceSources"/>); empty when it was written by hand.</summary>
+    public const string SourceFormat = "sourceFormat";
+
+    /// <summary>The field of an invoice and a credit note: the file as it came in (its id); empty when there was none.</summary>
+    public const string OriginalFileId = "originalFileId";
+
+    /// <summary>The field of an invoice and a credit note: the SHA-256 of that file (64 hexadecimal digits, lower case).</summary>
+    public const string OriginalHash = "originalHash";
+
+    /// <summary>The field of a line of an invoice and a credit note: what the money was spent on, a key of the value list <c>purchasing.costCategory</c>.</summary>
+    public const string CostCategory = "costCategory";
+}
+
+/// <summary>How an invoice of a supplier came in (<see cref="PurchasingDocuments.SourceFormat"/>).</summary>
+public static class InvoiceSources
+{
+    /// <summary>An e-invoice as an XML file (XRechnung).</summary>
+    public const string Xml = "xml";
+
+    /// <summary>A PDF that carries its e-invoice as XML (ZUGFeRD, Factur-X).</summary>
+    public const string PdfXml = "pdf-xml";
+
+    /// <summary>A PDF without XML: what was read of it is a guess.</summary>
+    public const string Pdf = "pdf";
+
+    /// <summary>A file a connected recogniser read (InvoiceMesh).</summary>
+    public const string Recognized = "recognized";
+
+    /// <summary>A file nothing could be read of.</summary>
+    public const string File = "file";
+}
+
+/// <summary>The states of an invoice and a credit note of a supplier. What is paid moves an approved one on; nobody sets those.</summary>
+public static class PurchaseInvoiceStates
+{
+    /// <summary>Being checked: it came in, nothing is fixed.</summary>
+    public const string Draft = "draft";
+
+    /// <summary>Approved: numbered, fixed and to be paid.</summary>
+    public const string Approved = "approved";
+
+    /// <summary>A part is paid.</summary>
+    public const string PartiallyPaid = "partiallyPaid";
+
+    /// <summary>Nothing is open.</summary>
+    public const string Paid = "paid";
+
+    /// <summary>Refused before the approval, with a reason. The data and the file stay.</summary>
+    public const string Rejected = "rejected";
+
+    /// <summary>Taken back completely by credit notes.</summary>
+    public const string Cancelled = "cancelled";
+}
+
+/// <summary>The actions of an invoice and a credit note of a supplier (<c>POST invoices/{id}/actions/{action}</c>).</summary>
+public static class PurchaseInvoiceActions
+{
+    /// <summary>Approves it: number and content are fixed. A deviation needs a reason.</summary>
+    public const string Approve = "approve";
+
+    /// <summary>Refuses a draft; needs a reason.</summary>
+    public const string Reject = "reject";
+
+    /// <summary>Takes an approved invoice back with a credit note over everything still open; needs a reason.</summary>
+    public const string Cancel = "cancel";
 }
 
 /// <summary>The states of a purchase order. Its goods receipts move it between the last three; nobody sets them.</summary>
@@ -91,4 +177,16 @@ public static class PurchasingRights
 
     /// <summary>Booking and taking back goods receipts; it shows no price.</summary>
     public const string Receive = "purchasing.receive";
+
+    /// <summary>Reading the invoices of suppliers and what is open of them.</summary>
+    public const string InvoicesRead = "purchasing.invoices.read";
+
+    /// <summary>Capturing the invoices of suppliers.</summary>
+    public const string InvoicesWrite = "purchasing.invoices.write";
+
+    /// <summary>Approving, refusing and cancelling the invoices of suppliers.</summary>
+    public const string InvoicesApprove = "purchasing.invoices.approve";
+
+    /// <summary>Booking what was paid to suppliers.</summary>
+    public const string InvoicesPay = "purchasing.invoices.pay";
 }

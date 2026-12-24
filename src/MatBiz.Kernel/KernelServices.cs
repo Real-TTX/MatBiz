@@ -86,6 +86,11 @@ public static class KernelServices
         // W-03: what is on its way and where an item is bought while the module purchasing is off
         services.AddContractFallback<Contracts.Purchasing.IPurchaseReader, NullPurchaseReader>();
 
+        // W-04: what suppliers billed and what is owed and paid to them while the module purchasing is off
+        services.AddContractFallback<Contracts.Purchasing.IPurchaseInvoiceReader, NullPurchaseInvoiceReader>();
+        services.AddContractFallback<Contracts.Purchasing.IPayablesReader, NullPayablesReader>();
+        services.AddContractFallback<Contracts.Purchasing.IPayablesBooking, NullPayablesBooking>();
+
         var development = bool.TryParse(configuration[ModuleDiscovery.DevelopmentSwitch], out var on) && on;
 
         // K-06: the industries, their terms over the texts, the order of the areas of the menu (replaces K-11's) and the page "Module"

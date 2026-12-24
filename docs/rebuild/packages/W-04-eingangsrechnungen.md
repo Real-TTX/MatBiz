@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: L
 depends: [W-03, V-08]
-status: offen
+status: in-arbeit
 ---
 
 # W-04 · Eingangsrechnungen, E-Rechnung lesen
