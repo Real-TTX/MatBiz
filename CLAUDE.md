@@ -101,6 +101,10 @@ chained by the kernel's `IDocuments`, never in the module's own schema (its extr
 `DocumentListPage`, `DocumentEditPage` (head), `DocumentLinePage` (one line) and `DocumentViewPage` (`src/MatBiz.Web/Documents`, template `Areas/sample/Pages/Notes`) and name only the
 type; the type says its `PagePath`, the module registers the list with `services.AddDocumentList(typeId, href)`.
 The real template beside the sample is `MatBiz.Sales` (V-06): `RecordType`, `HasSupplyDate`/`HasValidUntil`/`HasDueDate`, `SuccessorHandler`, `SummaryAsync`.
+A type can be sent by mail and shared by a link (V-11) once its definition names a `MailTemplate` and the manifest declares it with
+`DocumentMailTemplate(key, nameKey)`; the address of a link comes only from `KernelSettings.PublicUrlOf`, never from the request.
+What the company buys (W-03, template `MatBiz.Purchasing`) says `Direction = TaxDirection.Input`: its prices come only from an `IPriceSource` with the same
+`Direction`, never from the sales price. A field that belongs to one document alone is `OnlyThisDocument`, a copy starts without it.
 An event that tells of records of another module names the right that guards them: `Event<T>(type, version, descriptionKey, right)`; without it whoever
 may read the module's own kind of record reads them too. A letter that is no document (a dunning letter, V-10) is printed on the company's stationery
 with `ILetterOutput.RenderAsync(LetterInput)`, never with a PDF of its own; template `DunningLetters` in `MatBiz.Payments`.
@@ -117,6 +121,7 @@ also have `Hint` (one short sentence that says what to do), `Rows`, `Strip` (day
 and `DisconnectHref` (the page that ends it, nothing ends on the card); a check keeps a short `Note` for its card, never a secret. What goes through MatCloud asks
 `ICloudAccount`, never MatPlatform. A way for mail (`IMailTransport`) that takes none for a while throws `MailDeferredException` (no attempt is counted);
 one that cannot say whether a mail went out sets `MayArriveUnheard` and fails it for good: such a mail is never sent again by itself (C-05).
+Mails of a record that may change while they wait have an `IMailCheck`: it is asked before every attempt, also one by hand.
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
 `EditionFileTests.Every_edition_file_is_valid`) and its texts `editions.<id>.Name`/`.Text`; never an `if` in code. A package that owns a
@@ -133,6 +138,8 @@ leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`
   the architecture tests check both.
 - `src/MatBiz.Web/_ViewImports.cshtml` (MatUi's helpers, the tag helpers, `L`) holds for every page there, the areas included: an area
   needs no copy. MatBiz.Web has no `_ViewStart`; every page says `Layout = "_BizLayout";` (inside the host's layout, `IBizHost.Layout`).
+- A page for somebody without an account (V-11, `Pages/Share`): `Layout = Host.PublicLayout;`, `[AllowAnonymous]` with `[EnableRateLimiting(…)]`, and its
+  name in `LibraryPageTests`. Whatever is not there answers the same 404.
 - Shell: MatUi comes from its NuGet package (`/_content/MatUi/`, `UiAssets`), never as a copy; the accent is the one line in
   `src/MatBiz/wwwroot/css/app.css` and `AppPlatform.Accent`. The content security policy forbids inline script and inline style.
 - `src/MatBiz/MatPlatform/` is a copy of MatDesign's MatPlatform (`tools/matplatform-copy.js` from a worktree of MatDesign `origin/dev`);
@@ -143,6 +150,10 @@ leaves every module off. Tests: `BizFactory.CreateCompanyAsync(name[, edition])`
   fails when a header bar does not fit or buttons cover a title (`guardHeader`).
 - Nobody types a code: countries, currencies and time zones are lists by name (`PlaceChoices` with `kind="picker"`, texts `places.*.json`). German
   says "du", the role is "Administrator"; every kind of record needs `search.Group.<type>`, every child `audit.Record.<type>` (`WordingTests`).
+- Every public type of `MatBiz.Contracts` has a name of its own, whatever its namespace: the description of the API knows only the short name
+  (`LayerTests`). After `MATBIZ_UPDATE_CONTRACTS=1` compare the written files with `next`: only additions are fine.
+- A list with checkboxes uses `js/checks.js` (`data-check-group`, a sum with `data-check-sum`), never a script of its own. Buttons in a `mat-card__head`
+  have no icon.
 - `section` is a Razor keyword.
 - `jsonb` columns cannot be searched with `Contains` in LINQ.
 - Data: entities derive from `CompanyEntity` (or `BizEntity`); `BizDbContext` fills `AppId`, `Revision`, company and audit columns, and
