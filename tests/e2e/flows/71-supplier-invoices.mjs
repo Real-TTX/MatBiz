@@ -34,9 +34,9 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
     await calm(page);
     await shot('supplier-invoices-' + name);
   };
-  const upload = async (name, content) => {
+  const upload = async (name, content, mimeType = 'text/xml') => {
     await open(invoices + '/Import');
-    await page.setInputFiles('#invoice-import input[type="file"]', { name, mimeType: 'text/xml', buffer: Buffer.from(content, 'utf8') });
+    await page.setInputFiles('#invoice-import input[type="file"]', { name, mimeType, buffer: Buffer.from(content, 'utf8') });
     await go('#invoice-import button[type="submit"]');
     check(new URL(page.url()).pathname.endsWith('/Details'), `the draft of ${name} opens (${page.url()})`);
     return id();
@@ -186,6 +186,16 @@ export default async function supplierInvoices({ page, base, view, check, shot, 
   await open(`${invoices}/Details?id=${more}`);
   check(await state() === 'paid', `the credit settles the invoice (${await state()})`);
 
+  // a PDF without data is read by a process of its own: its number and its total are proposed; one that cannot be read is a draft all the same
+  const scan = `PDF-${mark}`;
+  const started = Date.now();
+  await upload(`${scan}.pdf`, pdf([`${supplier.name.replace('ß', 'ss')}, USt-IdNr. ${supplier.vat}`, `Rechnungsnummer: ${scan}`, 'Rechnungsdatum: 10.06.2026', 'Gesamtbetrag 119,00 EUR']), 'application/pdf');
+  console.log(`  a PDF was taken in after ${Date.now() - started} ms`);
+  check((await text('main')).includes(scan) && (await text('main')).includes(supplier.name), 'the number and the supplier are read from a PDF');
+  await picture('pdf');
+  await upload(`${scan}-kaputt.pdf`, `%PDF-1.7\n${scan}\nnothing`, 'application/pdf');
+  check(await page.locator('[data-check="not_read"]').count() === 1, 'a PDF nobody can read is a draft that says so');
+
   // the supplier has its tab
   await open(`/purchasing/SupplierInvoices?id=${contacts[0].value}`);
   check((await text('main')).includes(number), 'the tab of the supplier has its invoices');
@@ -225,6 +235,25 @@ function paper({ number, type = '380', preceding, supplier, order, item, quantit
 </rsm:SupplyChainTradeTransaction>
 </rsm:CrossIndustryInvoice>
 `;
+}
+
+/** A PDF of one page with `lines` of plain letters. */
+function pdf(lines) {
+  const content = `BT /F1 11 Tf 14 TL 50 800 Td\n${lines.map(line => `(${line}) Tj T*\n`).join('')}ET`;
+  const objects = [
+    '<</Type /Catalog /Pages 2 0 R>>',
+    '<</Type /Pages /Kids [3 0 R] /Count 1>>',
+    '<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources <</Font <</F1 <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>>>>> /Contents 4 0 R>>',
+    `<</Length ${content.length}>>\nstream\n${content}\nendstream`,
+  ];
+  let file = '%PDF-1.7\n';
+  const offsets = objects.map((object, i) => {
+    const at = file.length;
+    file += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = file.length;
+  return `${file}xref\n0 5\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 5 /Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
 }
 
 /** Sets `value` in a field as a person or its picker does. */
