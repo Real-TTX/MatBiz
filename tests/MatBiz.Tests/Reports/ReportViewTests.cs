@@ -95,6 +95,76 @@ public sealed class ReportViewTests(ReportsFactory app)
         Assert.Equal((ReportViewService.MaxRows + 1, 230m, "\u00dcbrige", 465m), (view.Rows.Count, view.Rows[0].Value, view.Rows[^1].Name, view.Rows[^1].Value));
         Assert.Equal(230m * 231m / 2m, view.Total!.Value);
         Assert.Equal((ReportViewService.ChartRows + 1, view.Total.Value), (view.Chart!.Labels.Count, view.Chart.Series[0].Values.Sum()));
+
+        // compared up to today, with 1,000 dated ahead for each: nobody bought more or less than last year, those in the last row included
+        var many = await app.CompanyAsync();
+        await app.AddAsync(many,
+        [
+            .. Enumerable.Range(1, 230).Select(i => (Amount: i, Id: Guid.CreateVersion7())).SelectMany(c => new[]
+            {
+                Revenue(Today, c.Amount, c.Id, "Kunde"), Revenue(Today.AddDays(9), 1000m, c.Id, "Kunde"), Revenue(new(2025, 6, 1), c.Amount, c.Id, "Kunde"),
+            }),
+        ]);
+        view = await app.ViewsAsync(TestActors.Admin(many), v => v.RunAsync(new ViewDefinition { GroupBy = ReportGroups.Contact, Period = "thisYear", Compare = ReportCompares.LastYear }));
+        Assert.Equal((ReportViewService.MaxRows + 1, 30_465m, 465m), (view.Rows.Count, view.Rows[^1].Value, view.Rows[^1].Compared));
+        Assert.All(view.Rows.Append(view.Total!), r => Assert.Equal(0m, r.Change));
+    }
+
+    [DatabaseFact]
+    public async Task Every_row_of_a_view_by_quarter_has_a_name_of_its_own()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.AddAsync(company, Revenue(new(2025, 2, 10), 1m), Revenue(new(2026, 1, 10), 2m));
+
+        // twelve months in five quarters
+        var view = await app.ViewsAsync(admin, v => v.RunAsync(
+            new ViewDefinition { GroupBy = ReportGroups.Quarter, Period = ReportPeriods.Fixed, From = new(2025, 2, 1), To = new(2026, 1, 31), Display = ReportDisplays.Bar }));
+        Assert.Equal(["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025", "Q1 2026"], view.Rows.Select(r => r.Name));
+        Assert.Equal(view.Rows.Select(r => r.Name), view.Chart!.Labels);
+    }
+
+    [DatabaseFact]
+    public async Task The_documents_left_out_of_a_view_are_those_of_its_filters()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (hotel, box) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        MatBiz.Reports.Models.Fact Dollars(string reference, Guid? contact, Guid? item, string tax)
+        {
+            var fact = Revenue(Today, 10m, contact, "Kunde", item, "Ding");
+            (fact.Currency, fact.Reference, fact.TaxCase) = ("USD", reference, tax);
+            return fact;
+        }
+
+        await app.AddAsync(
+            company, Revenue(Today, 100m, hotel, "Hotel", box, "Box"), Dollars("RE-RICHTIG", hotel, box, "taxable"), Dollars("RE-KUNDE", Guid.CreateVersion7(), box, "taxable"), Dollars("RE-ARTIKEL", hotel, null, "taxable"),
+            Dollars("RE-STEUER", hotel, box, "export"));
+        var view = await app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "Nur", Definition = new ViewDefinition { ContactId = hotel, ItemId = box, TaxCase = "taxable" } }));
+        using var client = app.ClientAs(admin);
+        var page = await client.TextAsync("/reports/Views/Run?id=" + view.Id);
+        Assert.Contains("1 Beleg in anderer W\u00e4hrung ist nicht enthalten.", page, StringComparison.Ordinal);
+        var facts = await client.TextAsync(System.Text.RegularExpressions.Regex.Match(page, "id=\"reports-left-out\">.*?href=\"([^\"]+)\"").Groups[1].Value);
+        Assert.Contains("RE-RICHTIG", facts, StringComparison.Ordinal);
+        Assert.All(["RE-KUNDE", "RE-ARTIKEL", "RE-STEUER"], other => Assert.DoesNotContain(other, facts, StringComparison.Ordinal));
+    }
+
+    [DatabaseFact]
+    public async Task A_name_tells_nothing_of_the_views_somebody_keeps_for_themselves()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "Gehaltssumme" }));
+        var shared = await app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "F\u00fcr alle", Shared = true }));
+
+        // whoever manages renames the shared one to what its owner calls a view of their own, and hears nothing of it
+        var renamed = await app.ViewsAsync(TestActors.Person(company, Managing), v => v.SaveAsync(new ViewInput { Name = "Gehaltssumme", Shared = true, Revision = shared.Revision }, shared.Id));
+        Assert.Equal("Gehaltssumme", renamed.Name);
+
+        // among the shared ones, and among one's own, a name is there once
+        Assert.Equal("name_taken", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "gehaltssumme", Shared = true }))));
+        Assert.Equal("name_taken", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "Gehaltssumme" }))));
+        Assert.Equal("name_taken", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "Gehaltssumme", Revision = renamed.Revision }, shared.Id))));
     }
 
     [DatabaseFact]
@@ -213,6 +283,11 @@ public sealed class ReportViewTests(ReportsFactory app)
         Assert.Equal("group_invalid", await RefusedAsync(new ViewDefinition { Measure = ReportMeasures.Average }));
         Assert.Equal("group_invalid", await RefusedAsync(new ViewDefinition { GroupBy = "margin" }));
         Assert.Equal("filter_invalid", await RefusedAsync(new ViewDefinition { Measure = ReportMeasures.Payments, ItemId = Guid.NewGuid() }));
+        foreach (var tax in new[] { "tax\0able", new string('a', 61), "nicht da", "taxable:19", "'" })
+        {
+            Assert.Equal("filter_invalid", await RefusedAsync(new ViewDefinition { TaxCase = tax }));
+        }
+
         Assert.Equal("compare_invalid", await RefusedAsync(new ViewDefinition { Compare = ReportCompares.Previous }));
         Assert.Equal("display_invalid", await RefusedAsync(new ViewDefinition { Display = ReportDisplays.Ring }));
         Assert.Equal("display_invalid", await RefusedAsync(new ViewDefinition { GroupBy = ReportGroups.Contact, Display = ReportDisplays.Line }));
@@ -221,7 +296,13 @@ public sealed class ReportViewTests(ReportsFactory app)
         Assert.Equal("too_many_points", await RefusedAsync(new ViewDefinition { Period = ReportPeriods.Fixed, From = new(1950, 1, 1), To = Today }));
         Assert.Equal("required", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "  " }))));
         Assert.Equal("too_long", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = new string('x', 101) }))));
+        Assert.Equal("name_invalid", await CodeAsync(() => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "a\0b" }))));
         Assert.Empty(await app.ViewsAsync(admin, v => v.ListAsync()));
+
+        // the filter of the single values takes such a text from the address: nothing is found, nothing breaks
+        using var client = app.ClientAs(admin);
+        await client.AssertPageAsync("/reports/Facts?tax=a%00b");
+        Assert.Equal(0, (await client.GetJsonAsync<Contracts.Lists.PageResult<FactDto>>(ReportsApi + "facts?tax=a%00b")).Matching);
     }
 
     private Task StoreAsync(long company, Guid id, string definition) => app.AsAsync(TestActors.Admin(company), sp =>

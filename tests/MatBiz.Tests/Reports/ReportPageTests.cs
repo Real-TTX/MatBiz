@@ -41,13 +41,28 @@ public sealed partial class ReportPageTests(ReportsFactory app)
         Assert.Equal(50m, Figure(own, "revenue"));
         Assert.Contains("data-from=\"2026-01-22\" data-to=\"2026-01-31\"", await client.AssertPageAsync(Href(own, "reports-previous")), StringComparison.Ordinal);
 
+        // whole months go on by months, forth and back again
+        var months = await client.AssertPageAsync("/reports?period=custom&from=2026-01-01&to=2026-03-31");
+        var next = await client.AssertPageAsync(Href(months, "reports-next"));
+        Assert.Contains("data-from=\"2026-04-01\" data-to=\"2026-06-30\"", next, StringComparison.Ordinal);
+        Assert.Contains("data-from=\"2026-01-01\" data-to=\"2026-03-31\"", await client.AssertPageAsync(Href(next, "reports-previous")), StringComparison.Ordinal);
+        Assert.Contains("data-from=\"2025-10-01\" data-to=\"2025-12-31\"", await client.AssertPageAsync(Href(months, "reports-previous")), StringComparison.Ordinal);
+
         // the figure leads to what it adds up, the document to its page
         var facts = await client.AssertPageAsync(WebUtility.HtmlDecode(FigureLink().Match(month).Groups[1].Value));
         Assert.Contains("/invoicing/Invoices/Details?id=" + invoice.Id, facts, StringComparison.Ordinal);
         Assert.Contains("Hotel <Sonne>", facts, StringComparison.Ordinal);
+    }
 
-        // an address somebody changed by hand
-        foreach (var wrong in new[] { "/reports?period=decade", "/reports?period=custom&from=2026-02-01", "/reports?period=year&day=0001-01-01" })
+    [DatabaseFact]
+    public async Task An_address_somebody_changed_by_hand_leads_back_to_this_month()
+    {
+        var company = await app.CompanyAsync();
+        await app.AddAsync(company, Revenue(Today, 100m));
+        using var client = app.ClientAs(TestActors.Admin(company));
+
+        // no period, one without an end, one before all days, one over more than a hundred years
+        foreach (var wrong in new[] { "/reports?period=decade", "/reports?period=custom&from=2026-02-01", "/reports?period=year&day=0001-01-01", "/reports?period=custom&from=1950-01-01&to=2100-12-31" })
         {
             using var response = await client.GetAsync(new Uri(wrong, UriKind.Relative));
             Assert.Equal((HttpStatusCode.Redirect, "/reports"), (response.StatusCode, response.Headers.Location?.ToString()));
@@ -108,6 +123,62 @@ public sealed partial class ReportPageTests(ReportsFactory app)
     }
 
     [DatabaseFact]
+    public async Task The_form_keeps_what_the_view_has_and_lets_go_of_a_filter()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var hotel = await app.CustomerAsync(admin, "Hotel");
+        var box = await app.ItemAsync(admin, "Regalbox", 100m);
+        await app.AddAsync(company, Revenue(Today, 100m, hotel, "Hotel", box.Id, "Regalbox"), Revenue(Today, 30m, Guid.CreateVersion7(), "Cafe"));
+        var view = await app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = "Export", Definition = new ViewDefinition { ContactId = hotel, ItemId = box.Id, TaxCase = "export" } }));
+        using var client = app.ClientAs(admin);
+        var address = "/reports/Views/Edit?id=" + view.Id;
+        var form = await client.AssertPageAsync(address);
+
+        // both pickers can be emptied; the tax case is among the choices although no document has it
+        foreach (var field in new[] { "ContactId", "ItemId" })
+        {
+            Assert.Matches("<div class=\"mat-picker\"[^>]* data-clearable[^>]*><input [^>]*name=\"" + field + "\"", form);
+        }
+
+        Assert.Contains("data-value=\"export\"", form, StringComparison.Ordinal);
+
+        // emptied and saved, the view is about everyone again
+        using var saved = await client.PostFormAsync(address, new Dictionary<string, string>
+        {
+            ["Id"] = view.Id.ToString("D"), ["Revision"] = RevisionField().Match(form).Groups[1].Value, ["Name"] = "Alle", ["Measure"] = "revenue", ["GroupBy"] = "contact", ["Period"] = "thisYear", ["Compare"] = "none",
+            ["Display"] = "bar", ["ContactId"] = string.Empty, ["ItemId"] = string.Empty, ["TaxCase"] = string.Empty,
+        });
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        Assert.Equal(["Hotel", "Cafe"], (await app.ViewsAsync(admin, v => v.RunAsync(view.Id))).Rows.Select(r => r.Name));
+    }
+
+    [DatabaseFact]
+    public async Task On_a_phone_every_figure_keeps_its_name()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.AddAsync(company, Revenue(Today, 100m, Guid.CreateVersion7(), "Hotel", Guid.CreateVersion7(), "Regalbox"), Revenue(new(2025, 3, 1), 80m, Guid.CreateVersion7(), "Cafe", Guid.CreateVersion7(), "Kabel"));
+        Task<ViewDto> SavedAsync(string name, string compare) =>
+            app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = name, Definition = new ViewDefinition { GroupBy = ReportGroups.Contact, Period = "thisYear", Compare = compare } }));
+        var compared = await SavedAsync("Vergleich", ReportCompares.LastYear);
+        var shares = await SavedAsync("Anteile", ReportCompares.None);
+        using var client = app.ClientAs(admin);
+
+        // MatUi hides the name of a cell in the cards of a phone unless the cell keeps it
+        foreach (var (address, cells) in new[] { ("/reports?period=year", 5), ("/reports/Views/Run?id=" + compared.Id, 9), ("/reports/Views/Run?id=" + shares.Id, 4), ("/reports/Facts", 2) })
+        {
+            var numbers = NumberCell().Matches(ChartTable().Replace(await client.AssertPageAsync(address), string.Empty)).Select(m => m.Value).ToList();
+            Assert.Equal(cells, numbers.Count);
+            Assert.All(numbers, cell => Assert.Matches("mat-table__keep-label.* data-label=\"[^\"]+\"|data-label=\"[^\"]+\".*mat-table__keep-label", cell));
+        }
+
+        // and a table that compares a running year says up to when
+        Assert.Contains("2026 \u00b7 Vergleich bis zum selben Tag", await client.TextAsync("/reports/Views/Run?id=" + compared.Id), StringComparison.Ordinal);
+        Assert.DoesNotContain("Vergleich bis zum selben Tag", await client.TextAsync("/reports/Views/Run?id=" + shares.Id), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task Very_long_names_stay_whole_in_the_tables_and_short_in_the_chart()
     {
         var company = await app.CompanyAsync();
@@ -162,9 +233,9 @@ public sealed partial class ReportPageTests(ReportsFactory app)
     private Task ManyAsync(long company, int count) => app.AsAsync(TestActors.Admin(company), sp => sp.GetRequiredService<ReportsDbContext>().Database.ExecuteSqlAsync(
         $"""
         INSERT INTO reports."Fact" ("CompanyId", "Kind", "FactDate", "DocumentType", "DocumentAppId", "Step", "Part", "Reference", "ContactAppId", "ContactName", "ItemAppId", "ItemNumber", "ItemName",
-            "Quantity", "Amount", "Currency", "TaxCase", "TaxPercent", "Documents", "AppId", "Revision", "CreateDate", "UpdateDate")
+            "Quantity", "Amount", "Currency", "TaxCase", "TaxPercent", "Documents", "Stands", "AppId", "Revision", "CreateDate", "UpdateDate")
         SELECT {company}, 'Revenue', CASE WHEN n % 2 = 0 THEN DATE '2026-01-01' ELSE DATE '2025-01-01' END + (n % 160), 'invoicing.invoice', gen_random_uuid(), 0, 1, 'RE-' || n,
-            md5('c' || (n % 50))::uuid, 'Kunde ' || (n % 50), md5('i' || (n % 40))::uuid, 'A-' || (n % 40), 'Artikel ' || (n % 40), 1, n / 100.0, 'EUR', 'taxable', 19, 1, gen_random_uuid(), 1, now(), now()
+            md5('c' || (n % 50))::uuid, 'Kunde ' || (n % 50), md5('i' || (n % 40))::uuid, 'A-' || (n % 40), 'Artikel ' || (n % 40), 1, n / 100.0, 'EUR', 'taxable', 19, 1, TRUE, gen_random_uuid(), 1, now(), now()
         FROM generate_series(1, {count}) n
         """));
 
@@ -176,6 +247,13 @@ public sealed partial class ReportPageTests(ReportsFactory app)
 
     [GeneratedRegex("href=\"([^\"]+)\" data-figure=\"revenue\"")]
     private static partial Regex FigureLink();
+
+    [GeneratedRegex("<td [^>]*class=\"[^\"]*mat-num[^>]*>")]
+    private static partial Regex NumberCell();
+
+    /// <summary>The table below a chart: it stays a table on a phone, with its heads.</summary>
+    [GeneratedRegex("<(\\w+)[^>]* class=\"[^\"]*mat-chart__data.*?</\\1>", RegexOptions.Singleline)]
+    private static partial Regex ChartTable();
 
     [GeneratedRegex("name=\"Revision\" value=\"([^\"]+)\"")]
     private static partial Regex RevisionField();

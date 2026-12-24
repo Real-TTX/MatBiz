@@ -25,8 +25,9 @@ public sealed class FactNetTests
         var (discounted, gross, zero) = (0, 0, 0);
         for (var i = 0; i < Count; i++)
         {
-            var document = Document(random, InvoicingDocuments.Invoice, i % 5 == 0 ? DocumentKind.Cancellation : DocumentKind.Regular);
-            var step = RevenueSource.Of(InvoiceEvents.Of(document, []));
+            var credit = i % 5 == 0;
+            var document = Document(random, credit ? InvoicingDocuments.CreditNote : InvoicingDocuments.Invoice, credit ? DocumentKind.Cancellation : DocumentKind.Regular);
+            var step = RevenueSource.Of(InvoiceEvents.Of(document, []), cancelled: i % 7 == 0);
 
             Assert.Equal(document.Totals.Net, step.Facts.Sum(f => f.Amount));
             Assert.Equal(document.Id, step.DocumentId);
@@ -39,8 +40,9 @@ public sealed class FactNetTests
                 Assert.Equal(tax.Net, step.Facts.Where(f => f.TaxCase == tax.TaxCase && f.TaxPercent == tax.Percent).Sum(f => f.Amount));
             }
 
-            Assert.Equal(document.Kind == DocumentKind.Cancellation ? 0 : 1, step.Facts.Count(f => f.Documents == 1));
-            Assert.Equal(document.Kind == DocumentKind.Cancellation ? 1 : 0, step.Facts.Count(f => f.Documents == -1));
+            // an invoice counts once, a credit note never; every value of one says whether it still stands
+            Assert.Equal(credit ? 0 : 1, step.Facts.Sum(f => f.Documents));
+            Assert.All(step.Facts, f => Assert.Equal(!credit && i % 7 != 0, f.Stands));
             discounted += document.Totals.Discount != 0m ? 1 : 0;
             gross += document.PriceMode == PriceMode.Gross ? 1 : 0;
             zero += document.Totals.TaxLines.Any(t => t.Percent == 0m) ? 1 : 0;
@@ -73,17 +75,21 @@ public sealed class FactNetTests
             AppId = Guid.NewGuid(), TypeId = InvoicingDocuments.Invoice, Kind = DocumentKind.Regular, State = "open", InvoiceDate = Day, Currency = "EUR", Net = 100.01m,
             Lines = [new InvoiceEventLine { LineAppId = Guid.NewGuid(), Position = 1, Name = "Kabel", Quantity = 1m, Net = 100m }],
         };
-        var facts = RevenueSource.Of(invoice).Facts;
+        var facts = RevenueSource.Of(invoice, false).Facts;
         Assert.Equal([(0, 0.01m, (short)1), (1, 100m, (short)0)], facts.Select(f => (f.Part, f.Amount, f.Documents)));
 
         // an invoice without a line still counts as one
-        var empty = Assert.Single(RevenueSource.Of(invoice with { Net = 0m, Lines = [] }).Facts);
+        var empty = Assert.Single(RevenueSource.Of(invoice with { Net = 0m, Lines = [] }, false).Facts);
         Assert.Equal((0, 0m, (short)1), (empty.Part, empty.Amount, empty.Documents));
 
         // a name longer than its column is cut, not refused
         var line = invoice.Lines[0] with { Name = new string('x', 1000), ItemNumber = new string('9', 500) };
-        var cut = RevenueSource.Of(invoice with { ContactName = new string('y', 1000), Net = 100m, Lines = [line] }).Facts.Single();
+        var cut = RevenueSource.Of(invoice with { ContactName = new string('y', 1000), Net = 100m, Lines = [line] }, false).Facts.Single();
         Assert.Equal((300, 100, 300), (cut.ItemName!.Length, cut.ItemNumber!.Length, cut.ContactName!.Length));
+
+        // and never through the middle of an emoji: the database refuses half a character
+        var smile = RevenueSource.Of(invoice with { Net = 100m, Lines = [line with { Name = new string('x', 299) + "\U0001F600 und mehr", ItemNumber = new string('9', 98) + "\U0001F600 und mehr" }] }, false).Facts.Single();
+        Assert.Equal((new string('x', 299), new string('9', 98) + "\U0001F600"), (smile.ItemName, smile.ItemNumber));
     }
 
     /// <summary>A document with one to twelve lines in up to four tax cases, half of them with a discount, a third with prices including tax.</summary>

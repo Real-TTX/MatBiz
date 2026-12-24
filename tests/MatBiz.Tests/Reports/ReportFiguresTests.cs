@@ -1,10 +1,14 @@
+using MatBiz.Contracts.Home;
 using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Reports;
 using MatBiz.Contracts.Sales;
 using MatBiz.Domain.Reports;
+using MatBiz.Kernel.Home;
+using MatBiz.Kernel.Hosting;
 using MatBiz.Reports;
 using MatBiz.Reports.Business;
 using MatBiz.Tests.Support;
+using MatBiz.Web.Areas.Reports;
 using Microsoft.Extensions.DependencyInjection;
 using static MatBiz.Tests.Invoicing.InvoicingFactory;
 using static MatBiz.Tests.Reports.ReportsFactory;
@@ -54,7 +58,7 @@ public sealed class ReportFiguresTests(ReportsFactory app)
         var may = await app.ReportAsync(admin, r => r.SummaryAsync(new PeriodInput { Day = new DateOnly(2026, 5, 31) }));
         var june = await app.ReportAsync(admin, r => r.SummaryAsync(Month));
         var year = await app.ReportAsync(admin, r => r.SummaryAsync(Year));
-        Assert.Equal([(500m, 1m, 0), (-500m, 0m, 1), (0m, 1m, 1)], new[] { may, june, year }.Select(s => (Of(s, ReportMeasures.Revenue), Of(s, ReportMeasures.Invoices), s.CancelledInvoices)));
+        Assert.Equal([(500m, 1m, 1), (-500m, 0m, 0), (0m, 1m, 1)], new[] { may, june, year }.Select(s => (Of(s, ReportMeasures.Revenue), Of(s, ReportMeasures.Invoices), s.CancelledInvoices)));
 
         // one invoice, and it was cancelled: there is no average to speak of, and nobody divides by zero
         Assert.Null(year.Figures.Single(f => f.Measure == ReportMeasures.Average).Value);
@@ -101,8 +105,8 @@ public sealed class ReportFiguresTests(ReportsFactory app)
         Assert.Equal((200m, 2m), (await app.ReportAsync(admin, r => r.TopItemsAsync(Year))).Single() is var item ? (item.Amount, item.Quantity!.Value) : default);
         Assert.Equal((400m, 1m), (await app.ReportAsync(admin, r => r.TopContactsAsync(Year))).Single() is var row ? (row.Amount, row.Share!.Value) : default);
 
-        // a credit note is no cancelled invoice: the average is over the one invoice
-        Assert.Equal(400m, await app.ValueAsync(admin, ReportMeasures.Average));
+        // a credit note over a part cancels nothing: the average is over the one invoice, as it was made out
+        Assert.Equal(500m, await app.ValueAsync(admin, ReportMeasures.Average));
     }
 
     [DatabaseFact]
@@ -177,6 +181,99 @@ public sealed class ReportFiguresTests(ReportsFactory app)
         // a view adds up what it compares, so its rows and its total agree
         var view = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { Period = "thisYear" }));
         Assert.Equal((670m, 105m, 100m), (view.Total!.Value, view.Total.Compared, view.Rows[5].Compared));
+    }
+
+    [DatabaseFact]
+    public async Task What_is_dated_ahead_is_in_the_figure_and_not_in_its_change()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.AddAsync(
+            company, Revenue(new(2025, 6, 10), 100m), Revenue(new(2025, 6, 30), 900m), Revenue(new(2026, 5, 10), 50m), Revenue(new(2026, 6, 10), 100m), Revenue(new(2026, 6, 30), 900m), Revenue(new(2026, 8, 20), 40m));
+
+        // on 15 June: as much as a year ago, twice as much as in May; the invoice of the 30th is in the month it is dated in
+        var june = (await app.ReportAsync(admin, r => r.SummaryAsync(Month))).Figures;
+        Assert.Equal((1000m, 50m, 100m), (june[0].Value, june[0].Previous, june[0].LastYear));
+        Assert.Equal((1m, 0m), (june[0].PreviousChange, june[0].LastYearChange));
+        var count = june.Single(f => f.Measure == ReportMeasures.Invoices);
+        Assert.Equal((2m, 0m, 0m), (count.Value, count.PreviousChange, count.LastYearChange));
+        var average = june.Single(f => f.Measure == ReportMeasures.Average);
+        Assert.Equal((500m, 1m, 0m), (average.Value, average.PreviousChange, average.LastYearChange));
+        var tile = (await TilesAsync(admin)).Single(t => t.Id == "reports.revenue").Kpi!;
+        Assert.Equal((1000m, 1m), (tile.RawValue, tile.RawDelta));
+
+        // the same in a view, in its rows and in its total
+        var months = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { Period = "thisYear" }));
+        Assert.Equal((1000m, 100m, 0m, true), (months.Rows[5].Value, months.Rows[5].Compared, months.Rows[5].Change, months.Rows[5].Runs));
+        Assert.Equal((40m, null, null), (months.Rows[7].Value, months.Rows[7].Compared, months.Rows[7].Change));
+        Assert.Equal((1090m, 100m, 0.5m), (months.Total!.Value, months.Total.Compared, months.Total.Change));
+        foreach (var group in new[] { ReportGroups.Contact, ReportGroups.TaxCase })
+        {
+            var view = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { GroupBy = group, Period = "thisYear", Compare = ReportCompares.LastYear }));
+            Assert.Equal((1090m, 100m, 0.5m), view.Rows.Single() is var row ? (row.Value, row.Compared, row.Change) : default);
+            Assert.Equal((1090m, 100m, 0.5m), (view.Total!.Value, view.Total.Compared, view.Total.Change));
+        }
+
+        // a month that is over is compared whole
+        var last = await app.ReportAsync(admin, r => r.SummaryAsync(new PeriodInput { Day = new DateOnly(2025, 7, 1) }));
+        Assert.Equal((0m, 1000m, -1m), (last.Figures[0].Value, last.Figures[0].Previous, last.Figures[0].PreviousChange));
+    }
+
+    [DatabaseFact]
+    public async Task What_is_dated_ahead_stands_in_every_chart()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        await app.AddAsync(company, Revenue(new(2026, 6, 10), 100m), Revenue(new(2026, 6, 30), 900m), Revenue(new(2026, 8, 20), 40m));
+
+        // day by day: nothing on the 16th to the 29th, then the 30th; the chart adds up to the figure above it
+        var june = await app.ReportAsync(admin, r => r.SeriesAsync(ReportMeasures.Revenue, Month));
+        Assert.Equal((null, 900m), (june.Points[20].Value, june.Points[29].Value));
+        var days = ReportView.Chart(june).Series[0];
+        Assert.Equal((30, 1000m, 0m, "\u2013"), (days.Values.Count, days.Values.Sum(), days.Values[20], days.Texts[20]));
+        Assert.Equal(1000m, (await app.ReportAsync(admin, r => r.FactsAsync(new ListRequest { Filters = new Dictionary<string, string> { ["period"] = "2026-06-01..2026-06-30" } }))).Items.Sum(f => f.Amount));
+
+        // month by month: July has nothing yet, August has something, and after it there is nothing to draw
+        var view = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { Period = "thisYear", Display = ReportDisplays.Bar }));
+        Assert.Equal((null, 40m, null), (view.Rows[6].Value, view.Rows[7].Value, view.Rows[8].Value));
+        var tile = (await TilesAsync(admin)).Single(t => t.Id == "reports.revenueByMonth");
+        foreach (var chart in new[] { view.Chart!, tile.Chart! })
+        {
+            var drawn = chart.Series[0];
+            Assert.Equal((12, 8, 1040m, "\u2013"), (chart.Labels.Count, drawn.Values.Count, drawn.Values.Sum(), drawn.Texts[6]));
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_newest_name_comes_from_the_newest_invoice_or_order_not_from_what_belongs_to_an_old_one()
+    {
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var (contact, item, payer) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        MatBiz.Reports.Models.Fact Named(DateOnly day, decimal amount, string name, FactKind kind = FactKind.Revenue)
+        {
+            var fact = Revenue(day, amount, contact, name + " GmbH", item, name + "box");
+            (fact.Kind, fact.ItemNumber) = (kind, name);
+            return fact;
+        }
+
+        var credit = Named(new(2026, 6, 10), -10m, "Alt");
+        (credit.DocumentType, credit.Documents, credit.Stands) = (Contracts.Invoicing.InvoicingDocuments.CreditNote, 0, false);
+        var payment = Named(new(2026, 6, 12), 119m, "Alt", FactKind.Payment);
+        (payment.ItemAppId, payment.ItemNumber, payment.ItemName) = (null, null, null);
+        var cancelled = Named(new(2026, 6, 14), -70m, "Alt", FactKind.OrderIntake);
+        cancelled.Step = MatBiz.Reports.Models.Fact.TakenBack;
+        var paid = Revenue(new(2026, 6, 14), 20m, payer, "Nur Zahler");
+        paid.Kind = FactKind.Payment;
+        await app.AddAsync(company, Named(new(2026, 5, 1), 100m, "Alt"), Named(new(2026, 6, 1), 200m, "Neu"), credit, payment, cancelled, paid);
+
+        Assert.Equal("Neu GmbH", (await app.ReportAsync(admin, r => r.TopContactsAsync(Year))).Single().Name);
+        Assert.Equal(("Neubox", "Neu"), (await app.ReportAsync(admin, r => r.TopItemsAsync(Year))).Single() is var top ? (top.Name, top.Number) : default);
+        var view = await app.ViewsAsync(admin, v => v.RunAsync(new ViewDefinition { GroupBy = ReportGroups.Item, Period = "thisYear" }));
+        Assert.Equal("Neu \u00b7 Neubox", view.Rows.Single().Name);
+
+        // who has nothing but a payment is called as it says
+        Assert.Equal("Nur Zahler", await app.ReportAsync(admin, r => r.ContactNameAsync(payer)));
     }
 
     [DatabaseFact]
@@ -287,6 +384,8 @@ public sealed class ReportFiguresTests(ReportsFactory app)
         Assert.Equal("measure_unknown", await CodeAsync(() => app.ReportAsync(admin, r => r.SeriesAsync(ReportMeasures.Average, Year))));
         Assert.Equal("too_many_points", await CodeAsync(() => app.ReportAsync(admin, r => r.SeriesAsync(ReportMeasures.Revenue, Between(new(2020, 1, 1), Today), PeriodGrain.Day))));
     }
+
+    private async Task<IReadOnlyList<TileDto>> TilesAsync(BizActor actor) => (await app.AsAsync(actor, sp => sp.GetRequiredService<IHome>().LoadAsync(HomePeriod.Month))).Tiles;
 
     private static decimal Of(SummaryDto summary, string measure) => summary.Figures.Single(f => f.Measure == measure).Value!.Value;
 }

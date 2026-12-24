@@ -101,7 +101,7 @@ public sealed class ReportsFactory : InvoicingFactory
     internal static Fact Revenue(DateOnly day, decimal amount, Guid? contact = null, string? name = null, Guid? item = null, string? itemName = null) => new()
     {
         Kind = FactKind.Revenue, FactDate = day, DocumentType = InvoicingDocuments.Invoice, DocumentAppId = Guid.CreateVersion7(), Part = 1, Reference = "RE-1", ContactAppId = contact, ContactName = name,
-        ItemAppId = item, ItemName = itemName, Quantity = 1m, Amount = amount, Currency = "EUR", TaxCase = "taxable", TaxPercent = 19m, Documents = 1,
+        ItemAppId = item, ItemName = itemName, Quantity = 1m, Amount = amount, Currency = "EUR", TaxCase = "taxable", TaxPercent = 19m, Documents = 1, Stands = true,
     };
 
     /// <summary>An event as the outbox hands it out, with an id of its own.</summary>
@@ -130,18 +130,26 @@ public sealed class ReportsCollection : ICollectionFixture<ReportsFactory>
     public const string Name = "reports";
 }
 
-/// <summary>Counts the queries of the reports while a test asks for it.</summary>
+/// <summary>Counts the queries of the reports while a test asks for it, and does something before one of them.</summary>
 internal sealed class QueryCount : DbCommandInterceptor
 {
     private int _count;
 
+    /// <summary>What to do before a command runs; null for nothing. A test that sets it takes it away again.</summary>
+    public Func<DbCommand, Task>? Before { get; set; }
+
     /// <summary>The queries since the last call.</summary>
     public int Take() => Interlocked.Exchange(ref _count, 0);
 
-    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _count);
-        return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        if (Before is { } before)
+        {
+            await before(command);
+        }
+
+        return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
 }

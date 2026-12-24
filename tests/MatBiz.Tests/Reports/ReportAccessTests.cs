@@ -179,6 +179,85 @@ public sealed class ReportAccessTests(ReportsFactory app)
     }
 
     [DatabaseFact]
+    public async Task Nobody_saves_a_view_that_is_about_something_they_may_not_read()
+    {
+        const string Contacts = "F\u00fcr Kunden brauchst du das Recht, Kontakte zu lesen.";
+        var company = await app.CompanyAsync();
+        var admin = TestActors.Admin(company);
+        var hotel = await app.CustomerAsync(admin, "Geheim GmbH");
+        var box = await app.ItemAsync(admin, "Geheimbox", 100m);
+        Task<ViewDto> SharedAsync(string name, ViewDefinition definition) => app.ViewsAsync(admin, v => v.SaveAsync(new ViewInput { Name = name, Shared = true, Definition = definition }));
+        var views = new[]
+        {
+            (await SharedAsync("Ein Kunde", new ViewDefinition { ContactId = hotel }), Contacts),
+            (await SharedAsync("Kunden", new ViewDefinition { GroupBy = ReportGroups.Contact }), Contacts),
+            (await SharedAsync("Ein Artikel", new ViewDefinition { ItemId = box.Id }), "F\u00fcr Artikel brauchst du das Recht, Artikel zu lesen."),
+            (await SharedAsync("Zahlungen", new ViewDefinition { Measure = ReportMeasures.Payments }), "F\u00fcr diese Kennzahl fehlt dir das Recht oder das Modul ist aus."),
+        };
+        var manager = TestActors.Person(company, "reports.read", "reports.manage", "invoicing.read");
+        using var client = app.ClientAs(manager);
+        foreach (var (view, sentence) in views)
+        {
+            // the form says so before anything is typed, and again when it is sent
+            var address = "/reports/Views/Edit?id=" + view.Id;
+            var form = await client.TextAsync(address);
+            Assert.Contains(sentence, form, StringComparison.Ordinal);
+            Assert.DoesNotContain("Geheim", form, StringComparison.Ordinal);
+            using (var refused = await client.PostFormAsync(address, new Dictionary<string, string>
+            {
+                ["Id"] = view.Id.ToString("D"), ["Revision"] = view.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), ["Name"] = "Umbenannt", ["Measure"] = "revenue", ["GroupBy"] = "month",
+                ["Period"] = "thisYear", ["Compare"] = "none", ["Display"] = "bar", ["Shared"] = "true",
+            }))
+            {
+                Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+                Assert.Contains(sentence, WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+            }
+
+            using (var put = await client.PutAsync(new Uri(ReportsApi + "views/" + view.Id, UriKind.Relative), Json(new ViewInput { Name = "Umbenannt", Shared = true, Revision = view.Revision })))
+            {
+                await put.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
+            }
+
+            Assert.Equal(view, await app.ViewsAsync(admin, v => v.GetAsync(view.Id)));
+        }
+
+        // nor does anybody make one
+        foreach (var definition in new[] { new ViewDefinition { ContactId = hotel }, new ViewDefinition { GroupBy = ReportGroups.Contact }, new ViewDefinition { ItemId = box.Id }, new ViewDefinition { Measure = ReportMeasures.Payments } })
+        {
+            using var made = await client.PostJsonAsync(ReportsApi + "views", new ViewInput { Name = "Neu", Definition = definition });
+            await made.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
+        }
+
+        // with the rights it is renamed and keeps its filter; without them it can still be deleted
+        var all = TestActors.Person(company, [.. Viewer, "reports.manage", "items.read"]);
+        foreach (var (view, _) in views)
+        {
+            var renamed = await app.ViewsAsync(all, v => v.SaveAsync(new ViewInput { Name = view.Name + " 2", Shared = true, Revision = view.Revision, Definition = view.Definition }, view.Id));
+            Assert.Equal((view.Name + " 2", view.Definition), (renamed.Name, renamed.Definition));
+            using var deleted = await client.DeleteAsync(new Uri(ReportsApi + "views/" + view.Id, UriKind.Relative));
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+    }
+
+    [DatabaseFact]
+    public async Task The_form_of_a_view_tells_nobody_of_items_they_may_not_read()
+    {
+        var company = await app.CompanyAsync();
+        var box = await app.ItemAsync(TestActors.Admin(company), "Geheimbox", 100m);
+        const string Edit = "/reports/Views/Edit";
+        var fields = new Dictionary<string, string> { ["Name"] = string.Empty, ["Measure"] = "revenue", ["GroupBy"] = "month", ["Period"] = "thisYear", ["Compare"] = "none", ["Display"] = "bar", ["ItemId"] = box.Id.ToString("D") };
+        foreach (var (rights, sees) in new[] { (new[] { "reports.read" }, false), (["reports.read", "invoicing.read"], false), (["reports.read", "invoicing.read", "items.read"], true) })
+        {
+            using var client = app.ClientAs(TestActors.Person(company, rights));
+            Assert.Equal(sees, (await client.GetStringAsync(new Uri(Edit + "?handler=Items&q=Geheim", UriKind.Relative))).Contains("Geheimbox", StringComparison.Ordinal));
+            using var posted = await client.PostFormAsync(Edit, fields);
+            var html = await posted.Content.ReadAsStringAsync();
+            Assert.Equal((HttpStatusCode.OK, sees), (posted.StatusCode, html.Contains("Geheimbox", StringComparison.Ordinal)));
+            Assert.Equal(sees, html.Contains("name=\"ItemId\"", StringComparison.Ordinal));
+        }
+    }
+
+    [DatabaseFact]
     public async Task Facts_of_another_company_never_show()
     {
         var mine = await app.CompanyAsync();
@@ -253,7 +332,7 @@ public sealed class ReportAccessTests(ReportsFactory app)
     private static MatBiz.Reports.Models.Fact Other(FactKind kind, decimal amount)
     {
         var fact = Revenue(Today, amount);
-        (fact.Kind, fact.Documents) = (kind, 0);
+        (fact.Kind, fact.Documents, fact.Stands) = (kind, 0, false);
         return fact;
     }
 
