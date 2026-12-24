@@ -24,6 +24,15 @@ internal sealed class PurchasingDemo(
     /// <summary>The number of the first goods receipt of the demo.</summary>
     public const long FirstReceipt = 58;
 
+    /// <summary>Where the context has the order whose goods came.</summary>
+    public const string ReceivedKey = "purchasing.order.received";
+
+    /// <summary>Where it has the one that came in part.</summary>
+    public const string PartlyKey = "purchasing.order.partly";
+
+    /// <summary>Where it has the one that is expected.</summary>
+    public const string ExpectedKey = "purchasing.order.expected";
+
     /// <summary>The supplier most of the goods come from.</summary>
     public const string Wholesaler = "HiFi-Versand S\u00fcd GmbH";
 
@@ -84,7 +93,9 @@ internal sealed class PurchasingDemo(
             ct);
 
         var expected = await PlaceAsync(wholesaler, Ago(3), context.Today.AddDays(2), [("A-00214", 20m), ("A-00063", 1m)], ct);
-        context.Remember("purchasing.order.expected", expected.Id);
+        context.Remember(ReceivedKey, done.Id);
+        context.Remember(PartlyKey, parts.Id);
+        context.Remember(ExpectedKey, expected.Id);
     }
 
     private async Task<Guid?> ItemAsync(string number, CancellationToken ct) => (await items.SearchAsync(number, 5, ct: ct)).FirstOrDefault(i => i.Number == number)?.AppId;

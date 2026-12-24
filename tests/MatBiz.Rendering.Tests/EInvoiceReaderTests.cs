@@ -156,6 +156,23 @@ public sealed class EInvoiceReaderTests
         Assert.Equal((3m, 7, null), (read.CashDiscountPercent, read.CashDiscountDays, read.PaymentTerms));
     }
 
+    /// <summary>A line that is 5 less than quantity times price: with a discount of its own it adds up, without one it is wrong; whoever compares must be able to tell.</summary>
+    [Fact]
+    public void A_discount_of_a_line_is_told_apart_from_an_arithmetic_error()
+    {
+        const string net = "<cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>";
+        const string less = "<cbc:LineExtensionAmount currencyID=\"EUR\">95.00</cbc:LineExtensionAmount>";
+        const string allowances = "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:Amount currencyID=\"EUR\">7.00</cbc:Amount></cac:AllowanceCharge>"
+            + "<cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:Amount currencyID=\"EUR\">2.00</cbc:Amount></cac:AllowanceCharge>";
+        static ReadInvoiceLine First(string xml) => Read(Encoding.UTF8.GetBytes(xml)).Lines[0];
+
+        Assert.Equal((100m, 0m), (First(Ubl).Net, First(Ubl).Adjustment));
+        var wrong = First(Ubl.Replace(net, less, StringComparison.Ordinal));
+        Assert.Equal((95m, 0m), (wrong.Net, wrong.Adjustment));
+        var discount = First(Ubl.Replace(net, less + allowances, StringComparison.Ordinal));
+        Assert.Equal((95m, -5m, 1000m, 10m), (discount.Net, discount.Adjustment, discount.Quantity, discount.UnitPrice));
+    }
+
     [Fact]
     public void Its_credit_note_has_a_root_of_its_own()
     {

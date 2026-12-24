@@ -87,9 +87,7 @@ public sealed partial class IncomingInvoiceService
             throw new InvalidOperationException($"The stored file {file.Id} is not the one that came in.");
         }
 
-        var report = found.Report is { Length: > 0 } bytes
-            ? await _context.Files.SaveAsync(new FileUpload(found.ReportName ?? "report.pdf", bytes.LongLength, new MemoryStream(bytes, writable: false)), FilePurpose, ct)
-            : null;
+        var report = await ReportOfAsync(found, ct);
         var read = found.Read;
         var (supplier, by) = await SupplierOfAsync(read?.Seller, ct);
         var import = new InvoiceImport
@@ -101,7 +99,8 @@ public sealed partial class IncomingInvoiceService
             Source = read?.Source ?? InvoiceSources.File,
             SupplierBy = by,
             SupplierId = supplier,
-            ReportFileId = report?.Id,
+            ReportFileId = report,
+            RecognizerSilent = found.Failed,
             Read = read is null ? null : JsonSerializer.Serialize(read, BizJson.Options),
         };
         _context.Importing = import;
@@ -123,6 +122,25 @@ public sealed partial class IncomingInvoiceService
         finally
         {
             _context.Importing = null;
+        }
+    }
+
+    /// <summary>Stores the report of a recogniser. It is only a help: one that is no file MatBiz takes, or that the company does not allow, is left out.</summary>
+    private async Task<Guid?> ReportOfAsync(RecognizedInvoice found, CancellationToken ct)
+    {
+        if (found.Report is not { Length: > 0 } report)
+        {
+            return null;
+        }
+
+        try
+        {
+            var content = report.ToArray();
+            return (await _context.Files.SaveAsync(new FileUpload(found.ReportName ?? "report.txt", content.LongLength, new MemoryStream(content, writable: false)), FilePurpose, ct)).Id;
+        }
+        catch (BizException)
+        {
+            return null;
         }
     }
 

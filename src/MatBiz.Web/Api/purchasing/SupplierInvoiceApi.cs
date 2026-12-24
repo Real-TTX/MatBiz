@@ -24,7 +24,7 @@ internal static class SupplierInvoiceApi
     /// <summary>
     /// Maps <c>invoices</c> and <c>credit-notes</c> (<see cref="DocumentApi.MapDocumentType"/>; actions <c>approve</c>, <c>reject</c>, <c>cancel</c>),
     /// <c>GET invoices</c> (the list of both), <c>GET invoices/summary</c>, <c>POST invoices/import</c>, <c>POST orders/{id}/invoices</c> (body
-    /// <see cref="OrderInvoiceInput"/>), <c>GET invoices/{id}/original</c>, <c>GET invoices/{id}/checks</c>, <c>GET/PUT invoices/{id}/match</c> and
+    /// <see cref="OrderInvoiceInput"/>), <c>GET invoices/{id}/original</c>, <c>GET invoices/{id}/report</c> (of a connected recogniser), <c>GET invoices/{id}/checks</c>, <c>GET/PUT invoices/{id}/match</c> and
     /// <c>POST invoices/{id}/match/propose</c>, <c>GET/POST invoices/{id}/payments</c> and <c>POST invoices/{id}/offset</c>; those from <c>original</c> on for
     /// credit notes too. <c>GET payables</c> is what is open, <c>GET payments</c> (<c>from</c>, <c>to</c>) what was booked, <c>POST payments/{id}/reverse</c> takes
     /// a booking back.
@@ -109,6 +109,14 @@ internal static class SupplierInvoiceApi
         {
             await RequireAsync(documents, id, ct);
             return FileDownload.Result(context, await invoices.OriginalAsync(id, ct) ?? throw new BizException("not_found", "purchasing.Error.NoOriginal"));
+        }))
+            .RequireRight(PurchasingRights.InvoicesRead)
+            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+
+        group.MapGet("/report", (Guid id, HttpContext context, IncomingInvoiceService invoices, IDocuments documents, CancellationToken ct) => CompanyApi.Run(async () =>
+        {
+            await RequireAsync(documents, id, ct);
+            return FileDownload.Result(context, await invoices.ReportAsync(id, ct) ?? throw new BizException("not_found", "purchasing.Error.NoReport"));
         }))
             .RequireRight(PurchasingRights.InvoicesRead)
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");

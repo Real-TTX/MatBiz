@@ -49,6 +49,9 @@ public static class InvoiceCheckCodes
     /// <summary>Nothing could be read of the file.</summary>
     public const string NotRead = "not_read";
 
+    /// <summary>A connected recogniser (InvoiceMesh) did not answer when the file came in.</summary>
+    public const string RecognizerSilent = "recognizer_silent";
+
     /// <summary>The supplier was found by its name only.</summary>
     public const string SupplierByName = "supplier_by_name";
 
@@ -101,7 +104,7 @@ public static class InvoiceCheckCodes
         : problem.Code switch
         {
             "stated_differs" or "stated_line_differs" or TotalDiffers => InvoiceCheckSeverity.Deviation,
-            "stated_rounded" or Guessed or NotRead or SupplierByName or ForeignTax => InvoiceCheckSeverity.Info,
+            "stated_rounded" or Guessed or NotRead or RecognizerSilent or SupplierByName or ForeignTax => InvoiceCheckSeverity.Info,
             _ => InvoiceCheckSeverity.Warning,
         };
 }
@@ -165,6 +168,11 @@ internal sealed class SupplierInvoiceValidator(PurchasingContext context) : IDoc
         if (import is null)
         {
             return;
+        }
+
+        if (import.RecognizerSilent)
+        {
+            validation.Add(InvoiceCheckCodes.RecognizerSilent, "purchasing.Check.RecognizerSilent", blocking: false);
         }
 
         if (read is null)

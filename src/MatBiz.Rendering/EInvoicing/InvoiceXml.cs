@@ -11,20 +11,8 @@ namespace MatBiz.Rendering.EInvoicing;
 /// </summary>
 internal static partial class InvoiceXml
 {
-    /// <summary>The codes of UNTDID 1001 that are credit notes (EN 16931-1, BT-3).</summary>
-    private static readonly HashSet<string> CreditNoteCodes = new(StringComparer.Ordinal) { "81", "83", "261", "262", "296", "308", "381", "396", "420", "458", "532" };
-
     /// <summary>The largest amount a file may name; beyond it a number is unreadable, not large.</summary>
     private const decimal MaxNumber = 1_000_000_000_000m;
-
-    /// <summary>The units as people write them, by the code of UN/ECE Recommendation 20.</summary>
-    private static readonly Dictionary<string, string> Units = new(StringComparer.Ordinal)
-    {
-        ["H87"] = "Stk", ["C62"] = "Stk", ["EA"] = "Stk", ["PCE"] = "Stk", ["XPP"] = "Stk", ["NAR"] = "Stk",
-        ["HUR"] = "Std", ["MIN"] = "Min", ["DAY"] = "Tag", ["WEE"] = "Woche", ["MON"] = "Monat", ["ANN"] = "Jahr", ["LS"] = "Pauschal",
-        ["KGM"] = "kg", ["GRM"] = "g", ["TNE"] = "t", ["MTR"] = "m", ["KMT"] = "km", ["CMT"] = "cm", ["MMT"] = "mm",
-        ["MTK"] = "m\u00b2", ["MTQ"] = "m\u00b3", ["LTR"] = "l", ["KWH"] = "kWh", ["PR"] = "Paar", ["SET"] = "Set",
-    };
 
     /// <summary>Whether <paramref name="content"/> begins like an XML (a byte order mark and white space before it do not matter; UTF-16 counts too).</summary>
     public static bool LooksLikeXml(byte[] content)
@@ -137,7 +125,7 @@ internal static partial class InvoiceXml
             Origin = origin,
             Syntax = "CII",
             Profile = Text(Child(Child(Child(root, "ExchangedDocumentContext", "SpecifiedExchangedDocumentContext"), "GuidelineSpecifiedDocumentContextParameter"), "ID"), 200),
-            IsCreditNote = Text(Child(header, "TypeCode"), 10) is { } code && CreditNoteCodes.Contains(code),
+            IsCreditNote = InvoiceCodes.IsCreditNote(Text(Child(header, "TypeCode"), 10)),
             Seller = CiiParty(Child(agreement, "SellerTradeParty"),
                 means.Select(m => Text(Child(Child(m, "PayeePartyCreditorFinancialAccount"), "IBANID"), 50)).FirstOrDefault(i => i is not null),
                 means.Select(m => Text(Child(Child(m, "PayeeSpecifiedCreditorFinancialInstitution"), "BICID"), 20)).FirstOrDefault(i => i is not null)),
@@ -265,7 +253,7 @@ internal static partial class InvoiceXml
             Origin = origin,
             Syntax = "UBL",
             Profile = Text(Child(root, "CustomizationID"), 200),
-            IsCreditNote = isCredit || (Text(Child(root, "InvoiceTypeCode"), 10) is { } code && CreditNoteCodes.Contains(code)),
+            IsCreditNote = isCredit || InvoiceCodes.IsCreditNote(Text(Child(root, "InvoiceTypeCode"), 10)),
             Seller = UblParty(Child(Child(root, "AccountingSupplierParty"), "Party"),
                 Text(Child(account, "ID"), 50),
                 Text(Child(Child(account, "FinancialInstitutionBranch"), "ID"), 20)),
@@ -373,7 +361,7 @@ internal static partial class InvoiceXml
         return new ReadInvoiceLine
         {
             Quantity = pieces,
-            Unit = Unit(Attribute(quantity, "unitCode")),
+            Unit = InvoiceCodes.Unit(Attribute(quantity, "unitCode")),
             UnitPrice = unitPrice,
             PriceQuantity = per,
 
@@ -486,8 +474,6 @@ internal static partial class InvoiceXml
     private static string? Category(XElement? element) => Text(element, 3)?.ToUpperInvariant();
 
     private static decimal Rate(XElement? element) => Number(element) is { } rate and >= 0m and <= 100m ? Math.Round(rate, 2, MidpointRounding.AwayFromZero) : 0m;
-
-    private static string? Unit(string? code) => string.IsNullOrWhiteSpace(code) ? null : Units.GetValueOrDefault(code) ?? (code.Length <= 40 ? code : null);
 
     private static bool IsTrue(XElement? element) => Text(element, 5) is { } text && (text == "1" || string.Equals(text, "true", StringComparison.OrdinalIgnoreCase));
 

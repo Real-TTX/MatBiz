@@ -195,6 +195,9 @@ namespace MatBiz.Purchasing.Data.Migrations
                     b.Property<string>("Read")
                         .HasColumnType("jsonb");
 
+                    b.Property<bool>("RecognizerSilent")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("Released")
                         .HasColumnType("boolean");
 

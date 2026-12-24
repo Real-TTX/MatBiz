@@ -490,5 +490,12 @@
   "purchasing.Todo.Overdue.Line": "{1}",
   "purchasing.Todo.Discount": "Cash discount for invoice {0} ends",
   "purchasing.Todo.Discount.Line": "{1}",
-  "purchasing.Todo.Pay": "Pay"
+  "purchasing.Todo.Pay": "Pay",
+  "purchasing.Check.RecognizerSilent": "The recogniser did not answer. Check its address and key in the settings.",
+  "purchasing.InvoiceMesh.Report": "Report of InvoiceMesh",
+  "purchasing.InvoiceMesh.Count": "Errors: {0}, warnings: {1}",
+  "purchasing.InvoiceMesh.Severity.error": "Error",
+  "purchasing.InvoiceMesh.Severity.warning": "Warning",
+  "purchasing.InvoiceMesh.Severity.info": "Note",
+  "purchasing.Error.NoReport": "There is no report."
 }

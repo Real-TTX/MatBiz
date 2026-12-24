@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Purchasing.Data.Migrations
 {
     [DbContext(typeof(PurchasingDbContext))]
-    [Migration("20261224124903_SupplierInvoices")]
+    [Migration("20261224153241_SupplierInvoices")]
     partial class SupplierInvoices
     {
         /// <inheritdoc />
@@ -197,6 +197,9 @@ namespace MatBiz.Purchasing.Data.Migrations
 
                     b.Property<string>("Read")
                         .HasColumnType("jsonb");
+
+                    b.Property<bool>("RecognizerSilent")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("Released")
                         .HasColumnType("boolean");

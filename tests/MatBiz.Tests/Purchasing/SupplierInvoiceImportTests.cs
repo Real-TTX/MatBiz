@@ -364,6 +364,7 @@ public sealed class SupplierInvoiceImportTests(PurchasingFactory app)
             (HttpMethod.Get, "invoices/summary", PurchasingRights.InvoicesRead),
             (HttpMethod.Get, $"invoices/{draft.Id}", PurchasingRights.InvoicesRead),
             (HttpMethod.Get, $"invoices/{draft.Id}/original", PurchasingRights.InvoicesRead),
+            (HttpMethod.Get, $"invoices/{draft.Id}/report", PurchasingRights.InvoicesRead),
             (HttpMethod.Get, $"invoices/{draft.Id}/checks", PurchasingRights.InvoicesRead),
             (HttpMethod.Get, $"invoices/{draft.Id}/match", PurchasingRights.InvoicesRead),
             (HttpMethod.Put, $"invoices/{draft.Id}/match", PurchasingRights.InvoicesWrite),

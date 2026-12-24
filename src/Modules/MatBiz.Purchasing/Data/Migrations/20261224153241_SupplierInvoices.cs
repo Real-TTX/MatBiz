@@ -55,6 +55,7 @@ namespace MatBiz.Purchasing.Data.Migrations
                     SupplierBy = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
                     SupplierId = table.Column<Guid>(type: "uuid", nullable: true),
                     ReportFileId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RecognizerSilent = table.Column<bool>(type: "boolean", nullable: false),
                     Read = table.Column<string>(type: "jsonb", nullable: true),
                     Released = table.Column<bool>(type: "boolean", nullable: false),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),

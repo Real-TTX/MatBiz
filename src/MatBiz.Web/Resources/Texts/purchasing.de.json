@@ -490,5 +490,12 @@
   "purchasing.Todo.Overdue.Line": "{1}",
   "purchasing.Todo.Discount": "Skonto für Rechnung {0} endet",
   "purchasing.Todo.Discount.Line": "{1}",
-  "purchasing.Todo.Pay": "Bezahlen"
+  "purchasing.Todo.Pay": "Bezahlen",
+  "purchasing.Check.RecognizerSilent": "Die Erkennung hat nicht geantwortet. Prüfe Adresse und Schlüssel in den Einstellungen.",
+  "purchasing.InvoiceMesh.Report": "Prüfbericht von InvoiceMesh",
+  "purchasing.InvoiceMesh.Count": "Fehler: {0}, Warnungen: {1}",
+  "purchasing.InvoiceMesh.Severity.error": "Fehler",
+  "purchasing.InvoiceMesh.Severity.warning": "Warnung",
+  "purchasing.InvoiceMesh.Severity.info": "Hinweis",
+  "purchasing.Error.NoReport": "Es gibt keinen Prüfbericht."
 }

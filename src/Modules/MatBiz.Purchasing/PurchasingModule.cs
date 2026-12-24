@@ -1,3 +1,4 @@
+using System.Net;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
@@ -22,6 +23,7 @@ using MatBiz.Kernel.Transfer;
 using MatBiz.Purchasing.Business;
 using MatBiz.Purchasing.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MatBiz.Purchasing;
 
@@ -180,7 +182,7 @@ public sealed class PurchasingModule : BizModule
         {
             Default = "false", HintKey = "purchasing.Setting.FourEyes.Hint", Group = "purchasing.Setting.Group.Invoices",
         })
-        .Setting(new SettingDefinition(RecognizerUrlKey, "purchasing.Setting.RecognizerUrl", SettingType.Text)
+        .Setting(new SettingDefinition(RecognizerUrlKey, "purchasing.Setting.RecognizerUrl", SettingType.Url)
         {
             Max = 300, HintKey = "purchasing.Setting.RecognizerUrl.Hint", Group = "purchasing.Setting.Group.InvoiceMesh",
         })
@@ -378,12 +380,32 @@ public sealed class PurchasingModule : BizModule
         services.AddScoped(sp => new SupplierInvoiceHandler(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>(), sp.GetRequiredService<InvoiceChecks>()));
         services.AddScoped(sp => new SupplierInvoiceValidator(sp.GetRequiredService<PurchasingContext>()));
         services.AddScoped(sp => new InvoiceDraftGoneHandler(sp.GetRequiredService<PurchasingContext>()));
-        services.AddScoped(sp => new InvoiceRecognition(sp.GetRequiredService<PurchasingContext>()));
+        services.AddScoped<IInvoiceRecognizer>(sp => new InvoiceMeshRecognizer(
+            sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<ILogger<InvoiceMeshRecognizer>>()));
+        services.AddScoped(sp => new InvoiceRecognition(
+            sp.GetRequiredService<PurchasingContext>(), new BuiltInRecognizer(sp.GetRequiredService<PurchasingContext>()), sp.GetServices<IInvoiceRecognizer>(),
+            sp.GetRequiredService<ILogger<InvoiceRecognition>>()));
+        services.AddHttpClient(InvoiceMeshRecognizer.HttpClientName, client =>
+            {
+                client.Timeout = InvoiceMeshRecognizer.RequestTimeout;
+                client.MaxResponseContentBufferSize = InvoiceMeshRecognizer.MaxAnswerBytes;
+                client.DefaultRequestHeaders.UserAgent.Clear();
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", InvoiceMeshRecognizer.UserAgent);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+                AutomaticDecompression = DecompressionMethods.None,
+            })
+            .RemoveAllLoggers();
         services.AddScoped(sp => new IncomingInvoiceService(
             sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>(), sp.GetRequiredService<InvoiceChecks>(), sp.GetRequiredService<InvoiceRecognition>()));
         services.AddScoped(sp => new PayablesService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<SupplierInvoiceHandler>()));
         services.AddScoped(sp => new InvoiceMatchService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<InvoiceMatching>(), sp.GetRequiredService<SupplierInvoiceHandler>()));
         services.AddDemoData<PurchasingDemo>();
+        services.AddDemoData<SupplierInvoiceDemo>();
         services.AddScoped(sp => new ReorderService(sp.GetRequiredService<PurchasingContext>(), sp.GetRequiredService<ConditionService>(), sp.GetRequiredService<PurchaseReader>()));
         services.AddScoped(sp => new PurchasingDefaults(sp.GetRequiredService<IModuleSettings<PurchasingModule>>()));
         services.AddDocumentList(PurchasingDocuments.Order, OrderPages);

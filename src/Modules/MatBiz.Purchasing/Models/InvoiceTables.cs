@@ -43,6 +43,9 @@ internal sealed class InvoiceImport : CompanyEntity, INotAudited, INotInChangeLo
     /// <summary>The report of a connected recogniser (K-15); null for none.</summary>
     public Guid? ReportFileId { get; set; }
 
+    /// <summary>A connected recogniser did not answer when the file came in.</summary>
+    public bool RecognizerSilent { get; set; }
+
     /// <summary>What was read (<c>jsonb</c>, a <see cref="ReadInvoiceDto"/>); null when nothing was.</summary>
     public string? Read { get; set; }
 
