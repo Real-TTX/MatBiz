@@ -47,6 +47,27 @@ public sealed class NulTests(BizFactory app)
             Assert.Equal(HttpStatusCode.BadRequest, signIn.StatusCode);
         }
 
+        // the character itself, unescaped: with the token as a field and in the header, where the check of the token reads no form
+        foreach (var (http, address, field) in new[] { (app.NewClient(), "/Account/Login", "Email"), (client, "/contacts/Edit", "Name") })
+        {
+            var token = await http.TokenAsync(address);
+            foreach (var inHeader in new[] { false, true })
+            {
+                using var raw = new MultipartFormDataContent { { new StringContent("a\0b"), field } };
+                if (inHeader)
+                {
+                    raw.Headers.Add("RequestVerificationToken", token);
+                }
+                else
+                {
+                    raw.Add(new StringContent(token), "__RequestVerificationToken");
+                }
+
+                using var answer = await http.PostAsync(new Uri(address, UriKind.Relative), raw);
+                Assert.True(answer.StatusCode == HttpStatusCode.BadRequest, $"{address}, token in the header {inHeader}: {(int)answer.StatusCode}");
+            }
+        }
+
         var contact = await app.CreateContactAsync(TestActors.Admin((await app.CreateCompanyAsync("Nul")).Id), ContactKit.Company("Nul GmbH"));
         using var form = new MultipartFormDataContent { { new StringContent("a\0b"), "note" }, { new ByteArrayContent(Encoding.UTF8.GetBytes("x")), "file", "x.txt" } };
         using var api = await client.PostAsync(new Uri($"{ClientKit.Api}attachments?recordType=contacts.contact&recordId={contact.Id}", UriKind.Relative), form);

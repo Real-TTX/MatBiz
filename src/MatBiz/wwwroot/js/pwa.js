@@ -56,7 +56,8 @@
   /** Forms after which the kept pages belong to somebody else: signing out, another company. */
   function changesWhoseData(form) {
     var path;
-    try { path = new URL(form.action, location.href).pathname.toLowerCase(); } catch (e) { return false; }
+    // the attribute: a field named "action" (the actions of a document) hides form.action
+    try { path = new URL(form.getAttribute('action') || location.href, location.href).pathname.toLowerCase(); } catch (e) { return false; }
     return path === '/account/logout' || path === '/company/switch' || path === '/company/resume';
   }
 

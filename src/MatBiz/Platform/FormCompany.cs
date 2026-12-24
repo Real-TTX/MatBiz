@@ -82,7 +82,8 @@ public sealed class FormCompanyGuard(RequestDelegate next)
     /// </summary>
     public static IReadOnlyList<string> WithoutCompany { get; } =
     [
-        "/Account/", "/Company/Switch", "/Company/Resume", "/Share/", "/Settings/Backup/", "/Settings/Companies/", "/Settings/Users/", "/Settings/Security",
+        "/Account/", "/Company/Switch", "/Company/Resume", "/Share/", "/Settings/Backup/", "/Settings/Companies/",
+        "/Settings/Connections/", "/Settings/Users/", "/Settings/Security",
     ];
 
     private Endpoint? _page;

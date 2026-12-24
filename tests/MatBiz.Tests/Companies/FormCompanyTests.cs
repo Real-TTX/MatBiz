@@ -298,6 +298,12 @@ public sealed partial class FormCompanyTests(BizFactory app)
             Assert.Contains(pages, p => path.EndsWith('/') ? p.ViewEnginePath.StartsWith(path, StringComparison.Ordinal) : p.ViewEnginePath == path);
         }
 
+        // the connections hold for the whole installation
+        foreach (var name in new[] { "Index", "MatCloud", "Devices" })
+        {
+            Assert.False(FormCompanyGuard.Checks(new PageActionDescriptor { ViewEnginePath = "/Settings/Connections/" + name }, EndpointMetadataCollection.Empty));
+        }
+
         // a module's page is always checked, whatever its name
         Assert.True(FormCompanyGuard.Checks(new PageActionDescriptor { AreaName = "sample", ViewEnginePath = "/Account/Index" }, EndpointMetadataCollection.Empty));
 

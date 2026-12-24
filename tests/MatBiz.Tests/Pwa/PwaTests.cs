@@ -234,6 +234,8 @@ public sealed partial class PwaTests
         Assert.Contains("data-clear-kept", script, StringComparison.Ordinal);
         Assert.Contains("'/account/logout'", script, StringComparison.Ordinal);
         Assert.Contains("'/company/switch'", script, StringComparison.Ordinal);
+        Assert.Contains("'/company/resume'", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("new URL(form.action", script, StringComparison.Ordinal); // a field named "action" would hide the address
         Assert.Contains("type: 'clear-pages'", script, StringComparison.Ordinal);
 
         // a link of the desktop client that opens another company meets no script of a page: the worker clears the cache itself, but only

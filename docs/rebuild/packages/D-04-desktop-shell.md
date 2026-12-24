@@ -185,7 +185,8 @@ Korrekturen nach der zweiten Durchsicht, Branch `wp/D-04-nachtrag` in beiden Rep
   **freiwilligen** Datei muss das selbst sagen, sonst speichert sie ohne sie; heute gibt es keine.
 - **Alte Tabs** (Token ohne Firma, vor dem Update geöffnet): Wer nur eine Firma hat, merkt nichts. Bei mehreren fragt die Seite, ob es in der offenen Firma
   weitergehen soll; die Eingaben bleiben auch dann erhalten. Das ist harmlos und verhindert genau den Fehler, um den es geht.
-- **Ohne Firma** arbeiten Anmeldung, Konto, Einrichtung, Firmenwechsel, öffentliche Freigaben, Sicherung, Firmen- und Benutzerverwaltung und Sicherheit
+- **Ohne Firma** arbeiten Anmeldung, Konto, Einrichtung, Firmenwechsel, öffentliche Freigaben, Sicherung, Verbindungen, Firmen- und
+  Benutzerverwaltung und Sicherheit
   (Liste `FormCompanyGuard.WithoutCompany`). API-Aufrufe mit Schlüssel haben kein Token und bleiben, wie sie sind.
 - **Service Worker:** Bei `/Company/Open` löscht er die behaltenen Seiten erst, wenn der Server umgeleitet hat. Ohne Netz kommt `/Offline`, die Seiten bleiben.
   Ob die Firma dabei wirklich gewechselt hat, sieht er nicht; er löscht auch, wenn sie schon offen war.

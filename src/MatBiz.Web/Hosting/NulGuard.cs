@@ -1,6 +1,5 @@
 using MatBiz.Kernel.Texts;
 using MatBiz.Web.Api;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -9,7 +8,7 @@ namespace MatBiz.Web.Hosting;
 /// <summary>
 /// No text of a person contains the character NUL, and PostgreSQL stores none: a value with one failed deep in a query, as a 500. A request that
 /// carries one in its query answers 400 here, before anything reads it; the client API as a problem with <c>code: "invalid_value"</c>. The values
-/// of a form are looked at once they are read: <see cref="NulFormFilter"/> for the pages, <see cref="Filter"/> for the API.
+/// of a form are looked at by <see cref="NulFormFilter"/> for the pages and by <see cref="Filter"/> for the API.
 /// </summary>
 internal sealed class NulGuard(RequestDelegate next)
 {
@@ -56,19 +55,41 @@ internal sealed class NulGuard(RequestDelegate next)
     }
 }
 
-/// <summary>The form of a page with the character NUL in a field answers 400, before a value is bound (after the check of the token, which reads the form).</summary>
-internal sealed class NulFormFilter : IResourceFilter
+/// <summary>
+/// The form of a page with the character NUL in a field answers 400, before a value is bound. The filter reads the form itself: the check of the
+/// token leaves it unread when the token comes in the header. It runs after that check and after the limits of the page.
+/// </summary>
+internal sealed class NulFormFilter : IAsyncResourceFilter
 {
-    public void OnResourceExecuting(ResourceExecutingContext context)
+    public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.HttpContext.Features.Get<IFormFeature>()?.Form is { } form && NulGuard.Has(form))
+        ArgumentNullException.ThrowIfNull(next);
+        if (await HasNulAsync(context.HttpContext.Request))
         {
             context.Result = new BadRequestResult();
+            return;
         }
+
+        await next();
     }
 
-    public void OnResourceExecuted(ResourceExecutedContext context)
+    private static async Task<bool> HasNulAsync(HttpRequest request)
     {
+        if (!request.HasFormContentType)
+        {
+            return false;
+        }
+
+        try
+        {
+            // read once: the page gets the same form
+            return NulGuard.Has(await request.ReadFormAsync(request.HttpContext.RequestAborted));
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            // a form that cannot be read (too large, cut off): the page says so as before
+            return false;
+        }
     }
 }
