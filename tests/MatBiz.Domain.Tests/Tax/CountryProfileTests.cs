@@ -122,6 +122,10 @@ public sealed class CountryProfileTests
         Assert.Equal((10_000m, (decimal?)null, (decimal?)null), (At.BuyerVatIdAbove!.Value, TaxProfiles.Germany.BuyerVatIdAbove, Ch.BuyerVatIdAbove));
         Assert.True(Ch.IsInland("LI") && Ch.IsInland("ch") && !Ch.IsInland("DE") && !At.IsInland("LI"));
 
+        // an invoice of a small amount needs fewer details; only the German limit is known, and only in its currency
+        Assert.True(TaxProfiles.Germany.IsSmallInvoice(250m, "eur") && TaxProfiles.Germany.IsSmallInvoice(-250m, "EUR") && TaxProfiles.Germany.With().IsSmallInvoice(1m, "EUR"));
+        Assert.False(TaxProfiles.Germany.IsSmallInvoice(250.01m, "EUR") || TaxProfiles.Germany.IsSmallInvoice(1m, "USD") || At.IsSmallInvoice(1m, "EUR") || Ch.IsSmallInvoice(1m, "CHF"));
+
         // the form of a postal code: a notice at the document when a contact's country does not fit it
         Assert.True(TaxProfiles.Germany.PostalCodeFits("20457") && Ch.PostalCodeFits("6006") && At.PostalCodeFits(" 1010 ") && Ch.PostalCodeFits(null));
         Assert.False(TaxProfiles.Germany.PostalCodeFits("6006") || Ch.PostalCodeFits("80331") || At.PostalCodeFits("A-1010"));

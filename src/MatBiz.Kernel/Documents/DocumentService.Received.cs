@@ -7,7 +7,9 @@ using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Data;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Records;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -28,45 +30,8 @@ internal sealed partial class DocumentService
             var type = Write(document.TypeId);
             db.ExpectRevision(document, revision);
             RequireDraft(document);
-            if (!type.IsReceived || document.Kind != DocumentKind.Regular)
+            if (await NameSourcesAsync(document, type, sources, checkRights: true, ct))
             {
-                throw new BizException("predecessor_not_allowed", "doc.Error.PredecessorNotAllowed") { Field = nameof(SuccessorInput.Sources) };
-            }
-
-            var wanted = await db.Set<Document>().AsNoTracking()
-                .Where(d => sources.Contains(d.AppId))
-                .Select(d => new { d.Id, d.AppId, d.TypeId, d.Kind, d.IssuedAt })
-                .ToListAsync(ct);
-            if (wanted.Count != sources.Distinct().Count())
-            {
-                throw NotFound();
-            }
-
-            foreach (var source in wanted)
-            {
-                Read(source.TypeId);
-                if (!type.Predecessors.Contains(source.TypeId, StringComparer.Ordinal))
-                {
-                    throw new BizException("predecessor_not_allowed", "doc.Error.PredecessorNotAllowed") { Field = nameof(SuccessorInput.Sources) };
-                }
-
-                if (source.IssuedAt is null || source.Kind != DocumentKind.Regular)
-                {
-                    throw new BizException("source_not_issued", "doc.Error.SourceNotIssued") { Field = nameof(SuccessorInput.Sources) };
-                }
-            }
-
-            // what its lines were taken from stays named, whatever else it is for
-            var taken = document.Lines.Select(l => l.SourceLineAppId).OfType<Guid>().ToList();
-            var origins = await db.Set<DocumentLine>().AsNoTracking().Where(l => taken.Contains(l.AppId)).Select(l => l.DocumentId).Distinct().ToListAsync(ct);
-            var ids = wanted.Select(w => w.Id).Concat(origins).ToHashSet();
-            var links = await db.Set<DocumentLink>().Where(l => l.ToDocumentId == document.Id && l.Kind == DocumentLinkKind.Successor).ToListAsync(ct);
-            var gone = links.Where(l => !ids.Contains(l.FromDocumentId)).ToList();
-            var added = ids.Where(id => links.All(l => l.FromDocumentId != id)).Order().ToList();
-            if (gone.Count + added.Count > 0)
-            {
-                db.RemoveRange(gone);
-                db.AddRange(added.Select(id => new DocumentLink { FromDocumentId = id, ToDocumentId = document.Id, Kind = DocumentLinkKind.Successor }));
                 db.Entry(document).Property(nameof(BizEntity.UpdateDate)).IsModified = true;
                 await db.SaveChangesAsync(ct);
             }
@@ -81,6 +46,106 @@ internal sealed partial class DocumentService
             db.ChangeTracker.Clear();
             throw;
         }
+    }
+
+    public async Task<DocumentDto> FollowDraftAsync(Guid appId, long? revision, Func<DocumentDraftContext, CancellationToken, Task> follow, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(follow);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await LockAsync([appId], ct);
+            var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
+            var type = Write(document.TypeId);
+            db.ExpectRevision(document, revision);
+            RequireDraft(document);
+            var context = DraftContext(document, type, isNew: false, transaction.GetDbTransaction());
+            await follow(context, ct);
+            if (context.Touched)
+            {
+                db.Entry(document).Property(nameof(BizEntity.UpdateDate)).IsModified = true;
+            }
+
+            await db.SaveChangesAsync(ct);
+            var problems = await ComputeAsync(document, type, Contracts.Extensions.LineStage.Draft, [], ct);
+            db.ChangeTracker.Clear();
+            await transaction.CommitAsync(ct);
+            return ToDto(document, type, problems);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Tells the handler of the type that a draft was saved, in the transaction of the save (<see cref="IDocumentTypeHandler.OnSavedAsync"/>); what it adds to
+    /// the outbox and to the chain is saved here.
+    /// </summary>
+    private async Task SavedAsync(Document document, DocumentTypeDefinition type, bool isNew, System.Data.Common.DbTransaction transaction, CancellationToken ct)
+    {
+        if (types.Find(type.Id)?.Handler is not { } handler)
+        {
+            return;
+        }
+
+        var context = DraftContext(document, type, isNew, transaction);
+        await RecordParts.Make<IDocumentTypeHandler>(services, handler).OnSavedAsync(context, ct);
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private DocumentDraftContext DraftContext(Document document, DocumentTypeDefinition type, bool isNew, System.Data.Common.DbTransaction transaction) =>
+        new(type, ToDto(document, type, []), isNew, db.Database.GetDbConnection(), transaction, db.Publish, (sources, token) => NameSourcesAsync(document, type, sources, checkRights: false, token));
+
+    /// <summary>Puts the links of a received paper to <paramref name="sources"/> and what its lines were taken from; true when they changed. Nothing is saved.</summary>
+    private async Task<bool> NameSourcesAsync(Document document, DocumentTypeDefinition type, IReadOnlyCollection<Guid> sources, bool checkRights, CancellationToken ct)
+    {
+        if (!type.IsReceived || document.Kind != DocumentKind.Regular)
+        {
+            throw new BizException("predecessor_not_allowed", "doc.Error.PredecessorNotAllowed") { Field = nameof(SuccessorInput.Sources) };
+        }
+
+        var wanted = await db.Set<Document>().AsNoTracking()
+            .Where(d => sources.Contains(d.AppId))
+            .Select(d => new { d.Id, d.AppId, d.TypeId, d.Kind, d.IssuedAt })
+            .ToListAsync(ct);
+        if (wanted.Count != sources.Distinct().Count())
+        {
+            throw NotFound();
+        }
+
+        foreach (var source in wanted)
+        {
+            if (checkRights)
+            {
+                Read(source.TypeId);
+            }
+
+            if (!type.Predecessors.Contains(source.TypeId, StringComparer.Ordinal))
+            {
+                throw new BizException("predecessor_not_allowed", "doc.Error.PredecessorNotAllowed") { Field = nameof(SuccessorInput.Sources) };
+            }
+
+            if (source.IssuedAt is null || source.Kind != DocumentKind.Regular)
+            {
+                throw new BizException("source_not_issued", "doc.Error.SourceNotIssued") { Field = nameof(SuccessorInput.Sources) };
+            }
+        }
+
+        // what its lines were taken from stays named, whatever else it is for
+        var taken = document.Lines.Select(l => l.SourceLineAppId).OfType<Guid>().ToList();
+        var origins = await db.Set<DocumentLine>().AsNoTracking().Where(l => taken.Contains(l.AppId)).Select(l => l.DocumentId).Distinct().ToListAsync(ct);
+        var ids = wanted.Select(w => w.Id).Concat(origins).ToHashSet();
+        var links = await db.Set<DocumentLink>().Where(l => l.ToDocumentId == document.Id && l.Kind == DocumentLinkKind.Successor).ToListAsync(ct);
+        var gone = links.Where(l => !ids.Contains(l.FromDocumentId)).ToList();
+        var added = ids.Where(id => links.All(l => l.FromDocumentId != id)).Order().ToList();
+        db.RemoveRange(gone);
+        db.AddRange(added.Select(id => new DocumentLink { FromDocumentId = id, ToDocumentId = document.Id, Kind = DocumentLinkKind.Successor }));
+        return gone.Count + added.Count > 0;
     }
 
     /// <summary>

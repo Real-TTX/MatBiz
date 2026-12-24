@@ -155,6 +155,21 @@ public static class DocumentFormBinder
             ? input with { DiscountAmount = errors.Within(discount, -MaxAmount, MaxAmount, discountName, "doc.Error.TooLarge"), DiscountPercent = null }
             : input with { DiscountPercent = errors.Within(discount, 0m, 100m, discountName, "doc.Error.Percent"), DiscountAmount = null };
 
+        // the total on the paper of a partner (W-04): the one the form was drawn with leaves what an e-invoice stated, another one replaces it, an emptied one
+        // lets the lines say it; what the partner rounded and what was paid before stay
+        if (type.IsReceived && form.StatedShown is { } statedShown && (form.StatedGross?.Trim() ?? string.Empty) != (Shown(statedShown) ?? string.Empty))
+        {
+            var statedName = head + nameof(DocumentForm.StatedGross);
+            var typed = errors.Within(errors.Number(form.StatedGross, statedName), -MaxAmount, MaxAmount, statedName, "doc.Error.TooLarge");
+            var stated = new DocumentStatedDto
+            {
+                Gross = type.TakesBack && typed is { } back ? -Math.Abs(back) : typed,
+                Rounding = basis.Stated?.Rounding ?? 0m,
+                Prepaid = basis.Stated?.Prepaid ?? 0m,
+            };
+            input = input with { Stated = stated is { Gross: null, Rounding: 0m, Prepaid: 0m } ? null : stated };
+        }
+
         if (Guid.TryParse(form.PaymentTerm, out var termId) && terms.FirstOrDefault(t => t.Id == termId) is { } term)
         {
             input = input with { PaymentTermDays = term.NetDays, CashDiscountPercent = term.CashDiscountPercent, CashDiscountDays = term.CashDiscountDays };
@@ -375,6 +390,8 @@ public static class DocumentFormBinder
             .OrderByDescending(t => t.IsDefault)
             .FirstOrDefault();
         var termChoice = term?.Id.ToString("D") ?? CustomTerm;
+        var statedGross = input.Stated is not { } stated ? null : stated.Taxes.Count > 0 ? stated.Taxes.Sum(t => t.Net + t.Tax) : stated.Gross;
+        var statedText = DocumentFormat.Amount(statedGross, language);
         return new DocumentForm
         {
             Id = input.Id?.ToString("D"),
@@ -398,6 +415,8 @@ public static class DocumentFormBinder
                 ? DocumentFormat.Amount(amount, language)
                 : DocumentFormat.Percent(input.DiscountPercent, language, blankZero: true),
             DiscountLabel = input.DiscountLabel,
+            StatedGross = statedText,
+            StatedShown = ShownOf(statedText),
             PaymentTerm = termChoice,
             TermShown = termChoice,
             PaymentTermDays = DocumentFormat.Whole(input.PaymentTermDays),
@@ -490,6 +509,7 @@ public static class DocumentFormBinder
             _ when field.StartsWith("Fields.", StringComparison.Ordinal) => $"{head}Fields[{field["Fields.".Length..]}]",
             "DiscountAmount" or "DiscountPercent" => head + nameof(DocumentForm.Discount),
             "PaymentTermDays" or "CashDiscountPercent" or "CashDiscountDays" => head + nameof(DocumentForm.PaymentTerm),
+            "Stated" => head + nameof(DocumentForm.StatedGross),
             _ => head + field,
         };
     }

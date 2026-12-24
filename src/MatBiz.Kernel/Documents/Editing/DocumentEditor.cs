@@ -60,10 +60,12 @@ internal sealed class DocumentEditor(
 
     public async Task<DocumentInput> NewAsync(string typeId, DocumentDefaults? defaults = null, CancellationToken ct = default)
     {
-        Write(typeId);
+        var type = Write(typeId);
         defaults ??= DocumentDefaults.None;
         var today = await clock.TodayAsync(ct);
-        var term = (await terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
+
+        // what our customers have to pay in is not what the paper of a supplier says (W-04)
+        var term = type.IsReceived ? null : (await terms.ListAsync(ct)).FirstOrDefault(t => t.IsDefault);
         return new DocumentInput
         {
             DocumentDate = today,
@@ -160,6 +162,12 @@ internal sealed class DocumentEditor(
         var term = ownDays is { } days
             ? list.Where(t => t.NetDays == days).OrderByDescending(t => t.IsDefault).ThenBy(t => t.SortOrder).FirstOrDefault()
             : standard;
+        if (type.IsReceived)
+        {
+            // the paper of a supplier has its own terms: only the days agreed with it are proposed, never a cash discount it did not name (W-04)
+            (term, untouched) = (null, !first || input is { PaymentTermDays: 0, CashDiscountPercent: 0m, CashDiscountDays: 0 });
+        }
+
         return result with
         {
             PaymentTermDays = untouched ? ownDays ?? term?.NetDays ?? 0 : input.PaymentTermDays,
@@ -213,7 +221,7 @@ internal sealed class DocumentEditor(
     private static Dictionary<string, JsonElement>? FieldsOf(DocumentTypeDefinition type, PriceOffer? offer)
     {
         var fields = type.LineFields
-            .Where(f => offer?.Fields?.ContainsKey(f.Key) == true || (type.Direction == TaxDirection.Input && f.Type == DocumentFieldType.Text))
+            .Where(f => offer?.Fields?.ContainsKey(f.Key) == true || (type.Direction == TaxDirection.Input && f is { Type: DocumentFieldType.Text, Lookup: null }))
             .ToDictionary(f => f.Key, f => JsonSerializer.SerializeToElement(offer?.Fields?.GetValueOrDefault(f.Key) ?? string.Empty), StringComparer.Ordinal);
         return fields.Count == 0 ? null : fields;
     }
@@ -222,8 +230,9 @@ internal sealed class DocumentEditor(
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = Write(typeId);
-        if (!type.ShowPrices)
+        if (!type.ShowPrices || type.IsReceived)
         {
+            // a price nobody sees, or the one a supplier wrote on its paper (W-04): nothing follows
             return input;
         }
 
@@ -266,9 +275,9 @@ internal sealed class DocumentEditor(
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
         var type = Write(typeId);
-        if (!type.ShowPrices)
+        if (!type.ShowPrices || type.IsReceived)
         {
-            // nobody sees a price here that could follow: the ones of the document before stay
+            // nobody sees a price here that could follow, or it is the one a supplier wrote (W-04): the ones of the document before stay
             return new PricesFollowed(after, []);
         }
 
@@ -466,6 +475,12 @@ internal sealed class DocumentEditor(
         if (!type.ShowPrices)
         {
             return new PriceModeResult(input, []);
+        }
+
+        if (type.IsReceived)
+        {
+            // the numbers of the paper stay, only what they mean changes (W-04)
+            return new PriceModeResult(input with { PriceMode = priceMode }, []);
         }
 
         var group = await PriceGroupAsync(input, ct);

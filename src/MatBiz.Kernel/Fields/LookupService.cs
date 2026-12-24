@@ -19,6 +19,12 @@ public interface ILookups
 
     /// <summary>The label of <paramref name="key"/> in <paramref name="list"/> (the key itself when the value is unknown; null for null).</summary>
     Task<string?> LabelAsync(string list, string? key, CancellationToken ct = default);
+
+    /// <summary>
+    /// The labels of all values of <paramref name="list"/> by their key, those switched off included. It writes nothing, so a handler may ask inside the
+    /// transaction of another change: a list nobody read yet has the values of its module in the language of the company.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> LabelsAsync(string list, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -352,6 +358,23 @@ public sealed partial class LookupService : ILookups
         }
 
         return rows;
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> LabelsAsync(string list, CancellationToken ct = default)
+    {
+        if (_host.Actor.CompanyId is not { } companyId || string.IsNullOrEmpty(list))
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        var rows = await _db.Set<LookupEntry>().AsNoTracking().Where(e => e.ListKey == list).Select(e => new { e.Key, e.Label }).ToListAsync(ct);
+        if (rows.Count > 0 || _modules.AllContributions<LookupDefinition>().FirstOrDefault(d => d.Key == list) is not { } definition)
+        {
+            return rows.ToDictionary(r => r.Key, r => r.Label, StringComparer.Ordinal);
+        }
+
+        var language = await _db.Set<Company>().AsNoTracking().Where(c => c.Id == companyId).Select(c => c.Language).FirstOrDefaultAsync(ct) ?? CompanyDefaults.Language;
+        return definition.Defaults.ToDictionary(d => d.Key, d => Text.In(language, d.LabelKey), StringComparer.Ordinal);
     }
 
     private static IEnumerable<LookupEntry> Ordered(IEnumerable<LookupEntry> rows) =>

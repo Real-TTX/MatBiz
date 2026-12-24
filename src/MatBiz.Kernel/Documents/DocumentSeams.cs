@@ -116,6 +116,79 @@ public interface IDocumentTypeHandler
     /// When nothing is left of it, the core cancels it instead and <see cref="OnTransitionAsync"/> hears that.
     /// </summary>
     Task OnPartCounteredAsync(DocumentTransitionContext context, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
+    /// A draft of the type was made or changed, whichever way: the module keeps what belongs to it in the same transaction (W-04: which lines of orders an
+    /// invoice bills). It throws to refuse: then nothing is saved.
+    /// </summary>
+    Task OnSavedAsync(DocumentDraftContext context, CancellationToken ct) => Task.CompletedTask;
+}
+
+/// <summary>What a module sees of a draft of one of its types that was just saved (<see cref="IDocumentTypeHandler.OnSavedAsync"/>) or is held for it.</summary>
+public sealed class DocumentDraftContext
+{
+    private readonly Action<string, int, object> _publish;
+    private readonly Func<IReadOnlyCollection<Guid>, CancellationToken, Task<bool>> _name;
+
+    internal DocumentDraftContext(
+        DocumentTypeDefinition type,
+        DocumentDto document,
+        bool isNew,
+        DbConnection connection,
+        DbTransaction transaction,
+        Action<string, int, object> publish,
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<bool>> name)
+    {
+        Type = type;
+        Document = document;
+        IsNew = isNew;
+        Connection = connection;
+        Transaction = transaction;
+        _publish = publish;
+        _name = name;
+    }
+
+    /// <summary>The document type.</summary>
+    public DocumentTypeDefinition Type { get; }
+
+    /// <summary>The draft as saved.</summary>
+    public DocumentDto Document { get; }
+
+    /// <summary>Whether it was just made.</summary>
+    public bool IsNew { get; }
+
+    /// <summary>The connection of the transaction.</summary>
+    public DbConnection Connection { get; }
+
+    /// <summary>The transaction: a module writes its own tables in it.</summary>
+    public DbTransaction Transaction { get; }
+
+    /// <summary>Whether something changed that the draft shows: its revision goes up.</summary>
+    internal bool Touched { get; private set; }
+
+    /// <summary>Says that what the module keeps about the draft changed: its revision goes up, so a client reads it again.</summary>
+    public void Touch() => Touched = true;
+
+    /// <summary>
+    /// Says which issued documents the draft of a received paper is for, as <see cref="IDocuments.LinkSourcesAsync"/> does; the one who acts needs no right on
+    /// them. They are held with the draft by every change of it from then on.
+    /// </summary>
+    public async Task NameSourcesAsync(IReadOnlyCollection<Guid> sources, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        if (await _name(sources, ct))
+        {
+            Touched = true;
+        }
+    }
+
+    /// <summary>Puts an event into the outbox in the transaction (the module declares it in its manifest).</summary>
+    public void Publish(string type, object payload, int version = 1)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+        ArgumentNullException.ThrowIfNull(payload);
+        _publish(type, version, payload);
+    }
 }
 
 /// <summary>What the handler of a document type hears.</summary>
@@ -187,6 +260,21 @@ public sealed class DocumentTransitionContext
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(state);
         return (MoveSource ?? throw new InvalidOperationException("The context has no documents before."))(Known(source), state, ct);
+    }
+
+    internal Func<IReadOnlyCollection<Guid>, CancellationToken, Task<bool>>? NameSources { get; init; }
+
+    /// <summary>What was found at an issue that does not stop it (<see cref="DocumentProblemDto.Blocking"/> false); empty for every other transition.</summary>
+    public IReadOnlyList<DocumentProblemDto> Problems { get; init; } = [];
+
+    /// <summary>
+    /// Says at the issue of a received paper which issued documents it is for (<see cref="DocumentDraftContext.NameSourcesAsync"/>): goods that came since the
+    /// draft was saved stand in its chain too. What the draft was for already is held; the documents that are added belong to one of those.
+    /// </summary>
+    public async Task NameSourcesAsync(IReadOnlyCollection<Guid> sources, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        _ = await (NameSources ?? throw new InvalidOperationException("The sources are named when a received paper is issued."))(sources, ct);
     }
 
     private Guid Known(Guid source) => Sources.Contains(source) ? source : throw new ArgumentException($"{source} is no document before {Document.Id}.", nameof(source));

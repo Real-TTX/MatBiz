@@ -13,6 +13,7 @@ using MatBiz.Kernel.Modules;
 using MatBiz.Kernel.Numbers;
 using MatBiz.Kernel.Texts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -280,6 +281,20 @@ internal sealed partial class DocumentService(
     public async Task<DocumentDto> UpdateAsync(Guid appId, DocumentInput input, long? revision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
+        try
+        {
+            return await ReplaceAsync(appId, input, revision, ct);
+        }
+        catch
+        {
+            // a refused change leaves nothing behind: the caller may read and save again in this scope
+            db.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    private async Task<DocumentDto> ReplaceAsync(Guid appId, DocumentInput input, long? revision, CancellationToken ct)
+    {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockAsync([appId], ct);
         var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
@@ -298,6 +313,7 @@ internal sealed partial class DocumentService(
         }
 
         await db.SaveChangesAsync(ct);
+        await SavedAsync(document, type, isNew: false, transaction.GetDbTransaction(), ct);
         await transaction.CommitAsync(ct);
         return ToDto(document, type, problems);
     }
@@ -385,6 +401,7 @@ internal sealed partial class DocumentService(
         try
         {
             await db.SaveChangesAsync(ct);
+            await SavedAsync(document, type, isNew: true, transaction.GetDbTransaction(), ct);
             await transaction.CommitAsync(ct);
         }
         catch

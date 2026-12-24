@@ -124,6 +124,7 @@ internal sealed class InvoiceFileReader(ILogger<InvoiceFileReader> logger) : IIn
                 Unit = l.Unit,
                 UnitPrice = l.UnitPrice,
                 PriceQuantity = l.PriceQuantity,
+                Adjustment = l.Adjustment,
                 Net = l.Net,
                 TaxCategory = l.TaxCategory,
                 TaxPercent = l.TaxPercent,

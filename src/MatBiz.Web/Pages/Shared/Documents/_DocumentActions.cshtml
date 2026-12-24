@@ -19,6 +19,7 @@
     };
     string? Confirm(DocumentActionDto action) => action.Effect switch
     {
+        DocumentEffect.Issue or DocumentEffect.Cancel when Model.Received => L["doc.Action.ConfirmReceived", action.Label].Value,
         DocumentEffect.Issue => L["doc.Action.ConfirmIssue"].Value,
         DocumentEffect.Cancel => L["doc.Action.ConfirmCancel"].Value,
         DocumentEffect.Counter => L["doc.Action.ConfirmCounter"].Value,

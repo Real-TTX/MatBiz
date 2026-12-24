@@ -55,8 +55,20 @@
         </div>
         <mat-field name="Input.DocumentDate" kind="date-picker" label="@L["doc.Head.DocumentDate"]" value="@form.DocumentDate" />
         <mat-field name="Input.Reference" label="@L["doc.Head.Reference"]" value="@form.Reference" maxlength="200" />
-        <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" full />
-        @foreach (var field in Model.Type.Fields)
+        @if (!Model.Type.IsReceived)
+        {
+            <mat-field name="Input.Subject" label="@L["doc.Head.Subject"]" value="@form.Subject" maxlength="200" full />
+        }
+        else
+        {
+            @* the total is what the original leaves, and it has no text of its own on a paper *@
+            <input type="hidden" name="Input.Subject" value="@form.Subject" />
+            @foreach (var field in Model.Type.Fields.Where(f => !f.Fixed && f.Type != DocumentFieldType.Date))
+            {
+                <input type="hidden" name="@("Input.Fields[" + field.Key + "]")" value="@form.Fields.GetValueOrDefault(field.Key)" />
+            }
+        }
+        @foreach (var field in Model.Type.Fields.Where(f => !f.Fixed && !(Model.Type.IsReceived && f.Type != DocumentFieldType.Date)))
         {
             var name = "Input.Fields[" + field.Key + "]";
             var value = form.Fields.GetValueOrDefault(field.Key);

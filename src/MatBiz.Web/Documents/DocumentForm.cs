@@ -61,6 +61,12 @@ public sealed class DocumentForm
 
     public string? DiscountLabel { get; set; }
 
+    /// <summary>The total on the paper of a partner (W-04), as it was typed; empty: the total is worked out. Only types that are received have it.</summary>
+    public string? StatedGross { get; set; }
+
+    /// <summary>The total the form was drawn with (<c>=</c> in front): only another one replaces the amounts of an e-invoice.</summary>
+    public string? StatedShown { get; set; }
+
     /// <summary>The payment term chosen: the id of a term of the company, or <c>custom</c> for the days and percent below.</summary>
     public string? PaymentTerm { get; set; }
 
@@ -113,6 +119,35 @@ public sealed class DocumentForm
 
     /// <summary>A new document as a copy of this one: its lines come with it when it is saved first.</summary>
     public string? CopyOf { get; set; }
+
+    /// <summary>The snapshot of the partner and its addresses as fields of the form: what a page does not show travels hidden, so that saving erases nothing.</summary>
+    public IEnumerable<(string Name, string? Value)> Snapshot()
+    {
+        var c = Contact;
+        yield return ("Input.Contact.Number", c.Number);
+        yield return ("Input.Contact.Name", c.Name);
+        yield return ("Input.Contact.NameLine2", c.NameLine2);
+        yield return ("Input.Contact.ContactPerson", c.ContactPerson);
+        yield return ("Input.Contact.Email", c.Email);
+        yield return ("Input.Contact.Country", c.Country);
+        yield return ("Input.Contact.IsBusiness", c.IsBusiness);
+        yield return ("Input.Contact.VatId", c.VatId);
+        yield return ("Input.Contact.TaxNumber", c.TaxNumber);
+        yield return ("Input.Contact.BuyerReference", c.BuyerReference);
+        yield return ("Input.Contact.InvoiceEmail", c.InvoiceEmail);
+        yield return ("Input.Contact.Language", c.Language);
+        foreach (var (prefix, a) in new[] { ("Input.Billing.", Billing), ("Input.Shipping.", Shipping) })
+        {
+            yield return (prefix + "Name", a.Name);
+            yield return (prefix + "NameLine2", a.NameLine2);
+            yield return (prefix + "ContactPerson", a.ContactPerson);
+            yield return (prefix + "Street", a.Street);
+            yield return (prefix + "Street2", a.Street2);
+            yield return (prefix + "PostalCode", a.PostalCode);
+            yield return (prefix + "City", a.City);
+            yield return (prefix + "Country", a.Country);
+        }
+    }
 }
 
 /// <summary>The partner of the document as the form holds it.</summary>

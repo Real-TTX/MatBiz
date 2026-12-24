@@ -376,5 +376,16 @@
   "doc.Shared.Gone": "Beleg nicht verfügbar",
   "doc.Shared.Expired": "Dieser Link ist abgelaufen.",
   "doc.Shared.Revoked": "Dieser Link wurde zurückgezogen.",
-  "doc.Shared.Cancelled": "Dieser Beleg gilt nicht mehr."
+  "doc.Shared.Cancelled": "Dieser Beleg gilt nicht mehr.",
+  "doc.Totals.Stated": "Rechnungsbetrag laut Beleg",
+  "doc.Totals.Rounding": "Rundung",
+  "doc.Totals.Prepaid": "Bereits gezahlt",
+  "doc.Totals.Payable": "Zu zahlen",
+  "doc.Side.NumberOwn": "Eigene Nummer",
+  "doc.Side.NumberAtApproval": "bei der Freigabe",
+  "doc.Action.ConfirmReceived": "{0}? Danach ist der Beleg fest.",
+  "doc.Editor.Review": "Speichern und prüfen",
+  "doc.View.Original": "Original herunterladen",
+  "doc.Head.Address": "Anschrift",
+  "doc.Head.TaxNumber": "Steuernummer"
 }

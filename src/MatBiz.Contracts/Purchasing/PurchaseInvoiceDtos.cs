@@ -163,6 +163,24 @@ public sealed record InvoiceLineMatchInput(Guid LineId, Guid? OrderLineId);
 /// <param name="SupplierBy">How the supplier was found (<c>vatId</c>, <c>iban</c>, <c>name</c>); null when nobody was.</param>
 public sealed record InvoiceImportDto(DocumentDto Document, bool AlreadyThere, ReadInvoiceDto? Read, string? SupplierBy);
 
+/// <summary>What came of an order and is on no invoice yet.</summary>
+/// <param name="OrderId">The order.</param>
+/// <param name="Number">Its number.</param>
+/// <param name="SupplierName">The supplier.</param>
+/// <param name="Receipts">Its goods receipts with something to bill, the oldest first.</param>
+public sealed record OrderToBillDto(Guid OrderId, string? Number, string? SupplierName, IReadOnlyList<ReceiptToBillDto> Receipts);
+
+/// <summary>How much of a line of an order came and is billed by approved invoices, less what credit notes took back.</summary>
+public sealed record OrderLineBilledDto(Guid OrderLineId, string? ItemNumber, string Name, string? Unit, decimal Ordered, decimal Received, decimal Billed);
+
+/// <summary>A goods receipt with something no invoice has yet.</summary>
+/// <param name="ReceiptId">The goods receipt.</param>
+/// <param name="Number">Its number.</param>
+/// <param name="Date">The day the goods came.</param>
+/// <param name="DeliveryNote">The delivery note of the supplier; null for none.</param>
+/// <param name="Lines">How many of its lines are to bill.</param>
+public sealed record ReceiptToBillDto(Guid ReceiptId, string? Number, DateOnly Date, string? DeliveryNote, int Lines);
+
 /// <summary>What of an order is billed (<c>POST orders/{id}/invoices</c>).</summary>
 public sealed record OrderInvoiceInput
 {
@@ -198,7 +216,7 @@ public sealed record PurchaseInvoiceListItem : DocumentListItem
     /// <summary>The number the supplier gave it.</summary>
     public string? ExternalNumber { get; init; }
 
-    /// <summary>The day it came in.</summary>
+    /// <summary>The day it came in; null for a draft.</summary>
     public DateOnly? ReceivedDate { get; init; }
 
     /// <summary>How it came in (<see cref="InvoiceSources"/>); null when it was written by hand.</summary>

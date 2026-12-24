@@ -124,6 +124,7 @@ public static partial class TaxProfiles
         // § 19 UStG from 2025: EUR 25,000 net in the previous year, EUR 100,000 in the current year (report 09 [V]).
         SmallBusinessLimit[] limits = [new(new DateOnly(2025, 1, 1), 25_000m, 100_000m)];
 
-        return new TaxProfile(de, "EUR", 0.01m, rates, cases, limits) { PostalCodeDigits = 5 };
+        // § 33 UStDV: up to EUR 250 gross an invoice needs fewer details (report 09).
+        return new TaxProfile(de, "EUR", 0.01m, rates, cases, limits) { PostalCodeDigits = 5, SmallInvoiceUpTo = 250m, ToCheck = [nameof(TaxProfile.SmallInvoiceUpTo)] };
     }
 }

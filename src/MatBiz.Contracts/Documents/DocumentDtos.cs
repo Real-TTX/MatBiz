@@ -547,6 +547,9 @@ public sealed record DocumentDto
     /// <summary>The person who issued it.</summary>
     public long? IssuedBy { get; init; }
 
+    /// <summary>The person who made it (W-04: the one who captured an invoice may be kept from approving it); null for the system.</summary>
+    public long? CreatedBy { get; init; }
+
     /// <summary>The hash of the issued document (<c>DocumentHash</c>).</summary>
     public string? ContentHash { get; init; }
 
@@ -745,13 +748,15 @@ public sealed record SuccessorLineInput(Guid LineId, decimal Quantity);
 /// <param name="Id">The id the client chose for the new document.</param>
 /// <param name="SupplyDate">The day of supply; null takes that of the sources. A type without one keeps none.</param>
 /// <param name="Fields">Fields of the type, over those the first source gives.</param>
+/// <param name="DocumentDate">The date on the paper of a partner (W-04: the invoice of a supplier); null for today. A document of the company is always made today.</param>
 public sealed record SuccessorInput(
     string TypeId,
     IReadOnlyList<Guid> Sources,
     IReadOnlyList<SuccessorLineInput>? Lines = null,
     Guid? Id = null,
     DateOnly? SupplyDate = null,
-    IReadOnlyDictionary<string, JsonElement>? Fields = null);
+    IReadOnlyDictionary<string, JsonElement>? Fields = null,
+    DateOnly? DocumentDate = null);
 
 /// <summary>What a client sends with an action.</summary>
 /// <param name="Revision">The revision it saw.</param>
@@ -771,7 +776,8 @@ public sealed record DocumentStateDto(string Key, DocumentPhase Phase, string La
 /// <param name="Required">Whether it must be filled before the issue.</param>
 /// <param name="Label">Its name.</param>
 /// <param name="Fixed">Whether its value stays what it was when the document was made: no form asks for it.</param>
-public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false);
+/// <param name="Lookup">The value list (K-10) whose keys the field takes; null for a field that is typed.</param>
+public sealed record DocumentFieldDto(string Key, DocumentFieldType Type, bool Required, string Label, bool Fixed = false, string? Lookup = null);
 
 /// <summary>A document type of a module that is on, as pages and clients see it.</summary>
 public sealed record DocumentTypeDto

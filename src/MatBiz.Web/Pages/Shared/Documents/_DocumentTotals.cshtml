@@ -2,7 +2,8 @@
 @*
     The totals of the editor (mockup 04): the discount of the document (percent or amount, with its label) and the sums the core computed
     (_DocumentSums: sum of the lines, discount, net, the tax per case and rate, gross; with gross prices the tax contained; the notes of the tax
-    cases and the cash discount). documents.js writes them anew after a change (data-doc-total, data-doc-taxes, data-doc-notes).
+    cases and the cash discount). documents.js writes them anew after a change (data-doc-total, data-doc-taxes, data-doc-notes). A paper of a partner (W-04)
+    also takes the total that stands on it; empty, the lines say it.
 *@
 @{
     var form = Model.Form;
@@ -21,6 +22,11 @@
         else
         {
             <div class="mat-form__grid">
+                @if (Model.Type.IsReceived)
+                {
+                    <mat-field name="Input.StatedGross" label="@L["doc.Totals.Stated"]" value="@form.StatedGross" inputmode="decimal" maxlength="24" optional full />
+                    <input type="hidden" name="Input.StatedShown" value="@form.StatedShown" />
+                }
                 <mat-field name="Input.DiscountKind" kind="select" label="@L["doc.Totals.DiscountKind"]" value="@form.DiscountKind" options="kinds" />
                 <mat-field name="Input.Discount" label="@L["doc.Totals.DiscountValue"]" value="@form.Discount" inputmode="decimal" maxlength="20" placeholder="–" />
                 <mat-field name="Input.DiscountLabel" label="@L["doc.Totals.DiscountLabel"]" value="@form.DiscountLabel" maxlength="200" full />

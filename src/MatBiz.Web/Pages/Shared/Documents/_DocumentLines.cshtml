@@ -77,6 +77,10 @@
                                     {
                                         <span>@line.Name</span>
                                     }
+                                    @if (Model.ChosenOf(line) is { } chosen)
+                                    {
+                                        <div class="mat-small mat-text-muted">@chosen</div>
+                                    }
                                     @if (line.ItemNumber is { Length: > 0 } number)
                                     {
                                         <div class="mat-small mat-text-muted mat-mono mat-nowrap">@number</div>

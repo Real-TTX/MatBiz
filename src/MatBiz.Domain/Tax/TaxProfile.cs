@@ -117,6 +117,17 @@ public sealed class TaxProfile
     public decimal? BuyerVatIdAbove { get; init; }
 
     /// <summary>
+    /// The gross total in <see cref="Currency"/> up to which an invoice needs neither number nor buyer, tax number and day of supply (Germany: EUR 250,
+    /// Par. 33 UStDV; docs/rebuild/research, report 09); null where nobody checked a limit: there every detail is asked for. Only for notices at an
+    /// invoice that came in (<see cref="ToCheck"/>).
+    /// </summary>
+    public decimal? SmallInvoiceUpTo { get; init; }
+
+    /// <summary>Whether an invoice over <paramref name="gross"/> in <paramref name="currency"/> is a small one (<see cref="SmallInvoiceUpTo"/>).</summary>
+    public bool IsSmallInvoice(decimal gross, string? currency)
+        => SmallInvoiceUpTo is { } limit && string.Equals(currency, Currency, StringComparison.OrdinalIgnoreCase) && Math.Abs(gross) <= limit;
+
+    /// <summary>
     /// Whether the tax number may stand on an invoice instead of the VAT ID of the company (Germany, Par. 14 Abs. 4 Nr. 2 UStG); false where the
     /// VAT number is required (Austria, Switzerland): then the paper names the VAT number and a document without one gets a notice.
     /// </summary>
@@ -199,6 +210,7 @@ public sealed class TaxProfile
             TextVariant = TextVariant,
             AlsoInland = AlsoInland,
             BuyerVatIdAbove = BuyerVatIdAbove,
+            SmallInvoiceUpTo = SmallInvoiceUpTo,
             TaxNumberReplacesVatId = TaxNumberReplacesVatId,
             VatIdLabelKey = VatIdLabelKey,
             ToCheck = ToCheck,

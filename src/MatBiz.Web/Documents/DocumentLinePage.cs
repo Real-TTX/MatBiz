@@ -319,9 +319,15 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
 
         // a document that takes another one back has the quantities with the other sign: "2" means two back, and so does "-2" (V-09). The sign is
         // that of the line of the original: the stored one may be 0 or wrong
-        return binding.Line.Kind == DocumentLineKind.Item && document.CounterOfId is { } original && stored?.SourceLineId is { } source
-            && (await Documents.GetAsync(original, ct))?.Lines.FirstOrDefault(l => l.Id == source) is { Quantity: not 0m } billed
-            ? binding with { Line = binding.Line with { Quantity = -Math.Sign(billed.Quantity) * Math.Abs(binding.Line.Quantity) } }
+        if (binding.Line.Kind == DocumentLineKind.Item && document.CounterOfId is { } original && stored?.SourceLineId is { } source
+            && (await Documents.GetAsync(original, ct))?.Lines.FirstOrDefault(l => l.Id == source) is { Quantity: not 0m } billed)
+        {
+            return binding with { Line = binding.Line with { Quantity = -Math.Sign(billed.Quantity) * Math.Abs(binding.Line.Quantity) } };
+        }
+
+        // so has a paper that takes something back by itself (W-04: the credit note of a supplier); a cost on it has a negative price
+        return binding.Line.Kind == DocumentLineKind.Item && type.TakesBack && document.Kind == DocumentKind.Regular
+            ? binding with { Line = binding.Line with { Quantity = -Math.Abs(binding.Line.Quantity) } }
             : binding;
     }
 
@@ -460,6 +466,7 @@ public abstract class DocumentLinePage(IServiceProvider services) : DocumentPage
                     profile.Rate(c, day) is { } rate ? DocumentFormat.PercentSign(rate.Percent, Language) : TaxTexts.Get(TaxTexts.ClassName(c), Language),
                     TaxTexts.Get(TaxTexts.ClassName(c), Language))),
             ],
+            FieldChoices = line.Kind == DocumentLineKind.Text ? new Dictionary<string, IReadOnlyList<Choice>>() : await ChoicesAsync(type.LineFields, [line.Fields], ct),
             Extensions = line.Kind == DocumentLineKind.Text ? [] : await ExtensionsAsync(document, line with { Id = LineId }, ct),
             ItemsAvailable = Items.Available,
             ItemLabel = line.ItemNumber is { } number ? number + (line.Name is { } name ? " \u00b7 " + name : string.Empty) : null,

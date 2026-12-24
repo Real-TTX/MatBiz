@@ -208,6 +208,8 @@ internal static partial class InvoiceXml
             Name = Text(Child(product, "Name"), 1000),
             Description = Text(Child(product, "Description"), 5000) ?? Notes(Children(Child(line, "AssociatedDocumentLineDocument"), "IncludedNote").Select(n => Child(n, "Content"))),
             OrderReference = Reference(Child(Child(agreement, "BuyerOrderReferencedDocument"), "IssuerAssignedID", "ID")),
+            Adjustment = Children(settlement, "SpecifiedTradeAllowanceCharge").Take(100)
+                .Sum(a => Added(Child(Child(a, "ChargeIndicator"), "Indicator") ?? Child(a, "ChargeIndicator"), Child(a, "ActualAmount"))),
         };
     }
 
@@ -327,6 +329,7 @@ internal static partial class InvoiceXml
             Name = Text(Child(item, "Name"), 1000),
             Description = Text(Child(item, "Description"), 5000) ?? Text(Child(line, "Note"), 5000),
             OrderReference = Reference(Child(Child(Child(line, "OrderLineReference"), "OrderReference"), "ID")),
+            Adjustment = Children(line, "AllowanceCharge").Take(100).Sum(a => Added(Child(a, "ChargeIndicator"), Child(a, "Amount"))),
         };
     }
 
@@ -358,6 +361,9 @@ internal static partial class InvoiceXml
     }
 
     // ------------------------------------------------------------------------------------------------------------- both
+
+    /// <summary>What a discount or an extra cost of a line adds: a discount takes off.</summary>
+    private static decimal Added(XElement? isCharge, XElement? amount) => (Amount(amount) ?? 0m) * (IsTrue(isCharge) ? 1m : -1m);
 
     private static ReadInvoiceLine LineOf(XElement? quantity, XElement? price, XElement? priceQuantity, XElement? net, XElement? category, XElement? percent)
     {
@@ -393,7 +399,7 @@ internal static partial class InvoiceXml
 
         return gross <= 0m ? invoice : invoice with
         {
-            Lines = [.. invoice.Lines.Select(l => l with { Quantity = -l.Quantity, Net = -l.Net })],
+            Lines = [.. invoice.Lines.Select(l => l with { Quantity = -l.Quantity, Net = -l.Net, Adjustment = -l.Adjustment })],
             Allowances = [.. invoice.Allowances.Select(a => a with { Amount = -a.Amount })],
             Taxes = [.. invoice.Taxes.Select(x => x with { Net = -x.Net, Tax = -x.Tax })],
             Totals = invoice.Totals is not { } s ? null : new ReadInvoiceTotals(-s.Lines, -s.Net, -s.Tax, -s.Gross, -s.Prepaid, -s.Rounding, -s.Payable),

@@ -151,6 +151,7 @@
             setText(form, '[data-doc-total="discount"]', totals.discount);
             setText(form, '[data-doc-total="net"]', totals.net);
             setText(form, '[data-doc-total="gross"]', totals.gross);
+            setText(form, '[data-doc-total="payable"]', totals.payable || totals.gross);
             setText(form, '[data-doc-total="cash"]', totals.cashDiscount);
             const taxes = form.querySelector('[data-doc-taxes]');
             if (taxes) {

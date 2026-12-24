@@ -148,6 +148,12 @@
                 {
                     var fieldName = "Line.Fields[" + field.Key + "]";
                     var fieldValue = form.Fields.GetValueOrDefault(field.Key);
+                    if (Model.FieldChoices.TryGetValue(field.Key, out var offered))
+                    {
+                        <mat-field name="@fieldName" kind="select" label="@field.Label" value="@fieldValue" options="offered" />
+                        continue;
+                    }
+
                     switch (field.Type)
                     {
                         case DocumentFieldType.Bool:

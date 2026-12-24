@@ -1,0 +1,87 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@*
+    The head of a paper somebody else wrote (W-04, the invoice of a supplier): the partner, then what stands on the paper: its number first (the fields of the
+    type that are typed), the dates, the terms, the currency and the tax case. What the file brought (Fixed) is not typed; what a document of the company says to
+    its reader (reference, subject, texts) has no place here and travels hidden.
+*@
+@{
+    var form = Model.Form;
+    var href = Model.Href;
+    var gross = string.Equals(form.PriceMode, "Gross", StringComparison.OrdinalIgnoreCase);
+    var typed = Model.Type.Fields.Where(f => !f.Fixed && !(Model.FieldChoices.TryGetValue(f.Key, out var none) && none.Count == 0)).ToList();
+    var first = typed.FirstOrDefault(f => f.Type == DocumentFieldType.Text);
+}
+<div class="mat-card" data-doc-head>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between mat-flex-wrap mat-gap-3">
+        <h2 class="mat-card__title">@L["doc.Head.Title"]</h2>
+        <div class="mat-seg" role="group" aria-label="@L["doc.Head.PriceMode"]" data-doc-price-mode>
+            <button type="submit" class="mat-seg__btn@(gross ? string.Empty : " is-active")" formaction="@(href)?handler=PriceMode&amp;to=Net" aria-pressed="@(gross ? "false" : "true")" data-mode="Net">@L["doc.Head.PriceMode.Net"]</button>
+            <button type="submit" class="mat-seg__btn@(gross ? " is-active" : string.Empty)" formaction="@(href)?handler=PriceMode&amp;to=Gross" aria-pressed="@(gross ? "true" : "false")" data-mode="Gross">@L["doc.Head.PriceMode.Gross"]</button>
+        </div>
+    </div>
+    <div class="mat-card__body mat-form__grid mat-form__grid--3">
+        <partial name="/Pages/Shared/Documents/_DocumentPartner.cshtml" model="Model" />
+        <input type="hidden" name="Input.ContactOf" value="@form.ContactOf" />
+        <input type="hidden" name="Input.TermShown" value="@form.TermShown" />
+        <input type="hidden" name="Input.Reference" value="@form.Reference" />
+        <input type="hidden" name="Input.Subject" value="@form.Subject" />
+        @if (first is not null)
+        {
+            <mat-field name="@("Input.Fields[" + first.Key + "]")" label="@first.Label" value="@form.Fields.GetValueOrDefault(first.Key)" maxlength="1000" />
+        }
+        <mat-field name="Input.DocumentDate" kind="date-picker" label="@L["doc.Head.DocumentDate"]" value="@form.DocumentDate" />
+        @foreach (var field in typed.Where(f => f.Type == DocumentFieldType.Date))
+        {
+            <mat-field name="@("Input.Fields[" + field.Key + "]")" kind="date-picker" label="@field.Label" value="@form.Fields.GetValueOrDefault(field.Key)" optional="@(!field.Required)" />
+        }
+        @if (Model.Type.HasSupplyDate)
+        {
+            <mat-field name="Input.SupplyDate" kind="date-picker" label="@L["doc.Head.SupplyDate"]" value="@form.SupplyDate" optional />
+            <mat-field name="Input.SupplyDateTo" kind="date-picker" label="@L["doc.Head.SupplyDateTo"]" value="@form.SupplyDateTo" optional />
+        }
+        @if (Model.Type.HasDueDate)
+        {
+            <mat-field name="Input.DueDate" kind="date-picker" label="@L["doc.Head.DueDate"]" value="@form.DueDate" placeholder="@L["doc.Head.DueDate.Term"]" optional />
+        }
+        <mat-field name="Input.PaymentTerm" kind="select" label="@L["doc.Head.PaymentTerm"]" value="@form.PaymentTerm" options="Model.Terms" />
+        <mat-field name="Input.TaxCase" kind="select" label="@L["doc.Head.TaxCase"]" value="@form.TaxCase" options="Model.TaxCases" />
+        @if (DocumentEditorView.ChoosesCurrency(Model.Type))
+        {
+            <mat-field name="Input.Currency" kind="picker" label="@L["doc.Head.Currency"]" value="@(form.Currency ?? Model.Calculated.Currency)" options="PlaceChoices.Currencies(form.Currency ?? Model.Calculated.Currency)" />
+        }
+        <div class="mat-field--full" data-doc-exemption hidden="@(!Model.NeedsExemptionReason && string.IsNullOrEmpty(form.ExemptionReason))">
+            <mat-field name="Input.ExemptionReason" label="@L["doc.Head.ExemptionReason"]" value="@form.ExemptionReason" maxlength="1000" />
+        </div>
+        <mat-field name="Input.PaymentTermDays" kind="number" label="@L["doc.Head.PaymentTermDays"]" value="@form.PaymentTermDays" min="0" max="3650"
+                   show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+        <mat-field name="Input.CashDiscountPercent" label="@L["doc.Head.CashDiscountPercent"]" value="@form.CashDiscountPercent" inputmode="decimal" maxlength="10"
+                   show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+        <mat-field name="Input.CashDiscountDays" kind="number" label="@L["doc.Head.CashDiscountDays"]" value="@form.CashDiscountDays" min="0" max="3650"
+                   show-if="#Input_PaymentTerm" show-value="@DocumentFormBinder.CustomTerm" />
+        @foreach (var field in typed.Where(f => f != first && f.Type != DocumentFieldType.Date))
+        {
+            var name = "Input.Fields[" + field.Key + "]";
+            var value = form.Fields.GetValueOrDefault(field.Key);
+            if (Model.FieldChoices.TryGetValue(field.Key, out var choices))
+            {
+                <mat-field name="@name" kind="select" label="@field.Label" value="@value" options="choices" />
+                continue;
+            }
+
+            switch (field.Type)
+            {
+                case DocumentFieldType.Bool:
+                    <mat-field name="@name" kind="switch" label="@field.Label" value="@value" />
+                    break;
+                case DocumentFieldType.Number:
+                    <mat-field name="@name" label="@field.Label" value="@value" inputmode="decimal" maxlength="30" />
+                    break;
+                default:
+                    <mat-field name="@name" label="@field.Label" value="@value" maxlength="1000" />
+                    break;
+            }
+        }
+    </div>
+</div>

@@ -68,6 +68,12 @@ public interface IDocuments
     Task<DocumentDto> LinkSourcesAsync(Guid appId, IReadOnlyCollection<Guid> sources, long? revision, CancellationToken ct = default);
 
     /// <summary>
+    /// Holds a draft and lets the module of its type write what belongs to it in the transaction of the core (W-04: a person says which line of an order a
+    /// line of an invoice is for), without a change of the draft itself. Needs the right to write the type (<c>document_issued</c> for an issued one).
+    /// </summary>
+    Task<DocumentDto> FollowDraftAsync(Guid appId, long? revision, Func<DocumentDraftContext, CancellationToken, Task> follow, CancellationToken ct = default);
+
+    /// <summary>
     /// Refuses an id the client chose for a new document when a document has it already, also a deleted one (<c>invalid</c>). Every way that makes a
     /// document asks it itself; a module asks before a step of its own that comes first.
     /// </summary>
@@ -109,6 +115,12 @@ public interface IDocuments
     /// </summary>
     Task<IReadOnlyList<DocumentOpenLine>> OpenLinesAsync(OpenLinesQuery query, CancellationToken ct = default);
 
+    /// <summary>
+    /// Which issued documents of a type (not cancelled) took directly from <paramref name="lineIds"/>, the oldest first (W-04: the goods receipts of the lines
+    /// of an order). The right to read the type is needed; no price is among it.
+    /// </summary>
+    Task<IReadOnlyList<DocumentTaking>> TakingsAsync(IReadOnlyCollection<Guid> lineIds, string typeId, CancellationToken ct = default);
+
     /// <summary>Whether the stored content of an issued document still gives its hash.</summary>
     Task<DocumentVerificationDto> VerifyAsync(Guid appId, CancellationToken ct = default);
 
@@ -118,6 +130,16 @@ public interface IDocuments
     /// that one has a transaction already. Needs the right to write the type (<c>not_issued</c> for a draft).
     /// </summary>
     Task<DocumentDto> FollowAsync(Guid appId, Func<DocumentFollowContext, CancellationToken, Task> follow, CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="FollowAsync(Guid, Func{DocumentFollowContext, CancellationToken, Task}, CancellationToken)"/> for several documents that change together (W-04:
+    /// a credit note is offset with an invoice): all of them are held at once, in the order everybody takes them, and saved together or not at all.
+    /// </summary>
+    /// <param name="appIds">The documents, each once; the contexts come in this order.</param>
+    /// <param name="follow">What the module writes.</param>
+    /// <param name="ct">The cancellation.</param>
+    Task<IReadOnlyList<DocumentDto>> FollowAsync(
+        IReadOnlyList<Guid> appIds, Func<IReadOnlyList<DocumentFollowContext>, CancellationToken, Task> follow, CancellationToken ct = default);
 
     /// <summary>
     /// The issued documents of a period (or with the given ids), whole, also those cancelled since: for the readers of a module that add them up. In
@@ -143,7 +165,26 @@ public sealed record DocumentOrigin(Guid DocumentId, Guid Id, string TypeId, str
 /// <param name="TargetTypeId">The type of the documents that take from them.</param>
 /// <param name="States">Only documents in one of these states.</param>
 /// <param name="ItemIds">Only lines of these items; null for every item line.</param>
-public sealed record OpenLinesQuery(string TypeId, string TargetTypeId, IReadOnlyList<string> States, IReadOnlyCollection<Guid>? ItemIds = null);
+public sealed record OpenLinesQuery(string TypeId, string TargetTypeId, IReadOnlyList<string> States, IReadOnlyCollection<Guid>? ItemIds = null)
+{
+    /// <summary>Only documents of this contact; null for those of all.</summary>
+    public Guid? ContactId { get; init; }
+
+    /// <summary>Only these documents; null for all.</summary>
+    public IReadOnlyCollection<Guid>? DocumentIds { get; init; }
+
+    /// <summary>Only documents dated on this day or after; null for all.</summary>
+    public DateOnly? Since { get; init; }
+}
+
+/// <summary>What an issued document took from a line of another one (<see cref="IDocuments.TakingsAsync"/>).</summary>
+/// <param name="SourceLineId">The line it was taken from.</param>
+/// <param name="DocumentId">The document that took it.</param>
+/// <param name="Number">Its number.</param>
+/// <param name="Day">Its day of supply; the date of the document when it has none.</param>
+/// <param name="LineId">Its line.</param>
+/// <param name="Quantity">The quantity.</param>
+public sealed record DocumentTaking(Guid SourceLineId, Guid DocumentId, string? Number, DateOnly Day, Guid LineId, decimal Quantity);
 
 /// <summary>An item line of a document with what is taken of it (<see cref="IDocuments.OpenLinesAsync"/>).</summary>
 public sealed record DocumentOpenLine

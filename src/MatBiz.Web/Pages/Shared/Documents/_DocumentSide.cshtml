@@ -18,8 +18,8 @@
     </div>
     <div class="mat-card__body mat-stack">
         <dl class="mat-kv">
-            <dt>@L["doc.Side.Number"]</dt>
-            <dd class="mat-mono">@(stored?.Number ?? (Model.Type.NumberAt == MatBiz.Domain.Documents.NumberAt.Issued ? L["doc.Side.NumberAtIssue"].Value : L["doc.Side.NumberAtSave"].Value))</dd>
+            <dt>@L[Model.Type.IsReceived ? "doc.Side.NumberOwn" : "doc.Side.Number"]</dt>
+            <dd class="mat-mono">@(stored?.Number ?? (Model.Type.IsReceived ? L["doc.Side.NumberAtApproval"].Value : Model.Type.NumberAt == MatBiz.Domain.Documents.NumberAt.Issued ? L["doc.Side.NumberAtIssue"].Value : L["doc.Side.NumberAtSave"].Value))</dd>
             @if (calculated.ValidUntil is { } until)
             {
                 <dt>@L["doc.Head.ValidUntil"]</dt>
@@ -31,7 +31,12 @@
                 <dd data-doc-due>@DocumentFormat.Date(due, Model.Language)</dd>
             }
         </dl>
-        @if (stored is not null)
+        @if (Model.Type.IsReceived)
+        {
+            @* a paper of a partner is approved in its view, beside what the checks found *@
+            <button type="submit" class="mat-btn mat-btn--primary mat-btn--block" formaction="@(Model.Href)?handler=Review" data-doc-review>@L["doc.Editor.Review"]</button>
+        }
+        else if (stored is not null)
         {
             <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(stored, Model.Href, [], InForm: true)" />
         }

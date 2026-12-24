@@ -47,6 +47,9 @@ public static class PurchasingDocuments
     /// <summary>The field of an invoice and a credit note: the number of our order as the supplier wrote it.</summary>
     public const string OrderReference = "orderReference";
 
+    /// <summary>The field of a credit note: the number of the invoice it corrects, as the supplier wrote it.</summary>
+    public const string InvoiceReference = "invoiceReference";
+
     /// <summary>The field of an invoice and a credit note: the account it asks to pay to (an IBAN).</summary>
     public const string Iban = "iban";
 

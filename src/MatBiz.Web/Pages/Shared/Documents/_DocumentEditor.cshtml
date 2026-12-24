@@ -3,7 +3,8 @@
 @*
     The page of a document (V-05, mockup 04): the head is one form, posted to the handlers of the page (DocumentEditPage). On a wide screen the head
     and the side (next step, margin, preview) stand side by side, the lines to read take the whole width below them (each has its own page), then
-    texts and totals side by side, the buttons and the history; narrower everything stands one below the other. Without the script every change is
+    texts and totals side by side, the buttons and the history; narrower everything stands one below the other. A paper of a partner (Type.IsReceived, W-04)
+    has the head of _DocumentReceivedHead, no texts and no preview of the company, the history beside the totals. Without the script every change is
     a button that posts the form; documents.js sends the form to ?handler=Calculate after a change and writes amounts, totals and problems into the
     page (data-doc-*). Intro and closing text carry data-doc-text (suggestions of texts, C-06). A document that is only made from another one has the
     head of _DocumentGoodsHead, a type without prices no totals (W-02).
@@ -13,7 +14,8 @@
     var isNew = Model.Stored is null;
     var back = isNew ? Model.ListHref : Model.ListHref + "/Details?id=" + Model.Stored!.Id;
     string? Error(string name) => ViewData.ModelState[name]?.Errors.FirstOrDefault()?.ErrorMessage;
-    var headPartial = Model.IsCounter ? "_DocumentCounterHead" : Model.Type.OnlyFromSource ? "_DocumentGoodsHead" : "_DocumentHead";
+    var received = Model.Type.IsReceived;
+    var headPartial = Model.IsCounter ? "_DocumentCounterHead" : Model.Type.OnlyFromSource ? "_DocumentGoodsHead" : received ? "_DocumentReceivedHead" : "_DocumentHead";
 }
 <form class="mat-cols" method="post" novalidate id="doc-form" asp-page-handler="Save"
       data-doc-editor data-calc-url="@(Model.Href)?handler=Calculate" data-doc-unsaved="@(Model.Unsaved ? "true" : "false")">
@@ -33,7 +35,7 @@
     <input type="hidden" name="Input.Id" value="@form.Id" />
     <input type="hidden" name="Input.Revision" value="@form.Revision" />
     <input type="hidden" name="Input.PriceMode" value="@form.PriceMode" />
-    @if (headPartial != "_DocumentHead" || !DocumentEditorView.ChoosesCurrency(Model.Type))
+    @if (headPartial is not ("_DocumentHead" or "_DocumentReceivedHead") || !DocumentEditorView.ChoosesCurrency(Model.Type))
     {
         <input type="hidden" name="Input.Currency" value="@form.Currency" />
     }
@@ -54,6 +56,8 @@
     <div class="mat-col-12">
         <partial name="/Pages/Shared/Documents/_DocumentLines.cshtml" model="Model" />
     </div>
+    @if (!received)
+    {
     <div class="mat-col-12@(Model.Type.ShowPrices ? " mat-col-lg-7" : string.Empty)">
         <div class="mat-card mat-h-100">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Editor.Texts"]</h2></div>
@@ -71,22 +75,42 @@
             </div>
         </div>
     </div>
+    }
+    else
+    {
+        <input type="hidden" name="Input.IntroText" value="@form.IntroText" />
+        <input type="hidden" name="Input.ClosingText" value="@form.ClosingText" />
+        @if (Model.History is { } past)
+        {
+            <div class="mat-col-12 mat-col-lg-7">
+                <div class="mat-card mat-h-100">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Side.History"]</h2></div>
+                    <div class="mat-card__body">
+                        <partial name="_History" model="past" />
+                    </div>
+                </div>
+            </div>
+        }
+    }
     @if (Model.Type.ShowPrices)
     {
-        <div class="mat-col-12 mat-col-lg-5">
+        <div class="mat-col-12@(received && Model.History is null ? string.Empty : " mat-col-lg-5")">
             <partial name="/Pages/Shared/Documents/_DocumentTotals.cshtml" model="Model" />
         </div>
     }
     <div class="mat-col-12">
         <mat-buttons save="@L["doc.Editor.Save"]" back="@back" delete-handler="@(isNew ? null : "Delete")" delete-confirm="@L["doc.Editor.DeleteConfirm"]">
-            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--collapse" formaction="@(Model.Href)?handler=Preview" data-doc-preview>@UiHtml.Icon("eye")<span>@L["doc.Editor.Preview"]</span></button>
+            @if (!received)
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--collapse" formaction="@(Model.Href)?handler=Preview" data-doc-preview>@UiHtml.Icon("eye")<span>@L["doc.Editor.Preview"]</span></button>
+            }
             @if (Model.Type.ShowPrices)
             {
                 <button type="submit" class="mat-btn mat-btn--secondary" formaction="@(Model.Href)?handler=Calculate" data-doc-calc-button>@UiHtml.Icon("refresh")<span>@L["doc.Editor.Calculate"]</span></button>
             }
         </mat-buttons>
     </div>
-    @if (Model.History is { } history)
+    @if (!received && Model.History is { } history)
     {
         <div class="mat-col-12 mat-col-lg-8">
             <div class="mat-card">

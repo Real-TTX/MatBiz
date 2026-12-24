@@ -1,0 +1,131 @@
+@model MatBiz.Web.Documents.DocumentEditorView
+@using MatBiz.Web.Texts
+@using MatBiz.Contracts.Documents
+@using MatBiz.Web.Documents
+@*
+    The partner in the head of the editor (inside the grid of _DocumentHead and _DocumentReceivedHead): the contact as a card with its picker (role of the
+    type), person, billing and shipping address as choices; without the module contacts name and address are free fields. The snapshot of the contact travels
+    in hidden fields. A paper of the partner itself (W-04) goes to nobody: it has no person, no address to choose and no e-mail.
+*@
+@{
+    var form = Model.Form;
+    var href = Model.Href;
+    var received = Model.Type.IsReceived;
+    var role = Model.Type.ContactRole switch
+    {
+        "customer" => L["doc.Head.Customer"].Value,
+        "supplier" => L["doc.Head.Supplier"].Value,
+        _ => L["doc.Head.Contact"].Value,
+    };
+    var chosen = Model.Card is { } card ? new List<Choice> { new(card.Id.ToString("D"), card.Name) } : new List<Choice>();
+    var addressError = ViewData.ModelState["Input.Billing.City"]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    // a document with prices shows the e-mail it goes to: for invoices (an e-invoice needs one; empty, it is the e-mail of the contact), or that of the
+    // supplier. What is bought is also in the currency of the supplier (W-03).
+    var bought = Model.Type.Direction == MatBiz.Domain.Tax.TaxDirection.Input;
+    var invoiceEmail = Model.Type.ShowPrices && !bought;
+    var orderEmail = Model.Type.ShowPrices && bought && !received;
+    IReadOnlySet<string> shown = invoiceEmail ? new HashSet<string> { "Input.Contact.InvoiceEmail" } : orderEmail ? new HashSet<string> { "Input.Contact.Email" } : new HashSet<string>();
+}
+@if (Model.ContactsAvailable)
+{
+    <mat-field name="Input.ContactId" kind="picker" label="@role" value="@form.ContactId" options="chosen" clearable full
+               picker="@("source-url=" + href + "?handler=Contacts")" placeholder="@L["doc.Head.Contact.Placeholder"]" />
+    <noscript><p class="mat-hint mat-field--full">@L["doc.Editor.NoScript"]</p></noscript>
+    <div class="mat-field--full mat-stack mat-stack--sm" data-doc-contact>
+        <div class="mat-btn-row mat-btn-row--plain" data-doc-noscript>
+            <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" formaction="@(href)?handler=Contact&amp;again=true" data-doc-apply-contact>@UiHtml.Icon("check")<span>@L["doc.Head.Contact.Apply"]</span></button>
+            @* the script presses this one when a person or an address was chosen: only that choice changes *@
+            <button type="submit" hidden formaction="@(href)?handler=Contact" tabindex="-1" data-doc-apply-choice>@L["doc.Head.Contact.Apply"]</button>
+        </div>
+        @if (Model.Card is { } c)
+        {
+            <div class="mat-d-flex mat-gap-3 mat-items-start" data-doc-card>
+                <span class="mat-avatar" aria-hidden="true">@UiHtml.Initials(c.Name)</span>
+                <div>
+                    <strong>@c.Name</strong>
+                    @foreach (var line in c.Lines)
+                    {
+                        <div class="mat-small mat-text-muted">@line</div>
+                    }
+                </div>
+            </div>
+        }
+        @if (addressError is not null)
+        {
+            <span class="mat-error" id="Input_Billing_City-error">@addressError</span>
+        }
+        @foreach (var (name, value) in Hidden(form, shown))
+        {
+            <input type="hidden" name="@name" value="@value" />
+        }
+    </div>
+    @if (Model.Persons.Count > 0 && !received)
+    {
+        <mat-field name="Input.PersonId" kind="select" label="@L["doc.Head.Person"]" value="@form.PersonId" options="Model.Persons" />
+    }
+    @if (Model.Addresses.Count > 1 && !received)
+    {
+        <mat-field name="Input.BillingChoice" kind="select" label="@L["doc.Head.Billing"]" value="@form.BillingChoice" options="Model.Addresses" />
+        @* what is bought goes to no address of the supplier (W-03) *@
+        @if (!bought)
+        {
+            <mat-field name="Input.ShippingChoice" kind="select" label="@L["doc.Head.Shipping"]" value="@form.ShippingChoice"
+                       options="@(new List<Choice> { new(DocumentEditPage.SameChoice, L["doc.Head.Shipping.Same"].Value) }.Concat(Model.Addresses))" />
+        }
+    }
+    @if (invoiceEmail)
+    {
+        <mat-field name="Input.Contact.InvoiceEmail" kind="email" label="@L["doc.Head.InvoiceEmail"]" value="@(form.Contact.InvoiceEmail ?? form.Contact.Email)" maxlength="200" />
+    }
+    @if (orderEmail)
+    {
+        <mat-field name="Input.Contact.Email" kind="email" label="@L["doc.Head.OrderEmail"]" value="@form.Contact.Email" maxlength="200" />
+    }
+}
+else
+{
+    <mat-field name="Input.Contact.Name" label="@role" value="@form.Contact.Name" maxlength="200" full />
+    @if (!received)
+    {
+        <mat-field name="Input.Contact.ContactPerson" label="@L["doc.Head.Person"]" value="@form.Contact.ContactPerson" maxlength="200" />
+        <mat-field name="Input.Contact.Email" kind="email" label="@(orderEmail ? L["doc.Head.OrderEmail"] : L["doc.Head.Email"])" value="@form.Contact.Email" maxlength="200" />
+    }
+    @if (invoiceEmail)
+    {
+        <mat-field name="Input.Contact.InvoiceEmail" kind="email" label="@L["doc.Head.InvoiceEmail"]" value="@(form.Contact.InvoiceEmail ?? form.Contact.Email)" maxlength="200" />
+    }
+    <mat-field name="Input.Contact.VatId" label="@L["doc.Head.VatId"]" value="@form.Contact.VatId" maxlength="30" mono />
+    @if (received)
+    {
+        <mat-field name="Input.Contact.TaxNumber" label="@L["doc.Head.TaxNumber"]" value="@form.Contact.TaxNumber" maxlength="30" mono />
+    }
+    <mat-field name="Input.Billing.Street" label="@L["doc.Head.Street"]" value="@form.Billing.Street" maxlength="200" full />
+    <mat-field name="Input.Billing.PostalCode" label="@L["doc.Head.PostalCode"]" value="@form.Billing.PostalCode" maxlength="20" />
+    <mat-field name="Input.Billing.City" label="@L["doc.Head.City"]" value="@form.Billing.City" maxlength="100" />
+    <mat-field name="Input.Billing.Country" kind="picker" label="@L["doc.Head.Country"]" value="@form.Billing.Country" options="PlaceChoices.Countries(form.Billing.Country)" />
+    <mat-field name="Input.Contact.IsBusiness" kind="switch" label="@L["doc.Head.IsBusiness"]" value="@form.Contact.IsBusiness" full />
+    @* what the free fields do not show still travels, so saving erases nothing *@
+    <input type="hidden" name="Input.ContactId" value="@form.ContactId" />
+    <input type="hidden" name="Input.NameShown" value="@form.NameShown" />
+    <input type="hidden" name="Input.ContactPersonShown" value="@form.ContactPersonShown" />
+    @foreach (var (name, value) in Hidden(form, new HashSet<string>(received ? Visible.Except(Written).Append("Input.Contact.TaxNumber") : Visible.Concat(shown))))
+    {
+        <input type="hidden" name="@name" value="@value" />
+    }
+}
+@functions {
+    /// <summary>The fields the free fields show (without the module contacts); every other value of the snapshot travels hidden.</summary>
+    private static readonly HashSet<string> Visible =
+    [
+        "Input.Contact.Name", "Input.Contact.ContactPerson", "Input.Contact.Email", "Input.Contact.VatId", "Input.Contact.IsBusiness", "Input.Contact.Country",
+        "Input.Billing.Street", "Input.Billing.PostalCode", "Input.Billing.City", "Input.Billing.Country",
+    ];
+
+    /// <summary>Whom a document is written to: a paper of the partner has nobody.</summary>
+    private static readonly string[] Written = ["Input.Contact.ContactPerson", "Input.Contact.Email"];
+
+    /// <summary>The snapshot of the contact and its addresses as hidden fields, but those in <paramref name="visible"/>.</summary>
+    private static IEnumerable<(string Name, string? Value)> Hidden(DocumentForm form, IReadOnlySet<string> visible) =>
+        form.Snapshot().Where(f => !visible.Contains(f.Name));
+}

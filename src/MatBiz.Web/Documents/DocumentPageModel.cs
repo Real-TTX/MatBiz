@@ -2,6 +2,7 @@ using MatBiz.Contracts;
 using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Kernel.Documents;
+using MatBiz.Kernel.Fields;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Texts;
 using MatUi.Razor;
@@ -25,6 +26,35 @@ public abstract class DocumentPageModel(IServiceProvider services) : UiPageModel
     /// </summary>
     protected virtual Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> FieldChoicesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<Choice>>>(new Dictionary<string, IReadOnlyList<Choice>>());
+
+    /// <summary>
+    /// The choices of <paramref name="fields"/>: those of the page (<see cref="FieldChoicesAsync"/>), and for a field with a value list (K-10) its values, none
+    /// first. A value that is switched off is offered only where <paramref name="used"/> has it, so that saving keeps it.
+    /// </summary>
+    private protected async Task<IReadOnlyDictionary<string, IReadOnlyList<Choice>>> ChoicesAsync(
+        IReadOnlyList<DocumentFieldDto> fields, IEnumerable<IReadOnlyDictionary<string, System.Text.Json.JsonElement>?> used, CancellationToken ct)
+    {
+        var own = await FieldChoicesAsync(ct);
+        if (fields.All(f => f.Lookup is null))
+        {
+            return own;
+        }
+
+        var all = new Dictionary<string, IReadOnlyList<Choice>>(own, StringComparer.Ordinal);
+        var lookups = Service<ILookups>();
+        var known = used.OfType<IReadOnlyDictionary<string, System.Text.Json.JsonElement>>().ToList();
+        foreach (var field in fields.Where(f => f.Lookup is not null && !own.ContainsKey(f.Key)))
+        {
+            var values = known.Select(u => u.TryGetValue(field.Key, out var value) ? value.ToString() : null).ToHashSet(StringComparer.Ordinal);
+            all[field.Key] =
+            [
+                new Choice(string.Empty, "\u2013"),
+                .. (await lookups.ValuesAsync(field.Lookup!, includeInactive: true, ct)).Where(v => v.Active || values.Contains(v.Key)).Select(v => new Choice(v.Key, v.Label)),
+            ];
+        }
+
+        return all;
+    }
 
     /// <summary>The documents of the core.</summary>
     protected IDocuments Documents => Service<IDocuments>();

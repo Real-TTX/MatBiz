@@ -376,5 +376,16 @@
   "doc.Shared.Gone": "Document not available",
   "doc.Shared.Expired": "This link has expired.",
   "doc.Shared.Revoked": "This link was withdrawn.",
-  "doc.Shared.Cancelled": "This document is no longer valid."
+  "doc.Shared.Cancelled": "This document is no longer valid.",
+  "doc.Totals.Stated": "Total on the document",
+  "doc.Totals.Rounding": "Rounding",
+  "doc.Totals.Prepaid": "Already paid",
+  "doc.Totals.Payable": "Amount due",
+  "doc.Side.NumberOwn": "Our number",
+  "doc.Side.NumberAtApproval": "on approval",
+  "doc.Action.ConfirmReceived": "{0}? The document is fixed after that.",
+  "doc.Editor.Review": "Save and check",
+  "doc.View.Original": "Download original",
+  "doc.Head.Address": "Address",
+  "doc.Head.TaxNumber": "Tax number"
 }

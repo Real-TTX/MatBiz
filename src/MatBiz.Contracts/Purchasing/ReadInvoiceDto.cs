@@ -142,6 +142,9 @@ public sealed record ReadLineDto
     /// <summary>The quantity the price is for (BT-149); 1 for most.</summary>
     public decimal PriceQuantity { get; init; } = 1m;
 
+    /// <summary>What the discounts (below zero) and extra costs (above zero) of the line add to quantity times price.</summary>
+    public decimal Adjustment { get; init; }
+
     /// <summary>The net amount of the line after its discounts and extra costs (BT-131).</summary>
     public decimal Net { get; init; }
 

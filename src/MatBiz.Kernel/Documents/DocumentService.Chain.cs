@@ -4,6 +4,7 @@ using MatBiz.Contracts.Documents;
 using MatBiz.Domain.Documents;
 using MatBiz.Domain.Tax;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MatBiz.Kernel.Documents;
 
@@ -200,6 +201,11 @@ internal sealed partial class DocumentService
         first = used[0];
         var successor = await NewAsync(type, input.Id, ct);
         CopyHead(first, successor, type);
+        if (type.IsReceived && input.DocumentDate is { } dated)
+        {
+            successor.DocumentDate = dated;
+        }
+
         if (type.ShowPrices && Unpriced([first.TypeId]).Count > 0 && used.Any(s => s.ShippingAddress != first.ShippingAddress))
         {
             // a bill of deliveries to several places names none of them
@@ -267,6 +273,7 @@ internal sealed partial class DocumentService
 
         db.Add(successor);
         var saved = await SaveWithLinksAsync(successor, type, [.. used.Select(s => s.Id)], DocumentLinkKind.Successor, ct);
+        await SavedAsync(successor, type, isNew: true, transaction.GetDbTransaction(), ct);
         await transaction.CommitAsync(ct);
         return saved;
     }
@@ -534,6 +541,21 @@ internal sealed partial class DocumentService
             lines = lines.Where(l => items.Contains(l.ItemAppId));
         }
 
+        if (query.ContactId is { } contact)
+        {
+            lines = lines.Where(l => l.Document!.ContactAppId == contact);
+        }
+
+        if (query.DocumentIds is { } documents)
+        {
+            lines = lines.Where(l => documents.Contains(l.Document!.AppId));
+        }
+
+        if (query.Since is { } since)
+        {
+            lines = lines.Where(l => l.Document!.DocumentDate >= since);
+        }
+
         var found = await lines
             .OrderBy(l => l.DocumentId).ThenBy(l => l.Position)
             .Select(l => new
@@ -575,6 +597,20 @@ internal sealed partial class DocumentService
                 Open = ledger.Open(l.AppId),
             }),
         ];
+    }
+
+    public async Task<IReadOnlyList<DocumentTaking>> TakingsAsync(IReadOnlyCollection<Guid> lineIds, string typeId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(lineIds);
+        var type = Read(typeId);
+        var ids = lineIds.Select(id => (Guid?)id).Distinct().ToList();
+        return ids.Count == 0
+            ? []
+            : await db.Set<DocumentLine>().AsNoTracking()
+                .Where(l => ids.Contains(l.SourceLineAppId) && l.Document!.TypeId == type.Id && l.Document.Kind == DocumentKind.Regular && l.Document.Phase == DocumentPhase.Issued)
+                .OrderBy(l => l.Document!.SupplyDate ?? l.Document.DocumentDate).ThenBy(l => l.DocumentId).ThenBy(l => l.Position)
+                .Select(l => new DocumentTaking(l.SourceLineAppId!.Value, l.Document!.AppId, l.Document.Number, l.Document.SupplyDate ?? l.Document.DocumentDate, l.AppId, l.Quantity))
+                .ToListAsync(ct);
     }
 
     /// <summary>The ledger of <paramref name="lineIds"/> for documents of <paramref name="targetTypeId"/>, <paramref name="document"/> being the one at hand.</summary>

@@ -121,9 +121,10 @@ internal sealed partial class DocumentService
         CancellationToken ct)
     {
         var now = host.Clock.GetUtcNow().UtcDateTime;
+        IReadOnlyList<DocumentProblemDto> problems = [];
         if (transition.Effect == DocumentEffect.Issue)
         {
-            await IssueAsync(document, type, ct);
+            problems = await IssueAsync(document, type, ct);
         }
         else if (transition.Effect == DocumentEffect.Cancel)
         {
@@ -150,7 +151,7 @@ internal sealed partial class DocumentService
             }
         }
 
-        if (await HandleAsync(document, type, dto, transition, reason, connection, dbTransaction, null, ct) is { Moved: { } moved })
+        if (await HandleAsync(document, type, dto, transition, reason, connection, dbTransaction, null, ct, problems) is { Moved: { } moved })
         {
             document.State = moved;
         }
@@ -164,23 +165,41 @@ internal sealed partial class DocumentService
     public async Task<DocumentDto> FollowAsync(Guid appId, Func<DocumentFollowContext, CancellationToken, Task> follow, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(follow);
+        return (await FollowAsync([appId], (contexts, token) => follow(contexts[0], token), ct))[0];
+    }
+
+    public async Task<IReadOnlyList<DocumentDto>> FollowAsync(
+        IReadOnlyList<Guid> appIds, Func<IReadOnlyList<DocumentFollowContext>, CancellationToken, Task> follow, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(appIds);
+        ArgumentNullException.ThrowIfNull(follow);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(appIds.Distinct().Count(), appIds.Count);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            await LockAsync([appId], ct);
-            var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
-            var type = Write(document.TypeId);
-            if (document.IssuedAt is null)
+            await LockAsync(appIds, ct);
+            var followed = new List<(Document Document, DocumentTypeDefinition Type, DocumentFollowContext Context)>();
+            foreach (var appId in appIds)
             {
-                throw new BizException("not_issued", "doc.Error.NotIssued");
+                var document = await LoadAsync(appId, tracking: true, ct) ?? throw NotFound();
+                var type = Write(document.TypeId);
+                if (document.IssuedAt is null)
+                {
+                    throw new BizException("not_issued", "doc.Error.NotIssued");
+                }
+
+                followed.Add((document, type, new DocumentFollowContext(type, ToDto(document, type, []), db.Database.GetDbConnection(), transaction.GetDbTransaction(), db.Publish)));
             }
 
-            var context = new DocumentFollowContext(type, ToDto(document, type, []), db.Database.GetDbConnection(), transaction.GetDbTransaction(), db.Publish);
-            await follow(context, ct);
-            Move(document, context.Moved, context.Changed);
+            await follow([.. followed.Select(f => f.Context)], ct);
+            foreach (var (document, _, context) in followed)
+            {
+                Move(document, context.Moved, context.Changed);
+            }
+
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return ToDto(document, type, []);
+            return [.. followed.Select(f => ToDto(f.Document, f.Type, []))];
         }
         catch
         {
@@ -270,7 +289,7 @@ internal sealed partial class DocumentService
         };
     }
 
-    private async Task IssueAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
+    private async Task<IReadOnlyList<DocumentProblemDto>> IssueAsync(Document document, DocumentTypeDefinition type, CancellationToken ct)
     {
         if (document.IsFixed)
         {
@@ -313,6 +332,7 @@ internal sealed partial class DocumentService
         document.Phase = DocumentPhase.Issued;
         document.IssuedAt = host.Clock.GetUtcNow().UtcDateTime;
         document.IssuedBy = Actor.PersonId;
+        return problems;
     }
 
     /// <summary>
@@ -328,7 +348,8 @@ internal sealed partial class DocumentService
         System.Data.Common.DbConnection connection,
         System.Data.Common.DbTransaction transaction,
         DocumentDto? counter,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyList<DocumentProblemDto>? problems = null)
     {
         if (types.Find(type.Id)?.Handler is not { } handlerType)
         {
@@ -344,6 +365,10 @@ internal sealed partial class DocumentService
         {
             ReadSource = (source, token) => SourceStateAsync(document, type, source, token),
             MoveSource = MoveSourceAsync,
+            Problems = problems ?? [],
+            NameSources = transition.Effect == DocumentEffect.Issue && type.IsReceived && document.Kind == DocumentKind.Regular
+                ? (named, token) => NameSourcesAsync(document, type, named, checkRights: false, token)
+                : null,
         };
         await (transition.Action == DocumentTransitionContext.CounterPartAction ? handler.OnPartCounteredAsync(context, ct) : handler.OnTransitionAsync(context, ct));
         return context;

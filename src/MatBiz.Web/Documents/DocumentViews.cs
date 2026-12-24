@@ -42,6 +42,14 @@ public sealed record DocumentTotalsView
 
     public IReadOnlyList<string> Notes { get; init; } = [];
 
+    /// <summary>What the partner rounded the amount to pay by, and what was paid before (W-04); null for none.</summary>
+    public string? Rounding { get; init; }
+
+    public string? Prepaid { get; init; }
+
+    /// <summary>What is to be paid, where it is not the total.</summary>
+    public string? Payable { get; init; }
+
     /// <summary>The line of the cash discount; null without one.</summary>
     public string? CashDiscount { get; init; }
 
@@ -81,6 +89,9 @@ public sealed record DocumentTotalsView
             Gross = Money(t.Gross),
             IsGross = gross,
             Notes = [.. document.Notes.Select(n => n.Text)],
+            Rounding = document.Stated is { Rounding: not 0m } ? Money(t.Rounding) : null,
+            Prepaid = t.Prepaid == 0m ? null : Money(-t.Prepaid),
+            Payable = document.Stated is not null && t.Payable != t.Gross ? Money(t.Payable) : null,
             CashDiscount = t.CashDiscount is { } cash
                 ? Text.In(language, "doc.Totals.CashDiscount", DocumentFormat.Percent(cash.Percent, language), DocumentFormat.Date(cash.Until, language), Money(cash.Amount), Money(cash.Payable))
                 : null,
@@ -100,7 +111,11 @@ public sealed record DocumentActionsModel(
     string Href,
     IReadOnlyList<DocumentTypeDto> Successors,
     bool InForm = false,
-    string SuccessorHandler = DocumentViewPage.DefaultSuccessorHandler);
+    string SuccessorHandler = DocumentViewPage.DefaultSuccessorHandler)
+{
+    /// <summary>A paper of a partner (W-04) is approved, refused or taken back, never issued: the question names the action.</summary>
+    public bool Received { get; init; }
+}
 
 /// <summary>The contact as its card in the head of the editor shows it.</summary>
 /// <param name="Id">The contact.</param>
@@ -174,6 +189,12 @@ public sealed class DocumentEditorView
     /// <summary>The choices of the fields of the type that are no free text, by their key (<see cref="DocumentPageModel.FieldChoicesAsync"/>).</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<Choice>> FieldChoices { get; init; } = new Dictionary<string, IReadOnlyList<Choice>>();
 
+    /// <summary>The choices of the fields of the lines that are no free text, by their key.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Choice>> LineChoices { get; init; } = new Dictionary<string, IReadOnlyList<Choice>>();
+
+    /// <summary>The chosen values of a line (its cost category) in words; null for none.</summary>
+    public string? ChosenOf(DocumentLineDto line) => DocumentDetailsView.ChosenOf(Type, LineChoices, line);
+
     /// <summary>What the module notes at a line (by its id): it stops nothing.</summary>
     public IReadOnlyDictionary<Guid, string> LineNotes { get; init; } = new Dictionary<Guid, string>();
 
@@ -222,6 +243,14 @@ public sealed class DocumentEditorView
 /// <param name="Model">Its model.</param>
 public sealed record DocumentPanel(string Partial, object Model);
 
+/// <summary>What a module says of a line in the view of its documents (<see cref="DocumentViewPage.LineMarksAsync"/>, W-04: how it fits the order).</summary>
+/// <param name="Text">What it says.</param>
+/// <param name="Tone">How good that is.</param>
+/// <param name="More">What belongs to it (the number of the order); null for nothing.</param>
+/// <param name="Href">The page where it is changed; null when it cannot be.</param>
+/// <param name="Label">What the link says.</param>
+public sealed record DocumentLineMark(string Text, DocumentTone Tone, string? More = null, string? Href = null, string? Label = null);
+
 /// <summary>What the view of a document draws (<c>_DocumentView</c>, <c>_DocumentChain</c>, <c>_DocumentActions</c>).</summary>
 public sealed class DocumentDetailsView
 {
@@ -268,6 +297,18 @@ public sealed class DocumentDetailsView
     /// <summary>What the module adds to the side (V-09: what is open of an invoice); null for nothing.</summary>
     public DocumentPanel? Panel { get; init; }
 
+    /// <summary>What the module puts before the head (W-04: what the checks of an invoice of a supplier found); it says the problems of the document itself.</summary>
+    public DocumentPanel? Lead { get; init; }
+
+    /// <summary>What the module says of a line, by its id.</summary>
+    public IReadOnlyDictionary<Guid, DocumentLineMark> LineMarks { get; init; } = new Dictionary<Guid, DocumentLineMark>();
+
+    /// <summary>The choices of the fields of the lines that are no free text, by their key.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Choice>> LineChoices { get; init; } = new Dictionary<string, IReadOnlyList<Choice>>();
+
+    /// <summary>Where the file is that a paper of a partner came in with (W-04); null for none. Such a type has no PDF of the company.</summary>
+    public string? OriginalHref { get; init; }
+
     /// <summary>The last dispatch of the document in one line (V-11); null for none.</summary>
     public string? Dispatch { get; init; }
 
@@ -293,6 +334,18 @@ public sealed class DocumentDetailsView
         { CashDiscountPercent: > 0m } d => Text.In(Language, "doc.View.Term.Cash", d.PaymentTermDays, DocumentFormat.PercentSign(d.CashDiscountPercent, Language), d.CashDiscountDays),
         _ => Text.In(Language, "doc.View.Term", Document.PaymentTermDays),
     };
+
+    /// <summary>The chosen values of a line (its cost category) in words; null for none.</summary>
+    public string? ChosenOf(DocumentLineDto line) => ChosenOf(Type, LineChoices, line);
+
+    internal static string? ChosenOf(DocumentTypeDto type, IReadOnlyDictionary<string, IReadOnlyList<Choice>> choices, DocumentLineDto line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var chosen = type.LineFields.Where(f => f.Lookup is not null && line.Fields.ContainsKey(f.Key))
+            .Select(f => choices.GetValueOrDefault(f.Key)?.FirstOrDefault(c => c.Value == line.Fields[f.Key].ToString())?.Label)
+            .Where(l => !string.IsNullOrEmpty(l)).ToList();
+        return chosen.Count == 0 ? null : string.Join(" \u00b7 ", chosen);
+    }
 
     /// <summary>The value of a field of the head for people: a date and a number in their language, yes or no.</summary>
     public string FieldText(DocumentFieldDto field)
@@ -380,6 +433,9 @@ public sealed class DocumentLineView
 
     /// <summary>The rate classes with the rate at the date of supply (<c>19 %</c>).</summary>
     public IReadOnlyList<Choice> RateClasses { get; init; } = [];
+
+    /// <summary>The choices of the fields of the type that are no free text (a value list), by their key.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Choice>> FieldChoices { get; init; } = new Dictionary<string, IReadOnlyList<Choice>>();
 
     /// <summary>The fields of the extensions of lines (K-13).</summary>
     public IReadOnlyList<DocumentLineExtensionField> Extensions { get; init; } = [];

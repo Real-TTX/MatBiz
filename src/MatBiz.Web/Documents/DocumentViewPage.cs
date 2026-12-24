@@ -61,6 +61,23 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
     /// <summary>A card of the module in the side, below the actions (V-09: paid and open); null for none.</summary>
     protected virtual Task<DocumentPanel?> PanelAsync(DocumentDto document, CancellationToken ct) => Task.FromResult<DocumentPanel?>(null);
 
+    /// <summary>A card of the module before the head (W-04: what the checks of an invoice of a supplier found); null for none.</summary>
+    protected virtual Task<DocumentPanel?> LeadAsync(DocumentDto document, CancellationToken ct) => Task.FromResult<DocumentPanel?>(null);
+
+    /// <summary>The actions of the state as this page offers them (W-04: no approval while something is missing); all of them by default. The core checks again.</summary>
+    protected virtual Task<IReadOnlyList<DocumentActionDto>> StateActionsAsync(DocumentDto document, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return Task.FromResult(document.Actions);
+    }
+
+    /// <summary>What the module says of the lines, by their ids (W-04: how each fits its order); nothing by default.</summary>
+    protected virtual Task<IReadOnlyDictionary<Guid, DocumentLineMark>> LineMarksAsync(DocumentDto document, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, DocumentLineMark>>(new Dictionary<Guid, DocumentLineMark>());
+
+    /// <summary>Where the file is that a paper of a partner came in with (W-04); null for none.</summary>
+    protected virtual string? OriginalHref(DocumentDto document) => null;
+
     /// <summary>The actions of the module's own buttons beside those of the state (<c>_RecordActions</c>); none by default.</summary>
     protected virtual Task<IReadOnlyList<RecordActionDto>> OwnActionsAsync(DocumentDto document, CancellationToken ct) => Task.FromResult<IReadOnlyList<RecordActionDto>>([]);
 
@@ -157,6 +174,7 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             return NotFound();
         }
 
+        document = document with { Actions = await StateActionsAsync(document, ct) };
         var types = await Documents.TypesAsync(ct);
         var record = new RecordRef(DocumentRecord.Type, Id);
         var contributions = Service<IRecordContributions>();
@@ -187,9 +205,13 @@ public abstract class DocumentViewPage(IServiceProvider services) : DocumentPage
             Attachments = attachments,
             History = await Service<AuditTrail>().HistoryAsync(record, new PageQuery(1, 50), ct),
             Panel = await PanelAsync(document, ct),
+            Lead = await LeadAsync(document, ct),
+            LineMarks = await LineMarksAsync(document, ct),
+            LineChoices = await ChoicesAsync(type.LineFields, document.Lines.Select(l => l.Fields), ct),
+            OriginalHref = type.IsReceived ? OriginalHref(document) : null,
             Dispatch = type.CanBeSent && document.IssuedAt is not null && DocumentDispatchService.Latest(await Service<DocumentDispatchService>().ListAsync(Id, ct)) is { } last ? DispatchView.Line(last) : null,
             ShowsPaper = ShowsPaper,
-            FieldChoices = await FieldChoicesAsync(ct),
+            FieldChoices = await ChoicesAsync(type.Fields, [document.Fields], ct),
             RecordActions = [.. await OwnActionsAsync(document, ct), .. await contributions.ActionsAsync(own ?? record, ct)],
             Tabs = await RecordView.TabsAsync(contributions, own ?? record, [new RecordTabDto("doc.view", type.Name, Icon, href)], attachments is null ? "doc.view" : "doc.attachments", ct),
         };

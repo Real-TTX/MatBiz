@@ -101,7 +101,7 @@ public static class InvoiceMatchRules
 
     /// <summary>Whether <paramref name="result"/> keeps an invoice from being approved without a reason.</summary>
     /// <param name="result">The result of a line.</param>
-    /// <param name="hasOrder">Whether another line of the invoice is for an order: a bill for something nobody orders (rent) deviates from nothing.</param>
+    /// <param name="hasOrder">Whether the invoice is for an order (another line is, or it names one): a bill for something nobody orders (rent) deviates from nothing.</param>
     public static bool IsDeviation(InvoiceMatchResult result, bool hasOrder) =>
         result is InvoiceMatchResult.PriceDeviation or InvoiceMatchResult.QuantityDeviation or InvoiceMatchResult.NotReceived
         || (result == InvoiceMatchResult.NoOrder && hasOrder);

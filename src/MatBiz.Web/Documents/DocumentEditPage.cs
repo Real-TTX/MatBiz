@@ -46,6 +46,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
     /// <summary>What a new document starts with (price mode, validity, texts); net and nothing else unless the module says otherwise.</summary>
     protected virtual DocumentDefaults Defaults => DocumentDefaults.None;
 
+    /// <summary><see cref="Defaults"/>, for a type whose start has to be asked for (W-04: an invoice came in today).</summary>
+    protected virtual Task<DocumentDefaults> DefaultsAsync(CancellationToken ct) => Task.FromResult(Defaults);
+
     /// <summary>A note of the module under a line of the table (W-02: less in stock than the line takes), by the line; it stops nothing.</summary>
     protected virtual Task<IReadOnlyDictionary<Guid, string>> LineNotesAsync(DocumentDto document, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
@@ -112,7 +115,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
             }
             else
             {
-                input = await Editor.PrepareAsync(TypeId, new PrepareInput(contact, null, copyOf), Defaults, ct);
+                input = await Editor.PrepareAsync(TypeId, new PrepareInput(contact, null, copyOf), await DefaultsAsync(ct), ct);
             }
 
             Input = DocumentFormBinder.FromInput(input, await Terms.ListAsync(ct), Language);
@@ -133,6 +136,9 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
 
     /// <summary>Saves the head (a new document as a draft) and opens it again; an old revision saves nothing and shows the stored state.</summary>
     public Task<IActionResult> OnPostSaveAsync(CancellationToken ct) => SaveAsync(then: null, ct);
+
+    /// <summary>"Speichern und prüfen" of a paper of a partner (W-04): saves the head like <see cref="OnPostSaveAsync"/> and opens the view with what was found.</summary>
+    public Task<IActionResult> OnPostReviewAsync(CancellationToken ct) => SaveAsync(then: "view", ct);
 
     /// <summary>"Vorschau": saves the head like <see cref="OnPostSaveAsync"/> and opens the draft again with its pages (V-07, <c>IDocumentOutput</c>).</summary>
     public Task<IActionResult> OnPostPreviewAsync(CancellationToken ct) => SaveAsync(then: "preview", ct);
@@ -405,6 +411,7 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
         return Redirect(then switch
         {
             "preview" => Request.Path + "?id=" + saved.Id + "&preview=true",
+            "view" => ListHref(type) + "/Details?id=" + saved.Id,
             "item" or "text" => ListHref(type) + "/Line?id=" + saved.Id + "&new=" + then,
             { } line when line.StartsWith("line:", StringComparison.Ordinal) => ListHref(type) + "/Line?id=" + saved.Id + "&line=" + line[5..],
             _ => Request.Path + "?id=" + saved.Id,
@@ -958,7 +965,8 @@ public abstract class DocumentEditPage(IServiceProvider services) : DocumentPage
                 .GroupBy(p => p.LineId!.Value)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(p => p.Text).Distinct(StringComparer.Ordinal).ToList()),
             LineNotes = await LineNotesAsync(calculated, ct),
-            FieldChoices = await FieldChoicesAsync(ct),
+            FieldChoices = await ChoicesAsync(type.Fields, [input.Fields], ct),
+            LineChoices = await ChoicesAsync(type.LineFields, input.Lines.Select(l => l.Fields), ct),
             Margin = margin,
             MarginMissing = margin is null ? null : MissingCostText(margin.MissingCost),
             Successors = [.. types.Where(t => t.Predecessors.Contains(TypeId) && t.CanWrite)],

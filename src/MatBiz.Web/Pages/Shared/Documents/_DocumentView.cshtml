@@ -8,7 +8,8 @@
     what other modules offer (_RecordActions); below them the lines over the whole width, then the history and the sums. With ShowsPaper the first page
     of the paper stands under the head. A draft says above everything what is still missing or worth a look before the issue; the module may add a card to the
     side (Panel). Amounts, percents and quantities with their unit never break (DocumentFormat writes non-breaking spaces, the cells are mat-nowrap).
-    A type without prices (W-02: a delivery note) shows none, nor tax, terms and sums; goods show where they go.
+    A type without prices (W-02: a delivery note) shows none, nor tax, terms and sums; goods show where they go. A paper of a partner (Type.IsReceived, W-04)
+    has the file it came in with instead of a PDF of the company, and what its module found (Lead) instead of the problems.
 *@
 @{
     var d = Model.Document;
@@ -29,7 +30,9 @@
     string Problem(DocumentProblemDto p) => p.LineId is { } line && d.Lines.Where(l => l.Kind == DocumentLineKind.Item).ToList().FindIndex(l => l.Id == line) is >= 0 and var at
         ? L["doc.View.Problem.Line", at + 1, p.Text].Value
         : p.Text;
-    var problems = d.Phase == DocumentPhase.Draft && Model.Type.CanWrite ? d.Problems : [];
+    var problems = d.Phase == DocumentPhase.Draft && Model.Type.CanWrite && Model.Lead is null ? d.Problems : [];
+    var received = Model.Type.IsReceived;
+    var fields = Model.Type.Fields.Where(f => d.Fields.ContainsKey(f.Key) && (!f.Fixed || Model.FieldChoices.ContainsKey(f.Key))).ToList();
 }
 <div class="mat-cols" data-doc-view>
     @if (problems.Count > 0)
@@ -53,23 +56,27 @@
         </div>
     }
     <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        @if (Model.Lead is { } lead)
+        {
+            <partial name="@lead.Partial" model="lead.Model" />
+        }
         <div class="mat-card">
             <div class="mat-card__head"><h2 class="mat-card__title">@L["doc.Head.Title"]</h2></div>
             <div class="mat-card__body">
                 <dl class="mat-kv">
-                    <dt>@L["doc.Head.Contact"]</dt>
+                    <dt>@L[received ? "doc.Head.Supplier" : "doc.Head.Contact"]</dt>
                     <dd><strong>@(d.Contact?.Name ?? "\u2013")</strong>@if (d.Contact?.Number is { Length: > 0 } number)
                         {
                             <span class="mat-text-muted mat-mono"> · @number</span>
                         }</dd>
-                    @if (d.Contact?.ContactPerson is { Length: > 0 } person)
+                    @if (!received && d.Contact?.ContactPerson is { Length: > 0 } person)
                     {
                         <dt>@L["doc.Head.Person"]</dt>
                         <dd>@person</dd>
                     }
                     @if (priced)
                     {
-                        <dt>@L["doc.Head.Billing"]</dt>
+                        <dt>@L[received ? "doc.Head.Address" : "doc.Head.Billing"]</dt>
                         <dd>@Address(d.BillingAddress)</dd>
                     }
                     @if (!bought && (d.ShippingAddress is not null || !priced))
@@ -77,12 +84,18 @@
                         <dt>@L["doc.Head.Shipping"]</dt>
                         <dd>@Address(d.ShippingAddress ?? d.BillingAddress)</dd>
                     }
+                    @foreach (var field in fields.Where(f => received && f.Type != DocumentFieldType.Date).Take(1))
+                    {
+                        @* what the paper is called stands before its dates *@
+                        <dt>@field.Label</dt>
+                        <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
+                    }
                     <dt>@L["doc.Head.DocumentDate"]</dt>
                     <dd>@DocumentFormat.Date(d.DocumentDate, language)</dd>
                     @if (d.SupplyDate is { } supply)
                     {
                         <dt>@L[priced ? "doc.Head.SupplyDate" : bought ? "doc.Fact.ReceiptDate" : "doc.Fact.DeliveryDate"]</dt>
-                        <dd>@DocumentFormat.Date(supply, language)</dd>
+                        <dd>@DocumentFormat.Date(supply, language)@(received && d.SupplyDateTo is { } to && to != supply ? " \u2013 " + DocumentFormat.Date(to, language) : null)</dd>
                     }
                     @if (d.ValidUntil is { } until)
                     {
@@ -94,7 +107,7 @@
                         <dt>@L["doc.Side.Due"]</dt>
                         <dd>@DocumentFormat.Date(due, language)</dd>
                     }
-                    @foreach (var field in Model.Type.Fields.Where(f => f.Type == DocumentFieldType.Date && d.Fields.ContainsKey(f.Key)))
+                    @foreach (var field in fields.Where(f => f.Type == DocumentFieldType.Date))
                     {
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
@@ -121,7 +134,7 @@
                         <dt>@L["doc.Head.Subject"]</dt>
                         <dd>@subject</dd>
                     }
-                    @foreach (var field in Model.Type.Fields.Where(f => f.Type != DocumentFieldType.Date && d.Fields.ContainsKey(f.Key) && !(Model.FieldChoices.TryGetValue(f.Key, out var offered) && offered.Count == 0)))
+                    @foreach (var field in fields.Where(f => f.Type != DocumentFieldType.Date && !(Model.FieldChoices.TryGetValue(f.Key, out var offered) && offered.Count == 0)).Skip(received ? 1 : 0))
                     {
                         <dt>@field.Label</dt>
                         <dd data-doc-field="@field.Key">@Model.FieldText(field)</dd>
@@ -165,7 +178,14 @@
                 {
                     <a class="mat-btn mat-btn--secondary mat-btn--block" href="@Model.EditHref">@UiHtml.Icon("edit")<span>@L["doc.View.Edit"]</span></a>
                 }
-                <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=pdf" target="_blank" rel="noopener" data-doc-pdf>@UiHtml.Icon("download")<span>@L["doc.View.Pdf"]</span></a>
+                @if (!received)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=pdf" target="_blank" rel="noopener" data-doc-pdf>@UiHtml.Icon("download")<span>@L["doc.View.Pdf"]</span></a>
+                }
+                else if (Model.OriginalHref is { } original)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--block" href="@original" download data-doc-original>@UiHtml.Icon("download")<span>@L["doc.View.Original"]</span></a>
+                }
                 @if (Model.Type.SupportsEInvoice && d.IssuedAt is not null && d.EInvoiceFormat != EInvoiceFormat.None)
                 {
                     <a class="mat-btn mat-btn--secondary mat-btn--block" href="/doc/File?id=@d.Id&amp;kind=xml" data-doc-xml>@UiHtml.Icon("file-text")<span>@L["doc.Head.EInvoice"]</span></a>
@@ -174,7 +194,7 @@
                 {
                     <partial name="_RecordActions" model="next" view-data="wide" />
                 }
-                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler)" />
+                <partial name="/Pages/Shared/Documents/_DocumentActions.cshtml" model="new DocumentActionsModel(d, Model.Href, Model.Successors, SuccessorHandler: Model.SuccessorHandler) { Received = received }" />
                 @if (offered.Count > 0)
                 {
                     <partial name="_RecordActions" model="offered" view-data="wide" />
@@ -230,6 +250,14 @@
                                 @if (line.Description is { Length: > 0 } description)
                                 {
                                     <div class="mat-small mat-text-muted">@description</div>
+                                }
+                                @if (Model.ChosenOf(line) is { } chosen)
+                                {
+                                    <div class="mat-small mat-text-muted">@chosen</div>
+                                }
+                                @if (Model.LineMarks.TryGetValue(line.Id, out var mark))
+                                {
+                                    <div class="mat-small" data-doc-mark="@mark.Tone"><span class="@DocumentFormat.Pill(mark.Tone)">@mark.Text</span>@if (mark.More is { } more) { <span class="mat-text-muted mat-mono mat-nowrap"> @more</span> }@if (mark.Href is { } change) { <text> </text><a class="mat-nowrap" href="@change">@mark.Label</a> }</div>
                                 }
                             </div>
                         </td>

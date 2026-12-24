@@ -123,6 +123,9 @@ public sealed record ReadInvoiceLine
 
     public decimal PriceQuantity { get; init; } = 1m;
 
+    /// <summary>What the discounts (below zero) and extra costs (above zero) of the line add to quantity times price (BG-27, BG-28).</summary>
+    public decimal Adjustment { get; init; }
+
     /// <summary>The net amount after discounts and extra costs of the line (BT-131).</summary>
     public decimal Net { get; init; }
 
