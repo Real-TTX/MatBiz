@@ -191,7 +191,9 @@ public sealed class SupplierInvoiceTests(PurchasingFactory app)
     {
         var (company, admin) = await app.CompanyAsync();
         var supplier = await app.VendorAsync(admin);
-        ItemDto[] items = [await app.ItemAsync(admin, "Lautsprecher", 100m), await app.ItemAsync(admin, "Kabel", 7.5m)];
+        ItemDto[] items = [await app.ItemAsync(admin, "Lautsprecher"), await app.ItemAsync(admin, "Kabel")];
+        await app.ConditionAsync(admin, supplier, items[0], 100m);
+        await app.ConditionAsync(admin, supplier, items[1], 7.5m);
         var order = await app.PlacedAsync(admin, supplier, (items[0], 2m), (items[1], 10m));
         await app.ReceiveAsync(admin, order);
 
