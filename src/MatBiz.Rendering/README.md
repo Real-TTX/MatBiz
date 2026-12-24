@@ -18,9 +18,13 @@ dem Inhalt, dazu die Seiten als PNG für die Vorschau.
   in ein PDF/A-3 (`DocumentPdf.Render(…, pdfA: true)`), `EInvoiceRules.Check` nennt vorher fehlende Pflichtangaben und Summen, die nicht
   aufgehen (`EInvoiceFinding`, Texte deutsch und englisch in `Resources/einvoice.*.json`). Das Wertemodell `EInvoiceData` trägt nur fertig
   gerechnete Nettowerte; `Embed` arbeitet in einem Ordner unter dem Temp-Pfad (im Container beschreibbar).
+- E-Rechnung lesen (Paket W-04, `EInvoiceReader.Read(bytes, options, ct)` → `ReadInvoice` oder `null`): XML in CII (auch ZUGFeRD 1) und UBL, das XML in
+  einer PDF, sonst Nummer, Datum, Summe und Steuer aus dem Text der ersten drei Seiten als Vermutung (`IsExact` false). Gelesen werden Dateien von
+  Fremden: keine DTD, keine externen Entitäten, Grenzen für Größe, Tiefe, Elemente, Zeilen, Seiten, Anhänge und entpackte Menge (`EInvoiceReadOptions`);
+  Bilder werden nie entpackt. Eine kaputte Datei ist `null`, kein Fehler; nur ein Abbruch wirft. Beträge einer Gutschrift sind immer negativ.
 - `RenderingSetup.Configure()` setzt einmal die Lizenzangabe von QuestPDF (Community-Lizenz, Entscheidung des Inhabers).
 
-Das Paket kennt kein MatBiz-Projekt, kein EF Core und kein ASP.NET, nur QuestPDF und ZUGFeRD-csharp in fester Version. Die Version steht von Hand in
+Das Paket kennt kein MatBiz-Projekt, kein EF Core und kein ASP.NET, nur QuestPDF, ZUGFeRD-csharp und PdfPig in fester Version. Die Version steht von Hand in
 `MatBiz.Rendering.csproj`; `domain.yml` veröffentlicht sie wie `MatBiz.Domain`.
 
 Im Container braucht der Zeichner `fontconfig`, eine Schrift mit allen deutschen Buchstaben (`fonts-dejavu-core`) und Lato als Systemschrift

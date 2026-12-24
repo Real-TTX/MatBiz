@@ -4,7 +4,8 @@
     MatBiz.Rendering: the paper of a document (V-07) – the PDF in a window envelope after DIN 5008 with three designs, a logo and a footer, and
     the pages as images for a preview; and the e-invoice after EN 16931 (V-08, EInvoicing/: ZUGFeRD, XRechnung). It draws a print model of plain
     values (PrintDocument, PrintStationery) and writes a model of plain values (EInvoiceData); every sum arrives computed, so nothing is calculated
-    here. It knows no MatBiz project, no EF Core and no ASP.NET, only QuestPDF and ZUGFeRD-csharp in fixed versions: MatBill and
+    here. It reads the e-invoices of others too (W-04, EInvoiceReader). It knows no MatBiz project, no EF Core and no ASP.NET, only QuestPDF,
+    ZUGFeRD-csharp and PdfPig in fixed versions: MatBill and
     MatBillDesktop can take it later without pulling MatBiz in (README, decision 2; MatDesign docs/DOMAIN-PACKAGES.md).
 
     The server takes it as a project (MatBiz.Kernel), every other app as the NuGet package MatBiz.Rendering. The version is set here by hand.
@@ -20,13 +21,17 @@
 
     <IsPackable>true</IsPackable>
     <PackageId>MatBiz.Rendering</PackageId>
-    <Description>The paper of MatBiz documents: PDF after DIN 5008 (window envelope, three designs, logo, footer) and page images, drawn with QuestPDF from a print model of plain values; the e-invoice after EN 16931 (ZUGFeRD, XRechnung) from a model of plain values.</Description>
+    <Description>The paper of MatBiz documents: PDF after DIN 5008 (window envelope, three designs, logo, footer) and page images, drawn with QuestPDF from a print model of plain values; the e-invoice after EN 16931 (ZUGFeRD, XRechnung) written from a model of plain values and read from files of others.</Description>
     <RepositoryUrl>https://github.com/Real-TTX/MatBiz</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/Real-TTX/MatBiz/tree/next/src/MatBiz.Rendering</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBiz.Rendering.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
@@ -45,6 +50,8 @@
     <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
     <!-- the Swiss QR-bill (X-04, SwissQrBill.cs): text of the QR code, references, check of the guidelines and the QR code as SVG (MIT, no SkiaSharp) -->
     <PackageReference Include="Codecrete.SwissQRBill.Core" Version="3.5.1" />
+    <!-- reading the invoices of suppliers (W-04, EInvoiceReader): the files inside a PDF and the text of its pages (Apache-2.0, managed code only) -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
 </Project>
