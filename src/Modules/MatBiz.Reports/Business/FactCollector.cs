@@ -10,6 +10,7 @@ using MatBiz.Domain.Reports;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Events;
 using MatBiz.Kernel.Hosting;
+using MatBiz.Kernel.Modules;
 using MatBiz.Reports.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,8 +20,8 @@ namespace MatBiz.Reports.Business;
 /// <summary>
 /// Fills <c>reports.Fact</c>, from an event or by reading everything anew. What a document brings follows from the document alone, so writing is comparing: a
 /// step of a document that is there already and says the same stays as it is, anything else is put in its place. One writer per company at a time
-/// (<see cref="HoldAsync"/>), so an event and a rebuild that meet at the same document write it once. A step is never taken away: a rebuild that read an order
-/// before it was cancelled leaves alone what the cancellation wrote.
+/// (<see cref="HoldAsync"/>), so an event and a rebuild that meet at the same document write it once. A step is never taken away, and an invoice that was cancelled stays so:
+/// a rebuild that read a document before it was cancelled leaves alone what the cancellation wrote, and so does the event of the issue when it comes last.
 /// </summary>
 internal sealed class FactCollector(ReportScope scope)
 {
@@ -39,20 +40,17 @@ internal sealed class FactCollector(ReportScope scope)
 
     /// <summary>
     /// Reads every document of the modules that are on (or only of <paramref name="moduleId"/>) and writes what is missing or different. It works as the system
-    /// of the company: the figures are the same whoever has them read. What came from a module that is off stays: its documents did not change.
+    /// of the company: the figures are the same whoever has them read. What came from a module that is off stays: its documents did not change. Reading everything leaves a mark
+    /// before and after (<see cref="ReadMark"/>), so a read that was cut off is known and <see cref="ReadJob"/> does it again.
     /// </summary>
     public async Task<RebuildDto> RebuildAsync(string? moduleId, CancellationToken ct)
     {
         var company = scope.RequireCompany();
         using (scope.Host.RunAs(BizActor.System(company)))
         {
+            var round = moduleId is null ? await OpenAsync(ct) : (int?)null;
             var sources = Sources().Where(s => (moduleId is null || s.ModuleId == moduleId) && scope.IsOn(s.ModuleId)).ToList();
-            if (sources.Count == 0)
-            {
-                return new RebuildDto(0, 0);
-            }
-
-            var windows = await WindowsAsync(ct);
+            var windows = sources.Count == 0 ? [] : await WindowsAsync(ct);
             var (documents, changed) = (0, 0);
             foreach (var source in sources)
             {
@@ -67,8 +65,39 @@ internal sealed class FactCollector(ReportScope scope)
                 }
             }
 
+            if (round is { } mine)
+            {
+                // unless somebody began anew meanwhile: then theirs is the one that counts
+                var now = scope.Host.Clock.GetUtcNow().UtcDateTime;
+                await scope.Db.ReadMark.Where(m => m.Round == mine).ExecuteUpdateAsync(s => s.SetProperty(m => m.DoneDate, now), ct);
+            }
+
             return new RebuildDto(documents, changed);
         }
+    }
+
+    /// <summary>Whether everything was read, so the figures are complete.</summary>
+    public Task<bool> IsReadAsync(CancellationToken ct) => scope.Db.ReadMark.AsNoTracking().AnyAsync(m => m.DoneDate != null, ct);
+
+    /// <summary>Marks that everything is still to be read; returns the round the reader closes when it is through.</summary>
+    private async Task<int> OpenAsync(CancellationToken ct)
+    {
+        var db = scope.Db;
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await HoldAsync(ct);
+        var mark = await db.ReadMark.SingleOrDefaultAsync(ct);
+        if (mark is null)
+        {
+            db.Add(mark = new ReadMark());
+        }
+
+        mark.Round++;
+        mark.DoneDate = null;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        db.ChangeTracker.Clear();
+        return mark.Round;
     }
 
     /// <summary>Every source, each asked of the contracts of the module that is on in the company that acts.</summary>
@@ -150,6 +179,14 @@ internal sealed class FactCollector(ReportScope scope)
             var kind = step.Facts[0].Kind;
             if (stored.GetValueOrDefault((kind, step.DocumentId, step.Step)) is { } there)
             {
+                if (there.Any(f => !f.Stands))
+                {
+                    foreach (var fact in step.Facts)
+                    {
+                        fact.Stands = false;
+                    }
+                }
+
                 if (there.Count == step.Facts.Count && there.Zip(step.Facts).All(p => p.First.Says(p.Second)))
                 {
                     continue;
@@ -188,6 +225,24 @@ internal sealed class FactCollector(ReportScope scope)
 internal sealed class FactHandler(FactCollector collector) : IEventHandler
 {
     public Task HandleAsync(EventEnvelope envelope, CancellationToken ct) => collector.HandleAsync(envelope, ct);
+}
+
+/// <summary>
+/// Reads everything while that is still to be done: the module was switched on and the server stopped before all was read, or a core module came with an update and its start was cut
+/// off. The first look is right after a start. Everything read, it is one small question.
+/// </summary>
+internal sealed class ReadJob(FactCollector collector) : IModuleJob
+{
+    /// <summary>The pause before the next try when reading failed.</summary>
+    public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        if (!await collector.IsReadAsync(ct))
+        {
+            await collector.RebuildAsync(null, ct);
+        }
+    }
 }
 
 /// <summary>Another module was switched on: what happened there in the meantime nobody told, so it is read.</summary>

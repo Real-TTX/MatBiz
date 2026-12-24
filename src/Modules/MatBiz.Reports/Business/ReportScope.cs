@@ -18,6 +18,9 @@ internal sealed class ReportScope(IServiceProvider services, ReportsDbContext db
     /// <summary>The right of the module contacts to read their names.</summary>
     public const string ReadContacts = "contacts.read";
 
+    /// <summary>The right of the module items to read the catalogue.</summary>
+    public const string ReadItems = "items.read";
+
     private (long Company, CompanyDto Dto)? _company;
 
     public ReportsDbContext Db => db;
@@ -38,6 +41,9 @@ internal sealed class ReportScope(IServiceProvider services, ReportsDbContext db
 
     /// <summary>Whether the one who acts may see the names of customers.</summary>
     public bool SeesContacts => Actor.Has(ReadContacts);
+
+    /// <summary>Whether the one who acts may choose an item. The name of one that stands on a document comes with the right to read that document.</summary>
+    public bool SeesItems => Actor.Has(ReadItems);
 
     /// <summary>Stops a call without a company.</summary>
     public long RequireCompany() => Actor.CompanyId ?? throw new BizException("no_company", "kernel.Error.NoCompany");

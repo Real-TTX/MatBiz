@@ -80,12 +80,14 @@ public sealed class ReportsModule : BizModule
 
         // every event that tells of a document one of the sources reads (FactCollector); a new kind of value adds its events here
         .On<FactHandler>(InvoicingEvents.InvoiceIssued)
+        .On<FactHandler>(InvoicingEvents.InvoiceCancelled)
         .On<FactHandler>(InvoicingEvents.CreditNoteIssued)
         .On<FactHandler>(SalesEvents.OrderConfirmed)
         .On<FactHandler>(SalesEvents.OrderCancelled)
         .On<FactHandler>(PaymentsEvents.PaymentRecorded)
         .On<FactHandler>(PaymentsEvents.PaymentReversed)
         .On<SourceEnabledHandler>(ModuleEvents.Enabled)
+        .Job<ReadJob>(ReadJob.Every)
         .Database<ReportsDbContext>()
         .ExportSource<FactExport>()
         .Tile<RevenueTile>()
@@ -105,10 +107,13 @@ public sealed class ReportsModule : BizModule
             sp.GetRequiredService<IBizHost>().Actor.Has(Read) ? await sp.GetRequiredService<ReportService>().FactsDefinitionAsync(null, ct) : null));
     }
 
-    /// <summary>Everything that was issued, ordered and paid before the module was there, or while it was off.</summary>
+    /// <summary>
+    /// Everything that was issued, ordered and paid before the module was there, or while it was off. It is read to its end, also when the one who switched it on closes the page or a
+    /// proxy gives up waiting; when the server stops meanwhile, <see cref="ReadJob"/> goes on after the start.
+    /// </summary>
     public override async Task OnEnabledAsync(ModuleEnableContext context, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        await context.Services.GetRequiredService<FactCollector>().RebuildAsync(null, ct);
+        await context.Services.GetRequiredService<FactCollector>().RebuildAsync(null, CancellationToken.None);
     }
 }

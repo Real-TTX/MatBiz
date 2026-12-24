@@ -37,6 +37,9 @@ public sealed class ReportService
     /// <summary>Whether the one who acts may see customers in the reports.</summary>
     public bool SeesContacts => _scope.SeesContacts;
 
+    /// <summary>Whether the one who acts may choose an item for a view.</summary>
+    public bool SeesItems => _scope.SeesItems;
+
     /// <summary>The month the fiscal year of the company starts with, 1 to 12.</summary>
     public int FiscalYearStart => _scope.FiscalStart;
 
@@ -60,9 +63,17 @@ public sealed class ReportService
         return kinds.Count > 0 && await _scope.Db.Fact.AsNoTracking().AnyAsync(f => kinds.Contains(f.Kind), ct);
     }
 
+    /// <summary>Whether older documents are still being read, so that the figures are not complete yet (<see cref="ReadMark"/>).</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    public async Task<bool> ReadingAsync(CancellationToken ct = default)
+    {
+        _scope.Demand(ReportsModule.Read);
+        return !await _collector.IsReadAsync(ct);
+    }
+
     /// <summary>
-    /// The figures of <paramref name="period"/> with the period before and the same one a year earlier: while the period runs both only up to the same day. The figures the
-    /// one who acts may not see are left out.
+    /// The figures of <paramref name="period"/> with the period before and the same one a year earlier: while the period runs both only up to the same day, and what is dated ahead of
+    /// today is in the figure, not in its change. The figures the one who acts may not see are left out.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>period_invalid</c>.</exception>
     public async Task<SummaryDto> SummaryAsync(PeriodInput? period, CancellationToken ct = default)
@@ -75,7 +86,7 @@ public sealed class ReportService
         var currency = (await _scope.CompanyAsync(ct)).Currency;
         var measures = _scope.Measures();
         var kinds = _scope.Kinds();
-        var totals = kinds.Count == 0 ? new Dictionary<FactKind, Totals[]>() : await _facts.TotalsAsync(kinds, currency, span, previous, lastYear, ct);
+        var totals = kinds.Count == 0 ? new Dictionary<FactKind, Comparison>() : await _facts.TotalsAsync(kinds, currency, span, today, previous, lastYear, ct);
         return new SummaryDto
         {
             Period = _scope.PeriodOf(span, period?.Kind ?? PeriodKind.Month, today),
@@ -89,17 +100,18 @@ public sealed class ReportService
                 .. measures.Select(m =>
                 {
                     var sums = totals[m.Kind];
-                    var (value, before, year) = (sums[0].Of(m), sums[1].Of(m), sums[2].Of(m));
-                    return new FigureDto(m.Name, Text.In(_scope.Language, m.TitleKey), value, before, year)
+                    var (toDate, before, year) = (sums.ToDate.Of(m), sums.Previous.Of(m), sums.LastYear.Of(m));
+                    return new FigureDto(m.Name, Text.In(_scope.Language, m.TitleKey), sums.Now.Of(m), before, year)
                     {
                         IsCount = m.IsCount,
-                        PreviousChange = value is { } a ? PeriodRules.Change(a, before) : null,
-                        LastYearChange = value is { } b ? PeriodRules.Change(b, year) : null,
+                        PreviousChange = toDate is { } a ? PeriodRules.Change(a, before) : null,
+                        LastYearChange = toDate is { } b ? PeriodRules.Change(b, year) : null,
                     };
                 }),
             ],
-            CancelledInvoices = totals.TryGetValue(FactKind.Revenue, out var revenue) ? revenue[0].Cancelled : 0,
+            CancelledInvoices = totals.TryGetValue(FactKind.Revenue, out var revenue) ? revenue.Now.Cancelled : 0,
             LeftOut = kinds.Count == 0 ? 0 : await _facts.LeftOutAsync(kinds, currency, span, null, ct),
+            Reading = await ReadingAsync(ct),
         };
     }
 
@@ -143,7 +155,7 @@ public sealed class ReportService
                     p.Bucket.Span.From,
                     p.Bucket.Span.To,
                     ReportText.Point(p.Bucket.Span, span, points, _scope.FiscalStart, _scope.Language),
-                    p.Bucket.Span.From > today && p.Now.Value(figure) == 0m ? null : p.Now.Value(figure),
+                    p.ValueOf(figure, today),
                     p.Earlier?.Value(figure),
                     PeriodRules.Runs(p.Bucket.Span, today))),
             ]);
@@ -213,13 +225,25 @@ public sealed class ReportService
 
     /// <summary>
     /// Reads every document of the modules that are on again and writes what is missing or different; the figures stay the same when nothing was. Needs
-    /// <see cref="ReportsModule.Manage"/>.
+    /// <see cref="ReportsModule.Manage"/>. Once begun it is read to its end, also when the caller does not wait for the answer.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public Task<RebuildDto> RebuildAsync(CancellationToken ct = default)
     {
         _scope.Demand(ReportsModule.Manage);
-        return _collector.RebuildAsync(null, ct);
+        ct.ThrowIfCancellationRequested();
+        return _collector.RebuildAsync(null, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// The points of a chart that are drawn: all up to the last one that began by today or has a value already (a document may be dated ahead). One without a value before that has
+    /// none to show, but its place. Every chart of the reports goes by this, so none hides what the figure beside it contains.
+    /// </summary>
+    /// <param name="points">The values of the points in their order; null for one that lies ahead without a document.</param>
+    public static IReadOnlyList<decimal?> Drawn(IEnumerable<decimal?> points)
+    {
+        var all = points.ToList();
+        return all[..(all.FindLastIndex(p => p is not null) + 1)];
     }
 
     /// <summary>The points that suit <paramref name="span"/>: days up to five weeks, weeks up to a quarter and a bit, then months, quarters for more than two years.</summary>
@@ -298,10 +322,11 @@ public sealed class ReportService
     private async Task<IReadOnlyList<RankingRowDto>> TopAsync(bool items, PeriodInput? period, int? take, CancellationToken ct)
     {
         var revenue = _scope.Require(ReportMeasures.Revenue);
-        var span = _scope.SpanOf(period, await _scope.TodayAsync(ct));
+        var today = await _scope.TodayAsync(ct);
+        var span = _scope.SpanOf(period, today);
         var facts = _facts.Facts(revenue.Kind, (await _scope.CompanyAsync(ct)).Currency);
         var total = await FactQueries.TotalAsync(facts, span, ct);
-        var rows = await FactQueries.LargestAsync(facts, items, false, span, null, true, Math.Clamp(take ?? _scope.TopCount, 1, ReportsModule.MaxTopCount), ct);
+        var rows = await FactQueries.LargestAsync(facts, items, false, span, today, null, true, Math.Clamp(take ?? _scope.TopCount, 1, ReportsModule.MaxTopCount), ct);
 
         // who gave back as much as they bought is no best customer
         rows = [.. rows.Where(r => r.Now.Amount > 0m)];

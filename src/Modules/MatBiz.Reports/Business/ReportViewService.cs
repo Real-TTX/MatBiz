@@ -71,8 +71,8 @@ public sealed class ReportViewService
     /// <param name="id">The view to change; null for a new one.</param>
     /// <param name="ct">Cancels.</param>
     /// <exception cref="BizException">
-    /// <c>forbidden</c>, <c>no_person</c>, <c>not_found</c>, <c>required</c>, <c>too_long</c>, <c>name_taken</c>, <c>only_owner</c> and what <see cref="RunAsync(ViewDefinition, CancellationToken)"/>
-    /// refuses.
+    /// <c>forbidden</c> (also for a view that is by customer or for one item, stored so or to be, without the right to read those), <c>no_person</c>, <c>not_found</c>, <c>required</c>,
+    /// <c>too_long</c>, <c>name_invalid</c>, <c>name_taken</c>, <c>only_owner</c> and what <see cref="RunAsync(ViewDefinition, CancellationToken)"/> refuses.
     /// </exception>
     /// <exception cref="BizConflictException">Somebody changed it meanwhile.</exception>
     public async Task<ViewDto> SaveAsync(ViewInput input, Guid? id = null, CancellationToken ct = default)
@@ -81,6 +81,17 @@ public sealed class ReportViewService
         _scope.Demand(ReportsModule.Read);
         var person = _scope.Actor.PersonId ?? throw new BizException("no_person", "lists.Error.NoPerson");
         var row = id is { } known ? await EditableAsync(known, input.Revision, ct) : new View { OwnerAccountId = person };
+        if (id is not null)
+        {
+            // what one may not read one does not see, so one would change it without knowing; one's own view may get another figure when the old one is out of reach
+            var stored = DefinitionOf(row);
+            DemandReads(stored);
+            if (row.OwnerAccountId != person && Measure.Find(stored.Measure) is not null)
+            {
+                _scope.Require(stored.Measure);
+            }
+        }
+
         if (input.Shared)
         {
             _scope.Demand(ReportsModule.Manage);
@@ -101,10 +112,18 @@ public sealed class ReportViewService
             throw new BizException("too_long", "reports.Error.NameTooLong", View.NameLength) { Field = nameof(ViewInput.Name) };
         }
 
+        if (name.Any(char.IsControl))
+        {
+            throw new BizException("name_invalid", "reports.Error.NameInvalid") { Field = nameof(ViewInput.Name) };
+        }
+
         var definition = Clean(input.Definition);
+        DemandReads(definition);
         var plan = await PlanAsync(definition, ct);
         var lower = name.ToLowerInvariant();
-        var others = _scope.Db.View.AsNoTracking().Where(v => v.Id != row.Id && ((input.Shared && v.Shared) || v.OwnerAccountId == row.OwnerAccountId));
+
+        // the shared ones among themselves, one's own among themselves: a name says nothing about a view the other does not see
+        var others = _scope.Db.View.AsNoTracking().Where(v => v.Id != row.Id && (input.Shared ? v.Shared : !v.Shared && v.OwnerAccountId == row.OwnerAccountId));
         if (await others.AnyAsync(v => v.Name.ToLower() == lower, ct))
         {
             throw Taken(name);
@@ -152,18 +171,18 @@ public sealed class ReportViewService
 
     /// <summary>
     /// What <paramref name="definition"/> shows now: its rows, their total and the chart. A comparison goes up to the same day while the period runs, so the rows
-    /// compared add up to the total compared.
+    /// compared add up to the total compared; what is dated ahead of today is in the values, not in their change.
     /// </summary>
     /// <exception cref="BizException">
-    /// <c>measure_unknown</c>, <c>forbidden</c> (its module is off, a right is missing), <c>group_invalid</c>, <c>compare_invalid</c>, <c>display_invalid</c>, <c>period_invalid</c>,
-    /// <c>too_many_points</c>.
+    /// <c>measure_unknown</c>, <c>forbidden</c> (its module is off, a right is missing), <c>group_invalid</c>, <c>filter_invalid</c>, <c>compare_invalid</c>, <c>display_invalid</c>,
+    /// <c>period_invalid</c>, <c>too_many_points</c>.
     /// </exception>
     public async Task<ReportResultDto> RunAsync(ViewDefinition definition, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(definition);
         _scope.Demand(ReportsModule.Read);
         var plan = await PlanAsync(Clean(definition), ct);
-        var rows = plan.OverTime ? await PointsAsync(plan, ct) : await GroupsAsync(plan, ct);
+        var (rows, toDate) = plan.OverTime ? await PointsAsync(plan, ct) : await GroupsAsync(plan, ct);
         return new ReportResultDto
         {
             Period = _scope.PeriodOf(plan.Span, KindOf(plan), plan.Today),
@@ -172,9 +191,10 @@ public sealed class ReportViewService
             IsCount = plan.Measure.IsCount,
             Columns = Columns(plan),
             Rows = rows,
-            Total = rows.Count == 0 ? null : TotalOf(plan, rows),
+            Total = rows.Count == 0 ? null : TotalOf(plan, rows, toDate),
             Chart = Chart(plan, rows),
             LeftOut = await _facts.LeftOutAsync([plan.Measure.Kind], plan.Currency, plan.Span, plan.Filter, ct),
+            Reading = await _reports.ReadingAsync(ct),
         };
     }
 
@@ -235,6 +255,24 @@ public sealed class ReportViewService
         _ => PeriodKind.Custom,
     };
 
+    /// <summary>Stops one who may not read what <paramref name="definition"/> is made for: customers, or a certain item.</summary>
+    /// <exception cref="BizException"><c>forbidden</c>.</exception>
+    private void DemandReads(ViewDefinition definition)
+    {
+        if (!_scope.SeesContacts && OfContacts(definition))
+        {
+            throw new BizException(Kernel.Hosting.BizActor.ForbiddenCode, "reports.Error.ContactsForbidden") { Field = nameof(ViewDefinition.GroupBy) };
+        }
+
+        if (!_scope.SeesItems && definition.ItemId is not null)
+        {
+            throw new BizException(Kernel.Hosting.BizActor.ForbiddenCode, "reports.Error.ItemsForbidden") { Field = nameof(ViewDefinition.ItemId) };
+        }
+    }
+
+    /// <summary>Whether a view tells of customers: by its rows, or by being about one of them.</summary>
+    private static bool OfContacts(ViewDefinition definition) => definition.GroupBy == ReportGroups.Contact || definition.ContactId is not null;
+
     /// <summary>Checks <paramref name="definition"/> and works out what is to be read.</summary>
     private async Task<Plan> PlanAsync(ViewDefinition definition, CancellationToken ct)
     {
@@ -245,7 +283,7 @@ public sealed class ReportViewService
             throw Invalid("group_invalid", "reports.Error.Group", nameof(ViewDefinition.GroupBy));
         }
 
-        if ((definition.GroupBy == ReportGroups.Contact || definition.ContactId is not null) && !_scope.SeesContacts)
+        if (OfContacts(definition) && !_scope.SeesContacts)
         {
             throw Invalid(Kernel.Hosting.BizActor.ForbiddenCode, "reports.Error.ContactsForbidden", nameof(ViewDefinition.GroupBy));
         }
@@ -253,6 +291,11 @@ public sealed class ReportViewService
         if ((definition.ItemId is not null && !measure.Groups.Contains(ReportGroups.Item)) || (definition.TaxCase is not null && !measure.Groups.Contains(ReportGroups.TaxCase)))
         {
             throw Invalid("filter_invalid", "reports.Error.Filter", definition.ItemId is not null ? nameof(ViewDefinition.ItemId) : nameof(ViewDefinition.TaxCase));
+        }
+
+        if (definition.TaxCase is { } tax && !FactList.IsTaxCase(tax))
+        {
+            throw Invalid("filter_invalid", "reports.Error.TaxCase", nameof(ViewDefinition.TaxCase));
         }
 
         var overTime = definition.GroupBy is ReportGroups.Month or ReportGroups.Quarter;
@@ -288,63 +331,65 @@ public sealed class ReportViewService
             definition, measure, span, earlier, today, grain, overTime, (await _scope.CompanyAsync(ct)).Currency, new FactFilter(definition.ContactId, definition.ItemId, definition.TaxCase));
     }
 
-    private async Task<IReadOnlyList<ReportRowDto>> PointsAsync(Plan plan, CancellationToken ct)
+    /// <summary>The rows over time, and what they add up to by today: that is what the total compares.</summary>
+    private async Task<(IReadOnlyList<ReportRowDto> Rows, decimal ToDate)> PointsAsync(Plan plan, CancellationToken ct)
     {
         var facts = _facts.Facts(plan.Measure.Kind, plan.Currency, plan.Filter);
         var points = await _facts.SeriesAsync(facts, plan.Span, plan.Grain, plan.Earlier is not null, plan.Earlier?.To ?? plan.Span.To, ct);
         if (points.All(p => p.Now.Value(plan.Measure) == 0m && p.Earlier is null or { Amount: 0m, Issued: 0 }))
         {
-            return [];
+            return ([], 0m);
         }
 
-        return
-        [
-            .. points.Select(p =>
+        // the point that runs is compared up to today, like the period: what is dated ahead in it is read once more, on its own
+        var running = plan.Earlier is null ? null : points.FirstOrDefault(p => PeriodRules.Runs(p.Bucket.Span, plan.Today));
+        var soFar = running is null ? 0m : (await FactQueries.TotalAsync(facts, PeriodRules.ToDate(running.Bucket.Span, plan.Today), ct)).Value(plan.Measure);
+        decimal ToDate(PointSums point) => ReferenceEquals(point, running) ? soFar : point.Now.Value(plan.Measure);
+        var rows = points.Select(p =>
+        {
+            var compared = p.Earlier?.Value(plan.Measure);
+            return new ReportRowDto(
+                ReportText.Point(p.Bucket.Span, plan.Span, plan.Grain, _scope.FiscalStart, _scope.Language), p.ValueOf(plan.Measure, plan.Today), compared, PeriodRules.Change(ToDate(p), compared))
             {
-                var value = p.Now.Value(plan.Measure);
-                var compared = p.Earlier?.Value(plan.Measure);
-                return new ReportRowDto(
-                    ReportText.Point(p.Bucket.Span, plan.Span, plan.Grain, _scope.FiscalStart, _scope.Language),
-                    p.Bucket.Span.From > plan.Today && value == 0m ? null : value,
-                    compared,
-                    PeriodRules.Change(value, compared))
-                {
-                    Facts = Facts(plan, p.Bucket.Span),
-                    Runs = PeriodRules.Runs(p.Bucket.Span, plan.Today),
-                };
-            }),
-        ];
+                Facts = Facts(plan, p.Bucket.Span),
+                Runs = PeriodRules.Runs(p.Bucket.Span, plan.Today),
+            };
+        });
+        return ([.. rows], points.Where(p => !PeriodRules.Runs(plan.Span, plan.Today) || p.Bucket.Span.From <= plan.Today).Sum(ToDate));
     }
 
-    private async Task<IReadOnlyList<ReportRowDto>> GroupsAsync(Plan plan, CancellationToken ct)
+    /// <summary>The rows by customer, item or tax case, and what they add up to by today: that is what the total compares.</summary>
+    private async Task<(IReadOnlyList<ReportRowDto> Rows, decimal ToDate)> GroupsAsync(Plan plan, CancellationToken ct)
     {
         var facts = _facts.Facts(plan.Measure.Kind, plan.Currency, plan.Filter);
         var byTax = plan.Definition.GroupBy == ReportGroups.TaxCase;
         var groups = byTax
-            ? await FactQueries.TaxCasesAsync(facts, plan.Span, plan.Earlier, ct)
-            : await FactQueries.LargestAsync(facts, plan.Definition.GroupBy == ReportGroups.Item, plan.Measure.IsCount, plan.Span, plan.Earlier, false, MaxRows, ct);
-        var sums = groups.Select(g => (Group: g, Value: g.Now.Value(plan.Measure), Then: g.Earlier.Value(plan.Measure))).ToList();
-        var (total, before) = (sums.Sum(s => s.Value), sums.Sum(s => s.Then));
-        (decimal Value, decimal Then) rest = default;
+            ? await FactQueries.TaxCasesAsync(facts, plan.Span, plan.Today, plan.Earlier, ct)
+            : await FactQueries.LargestAsync(facts, plan.Definition.GroupBy == ReportGroups.Item, plan.Measure.IsCount, plan.Span, plan.Today, plan.Earlier, false, MaxRows, ct);
+        var sums = groups.Select(g => (Group: g, Value: g.Now.Value(plan.Measure), ToDate: g.ToDate.Value(plan.Measure), Then: g.Earlier.Value(plan.Measure))).ToList();
+        var (total, toDate, before) = (sums.Sum(s => s.Value), sums.Sum(s => s.ToDate), sums.Sum(s => s.Then));
+        (decimal Value, decimal ToDate, decimal Then) rest = default;
         if (!byTax && groups.Count == MaxRows)
         {
             var all = (await FactQueries.TotalAsync(facts, plan.Span, ct)).Value(plan.Measure);
+            var ahead = PeriodRules.ToDate(plan.Span, plan.Today);
+            var soFar = plan.Earlier is null || ahead == plan.Span ? all : (await FactQueries.TotalAsync(facts, ahead, ct)).Value(plan.Measure);
             var then = plan.Earlier is { } earlier ? (await FactQueries.TotalAsync(facts, earlier, ct)).Value(plan.Measure) : 0m;
-            rest = (all - total, then - before);
-            total = all;
+            rest = (all - total, soFar - toDate, then - before);
+            (total, toDate) = (all, soFar);
         }
 
         var names = await NamesAsync(plan, groups, ct);
         var compare = plan.Earlier is not null;
-        ReportRowDto Row(string name, decimal value, decimal then) => new(
-            name, value, compare ? then : null, compare ? PeriodRules.Change(value, then) : null, PeriodRules.Share(value, total));
-        var rows = sums.Where(s => s.Value != 0m || s.Then != 0m).Select(s => Row(names(s.Group), s.Value, s.Then) with { Facts = Facts(plan, plan.Span, s.Group) }).ToList();
+        ReportRowDto Row(string name, decimal value, decimal soFar, decimal then) => new(
+            name, value, compare ? then : null, compare ? PeriodRules.Change(soFar, then) : null, PeriodRules.Share(value, total));
+        var rows = sums.Where(s => s.Value != 0m || s.Then != 0m).Select(s => Row(names(s.Group), s.Value, s.ToDate, s.Then) with { Facts = Facts(plan, plan.Span, s.Group) }).ToList();
         if (rest != default)
         {
-            rows.Add(Row(Text.In(_scope.Language, "reports.View.Others"), rest.Value, rest.Then));
+            rows.Add(Row(Text.In(_scope.Language, "reports.View.Others"), rest.Value, rest.ToDate, rest.Then));
         }
 
-        return rows;
+        return (rows, toDate);
     }
 
     /// <summary>How the rows are called: the newest name of a customer or an item, the tax case in words.</summary>
@@ -371,11 +416,11 @@ public sealed class ReportViewService
         }
     }
 
-    private static ReportRowDto TotalOf(Plan plan, IReadOnlyList<ReportRowDto> rows)
+    private static ReportRowDto TotalOf(Plan plan, IReadOnlyList<ReportRowDto> rows, decimal toDate)
     {
         var value = rows.Sum(r => r.Value ?? 0m);
         decimal? compared = plan.Earlier is null ? null : rows.Sum(r => r.Compared ?? 0m);
-        return new ReportRowDto(string.Empty, value, compared, PeriodRules.Change(value, compared), plan.OverTime ? null : PeriodRules.Share(value, value)) { Facts = Facts(plan, plan.Span) };
+        return new ReportRowDto(string.Empty, value, compared, PeriodRules.Change(toDate, compared), plan.OverTime ? null : PeriodRules.Share(value, value)) { Facts = Facts(plan, plan.Span) };
     }
 
     private IReadOnlyList<ReportColumnDto> Columns(Plan plan)
@@ -477,9 +522,11 @@ public sealed class ReportViewService
         string Format(decimal value) => plan.Measure.IsCount ? value.ToString("N0", culture) : HomeClock.Money(value, plan.Currency, culture);
         var title = Text.In(_scope.Language, plan.Measure.TitleKey);
 
-        // a time that lies ahead has no value: the series ends before it
-        var values = shown.TakeWhile(r => r.Value is not null).Select(r => r.Value!.Value).ToList();
-        var series = new List<ChartSeries> { new(plan.Earlier is null || ring ? title : ReportText.Days(plan.Span, _scope.Language), values, [.. values.Select(Format)]) };
+        var values = ReportService.Drawn(shown.Select(r => r.Value));
+        var series = new List<ChartSeries>
+        {
+            new(plan.Earlier is null || ring ? title : ReportText.Days(plan.Span, _scope.Language), [.. values.Select(v => v ?? 0m)], [.. values.Select(v => v is { } known ? Format(known) : ReportText.Nothing)]),
+        };
         if (plan.Earlier is { } earlier && !ring)
         {
             var compared = shown.Select(r => r.Compared ?? 0m).ToList();
@@ -520,21 +567,24 @@ public sealed class ReportViewService
     /// <summary>One's own views, and what one may change; of the others those whose figure and rows one may see.</summary>
     private bool Shown(ViewDto view) => view.Mine || view.MayEdit
         || (Measure.Find(view.Definition.Measure) is { } measure && _scope.Sees(measure)
-            && (_scope.SeesContacts || (view.Definition.GroupBy != ReportGroups.Contact && view.Definition.ContactId is null)));
+            && (_scope.SeesContacts || !OfContacts(view.Definition)));
 
-    private ViewDto ToDto(View row)
+    private static ViewDefinition DefinitionOf(View row)
     {
-        ViewDefinition definition;
         try
         {
-            definition = Clean(JsonSerializer.Deserialize<ViewDefinition>(row.Definition, BizJson.Options));
+            return Clean(JsonSerializer.Deserialize<ViewDefinition>(row.Definition, BizJson.Options));
         }
         catch (JsonException)
         {
             // a definition of another version nobody can read: the view stays and says that its figure is gone
-            definition = new ViewDefinition { Measure = string.Empty };
+            return new ViewDefinition { Measure = string.Empty };
         }
+    }
 
+    private ViewDto ToDto(View row)
+    {
+        var definition = DefinitionOf(row);
         var mine = row.OwnerAccountId == _scope.Actor.PersonId;
         return new ViewDto(row.AppId, row.Name, row.Shared, mine, row.Shared ? _scope.Actor.Has(ReportsModule.Manage) : mine, row.Position, definition, row.Revision)
         {

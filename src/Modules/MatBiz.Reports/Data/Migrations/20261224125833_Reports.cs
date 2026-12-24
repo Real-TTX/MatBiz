@@ -41,6 +41,7 @@ namespace MatBiz.Reports.Data.Migrations
                     TaxCase = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
                     TaxPercent = table.Column<decimal>(type: "numeric(5,2)", nullable: true),
                     Documents = table.Column<short>(type: "smallint", nullable: false),
+                    Stands = table.Column<bool>(type: "boolean", nullable: false),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Revision = table.Column<long>(type: "bigint", nullable: false),
                     CreateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -76,6 +77,28 @@ namespace MatBiz.Reports.Data.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_OutboxMessage", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ReadMark",
+                schema: "reports",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    CompanyId = table.Column<long>(type: "bigint", nullable: false),
+                    Round = table.Column<int>(type: "integer", nullable: false),
+                    DoneDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    AppId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Revision = table.Column<long>(type: "bigint", nullable: false),
+                    CreateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreateUserId = table.Column<long>(type: "bigint", nullable: true),
+                    UpdateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateUserId = table.Column<long>(type: "bigint", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ReadMark", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -141,7 +164,7 @@ namespace MatBiz.Reports.Data.Migrations
                 schema: "reports",
                 table: "Fact",
                 columns: new[] { "CompanyId", "Kind", "FactDate" })
-                .Annotation("Npgsql:IndexInclude", new[] { "Amount", "Currency", "Documents" });
+                .Annotation("Npgsql:IndexInclude", new[] { "Amount", "Currency", "Documents", "Stands" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessage_EventId",
@@ -155,6 +178,20 @@ namespace MatBiz.Reports.Data.Migrations
                 schema: "reports",
                 table: "OutboxMessage",
                 columns: new[] { "ProcessedDate", "NextAttemptDate" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ReadMark_AppId",
+                schema: "reports",
+                table: "ReadMark",
+                column: "AppId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ReadMark_CompanyId",
+                schema: "reports",
+                table: "ReadMark",
+                column: "CompanyId",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_View_AppId",
@@ -175,7 +212,7 @@ namespace MatBiz.Reports.Data.Migrations
                 table: "View",
                 columns: new[] { "CompanyId", "OwnerAccountId", "Name" },
                 unique: true,
-                filter: "\"UpdateState\" <> 0");
+                filter: "NOT \"Shared\" AND \"UpdateState\" <> 0");
 
             migrationBuilder.CreateIndex(
                 name: "IX_View_Shared",
@@ -195,6 +232,10 @@ namespace MatBiz.Reports.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "OutboxMessage",
+                schema: "reports");
+
+            migrationBuilder.DropTable(
+                name: "ReadMark",
                 schema: "reports");
 
             migrationBuilder.DropTable(

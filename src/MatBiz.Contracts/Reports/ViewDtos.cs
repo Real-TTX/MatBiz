@@ -57,7 +57,7 @@ public sealed record ViewDto(Guid Id, string Name, bool Shared, bool Mine, bool 
 /// <summary>A view to store.</summary>
 public sealed record ViewInput
 {
-    /// <summary>The name, at most 100 characters; one's own views have different names, and so have the shared ones.</summary>
+    /// <summary>The name, at most 100 characters; the views one keeps for oneself have different names, and so have the shared ones.</summary>
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Share it with the company; needs <c>reports.manage</c>.</summary>
@@ -98,6 +98,9 @@ public sealed record ReportResultDto
 
     /// <summary>The documents of the period in another currency: they are in no row.</summary>
     public int LeftOut { get; init; }
+
+    /// <summary>Older documents are still being read (right after the module was switched on): the values are not complete yet.</summary>
+    public bool Reading { get; init; }
 }
 
 /// <summary>A column of a <see cref="ReportResultDto"/>.</summary>
@@ -110,7 +113,7 @@ public sealed record ReportColumnDto(string Key, string Title, bool Numeric);
 /// <param name="Name">The month, the customer, the item, the tax case.</param>
 /// <param name="Value">The value; null for a month that lies ahead.</param>
 /// <param name="Compared">The value it is compared with; null without a comparison.</param>
-/// <param name="Change">The change as a share; null without a basis above zero.</param>
+/// <param name="Change">The change as a share, while the period runs without what is dated ahead of today; null without a basis above zero.</param>
 /// <param name="Share">The share of the total; null when that is not above zero.</param>
 public sealed record ReportRowDto(string Name, decimal? Value, decimal? Compared = null, decimal? Change = null, decimal? Share = null)
 {

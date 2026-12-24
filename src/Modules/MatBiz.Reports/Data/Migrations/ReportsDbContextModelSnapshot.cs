@@ -161,6 +161,9 @@ namespace MatBiz.Reports.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("Stands")
+                        .HasColumnType("boolean");
+
                     b.Property<short>("Step")
                         .HasColumnType("smallint");
 
@@ -190,12 +193,60 @@ namespace MatBiz.Reports.Data.Migrations
 
                     b.HasIndex("CompanyId", "Kind", "FactDate");
 
-                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "Kind", "FactDate"), new[] { "Amount", "Currency", "Documents" });
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "Kind", "FactDate"), new[] { "Amount", "Currency", "Documents", "Stands" });
 
                     b.HasIndex("CompanyId", "Kind", "DocumentAppId", "Step", "Part")
                         .IsUnique();
 
                     b.ToTable("Fact", "reports");
+                });
+
+            modelBuilder.Entity("MatBiz.Reports.Models.ReadMark", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CompanyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DoneDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique();
+
+                    b.ToTable("ReadMark", "reports");
                 });
 
             modelBuilder.Entity("MatBiz.Reports.Models.View", b =>
@@ -259,7 +310,7 @@ namespace MatBiz.Reports.Data.Migrations
 
                     b.HasIndex("CompanyId", "OwnerAccountId", "Name")
                         .IsUnique()
-                        .HasFilter("\"UpdateState\" <> 0");
+                        .HasFilter("NOT \"Shared\" AND \"UpdateState\" <> 0");
 
                     b.HasIndex(new[] { "CompanyId", "Name" }, "IX_View_Shared")
                         .IsUnique()

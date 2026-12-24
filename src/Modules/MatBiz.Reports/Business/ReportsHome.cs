@@ -11,10 +11,10 @@ using MatBiz.Kernel.Transfer;
 namespace MatBiz.Reports.Business;
 
 /// <summary>
-/// The revenue of the period of "Heute" (K-18), with its change to the period before: up to the same day while it runs, and the tile says so. It needs the right to read
-/// invoices, like the figure.
+/// The revenue of the period of "Heute" (K-18), with its change to the period before: up to the same day while it runs, and the tile says so. While older documents are still being read
+/// it says that instead. It needs the right to read invoices, like the figure.
 /// </summary>
-internal sealed class RevenueTile(ReportScope scope, FactQueries facts) : ITile
+internal sealed class RevenueTile(ReportScope scope, FactQueries facts, FactCollector collector) : ITile
 {
     public string Id => "reports.revenue";
 
@@ -35,9 +35,10 @@ internal sealed class RevenueTile(ReportScope scope, FactQueries facts) : ITile
 
         var span = new DateSpan(context.From, context.To);
         var before = PeriodRules.PreviousToDate(span, context.Today);
-        var sums = (await facts.TotalsAsync([revenue.Kind], context.Currency, span, before, before, ct))[revenue.Kind];
-        var (value, basis) = (sums[0].Amount, sums[1].Amount);
-        var change = PeriodRules.Change(value, basis);
+        var sums = (await facts.TotalsAsync([revenue.Kind], context.Currency, span, context.Today, before, before, ct))[revenue.Kind];
+        var value = sums.Now.All.Amount;
+        var reading = !await collector.IsReadAsync(ct);
+        var change = reading ? null : PeriodRules.Change(sums.ToDate.All.Amount, sums.Previous.All.Amount);
         var period = context.Period.ToString();
         return new TileDto(Id, TileKind.Kpi, context.Text("reports.Tile.Revenue", Name(context, span)))
         {
@@ -48,7 +49,7 @@ internal sealed class RevenueTile(ReportScope scope, FactQueries facts) : ITile
                 ReportText.Change(change, context.Culture),
                 change switch { null or 0m => TileTone.None, > 0m => TileTone.Ok, _ => TileTone.Error },
                 change is null
-                    ? null
+                    ? reading ? context.Text("reports.Tile.Reading") : null
                     : PeriodRules.Runs(span, context.Today)
                         ? context.Text("reports.Tile.Revenue." + period + ".ToDate", ReportText.ShortDay(before.To, context.TextLanguage))
                         : context.Text("reports.Tile.Revenue." + period))
@@ -116,9 +117,9 @@ internal sealed class RevenueChartTile(ReportScope scope, FactQueries facts) : I
         };
         var lastYear = PeriodRules.LastYear(span);
         var points = await facts.SeriesAsync(facts.Facts(revenue.Kind, context.Currency), span, grain, true, lastYear.To, ct);
-        var values = points.Where(p => p.Bucket.Span.From <= context.Today).Select(p => p.Now.Amount).ToList();
+        var values = ReportService.Drawn(points.Select(p => p.ValueOf(revenue, context.Today)));
         var earlier = points.Select(p => p.Earlier?.Amount ?? 0m).ToList();
-        if (values.All(v => v == 0m) && earlier.All(v => v == 0m))
+        if (values.All(v => v is null or 0m) && earlier.All(v => v == 0m))
         {
             // nothing to draw yet; the key figure says 0
             return null;
@@ -135,7 +136,7 @@ internal sealed class RevenueChartTile(ReportScope scope, FactQueries facts) : I
                 ChartType.Bar,
                 [.. points.Select(p => ReportText.Point(p.Bucket.Span, span, grain, scope.FiscalStart, context.TextLanguage))],
                 [
-                    new ChartSeries(ReportText.Series(span, scope.FiscalStart), values, [.. values.Select(context.Money)]),
+                    new ChartSeries(ReportText.Series(span, scope.FiscalStart), [.. values.Select(v => v ?? 0m)], [.. values.Select(v => v is { } amount ? context.Money(amount) : ReportText.Nothing)]),
                     new ChartSeries(ReportText.Series(lastYear, scope.FiscalStart), earlier, [.. earlier.Select(context.Money)], IsComparison: true),
                 ])
             {

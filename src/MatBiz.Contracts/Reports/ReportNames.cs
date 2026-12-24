@@ -20,8 +20,14 @@ public static class ReportMeasures
     /// <summary>How many invoices were issued, also those cancelled since.</summary>
     public const string Invoices = "invoices";
 
-    /// <summary>The revenue per invoice that was not cancelled.</summary>
+    /// <summary>
+    /// What the invoices issued in the period were made out for, net, per invoice; those cancelled since, in whatever way and whenever, are left out. A credit note over a part changes
+    /// the revenue, not this.
+    /// </summary>
     public const string Average = "average";
+
+    /// <summary>All of them, in the order the page shows them.</summary>
+    public static IReadOnlyList<string> All { get; } = [Revenue, Orders, Payments, Invoices, Average];
 }
 
 /// <summary>What the rows of a view are (<see cref="ViewDefinition.GroupBy"/>).</summary>

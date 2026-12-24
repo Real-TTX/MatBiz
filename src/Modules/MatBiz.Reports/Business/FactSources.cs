@@ -59,34 +59,41 @@ internal abstract class FactSource
         return facts;
     }
 
-    /// <summary>A text as the column holds it; null for an empty one.</summary>
-    protected static string? Cut(string? text, int length) =>
-        string.IsNullOrWhiteSpace(text) ? null : text.Trim() is { } trimmed && trimmed.Length > length ? trimmed[..length] : text.Trim();
+    /// <summary>A text as the column holds it, never with half a character at its end (an emoji is two): the database would refuse it. Null for an empty one.</summary>
+    protected static string? Cut(string? text, int length)
+    {
+        var trimmed = text?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null
+            : trimmed.Length <= length ? trimmed
+            : trimmed[..(char.IsHighSurrogate(trimmed[length - 1]) ? length - 1 : length)];
+    }
 }
 
 /// <summary>
 /// The revenue: every line of an issued invoice with its net amount after the discount of the document, and every line of a credit note with a minus. An
-/// invoice that was cancelled keeps its values; its credit note takes them back on its own day.
+/// invoice that was cancelled keeps its values, its credit notes take them back on their own days; but it no longer stands (<see cref="Fact.Stands"/>). Whether it was
+/// cancelled says the invoice, never the kind of a credit note: one over everything and the last of several over a part cancel it like the button does.
 /// </summary>
 internal sealed class RevenueSource(IInvoiceReader invoices) : FactSource
 {
     public override string ModuleId => ModuleIds.Invoicing;
 
-    public override bool Hears(string type) => type is InvoicingEvents.InvoiceIssued or InvoicingEvents.CreditNoteIssued;
+    public override bool Hears(string type) => type is InvoicingEvents.InvoiceIssued or InvoicingEvents.InvoiceCancelled or InvoicingEvents.CreditNoteIssued;
 
     public override Task<IReadOnlyList<FactStep>> OfAsync(EventEnvelope envelope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(envelope);
-        return Task.FromResult<IReadOnlyList<FactStep>>([Of(envelope.DataAs<InvoiceEvent>())]);
+        return Task.FromResult<IReadOnlyList<FactStep>>([Of(envelope.DataAs<InvoiceEvent>(), envelope.Type == InvoicingEvents.InvoiceCancelled)]);
     }
 
     public override async Task<IReadOnlyList<FactStep>> ReadAsync(DateSpan window, CancellationToken ct) =>
-        invoices.Available ? [.. (await invoices.IssuedAsync(window.From, window.To, ct: ct)).Select(i => Of(i.Invoice))] : [];
+        invoices.Available ? [.. (await invoices.IssuedAsync(window.From, window.To, ct: ct)).Select(i => Of(i.Invoice, i.Phase == DocumentPhase.Cancelled))] : [];
 
-    /// <summary>The values of an invoice or a credit note.</summary>
-    internal static FactStep Of(InvoiceEvent invoice)
+    /// <summary>The values of an invoice or a credit note; <paramref name="cancelled"/>: everything of the invoice was taken back since.</summary>
+    internal static FactStep Of(InvoiceEvent invoice, bool cancelled)
     {
         ArgumentNullException.ThrowIfNull(invoice);
+        var isInvoice = invoice.TypeId == InvoicingDocuments.Invoice;
         Fact Make() => new()
         {
             Kind = FactKind.Revenue,
@@ -98,6 +105,7 @@ internal sealed class RevenueSource(IInvoiceReader invoices) : FactSource
             ContactAppId = invoice.ContactAppId,
             ContactName = Cut(invoice.ContactName, Fact.NameLength),
             Currency = invoice.Currency,
+            Stands = isInvoice && !cancelled,
         };
 
         var facts = new List<Fact>(invoice.Lines.Count + 1);
@@ -116,12 +124,7 @@ internal sealed class RevenueSource(IInvoiceReader invoices) : FactSource
         }
 
         Whole(facts, invoice.Net, Make);
-        facts[0].Documents = invoice.Kind switch
-        {
-            DocumentKind.Regular when invoice.TypeId == InvoicingDocuments.Invoice => 1,
-            DocumentKind.Cancellation => -1,
-            _ => 0,
-        };
+        facts[0].Documents = isInvoice ? (short)1 : (short)0;
         return new FactStep(invoice.AppId, Fact.Made, facts);
     }
 }

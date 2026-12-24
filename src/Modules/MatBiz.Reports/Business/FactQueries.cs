@@ -1,3 +1,4 @@
+using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Reports;
 using MatBiz.Domain.Reports;
 using MatBiz.Reports.Models;
@@ -11,25 +12,44 @@ internal sealed record FactFilter(Guid? ContactId = null, Guid? ItemId = null, s
 /// <summary>What the values of some days add up to.</summary>
 /// <param name="Amount">Their amounts.</param>
 /// <param name="Issued">The invoices issued, also those cancelled since.</param>
-/// <param name="Cancelled">The invoices cancelled.</param>
-internal readonly record struct Totals(decimal Amount, int Issued, int Cancelled)
+internal readonly record struct Totals(decimal Amount, int Issued)
 {
-    /// <summary>The figure <paramref name="measure"/>; null for an average without an invoice.</summary>
-    public decimal? Of(Measure measure) => measure.Name switch
-    {
-        ReportMeasures.Average => Issued - Cancelled > 0 ? Domain.Rounding.Commercial(Amount / (Issued - Cancelled)) : null,
-        _ => Value(measure),
-    };
-
     /// <summary>The figure <paramref name="measure"/>, one that adds up.</summary>
     public decimal Value(Measure measure) => measure.IsCount ? Issued : Amount;
 }
 
-/// <summary>A point of a series with its sums.</summary>
-internal sealed record PointSums(PeriodBucket Bucket, Totals Now, Totals? Earlier);
+/// <summary>The sums of a period with what its average is made of.</summary>
+/// <param name="All">Every value.</param>
+/// <param name="Standing">Of the invoices issued in the period those that were not cancelled since, with what they were made out for (<see cref="Fact.Stands"/>).</param>
+internal readonly record struct Figure(Totals All, Totals Standing)
+{
+    /// <summary>Of the invoices issued in the period those cancelled since.</summary>
+    public int Cancelled => All.Issued - Standing.Issued;
 
-/// <summary>The sums of a group (a customer, an item, a tax case with its rate).</summary>
-internal sealed record GroupSums(Guid? Id, string? TaxCase, decimal? TaxPercent, decimal Quantity, Totals Now, Totals Earlier);
+    /// <summary>The figure <paramref name="measure"/>; null for an average without an invoice.</summary>
+    public decimal? Of(Measure measure) => measure.Name switch
+    {
+        ReportMeasures.Average => Standing.Issued > 0 ? Domain.Rounding.Commercial(Standing.Amount / Standing.Issued) : null,
+        _ => All.Value(measure),
+    };
+}
+
+/// <summary>A period beside those it is compared with.</summary>
+/// <param name="Now">All of it, with what is dated ahead of today.</param>
+/// <param name="ToDate">Up to today while it runs, else all of it: this is what is compared (<see cref="PeriodRules.ToDate"/>).</param>
+/// <param name="Previous">The period before.</param>
+/// <param name="LastYear">The same one a year earlier.</param>
+internal sealed record Comparison(Figure Now, Figure ToDate, Figure Previous, Figure LastYear);
+
+/// <summary>A point of a series with its sums.</summary>
+internal sealed record PointSums(PeriodBucket Bucket, Totals Now, Totals? Earlier)
+{
+    /// <summary>The figure <paramref name="measure"/> of the point; null for one that lies ahead of <paramref name="today"/> unless something is dated there already.</summary>
+    public decimal? ValueOf(Measure measure, DateOnly today) => Now.Value(measure) is var value && value == 0m && Bucket.Span.From > today ? null : value;
+}
+
+/// <summary>The sums of a group (a customer, an item, a tax case with its rate): of the period, of its days up to today while it runs, and of the one it is compared with.</summary>
+internal sealed record GroupSums(Guid? Id, string? TaxCase, decimal? TaxPercent, decimal Quantity, Totals Now, Totals ToDate, Totals Earlier);
 
 /// <summary>
 /// The sums over <c>reports.Fact</c>, worked out by the database: per kind, per point of a series, per customer, item and tax case. Only values in one currency are
@@ -54,29 +74,45 @@ internal sealed class FactQueries(ReportScope scope)
         return filter?.TaxCase is { } tax ? facts.Where(f => f.TaxCase == tax) : facts;
     }
 
-    /// <summary>The sums of every kind in <paramref name="kinds"/> over three periods, with one query.</summary>
-    public async Task<IReadOnlyDictionary<FactKind, Totals[]>> TotalsAsync(IReadOnlyCollection<FactKind> kinds, string currency, DateSpan a, DateSpan b, DateSpan c, CancellationToken ct)
+    /// <summary>
+    /// The sums of every kind in <paramref name="kinds"/> over <paramref name="span"/>, over its days up to <paramref name="today"/> while it runs, and over
+    /// <paramref name="previous"/> and <paramref name="lastYear"/>, with one query.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<FactKind, Comparison>> TotalsAsync(
+        IReadOnlyCollection<FactKind> kinds, string currency, DateSpan span, DateOnly today, DateSpan previous, DateSpan lastYear, CancellationToken ct)
     {
+        var toDate = PeriodRules.ToDate(span, today);
         var sums = await scope.Db.Fact.AsNoTracking()
             .Where(f => kinds.Contains(f.Kind) && f.Currency == currency)
-            .Where(f => (f.FactDate >= a.From && f.FactDate <= a.To) || (f.FactDate >= b.From && f.FactDate <= b.To) || (f.FactDate >= c.From && f.FactDate <= c.To))
+            .Where(f => (f.FactDate >= span.From && f.FactDate <= span.To) || (f.FactDate >= previous.From && f.FactDate <= previous.To) || (f.FactDate >= lastYear.From && f.FactDate <= lastYear.To))
             .GroupBy(f => f.Kind)
             .Select(g => new
             {
                 g.Key,
-                AmountA = g.Sum(f => f.FactDate >= a.From && f.FactDate <= a.To ? f.Amount : 0m),
-                AmountB = g.Sum(f => f.FactDate >= b.From && f.FactDate <= b.To ? f.Amount : 0m),
-                AmountC = g.Sum(f => f.FactDate >= c.From && f.FactDate <= c.To ? f.Amount : 0m),
-                IssuedA = g.Sum(f => f.FactDate >= a.From && f.FactDate <= a.To && f.Documents > 0 ? 1 : 0),
-                IssuedB = g.Sum(f => f.FactDate >= b.From && f.FactDate <= b.To && f.Documents > 0 ? 1 : 0),
-                IssuedC = g.Sum(f => f.FactDate >= c.From && f.FactDate <= c.To && f.Documents > 0 ? 1 : 0),
-                CancelledA = g.Sum(f => f.FactDate >= a.From && f.FactDate <= a.To && f.Documents < 0 ? 1 : 0),
-                CancelledB = g.Sum(f => f.FactDate >= b.From && f.FactDate <= b.To && f.Documents < 0 ? 1 : 0),
-                CancelledC = g.Sum(f => f.FactDate >= c.From && f.FactDate <= c.To && f.Documents < 0 ? 1 : 0),
+                SpanAmount = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To ? f.Amount : 0m),
+                SpanIssued = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To && f.Documents > 0 ? 1 : 0),
+                SpanBilled = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To && f.Stands ? f.Amount : 0m),
+                SpanStanding = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To && f.Stands && f.Documents > 0 ? 1 : 0),
+                ToDateAmount = g.Sum(f => f.FactDate >= toDate.From && f.FactDate <= toDate.To ? f.Amount : 0m),
+                ToDateIssued = g.Sum(f => f.FactDate >= toDate.From && f.FactDate <= toDate.To && f.Documents > 0 ? 1 : 0),
+                ToDateBilled = g.Sum(f => f.FactDate >= toDate.From && f.FactDate <= toDate.To && f.Stands ? f.Amount : 0m),
+                ToDateStanding = g.Sum(f => f.FactDate >= toDate.From && f.FactDate <= toDate.To && f.Stands && f.Documents > 0 ? 1 : 0),
+                PreviousAmount = g.Sum(f => f.FactDate >= previous.From && f.FactDate <= previous.To ? f.Amount : 0m),
+                PreviousIssued = g.Sum(f => f.FactDate >= previous.From && f.FactDate <= previous.To && f.Documents > 0 ? 1 : 0),
+                PreviousBilled = g.Sum(f => f.FactDate >= previous.From && f.FactDate <= previous.To && f.Stands ? f.Amount : 0m),
+                PreviousStanding = g.Sum(f => f.FactDate >= previous.From && f.FactDate <= previous.To && f.Stands && f.Documents > 0 ? 1 : 0),
+                LastYearAmount = g.Sum(f => f.FactDate >= lastYear.From && f.FactDate <= lastYear.To ? f.Amount : 0m),
+                LastYearIssued = g.Sum(f => f.FactDate >= lastYear.From && f.FactDate <= lastYear.To && f.Documents > 0 ? 1 : 0),
+                LastYearBilled = g.Sum(f => f.FactDate >= lastYear.From && f.FactDate <= lastYear.To && f.Stands ? f.Amount : 0m),
+                LastYearStanding = g.Sum(f => f.FactDate >= lastYear.From && f.FactDate <= lastYear.To && f.Stands && f.Documents > 0 ? 1 : 0),
             })
             .ToListAsync(ct);
-        var found = sums.ToDictionary(s => s.Key, s => new Totals[] { new(s.AmountA, s.IssuedA, s.CancelledA), new(s.AmountB, s.IssuedB, s.CancelledB), new(s.AmountC, s.IssuedC, s.CancelledC) });
-        return kinds.Distinct().ToDictionary(k => k, k => found.GetValueOrDefault(k) ?? new Totals[3]);
+        var found = sums.ToDictionary(s => s.Key, s => new Comparison(
+            new Figure(new Totals(s.SpanAmount, s.SpanIssued), new Totals(s.SpanBilled, s.SpanStanding)),
+            new Figure(new Totals(s.ToDateAmount, s.ToDateIssued), new Totals(s.ToDateBilled, s.ToDateStanding)),
+            new Figure(new Totals(s.PreviousAmount, s.PreviousIssued), new Totals(s.PreviousBilled, s.PreviousStanding)),
+            new Figure(new Totals(s.LastYearAmount, s.LastYearIssued), new Totals(s.LastYearBilled, s.LastYearStanding))));
+        return kinds.Distinct().ToDictionary(k => k, k => found.GetValueOrDefault(k) ?? new Comparison(default, default, default, default));
     }
 
     /// <summary>What <paramref name="facts"/> add up to in <paramref name="span"/>.</summary>
@@ -85,9 +121,9 @@ internal sealed class FactQueries(ReportScope scope)
         ArgumentNullException.ThrowIfNull(facts);
         var sum = await facts.Where(f => f.FactDate >= span.From && f.FactDate <= span.To)
             .GroupBy(_ => 1)
-            .Select(g => new { Amount = g.Sum(f => f.Amount), Issued = g.Sum(f => f.Documents > 0 ? 1 : 0), Cancelled = g.Sum(f => f.Documents < 0 ? 1 : 0) })
+            .Select(g => new { Amount = g.Sum(f => f.Amount), Issued = g.Sum(f => f.Documents > 0 ? 1 : 0) })
             .FirstOrDefaultAsync(ct);
-        return sum is null ? default : new Totals(sum.Amount, sum.Issued, sum.Cancelled);
+        return sum is null ? default : new Totals(sum.Amount, sum.Issued);
     }
 
     /// <summary>
@@ -134,30 +170,30 @@ internal sealed class FactQueries(ReportScope scope)
     }
 
     /// <summary>
-    /// The largest customers or items of <paramref name="facts"/> in <paramref name="span"/>, with their sums in <paramref name="earlier"/> as well when there is one; one that
-    /// only had something then is among them. <paramref name="named"/> leaves out the values without a customer or an item.
+    /// The largest customers or items of <paramref name="facts"/> in <paramref name="span"/>, with their sums up to <paramref name="today"/> and in <paramref name="earlier"/> as well
+    /// when there is one; one that only had something then is among them. <paramref name="named"/> leaves out the values without a customer or an item.
     /// </summary>
     public static async Task<IReadOnlyList<GroupSums>> LargestAsync(
-        IQueryable<Fact> facts, bool items, bool count, DateSpan span, DateSpan? earlier, bool named, int take, CancellationToken ct)
+        IQueryable<Fact> facts, bool items, bool count, DateSpan span, DateOnly today, DateSpan? earlier, bool named, int take, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(facts);
         var groups = Within(facts, span, earlier ?? span).Where(f => !named || (items ? f.ItemAppId : f.ContactAppId) != null).GroupBy(f => items ? f.ItemAppId : f.ContactAppId);
-        var sums = Sums(groups, span, earlier ?? span);
+        var sums = Sums(groups, span, PeriodRules.ToDate(span, today), earlier ?? span);
         sums = count
             ? sums.OrderByDescending(s => s.Issued).ThenByDescending(s => s.IssuedThen).ThenBy(s => s.Key)
             : sums.OrderByDescending(s => s.Amount).ThenByDescending(s => s.AmountThen).ThenBy(s => s.Key);
-        return [.. (await sums.Take(take).ToListAsync(ct)).Select(s => new GroupSums(s.Key, null, null, s.Quantity, s.Now, earlier is null ? default : s.Then))];
+        return [.. (await sums.Take(take).ToListAsync(ct)).Select(s => new GroupSums(s.Key, null, null, s.Quantity, s.Now, s.ToDate, earlier is null ? default : s.Then))];
     }
 
     /// <summary>The sums of <paramref name="facts"/> per tax case and rate, the largest first.</summary>
-    public static async Task<IReadOnlyList<GroupSums>> TaxCasesAsync(IQueryable<Fact> facts, DateSpan span, DateSpan? earlier, CancellationToken ct)
+    public static async Task<IReadOnlyList<GroupSums>> TaxCasesAsync(IQueryable<Fact> facts, DateSpan span, DateOnly today, DateSpan? earlier, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(facts);
         var groups = Within(facts, span, earlier ?? span).GroupBy(f => new { f.TaxCase, f.TaxPercent });
         return
         [
-            .. (await Sums(groups, span, earlier ?? span).ToListAsync(ct))
-                .Select(s => new GroupSums(null, s.Key.TaxCase, s.Key.TaxPercent, s.Quantity, s.Now, earlier is null ? default : s.Then))
+            .. (await Sums(groups, span, PeriodRules.ToDate(span, today), earlier ?? span).ToListAsync(ct))
+                .Select(s => new GroupSums(null, s.Key.TaxCase, s.Key.TaxPercent, s.Quantity, s.Now, s.ToDate, earlier is null ? default : s.Then))
                 .OrderByDescending(s => s.Now.Amount).ThenByDescending(s => s.Earlier.Amount).ThenBy(s => s.TaxCase, StringComparer.Ordinal).ThenByDescending(s => s.TaxPercent),
         ];
     }
@@ -176,16 +212,24 @@ internal sealed class FactQueries(ReportScope scope)
         return facts.Select(f => f.DocumentAppId).Distinct().CountAsync(ct);
     }
 
-    /// <summary>The newest name of each of these customers: the one of its latest document the one who acts may see, whatever the period.</summary>
+    /// <summary>
+    /// The newest name of each of these customers: the one of its latest document the one who acts may see, whatever the period. A payment, a credit note and a cancellation carry the
+    /// name of the document they belong to, which may be years old: they only count for one who has nothing else.
+    /// </summary>
     public async Task<IReadOnlyDictionary<Guid, string>> ContactNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => ids.Count == 0
         ? new Dictionary<Guid, string>()
         : await Seen()
             .Where(f => f.ContactAppId != null && ids.Contains(f.ContactAppId.Value) && f.ContactName != null)
             .GroupBy(f => f.ContactAppId!.Value)
-            .Select(g => new { Id = g.Key, Name = g.OrderByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ContactName).First() })
+            .Select(g => new
+            {
+                Id = g.Key,
+                Name = g.OrderByDescending(f => f.Step == Fact.Made && f.Kind != FactKind.Payment && f.DocumentType != InvoicingDocuments.CreditNote)
+                    .ThenByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ContactName).First(),
+            })
             .ToDictionaryAsync(n => n.Id, n => n.Name!, ct);
 
-    /// <summary>The newest number and name of each of these items, from the documents the one who acts may see.</summary>
+    /// <summary>The newest number and name of each of these items, from the documents the one who acts may see, in the same order as <see cref="ContactNamesAsync"/>.</summary>
     public async Task<IReadOnlyDictionary<Guid, (string? Number, string? Name)>> ItemNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         if (ids.Count == 0)
@@ -199,8 +243,10 @@ internal sealed class FactQueries(ReportScope scope)
             .Select(g => new
             {
                 Id = g.Key,
-                Number = g.OrderByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ItemNumber).First(),
-                Name = g.OrderByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ItemName).First(),
+                Number = g.OrderByDescending(f => f.Step == Fact.Made && f.DocumentType != InvoicingDocuments.CreditNote)
+                    .ThenByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ItemNumber).First(),
+                Name = g.OrderByDescending(f => f.Step == Fact.Made && f.DocumentType != InvoicingDocuments.CreditNote)
+                    .ThenByDescending(f => f.FactDate).ThenByDescending(f => f.Id).Select(f => f.ItemName).First(),
             })
             .ToListAsync(ct);
         return names.ToDictionary(n => n.Id, n => (n.Number, n.Name));
@@ -220,7 +266,7 @@ internal sealed class FactQueries(ReportScope scope)
         {
             if (span.Contains(day))
             {
-                sum = new Totals(sum.Amount + totals.Amount, sum.Issued + totals.Issued, sum.Cancelled + totals.Cancelled);
+                sum = new Totals(sum.Amount + totals.Amount, sum.Issued + totals.Issued);
             }
         }
 
@@ -237,13 +283,13 @@ internal sealed class FactQueries(ReportScope scope)
         if (!months)
         {
             var days = await rows.GroupBy(f => f.FactDate)
-                .Select(g => new { Day = g.Key, Amount = g.Sum(f => f.Amount), Issued = g.Sum(f => f.Documents > 0 ? 1 : 0), Cancelled = g.Sum(f => f.Documents < 0 ? 1 : 0) })
+                .Select(g => new { Day = g.Key, Amount = g.Sum(f => f.Amount), Issued = g.Sum(f => f.Documents > 0 ? 1 : 0) })
                 .ToListAsync(ct);
-            return [.. days.Select(d => (d.Day >= second.From, d.Day, new Totals(d.Amount, d.Issued, d.Cancelled)))];
+            return [.. days.Select(d => (d.Day >= second.From, d.Day, new Totals(d.Amount, d.Issued)))];
         }
 
         var sums = await rows.GroupBy(f => new { Later = f.FactDate >= second.From, f.FactDate.Year, f.FactDate.Month })
-            .Select(g => new { g.Key, Amount = g.Sum(f => f.Amount), Issued = g.Sum(f => f.Documents > 0 ? 1 : 0), Cancelled = g.Sum(f => f.Documents < 0 ? 1 : 0) })
+            .Select(g => new { g.Key, Amount = g.Sum(f => f.Amount), Issued = g.Sum(f => f.Documents > 0 ? 1 : 0) })
             .ToListAsync(ct);
         return
         [
@@ -251,7 +297,7 @@ internal sealed class FactQueries(ReportScope scope)
             {
                 var day = new DateOnly(s.Key.Year, s.Key.Month, 1);
                 var from = s.Key.Later ? second.From : first.From;
-                return (s.Key.Later, day < from ? from : day, new Totals(s.Amount, s.Issued, s.Cancelled));
+                return (s.Key.Later, day < from ? from : day, new Totals(s.Amount, s.Issued));
             }),
         ];
     }
@@ -259,12 +305,14 @@ internal sealed class FactQueries(ReportScope scope)
     private static IQueryable<Fact> Within(IQueryable<Fact> facts, DateSpan span, DateSpan before) =>
         facts.Where(f => (f.FactDate >= span.From && f.FactDate <= span.To) || (f.FactDate >= before.From && f.FactDate <= before.To));
 
-    private static IQueryable<KeySums<TKey>> Sums<TKey>(IQueryable<IGrouping<TKey, Fact>> groups, DateSpan span, DateSpan before) => groups.Select(g => new KeySums<TKey>
+    private static IQueryable<KeySums<TKey>> Sums<TKey>(IQueryable<IGrouping<TKey, Fact>> groups, DateSpan span, DateSpan toDate, DateSpan before) => groups.Select(g => new KeySums<TKey>
     {
         Key = g.Key,
         Quantity = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To ? f.Quantity : 0m),
         Amount = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To ? f.Amount : 0m),
         Issued = g.Sum(f => f.FactDate >= span.From && f.FactDate <= span.To && f.Documents > 0 ? 1 : 0),
+        AmountToDate = g.Sum(f => f.FactDate >= toDate.From && f.FactDate <= toDate.To ? f.Amount : 0m),
+        IssuedToDate = g.Sum(f => f.FactDate >= toDate.From && f.FactDate <= toDate.To && f.Documents > 0 ? 1 : 0),
         AmountThen = g.Sum(f => f.FactDate >= before.From && f.FactDate <= before.To ? f.Amount : 0m),
         IssuedThen = g.Sum(f => f.FactDate >= before.From && f.FactDate <= before.To && f.Documents > 0 ? 1 : 0),
     });
@@ -279,12 +327,18 @@ internal sealed class FactQueries(ReportScope scope)
 
         public int Issued { get; init; }
 
+        public decimal AmountToDate { get; init; }
+
+        public int IssuedToDate { get; init; }
+
         public decimal AmountThen { get; init; }
 
         public int IssuedThen { get; init; }
 
-        public Totals Now => new(Amount, Issued, 0);
+        public Totals Now => new(Amount, Issued);
 
-        public Totals Then => new(AmountThen, IssuedThen, 0);
+        public Totals ToDate => new(AmountToDate, IssuedToDate);
+
+        public Totals Then => new(AmountThen, IssuedThen);
     }
 }

@@ -49,25 +49,31 @@ public sealed record SummaryDto
     /// <summary>The figures the person may see, in their order.</summary>
     public required IReadOnlyList<FigureDto> Figures { get; init; }
 
-    /// <summary>Of the invoices of the period, or of earlier ones: how many were cancelled in it.</summary>
+    /// <summary>Of the invoices issued in the period: how many were cancelled since, in whatever way and whenever.</summary>
     public int CancelledInvoices { get; init; }
 
     /// <summary>The documents of the period in another currency: they are in no sum.</summary>
     public int LeftOut { get; init; }
+
+    /// <summary>Older documents are still being read (right after the module was switched on): the figures are not complete yet.</summary>
+    public bool Reading { get; init; }
 }
 
 /// <summary>A figure of a period.</summary>
 /// <param name="Measure">Its name (<see cref="ReportMeasures"/>).</param>
 /// <param name="Title">What a person calls it.</param>
-/// <param name="Value">The value; null when there is none (an average without an invoice).</param>
+/// <param name="Value">The value of the whole period, with what is dated ahead of today; null when there is none (an average without an invoice).</param>
 /// <param name="Previous">The value of the period before.</param>
 /// <param name="LastYear">The value a year earlier.</param>
 public sealed record FigureDto(string Measure, string Title, decimal? Value, decimal? Previous, decimal? LastYear)
 {
-    /// <summary>The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero.</summary>
+    /// <summary>
+    /// The change to the period before as a share (0.124 is 12.4 per cent); null without a basis above zero. While the period runs it is the change up to today: what is dated ahead
+    /// is in <see cref="Value"/>, not in the change.
+    /// </summary>
     public decimal? PreviousChange { get; init; }
 
-    /// <summary>The change to a year earlier as a share; null without a basis above zero.</summary>
+    /// <summary>The change to a year earlier as a share, up to today like the other one; null without a basis above zero.</summary>
     public decimal? LastYearChange { get; init; }
 
     /// <summary>A number of documents, no amount.</summary>

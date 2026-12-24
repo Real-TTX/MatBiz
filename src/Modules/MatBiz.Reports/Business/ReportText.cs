@@ -8,6 +8,9 @@ namespace MatBiz.Reports.Business;
 /// <summary>How reports name periods, their points and changes.</summary>
 internal static class ReportText
 {
+    /// <summary>What stands where there is no value.</summary>
+    public const string Nothing = "\u2013";
+
     /// <summary>The name of a period (<c>KW 52 2026</c>, <c>Dezember 2026</c>, <c>4. Quartal 2026</c>, <c>2026/27</c>, <c>10.03.2026 – 19.03.2026</c>).</summary>
     public static string Period(DateSpan span, PeriodKind kind, int fiscalStart, string language)
     {
@@ -43,30 +46,33 @@ internal static class ReportText
         return fiscalStart == 1 ? year.ToString(CultureInfo.InvariantCulture) : year.ToString(CultureInfo.InvariantCulture) + "/" + ((year + 1) % 100).ToString("00", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The short name of a point of <paramref name="span"/>; the year stands with it when the period has several.</summary>
+    /// <summary>The short name of a point of <paramref name="span"/>; the year stands with it when there would be two of the same name, or quarters of two fiscal years.</summary>
     public static string Point(DateSpan point, DateSpan span, PeriodGrain grain, int fiscalStart, string language)
     {
         var culture = HomeClock.CultureOf(language);
         var oneMonth = (span.From.Year, span.From.Month) == (span.To.Year, span.To.Month);
-        var years = PeriodRules.CountOf(span, PeriodGrain.Month) > 12;
-        var year = (point.From.Year % 100).ToString("00", CultureInfo.InvariantCulture);
+        var year = PeriodRules.CountOf(span, PeriodGrain.Month) > 12 ? " " + (point.From.Year % 100).ToString("00", CultureInfo.InvariantCulture) : string.Empty;
         return grain switch
         {
             PeriodGrain.Day when span.Days <= 7 => point.From.ToString("ddd d.", culture),
-            PeriodGrain.Day => oneMonth ? point.From.Day.ToString(CultureInfo.InvariantCulture) : Text.In(language, "reports.Point.Day", point.From.Day, Month(point.From, culture)),
-            PeriodGrain.Week => Text.In(language, "reports.Point.Week", ISOWeek.GetWeekOfYear(Noon(point.From))),
-            PeriodGrain.Month => years ? Month(point.From, culture) + " " + year : Month(point.From, culture),
-            _ => Text.In(language, "reports.Point.Quarter", PeriodRules.QuarterOf(point.From, fiscalStart)) + (years ? " " + Year(point.From, fiscalStart) : string.Empty),
+            PeriodGrain.Day => oneMonth ? point.From.Day.ToString(CultureInfo.InvariantCulture) : Text.In(language, "reports.Point.Day", point.From.Day, Month(point.From, culture)) + year,
+            PeriodGrain.Week => PeriodRules.CountOf(span, PeriodGrain.Week) > 52
+                ? Text.In(language, "reports.Period.Week", ISOWeek.GetWeekOfYear(Noon(point.From)), ISOWeek.GetYear(Noon(point.From)))
+                : Text.In(language, "reports.Point.Week", ISOWeek.GetWeekOfYear(Noon(point.From))),
+            PeriodGrain.Month => Month(point.From, culture) + year,
+            _ => Text.In(language, "reports.Point.Quarter", PeriodRules.QuarterOf(point.From, fiscalStart))
+                + (PeriodRules.FiscalYearOf(span.From, fiscalStart) == PeriodRules.FiscalYearOf(span.To, fiscalStart) ? string.Empty : " " + Year(point.From, fiscalStart)),
         };
     }
 
-    /// <summary>The name of the values of <paramref name="span"/> in a legend: its year or years, else its days.</summary>
+    /// <summary>
+    /// The name of the values of <paramref name="span"/> in a legend: its fiscal year; the calendar year, or both, of days that lie in two fiscal years (<c>2026</c>, <c>2026/27</c>).
+    /// </summary>
     public static string Series(DateSpan span, int fiscalStart)
     {
         var (from, to) = (PeriodRules.FiscalYearOf(span.From, fiscalStart), PeriodRules.FiscalYearOf(span.To, fiscalStart));
-        return from == to
-            ? Year(span.From, fiscalStart)
-            : span.From.Year.ToString(CultureInfo.InvariantCulture) + "/" + (span.To.Year % 100).ToString("00", CultureInfo.InvariantCulture);
+        var year = span.From.Year.ToString(CultureInfo.InvariantCulture);
+        return from == to ? Year(span.From, fiscalStart) : span.From.Year == span.To.Year ? year : year + "/" + (span.To.Year % 100).ToString("00", CultureInfo.InvariantCulture);
     }
 
     /// <summary>A change as a person reads it (<c>+12,4 %</c>); null for none.</summary>

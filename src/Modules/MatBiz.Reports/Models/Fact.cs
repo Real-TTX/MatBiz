@@ -5,8 +5,8 @@ namespace MatBiz.Reports.Models;
 
 /// <summary>
 /// A single value (table <c>reports.Fact</c>): a line of an invoice, a credit note or an order, a payment. It is made from its document alone and never
-/// changed; reading the document again replaces it only when something is different. Which one it is follows from <see cref="Kind"/>,
-/// <see cref="DocumentAppId"/>, <see cref="Step"/> and <see cref="Part"/>, never from the event that told of it: read again it has no event.
+/// changed; reading the document again replaces it only when something is different, and an invoice that is cancelled later no longer <see cref="Stands"/>. Which one it
+/// is follows from <see cref="Kind"/>, <see cref="DocumentAppId"/>, <see cref="Step"/> and <see cref="Part"/>, never from the event that told of it: read again it has no event.
 /// Not audited and not in the change log: the documents say what happened.
 /// </summary>
 internal sealed class Fact : BizEntity, ICompanyOwned, INotAudited, INotInChangeLog
@@ -16,6 +16,8 @@ internal sealed class Fact : BizEntity, ICompanyOwned, INotAudited, INotInChange
     public const int NumberLength = 100;
 
     public const int TypeLength = 80;
+
+    public const int TaxCaseLength = 60;
 
     /// <summary>The <see cref="Step"/> of what a document brought when it was made.</summary>
     public const short Made = 0;
@@ -67,14 +69,19 @@ internal sealed class Fact : BizEntity, ICompanyOwned, INotAudited, INotInChange
     public decimal? TaxPercent { get; set; }
 
     /// <summary>
-    /// How the value counts documents: 1 on the first line of an invoice, -1 on the first line of the credit note that cancelled one, 0 everywhere else. So the
-    /// number of invoices is a sum like every other figure.
+    /// How the value counts documents: 1 on the first line of an invoice, 0 everywhere else. So the number of invoices is a sum like every other figure.
     /// </summary>
     public short Documents { get; set; }
+
+    /// <summary>
+    /// True for every value of an invoice that was not cancelled since; false for one that was, on its own day too, and for whatever is no invoice. The average per invoice is made of
+    /// the values that stand, and what of the <see cref="Documents"/> does not stand was cancelled.
+    /// </summary>
+    public bool Stands { get; set; }
 
     /// <summary>Whether <paramref name="other"/> says the same of the same part of the same document.</summary>
     public bool Says(Fact other) =>
         (Kind, FactDate, DocumentType, DocumentAppId, Step, Part) == (other.Kind, other.FactDate, other.DocumentType, other.DocumentAppId, other.Step, other.Part)
         && (Reference, ContactAppId, ContactName, ItemAppId, ItemNumber, ItemName) == (other.Reference, other.ContactAppId, other.ContactName, other.ItemAppId, other.ItemNumber, other.ItemName)
-        && (Quantity, Amount, Currency, TaxCase, TaxPercent, Documents) == (other.Quantity, other.Amount, other.Currency, other.TaxCase, other.TaxPercent, other.Documents);
+        && (Quantity, Amount, Currency, TaxCase, TaxPercent, Documents, Stands) == (other.Quantity, other.Amount, other.Currency, other.TaxCase, other.TaxPercent, other.Documents, other.Stands);
 }

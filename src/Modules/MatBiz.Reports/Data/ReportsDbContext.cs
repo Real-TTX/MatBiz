@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBiz.Reports.Data;
 
-/// <summary>The database of the module <c>reports</c>, schema <c>reports</c>: the single values and the stored views.</summary>
+/// <summary>The database of the module <c>reports</c>, schema <c>reports</c>: the single values, whether all of them are there, and the stored views.</summary>
 internal sealed class ReportsDbContext(DbContextOptions<ReportsDbContext> options, BizDbDependencies deps) : BizDbContext(options, deps)
 {
     /// <summary>The schema and the id of the module.</summary>
@@ -13,6 +13,8 @@ internal sealed class ReportsDbContext(DbContextOptions<ReportsDbContext> option
     public override string Schema => SchemaName;
 
     public DbSet<Fact> Fact => Set<Fact>();
+
+    public DbSet<ReadMark> ReadMark => Set<ReadMark>();
 
     public DbSet<View> View => Set<View>();
 
@@ -24,7 +26,7 @@ internal sealed class ReportsDbContext(DbContextOptions<ReportsDbContext> option
             e.HasIndex(x => new { x.CompanyId, x.Kind, x.DocumentAppId, x.Step, x.Part }).IsUnique();
 
             // the sums of a period; amount and currency stand in the index, so a sum need not read the table
-            e.HasIndex(x => new { x.CompanyId, x.Kind, x.FactDate }).IncludeProperties(x => new { x.Amount, x.Currency, x.Documents });
+            e.HasIndex(x => new { x.CompanyId, x.Kind, x.FactDate }).IncludeProperties(x => new { x.Amount, x.Currency, x.Documents, x.Stands });
 
             // the newest name of a customer and of an item
             e.HasIndex(x => new { x.CompanyId, x.ContactAppId, x.FactDate });
@@ -37,12 +39,14 @@ internal sealed class ReportsDbContext(DbContextOptions<ReportsDbContext> option
             e.Property(x => x.Quantity).HasColumnType("numeric(14,3)");
             e.Property(x => x.Amount).HasColumnType("numeric(18,2)");
             e.Property(x => x.Currency).HasMaxLength(3);
-            e.Property(x => x.TaxCase).HasMaxLength(60);
+            e.Property(x => x.TaxCase).HasMaxLength(Models.Fact.TaxCaseLength);
             e.Property(x => x.TaxPercent).HasColumnType("numeric(5,2)");
         });
+        modelBuilder.Entity<ReadMark>(e => e.HasIndex(x => x.CompanyId).IsUnique());
         modelBuilder.Entity<View>(e =>
         {
-            e.HasIndex(x => new { x.CompanyId, x.OwnerAccountId, x.Name }).IsUnique().HasFilter("\"UpdateState\" <> 0");
+            // two groups of names that know nothing of each other: what one keeps for oneself, and what the company shares
+            e.HasIndex(x => new { x.CompanyId, x.OwnerAccountId, x.Name }).IsUnique().HasFilter("NOT \"Shared\" AND \"UpdateState\" <> 0");
             e.HasIndex(x => new { x.CompanyId, x.Name }, "IX_View_Shared").IsUnique().HasFilter("\"Shared\" AND \"UpdateState\" <> 0");
             e.Property(x => x.Name).HasMaxLength(Models.View.NameLength);
             e.Property(x => x.Definition).HasColumnType("jsonb");

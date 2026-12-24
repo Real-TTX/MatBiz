@@ -107,6 +107,12 @@ public static class FactList
             OpenFilter(TaxFilter, "reports.Facts.Filter.TaxCase", (facts, value) =>
             {
                 var (tax, percent) = ReadTax(value);
+                if (tax is not null && !IsTaxCase(tax))
+                {
+                    // nothing is stored under it, and not every text is one the database takes
+                    return facts.Where(_ => false);
+                }
+
                 facts = facts.Where(f => f.TaxCase == tax);
                 return percent is { } rate ? facts.Where(f => f.TaxPercent == rate) : facts;
             }),
@@ -174,6 +180,9 @@ public static class FactList
         return (parts[0] == None ? null : parts[0],
             parts.Length == 2 && decimal.TryParse(parts[1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var rate) ? rate : null);
     }
+
+    /// <summary>Whether <paramref name="value"/> can be the key of a tax case: letters, digits, <c>.</c>, <c>_</c> and <c>-</c>, no longer than its column.</summary>
+    internal static bool IsTaxCase(string value) => value.Length is > 0 and <= Fact.TaxCaseLength && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 
     /// <summary>The id of a value, null for <see cref="None"/>; one that is no id finds nothing.</summary>
     internal static Guid? IdOf(string value) => value == None ? null : Guid.TryParse(value, CultureInfo.InvariantCulture, out var id) ? id : Guid.Empty;
