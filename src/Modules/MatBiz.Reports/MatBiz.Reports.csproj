@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module reports (W-05): Directory.Build.props in src/Modules brings the framework, the kernel and the contracts. -->
+
+</Project>
