@@ -184,17 +184,21 @@ export default async function pwa({ page, base, view, account, check, noOverflow
     check(await waitKept(own, '/sample'), 'the list is kept before the link');
     const here = await own.locator('#company-menu button[aria-checked="true"]').evaluate(b => b.form.elements.Id.value);
     const link = id => `${base}/Company/Open/${id}?returnUrl=${encodeURIComponent('/Search')}`;
+    // in a tab of its own: the answer has no body, the browser draws its own page for it
+    const wrong = await context.newPage();
+    const answer = wrong.waitForResponse(r => r.url().includes('/Company/Open/'));
+    await wrong.goto(link('11111111-2222-4333-8444-555555555555')).catch(() => {});
+    const status = (await answer).status();
+    await wrong.close();
+    check(status === 404, `a company that is not there answers 404 (${status})`);
+    check((await kept(own)).includes('/sample'), 'and the kept pages stay');
     await offline(context, own, true);
     await own.goto(link(here)).catch(() => {});
     await own.waitForLoadState('domcontentloaded').catch(() => {});
     check(await own.locator('[data-offline-page]').count() === 1, 'a link into a company shows /Offline without a connection');
-    check((await kept(own)).includes('/sample'), 'and the kept pages stay');
-    await offline(context, own, false);
-    const refused = await own.goto(link('11111111-2222-4333-8444-555555555555')).catch(() => null);
-    check(refused?.status() === 404, `a company that is not there answers 404 (${refused?.status()})`);
-    await own.goto(base + '/Offline', { waitUntil: 'networkidle' });
     check((await kept(own)).includes('/sample'), 'and the kept pages stay then too');
-    await own.goto(link(here), { waitUntil: 'networkidle' });
+    await offline(context, own, false); // the page asks again by itself: the link leads on now
+    await own.waitForURL('**/Search', { timeout: 15000 }).catch(() => {});
     check(new URL(own.url()).pathname === '/Search', `the link leads to its page (${own.url()})`);
     check(await waitNoneKept(own, ['/sample']), 'after the link no page from before is kept');
 

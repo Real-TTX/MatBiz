@@ -28,7 +28,7 @@ namespace MatBiz.Tests.Companies;
 public sealed partial class FormCompanyTests(BizFactory app)
 {
     private static readonly string[] Rights =
-        [KernelRights.CompanyManage, ContactsModule.Read, ContactsModule.Write, DocumentsModule.Read, DocumentsModule.Write, PaymentsModule.Dunning];
+        [KernelRights.CompanyManage, ContactsModule.Read, ContactsModule.Write, DocumentsModule.Read, DocumentsModule.Write, PaymentsModule.Read, PaymentsModule.Dunning];
 
     [GeneratedRegex("<input type=\"hidden\" name=\"([^\"]*)\" value=\"([^\"]*)\" />")]
     private static partial Regex HiddenField();
@@ -59,7 +59,7 @@ public sealed partial class FormCompanyTests(BizFactory app)
         }
 
         Assert.Contains($"Nicht gespeichert: Das Formular geh\u00f6rt zu Formular {tag} Eins.", html, StringComparison.Ordinal);
-        Assert.Contains($"Zu Formular {tag} Eins wechseln und weitermachen", html, StringComparison.Ordinal);
+        Assert.Contains(">Wechseln und weitermachen<", html, StringComparison.Ordinal);
         Assert.Equal(0, await ContactsAsync(first));
         Assert.Equal(0, await ContactsAsync(second));
 
@@ -88,16 +88,16 @@ public sealed partial class FormCompanyTests(BizFactory app)
     {
         var (first, second, tag, client) = await TwoCompaniesAsync(app);
         await OpenAsync(client, first);
-        var token = await client.TokenAsync("/contacts/Edit");
-        await app.AsAsync(TestActors.Admin(second.Id), sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync("contacts"));
+        var token = await client.TokenAsync("/documents/Upload");
+        await app.AsAsync(TestActors.Admin(second.Id), sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync("documents"));
         await OpenAsync(client, second);
         client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
 
-        using var refused = await PostAsync(client, "/contacts/Edit", [new("Name", "X"), Token(token)]);
+        using var refused = await PostAsync(client, "/documents/Upload", [new("Title", "X"), Token(token)]);
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         var html = await refused.Content.ReadAsStringAsync();
         Assert.Contains($"Not saved: this form belongs to Formular {tag} Eins.", html, StringComparison.Ordinal);
-        Assert.Contains($"Switch to Formular {tag} Eins and continue", html, StringComparison.Ordinal);
+        Assert.Contains(">Switch and continue<", html, StringComparison.Ordinal);
     }
 
     [DatabaseFact]
@@ -158,7 +158,9 @@ public sealed partial class FormCompanyTests(BizFactory app)
     [DatabaseFact]
     public async Task A_long_form_keeps_the_limit_of_its_page_on_every_way()
     {
-        var (first, second, _, client) = await TwoCompaniesAsync(app);
+        var (first, second, _, member) = await TwoCompaniesAsync(app);
+        member.Dispose();
+        using var client = app.ClientAs(TestActors.Administrator());
         await OpenAsync(client, first);
         var html = await client.GetStringAsync(new Uri("/payments/Dunning", UriKind.Relative));
         var token = WebUtility.HtmlDecode(TokenField().Match(html).Groups[1].Value);
@@ -239,8 +241,7 @@ public sealed partial class FormCompanyTests(BizFactory app)
             html = await refused.Content.ReadAsStringAsync();
         }
 
-        Assert.Contains("Zu welcher Firma das Formular geh\u00f6rt, ist nicht bekannt.", html, StringComparison.Ordinal);
-        Assert.Contains($"In Formular {tag} Zwei weitermachen", html, StringComparison.Ordinal);
+        Assert.Contains($"Nicht gespeichert: Gilt das Formular f\u00fcr Formular {tag} Zwei?", html, StringComparison.Ordinal);
         var fields = FieldsOf(html);
         using (var resumed = await PostAsync(client, PageKit.TargetOf(html, "id=\"resume-form\"", "/"), fields))
         {

@@ -9,7 +9,7 @@
 <div class="mat-stack" id="other-company">
     <div class="mat-alert mat-alert--warning" role="alert">
         @UiHtml.Icon("briefcase")
-        <div class="mat-alert__body">@refusal.Message</div>
+        <div class="mat-alert__body">@(refusal is { IsKnown: false, Target: { } here } ? L["host.OtherCompany.Ask", here.Name].Value : refusal.Message)</div>
     </div>
     @if (refusal.Target is { } target)
     {
@@ -19,7 +19,7 @@
                 <input type="hidden" name="@name" value="@value" />
             }
             <div class="mat-btn-row mat-btn-row--plain">
-                <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("check")<span>@(refusal.IsKnown ? L["host.OtherCompany.Resume", target.Name] : L["host.OtherCompany.SendHere", target.Name])</span></button>
+                <button type="submit" class="mat-btn mat-btn--primary">@UiHtml.Icon("check")<span>@(refusal.IsKnown ? L["host.OtherCompany.Resume"] : L["host.OtherCompany.SendHere"])</span></button>
             </div>
         </form>
     }
