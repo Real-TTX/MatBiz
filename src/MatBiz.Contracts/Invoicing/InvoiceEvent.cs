@@ -98,6 +98,9 @@ public sealed record InvoiceEvent
 
     public string? CounterOfNumber { get; init; }
 
+    /// <summary>The date of the invoice a credit note takes back; it can be later than the one of the credit note. Null for an invoice.</summary>
+    public DateOnly? CounterOfDate { get; init; }
+
     /// <summary>With <see cref="InvoicingEvents.InvoiceCancelled"/> the credit note that took back the rest; else null.</summary>
     public Guid? CounterAppId { get; init; }
 

@@ -48,6 +48,7 @@ internal static class InvoiceEvents
             OrderNumber = order?.Number,
             CounterOfAppId = original?.Id ?? document.CounterOfId,
             CounterOfNumber = original?.Number,
+            CounterOfDate = original?.DocumentDate,
             CounterAppId = counter?.Id,
             CounterNumber = counter?.Number,
             Reason = reason,

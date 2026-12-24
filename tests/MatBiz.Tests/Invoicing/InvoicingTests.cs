@@ -76,7 +76,8 @@ public sealed class InvoicingTests(InvoicingFactory app)
         // the credit note comes first, then the invoice that is cancelled by it
         var events = await app.EventsAsync(company);
         Assert.Equal([InvoicingEvents.InvoiceIssued, InvoicingEvents.InvoiceIssued, InvoicingEvents.CreditNoteIssued, InvoicingEvents.InvoiceCancelled], events.Select(e => e.Type));
-        Assert.Equal((first.Id, first.Number, -595m), (events[2].Event.CounterOfAppId!.Value, events[2].Event.CounterOfNumber, events[2].Event.Payable));
+        Assert.Equal((first.Id, first.Number, first.DocumentDate, -595m), (events[2].Event.CounterOfAppId!.Value, events[2].Event.CounterOfNumber, events[2].Event.CounterOfDate!.Value, events[2].Event.Payable));
+        Assert.All(new[] { events[0], events[1], events[3] }, e => Assert.Null(e.Event.CounterOfDate));
         Assert.Equal((credit.Id, credit.Number, "Falscher Kunde", 595m), (events[3].Event.CounterAppId!.Value, events[3].Event.CounterNumber, events[3].Event.Reason, events[3].Event.Payable));
     }
 

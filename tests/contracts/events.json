@@ -531,6 +531,11 @@
         "nullable": true
       },
       {
+        "name": "counterOfDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "counterAppId",
         "type": "string",
         "nullable": true
@@ -690,6 +695,11 @@
       },
       {
         "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfDate",
         "type": "string",
         "nullable": true
       },
@@ -857,6 +867,11 @@
         "nullable": true
       },
       {
+        "name": "counterOfDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
         "name": "counterAppId",
         "type": "string",
         "nullable": true
@@ -1016,6 +1031,11 @@
       },
       {
         "name": "counterOfNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "counterOfDate",
         "type": "string",
         "nullable": true
       },

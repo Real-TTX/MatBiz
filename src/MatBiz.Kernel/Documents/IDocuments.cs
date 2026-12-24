@@ -127,8 +127,9 @@ public interface IDocuments
 /// <param name="Id">The document it comes from.</param>
 /// <param name="TypeId">The type of that one.</param>
 /// <param name="Number">The number of that one.</param>
+/// <param name="DocumentDate">The date of that one.</param>
 /// <param name="IsCountered">Whether <paramref name="DocumentId"/> takes it back; else it was made from it.</param>
-public sealed record DocumentOrigin(Guid DocumentId, Guid Id, string TypeId, string? Number, bool IsCountered);
+public sealed record DocumentOrigin(Guid DocumentId, Guid Id, string TypeId, string? Number, DateOnly DocumentDate, bool IsCountered);
 
 /// <summary>Which lines <see cref="IDocuments.OpenLinesAsync"/> reads.</summary>
 /// <param name="TypeId">The type of the documents.</param>

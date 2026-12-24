@@ -88,13 +88,13 @@ internal sealed partial class DocumentService : IDocumentOrigins
                 join source in documents on link.FromDocumentId equals source.Id
                 where link.Kind == DocumentLinkKind.Successor && at.Contains(link.ToDocumentId)
                 orderby source.Id
-                select new { Document = link.ToDocumentId, source.Id, source.AppId, source.TypeId, source.Number }).ToListAsync(ct);
+                select new { Document = link.ToDocumentId, source.Id, source.AppId, source.TypeId, source.Number, source.DocumentDate }).ToListAsync(ct);
             var next = new Dictionary<long, HashSet<Guid>>();
             foreach (var source in before)
             {
                 foreach (var asked in level[source.Document].Where(a => seen.Add((a, source.Id))))
                 {
-                    found.Add(new DocumentOrigin(asked, source.AppId, source.TypeId, source.Number, false));
+                    found.Add(new DocumentOrigin(asked, source.AppId, source.TypeId, source.Number, source.DocumentDate, false));
                     (next.TryGetValue(source.Id, out var known) ? known : next[source.Id] = []).Add(asked);
                 }
             }
@@ -106,11 +106,11 @@ internal sealed partial class DocumentService : IDocumentOrigins
             from document in documents
             join original in documents on document.CounterOfAppId equals original.AppId
             where ids.Contains(document.AppId)
-            select new { Document = document.AppId, original.AppId, original.TypeId, original.Number }).ToListAsync(ct);
+            select new { Document = document.AppId, original.AppId, original.TypeId, original.Number, original.DocumentDate }).ToListAsync(ct);
         return
         [
             .. found,
-            .. countered.Select(c => new DocumentOrigin(c.Document, c.AppId, c.TypeId, c.Number, true)),
+            .. countered.Select(c => new DocumentOrigin(c.Document, c.AppId, c.TypeId, c.Number, c.DocumentDate, true)),
         ];
     }
 
