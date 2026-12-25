@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-10]
-status: offen
+status: fertig
 ---
 
 # E-06 · Bank: Umsätze lesen und zuordnen
@@ -111,17 +111,17 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 
 ## Fertig, wenn
 
-- [ ] Die elf Tests aus `tests/MatBill.Tests/Core/BankingTests.cs` laufen als `BankingTests` in den Domain-Tests und sind grün, darunter
+- [x] Die elf Tests aus `tests/MatBill.Tests/Core/BankingTests.cs` laufen als `BankingTests` in den Domain-Tests und sind grün, darunter
       `Two_equal_bookings_on_one_day_stay_two_and_the_same_file_again_brings_nothing_new` und `Number_and_amount_assign_by_themselves`.
-- [ ] `BankImportTests.The_same_file_twice_adds_nothing_and_counts_duplicates` gegen PostgreSQL, auch bei zwei gleichzeitigen Importen.
-- [ ] `BankMatchingTests.A_clear_incoming_payment_becomes_one_payment_on_its_invoice`: Rechnung ausstellen, CAMT-Datei mit Nummer im
+- [x] `BankImportTests.The_same_file_twice_adds_nothing_and_counts_duplicates` gegen PostgreSQL, auch bei zwei gleichzeitigen Importen.
+- [x] `BankMatchingTests.A_clear_incoming_payment_becomes_one_payment_on_its_invoice`: Rechnung ausstellen, CAMT-Datei mit Nummer im
       Verwendungszweck einlesen, die Rechnung ist bezahlt, der Umsatz steht auf `Matched` mit `MatchedAutomatically`.
-- [ ] `BankMatchingTests.An_amount_alone_is_only_a_suggestion`, `…Unassigning_takes_the_payment_back`, `…One_transfer_pays_two_invoices`.
-- [ ] `BankApiTests`: `403` ohne Recht, `404 module_off`; eine CSV ohne erkennbare Spalten liefert Probleme mit `code`, keinen Fehler 500.
-- [ ] Ende zu Ende im Rahmen aus F-06: Konto anlegen, Beispiel-CSV der Demodaten „Klangwerk“ einlesen, Spalten bestätigen, ein Umsatz
+- [x] `BankMatchingTests.An_amount_alone_is_only_a_suggestion`, `…Unassigning_takes_the_payment_back`, `…One_transfer_pays_two_invoices`.
+- [x] `BankApiTests`: `403` ohne Recht, `404 module_off`; eine CSV ohne erkennbare Spalten liefert Probleme mit `code`, keinen Fehler 500.
+- [x] Ende zu Ende im Rahmen aus F-06: Konto anlegen, Beispiel-CSV der Demodaten „Klangwerk“ einlesen, Spalten bestätigen, ein Umsatz
       ist von selbst zugeordnet, einer wird von Hand zugeordnet, einer ignoriert; die Seiten sind bei 390 px bedienbar.
-- [ ] Modul aus: Menü, Seiten, API und Kachel weg, Umsätze und Zuordnungen bleiben; die gebuchten Zahlungen in `payments` bleiben auch.
-- [ ] Texte deutsch und englisch (auch `bank.problem.*`, `bank.reason.*`), Vertragstest aktualisiert, Architekturtests grün, Build ohne Warnung.
+- [x] Modul aus: Menü, Seiten, API und Kachel weg, Umsätze und Zuordnungen bleiben; die gebuchten Zahlungen in `payments` bleiben auch.
+- [x] Texte deutsch und englisch (auch `bank.problem.*`, `bank.reason.*`), Vertragstest aktualisiert, Architekturtests grün, Build ohne Warnung.
 
 ## Hinweise
 
@@ -136,3 +136,58 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 - CAMT wird mit verbotener DTD und ohne Resolver gelesen (`CamtStatement.Read`); das bleibt so. Dateigröße begrenzen (Vorgabe 10 MB).
 - Aufbewahrung (Recherchebericht 09: acht Jahre für Buchungsbelege): Die eingelesene Datei bleibt als Anhang, Umsätze werden
   ignoriert statt gelöscht. Passt die Währung eines Umsatzes nicht zum Beleg, wird nur vorgeschlagen, nie von selbst gebucht.
+
+## Umsetzung
+
+### Anders als geplant
+
+- **Stand von MatBill:** Die vier Dateien kommen aus `origin/main` (dort läuft MatBill). `OpenItem.Id` ist ein `Guid`; die Punkte sind dieselben. Neu ist nur, dass ein Partner mehrere
+  bekannte IBANs haben kann (`PartyIbans`) und dass die offenen Posten einmal aufbereitet werden (`OpenItemSet`), damit 10 000 Umsätze gegen 10 000 Rechnungen in Sekunden durch sind.
+- **Fehler, die beim Übernehmen auffielen** und hier behoben sind (in MatBill nicht): Der Saldo einer CAMT-Datei verlor sein Minus; eine Sammelbuchung wurde auch dann in ihre Teile zerlegt, wenn
+  sie zusammen nicht den Betrag ergaben; zwei Umsätze mit derselben Bankreferenz wurden zu einem; ein unlesbarer Betrag in einer Soll-/Haben-Spalte wurde ein Umsatz über 0; ein sehr langer
+  Betrag in einer MT940-Datei brach das Lesen ab.
+- **Namen der DTOs:** `StatementAccountDto`, `StatementPreviewDto`, `StatementImportDto`, `BankMatchDto`, `BankAllocationInput`, weil `BankAccountDto` und `MatchCandidateDto` in den Verträgen schon
+  vergeben sind. Statt `TransactionQuery` gilt der Listen-Baukasten (`ListRequest`).
+- **Symbol** `book` (das Kontobuch): `landmark` gibt es im Symbolsatz von MatUi nicht, und `currency` gehört im Menü den Rechnungen. `Uses` nennt neben `purchasing` auch `contacts` (Namen und IBANs der Partner).
+- **Zwei Schritte statt eines Klicks:** Wer von Hand zuordnet, wählt auf einer eigenen Seite die Rechnungen und prüft danach Beträge und Skonto (`/bank/Assign`). Auch Aufheben, Beiseitelegen und
+  der Reiter der Rechnung haben eigene Seiten (`/bank/Unassign`, `/bank/Ignore`, `/bank/Document`). In einer Tabelle wird nichts eingegeben.
+- **Zusätzlicher Endpunkt** `GET transactions/{id}/proposal`: was der Umsatz von den gewählten Rechnungen begleicht und wie viel Skonto am Buchungstag gilt.
+
+### Wie gebucht wird
+
+- **Höchstens einmal:** Wer einen Umsatz ändert, hält ihn (Sperre in PostgreSQL je Umsatz, nach 20 Sekunden `busy`). Zuerst wird die Zuordnung ohne Zahlung gespeichert, dann die Zahlung unter ihrem Namen
+  gebucht, dann beides verbunden. Bricht der Server dazwischen ab, bucht der nächste Aufruf unter demselben Namen und bekommt dieselbe Zahlung. Lehnt das andere Modul ab, verschwindet die Zuordnung.
+- **Ausgangsrechnungen** laufen über `IPaymentBooking` (Quelle `bank`, Schlüssel = `AppId` der Zuordnung), **Eingangsrechnungen** über `IPayablesBooking.PayAsync` mit derselben `AppId` als eigener Id.
+- **Zugeordnet** ist ein Umsatz erst, wenn die Teile genau seinen Betrag ergeben. Ein Rest bleibt offen, oder er wird mit einem Schalter Guthaben des Kunden (nur bei Rechnungen eines Kunden).
+- **Von selbst** wird nur gebucht, was mindestens 80 Punkte und 20 Abstand hat **und** genau den offenen Betrag trifft, in derselben Währung. Skonto, Teilbeträge, Gutschriften von Lieferanten, ein Umsatz,
+  den jemand schon einmal gelöst hat, und einer, der aus einer Datei anderer Art noch einmal da sein könnte, warten auf eine Person.
+- **Storno an der Rechnung:** Wird eine Zahlung in `payments` zurückgenommen, ist auch der Umsatz wieder offen (`payments.payment.reversed`).
+
+### Fremde Dateien
+
+- Höchstens 10 MB und 10 000 Umsätze; keine DTD, kein Resolver; begrenzte Tiefe, Feldlängen und Spalten. UTF-8, UTF-16 und Windows-1252. Was nicht zu lesen ist, wird ein Problem mit `code` und Zeile,
+  nie ein Fehler 500.
+- Zwischen Vorschau und Übernahme liegt die Datei höchstens eine Stunde unter einem zufälligen Namen im Ordner der Firma. Danach ist sie Anhang des Imports. Eine CSV in
+  Windows-1252 wird als UTF-8 abgelegt, eine MT940 als `.txt`.
+- Dieselbe Datei zweimal, auch im selben Moment: ein eindeutiger Index je Konto über `ImportKey`, dazu eine Sperre je Konto.
+
+### Offen für später
+
+- Eine Zahlung an einen Lieferanten, die in `purchasing` zurückgenommen wird, öffnet den Umsatz nicht: `purchasing` veröffentlicht dafür kein Ereignis. Auf der Seite des Umsatzes lässt sie sich lösen.
+- Erstattungen an Kunden und Anzahlungen ohne Rechnung lassen sich nur beiseitelegen.
+- MatBill hat die oben genannten Fehler noch; das ist ein Vorschlag für das Repo MatBill.
+
+### Für spätere Pakete
+
+- Ereignisse `bank.statement.imported`, `bank.transaction.matched` und `.unmatched` (mit Zuordnungen, `paymentId` und Restbetrag) in `MatBiz.Contracts/Bank`; Buchungssätze (E-11) folgen den Ereignissen von
+  `payments` und `purchasing`, nicht diesen.
+- Ein Abruf bei der Bank (PSD2, FinTS) kann seine Umsätze als `StatementLine` über denselben Weg einlesen; `StatementImportService` prüft Dubletten und ordnet zu.
+- Das Modul ist eine Erweiterung: Ein laufender Server erfährt nicht, dass `--demo` in einem anderen Prozess es eingeschaltet hat. Der Ablauf `73-bank` schaltet es deshalb selbst ein, wie `65-automation`.
+
+### Geprüft
+
+- Gegen PostgreSQL: `BankImportTests`, `BankMatchingTests` (gleichzeitig, wiederholt, Abbruch dazwischen, aufgeteilt, Skonto, zu viel, zu wenig, zurück, gesperrter Monat), `BankApiTests` (Rechte, fremde Firma, Modul
+  aus, kaputte Dateien) und `BankPageTests`; ohne Datenbank `BankingTests` und `HostileStatementTests`.
+- `BankFactory.AgreeAsync` vergleicht nach jedem Schritt Umsatz, Zuordnungen und Zahlungen auf den Cent.
+- Ende zu Ende `73-bank` bei 1360 px hell und 390 px dunkel, jedes Bild angesehen.
+- Die Demodaten haben jetzt sechs Zahlungen und vier bezahlte Rechnungen (eine über die Bank).
