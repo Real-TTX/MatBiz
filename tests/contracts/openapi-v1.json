@@ -18001,6 +18001,728 @@
         }
       }
     },
+    "/api/apps/v1/projects/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsProjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfProjectDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsProjects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsProjectsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.putProjectsProjectsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.deleteProjectsProjectsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProjectRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}/milestones": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsProjectsByIdMilestones",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MilestoneInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}/milestones/{milestoneId}/toggle": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsProjectsByIdMilestonesByMilestoneIdToggle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}/milestones/{milestoneId}": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.deleteProjectsProjectsByIdMilestonesByMilestoneId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "milestoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}/billing/preview": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsProjectsByIdBillingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grouping",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TimeGrouping"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPreviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}/bill": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsProjectsByIdBill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BillingInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/projects/{id}/billing/runs": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsProjectsByIdBillingRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillingRunDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/times": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsTimes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfTimeEntryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsTimes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeEntryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/times/week": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsTimesWeek",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeWeekDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/times/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsTimesProjects",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectChoiceDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/times/{id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsTimesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeEntryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.putProjectsTimesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeEntryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.deleteProjectsTimesById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProjectRevisionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/timer": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.getProjectsTimer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/timer/start": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsTimerStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/timer/stop": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsTimerStop",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/projects/timer/discard": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "operationId": "projects.postProjectsTimerDiscard",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/apps/v1/staff/me": {
       "get": {
         "tags": [
@@ -21186,6 +21908,275 @@
           }
         },
         "description": "An article a component goes into."
+      },
+      "BillingInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "From this day; null for the first open entry.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Until this day; null for today.",
+            "format": "date"
+          },
+          "grouping": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How they become lines; null for the setting.",
+                "$ref": "#/components/schemas/TimeGrouping"
+              }
+            ]
+          }
+        },
+        "description": "Which hours are billed, and how."
+      },
+      "BillingLineDto": {
+        "required": [
+          "name",
+          "description",
+          "hours",
+          "unitPrice",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the line as the invoice has it."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was done."
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours.",
+            "format": "double"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The price of an hour without tax.",
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The amount without tax.",
+            "format": "double"
+          }
+        },
+        "description": "A line of the invoice for hours."
+      },
+      "BillingPreviewDto": {
+        "required": [
+          "projectId",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grouping": {
+            "$ref": "#/components/schemas/TimeGrouping"
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day with hours; null when nothing is open.",
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day with hours.",
+            "format": "date"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of an hour without tax; null when neither the project nor the settings have one.",
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The sum of the lines without tax.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingLineDto"
+            }
+          },
+          "draftId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The draft that is there already: it is issued or deleted before the next hours are billed. Null for none.",
+            "format": "uuid"
+          }
+        },
+        "description": "What a run would bill now."
+      },
+      "BillingResultDto": {
+        "required": [
+          "run",
+          "existing"
+        ],
+        "type": "object",
+        "properties": {
+          "run": {
+            "description": "The run with its invoice.",
+            "$ref": "#/components/schemas/BillingRunDto"
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "Whether the draft was there already: nothing new was made."
+          }
+        },
+        "description": "What billing the hours of a project did."
+      },
+      "BillingRunDto": {
+        "required": [
+          "id",
+          "projectId",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BillingRunStatus"
+          },
+          "fromDate": {
+            "type": "string",
+            "description": "The first day with hours.",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "The last day with hours.",
+            "format": "date"
+          },
+          "grouping": {
+            "$ref": "#/components/schemas/TimeGrouping"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the hours came to without tax.",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number once it is issued."
+          },
+          "invoicedAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the issued invoice asks for without tax: another amount than decimal BillingRunDto.Amount when somebody changed the draft. Null before.",
+            "format": "double"
+          },
+          "created": {
+            "type": "string",
+            "description": "When it was made (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "A run: the hours that went onto one invoice."
+      },
+      "BillingRunStatus": {
+        "enum": [
+          "Drafted",
+          "Issued",
+          "Discarded"
+        ],
+        "description": "Where a run stands."
       },
       "BookingInput": {
         "type": "object",
@@ -30074,6 +31065,75 @@
         },
         "description": "The server of MeDto."
       },
+      "MilestoneDto": {
+        "required": [
+          "id",
+          "name",
+          "dueDate",
+          "doneDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The milestone.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it is planned for.",
+            "format": "date"
+          },
+          "doneDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it was reached; null while it is open.",
+            "format": "date"
+          }
+        },
+        "description": "A milestone of a project."
+      },
+      "MilestoneInput": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name."
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it is planned for.",
+            "format": "date"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose: one the project has already is not added again. Null lets the server choose.",
+            "format": "uuid"
+          }
+        },
+        "description": "What makes a milestone."
+      },
       "ModuleEnableInput": {
         "required": [
           "withRequirements"
@@ -32062,6 +33122,71 @@
         },
         "description": "One page of a list."
       },
+      "PageResultOfProjectDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
       "PageResultOfPurchaseInvoiceListItem": {
         "required": [
           "items",
@@ -32596,6 +33721,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SupplierConditionDto"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfTimeEntryDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeEntryDto"
             },
             "description": "The rows of this page."
           },
@@ -33900,6 +35090,439 @@
           }
         },
         "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
+      },
+      "ProjectChoiceDto": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "contactName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The project.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer; null for none, and for who may not read projects."
+          }
+        },
+        "description": "A project to book hours on, in short."
+      },
+      "ProjectDto": {
+        "required": [
+          "id",
+          "number",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the project (its \u0060AppId\u0060).",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision: give it back when changing or deleting.",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "The number (\u0060P-00001\u0060), given by the server."
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "takesHours": {
+            "type": "boolean",
+            "description": "Whether hours can be booked on it now."
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer (a contact); null for a project of the company itself.",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the customer when the project was saved last."
+          },
+          "managerId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who leads it (\u0060BizActor.PersonId\u0060).",
+            "format": "int64"
+          },
+          "managerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of who leads it; null when it is no member of the company any more."
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "budgetHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The budget in hours; null for none.",
+            "format": "double"
+          },
+          "budgetAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The budget in money without tax; null for none, and for who does not see money.",
+            "format": "double"
+          },
+          "hourlyRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The project\u0027s own price of an hour without tax; null for the one of the settings, and for who does not see money.",
+            "format": "double"
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of an hour that counts: the project\u0027s own, else the one of the settings; null for none, and for who does not see money.",
+            "format": "double"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service whose name and tax rate a line of the invoice takes, its unit is always the hour; null for none.",
+            "format": "uuid"
+          },
+          "bookedHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "All hours booked.",
+            "format": "double"
+          },
+          "billableHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Those of them the customer pays.",
+            "format": "double"
+          },
+          "unbilledHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Billable hours that stand on no invoice and no draft.",
+            "format": "double"
+          },
+          "usedPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The booked hours in percent of the budget, cut off to whole ones; null without a budget of hours.",
+            "format": "int32"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the billable hours are worth without tax; null without a rate, and for who does not see money.",
+            "format": "double"
+          },
+          "unbilledValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the unbilled hours are worth without tax; null like decimal? ProjectDto.Value.",
+            "format": "double"
+          },
+          "amountPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "decimal? ProjectDto.Value in percent of the budget in money, cut off to whole ones; null without one, and for who does not see money.",
+            "format": "int32"
+          },
+          "isOverBudget": {
+            "type": "boolean",
+            "description": "Whether a budget is used up and more (the one in money only for who sees money)."
+          },
+          "milestonesDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many milestones are done.",
+            "format": "int32"
+          },
+          "milestoneCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many milestones there are.",
+            "format": "int32"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneDto"
+            },
+            "description": "The milestones by their day; empty in a list."
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields of the kind \u0060projects.project\u0060; null without values and in a list.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "description": "When the project was created (UTC).",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "description": "When the project last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "A project as pages and the API see it."
+      },
+      "ProjectInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new project; null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer, a contact of the module contacts.",
+            "format": "uuid"
+          },
+          "managerId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who leads it: a member of the company.",
+            "format": "int64"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "budgetHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "budgetAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The budget in money, without tax.",
+            "format": "double"
+          },
+          "hourlyRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of an hour without tax, more than 0; null for the one of the settings. Free hours are booked as not billable.",
+            "format": "double"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service a line of the invoice takes its name and tax rate from; its unit is always the hour.",
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customFields": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The custom fields; left out, they stay as they are.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "What makes a project: to create one (the server gives the number) or to change one."
+      },
+      "ProjectRevisionInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null does not check.",
+            "format": "int64"
+          }
+        },
+        "description": "A change that was made against Revision."
+      },
+      "ProjectStatus": {
+        "enum": [
+          "Planned",
+          "Active",
+          "OnHold",
+          "Completed",
+          "Cancelled"
+        ],
+        "description": "Where a project stands."
       },
       "ProposedAllocationDto": {
         "required": [
@@ -40228,6 +41851,325 @@
         },
         "description": "An amount at one tax case and rate: of a document, or the part of a cash discount that belongs to it."
       },
+      "TimeDayDto": {
+        "required": [
+          "date",
+          "hours",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The day.",
+            "format": "date"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Its hours.",
+            "format": "double"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeEntryDto"
+            },
+            "description": "Its entries in the order they were booked."
+          }
+        },
+        "description": "A day of a week."
+      },
+      "TimeEntryDto": {
+        "required": [
+          "id",
+          "projectId",
+          "projectNumber",
+          "projectName",
+          "personName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectNumber": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "personName": {
+            "type": "string"
+          },
+          "workDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "billable": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TimeEntryState"
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether the one who asks may change or remove it now."
+          }
+        },
+        "description": "Hours a person worked on a project on a day."
+      },
+      "TimeEntryState": {
+        "enum": [
+          "Open",
+          "NotBillable",
+          "Drafted",
+          "Billed"
+        ],
+        "description": "Where the hours of an entry stand."
+      },
+      "TimeGrouping": {
+        "enum": [
+          "Total",
+          "PerPerson",
+          "PerEntry"
+        ],
+        "description": "How the hours of a project become the lines of an invoice."
+      },
+      "TimeInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id the client chose for a new entry; null lets the server choose.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision the client saw; null does not check.",
+            "format": "int64"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day; null for today.",
+            "format": "date"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours in quarters, more than 0 and at most 24.",
+            "format": "double"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "billable": {
+            "type": "boolean",
+            "description": "Whether the customer pays them."
+          },
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Who worked them; null for the one who books. Somebody else\u0027s need the right \u0060projects.write\u0060.",
+            "format": "int64"
+          }
+        },
+        "description": "What makes an entry."
+      },
+      "TimerDto": {
+        "required": [
+          "projectId",
+          "projectNumber",
+          "projectName",
+          "started",
+          "hours",
+          "description",
+          "billable",
+          "isForgotten"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project it runs on.",
+            "format": "uuid"
+          },
+          "projectNumber": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "projectName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "started": {
+            "type": "string",
+            "description": "Since when it runs (UTC).",
+            "format": "date-time"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it would book now, in quarters of an hour.",
+            "format": "double"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is done."
+          },
+          "billable": {
+            "type": "boolean",
+            "description": "Whether the customer pays it."
+          },
+          "isForgotten": {
+            "type": "boolean",
+            "description": "It runs longer than anybody works: the hours are booked by hand."
+          },
+          "day": {
+            "type": "string",
+            "description": "The day of the company it was started on.",
+            "format": "date"
+          }
+        },
+        "description": "The stopwatch of a person: at most one runs."
+      },
+      "TimerInput": {
+        "required": [
+          "projectId"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project.",
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What is done."
+          },
+          "billable": {
+            "type": "boolean",
+            "description": "Whether the customer pays it.",
+            "default": true
+          }
+        },
+        "description": "What a stopwatch starts with."
+      },
+      "TimeWeekDto": {
+        "required": [
+          "personId",
+          "monday",
+          "hours",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "personId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The person.",
+            "format": "int64"
+          },
+          "monday": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "hours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The hours of the week.",
+            "format": "double"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeDayDto"
+            },
+            "description": "The seven days, also those without hours."
+          }
+        },
+        "description": "A week of a person: Monday to Sunday."
+      },
       "TodoInput": {
         "required": [
           "title"
@@ -42139,6 +44081,9 @@
     },
     {
       "name": "documents"
+    },
+    {
+      "name": "projects"
     },
     {
       "name": "staff"

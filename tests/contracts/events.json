@@ -2846,6 +2846,294 @@
     ]
   },
   {
+    "type": "projects.budget.reached",
+    "version": 1,
+    "moduleId": "projects",
+    "descriptionKey": "projects.Event.BudgetReached",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "threshold",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "hoursPercent",
+        "type": "integer",
+        "nullable": true
+      },
+      {
+        "name": "amountPercent",
+        "type": "integer",
+        "nullable": true
+      }
+    ]
+  },
+  {
+    "type": "projects.project.billed",
+    "version": 1,
+    "moduleId": "projects",
+    "descriptionKey": "projects.Event.Billed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "runId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "documentId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fromDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "toDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "amount",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.project.completed",
+    "version": 1,
+    "moduleId": "projects",
+    "descriptionKey": "projects.Event.Completed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "budgetHours",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "bookedHours",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.project.created",
+    "version": 1,
+    "moduleId": "projects",
+    "descriptionKey": "projects.Event.Created",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "budgetHours",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "bookedHours",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.project.updated",
+    "version": 1,
+    "moduleId": "projects",
+    "descriptionKey": "projects.Event.Updated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contactId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "contactName",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "budgetHours",
+        "type": "number",
+        "nullable": true
+      },
+      {
+        "name": "bookedHours",
+        "type": "number",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "projects.time.booked",
+    "version": 1,
+    "moduleId": "projects",
+    "descriptionKey": "projects.Event.TimeBooked",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "projectId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "projectNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "personId",
+        "type": "integer",
+        "nullable": false
+      },
+      {
+        "name": "workDate",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "hours",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "billable",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  {
     "type": "purchasing.condition.changed",
     "version": 1,
     "moduleId": "purchasing",
