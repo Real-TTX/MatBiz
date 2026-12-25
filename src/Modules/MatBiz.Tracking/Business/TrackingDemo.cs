@@ -8,13 +8,13 @@ using MatBiz.Kernel.Modules;
 namespace MatBiz.Tracking.Business;
 
 /// <summary>
-/// The demo data of the module for „Klangwerk HiFi GmbH", first part: streamers and subwoofers have serial numbers, cable comes in batches. It runs before the stock of the
-/// demo is booked, for an item with stock keeps its kind.
+/// The demo data of the module for „Klangwerk HiFi GmbH", first part: streamers have serial numbers, cable comes in batches. It runs before the stock of the demo is
+/// booked, for an item with stock keeps its kind. Only items no demo delivery takes out: an app that runs beside may have booked that one already.
 /// </summary>
 internal sealed class TrackingSetupDemo(TrackingSetupService setups, ModuleSwitchService modules, IItemReader items) : IDemoData
 {
     /// <summary>The items and how they are tracked.</summary>
-    internal static readonly (string Number, TrackingMode Mode)[] Tracked = [("A-00063", TrackingMode.Serial), ("A-00118", TrackingMode.Serial), ("A-00214", TrackingMode.Batch)];
+    internal static readonly (string Number, TrackingMode Mode)[] Tracked = [("A-00063", TrackingMode.Serial), ("A-00214", TrackingMode.Batch)];
 
     /// <summary>Before the stock (250).</summary>
     public int Order => 245;
@@ -38,7 +38,7 @@ internal sealed class TrackingSetupDemo(TrackingSetupService setups, ModuleSwitc
             }
             catch (BizException ex) when (ex.Code == "tracking_mode_stock")
             {
-                // a running app booked a demo order a moment ago: the item stays as it is
+                // somebody booked it before: the item stays as it is
             }
         }
     }
@@ -47,13 +47,12 @@ internal sealed class TrackingSetupDemo(TrackingSetupService setups, ModuleSwitc
         (await items.SearchAsync(number, 5, ItemKind.Goods, ct)).FirstOrDefault(i => i.Number == number)?.AppId;
 }
 
-/// <summary>The second part, after the opening stock: its numbers. What a demo delivery takes out later has none, so there is something to assign.</summary>
+/// <summary>The second part, after the opening stock: its numbers.</summary>
 internal sealed class TrackingDemo(AssignmentService assignments, JournalFollower follower, IItemReader items) : IDemoData
 {
     private static readonly Dictionary<string, AssignmentInput> Opening = new(StringComparer.Ordinal)
     {
         ["A-00063"] = new AssignmentInput { Serials = ["ST-26-0117", "ST-26-0118"] },
-        ["A-00118"] = new AssignmentInput { Serials = ["SW10-55021", "SW10-55022", "SW10-55023", "SW10-55024", "SW10-55025"] },
         ["A-00214"] = new AssignmentInput { Batches = [new AssignmentPart("KL-2609", 1m), new AssignmentPart("KL-2611", 2m)] },
     };
 

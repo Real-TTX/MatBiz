@@ -65,7 +65,7 @@
                     }
                     else
                     {
-                        <mat-field name="@($"Batches[{i}].Number")" kind="select" label="@(i == 0 ? L["tracking.Line.Batch"].Value : L["tracking.Line.Batch.More", no].Value)" value="@row.Number" options="Model.Stock" full />
+                        <mat-field name="@($"Batches[{i}].Number")" kind="select" label="@(i == 0 ? L["tracking.Line.Batch"].Value : L["tracking.Line.Batch.More", no].Value)" value="@row.Number" options="Model.Stock" />
                     }
                     <mat-field name="@($"Batches[{i}].Quantity")" label="@(i == 0 ? L["tracking.Line.Quantity"].Value : L["tracking.Line.Quantity.More", no].Value)" value="@row.Quantity" inputmode="decimal" maxlength="24" hint="@(i == 0 ? L["tracking.Line.Quantity.Hint"].Value : null)" />
                     @if (comesIn)

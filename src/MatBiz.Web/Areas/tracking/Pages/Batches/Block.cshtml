@@ -20,5 +20,5 @@
             <mat-field name="Reason" label="@L["tracking.Field.Reason"]" value="@Model.Reason" placeholder="@L["tracking.Field.Reason.Example"]" maxlength="300" autocomplete="off" required autofocus full />
         </div>
     </div>
-    <mat-buttons save="@L["tracking.Action.Block"].Value" back="@TrackingView.Batch(b.Id)" />
+    <mat-buttons save-icon="lock" save="@L["tracking.Action.Block"].Value" back="@TrackingView.Batch(b.Id)" />
 </form>

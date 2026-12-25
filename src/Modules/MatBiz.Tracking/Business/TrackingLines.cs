@@ -111,7 +111,7 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
             fields.Add(new LineFieldDto(
                 TrackingNumbers.BatchKey + no, first ? T("tracking.Line.Batch") : T("tracking.Line.Batch.More", no), comesIn == false ? LineFieldType.Select : LineFieldType.Text, typed.Number, options, first && required)
             {
-                Wide = comesIn == false,
+                Wide = comesIn != false,
                 Hint = first && comesIn == false && options.Count == 0 ? T("tracking.Line.Batch.None") : null,
             });
             fields.Add(new LineFieldDto(

@@ -34,6 +34,14 @@ export default async function tracking({ page, base, view, check, shot, noOverfl
   const mark = `${view.width}-${Date.now().toString(36).slice(-5)}`.toUpperCase();
   const day = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 
+  // the module is an extension, and the server that runs does not know that the demo switched it on (the other view may have done it already)
+  await open('/Settings/Modules');
+  if (!await page.locator('main form[data-module="tracking"] input[type="checkbox"]').isChecked()) {
+    await go('main form[data-module="tracking"] .mat-switch');
+  }
+
+  check(await page.locator('main form[data-module="tracking"] input[type="checkbox"]').isChecked(), 'serial numbers and batches are on');
+
   // every page with the data of the demo
   await open('/tracking/Batches');
   check((await look(page)) === 'airy', '/tracking/Batches has data-look="airy"');
@@ -163,7 +171,7 @@ export default async function tracking({ page, base, view, check, shot, noOverfl
   const deliveryNumber = (await text('h1')).replace('Lieferschein ', '');
 
   // who has it, and where it came from
-  await until(`/tracking/Serials?q=${numbers[0]}&view=all`, '[data-serials]', 'Ausgeliefert');
+  await until(`/tracking/Serials?q=${numbers[0]}&view=all`, '[data-serials] tbody', 'Ausgeliefert');
   await go(`[data-serials] a:has-text("${numbers[0]}")`);
   check((await text('[data-steps="issued"]')).includes(deliveryNumber) && (await text('[data-steps="issued"]')).includes('Elbblick'), 'the number names its delivery note and its customer');
   check((await text('[data-steps="received"]')).includes(receiptNumber), 'and the goods receipt it came with');
@@ -188,7 +196,8 @@ export default async function tracking({ page, base, view, check, shot, noOverfl
 
   // a booking by hand without numbers: it waits, and its page names them
   await open(`/stock/Book?item=${cleaner.id}`);
-  await page.fill('#stock-book [name="Quantity"]', '-2');
+  await page.check('#stock-book [name="Kind"][value="Issue"]', { force: true });
+  await page.fill('#stock-book [name="Quantity"]', '2');
   await go('#stock-book [data-stock-save]');
   await until('/tracking/Open', '[data-open-assignments]', cleaner.name);
   await picture('open');

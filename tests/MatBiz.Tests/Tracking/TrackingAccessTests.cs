@@ -333,7 +333,7 @@ public sealed class TrackingDemoTests
         var context = await seeder.RunAsync();
         var admin = TestActors.Admin(context.CompanyId);
         var (batches, serials) = await CountAsync();
-        Assert.Equal((2, 7), (batches, serials));
+        Assert.Equal((2, 2), (batches, serials));
         await seeder.RunAsync();
         Assert.Equal((batches, serials), await CountAsync());
 
