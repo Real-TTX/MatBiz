@@ -1,0 +1,231 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.DetailsModel
+@using MatBiz.Contracts.Production
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var o = Model.Order;
+    var state = ProductionView.State(o);
+    var open = o.Status is ProductionStatus.Planned or ProductionStatus.Started;
+    var writes = Model.CanWrite && open;
+    var standing = o.Outputs.Any(x => x.ReversedDate is null);
+    ViewData["Title"] = o.Number;
+    ViewData["PageSub"] = ProductionView.Quantity(o.Quantity, o.Unit) + " \u00b7 " + o.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (o.Number, null) };
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+}
+@section TopActions {
+    @if (writes && o.Status == ProductionStatus.Planned)
+    {
+        <form method="post" asp-page-handler="Start" asp-route-id="@o.Id">
+            <input type="hidden" name="Id" value="@o.Id" />
+            <input type="hidden" name="Revision" value="@o.Revision" />
+            <button type="submit" class="mat-btn mat-btn--primary" data-production-start>@UiHtml.Icon("play")<span>@L["production.Action.Start"]</span></button>
+        </form>
+        <a class="mat-btn mat-btn--secondary" href="@ProductionView.EditOrder(o.Id)" data-production-edit>@UiHtml.Icon("edit")<span>@L["production.Action.Edit"]</span></a>
+    }
+    @if (writes && o.Status == ProductionStatus.Started)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ProductionView.Complete(o.Id)" data-production-complete>@UiHtml.Icon("check")<span>@L["production.Action.Complete"]</span></a>
+        @if (standing)
+        {
+            <form method="post" asp-page-handler="Close" asp-route-id="@o.Id">
+                <input type="hidden" name="Id" value="@o.Id" />
+                <input type="hidden" name="Revision" value="@o.Revision" />
+                <button type="submit" class="mat-btn mat-btn--secondary" data-production-close data-confirm="@L["production.Close.Confirm"]" data-confirm-ok="@L["production.Action.Close"]">@UiHtml.Icon("flag")<span>@L["production.Action.Close"]</span></button>
+            </form>
+        }
+    }
+    @if (writes && !standing)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ProductionView.Cancel(o.Id)" data-production-cancel>@UiHtml.Icon("x")<span>@L["production.Action.Cancel"]</span></a>
+    }
+}
+<partial name="_RecordTabs" model="Model.Tabs" />
+@if (o.CancelReason is { } reason)
+{
+    <div class="mat-alert mat-alert--info" role="status" data-production-reason>
+        @UiHtml.Icon("info")
+        <div class="mat-alert__body">@L["production.Cancelled.Because", reason]</div>
+    </div>
+}
+@if (o.BomChanged)
+{
+    <div class="mat-alert mat-alert--warning" role="status" data-production-bom-changed>
+        @UiHtml.Icon("alert")
+        <div class="mat-alert__body">
+            <p>@L["production.Bom.Changed"]</p>
+            @if (writes)
+            {
+                <form method="post" asp-page-handler="Bom" asp-route-id="@o.Id">
+                    <input type="hidden" name="Id" value="@o.Id" />
+                    <input type="hidden" name="Revision" value="@o.Revision" />
+                    <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm" data-production-refresh>@UiHtml.Icon("refresh")<span>@L["production.Action.Refresh"]</span></button>
+                </form>
+            }
+        </div>
+    </div>
+}
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8 mat-stack">
+        <div class="mat-card mat-card--flush" data-production-components>
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["production.Section.Components"]</h2></div>
+            <div class="mat-card__body">
+                <mat-table caption="@L["production.Section.Components"]">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["production.Column.Component"]</th>
+                            <th scope="col" class="mat-num">@L["production.Column.Planned"]</th>
+                            <th scope="col" class="mat-num">@L["production.Column.Actual"]</th>
+                            <th scope="col" class="mat-num">@L["production.Column.Consumed"]</th>
+                            @if (open)
+                            {
+                                <th scope="col" class="mat-num">@L["production.Column.Available"]</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in o.Components)
+                        {
+                            <tr data-component="@c.ComponentNumber">
+                                <td class="mat-table__primary" data-label="@L["production.Column.Component"]">
+                                    @c.ComponentName
+                                    <div class="mat-small mat-text-muted mat-mono">@c.ComponentNumber</div>
+                                </td>
+                                <td class="mat-num mat-nowrap" data-label="@L["production.Column.Planned"]" data-planned>@ProductionView.Quantity(c.Quantity, c.Unit)</td>
+                                <td class="mat-num mat-nowrap" data-label="@L["production.Column.Actual"]" data-actual>
+                                    @if (writes && o.Status == ProductionStatus.Started)
+                                    {
+                                        <a href="@ProductionView.Component(o.Id, c.ComponentId)" aria-label="@L["production.Actual.Change", c.ComponentName]">@ProductionView.Quantity(c.ActualQuantity, c.Unit)</a>
+                                    }
+                                    else
+                                    {
+                                        @ProductionView.Quantity(c.ActualQuantity, c.Unit)
+                                    }
+                                </td>
+                                <td class="mat-num mat-nowrap" data-label="@L["production.Column.Consumed"]" data-consumed>@ProductionView.Quantity(c.ConsumedQuantity, c.Unit)</td>
+                                @if (open)
+                                {
+                                    <td class="mat-num mat-nowrap" data-label="@L["production.Column.Available"]" data-available>
+                                        @if (c.IsShort)
+                                        {
+                                            <span class="mat-pill mat-pill--danger">@L["production.Short"]</span>
+                                        }
+                                        @(c.Available is { } available ? ProductionView.Quantity(available, c.Unit) : "\u2013")
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </mat-table>
+            </div>
+        </div>
+        @if (o.Outputs.Count > 0)
+        {
+            <div class="mat-card mat-card--flush" data-production-outputs>
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["production.Section.Outputs"]</h2></div>
+                <div class="mat-card__body">
+                    <mat-table caption="@L["production.Section.Outputs"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["production.Column.Date"]</th>
+                                <th scope="col" class="mat-num">@L["production.Column.Quantity"]</th>
+                                @if (Model.SeesCosts)
+                                {
+                                    <th scope="col" class="mat-num">@L["production.Column.UnitCost"]</th>
+                                }
+                                <th scope="col">@L["production.Column.State"]</th>
+                                @if (Model.CanWrite)
+                                {
+                                    <th scope="col"><span class="mat-sr-only">@L["production.Action.Reverse"]</span></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var x in o.Outputs)
+                            {
+                                var where = ProductionView.State(x);
+                                <tr data-output="@where.Key">
+                                    <td class="mat-table__primary" data-label="@L["production.Column.Date"]">
+                                        <span class="mat-nowrap">@ProductionView.Day(x.Date)</span>
+                                        @if (x.Numbers is { } made)
+                                        {
+                                            <div class="mat-small mat-text-muted mat-break" data-output-numbers>@made</div>
+                                        }
+                                        @foreach (var part in x.Consumed.Where(p => p.Numbers is not null))
+                                        {
+                                            <div class="mat-small mat-text-muted mat-break" data-consumed-numbers>@part.ItemName: @part.Numbers</div>
+                                        }
+                                    </td>
+                                    <td class="mat-num mat-nowrap" data-label="@L["production.Column.Quantity"]">@ProductionView.Quantity(x.Quantity, o.Unit)</td>
+                                    @if (Model.SeesCosts)
+                                    {
+                                        <td class="mat-num mat-nowrap" data-label="@L["production.Column.UnitCost"]" data-unit-cost>@(x.UnitCost is { } cost ? ProductionView.Money(cost, Model.Currency) : "\u2013")</td>
+                                    }
+                                    <td data-label="@L["production.Column.State"]">
+                                        <span class="@where.Css">@where.Label</span>
+                                        @if (x.ReverseReason is { } because)
+                                        {
+                                            <div class="mat-small mat-text-muted">@because</div>
+                                        }
+                                    </td>
+                                    @if (Model.CanWrite)
+                                    {
+                                        <td>
+                                            @if (x.ReversedDate is null)
+                                            {
+                                                <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ProductionView.Cancel(o.Id, x.Id)" data-output-reverse>@UiHtml.Icon("undo")<span>@L["production.Action.Reverse"]</span></a>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </mat-table>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="mat-col-12 mat-col-lg-4 mat-stack">
+        <div class="mat-card" data-production-facts>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["production.Column.State"]</dt>
+                    <dd><span class="@state.Css" data-state="@state.Key">@state.Label</span></dd>
+                    <dt>@L["production.Column.Item"]</dt>
+                    <dd>
+                        @if (Model.ItemHref is { } href)
+                        {
+                            <a href="@href">@o.ItemName</a>
+                        }
+                        else
+                        {
+                            @o.ItemName
+                        }
+                    </dd>
+                    <dt>@L["production.Column.Made"]</dt>
+                    <dd data-fact="made"><strong>@L["production.Made.Of", ProductionView.Quantity(o.CompletedQuantity), ProductionView.Quantity(o.Quantity, o.Unit)]</strong></dd>
+                    <dt>@L["production.Column.Start"]</dt>
+                    <dd>@ProductionView.Day(o.PlannedStart)</dd>
+                    <dt>@L["production.Column.Due"]</dt>
+                    <dd>@ProductionView.Day(o.DueDate)</dd>
+                    @if (o.CompletedDate is { } done)
+                    {
+                        <dt>@L["production.Column.Completed"]</dt>
+                        <dd>@ProductionView.Day(done)</dd>
+                    }
+                    @if (o.UnitCost is { } unit)
+                    {
+                        <dt>@L["production.Column.UnitCost"]</dt>
+                        <dd class="mat-nowrap" data-fact="cost">@ProductionView.Money(unit, Model.Currency)</dd>
+                    }
+                </dl>
+                @if (o.Notes is { } notes)
+                {
+                    <p class="mat-mt-4 mat-pre-line" data-production-notes>@notes</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>

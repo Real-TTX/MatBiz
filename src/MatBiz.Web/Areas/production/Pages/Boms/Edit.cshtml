@@ -1,0 +1,63 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.Boms.EditModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var title = Model.Item?.Name ?? L["production.Bom.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = Model.Item is null ? L["production.Bom.New.Sub"].Value : L["production.Bom.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Boms.Title"].Value, ProductionModule.BomsPage), (title, null) };
+    ViewData["ActiveHref"] = ProductionModule.BomsPage;
+    ViewData["Width"] = "narrow";
+}
+@section TopActions {
+    @if (Model.Bom is not null && Model.CanWrite)
+    {
+        <a class="mat-btn mat-btn--secondary" href="@ProductionModule.EditPage?item=@Model.Id" data-production-new>@UiHtml.Icon("plus")<span>@L["production.New"]</span></a>
+    }
+}
+@if (Model.Item is null)
+{
+    <form class="mat-form" method="get" action="@ProductionModule.BomEditPage" novalidate id="bom-item">
+        <div class="mat-card">
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="id" kind="picker" label="@L["production.Field.MadeItem"]" options="Array.Empty<Choice>()" picker="@MatBiz.Web.Areas.Production.Pages.Boms.IndexModel.ItemSource" placeholder="@L["production.Pick.Item"]" required full />
+            </div>
+        </div>
+        <mat-buttons save="@L["production.Action.Next"].Value" save-icon="arrow-right" back="@ProductionModule.BomsPage" />
+    </form>
+}
+else
+{
+    <div class="mat-card @(Model.Bom is null ? null : "mat-card--flush")" data-bom>
+        <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+            <h2 class="mat-card__title">@L["production.Section.Components"]</h2>
+            <a class="mat-btn @(Model.Bom is null ? "mat-btn--primary" : "mat-btn--secondary") mat-btn--sm" href="@ProductionView.BomLine(Model.Item.AppId)" data-bom-add>@UiHtml.Icon("plus")<span>@L["production.Action.AddComponent"]</span></a>
+        </div>
+        <div class="mat-card__body">
+            @if (Model.Bom is { } bom)
+            {
+                <partial name="/Areas/production/Pages/_BomLines.cshtml" model="bom" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["Edit"] = true, ["Costs"] = Model.SeesCosts, ["Currency"] = Model.Currency })' />
+            }
+            else
+            {
+                <p class="mat-muted">@L["production.Bom.Empty"]</p>
+            }
+        </div>
+    </div>
+    @if (Model.Bom is not null)
+    {
+        <form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="bom-form">
+            <partial name="_MatFormSummary" model="ViewData.ModelState" />
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <input type="hidden" name="Revision" value="@Model.Revision" />
+            <div class="mat-card">
+                <div class="mat-card__body mat-form__grid">
+                    <mat-field name="Notes" kind="textarea" label="@L["production.Field.Notes"]" value="@Model.Notes" rows="3" maxlength="2000" full />
+                </div>
+            </div>
+            <mat-buttons save="@L["production.Action.Save"].Value" back="@ProductionModule.BomsPage" delete-handler="Delete" delete-confirm="@L["production.Bom.Delete.Confirm"]" />
+        </form>
+    }
+}

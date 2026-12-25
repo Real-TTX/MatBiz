@@ -1,0 +1,47 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.IndexModel
+@using MatBiz.Contracts.Production
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["production.Title"].Value;
+    ViewData["PageSub"] = L["production.Sub"].Value;
+    var list = Model.List;
+    var writes = Model.CanWrite;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<ProductionOrderDto>("number", @<a class="mat-mono" href="@ProductionView.Order(item.Id)">@item.Number</a>),
+            BizTable.Column<ProductionOrderDto>("item", @<text>@item.ItemName</text>),
+            BizTable.Column<ProductionOrderDto>("quantity", @<span class="mat-nowrap">@ProductionView.Quantity(item.Quantity, item.Unit)</span>),
+            BizTable.Column<ProductionOrderDto>("made", @<span class="mat-nowrap">@ProductionView.Quantity(item.CompletedQuantity, item.Unit)</span>),
+            BizTable.Column<ProductionOrderDto>("due", @<span class="mat-nowrap">@ProductionView.Day(item.DueDate)</span>),
+            BizTable.Column<ProductionOrderDto>("state", @<span class="@ProductionView.State(item).Css" data-state="@ProductionView.State(item).Key">@ProductionView.State(item).Label</span>),
+            BizTable.Column<ProductionOrderDto>("start", @<span class="mat-nowrap">@ProductionView.Day(item.PlannedStart)</span>, hideOnPhone: true),
+            BizTable.Column<ProductionOrderDto>("completed", @<span class="mat-nowrap">@ProductionView.Day(item.CompletedDate)</span>, hideOnPhone: true),
+        ],
+        o => writes && o.Status == ProductionStatus.Started
+            ? [new RowAction("check", L["production.Action.Complete"].Value, ProductionView.Complete(o.Id))]
+            : [new RowAction("eye", L["production.Action.Open"].Value, ProductionView.Order(o.Id))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ProductionModule.EditPage" data-production-new>@UiHtml.Icon("plus")<span>@L["production.New"]</span></a>
+    }
+}
+<div class="mat-list" data-production>
+    <partial name="_BizViews" model="Model.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty(ProductionModule.ProductionIcon, L["production.Empty.Title"].Value, L["production.Empty.Text"].Value, writes ? ProductionModule.EditPage : null, writes ? L["production.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

@@ -1,0 +1,26 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.ComponentModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var (o, c) = (Model.Order, Model.Part);
+    ViewData["Title"] = c.ComponentName;
+    ViewData["PageSub"] = L["production.Actual.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (o.Number, ProductionView.Order(o.Id)), (c.ComponentName, null) };
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-component="@Model.Component" novalidate id="production-actual">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Component" value="@Model.Component" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Quantity" label="@L["production.Field.Actual"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" suffix="@c.Unit"
+                       hint="@L["production.Field.Actual.Hint", ProductionView.Quantity(c.Quantity, c.Unit), ProductionView.Quantity(c.ConsumedQuantity, c.Unit)]" required autofocus full />
+        </div>
+    </div>
+    <mat-buttons save="@L["production.Action.Save"].Value" back="@ProductionView.Order(o.Id)" />
+</form>

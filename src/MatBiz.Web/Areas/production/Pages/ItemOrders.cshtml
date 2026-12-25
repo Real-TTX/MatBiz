@@ -1,0 +1,59 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.ItemOrdersModel
+@using MatBiz.Production
+@using MatBiz.Production.Business
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head?.Record.Title ?? Model.Item.Name;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+<div class="mat-card @(Model.Orders.Items.Count == 0 ? null : "mat-card--flush")" data-item-orders>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["production.Title"]</h2>
+        @if (Model.CanWrite)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ProductionModule.EditPage?item=@Model.Id" data-production-new>@L["production.New"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Orders.Items.Count == 0)
+        {
+            <p class="mat-muted">@L["production.Item.Empty"]</p>
+        }
+        else
+        {
+            <mat-table caption="@L["production.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["production.Column.Number"]</th>
+                        <th scope="col" class="mat-num">@L["production.Column.Quantity"]</th>
+                        <th scope="col">@L["production.Column.Due"]</th>
+                        <th scope="col">@L["production.Column.State"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Orders.Items)
+                    {
+                        var state = ProductionView.State(o);
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["production.Column.Number"]"><a class="mat-mono" href="@ProductionView.Order(o.Id)">@o.Number</a></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["production.Column.Quantity"]">@ProductionView.Quantity(o.Quantity, o.Unit)</td>
+                            <td class="mat-nowrap" data-label="@L["production.Column.Due"]">@ProductionView.Day(o.DueDate)</td>
+                            <td data-label="@L["production.Column.State"]"><span class="@state.Css">@state.Label</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        }
+    </div>
+    @if (Model.Orders.Matching > Model.Orders.Items.Count)
+    {
+        <div class="mat-card__foot"><a href="@ProductionModule.Pages?@ProductionLists.ItemFilter=@Model.Id">@L["production.Item.All", Model.Orders.Matching]</a></div>
+    }
+</div>

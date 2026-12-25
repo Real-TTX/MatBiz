@@ -1,0 +1,45 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.CompleteModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@using MatBiz.Web.Documents
+@{
+    Layout = "_BizLayout";
+    var (o, form) = (Model.Order, Model.Form);
+    ViewData["Title"] = L["production.Complete.Title"].Value;
+    ViewData["PageSub"] = o.Number + " \u00b7 " + o.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (o.Number, ProductionView.Order(o.Id)), (L["production.Complete.Title"].Value, null) };
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+@if (Model.HasNewFields)
+{
+    <div class="mat-alert mat-alert--info" role="status" data-production-new-fields>
+        @UiHtml.Icon("info")
+        <div class="mat-alert__body">@L["production.Complete.NewFields"]</div>
+    </div>
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="production-complete">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Quantity" label="@L["production.Field.Made"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" suffix="@o.Unit"
+                       hint="@L["production.Field.Made.Hint", ProductionView.Quantity(form.Rest, o.Unit)]" required full />
+            <mat-field name="IsFinal" kind="switch" label="@L["production.Field.IsFinal"]" value="@(Model.IsFinal ? "true" : "false")" hint="@L["production.Field.IsFinal.Hint"]" full />
+            <partial name="_LineFields" model="new LineFieldsModel(form.Fields, Model.Ext)" />
+        </div>
+    </div>
+    @foreach (var part in form.Parts.Where(p => p.Fields.Count > 0))
+    {
+        <div class="mat-card" data-part="@part.ComponentId">
+            <div class="mat-card__head"><h2 class="mat-card__title">@part.Name <span class="mat-text-muted mat-nowrap">@ProductionView.Quantity(part.Take, part.Unit)</span></h2></div>
+            <div class="mat-card__body mat-form__grid">
+                <partial name="_LineFields" model="new LineFieldsModel(part.Fields, Model.Ext, MatBiz.Web.Areas.Production.Pages.CompleteModel.PrefixOf(part.ComponentId))" />
+            </div>
+        </div>
+    }
+    <mat-buttons save="@L["production.Action.Complete"].Value" back="@ProductionView.Order(o.Id)" />
+</form>

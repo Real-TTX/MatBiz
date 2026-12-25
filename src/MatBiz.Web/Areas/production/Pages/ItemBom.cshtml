@@ -1,0 +1,62 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.ItemBomModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = Model.Head?.Record.Title ?? Model.Item.Name;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = ProductionModule.BomsPage;
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+<div class="mat-card @(Model.Bom is null ? null : "mat-card--flush")" data-item-bom>
+    <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+        <h2 class="mat-card__title">@L["production.Tab.Bom"]</h2>
+        @if (Model.CanBoms)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@ProductionView.Bom(Model.Id, canWrite: true)" data-item-bom-edit>@L[Model.Bom is null ? "production.Bom.New" : "production.Action.Edit"]</a>
+        }
+    </div>
+    <div class="mat-card__body">
+        @if (Model.Bom is { } bom)
+        {
+            <partial name="_BomLines" model="bom" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["Costs"] = Model.SeesCosts, ["Currency"] = Model.Currency })' />
+        }
+        else
+        {
+            <p class="mat-muted">@L["production.Bom.None"]</p>
+        }
+    </div>
+    @if (Model.Bom?.Notes is { } notes)
+    {
+        <div class="mat-card__foot mat-pre-line">@notes</div>
+    }
+</div>
+@if (Model.Uses.Count > 0)
+{
+    <div class="mat-card mat-card--flush" data-item-uses>
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["production.Uses.Title"]</h2></div>
+        <div class="mat-card__body">
+            <mat-table caption="@L["production.Uses.Title"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["production.Column.Item"]</th>
+                        <th scope="col" class="mat-num">@L["production.Column.PerUnit"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var use in Model.Uses)
+                    {
+                        <tr>
+                            <td class="mat-table__primary" data-label="@L["production.Column.Item"]"><a href="@ProductionView.Bom(use.ItemId, canWrite: false)">@use.ItemNumber · @use.ItemName</a></td>
+                            <td class="mat-num mat-nowrap" data-label="@L["production.Column.PerUnit"]">@ProductionView.Quantity(use.Quantity, Model.Item.UnitLabel)</td>
+                        </tr>
+                    }
+                </tbody>
+            </mat-table>
+        </div>
+    </div>
+}

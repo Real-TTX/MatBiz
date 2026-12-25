@@ -1,0 +1,58 @@
+@model MatBiz.Contracts.Production.BomDto
+@using MatBiz.Web.Areas.Production
+@* The components of a bill of materials. ViewData: "Edit" (bool) links each to its page, "Costs" (bool), "Currency". *@
+@{
+    var edit = ViewData["Edit"] is true;
+    var costs = ViewData["Costs"] is true;
+    var currency = ViewData["Currency"] as string ?? string.Empty;
+}
+<mat-table caption="@L["production.Section.Components"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["production.Column.Component"]</th>
+            <th scope="col" class="mat-num">@L["production.Column.PerUnit"]</th>
+            @if (costs)
+            {
+                <th scope="col" class="mat-num">@L["production.Column.UnitCost"]</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var line in Model.Lines)
+        {
+            <tr data-bom-line="@line.ComponentNumber">
+                <td class="mat-table__primary" data-label="@L["production.Column.Component"]">
+                    @if (edit)
+                    {
+                        <a href="@ProductionView.BomLine(Model.ItemId, line.ComponentId)">@line.ComponentName</a>
+                    }
+                    else
+                    {
+                        @line.ComponentName
+                    }
+                    <div class="mat-small mat-text-muted">
+                        <span class="mat-mono">@line.ComponentNumber</span>
+                        @if (line.HasBom)
+                        {
+                            <text> · </text><a href="@ProductionView.Bom(line.ComponentId, canWrite: false)">@L["production.Bom.Own"]</a>
+                        }
+                    </div>
+                </td>
+                <td class="mat-num mat-nowrap" data-label="@L["production.Column.PerUnit"]">@ProductionView.Quantity(line.Quantity, line.Unit)</td>
+                @if (costs)
+                {
+                    <td class="mat-num mat-nowrap" data-label="@L["production.Column.UnitCost"]">@(line.UnitCost is { } cost ? ProductionView.Money(cost, currency) : "\u2013")</td>
+                }
+            </tr>
+        }
+    </tbody>
+    @if (costs && Model.UnitCost is { } unit)
+    {
+        <tfoot>
+            <tr>
+                <th scope="row" colspan="2">@L["production.Bom.Cost"]</th>
+                <td class="mat-num mat-nowrap" data-bom-cost data-label="@L["production.Bom.Cost"]"><strong>@ProductionView.Money(unit, currency)</strong></td>
+            </tr>
+        </tfoot>
+    }
+</mat-table>

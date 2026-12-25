@@ -1,0 +1,39 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.Boms.LineModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var isNew = Model.Component is null;
+    var back = ProductionView.Bom(Model.Id, canWrite: true);
+    ViewData["Title"] = L[isNew ? "production.Line.New" : "production.Line.Title"].Value;
+    ViewData["PageSub"] = Model.Item.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Boms.Title"].Value, ProductionModule.BomsPage), (Model.Item.Name, back), (L[isNew ? "production.Line.New" : "production.Line.Title"].Value, null) };
+    ViewData["ActiveHref"] = ProductionModule.BomsPage;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-component="@Model.Component" novalidate id="bom-line">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Component is { } known)
+    {
+        <input type="hidden" name="Component" value="@known" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="ComponentId" kind="picker" label="@L["production.Column.Component"]" value="@Model.ComponentId?.ToString("D")" options="Model.Chosen" picker="@MatBiz.Web.Areas.Production.Pages.Boms.IndexModel.ItemSource"
+                       placeholder="@L["production.Pick.Component"]" required full />
+            <mat-field name="Quantity" label="@L["production.Field.PerUnit"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" required full />
+        </div>
+    </div>
+    <div class="mat-btn-row mat-btn-row--form">
+        <button type="submit" class="mat-btn mat-btn--primary" name="next" value="false" data-line-save>@UiHtml.Icon("check")<span>@L["production.Action.Save"]</span></button>
+        <button type="submit" class="mat-btn mat-btn--secondary" name="next" value="true" data-line-next>@L["production.Action.SaveNext"]</button>
+        @if (!isNew)
+        {
+            <button type="submit" class="mat-btn mat-btn--danger" formaction="@ProductionView.BomLine(Model.Id, Model.Component)&amp;handler=Remove" data-line-remove>@UiHtml.Icon("trash")<span>@L["production.Action.Remove"]</span></button>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--collapse" href="@back">@UiHtml.Icon("back")<span>@L["production.Action.Back"]</span></a>
+    </div>
+</form>

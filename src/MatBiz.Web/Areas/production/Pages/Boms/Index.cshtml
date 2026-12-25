@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.Boms.IndexModel
+@using MatBiz.Contracts.Production
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@using MatBiz.Web.Lists
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["production.Boms.Title"].Value;
+    ViewData["PageSub"] = L["production.Boms.Sub"].Value;
+    var list = Model.List;
+    var writes = Model.CanBoms;
+    var table = BizTable.Of(
+        list,
+        [
+            BizTable.Column<BomDto>("number", @<span class="mat-mono">@item.ItemNumber</span>),
+            BizTable.Column<BomDto>("item", @<a href="@ProductionView.Bom(item.ItemId, writes)">@item.ItemName</a>),
+            BizTable.Column<BomDto>("components", @<text>@item.Components</text>),
+            BizTable.Column<BomDto>("updated", @<span class="mat-nowrap">@UiDates.Stamp(item.Updated)</span>, hideOnPhone: true),
+        ],
+        b => Model.CanWrite
+            ? [new RowAction("plus", L["production.New"].Value, ProductionModule.EditPage + "?item=" + b.ItemId.ToString("D"))]
+            : [new RowAction("eye", L["production.Action.Open"].Value, ProductionView.Bom(b.ItemId, writes))]);
+}
+@section TopActions {
+    @if (writes && list.Result.Items.Count > 0)
+    {
+        <a class="mat-btn mat-btn--primary" href="@ProductionModule.BomEditPage" data-bom-new>@UiHtml.Icon("plus")<span>@L["production.Bom.New"]</span></a>
+    }
+}
+<div class="mat-list" data-boms>
+    <partial name="_BizViews" model="list.Views" />
+    <partial name="_MatToolbar" model="list.Toolbar" />
+    @if (list.Result.Items.Count == 0)
+    {
+        <partial name="_MatEmpty" model="@list.Empty("list-checks", L["production.Boms.Empty.Title"].Value, L["production.Boms.Empty.Text"].Value, writes ? ProductionModule.BomEditPage : null, writes ? L["production.Bom.New"].Value : null)" />
+    }
+    else
+    {
+        <partial name="_BizTable" model="table" />
+    }
+    <partial name="_MatPager" model="list.Pager" />
+</div>

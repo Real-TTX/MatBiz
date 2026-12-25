@@ -36,5 +36,6 @@
   "search.Group.tracking.batch": "Batches",
   "search.Group.tracking.serial": "Serial numbers",
   "search.Group.used.item": "Used goods",
-  "search.Group.used.voucher": "Purchase vouchers"
+  "search.Group.used.voucher": "Purchase vouchers",
+  "search.Group.production.order": "Production orders"
 }

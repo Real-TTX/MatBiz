@@ -1,0 +1,30 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.CancelModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var o = Model.Order;
+    var kind = Model.Made is null ? "Cancel" : "Reverse";
+    ViewData["Title"] = L["production." + kind + ".Title"].Value;
+    ViewData["PageSub"] = L["production." + kind + ".Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (o.Number, ProductionView.Order(o.Id)), (L["production." + kind + ".Title"].Value, null) };
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" asp-route-output="@Model.Output" novalidate id="production-cancel">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Output is { } output)
+    {
+        <input type="hidden" name="Output" value="@output" />
+    }
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@ProductionView.Quantity(Model.Made?.Quantity ?? o.Quantity, o.Unit) · @o.ItemName</h2></div>
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Reason" label="@L["production.Field.Reason"]" value="@Model.Reason" placeholder="@L["production.Field.Reason." + kind]" maxlength="500" autocomplete="off" required autofocus full />
+        </div>
+    </div>
+    <mat-buttons save-icon="@(Model.Made is null ? "x" : "undo")" save="@L["production.Action." + kind].Value" back="@ProductionView.Order(o.Id)" />
+</form>

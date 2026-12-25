@@ -64,5 +64,9 @@
   "audit.Record.bank.bankAllocation": "Zuordnung",
   "audit.Record.payments.dunningNoticeItem": "Gemahnte Rechnung",
   "audit.Record.purchasing.invoicePayment": "Zahlung",
-  "audit.Record.tracking.setup": "Serien & Chargen"
+  "audit.Record.tracking.setup": "Serien & Chargen",
+  "audit.Record.production.bom": "Stückliste",
+  "audit.Record.production.bomLine": "Komponente",
+  "audit.Record.production.orderComponent": "Komponente",
+  "audit.Record.production.productionOutput": "Fertigmeldung"
 }

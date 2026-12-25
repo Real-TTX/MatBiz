@@ -36,5 +36,6 @@
   "search.Group.tracking.batch": "Chargen",
   "search.Group.tracking.serial": "Seriennummern",
   "search.Group.used.item": "Gebrauchtware",
-  "search.Group.used.voucher": "Ankaufbelege"
+  "search.Group.used.voucher": "Ankaufbelege",
+  "search.Group.production.order": "Fertigungsaufträge"
 }

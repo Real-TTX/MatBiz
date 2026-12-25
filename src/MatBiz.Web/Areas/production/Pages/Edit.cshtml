@@ -1,0 +1,43 @@
+@page
+@model MatBiz.Web.Areas.Production.Pages.EditModel
+@using MatBiz.Production
+@using MatBiz.Web.Areas.Production
+@{
+    Layout = "_BizLayout";
+    var stored = Model.Stored;
+    var title = stored?.Number ?? L["production.New"].Value;
+    ViewData["Title"] = title;
+    ViewData["PageSub"] = L[stored is null ? "production.Edit.Sub.New" : "production.Edit.Sub"].Value;
+    ViewData["Crumbs"] = stored is null
+        ? new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (title, null) }
+        : new List<(string, string?)> { (L["production.Title"].Value, ProductionModule.Pages), (title, ProductionView.Order(stored.Id)), (L["production.Action.Edit"].Value, null) };
+    ViewData["ActiveHref"] = ProductionModule.Pages;
+    ViewData["Width"] = "narrow";
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="production-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    @if (Model.Id is { } id)
+    {
+        <input type="hidden" name="Id" value="@id" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+    }
+    <input type="hidden" name="Key" value="@Model.Key" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            @if (stored is null)
+            {
+                <mat-field name="ItemId" kind="picker" label="@L["production.Column.Item"]" value="@Model.ItemId?.ToString("D")" options="Model.Items" picker="source-url=/production/Edit?handler=Items"
+                           placeholder="@L["production.Pick.Item"]" hint="@L["production.Field.Item.Hint"]" required full />
+            }
+            else
+            {
+                <mat-field name="Shown" label="@L["production.Column.Item"]" value="@stored.ItemName" disabled full />
+            }
+            <mat-field name="Quantity" label="@L["production.Column.Quantity"]" value="@Model.Quantity" inputmode="decimal" maxlength="24" required full />
+            <mat-field name="PlannedStart" kind="date-picker" label="@L["production.Column.Start"]" value="@Model.PlannedStart?.ToString("yyyy-MM-dd")" optional />
+            <mat-field name="DueDate" kind="date-picker" label="@L["production.Column.Due"]" value="@Model.DueDate?.ToString("yyyy-MM-dd")" optional />
+            <mat-field name="Notes" kind="textarea" label="@L["production.Field.Notes"]" value="@Model.Notes" rows="3" maxlength="2000" full />
+        </div>
+    </div>
+    <mat-buttons save="@L[stored is null ? "production.Action.Create" : "production.Action.Save"].Value" back="@(stored is null ? ProductionModule.Pages : ProductionView.Order(stored.Id))" />
+</form>

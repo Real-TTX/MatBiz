@@ -89,6 +89,4 @@ public static class ProductionView
     public static string BomLine(Guid item, Guid? component = null) =>
         ProductionModule.BomsPage + "/Line?id=" + item.ToString("D") + (component is { } c ? "&component=" + c.ToString("D") : string.Empty);
 
-    /// <summary>The page of an article.</summary>
-    public static string Item(Guid item) => "/Open/items.item/" + item.ToString("D");
 }
