@@ -116,6 +116,127 @@ public sealed class MatchDoubtTests
     [InlineData("12", "Danke, 13.10.", true)]
     public void Short_numbers_and_numbers_of_digits_only_are_told_apart_too(string number, string purpose, bool booked) => Assert.Equal(booked, Auto(purpose, Item(number)) is not null);
 
+    /// <summary>The own number is there: only another one with its letters, behind a word for a document or in a list with it is a doubt.</summary>
+    [Theory]
+    [InlineData("RE-2026-0042", "RE-2026-0042, Auftrag AU-2026-0017", true)]
+    [InlineData("RE-2026-0042", "Auftrag AU-2026-0017, RE-2026-0042", true)]
+    [InlineData("RE-2026-0042", "Auftrag Nr. 2026-0017, RE-2026-0042", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Lieferschein LS-2026-0031", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 zu Angebot AN-2026-0012", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Vertrag 2026-0815", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Projekt 2026-0017", true)]
+    [InlineData("RE-2026-0042", "Projekt 2026-0017 / RE-2026-0042", true)]
+    [InlineData("RE-2026-0042", "2026-0042 Bestellung 4500123456", true)]
+    [InlineData("RE-2026-0042", "Rechnung 10/2026, RE-2026-0042", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 vom 20261003", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 03102026", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 01067 Dresden", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042, 01067 Dresden", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 0171 1234567", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042, 0171 1234567", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042, 1190,00", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042, 1190 EUR", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042, 2026", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Wartung 2026/2027", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 2026/2027", true)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Schuljahr 2025/2026", true)]
+    [InlineData("RE-26-0042", "RE-26-0042 Leistung 10/2026", true)]
+    [InlineData("RE-26-0042", "RE-26-0042, 10/2026", true)]
+    [InlineData("RE-26-0042", "RE-26-0042 KW 41/2026", true)]
+    [InlineData("RE-26-0042", "RE-26-0042 Bestellung 123456", true)]
+    [InlineData("RE-26-0042", "RE-26-0042 123456", true)]
+    [InlineData("42/2026", "42/2026 Leistungszeitraum 10/2026", true)]
+    [InlineData("RE-2026-0042", "Rechnung 2026-0041 bezahlt, jetzt RE-2026-0042", false)]
+    [InlineData("RE-2026-0042", "Rechnung vom 03.10.2026 Nr. 2026-0041 bezahlt, jetzt RE-2026-0042", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Kundennr. 10815RE-2026-0041", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 Auftrag 12 RE-2026-0041", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 und 2026-0043", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042/0043", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 und Nr. 0043", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 bis 0045", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042; 0043", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 + 0043 0051001234", false)]
+    [InlineData("RE-2026-0042", "RE-2026-0042 20260043", false)]
+    [InlineData("RE-2026-0042", "2026-0042 2026-0043", false)]
+    [InlineData("RE-2026-0042", "2026-0041, RE-2026-0042", false)]
+    [InlineData("RE-2026-0042", "0041 + RE-2026-0042", false)]
+    [InlineData("RE-26-0042", "RE-26-0042, 26/0043", false)]
+    [InlineData("RE-26-0042", "RE-26-0042 260043", false)]
+    [InlineData("42/2026", "42/2026 41/2026", false)]
+    [InlineData("42/2026", "42/2026 und 143/2026", false)]
+    [InlineData("42/2026", "42/2026, 43", false)]
+    public void Beside_the_own_number_only_another_document_is_a_doubt(string number, string purpose, bool booked) => Assert.Equal(booked, Auto(purpose, Item(number)) is not null);
+
+    /// <summary>The own number is not there: whatever could be another one is a doubt.</summary>
+    [Theory]
+    [InlineData("RE-2026-0042", "Kundennr. 10815RE-2026-0041", false)]
+    [InlineData("RE-2026-0042", "KdNr.10815RE2026-0041", false)]
+    [InlineData("RE-2026-0042", "Kundennummer 10815RE-2026-0041 vom 03.10.2026", false)]
+    [InlineData("RE-2026-0042", "Mandat 17RE-2026-0041", false)]
+    [InlineData("RE-2026-0042", "Kundennr. 10815-RE20260041", false)]
+    [InlineData("2026-0042", "Kundennr. 10815RE-2026-0041", false)]
+    [InlineData("AR-2026-0042", "Kundennr. 10815AR-2026-0041", false)]
+    [InlineData("RE-10042", "Kundennr. 10815RE-10041", false)]
+    [InlineData("INV-26-0042", "Kundennr. 10815INV-26-0041", false)]
+    [InlineData("RE-2026-0042", "Kundennr. 10815RE-2026-0042", true)]
+    [InlineData("RE-2026-0042", "Kundennr. 10815", true)]
+    [InlineData("10042", "Glaeubiger-ID DE98ZZZ09999999999", true)]
+    [InlineData("RE-2026-10-04", "Rechnungsnummer 2026-10-03", false)]
+    [InlineData("RE-2026-10-04", "RE-Nr. 2026-10-03", false)]
+    [InlineData("RE-2026-10-04", "2026-10-03", false)]
+    [InlineData("2026-10-04", "RE 2026-10-03", false)]
+    [InlineData("RE-2026-10-04", "Rechnung 2026-10-04", true)]
+    [InlineData("RE-2026-10-04", "RE-2026-10-04 vom 03.10.2026", true)]
+    [InlineData("RE-2026-10-04", "Rechnung vom 03.10.2026", true)]
+    [InlineData("RE-2026-10-04", "2026-10-03 vom 2026-10-04", false)]
+    [InlineData("RE-2026-0042", "Rechnung vom 2026-10-03", true)]
+    [InlineData("RE-26-0042", "Miete 10/2026", true)]
+    [InlineData("RE-26-0042", "Miete 10/2026 11/2026", true)]
+    [InlineData("RE-26-0042", "26/0041", false)]
+    [InlineData("RE-26-0042", "Rechnung 10/2026", false)]
+    [InlineData("42/2026", "Rechnung 42/2026", true)]
+    [InlineData("42/2026", "41/2026", false)]
+    [InlineData("42/2026", "143/2026", false)]
+    [InlineData("42/2026", "9/2026", false)]
+    [InlineData("R-2026-101", "R-2026-98", false)]
+    [InlineData("R-2026-101", "2026-98", false)]
+    [InlineData("RE-2026-0042", "Rechnung 2026/2027", false)]
+    [InlineData("RE-2026-0042", "Rechnung Oktober 2026", true)]
+    [InlineData("RE-2026-0042", "Auftrag AU-2026-0042", false)]
+    public void Without_the_own_number_any_other_of_the_kind_is_a_doubt(string number, string purpose, bool booked) => Assert.Equal(booked, Auto(purpose, Item(number)) is not null);
+
+    /// <summary>The end-to-end reference stands behind the purpose, with a space only.</summary>
+    [Theory]
+    [InlineData("0051001234", true)]
+    [InlineData("000012345", true)]
+    [InlineData("20261003-0001", true)]
+    [InlineData("PAY-20261003-17", true)]
+    [InlineData("20261003", true)]
+    [InlineData("20261003T123456", true)]
+    [InlineData("20261003123456", true)]
+    [InlineData("2000012345", true)]
+    [InlineData("1900012345", true)]
+    [InlineData("4500123456", true)]
+    [InlineData("0001", true)]
+    [InlineData("RE-2026-0042", true)]
+    [InlineData("RE-2026-0041", false)]
+    [InlineData("2026-0041", false)]
+    [InlineData("20260041", false)]
+    public void A_reference_behind_the_own_number_is_a_doubt_only_as_another_document(string reference, bool booked)
+    {
+        Assert.Equal(booked, Auto("RE-2026-0042 " + reference, Item("RE-2026-0042")) is not null);
+    }
+
+    [Fact]
+    public void A_long_purpose_is_searched_in_time()
+    {
+        foreach (var part in new[] { "re ", "0", "2026-", "rechnung nr. ", "Kundennr. 10815re ", ", und ", "a1 ", "2026-0815 x ", "      ", "0171 " })
+        {
+            var purpose = string.Concat(Enumerable.Repeat(part, 2000 / part.Length));
+            Assert.NotNull(Auto("RE-2026-0042 Danke " + purpose + "Ende", Item("RE-2026-0042")));
+        }
+    }
+
     [Fact]
     public void Money_that_came_before_the_document_needs_its_number()
     {

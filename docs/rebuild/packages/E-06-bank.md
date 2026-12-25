@@ -169,9 +169,13 @@ Schema `bank`, Pflichtspalten aus ARCHITECTURE 5.1; Rechnung und Zahlung nur als
 
 Eine falsche Buchung ist schlimmer als eine fehlende. Diese Fälle sind deshalb nur ein Vorschlag:
 
-- **Der Zweck nennt einen anderen Beleg** (`DocumentNumbers.NamesAnother`, Grund `bank.reason.OtherNumber`): eine Nummer derselben Art, auch ohne ihre Buchstaben („2026-0041“), eine Nummer hinter „Rechnung“, „Rech.-Nr.“,
-  „Rg.“, „RE“, „Nr.“ oder eine Aufzählung hinter der eigenen. Die eigene Nummer ohne Buchstaben („2026-0042“) wird gebucht. Tage, Beträge mit Währung, IBAN, Kundennummern und Mandate zählen nicht.
-  Es warten auch eine abgekürzte eigene Nummer („Rechnung 0042“) und dieselben Ziffern mit anderen Buchstaben („GS-2026-0042“). Die Schreibweisen stehen als Tabelle in `MatchDoubtTests`.
+- **Der Zweck nennt einen anderen Beleg** (`DocumentNumbers.NamesAnother`, Grund `bank.reason.OtherNumber`). Es gibt zwei Fälle:
+  - **Die eigene Nummer steht da**, mit oder ohne Buchstaben („2026-0042“): Gebucht wird ohnehin nur der genaue offene Betrag. Zweifel macht nur eine andere Nummer mit denselben Buchstaben, eine andere
+    hinter „Rechnung“, „Rg.“, „RE“ oder eine Aufzählung direkt vor oder hinter der eigenen („+ 0043“, „und 2026-0043“). Auftrag, Lieferschein, Angebot, Vertrag, Projekt, Zeiträume, Tage und Referenzen stören nicht.
+  - **Die eigene Nummer fehlt:** Jede Nummer derselben Art wartet, auch ohne Buchstaben, ebenso jede Nummer hinter „Rechnung“, „Rg.“ oder „Nr.“. Tage, Beträge mit Währung, IBAN, Kundennummern und Mandate zählen nicht;
+    bei Nummern wie 2026-10-04 zählt „2026-10-03“ als Nummer.
+  - **Es warten weiter:** eine abgekürzte eigene Nummer („Rechnung 0042“), dieselben Ziffern mit anderen Buchstaben („GS-2026-0042“), ohne die eigene Nummer auch „Beitrag 2025/2026“ und „20261003“, und bei Nummern
+    ohne Gruppen (RE-10042) eine gleich lange Zahl direkt dahinter (Postleitzahl). Die Schreibweisen stehen als Tabellen in `MatchDoubtTests`.
 - **Das Geld kam vor dem Datum der Rechnung** und der Zweck nennt ihre Nummer nicht.
 - **Die IBAN ist nur gelernt:** Was Zuordnungen von Hand über ein Konto verraten, gibt Punkte im Vorschlag, bucht aber nie. Führt eine IBAN zu mehreren Kontakten (PayPal, Klarna) oder gehört sie der Firma
   selbst, zählt sie gar nicht. Von selbst zählt nur die IBAN am Kontakt oder auf der Eingangsrechnung.
