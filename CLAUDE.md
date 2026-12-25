@@ -144,10 +144,6 @@ also have `Hint` (one short sentence that says what to do), `Rows`, `Strip` (day
 and `DisconnectHref` (the page that ends it, nothing ends on the card); a check keeps a short `Note` for its card, never a secret. What goes through MatCloud asks
 `ICloudAccount`, never MatPlatform. A way for mail (`IMailTransport`) that takes none for a while throws `MailDeferredException` (no attempt is counted);
 one that cannot say whether a mail went out sets `MayArriveUnheard` and fails it for good: such a mail is never sent again by itself (C-05).
-A language model (C-06) is asked only through `IAiGateway`, never with an HTTP client of a module, and only for a person who asked: its answer is the text of a stranger
-(`ModelText`, `InvoiceAnswer`), kept as a proposal and never saved into a record. A text field gets the button "Text vorschlagen" with the partial `_TextSuggestion` and
-a handler `Suggest` (`TextSuggestions.AnswerAsync`); names, addresses and prices do not go along. The text of a PDF comes from `IInvoiceFileReader.TextAsync`. A menu
-entry that depends on a feature says `MenuEntry.Feature`.
 Mails of a record that may change while they wait have an `IMailCheck`: it is asked before every attempt, also one by hand.
 
 A new industry (K-06): a file `src/MatBiz.Kernel/Editions/<id>.json` (format and check in `EditionRules`, test
