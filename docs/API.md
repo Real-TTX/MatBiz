@@ -644,3 +644,30 @@ Ein Webhook einer Regel geht über die Warteschlange des Kerns und bekommt den U
 Ereignis, Schritt): Ein Empfänger erkennt damit einen wiederholten Aufruf. MatBiz liest von einer Antwort nur den Status. Gibt der Kern
 einen Aufruf auf, scheitert der Lauf; „Erneut ausführen“ sendet ihn an die Adresse, die die Regel dann hat. Ausschalten, Löschen und eine
 neue Adresse beenden die Aufrufe, die noch warten.
+
+### `used` (Gebrauchtware, E-01)
+
+Unter `/api/apps/v1/used` (Modul `used`, eine Erweiterung; ist es aus, antwortet jeder Weg `404 module_off`). Rechte: `used.read` (Stücke), `used.write` (Angaben
+am Stück), `used.margin` (Ankaufpreis, Margen und Ankaufbelege sehen), `used.voucher` (Ankaufbelege schreiben, ausstellen, stornieren). Ohne `used.margin` sind
+`purchasePrice`, `purchaseDate`, `voucherId` und `voucherNumber` `null`.
+
+| Weg | Was |
+|---|---|
+| `GET items` | die Stücke (Liste, K-12) → `PageResult<UsedItemDto>` |
+| `GET items/{itemId}` | ein Stück; `itemId` ist die Id des Artikels, ein Artikel ohne Angaben kommt mit `revision` 0 |
+| `PUT items/{itemId}` | alle Angaben setzen (`UsedItemInput` mit `revision`) → `UsedItemDto` |
+| `GET margins?from=&to=&by=&page=&pageSize=` | die Einträge; `by` ist `SupplyDate` (Vorgabe) oder `InvoiceDate` |
+| `GET margins/totals?from=&to=&by=` | Marge, Netto und Steuer je Satz, dazu `missing`: Verkäufe, deren Marge fehlt |
+| `PUT margins/gaps/{id}` | `{ "purchasePrice" }` für ein Stück nachtragen, wo `missing` den Grund `PurchasePrice` oder `Item` nennt |
+| `vouchers` | Ankaufbelege mit den Wegen aus „Belege“; Aktionen `issue` und `cancel` (mit `reason`), kein Gegenbeleg |
+
+- `PUT items/{itemId}` ersetzt das Ganze: Was fehlt, wird leer oder `false`, mit `used.margin` auch der Ankaufpreis. Schick also zurück, was du gelesen hast. Nur ein
+  gesperrter Preis (aus einem Ankaufbeleg, oder das Stück ist verkauft) bleibt stehen, wenn `purchasePrice` und `purchaseDate` beide fehlen; ohne `used.margin` bleibt
+  er immer, und wer einen schickt, bekommt `403 forbidden`.
+- Ein Ankaufbeleg hat keine Zahlungsbedingung: Was ein Client dazu schickt, speichert der Server als sofort.
+- Codes der Stücke: `used_unknown_condition`, `used_goods_only`, `used_margin_unknown` (die Firma kennt keine Differenzbesteuerung), `used_price_locked`, `invalid_price`,
+  `used_piece_sold`; der Margen: `invalid_period`, `used_gap_closed` (hier hilft kein Ankaufpreis).
+- Codes am Verkaufsbeleg, sperrend: `used_unique_quantity`, `used_piece_sold`, `used_not_margin_item`, `used_purchase_price_missing`, `used_voucher_missing`,
+  `used_margin_currency`, `used_margin_negative`, `used_part_of_piece`; als Hinweis `used_margin_expected` und `used_margin_export` (§ 25a auf einer Ausfuhr).
+- Codes am Ankaufbeleg, sperrend: `used_piece_in_stock`, `used_other_price` (Mengenware mit § 25a hat einen Preis; für einen anderen einen eigenen Artikel anlegen),
+  `used_voucher_price`; als Hinweis `used_voucher_without_price`. Stornieren verweigert `used_piece_sold`, solange ein Verkauf auf seinem Preis beruht.

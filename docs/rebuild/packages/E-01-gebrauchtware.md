@@ -147,6 +147,9 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 - **Genau ein Verkauf je Einzelstück:** Verkauf und Marge entstehen nicht erst nach dem Ausstellen, sondern in einem Schritt **in der Transaktion des Belegkerns** (`UsedIssueStep`), unter der Sperre der
   Firma. Von zwei gleichzeitigen Rechnungen gewinnt eine, die andere bleibt Entwurf mit `used_piece_sold`, und keine Nummer geht verloren. Die Ereignisse `invoicing.*.issued` laufen als zweites Netz
   hinterher; doppelt zugestellt ändern sie nichts. „Verkauft" folgt aus den stehenden Verkäufen (`PieceSale`), es gibt kein Kennzeichen, das jemand setzen könnte.
+- **Eine Reihenfolge** (`MarginFamily` in `MatBiz.Domain`, geführt von `MarginBook`): Rechnung, Gutschriften und Zahlungen eines Verkaufs werden immer in der Reihenfolge gerechnet, in der sie
+  gebucht wurden (`IssuedAt`, `ReceivedPaymentDto.BookedAt`), nie in der, in der ihre Ereignisse ankommen. Vor jeder Gutschrift holt der Schritt die Zahlungen aus `IReceivablesReader.PaymentsOfAsync`
+  nach. Gebucht wird je Vorgang und Zeile nur, was noch fehlt; ein zweiter Lauf ändert nichts, und Nachholen ergibt dasselbe wie live.
 - **Eine Familie:** Jeder Eintrag in `MarginRecord` ist der Unterschied zwischen dem neuen Stand der Zeile (`MarginScheme.State` aus Menge, Verkaufspreis, Ankaufpreis und Satz der **ursprünglichen**
   Zeile) und dem, was schon gebucht ist. So hebt ein voller Gegenbeleg genau auf, was die Rechnung buchte, auf den Cent, auch nach mehreren Teilgutschriften, in jeder Reihenfolge und wenn der
   Ankaufpreis des Artikels inzwischen ein anderer ist. Der Kontext nimmt nur neue Einträge an, Ändern und Löschen lehnt er ab.
@@ -154,8 +157,11 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
   Rechnung wird abgelehnt.
 - **Rückkauf:** Ein neuer Ankaufbeleg schließt den früheren Verkauf ab, das Stück hat dann seinen neuen Ankaufpreis. Wird die alte Rechnung danach storniert, geht nur deren Marge zurück; das Stück bleibt,
   wie es ist, auch wenn es inzwischen wieder verkauft ist.
-- **Skonto** auf eine Rechnung mit § 25a mindert den Verkaufspreis und damit die Marge, am Tag der Zahlung, verteilt auf die noch verkauften Zeilen nach ihrem Preis. Die Rücknahme der Zahlung bucht
-  dieselben Anteile zurück. **Zu prüfen.**
+- **Skonto** auf eine Rechnung mit § 25a mindert den Verkaufspreis und damit die Marge, am Tag der Zahlung, verteilt auf alle dann noch verkauften Zeilen nach ihrem Preis, auch auf solche, deren Marge
+  noch fehlt. Wird der Preis nachgetragen, kommt nur deren Anteil dazu. Die Rücknahme der Zahlung bucht genau die gebuchten Anteile zurück. **Zu prüfen.**
+- **Ankaufbeleg und Verkauf:** Der Eintrag merkt sich den Beleg, dessen Preis er nahm (`MarginRecord.VoucherAppId`). Solange ein stehender Verkauf darauf beruht, lässt sich der Beleg nicht stornieren, auch
+  bei Mengenware. Mengenware mit § 25a hat **einen** Ankaufpreis: Ein Beleg mit einem anderen wird gesperrt (`used_other_price`), dafür legt man einen eigenen Artikel an.
+- **Ausfuhr:** Auf einem Beleg mit dem Steuerfall `export`, oder an einer Position, die jemand so stellt, wird `margin` nicht vorgeschlagen; es entsteht keine Marge. **Zu prüfen.**
 - **Fremde Währung:** Eine Rechnung mit § 25a gibt es nur in der Währung der Firma; ein Ankaufbeleg ebenso.
 - **Angebote, Aufträge, Abos** reservieren nichts. Wer zuerst berechnet, hat verkauft; das zweite Abo oder der zweite Auftrag bekommt beim Ausstellen „schon verkauft". Fehlende Ankaufpreise und
   Belege sind auf Angebot und Auftrag ein Hinweis, auf der Rechnung eine Sperre.
@@ -167,15 +173,20 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
   Suche und XML kennen ihn nicht; das Protokoll
   nennt ihn beim Stück nur mit `used.margin` (`[AuditRight]`), beim Ankaufbeleg nie (`AuditPrices = false`). Wer das Recht nicht hat, sieht „Ankaufpreis fehlt" als Sperre, nie den Betrag; Export und Import lassen die Spalte weg oder lehnen sie ab.
 - **Modul aus und wieder ein:** `OnEnabledAsync` holt Rechnungen, Gutschriften und Skonti nach, beliebig oft. Als Einzelstück verkauft gilt dabei nur, was nach `UniqueSince` ausgestellt wurde. Zeilen, deren
-  Marge nicht zu ermitteln ist (kein Ankaufpreis, kein Artikel, kein Satz, fremde Währung), stehen als Lücke auf „Margen" und unter „Zu erledigen"; ein Klick darauf trägt den Preis nach. Der
-  Eintrag behält das Datum der Rechnung und kann damit in einem schon gemeldeten Zeitraum liegen.
+  Marge nicht zu ermitteln ist (kein Ankaufpreis, kein Artikel, kein Satz, fremde Währung), stehen als Lücke auf „Margen"; wo ein Ankaufpreis hilft, auch unter „Zu erledigen", ein Klick trägt ihn nach. Ist
+  die Zeile ganz zurückgenommen, geht die Lücke: bei fremder Währung und fehlendem Satz immer, bei fehlendem Preis nur, wenn die Rücknahme im selben Monat liegt (sonst fehlt der Betrag in beiden). Der
+  Satz ist der bei Ausstellung, auch wenn die Firma inzwischen Kleinunternehmer ist. Der Eintrag behält das Datum der Rechnung und kann damit in einem schon gemeldeten Zeitraum liegen.
+- **Papier des Ankaufbelegs:** Zustand und Seriennummer an jeder Position, eine einzige Summe ohne Netto und Steuer, Erklärung in der Sprache des Verkäufers (Naht `DocumentFieldDefinition.TextKey`; ein eigener
+  Text aus den Einstellungen bleibt, wie er ist). Bezahlt wird sofort: keine Zahlungsbedingung (`DocumentTypeDefinition.HasPaymentTerm`).
+- **Export und Import** lesen einander: drei Nachkommastellen schreibt der Export als vier, weil „1.125" sonst tausend hieße; der Import findet einen Artikel in jedem Status (`IItemReader.FindByNumberAsync`).
 - **Abweichung Liste:** `ListAsync(ListRequest)` wie in allen Listen (K-12) statt `UsedItemQuery`.
 - **Abweichung Ankaufbeleg:** Kein Gegenbeleg; ein Ankaufbeleg wird storniert und stellt den vorigen Stand des Stücks wieder her, solange es nicht verkauft ist. Der erste Schritt `/used/Vouchers/New`
   fragt nur Verkäufer, Tag und Preis, danach öffnet der Entwurf. Positionen haben ihre eigene Seite.
 - **Abweichung Seite:** `/used/ItemEdit` neben `/used/Item`: Der Reiter zeigt, das Formular ist eine eigene Seite. `/used/Gap` trägt einen fehlenden Ankaufpreis nach.
 - **Bekannte Grenze:** Die Marge, die der Belegeditor (V-05) neben einer Position zeigt, rechnet mit dem Einkaufspreis des Artikels (V-02), nicht mit dem Ankaufpreis des Stücks.
 - **Änderungen im Kern**, alle klein: `DocumentTypeDefinition.DefaultTaxCase` und `AuditPrices`, `ILineTaxCaseSource`, `LineContext.Language`, Zusatzfeld nur zum Lesen (`LineFieldType.Info`), lange Textfelder im
-  Belegkopf mehrzeilig, `PrintLine.TaxMark`, `PrintTotals.HasUnstatedTax`, `TaxProfile.CaseMarkKey`, leere Leser für `used`.
+  Belegkopf mehrzeilig, `PrintLine.TaxMark`, `PrintTotals.HasUnstatedTax`, `TaxProfile.CaseMarkKey`, leere Leser für `used`; dazu `HasPaymentTerm`, `DocumentFieldDefinition.Multiline` und `TextKey`,
+  `IReceivablesReader.PaymentsOfAsync`, `IItemReader.FindByNumberAsync`. `MatBiz.Rendering` steht auf 0.10.0.
 - **Demodaten:** vier Geräte (A-00401 bis A-00404), drei mit Ankaufbeleg; der Technics ist verkauft, dem Dual fehlt der Ankauf noch.
 
 ### Zu prüfen (S-04, Steuerberater)
@@ -183,6 +194,8 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 - Einzeldifferenz je Stück, keine Verrechnung negativer Margen, Satz der Satzklasse zum Leistungstag.
 - Ob § 25a einen Ankaufbeleg verlangt (`used.requireVoucher`, Vorgabe an) und welche Angaben er braucht; der Text der Erklärung ist ein Vorschlag.
 - Skonto als Minderung der Marge am Tag der Zahlung; Forderungsausfall mindert die Marge heute nicht.
+- Ausfuhr: Die Steuerbefreiung geht der Differenzbesteuerung vor (§ 25a Abs. 5 UStG nimmt nur die innergemeinschaftliche Lieferung aus); so rechnet das Modul.
+- Skonto vor einer Gutschrift: Der Anteil einer später zurückgenommenen Zeile geht mit ihr zurück und wird nicht auf die übrigen verteilt.
 - Kleinunternehmer: kein Vorschlag, im Eintrag Satz 0.
 - Die Marken für Österreich („§ 24") und die Schweiz („Art. 24a") sowie Kategorie und Code in der E-Rechnung.
 

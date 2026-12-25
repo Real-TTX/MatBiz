@@ -88,6 +88,7 @@ export default async function used({ page, base, view, check, shot, noOverflow, 
   const voucher = new URL(page.url()).searchParams.get('id');
   check(await noOverflow(page), `the editor of the voucher fits ${view.width} px`);
   check((await text('[data-doc-total="gross"]')).includes('249,00'), 'it is over 249,00 €');
+  check(await page.locator('[name="Input.PaymentTerm"]').count() === 0, 'it is paid at once: no payment term');
   await picture('used-voucher-edit');
   await open(`${list}/Vouchers/Details?id=${voucher}`);
   await confirmed('form[data-action="issue"] button[data-confirm]');
@@ -132,6 +133,7 @@ export default async function used({ page, base, view, check, shot, noOverflow, 
   await picture('used-margins');
   const csv = await page.request.get(base + await page.getAttribute('[data-used-export]', 'href'));
   check(csv.status() === 200 && (await csv.text()).includes(billed), `the CSV names the invoice (${csv.status()})`);
+  check(await page.locator('[data-by]').count() === 2, 'by supply or by document date');
   await open(`${list}/Margins?period=quarter`);
   await go('#used-previous');
   check(await noOverflow(page), `an earlier quarter fits ${view.width} px`);
@@ -142,10 +144,16 @@ export default async function used({ page, base, view, check, shot, noOverflow, 
     await page.goto(`${base}${invoices}/Edit?contact=${seller.value}`, { waitUntil: 'networkidle' });
     await go('#doc-form [data-doc-add]');
     const id = new URL(page.url()).searchParams.get('id');
-    await set(page, '#line-form [name="Line.ItemId"]', item);
+    // chosen as a person does it: the field shows what was chosen
+    const field = page.locator('#line-form .mat-field', { has: page.locator('input[name="Line.ItemId"]') });
+    await field.locator('.mat-picker__trigger').click();
+    const panel = page.locator('.mat-picker__panel:not([hidden])');
+    await panel.locator('input').first().fill(name);
+    await panel.locator('.mat-picker__option:not([hidden])', { hasText: name }).first().click();
     await page.waitForFunction(n => document.querySelector('#line-form [name="Line.Name"]')?.value === n, name);
     check(await page.inputValue('#line-form [name="Line.TaxCase"]') === 'margin', 'the line takes the margin scheme by itself');
     check(await page.inputValue('#line-form [name="Line.UnitPrice"]') === '449,00', `the price is the final price (${await page.inputValue('#line-form [name="Line.UnitPrice"]')})`);
+    check((await field.locator('.mat-picker__trigger').textContent()).includes(name), 'the field shows the chosen item');
     check(await noOverflow(page), `the page of the line fits ${view.width} px`);
     await picture('used-line');
     await go('#line-form [data-line-save]');
