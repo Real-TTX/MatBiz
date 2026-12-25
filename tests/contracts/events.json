@@ -4931,59 +4931,72 @@
     ]
   },
   {
-    "type": "tax.return.finalized",
+    "type": "used.item.sold",
     "version": 1,
-    "moduleId": "tax",
-    "descriptionKey": "tax.Event.ReturnFinalized",
+    "moduleId": "used",
+    "descriptionKey": "used.Event.ItemSold",
     "fields": [
       {
-        "name": "id",
+        "name": "itemAppId",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "period",
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "invoiceAppId",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "from",
+        "name": "invoiceNumber",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "date",
+        "type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "used.voucher.issued",
+    "version": 1,
+    "moduleId": "used",
+    "descriptionKey": "used.Event.VoucherIssued",
+    "fields": [
+      {
+        "name": "voucherId",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "to",
+        "name": "number",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "date",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "sequence",
-        "type": "integer",
-        "nullable": false
-      },
-      {
-        "name": "formYear",
-        "type": "integer",
-        "nullable": false
-      },
-      {
-        "name": "currency",
+        "name": "contactAppId",
         "type": "string",
-        "nullable": false
+        "nullable": true
       },
       {
-        "name": "outputTax",
-        "type": "number",
-        "nullable": false
-      },
-      {
-        "name": "inputTax",
-        "type": "number",
-        "nullable": false
-      },
-      {
-        "name": "payable",
-        "type": "number",
+        "name": "items",
+        "type": "array",
         "nullable": false
       }
     ]

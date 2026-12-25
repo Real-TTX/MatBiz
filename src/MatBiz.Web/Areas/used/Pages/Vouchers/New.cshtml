@@ -1,0 +1,25 @@
+@page
+@model MatBiz.Web.Areas.Used.Pages.Vouchers.NewModel
+@using MatBiz.Used
+@using MatBiz.Web.Areas.Used
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["used.Action.NewVoucher"].Value;
+    ViewData["PageSub"] = Model.Piece.ItemNumber + " \u00b7 " + Model.Piece.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["used.Vouchers.Title"].Value, UsedModule.VoucherPages), (L["used.Action.NewVoucher"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = UsedModule.VoucherPages;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-item="@Model.Item" novalidate id="used-voucher-new">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="item" value="@Model.Item" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Seller" kind="picker" label="@L["used.Field.Seller"]" value="@Model.Seller" options="Model.Chosen"
+                       picker="source-url=/used/Vouchers/New?handler=Sellers" placeholder="@L["used.Pick.Seller"]" required full />
+            <mat-field name="Price" label="@L["used.Field.Paid"]" value="@Model.Price" inputmode="decimal" maxlength="24" autocomplete="off" required />
+            <mat-field name="Date" kind="date" label="@L["used.Field.PurchaseDate"]" value="@(Model.Date?.ToString("yyyy-MM-dd"))" required />
+        </div>
+    </div>
+    <mat-buttons save="@L["used.Action.CreateVoucher"].Value" back="@UsedView.Item(Model.Item)" />
+</form>

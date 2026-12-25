@@ -31,5 +31,7 @@
   "search.Group.bank.transaction": "Bankumsätze",
   "search.Group.bank.account": "Bankkonten",
   "search.Group.purchasing.invoice": "Eingangsrechnungen",
-  "search.Group.purchasing.creditNote": "Lieferantengutschriften"
+  "search.Group.purchasing.creditNote": "Lieferantengutschriften",
+  "search.Group.used.item": "Gebrauchtware",
+  "search.Group.used.voucher": "Ankaufbelege"
 }

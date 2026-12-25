@@ -40,6 +40,6 @@ public sealed class ItemsDemoTests(ItemsFactory app)
         Assert.Equal([(5m, 62.00m, (string?)null), (1m, 55.00m, ItemsFactory.Dealer)], prices.Select(p => (p.MinQuantity, p.Price, p.PriceGroup)).OrderBy(p => p.PriceGroup is null ? 0 : 1));
         Assert.Equal(2, variants.Count);
         Assert.Equal(2, holder.VariantCount);
-        Assert.Equal(9, all.Total);
+        Assert.Equal(13, all.Total);
     }
 }

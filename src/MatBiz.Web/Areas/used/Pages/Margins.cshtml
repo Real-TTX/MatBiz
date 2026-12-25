@@ -1,0 +1,177 @@
+@page
+@model MatBiz.Web.Areas.Used.Pages.MarginsModel
+@using MatBiz.Contracts.Invoicing
+@using MatBiz.Contracts.Used
+@using MatBiz.Used
+@using MatBiz.Used.Business
+@using MatBiz.Web.Areas.Used
+@{
+    Layout = "_BizLayout";
+    ViewData["Title"] = L["used.Margins.Title"].Value;
+    ViewData["OwnHead"] = true;
+    var sum = Model.Totals;
+    var rows = Model.Entries.Items;
+}
+@*
+    The margins (E-01): the head with the period and its switch as links, as in the reports; the sums, per rate when there is more than one, then what is missing, then the
+    entries. What a figure is made of is always below it.
+*@
+<div class="mat-page__head mat-flex-wrap" id="used-margins-head">
+    <div class="mat-page__title mat-flex-grow">
+        <h1>@L["used.Margins.Title"]</h1>
+        <p class="mat-page__sub" id="used-period" data-from="@sum.From.ToString("yyyy-MM-dd")" data-to="@sum.To.ToString("yyyy-MM-dd")">@Model.Name &middot; @L["used.By." + Model.By]</p>
+    </div>
+    <div class="mat-row mat-row--nowrap mat-gap-2">
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.Previous" aria-label="@L["used.Period.Previous"]" data-tip="@L["used.Period.Previous"]" id="used-previous">@UiHtml.Icon("chevron-left")</a>
+        <nav class="mat-seg" aria-label="@L["home.Period.Label"]">
+            @foreach (var kind in UsedView.Periods)
+            {
+                var on = kind == Model.Kind;
+                <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@UsedView.Margins(kind, sum.From, Model.By)" aria-current="@(on ? "page" : null)" data-period="@kind">@L["home.Period." + kind]</a>
+            }
+        </nav>
+        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="@Model.Next" aria-label="@L["used.Period.Next"]" data-tip="@L["used.Period.Next"]" id="used-next">@UiHtml.Icon("chevron-right")</a>
+    </div>
+</div>
+@if (sum.Missing.Count > 0)
+{
+    <div class="mat-card" id="used-gaps">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["used.Gaps.Title"]</h2></div>
+        <div class="mat-card__body"><p class="mat-text-danger">@L["used.Gaps.Text"]</p></div>
+        <mat-table caption="@L["used.Gaps.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["used.Column.Document"]</th>
+                    <th scope="col">@L["used.Column.Item"]</th>
+                    <th scope="col">@L["used.Column.Reason"]</th>
+                    <th scope="col" class="mat-num">@L["used.Column.SalePrice"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var g in sum.Missing)
+                {
+                    <tr data-gap="@g.Reason">
+                        <td class="mat-table__primary mat-mono" data-label="@L["used.Column.Document"]">
+                            @if (Model.OpensDocuments) { <a href="@UsedView.Document(InvoicingDocuments.Invoice, g.DocumentId)">@g.DocumentNumber</a> } else { @g.DocumentNumber }
+                        </td>
+                        <td data-label="@L["used.Column.Item"]">@g.Name</td>
+                        <td data-label="@L["used.Column.Reason"]">
+                            @if (Model.CanClose && MarginService.CanClose(g.Reason))
+                            {
+                                <a href="@UsedModule.GapPage?id=@g.Id" data-gap-close>@L["used.Gaps.Add"]</a>
+                            }
+                            else
+                            {
+                                @L["used.Reason." + g.Reason]
+                            }
+                        </td>
+                        <td class="mat-num mat-nowrap" data-label="@L["used.Column.SalePrice"]">@UsedView.Money(g.SalePrice, sum.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}
+@if (rows.Count == 0)
+{
+    <div class="mat-card">
+        <div class="mat-empty" id="used-margins-empty">
+            <span class="mat-empty__icon">@UiHtml.Icon(UsedModule.MarginIcon)</span>
+            <div class="mat-empty__title">@L["used.Margins.Empty.Title"]</div>
+            <p>@L["used.Margins.Empty.Text"]</p>
+        </div>
+    </div>
+    return;
+}
+<div class="mat-stats" id="used-totals">
+    <div class="mat-stat">
+        <span class="mat-stat__label">@L["used.Column.Margin"]</span>
+        <span class="mat-stat__value mat-nowrap" data-total="margin" data-value="@UsedView.Invariant(sum.Margin)">@UsedView.Money(sum.Margin, sum.Currency)</span>
+    </div>
+    <div class="mat-stat">
+        <span class="mat-stat__label">@L["used.Column.MarginNet"]</span>
+        <span class="mat-stat__value mat-nowrap" data-total="net" data-value="@UsedView.Invariant(sum.MarginNet)">@UsedView.Money(sum.MarginNet, sum.Currency)</span>
+    </div>
+    <div class="mat-stat">
+        <span class="mat-stat__label">@L["used.Column.MarginVat"]</span>
+        <span class="mat-stat__value mat-nowrap" data-total="vat" data-value="@UsedView.Invariant(sum.MarginVat)">@UsedView.Money(sum.MarginVat, sum.Currency)</span>
+    </div>
+</div>
+@if (sum.Rates.Count > 1)
+{
+    <div class="mat-card" id="used-rates">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["used.Margins.Rates"]</h2></div>
+        <mat-table caption="@L["used.Margins.Rates"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["used.Column.Rate"]</th>
+                    <th scope="col" class="mat-num">@L["used.Column.SalePrice"]</th>
+                    <th scope="col" class="mat-num">@L["used.Column.PurchasePrice"]</th>
+                    <th scope="col" class="mat-num">@L["used.Column.Margin"]</th>
+                    <th scope="col" class="mat-num">@L["used.Column.MarginNet"]</th>
+                    <th scope="col" class="mat-num">@L["used.Column.MarginVat"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in sum.Rates)
+                {
+                    <tr>
+                        <td class="mat-table__primary mat-nowrap" data-label="@L["used.Column.Rate"]">@UsedView.Rate(r.RatePercent)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["used.Column.SalePrice"]">@UsedView.Money(r.SalePrice, sum.Currency)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["used.Column.PurchasePrice"]">@UsedView.Money(r.PurchasePrice, sum.Currency)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["used.Column.Margin"]">@UsedView.Money(r.Margin, sum.Currency)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["used.Column.MarginNet"]">@UsedView.Money(r.MarginNet, sum.Currency)</td>
+                        <td class="mat-num mat-nowrap" data-label="@L["used.Column.MarginVat"]">@UsedView.Money(r.MarginVat, sum.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </mat-table>
+    </div>
+}
+<div class="mat-card" id="used-entries">
+    <div class="mat-card__head">
+        <h2 class="mat-card__title mat-flex-grow">@L["used.Margins.Entries"]</h2>
+        <nav class="mat-seg" aria-label="@L["used.Field.By"]">
+            @foreach (var by in Enum.GetValues<InvoiceDateKind>())
+            {
+                var on = by == Model.By;
+                <a class="mat-seg__btn@(on ? " is-active" : string.Empty)" href="@UsedView.Margins(Model.Kind, sum.From, by)" aria-current="@(on ? "page" : null)" data-by="@by">@L["used.By.Short." + by]</a>
+            }
+        </nav>
+        @if (Model.Export is { } export)
+        {
+            <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@export" download data-used-export>@L["used.Action.Export"]</a>
+        }
+    </div>
+    <mat-table caption="@L["used.Margins.Entries"]">
+        <thead>
+            <tr>
+                <th scope="col">@L["used.Column.Document"]</th>
+                <th scope="col">@L["used.Column.Date"]</th>
+                <th scope="col">@L["used.Column.Item"]</th>
+                <th scope="col" class="mat-num">@L["used.Column.SalePrice"]</th>
+                <th scope="col" class="mat-num">@L["used.Column.PurchasePrice"]</th>
+                <th scope="col" class="mat-num">@L["used.Column.Margin"]</th>
+                <th scope="col" class="mat-num">@L["used.Column.MarginVat"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in rows)
+            {
+                <tr data-entry="@e.Kind">
+                    <td class="mat-table__primary" data-label="@L["used.Column.Document"]">
+                        @if (Model.OpensDocuments) { <a class="mat-mono" href="@UsedView.Document(e.DocumentType, e.DocumentId)">@e.DocumentNumber</a> } else { <span class="mat-mono">@e.DocumentNumber</span> }
+                        @if (e.Kind == MarginRecordKind.CashDiscount) { <span class="mat-pill">@L["used.Kind.CashDiscount"]</span> }
+                    </td>
+                    <td class="mat-nowrap" data-label="@L["used.Column.Date"]">@UsedView.Day(Model.By == InvoiceDateKind.SupplyDate ? e.SupplyDate : e.DocumentDate)</td>
+                    <td data-label="@L["used.Column.Item"]">@if (e.ItemAppId is { } item && Model.Has(UsedRights.Read)) { <a href="@UsedView.Item(item)">@e.Name</a> } else { @e.Name }</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["used.Column.SalePrice"]">@UsedView.Money(e.SalePrice, sum.Currency)</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["used.Column.PurchasePrice"]">@UsedView.Money(e.PurchasePrice, sum.Currency)</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["used.Column.Margin"]" data-entry-margin="@UsedView.Invariant(e.Margin)">@UsedView.Money(e.Margin, sum.Currency)</td>
+                    <td class="mat-num mat-nowrap" data-label="@L["used.Column.MarginVat"]">@UsedView.Money(e.MarginVat, sum.Currency)</td>
+                </tr>
+            }
+        </tbody>
+    </mat-table>
+</div>
+<partial name="_MatPager" model="Model.Pager" />

@@ -1,0 +1,40 @@
+@page
+@model MatBiz.Web.Areas.Used.Pages.ItemEditModel
+@using MatBiz.Used
+@using MatBiz.Web.Areas.Used
+@{
+    Layout = "_BizLayout";
+    var piece = Model.Piece;
+    var href = UsedView.Item(Model.Id);
+    ViewData["Title"] = L["used.Tab.Item"].Value;
+    ViewData["PageSub"] = piece.ItemNumber + " \u00b7 " + piece.ItemName;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["used.Items.Title"].Value, UsedModule.Pages), (piece.ItemName ?? string.Empty, href), (L["used.Action.Edit"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = UsedModule.Pages;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="used-item-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Revision" value="@Model.Revision" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="Condition" kind="select" label="@L["used.Field.Condition"]" value="@Model.Condition" options="Model.Conditions" placeholder="@L["used.Pick.Condition"]" />
+            <mat-field name="SerialNumber" label="@L["used.Field.SerialNumber"]" value="@Model.SerialNumber" maxlength="100" autocomplete="off" />
+            <mat-field name="ConditionNote" kind="textarea" label="@L["used.Field.ConditionNote"]" value="@Model.ConditionNote" rows="3" maxlength="4000" full />
+            <mat-field name="IsUnique" kind="switch" label="@L["used.Field.IsUnique"]" value="@(Model.IsUnique ? "true" : "false")" hint="@L["used.Field.IsUnique.Hint"]" full />
+            <mat-field name="MarginScheme" kind="switch" label="@L["used.Field.MarginScheme"]" value="@(Model.MarginScheme ? "true" : "false")" hint="@L["used.Field.MarginScheme.Hint"]" full />
+        </div>
+    </div>
+    @if (Model.TypesPrice)
+    {
+        <div class="mat-card" id="used-item-purchase">
+            <div class="mat-card__head"><h2 class="mat-card__title">@L["used.Item.Purchase"]</h2></div>
+            <div class="mat-card__body mat-form__grid">
+                <mat-field name="PurchasePrice" label="@L["used.Field.PurchasePrice"]" value="@Model.PurchasePrice" inputmode="decimal" maxlength="24" autocomplete="off"
+                           hint="@(piece.ProposedPurchasePrice is { } proposed ? L["used.Field.PurchasePrice.Proposed", UsedView.Price(proposed, null)].Value : L["used.Field.PurchasePrice.Hint"].Value)" />
+                <mat-field name="PurchaseDate" kind="date" label="@L["used.Field.PurchaseDate"]" value="@(Model.PurchaseDate?.ToString("yyyy-MM-dd"))" />
+            </div>
+        </div>
+    }
+    <mat-buttons save="@L["used.Action.Save"].Value" back="@href" />
+</form>

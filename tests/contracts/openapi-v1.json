@@ -14175,308 +14175,56 @@
         }
       }
     },
-    "/api/apps/v1/tax/rates": {
+    "/api/apps/v1/used/vouchers": {
       "get": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.getTaxRates",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RateDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.postTaxRates",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/rates/{id}": {
-      "put": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.putTaxRatesById",
+        "operationId": "used.getUsedVouchers",
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
-            "required": true,
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DocumentPhase"
+            }
+          },
+          {
+            "name": "contact",
+            "in": "query",
             "schema": {
               "type": "string",
               "format": "uuid"
             }
           },
           {
-            "name": "revision",
+            "name": "from",
             "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.deleteTaxRatesById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "format": "date"
             }
           },
           {
-            "name": "revision",
+            "name": "to",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/cases": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxCases",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaxCaseDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/cases/{key}": {
-      "put": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.putTaxCasesByKey",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "revision",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CaseSettingInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxCaseDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/vat-returns": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxVatReturns",
-        "parameters": [
-          {
-            "name": "year",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VatReturnListDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/vat-returns/{period}": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxVatReturnsByPeriod",
-        "parameters": [
-          {
-            "name": "period",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VatReturnDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/vat-returns/{period}/fields/{field}/documents": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxVatReturnsByPeriodFieldsByFieldDocuments",
-        "parameters": [
-          {
-            "name": "period",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "field",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "date"
             }
           },
           {
@@ -14502,13 +14250,6 @@
               ],
               "format": "int32"
             }
-          },
-          {
-            "name": "current",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
           }
         ],
         "responses": {
@@ -14517,75 +14258,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VatDocumentsDto"
+                  "$ref": "#/components/schemas/DocumentPage"
                 }
               }
             }
           }
         }
-      }
-    },
-    "/api/apps/v1/tax/vat-returns/{period}/check": {
+      },
       "post": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.postTaxVatReturnsByPeriodCheck",
-        "parameters": [
-          {
-            "name": "period",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaxCheckDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/vat-returns/{period}/finalize": {
-      "post": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.postTaxVatReturnsByPeriodFinalize",
-        "parameters": [
-          {
-            "name": "period",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "used.postUsedVouchers",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/VatFinalizeInput"
-                  }
-                ]
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
               }
             }
           }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/calculate": {
+      "post": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.postUsedVouchersCalculate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentInput"
+              }
+            }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -14593,7 +14316,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VatReturnDto"
+                  "$ref": "#/components/schemas/DocumentDto"
                 }
               }
             }
@@ -14601,12 +14324,41 @@
         }
       }
     },
-    "/api/apps/v1/tax/vat-returns/{id}/submitted": {
-      "post": {
+    "/api/apps/v1/used/vouchers/{id}": {
+      "get": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.postTaxVatReturnsByIdSubmitted",
+        "operationId": "used.getUsedVouchersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.putUsedVouchersById",
         "parameters": [
           {
             "name": "id",
@@ -14622,7 +14374,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VatSubmittedInput"
+                "$ref": "#/components/schemas/DocumentInput"
               }
             }
           },
@@ -14634,7 +14386,88 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VatReturnListDto"
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.deleteUsedVouchersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/{id}/actions/{action}": {
+      "post": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.postUsedVouchersByIdActionsByAction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
                 }
               }
             }
@@ -14642,19 +14475,253 @@
         }
       }
     },
-    "/api/apps/v1/tax/vat-returns/{period}/csv": {
-      "get": {
+    "/api/apps/v1/used/vouchers/{id}/counter": {
+      "post": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.getTaxVatReturnsByPeriodCsv",
+        "operationId": "used.postUsedVouchersByIdCounter",
         "parameters": [
           {
-            "name": "period",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/from": {
+      "post": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.postUsedVouchersFrom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuccessorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/prepare": {
+      "post": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.postUsedVouchersPrepare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/line": {
+      "post": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.postUsedVouchersLine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLineInput"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/price-mode": {
+      "post": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.postUsedVouchersPriceMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceModeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceModeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/{id}/chain": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedVouchersByIdChain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentChainDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/{id}/open-quantities": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedVouchersByIdOpenQuantities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
               "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentOpenQuantity"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/{id}/pdf": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedVouchersByIdPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -14665,19 +14732,92 @@
         }
       }
     },
-    "/api/apps/v1/tax/recapitulative/{period}": {
+    "/api/apps/v1/used/vouchers/{id}/preview": {
       "get": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.getTaxRecapitulativeByPeriod",
+        "operationId": "used.getUsedVouchersByIdPreview",
         "parameters": [
           {
-            "name": "period",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "dpi",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/{id}/xml": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedVouchersByIdXml",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/vouchers/{id}/files": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedVouchersByIdFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -14687,7 +14827,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecapitulativeDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentArtifactDto"
+                  }
                 }
               }
             }
@@ -14695,29 +14838,19 @@
         }
       }
     },
-    "/api/apps/v1/tax/oss/{period}": {
+    "/api/apps/v1/used/items": {
       "get": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.getTaxOssByPeriod",
-        "parameters": [
-          {
-            "name": "period",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "used.getUsedItems",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OssDto"
+                  "$ref": "#/components/schemas/PageResultOfUsedItemDto"
                 }
               }
             }
@@ -14725,22 +14858,220 @@
         }
       }
     },
-    "/api/apps/v1/tax/small-business": {
+    "/api/apps/v1/used/items/{itemId}": {
       "get": {
         "tags": [
-          "tax"
+          "used"
         ],
-        "operationId": "tax.getTaxSmallBusiness",
+        "operationId": "used.getUsedItemsByItemId",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SmallBusinessDto"
+                  "$ref": "#/components/schemas/UsedItemDto"
                 }
               }
             }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.putUsedItemsByItemId",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsedItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsedItemDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/margins": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedMargins",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InvoiceDateKind"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfMarginRecordDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/margins/totals": {
+      "get": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.getUsedMarginsTotals",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InvoiceDateKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarginTotals"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/used/margins/gaps/{id}": {
+      "put": {
+        "tags": [
+          "used"
+        ],
+        "operationId": "used.putUsedMarginsGapsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarginGapInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -18202,41 +18533,6 @@
           }
         },
         "description": "The notice for a contract."
-      },
-      "CaseSettingInput": {
-        "type": "object",
-        "properties": {
-          "active": {
-            "type": "boolean",
-            "description": "Whether it is offered for new documents.",
-            "default": true
-          },
-          "noteDe": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The note on German documents; null or empty takes the standard one."
-          },
-          "noteEn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The note on English documents; null or empty takes the standard one."
-          },
-          "fields": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/TaxCaseFieldsDto"
-            },
-            "description": "The fields per rate, one for every rate the standard ones name; null or an empty list takes the standard ones."
-          }
-        },
-        "description": "What a company changes at a tax case (\u0060PUT cases/{key}\u0060)."
       },
       "CategoryInput": {
         "required": [
@@ -24211,6 +24507,13 @@
         ],
         "description": "How much a check of a supplier invoice weighs."
       },
+      "InvoiceDateKind": {
+        "enum": [
+          "InvoiceDate",
+          "SupplyDate",
+          null
+        ]
+      },
       "InvoiceImportDto": {
         "required": [
           "document",
@@ -25398,6 +25701,401 @@
           null
         ]
       },
+      "MarginGapDto": {
+        "required": [
+          "id",
+          "documentId",
+          "documentNumber",
+          "documentDate",
+          "supplyDate",
+          "itemAppId",
+          "itemNumber",
+          "name",
+          "quantity",
+          "salePrice",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The missing entry: the purchase price can be added at it.",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number."
+          },
+          "documentDate": {
+            "type": "string",
+            "description": "Its date.",
+            "format": "date"
+          },
+          "supplyDate": {
+            "type": "string",
+            "description": "The last day of supply.",
+            "format": "date"
+          },
+          "itemAppId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item; null when the line names none.",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its number."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text of the line."
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The quantity.",
+            "format": "double"
+          },
+          "salePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the customer pays for it.",
+            "format": "double"
+          },
+          "reason": {
+            "description": "What is missing.",
+            "$ref": "#/components/schemas/MarginGapReason"
+          }
+        },
+        "description": "A line sold under the margin scheme whose margin cannot be worked out: the figures of its period are not complete without it."
+      },
+      "MarginGapInput": {
+        "required": [
+          "purchasePrice"
+        ],
+        "type": "object",
+        "properties": {
+          "purchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of one piece, everything included.",
+            "format": "double"
+          }
+        },
+        "description": "What one piece of a missing entry cost."
+      },
+      "MarginGapReason": {
+        "enum": [
+          "PurchasePrice",
+          "Item",
+          "Currency",
+          "Rate"
+        ],
+        "description": "Why a line sold under the margin scheme has no margin yet."
+      },
+      "MarginRateTotal": {
+        "required": [
+          "ratePercent",
+          "salePrice",
+          "purchasePrice",
+          "margin",
+          "marginNet",
+          "marginVat"
+        ],
+        "type": "object",
+        "properties": {
+          "ratePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The rate.",
+            "format": "double"
+          },
+          "salePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the customers pay.",
+            "format": "double"
+          },
+          "purchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the goods cost.",
+            "format": "double"
+          },
+          "margin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The margins, the tax in them. It is not SalePrice less PurchasePrice: a loss counts as zero.",
+            "format": "double"
+          },
+          "marginNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The margins without the tax: the basis of the VAT return.",
+            "format": "double"
+          },
+          "marginVat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax in the margins.",
+            "format": "double"
+          }
+        },
+        "description": "The sums of one rate."
+      },
+      "MarginRecordDto": {
+        "required": [
+          "id",
+          "documentId",
+          "documentType"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MarginRecordKind"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The invoice or credit note; for a cash discount the invoice it was taken from.",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": "string",
+            "description": "string InvoicingDocuments.Invoice or string InvoicingDocuments.CreditNote."
+          },
+          "documentNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentDate": {
+            "type": "string",
+            "description": "The date of the document; for a cash discount the day of the payment.",
+            "format": "date"
+          },
+          "supplyDate": {
+            "type": "string",
+            "description": "The last day of supply (the date of the document when it has none); for a cash discount the day of the payment.",
+            "format": "date"
+          },
+          "paymentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The booking of a cash discount; null for a document.",
+            "format": "uuid"
+          },
+          "itemAppId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "salePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the customer pays, less every discount.",
+            "format": "double"
+          },
+          "purchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "margin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Sales price less purchase price, a loss counts as zero; the tax is in it.",
+            "format": "double"
+          },
+          "marginNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "marginVat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ratePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "An entry of the margins, never changed and never deleted: what an invoice, a credit note or a cash discount did to the margin of one sold line. A credit note\r\nhas the opposite signs, so adding everything up gives what counts."
+      },
+      "MarginRecordKind": {
+        "enum": [
+          "Sale",
+          "CreditNote",
+          "CashDiscount"
+        ],
+        "description": "What wrote an entry of the margins."
+      },
+      "MarginTotals": {
+        "required": [
+          "from",
+          "to",
+          "by",
+          "currency",
+          "rates",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day.",
+            "format": "date"
+          },
+          "by": {
+            "description": "Which day put an entry into the period.",
+            "$ref": "#/components/schemas/InvoiceDateKind"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the company; entries have no other."
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarginRateTotal"
+            },
+            "description": "The sums per rate, the highest rate first; empty when there is no entry."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarginGapDto"
+            },
+            "description": "The sold lines without a margin; when there are any, the sums are too low."
+          },
+          "margin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The margins of every rate.",
+            "format": "double"
+          },
+          "marginNet": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The margins without the tax.",
+            "format": "double"
+          },
+          "marginVat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The tax in the margins.",
+            "format": "double"
+          }
+        },
+        "description": "The margins of a period."
+      },
       "MarkSentInput": {
         "required": [
           "channel"
@@ -26515,137 +27213,6 @@
         },
         "description": "What \u0060POST orders/{id}/deliveries\u0060 takes: nothing for everything that is open, or lines of the order with their quantities."
       },
-      "OssDto": {
-        "required": [
-          "period",
-          "currency",
-          "currentYear",
-          "previousYear"
-        ],
-        "type": "object",
-        "properties": {
-          "period": {
-            "type": "string",
-            "description": "The quarter, \u00602026-Q4\u0060."
-          },
-          "from": {
-            "type": "string",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "format": "date"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean",
-            "description": "Whether the company takes part (\u0060tax.oss.enabled\u0060)."
-          },
-          "rows": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OssRowDto"
-            },
-            "description": "A row per country and rate."
-          },
-          "net": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The sum of the bases.",
-            "format": "double"
-          },
-          "tax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The sum of the tax.",
-            "format": "double"
-          },
-          "currentYear": {
-            "description": "The distance sales of the year of the quarter against the threshold.",
-            "$ref": "#/components/schemas/TaxLimitDto"
-          },
-          "previousYear": {
-            "description": "Those of the year before.",
-            "$ref": "#/components/schemas/TaxLimitDto"
-          },
-          "otherCurrency": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many distance sales of the two years are left out because they are in another currency.",
-            "format": "int32"
-          }
-        },
-        "description": "The overview of the one-stop shop for a quarter."
-      },
-      "OssRowDto": {
-        "required": [
-          "country",
-          "countryName",
-          "percent",
-          "documents",
-          "net",
-          "tax"
-        ],
-        "type": "object",
-        "properties": {
-          "country": {
-            "type": "string",
-            "description": "The country the goods went to as ISO code; empty when the documents name none."
-          },
-          "countryName": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The rate there.",
-            "format": "double"
-          },
-          "documents": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents it is made of.",
-            "format": "int32"
-          },
-          "net": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The base.",
-            "format": "double"
-          },
-          "tax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The tax.",
-            "format": "double"
-          }
-        },
-        "description": "A row of the overview of the one-stop shop."
-      },
       "PageResultOfBankTransactionDto": {
         "required": [
           "items",
@@ -26855,6 +27422,71 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InvoiceListItem"
+            },
+            "description": "The rows of this page."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "All rows the list has without a filter.",
+            "format": "int32"
+          },
+          "matching": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows that match the filter (equal to Total without one).",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The rows of a page.",
+            "format": "int32"
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The pages of the matching rows (at least 1).",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list."
+      },
+      "PageResultOfMarginRecordDto": {
+        "required": [
+          "items",
+          "total",
+          "matching",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarginRecordDto"
             },
             "description": "The rows of this page."
           },
@@ -27686,7 +28318,7 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfVatEntryDto": {
+      "PageResultOfUsedItemDto": {
         "required": [
           "items",
           "total",
@@ -27699,7 +28331,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/VatEntryDto"
+              "$ref": "#/components/schemas/UsedItemDto"
             },
             "description": "The rows of this page."
           },
@@ -28898,115 +29530,6 @@
         },
         "description": "A customer or an item with its part of the revenue (\u0060GET /api/apps/v1/reports/top/contacts\u0060, \u0060\u2026/top/items\u0060)."
       },
-      "RateDto": {
-        "required": [
-          "country",
-          "countryName",
-          "rateClass",
-          "rateClassName"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The company\u0027s own rate; null for one of the profile.",
-            "format": "uuid"
-          },
-          "country": {
-            "type": "string",
-            "description": "The country as ISO code."
-          },
-          "countryName": {
-            "type": "string",
-            "description": "The name of the country."
-          },
-          "rateClass": {
-            "type": "string",
-            "description": "The key of the class (\u0060standard\u0060)."
-          },
-          "rateClassName": {
-            "type": "string",
-            "description": "The name of the class."
-          },
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "The first day of supply it applies to.",
-            "format": "date"
-          },
-          "validTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last one; null for until further notice.",
-            "format": "date"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision of the company\u0027s own rate; null for one of the profile.",
-            "format": "int64"
-          }
-        },
-        "description": "A tax rate the company works with: of its country\u0027s profile or one of its own."
-      },
-      "RateInput": {
-        "required": [
-          "country",
-          "rateClass",
-          "percent",
-          "validFrom"
-        ],
-        "type": "object",
-        "properties": {
-          "country": {
-            "type": "string",
-            "description": "The country as ISO code."
-          },
-          "rateClass": {
-            "type": "string",
-            "description": "The key of the class."
-          },
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "0 to 100, two places.",
-            "format": "double"
-          },
-          "validFrom": {
-            "type": "string",
-            "description": "The first day of supply it applies to.",
-            "format": "date"
-          },
-          "validTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last one; null for until further notice.",
-            "format": "date"
-          }
-        },
-        "description": "A rate of the company (\u0060POST rates\u0060, \u0060PUT rates/{id}\u0060). It wins over the profile\u0027s rate in its period."
-      },
       "ReadAllowanceDto": {
         "required": [
           "isCharge",
@@ -29598,123 +30121,6 @@
           }
         },
         "description": "What reading everything anew did."
-      },
-      "RecapitulativeDto": {
-        "required": [
-          "period",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "period": {
-            "type": "string",
-            "description": "The period, \u00602026-11\u0060 or \u00602026-Q4\u0060."
-          },
-          "from": {
-            "type": "string",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "format": "date"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "rows": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecapitulativeRowDto"
-            },
-            "description": "A row per VAT ID, goods and services apart."
-          },
-          "goods": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The sum of the goods.",
-            "format": "double"
-          },
-          "services": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The sum of the services.",
-            "format": "double"
-          },
-          "otherCurrency": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents that belong here are left out because they are in another currency.",
-            "format": "int32"
-          }
-        },
-        "description": "The recapitulative statement of a period."
-      },
-      "RecapitulativeKind": {
-        "enum": [
-          "Goods",
-          "Service"
-        ],
-        "description": "What a line of the recapitulative statement is about. Stored and sent as text."
-      },
-      "RecapitulativeRowDto": {
-        "required": [
-          "vatId",
-          "kind",
-          "partner",
-          "documents",
-          "net",
-          "plausible"
-        ],
-        "type": "object",
-        "properties": {
-          "vatId": {
-            "type": "string",
-            "description": "The VAT ID without blanks, a Greek one with \u0060EL\u0060; empty when the documents name none."
-          },
-          "kind": {
-            "description": "Goods or service.",
-            "$ref": "#/components/schemas/RecapitulativeKind"
-          },
-          "partner": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer; null for somebody who may not read invoices."
-          },
-          "documents": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents it is made of.",
-            "format": "int32"
-          },
-          "net": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The sum of the bases.",
-            "format": "double"
-          },
-          "plausible": {
-            "type": "boolean",
-            "description": "Whether the VAT ID is written like one."
-          }
-        },
-        "description": "A row of the recapitulative statement."
       },
       "ReceiptDto": {
         "required": [
@@ -31583,62 +31989,6 @@
           "Cancelled"
         ],
         "description": "Where a share stands."
-      },
-      "SmallBusinessDto": {
-        "required": [
-          "applies",
-          "currency",
-          "gross",
-          "previousYear",
-          "currentYear"
-        ],
-        "type": "object",
-        "properties": {
-          "applies": {
-            "type": "boolean",
-            "description": "Whether the company is a small business and its country has limits; the rest is empty otherwise."
-          },
-          "currency": {
-            "type": "string",
-            "description": "The currency of the limits."
-          },
-          "gross": {
-            "type": "boolean",
-            "description": "Whether turnover and limits are gross (Austria)."
-          },
-          "previousYear": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The year before.",
-                "$ref": "#/components/schemas/TaxLimitDto"
-              }
-            ]
-          },
-          "currentYear": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "This year.",
-                "$ref": "#/components/schemas/TaxLimitDto"
-              }
-            ]
-          },
-          "otherCurrency": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many invoices and credit notes of the two years are left out because they are in another currency.",
-            "format": "int32"
-          }
-        },
-        "description": "The turnover of a small business against its limits."
       },
       "StaffMeDto": {
         "required": [
@@ -34406,128 +34756,6 @@
         },
         "description": "A supplier profile to save (\u0060PUT suppliers/{id}\u0060)."
       },
-      "TaxCaseDto": {
-        "required": [
-          "key",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "The key (\u0060taxable\u0060)."
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "direction": {
-            "$ref": "#/components/schemas/TaxDirection"
-          },
-          "category": {
-            "$ref": "#/components/schemas/TaxCategory"
-          },
-          "selfAssessed": {
-            "type": "boolean",
-            "description": "Whether the company works out the tax of a purchase itself and owes it: the case has fields for the base and the tax too, not only for the input tax."
-          },
-          "active": {
-            "type": "boolean",
-            "description": "Whether it is offered for new documents."
-          },
-          "hasNote": {
-            "type": "boolean",
-            "description": "Whether its documents have a note that can be written differently."
-          },
-          "noteDe": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The note documents get now, in German; null for none."
-          },
-          "noteEn": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The same in English."
-          },
-          "ownNote": {
-            "type": "boolean",
-            "description": "Whether the note is the company\u0027s own."
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaxCaseFieldsDto"
-            },
-            "description": "The fields of the VAT return per rate; empty when it has none."
-          },
-          "ownFields": {
-            "type": "boolean",
-            "description": "Whether the fields are the company\u0027s own."
-          },
-          "canChangeFields": {
-            "type": "boolean",
-            "description": "Whether the fields can be changed: only where there is a form, and only of a case that has some."
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision of the company\u0027s setting; null while it has none.",
-            "format": "int64"
-          }
-        },
-        "description": "A tax case as the company uses it. Key, direction and category are fixed."
-      },
-      "TaxCaseFieldsDto": {
-        "required": [
-          "percent",
-          "base",
-          "tax",
-          "inputTax"
-        ],
-        "type": "object",
-        "properties": {
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The rate; null for every other one.",
-            "format": "double"
-          },
-          "base": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the base; null for none."
-          },
-          "tax": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the tax; null when it stands at the base."
-          },
-          "inputTax": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the input tax; null for none."
-          }
-        },
-        "description": "The fields of a tax case at one rate."
-      },
       "TaxCategory": {
         "enum": [
           "S",
@@ -34539,204 +34767,6 @@
           "O",
           null
         ]
-      },
-      "TaxCheckDto": {
-        "required": [
-          "period",
-          "passed",
-          "points"
-        ],
-        "type": "object",
-        "properties": {
-          "period": {
-            "type": "string",
-            "description": "The period."
-          },
-          "passed": {
-            "type": "boolean",
-            "description": "Whether every point is fine."
-          },
-          "points": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaxCheckPointDto"
-            },
-            "description": "The points in the order of the page."
-          }
-        },
-        "description": "What the check of a period found."
-      },
-      "TaxCheckItemDto": {
-        "required": [
-          "text",
-          "href"
-        ],
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string",
-            "description": "What it is: a number, a gap, a customer."
-          },
-          "href": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The page of the document; null for none, or for somebody who may not read it."
-          }
-        },
-        "description": "Something the check found."
-      },
-      "TaxCheckPointDto": {
-        "required": [
-          "code",
-          "passed",
-          "title",
-          "count",
-          "items"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "What was checked (TaxCheckCodes)."
-          },
-          "passed": {
-            "type": "boolean",
-            "description": "Whether it is fine."
-          },
-          "title": {
-            "type": "string",
-            "description": "The result in one short sentence."
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many things were found.",
-            "format": "int32"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaxCheckItemDto"
-            },
-            "description": "The first of them (at most 20)."
-          }
-        },
-        "description": "A point of the check."
-      },
-      "TaxDirection": {
-        "enum": [
-          "Output",
-          "Input"
-        ],
-        "description": "Which side of a business a tax case belongs to: sales (output tax) or purchases (input tax). Stored and sent as text."
-      },
-      "TaxEntrySource": {
-        "enum": [
-          "Invoice",
-          "CreditNote",
-          "CashDiscount",
-          "SupplierInvoice",
-          "SupplierCreditNote",
-          "SupplierCashDiscount"
-        ],
-        "description": "What an amount of the return comes from. Stored and sent as text."
-      },
-      "TaxLimitDto": {
-        "required": [
-          "year",
-          "turnover",
-          "limit",
-          "level"
-        ],
-        "type": "object",
-        "properties": {
-          "year": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The year.",
-            "format": "int32"
-          },
-          "turnover": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The turnover.",
-            "format": "double"
-          },
-          "limit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The limit.",
-            "format": "double"
-          },
-          "level": {
-            "description": "Where it stands.",
-            "$ref": "#/components/schemas/TaxLimitLevel"
-          },
-          "exempt": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The exempt sales of a small business, which the turnover leaves out: most of them do not count for the limit, but not every one.",
-            "format": "double"
-          },
-          "exceededWithExempt": {
-            "type": "boolean",
-            "description": "Whether the turnover is over the limit only together with the exempt sales: a tax adviser has to look at it."
-          }
-        },
-        "description": "A turnover against its limit."
-      },
-      "TaxLimitLevel": {
-        "enum": [
-          "Below",
-          "Near",
-          "Exceeded"
-        ],
-        "description": "Where a turnover stands against its limit. Stored and sent as text."
-      },
-      "TaxNoticeDto": {
-        "required": [
-          "code",
-          "text",
-          "count"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "What it is (TaxNoticeCodes)."
-          },
-          "text": {
-            "type": "string",
-            "description": "One sentence in the language of the reader."
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents it is about; 0 when it is about none.",
-            "format": "int32"
-          }
-        },
-        "description": "Something the figures leave out."
       },
       "TaxPart": {
         "required": [
@@ -34985,6 +35015,202 @@
         },
         "description": "A field of the payload of a trigger, as a condition and a template use it."
       },
+      "UsedItemDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The revision to send back with a change; 0 while nothing is known of it.",
+            "format": "int64"
+          },
+          "itemNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the condition (string UsedNames.ConditionLookup)."
+          },
+          "conditionName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "conditionNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What a customer should know of the condition (at most 4000 characters)."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isUnique": {
+            "type": "boolean",
+            "description": "Whether there is only this one: it is sold once and with quantity 1."
+          },
+          "marginScheme": {
+            "type": "boolean",
+            "description": "Whether it is sold under the margin scheme (\u00A7 25a UStG): the sales price is the final price."
+          },
+          "status": {
+            "$ref": "#/components/schemas/UsedItemStatus"
+          },
+          "soldDocumentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invoice that sold it; null without the right to read invoices.",
+            "format": "uuid"
+          },
+          "seesPurchase": {
+            "type": "boolean",
+            "description": "Whether the one who asks sees what follows; without string UsedRights.Margin it is empty although it may be known."
+          },
+          "purchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What one piece cost, everything included.",
+            "format": "double"
+          },
+          "purchaseDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "voucherId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The voucher the purchase price comes from.",
+            "format": "uuid"
+          },
+          "voucherNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purchaseLocked": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the purchase price cannot be changed: \u0060voucher\u0060 or \u0060sold\u0060; null when it can."
+          },
+          "proposedPurchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The purchase price of the item (module items) while none is known here: a proposal, never the basis of a margin.",
+            "format": "double"
+          }
+        },
+        "description": "What is known of an item as used goods. An item nobody described has revision 0 and empty values."
+      },
+      "UsedItemInput": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The revision that was read; null checks nothing.",
+            "format": "int64"
+          },
+          "condition": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "conditionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isUnique": {
+            "type": "boolean"
+          },
+          "marginScheme": {
+            "type": "boolean"
+          },
+          "purchasePrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What one piece cost. Without string UsedRights.Margin it is left out: the known one stays.",
+            "format": "double"
+          },
+          "purchaseDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        },
+        "description": "What a person says of an item as used goods. It replaces everything that was known."
+      },
+      "UsedItemStatus": {
+        "enum": [
+          "Available",
+          "Sold"
+        ],
+        "description": "Whether a single piece can still be sold. Goods that are no single piece are always UsedItemStatus.Available."
+      },
       "VariantOption": {
         "required": [
           "name",
@@ -35021,561 +35247,6 @@
           }
         },
         "description": "The attributes of a main item (at most 3, each with 1 to 20 values)."
-      },
-      "VatDifferenceDto": {
-        "required": [
-          "fields",
-          "outputTax",
-          "inputTax",
-          "payable"
-        ],
-        "type": "object",
-        "properties": {
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/VatFieldDto"
-            },
-            "description": "The fields that changed; their amounts are the change."
-          },
-          "outputTax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The change of the tax owed.",
-            "format": "double"
-          },
-          "inputTax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The change of the tax taken off.",
-            "format": "double"
-          },
-          "payable": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The change of the amount to pay.",
-            "format": "double"
-          }
-        },
-        "description": "What the figures of now have more or less than the finalized return."
-      },
-      "VatDocumentsDto": {
-        "required": [
-          "period",
-          "field",
-          "documents"
-        ],
-        "type": "object",
-        "properties": {
-          "period": {
-            "type": "string",
-            "description": "The period."
-          },
-          "field": {
-            "description": "The field with its figure.",
-            "$ref": "#/components/schemas/VatFieldDto"
-          },
-          "documents": {
-            "description": "A page of them, the oldest first.",
-            "$ref": "#/components/schemas/PageResultOfVatEntryDto"
-          }
-        },
-        "description": "The documents a field is made of; over all pages they add up to its figure."
-      },
-      "VatEntryDto": {
-        "required": [
-          "documentId",
-          "taxCase",
-          "taxCaseName"
-        ],
-        "type": "object",
-        "properties": {
-          "documentId": {
-            "type": "string",
-            "description": "The document; for a cash discount the invoice it was taken of.",
-            "format": "uuid"
-          },
-          "documentType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its number; null for somebody who may neither read it nor make the returns."
-          },
-          "source": {
-            "description": "What the amount comes from.",
-            "$ref": "#/components/schemas/TaxEntrySource"
-          },
-          "date": {
-            "type": "string",
-            "description": "The day that puts it into the period: of the supply, the arrival, the credit note or the payment.",
-            "format": "date"
-          },
-          "partner": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer or the supplier; null like the number."
-          },
-          "taxCase": {
-            "type": "string",
-            "description": "The key of the tax case."
-          },
-          "taxCaseName": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "base": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it adds to the base of the field.",
-            "format": "double"
-          },
-          "tax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it adds to the tax of the field.",
-            "format": "double"
-          },
-          "href": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The page of the document; null for somebody who may not read it."
-          }
-        },
-        "description": "What a document adds to a field."
-      },
-      "VatFieldContent": {
-        "enum": [
-          "Base",
-          "BaseAndTax",
-          "Tax"
-        ],
-        "description": "What a field of the return shows. Stored and sent as text."
-      },
-      "VatFieldDto": {
-        "required": [
-          "key",
-          "number",
-          "group",
-          "label",
-          "content",
-          "documents",
-          "base",
-          "tax"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "Its key: the number, or case and rate without a form."
-          },
-          "number": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number on the form; null without one."
-          },
-          "group": {
-            "type": "string",
-            "description": "The key of its group."
-          },
-          "label": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "content": {
-            "description": "What it shows.",
-            "$ref": "#/components/schemas/VatFieldContent"
-          },
-          "documents": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents it is made of.",
-            "format": "int32"
-          },
-          "base": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The base.",
-            "format": "double"
-          },
-          "tax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The tax.",
-            "format": "double"
-          }
-        },
-        "description": "A field of the VAT return with its figure."
-      },
-      "VatFieldSide": {
-        "enum": [
-          "Output",
-          "Input"
-        ],
-        "description": "Which sum of the return the tax of a field belongs to. Stored and sent as text."
-      },
-      "VatFinalizeInput": {
-        "type": "object",
-        "properties": {
-          "stamp": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "string VatReturnDto.Stamp of the figures one saw; others are refused (\u0060figures_changed\u0060). Null takes those of now."
-          },
-          "acceptOpen": {
-            "type": "boolean",
-            "description": "Finalize although the check found something (\u0060check_open\u0060 otherwise).",
-            "default": false
-          }
-        },
-        "description": "Finalizing a VAT return (\u0060POST vat-returns/{period}/finalize\u0060)."
-      },
-      "VatGroupDto": {
-        "required": [
-          "key",
-          "label",
-          "side"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "Its key."
-          },
-          "label": {
-            "type": "string",
-            "description": "Its heading."
-          },
-          "side": {
-            "description": "The sum its tax belongs to.",
-            "$ref": "#/components/schemas/VatFieldSide"
-          }
-        },
-        "description": "A group of fields."
-      },
-      "VatReturnDto": {
-        "required": [
-          "period",
-          "country",
-          "currency",
-          "stamp"
-        ],
-        "type": "object",
-        "properties": {
-          "period": {
-            "type": "string",
-            "description": "The period, \u00602026-11\u0060 or \u00602026-Q4\u0060."
-          },
-          "from": {
-            "type": "string",
-            "description": "The first day.",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "description": "The last day.",
-            "format": "date"
-          },
-          "country": {
-            "type": "string",
-            "description": "The country of the company as ISO code."
-          },
-          "currency": {
-            "type": "string"
-          },
-          "isOfficial": {
-            "type": "boolean",
-            "description": "Whether the fields are those of the form of a tax office."
-          },
-          "formYear": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The year of the form; null without one.",
-            "format": "int32"
-          },
-          "state": {
-            "$ref": "#/components/schemas/VatReturnState"
-          },
-          "returnId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The return that was kept; null for a draft.",
-            "format": "uuid"
-          },
-          "sequence": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "0 for the first return of the period, then the number of the correction.",
-            "format": "int32"
-          },
-          "finalizedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When it was finalized (UTC).",
-            "format": "date-time"
-          },
-          "submittedDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it was given to the tax office, as somebody noted it.",
-            "format": "date"
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The reference of the tax office, as somebody noted it."
-          },
-          "dueDate": {
-            "type": "string",
-            "description": "The day it is due.",
-            "format": "date"
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/VatGroupDto"
-            },
-            "description": "The groups in the order of the form."
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/VatFieldDto"
-            },
-            "description": "Every field in the order of the form."
-          },
-          "outputTax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The tax the company owes.",
-            "format": "double"
-          },
-          "inputTax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The tax it takes off.",
-            "format": "double"
-          },
-          "payable": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it pays (decimal VatReturnDto.OutputTax less decimal VatReturnDto.InputTax); negative when it gets money back.",
-            "format": "double"
-          },
-          "payableNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The number of the amount to pay on the form (\u006083\u0060); null without one."
-          },
-          "documents": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents have a date in the period now, whether a field has them or not.",
-            "format": "int32"
-          },
-          "difference": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "What changed since it was finalized; null for a draft and when the figures are the same.",
-                "$ref": "#/components/schemas/VatDifferenceDto"
-              }
-            ]
-          },
-          "notices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaxNoticeDto"
-            },
-            "description": "What the figures leave out."
-          },
-          "stamp": {
-            "type": "string",
-            "description": "The mark of the figures of now: send it with string? VatFinalizeInput.Stamp, so nobody finalizes others than one saw."
-          }
-        },
-        "description": "The VAT return of a period. A draft has the figures of now; a finalized one those it was finalized with, and VatDifferenceDto? VatReturnDto.Difference when documents changed them since. In a country\r\nMatBiz has no form of it is a list per tax case and rate (bool VatReturnDto.IsOfficial false), which cannot be finalized."
-      },
-      "VatReturnListDto": {
-        "required": [
-          "id",
-          "period",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "period": {
-            "type": "string",
-            "description": "The period, \u00602026-11\u0060 or \u00602026-Q4\u0060."
-          },
-          "sequence": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "0 for the first return of the period, then the number of the correction.",
-            "format": "int32"
-          },
-          "state": {
-            "$ref": "#/components/schemas/VatReturnState"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "outputTax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "inputTax": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "payable": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "finalizedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "submittedDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "description": "A VAT return that was kept (\u0060GET vat-returns\u0060)."
-      },
-      "VatReturnState": {
-        "enum": [
-          "Draft",
-          "Final",
-          "Submitted"
-        ],
-        "description": "Where a VAT return stands. Stored and sent as text."
-      },
-      "VatSubmittedInput": {
-        "required": [
-          "date"
-        ],
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "The day it went there, not after today.",
-            "format": "date"
-          },
-          "reference": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The reference of the tax office (at most 100 characters); null for none."
-          }
-        },
-        "description": "Noting that the tax office has a return (\u0060POST vat-returns/{id}/submitted\u0060)."
       },
       "ViewDefinition": {
         "type": "object",
@@ -36207,7 +35878,7 @@
       "name": "subscriptions"
     },
     {
-      "name": "tax"
+      "name": "used"
     },
     {
       "name": "reports"

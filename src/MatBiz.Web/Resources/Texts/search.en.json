@@ -31,5 +31,7 @@
   "search.Group.bank.transaction": "Bank transactions",
   "search.Group.bank.account": "Bank accounts",
   "search.Group.purchasing.invoice": "Supplier invoices",
-  "search.Group.purchasing.creditNote": "Supplier credit notes"
+  "search.Group.purchasing.creditNote": "Supplier credit notes",
+  "search.Group.used.item": "Used goods",
+  "search.Group.used.voucher": "Purchase vouchers"
 }

@@ -1,0 +1,99 @@
+@page
+@model MatBiz.Web.Areas.Used.Pages.ItemModel
+@using MatBiz.Contracts.Invoicing
+@using MatBiz.Contracts.Used
+@using MatBiz.Used
+@using MatBiz.Web.Areas.Used
+@{
+    Layout = "_BizLayout";
+    var p = Model.Piece;
+    ViewData["Title"] = p.ItemName;
+    ViewData["PageSub"] = p.ItemNumber;
+    ViewData["OwnHead"] = Model.Head is not null;
+    ViewData["ActiveHref"] = Model.Head is null ? UsedModule.Pages : "/items";
+}
+@if (Model.Head is { } head)
+{
+    <partial name="_RecordHead" model="head" />
+}
+@if (p.Revision == 0)
+{
+    <div class="mat-card" id="used-item">
+        <div class="mat-card__head"><h2 class="mat-card__title">@L["used.Tab.Item"]</h2></div>
+        <div class="mat-card__body">
+            <p class="mat-muted">@L[Model.CanWrite ? "used.Item.Empty" : "used.Item.Empty.Read"]</p>
+            @if (Model.CanWrite)
+            {
+                <div class="mat-btn-row mat-btn-row--plain">
+                    <a class="mat-btn mat-btn--primary" href="@UsedView.ItemEdit(p.Id)" data-used-edit>@UiHtml.Icon("plus")<span>@L["used.Item.Describe"]</span></a>
+                </div>
+            }
+        </div>
+    </div>
+    return;
+}
+<div class="mat-cols">
+    <div class="mat-col-12 @(p.SeesPurchase ? "mat-col-lg-6" : null)">
+        <div class="mat-card mat-h-100" id="used-item">
+            <div class="mat-card__head mat-d-flex mat-items-center mat-justify-between">
+                <h2 class="mat-card__title">@L["used.Item.Condition"]</h2>
+                @if (Model.CanWrite)
+                {
+                    <a class="mat-btn mat-btn--secondary mat-btn--sm" href="@UsedView.ItemEdit(p.Id)" data-used-edit>@L["used.Action.Edit"]</a>
+                }
+            </div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["used.Field.Condition"]</dt>
+                    <dd data-condition="@p.Condition">@(p.ConditionName ?? "\u2013")</dd>
+                    @if (p.ConditionNote is { } note)
+                    {
+                        <dt>@L["used.Field.ConditionNote"]</dt>
+                        <dd class="mat-pre-line">@note</dd>
+                    }
+                    <dt>@L["used.Field.SerialNumber"]</dt>
+                    <dd class="mat-mono">@(p.SerialNumber ?? "\u2013")</dd>
+                    <dt>@L["used.Field.IsUnique"]</dt>
+                    <dd>@L[p.IsUnique ? "used.Yes" : "used.No"]</dd>
+                    <dt>@L["used.Field.MarginScheme"]</dt>
+                    <dd>@L[p.MarginScheme ? "used.Yes" : "used.No"]</dd>
+                    @if (p.IsUnique)
+                    {
+                        <dt>@L["used.Column.Status"]</dt>
+                        <dd>
+                            <span class="@UsedView.Status(p.Status).Css" data-piece-status="@p.Status">@UsedView.Status(p.Status).Label</span>
+                            @if (p.SoldDocumentId is { } sold)
+                            {
+                                <a href="@UsedView.Document(InvoicingDocuments.Invoice, sold)" data-used-sold>@L["used.Item.Invoice"]</a>
+                            }
+                        </dd>
+                    }
+                </dl>
+            </div>
+        </div>
+    </div>
+    @if (p.SeesPurchase)
+    {
+        <div class="mat-col-12 mat-col-lg-6">
+            <div class="mat-card mat-h-100" id="used-purchase">
+                <div class="mat-card__head"><h2 class="mat-card__title">@L["used.Item.Purchase"]</h2></div>
+                <div class="mat-card__body">
+                    <dl class="mat-kv">
+                        <dt>@L["used.Field.PurchasePrice"]</dt>
+                        <dd class="mat-nowrap" data-used-price>@UsedView.Price(p.PurchasePrice, Model.Currency)</dd>
+                        <dt>@L["used.Field.PurchaseDate"]</dt>
+                        <dd>@UsedView.Day(p.PurchaseDate)</dd>
+                        <dt>@L["used.Voucher"]</dt>
+                        <dd>@if (p.VoucherId is { } voucher) {<a class="mat-mono" href="@UsedView.Voucher(voucher)" data-used-voucher>@p.VoucherNumber</a>} else { <text>&ndash;</text> }</dd>
+                    </dl>
+                    @if (Model.CanBuy)
+                    {
+                        <div class="mat-btn-row mat-btn-row--plain mat-mt-4">
+                            <a class="mat-btn mat-btn--secondary" href="@UsedView.NewVoucher(p.Id)" data-used-buy>@UiHtml.Icon(UsedModule.VoucherIcon)<span>@L["used.Action.NewVoucher"]</span></a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>

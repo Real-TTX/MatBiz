@@ -6,7 +6,7 @@ lane: server
 repo: MatBiz
 size: M
 depends: [V-02, V-09]
-status: offen
+status: in-arbeit
 ---
 
 # E-01 · Gebrauchtware und Differenzbesteuerung
@@ -139,3 +139,56 @@ Schema `used`, Pflichtspalten aus ARCHITECTURE 5.1; Artikel und Belege nur als `
 - Der Ankaufpreis steht bewusst nicht an der Belegposition (deren Felder stehen in der API des Belegs und im Hash), sondern nur in
   `UsedItem` und `MarginRecord` hinter `used.margin`. `MarginHandler` läuft kurz nach dem Ausstellen (Outbox); zwei Rechnungen über
   dasselbe Stück in dieser Lücke meldet der zweite Eintrag in „Zu erledigen" (K-17).
+
+## Umsetzung (25.12.2026)
+
+- **Modul** `src/Modules/MatBiz.Used`, Menü „Gebrauchtware", „Ankaufbelege", „Margen" im Bereich „Ware". Rechte: `used.read` (Betrachter), `used.write` (Mitarbeiter), `used.margin` und
+  `used.voucher` (Leitung). Features heißen `used.items` und `used.margins`, nie wie das Modul.
+- **Genau ein Verkauf je Einzelstück:** Verkauf und Marge entstehen nicht erst nach dem Ausstellen, sondern in einem Schritt **in der Transaktion des Belegkerns** (`UsedIssueStep`), unter der Sperre der
+  Firma. Von zwei gleichzeitigen Rechnungen gewinnt eine, die andere bleibt Entwurf mit `used_piece_sold`, und keine Nummer geht verloren. Die Ereignisse `invoicing.*.issued` laufen als zweites Netz
+  hinterher; doppelt zugestellt ändern sie nichts. „Verkauft" folgt aus den stehenden Verkäufen (`PieceSale`), es gibt kein Kennzeichen, das jemand setzen könnte.
+- **Eine Familie:** Jeder Eintrag in `MarginRecord` ist der Unterschied zwischen dem neuen Stand der Zeile (`MarginScheme.State` aus Menge, Verkaufspreis, Ankaufpreis und Satz der **ursprünglichen**
+  Zeile) und dem, was schon gebucht ist. So hebt ein voller Gegenbeleg genau auf, was die Rechnung buchte, auf den Cent, auch nach mehreren Teilgutschriften, in jeder Reihenfolge und wenn der
+  Ankaufpreis des Artikels inzwischen ein anderer ist. Der Kontext nimmt nur neue Einträge an, Ändern und Löschen lehnt er ab.
+- **Teilgutschrift** geht bei Mengenware. Ein Einzelstück wird nur ganz zurückgenommen; **Preisnachlass ohne Rückgabe** heißt stornieren und neu berechnen. Eine negative Position mit § 25a auf einer
+  Rechnung wird abgelehnt.
+- **Rückkauf:** Ein neuer Ankaufbeleg schließt den früheren Verkauf ab, das Stück hat dann seinen neuen Ankaufpreis. Wird die alte Rechnung danach storniert, geht nur deren Marge zurück; das Stück bleibt,
+  wie es ist, auch wenn es inzwischen wieder verkauft ist.
+- **Skonto** auf eine Rechnung mit § 25a mindert den Verkaufspreis und damit die Marge, am Tag der Zahlung, verteilt auf die noch verkauften Zeilen nach ihrem Preis. Die Rücknahme der Zahlung bucht
+  dieselben Anteile zurück. **Zu prüfen.**
+- **Fremde Währung:** Eine Rechnung mit § 25a gibt es nur in der Währung der Firma; ein Ankaufbeleg ebenso.
+- **Angebote, Aufträge, Abos** reservieren nichts. Wer zuerst berechnet, hat verkauft; das zweite Abo oder der zweite Auftrag bekommt beim Ausstellen „schon verkauft". Fehlende Ankaufpreise und
+  Belege sind auf Angebot und Auftrag ein Hinweis, auf der Rechnung eine Sperre.
+- **Steuerfall:** Es gab keine Naht, über die ein Modul ihn vorschlägt. Neu im Kern: `ILineTaxCaseSource` (`LineTaxCaseSource<T>()` im Manifest). Kommt ein Artikel mit § 25a in eine Position, steht
+  dort `margin` und als Preis der Endpreis. Kleinunternehmern wird nichts vorgeschlagen.
+- **Papier:** Die Zeile hat statt eines Satzes die Marke „§ 25a" (`tax.mark.margin`, je Land). Ohne andere Zeilen fällt die Steuerspalte weg, und die Marke steht unter der Position. Die Zeile „Netto" entfällt, sobald
+  eine solche Position dabei ist: Sie wäre falsch und ließe rechnen. Den Hinweis bringt der Steuerfall aus V-03, in der E-Rechnung Kategorie E mit VATEX-EU-F.
+- **Ankaufpreis und Marge** stehen nur in `used.UsedItem`, `used.MarginRecord` und am Ankaufbeleg, den nur lesen darf, wer `used.margin` hat (Liste, Suche, Beleg, API). Position, Ereignis,
+  Änderungsprotokoll der Rechnung, Suche und XML kennen ihn nicht. Wer das Recht nicht hat, sieht „Ankaufpreis fehlt" als Sperre, nie den Betrag; Export und Import lassen die Spalte weg oder lehnen sie ab.
+- **Modul aus und wieder ein:** `OnEnabledAsync` holt Rechnungen, Gutschriften und Skonti nach, beliebig oft. Als Einzelstück verkauft gilt dabei nur, was nach `UniqueSince` ausgestellt wurde. Zeilen, deren
+  Marge nicht zu ermitteln ist (kein Ankaufpreis, kein Artikel, kein Satz, fremde Währung), stehen als Lücke auf „Margen" und unter „Zu erledigen"; ein Klick darauf trägt den Preis nach. Der
+  Eintrag behält das Datum der Rechnung und kann damit in einem schon gemeldeten Zeitraum liegen.
+- **Abweichung Liste:** `ListAsync(ListRequest)` wie in allen Listen (K-12) statt `UsedItemQuery`.
+- **Abweichung Ankaufbeleg:** Kein Gegenbeleg; ein Ankaufbeleg wird storniert und stellt den vorigen Stand des Stücks wieder her, solange es nicht verkauft ist. Der erste Schritt `/used/Vouchers/New`
+  fragt nur Verkäufer, Tag und Preis, danach öffnet der Entwurf. Positionen haben ihre eigene Seite.
+- **Abweichung Seite:** `/used/ItemEdit` neben `/used/Item`: Der Reiter zeigt, das Formular ist eine eigene Seite. `/used/Gap` trägt einen fehlenden Ankaufpreis nach.
+- **Bekannte Grenze:** Die Marge, die der Belegeditor (V-05) neben einer Position zeigt, rechnet mit dem Einkaufspreis des Artikels (V-02), nicht mit dem Ankaufpreis des Stücks.
+- **Demodaten:** vier Geräte (A-00401 bis A-00404) mit Ankaufbelegen, der Dual 1219 ist verkauft.
+
+### Zu prüfen (S-04, Steuerberater)
+
+- Einzeldifferenz je Stück, keine Verrechnung negativer Margen, Satz der Satzklasse zum Leistungstag.
+- Ob § 25a einen Ankaufbeleg verlangt (`used.requireVoucher`, Vorgabe an) und welche Angaben er braucht; der Text der Erklärung ist ein Vorschlag.
+- Skonto als Minderung der Marge am Tag der Zahlung; Forderungsausfall mindert die Marge heute nicht.
+- Kleinunternehmer: kein Vorschlag, im Eintrag Satz 0.
+- Die Marken für Österreich („§ 24") und die Schweiz („Art. 24a") sowie Kategorie und Code in der E-Rechnung.
+
+### Für die nächsten Pakete
+
+- **S-01:** `IMarginReader` (`MatBiz.Contracts/Used/UsedReaders.cs`) kommt aus dem Kern und ist immer da; `Available` ist aus, solange das Modul aus ist. `TotalsAsync(from, to, by)` liefert je Satz
+  Verkaufspreis, Ankaufpreis, Marge, Netto (Bemessungsgrundlage) und Steuer. `by` ist dieselbe `InvoiceDateKind` wie bei `IInvoiceReader.IssuedAsync`; mit demselben Wert liegen Rechnung und Marge im selben
+  Zeitraum. In den Steuerzeilen der Belege steht der volle Verkaufspreis unter `margin` mit Steuer 0: **diese Zeilen auslassen und dafür die Summen des Lesers nehmen**, nicht beides zählen. Ist
+  `Missing` nicht leer, ist der Zeitraum unvollständig: Die Voranmeldung sagt es und verweist auf `/used/Margins`. Ist `Available` aus und gibt es trotzdem Zeilen mit `margin`, fehlt ihre Marge ganz.
+  Skonto auf `margin`-Zeilen ist in den Summen schon enthalten.
+- **S-02:** `EntriesAsync` liefert dieselben Einträge einzeln mit Belegart, Nummer und `DocumentAppId`, ihre Summe ist genau `TotalsAsync`. Der Leser prüft kein Recht: Einzelne Ankaufpreise zeigt nur, wer `used.margin` hat.
+- **E-03, B-01:** `IUsedItemReader.FindManyAsync` sagt Zustand, Seriennummer und ob ein Stück verkauft ist, nie den Preis; `used.item.sold` meldet den Verkauf. B-01 schaltet `used` ein und setzt `used.requireVoucher`.

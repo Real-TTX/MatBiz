@@ -60,7 +60,7 @@ public sealed class ItemsDemo(ItemService items, CategoryService categories, Ite
                     Unit = unit,
                     SalesPrice = price,
                     PurchasePrice = purchase,
-                    Manufacturer = kind == ItemKind.Goods ? "Klangwerk" : null,
+                    Manufacturer = kind == ItemKind.Goods && !name.StartsWith("Used", StringComparison.Ordinal) ? "Klangwerk" : null,
                 },
                 ct);
             return (created, true);
@@ -72,6 +72,12 @@ public sealed class ItemsDemo(ItemService items, CategoryService categories, Ite
         await ItemAsync("A-00118", "Subwoofer", 420.00m, 280.00m, speakers);
         await ItemAsync("A-00045", "Turntable", 1248.00m, 860.00m, turntables);
         await ItemAsync("L-00004", "Installation", 85.00m, null, services, ItemKind.Service, "stunde", "Installation.Text");
+
+        // four used pieces for the module "used" (E-01), which cannot make items itself; the prices are net like every other, 449.00, 1290.00, 189.00 and 690.00 with the tax
+        await ItemAsync("A-00401", "UsedThorens", 377.31m, null, turntables);
+        await ItemAsync("A-00402", "UsedMarantz", 1084.03m, null, amplifiers);
+        await ItemAsync("A-00403", "UsedDual", 158.82m, null, turntables);
+        await ItemAsync("A-00404", "UsedTechnics", 579.83m, null, turntables);
         context.Remember("items.ceiling", ceiling.Item.Id);
         context.Remember("items.cable", cable.Id);
 

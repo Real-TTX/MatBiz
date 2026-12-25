@@ -1,0 +1,24 @@
+@page
+@model MatBiz.Web.Areas.Used.Pages.GapModel
+@using MatBiz.Used
+@using MatBiz.Web.Areas.Used
+@{
+    Layout = "_BizLayout";
+    var gap = Model.Gap;
+    ViewData["Title"] = L["used.Gaps.Add"].Value;
+    ViewData["PageSub"] = gap.DocumentNumber + " \u00b7 " + gap.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["used.Margins.Title"].Value, Model.BackHref), (L["used.Gaps.Add"].Value, null) };
+    ViewData["Width"] = "narrow";
+    ViewData["ActiveHref"] = UsedModule.MarginPage;
+}
+<form class="mat-form" method="post" asp-page-handler="" asp-route-id="@Model.Id" novalidate id="used-gap-form">
+    <partial name="_MatFormSummary" model="ViewData.ModelState" />
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form__grid">
+            <mat-field name="PurchasePrice" label="@L["used.Field.PurchasePrice"]" value="@Model.PurchasePrice" inputmode="decimal" maxlength="24" autocomplete="off" required full
+                       hint="@L["used.Gap.Hint", UsedView.Money(gap.SalePrice, Model.Currency), MatBiz.Web.Documents.DocumentFormat.Quantity(gap.Quantity, MatBiz.Kernel.Texts.BizLanguages.Current)]" />
+        </div>
+    </div>
+    <mat-buttons save="@L["used.Action.Save"].Value" back="@Model.BackHref" />
+</form>
