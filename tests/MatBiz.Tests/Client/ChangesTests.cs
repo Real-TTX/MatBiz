@@ -183,11 +183,33 @@ public sealed class ChangesTests(ClientFactory app)
         Assert.True((await ChangesAsync(client, start.Cursor)).Full);
     }
 
+    [DatabaseFact]
+    public async Task A_cursor_of_a_server_before_a_field_was_added_answers_full()
+    {
+        var company = await app.CreateCompanyAsync("Fassung");
+        var admin = TestActors.Admin(company.Id);
+        var ids = await app.AddThingsAsync(admin, 2);
+        var client = app.ClientAs(admin);
+        var start = await ChangesAsync(client, null);
+        Assert.False((await ChangesAsync(client, start.Cursor)).Full);
+
+        // version 2 did not know the main contact of a contact: such a cache has it nowhere, and no line of the log tells
+        var parts = Parts(start.Cursor);
+        parts[0] = "2";
+        var old = Convert.ToBase64String(Encoding.ASCII.GetBytes(string.Join('.', parts))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var anew = await ChangesAsync(client, old);
+        Assert.True(anew.Full);
+        Assert.Equal(ids.Order(), anew.Changes.Select(c => c.Id).Order());
+        Assert.False((await ChangesAsync(client, anew.Cursor)).Full); // once
+    }
+
     // the place in the log a cursor stands at: opaque for a client, here the test plays the database
-    private static long Position(string cursor)
+    private static long Position(string cursor) => long.Parse(Parts(cursor)[2], CultureInfo.InvariantCulture);
+
+    private static string[] Parts(string cursor)
     {
         var text = cursor.Replace('-', '+').Replace('_', '/');
-        return long.Parse(Encoding.ASCII.GetString(Convert.FromBase64String(text.PadRight(text.Length + ((4 - (text.Length % 4)) % 4), '='))).Split('.')[2], CultureInfo.InvariantCulture);
+        return Encoding.ASCII.GetString(Convert.FromBase64String(text.PadRight(text.Length + ((4 - (text.Length % 4)) % 4), '='))).Split('.');
     }
 
     // the kernel's own records (the company, its roles, the state of its modules) are in the stream too; these tests look at the things

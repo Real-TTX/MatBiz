@@ -42,7 +42,11 @@ internal sealed class ChangeFeed(
     KernelDbContext db,
     IEnumerable<IChangeRecords> readers) : IChangeFeed
 {
-    private const string Version = "2";
+    /// <summary>
+    /// Raise it whenever a record of the stream gains a field or shows something else than before: the caches of the clients hold it without that, no line of the log says so, and every older cursor
+    /// is answered full once. 3: the main contact of a contact.
+    /// </summary>
+    private const string Version = "3";
 
     public async Task<ChangesDto> ReadAsync(string? since, CancellationToken ct = default)
     {
@@ -111,13 +115,20 @@ internal sealed class ChangeFeed(
         {
             var deleted = c.Kind == Deleted || (byType.ContainsKey(c.RecordType) && !records.ContainsKey((c.RecordType, c.Id)));
             JsonElement? record = deleted ? null : records.TryGetValue((c.RecordType, c.Id), out var value) ? value : null;
-            return new ChangeEntryDto(ModuleOf(c.RecordType), c.RecordType, c.Id, c.Revision, deleted, c.ChangedAt, record);
+            return new ChangeEntryDto(ModuleOf(c.RecordType), c.RecordType, c.Id, Math.Max(c.Revision, RevisionOf(record)), deleted, c.ChangedAt, record);
         }).ToList();
 
         return new ChangesDto(Cursor(companyAppId, page.Next, stamp, fingerprint), page.HasMore, full, entries);
     }
 
     private const string Deleted = "deleted";
+
+    /// <summary>
+    /// The revision inside a record, 0 without one. The record is read after its line and may be newer: a line that only shows it anew (<see cref="BizDbContext.ShowAnew"/>) carries the revision
+    /// somebody read before another one saved, and a client that has the newer one would refuse the entry for good.
+    /// </summary>
+    private static long RevisionOf(JsonElement? record) =>
+        record is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("revision", out var revision) && revision.TryGetInt64(out var number) ? number : 0;
 
     /// <summary>The module of a kind of record: what comes before the first dot.</summary>
     internal static string ModuleOf(string recordType)

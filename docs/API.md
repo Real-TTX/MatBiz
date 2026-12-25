@@ -107,7 +107,7 @@ zeigt, was hier steht.
 - Höchstens 2000 Einträge je Antwort, von jedem Datensatz nur der neueste; `hasMore` sagt, ob gleich mehr bereitliegt.
 - `record` ist der Datensatz, wie ihn das `GET` seines Moduls liefert (über `IChangeRecords` des Moduls). Er fehlt bei `deleted: true` und
   bei einer Art ohne `IChangeRecords`; dann holt der Client den Datensatz über das Modul.
-- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, seither Module geschaltet, Rechte oder `items.usePurchasePrices` geändert oder eine Sicherung zurückgespielt)
+- Ohne Cursor oder mit einem unbrauchbaren (andere Firma, eine ältere Fassung des Servers, seither Module geschaltet, Rechte oder `items.usePurchasePrices` geändert oder eine Sicherung zurückgespielt)
   beginnt die Antwort von vorn mit `full: true`: Der Client verwirft seinen Cache dieser Firma. Der Cursor ist undurchsichtig und gilt für
   eine Firma.
 - Der Strom liest nur abgeschlossene Vorgänge in ihrer Reihenfolge (`kernel.ChangeLog`, K-01): Ein spät bestätigter Vorgang wird nie

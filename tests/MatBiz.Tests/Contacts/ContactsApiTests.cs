@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MatBiz.Contacts;
+using MatBiz.Contacts.Data;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Contacts;
 using MatBiz.Contracts.Modules;
@@ -9,6 +10,7 @@ using MatBiz.Contracts.Settings;
 using MatBiz.Kernel.Settings;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MatBiz.Tests.Contacts;
@@ -215,6 +217,35 @@ public sealed class ContactsApiTests(BizFactory app)
             cursor = changes.Cursor;
             return changes.Changes.Where(c => c is { Type: ContactsModule.ContactType, Record: not null }).ToDictionary(c => c.Id, c => c.Record!.Value.Deserialize<ContactDto>(PageKit.Json)!);
         }
+    }
+
+    [DatabaseFact]
+    public async Task A_contact_shown_anew_by_somebody_who_read_it_earlier_has_the_revision_of_its_content()
+    {
+        var company = await app.CreateCompanyAsync("Zugleich " + ContactKit.Tag());
+        var client = app.ClientAs(TestActors.Admin(company.Id));
+        var person = await client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { kind = "Person", lastName = "Petersen" });
+        var hotel = await client.PostJsonAsync<object, ContactDto>(ContactKit.Api, new { name = "Hotel" });
+        await app.AsAsync(TestActors.System(company.Id), async sp =>
+        {
+            // one person links the contact and has read it, another one saves it before the link is written
+            var db = sp.GetRequiredService<ContactsDbContext>();
+            var early = await db.Contact.SingleAsync(c => c.AppId == person.Id);
+            using (var saved = await client.PutJsonAsync($"{ContactKit.Api}/{person.Id}", new { kind = "Person", lastName = "Petersen-Brandt", revision = person.Revision }))
+            {
+                Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            }
+
+            (await db.Contact.SingleAsync(c => c.AppId == hotel.Id)).Remarks = "Something the save changes";
+            db.ShowAnew(early);
+            await db.SaveChangesAsync();
+        });
+
+        var changes = (await client.JsonAsync(ClientKit.Api + "changes")).Deserialize<ChangesDto>(PageKit.Json)!;
+        var entry = Assert.Single(changes.Changes, c => c.Id == person.Id);
+        var content = entry.Record!.Value.Deserialize<ContactDto>(PageKit.Json)!;
+        Assert.Equal(("Petersen-Brandt", person.Revision + 1), (content.LastName, content.Revision));
+        Assert.Equal(content.Revision, entry.Revision); // with the older one of the line, a client that has the newer would drop it for good
     }
 
     [DatabaseFact]
