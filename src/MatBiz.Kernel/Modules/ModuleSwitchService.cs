@@ -107,6 +107,20 @@ public sealed class ModuleSwitchService
         return Dto(module, company);
     }
 
+    /// <summary>
+    /// Since when (UTC) <paramref name="id"/> is on without a break in the actor's company: the last time it, or something it requires, was switched on; null when
+    /// nobody ever switched one of them on. What a module must not make up for after it was off is told from here, whatever became of its
+    /// <see cref="IBizModule.OnEnabledAsync"/>.
+    /// </summary>
+    /// <exception cref="BizException"><c>no_company</c>, <c>module_unknown</c>.</exception>
+    public async Task<DateTime?> OnSinceAsync(string id, CancellationToken ct = default)
+    {
+        RequireCompany();
+        var chain = Required(Require(id));
+        chain.Add(id);
+        return await _db.Set<ModuleState>().AsNoTracking().Where(s => chain.Contains(s.ModuleId)).MaxAsync(s => s.EnabledDate, ct);
+    }
+
     // ------------------------------------------------------------------------------------------------------------- the kernel's side
 
     /// <summary>The rows of the actor's company, tracked.</summary>
@@ -119,7 +133,7 @@ public sealed class ModuleSwitchService
     /// <summary>
     /// Writes <paramref name="module"/> on, then runs <see cref="IBizModule.OnEnabledAsync"/> for every module that came on by it (the module
     /// and those of its dependants whose state was on). A failure switches that module off again and comes back as
-    /// <c>module_enable_failed</c>.
+    /// <c>module_enable_failed</c>. From the first write on it runs to its end, also when the request behind it is gone: a module is on and ready, or off.
     /// </summary>
     internal async Task SwitchOnAsync(ModuleManifest module, long company, CancellationToken ct)
     {
@@ -131,6 +145,8 @@ public sealed class ModuleSwitchService
             return;
         }
 
+        ct.ThrowIfCancellationRequested();
+        ct = CancellationToken.None;
         var row = rows.FirstOrDefault(r => r.ModuleId == module.Id) ?? Add(rows, module.Id);
         var enabledBefore = row.EnabledDate;
         row.IsEnabled = true;
@@ -145,7 +161,7 @@ public sealed class ModuleSwitchService
             {
                 await on.Module.OnEnabledAsync(new ModuleEnableContext(company, _services, isFirstTime), ct);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Module {Module}: OnEnabledAsync failed in company {Company}; it stays off", on.Id, company);
                 var failed = rows.FirstOrDefault(r => r.ModuleId == on.Id) ?? Add(rows, on.Id);
@@ -157,7 +173,7 @@ public sealed class ModuleSwitchService
                     row.EnabledDate = enabledBefore;
                 }
 
-                await _db.SaveChangesAsync(CancellationToken.None);
+                await _db.SaveChangesAsync(ct);
                 _modules.Replace(company, State(rows));
                 throw new BizException("module_enable_failed", "modules.Error.EnableFailed", Name(on), ex.Message);
             }
@@ -185,6 +201,13 @@ public sealed class ModuleSwitchService
     /// <summary>What <paramref name="module"/> requires (and that requires) and is off, in the order of the register.</summary>
     private List<string> Missing(ModuleManifest module, long company)
     {
+        var needed = Required(module);
+        return [.. _modules.All.Where(m => needed.Contains(m.Id) && !_modules.IsOn(m.Id, company)).Select(m => m.Id)];
+    }
+
+    /// <summary>What <paramref name="module"/> requires, and what that requires.</summary>
+    private HashSet<string> Required(ModuleManifest module)
+    {
         var needed = new HashSet<string>(StringComparer.Ordinal);
         var open = new Stack<string>(module.Requires);
         while (open.TryPop(out var id))
@@ -198,7 +221,7 @@ public sealed class ModuleSwitchService
             }
         }
 
-        return [.. _modules.All.Where(m => needed.Contains(m.Id) && !_modules.IsOn(m.Id, company)).Select(m => m.Id)];
+        return needed;
     }
 
     /// <summary>The modules that are on and require <paramref name="module"/>.</summary>

@@ -107,6 +107,49 @@ public sealed class SwitchTests(ModuleFactory app)
     }
 
     [DatabaseFact]
+    public async Task A_request_that_ends_leaves_a_module_that_is_on_and_ready_or_off()
+    {
+        var company = await app.CreateCompanyAsync("Abbruch");
+        var admin = TestActors.Admin(company.Id);
+        using var gone = new CancellationTokenSource();
+        app.Probe.During = _ => gone.Cancel();
+        try
+        {
+            await app.SwitchAsync(admin, s => s.EnableAsync("gamma", withRequirements: false, gone.Token));
+        }
+        finally
+        {
+            app.Probe.During = null;
+        }
+
+        Assert.True(app.Modules.IsOn("gamma", company.Id));
+        Assert.Single(await EventsAsync(company.Id, ModuleEvents.Enabled, "gamma"));
+
+        // gone before the switch began: nothing happened
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.SwitchAsync(admin, s => s.EnableAsync("beta", withRequirements: false, gone.Token)));
+        Assert.False(app.Modules.IsOn("beta", company.Id));
+        Assert.Empty(app.Probe.EnablesOf("beta", company.Id));
+    }
+
+    [DatabaseFact]
+    public async Task Since_when_a_module_is_on_counts_from_the_last_switch_of_it_or_of_what_it_requires()
+    {
+        var company = await app.CreateCompanyAsync("Seit");
+        var admin = TestActors.Admin(company.Id);
+        await app.SwitchAsync(admin, s => s.EnableAsync("beta", withRequirements: false));
+        var first = await app.SwitchAsync(admin, s => s.OnSinceAsync("beta"));
+        Assert.NotNull(first);
+
+        // alpha goes off with beta, and comes on again later: beta was off as well until then
+        await app.SwitchAsync(admin, s => s.DisableAsync("beta"));
+        await app.SwitchAsync(admin, s => s.DisableAsync("alpha"));
+        app.Clock.Advance(TimeSpan.FromDays(2));
+        await app.SwitchAsync(admin, s => s.EnableAsync("alpha", withRequirements: false));
+        Assert.Equal(TimeSpan.FromDays(2), await app.SwitchAsync(admin, s => s.OnSinceAsync("beta")) - first);
+        Assert.Equal("module_unknown", (await Assert.ThrowsAsync<BizException>(() => app.SwitchAsync(admin, s => s.OnSinceAsync("nothing")))).Code);
+    }
+
+    [DatabaseFact]
     public async Task Switching_needs_the_right_and_publishes_its_event()
     {
         var company = await app.CreateCompanyAsync("Recht");

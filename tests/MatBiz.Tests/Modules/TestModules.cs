@@ -145,8 +145,12 @@ public sealed class ModuleProbe
     public IReadOnlyList<bool> EnablesOf(string module, long company) =>
         [.. Enables.Where(e => e.Module == module && e.Company == company).Select(e => e.FirstTime)];
 
+    /// <summary>What happens while <c>OnEnabledAsync</c> of a module runs (the request behind the switch goes away).</summary>
+    public Action<string>? During { get; set; }
+
     internal void Enabled(string module, ModuleEnableContext context)
     {
+        During?.Invoke(module);
         var actor = context.Services.GetRequiredService<IBizHost>().Actor;
         Enables.Enqueue((module, context.CompanyId, context.IsFirstTime, actor.CompanyId));
         if (Failing.ContainsKey(module))
