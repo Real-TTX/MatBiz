@@ -173,6 +173,10 @@ welchem Schlüssel geht, bestimmen der Steuerfall und eine Kontenzuordnung, die 
 Steht in der Vorschau und als `Nicht-im-Export.csv` im ZIP: Belege und Zahlungen in fremder Währung (nie umgerechnet), ausgebuchte Reste und Mahngebühren ohne Konto, was vor einer Eingangsrechnung schon gezahlt
 war (die Rechnung selbst ist ganz gebucht), Belege, deren Steuer nicht zum Satz passt, und das Skonto dazu. Belege ohne Datei (von Hand erfasst oder verloren) sind gebucht; die Vorschau nennt sie als Hinweis, die Liste im ZIP auch. Fremde Währung, unpassende Steuer, Reste und Gebühren gelten nicht als exportiert: Ein Rest oder eine Gebühr folgt, sobald das Konto da ist.
 
+Verbindet ein Vorgang zwei verschiedene Personenkonten (nach dem Wechsel zwischen Sammelkonto und eigenen Konten), bucht der Export nichts um: Die Verrechnung, die spätere Zuordnung eines Rests und deren
+Storno stehen einmal je Kontenpaar mit Konto Soll, Konto Haben und Betrag in der Liste. Beim Storno einer Zahlung geht das Geld von dem Konto zurück, auf dem es gebucht war. Bei gleichen Konten steht nichts
+in der Liste. Was davon in einem früheren Monat liegt und in keiner Liste stand, nennt die Vorschau als Hinweis `earlier_by_hand`, ebenso Belege mit unpassender Steuer.
+
 ### Abweichungen
 
 - Die Einstellungen stehen in einer eigenen Tabelle `tax.DatevSetting` statt unter `tax.datev.*`: Der Einstellungsdienst verlangt `settings.manage`, die Konten gehören aber zu `tax.manage`.
@@ -188,6 +192,8 @@ war (die Rechnung selbst ist ganz gebucht), Belege, deren Steuer nicht zum Satz 
 - Der Schalter „Kleinunternehmer" hat kein Datum (S-04). Wer gewechselt hat und die Voranmeldung von davor erst jetzt abschließt, muss ihn dafür kurz zurückstellen, sonst wird sie ohne Vorsteuer abgeschlossen.
 - Ist eine Zahlung exportiert, ihre Rechnung aber noch nicht, und wechselt die Firma dazwischen das Sammelkonto, stehen beide auf verschiedenen Konten.
 - Das Skonto auf einen Beleg, dessen Steuer nicht passt, steht in der Liste des Exports, in dem die Zahlung war, danach nicht mehr.
+- Umbuchungen zwischen zwei Personenkonten muss jemand von Hand buchen; bis dahin sind beide Konten in DATEV nicht ausgeglichen.
+- Der Hinweis auf Früheres von Hand bleibt, bis ein Export über den Tag des Vorgangs läuft; stehen in dem Zeitraum sonst keine neuen Buchungen, geht das nur mit einem längeren Zeitraum.
 - Eine vor der Eingangsrechnung geleistete Zahlung ist nur ein Hinweis; die Rechnung selbst wird ganz gebucht.
 - Die Tabelle der BU-Schlüssel und das Prüfprogramm von DATEV waren nicht zugänglich: Kein Export wurde bisher in DATEV eingelesen.
 
@@ -209,10 +215,11 @@ Alles hier ist zu prüfen; die Quelle jedes Kontos steht in `DatevCharts`, die d
 11. Ausgebuchte Reste mit Steuer: Konto und Berichtigung.
 12. Sachkonten mit mehr als vier Stellen bekommen Nullen am Ende; Bereich der Kreditoren ab 70000.
 13. `Festschreibung` 0: Die Steuerberatung schreibt selbst fest.
+14. Umbuchungen zwischen zwei Personenkonten desselben Kunden oder Lieferanten (`Nicht-im-Export.csv`, Konto Soll und Haben): von Hand buchen, oder soll der Export es tun?
 
 ## Geprüft
 
-- Domain: 2967 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (32) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
+- Domain: 2967 Tests, davon die neuen unter `Datev/` (Regeln, Zuordnung, Format Zeichen für Zeichen). Server: `DatevExportTests` (39) gegen echte Rechnungen, Zahlungen und Eingangsrechnungen, dazu die ganze
   Steuer, Dateien, Architektur, Texte, Verträge, Migrationen.
 - Ende zu Ende: `79-datev.mjs` bei 1360 px hell und 390 px dunkel: Nummern eintragen, Vorlage anwenden, Lücke schließen, exportieren, ZIP lesen.
 - Nicht geprüft: das Einlesen in DATEV.
