@@ -47,7 +47,7 @@ ein Leistungszeitraum über einen Satzwechsel bekommt den richtigen Satz, und ei
 - [x] Leistung 16.12.2026 bis 15.01.2027 mit einem Satz von 20 % ab 01.01.2027: 1.000,00 ergeben 200,00 Steuer, Seite und Beleg nennen denselben Satz.
 - [x] Die beiden Beispiele aus S-01 (Wechsel von Monat auf Jahr, Muster A, B, A) melden keine falsche Lücke; eine echte Lücke wird gemeldet.
 - [x] Modul Steuer aus: Rechnung und Gutschrift zeigen den eigenen Text; die Prüfsummen alter Belege bleiben gültig (`VerifyAsync`).
-- [x] Jeder neue Test fällt durch, wenn man die Regel herausnimmt.
+- [x] Jede neue Regel hat einen Test, der ohne sie durchfällt (unten: was die Tests belegen).
 
 ## Umsetzung
 
@@ -68,7 +68,14 @@ ein Leistungszeitraum über einen Satzwechsel bekommt den richtigen Satz, und ei
 - Der Preis eines Artikels gilt weiter nach dem Belegdatum (Staffel, Zeitraum des Preises), nur der Satz der Umrechnung nach dem Tag der Leistung: `SupplyDay` an `ItemLineRequest` und
   `PriceRequest`, `supplyDay` an der Schnittstelle. Ändert jemand den Leistungszeitraum, folgen die Preise der Artikel; ein getippter bleibt.
 - Ändert sich der Satz im Zeitraum, hat der Entwurf einmal den Hinweis `supply_rate_changes`. Er hält nichts an. Ein Satz, der im Zeitraum kommt und wieder geht, zählt auch (`TaxEngine.RateChanges`).
+  Steht nur „Leistung bis" da, beginnt der Zeitraum am Belegdatum, wie beim Ausstellen.
 - Gegenbelege behalten den Satz ihres Originals.
+- **Sammelrechnung:** Die Prüfung, ob mehrere Quellen in einen Beleg passen (`sources_differ`), fragt den Tag, nach dem der neue Beleg rechnet, also den letzten. Speisen vom Dezember mit 19 % und Getränke
+  vom Januar gehen nicht mehr zusammen, sonst bekämen die Speisen 7 %. Umgekehrt gehen Getränke vom Dezember und Speisen vom Januar jetzt zusammen: Am letzten Tag behält jede Position ihren Satz.
+  Deshalb sind in `DocumentChainTests.Sources_are_merged_only_when_every_rate_holds_at_the_common_date_of_supply` die zwei Prüfungen zu diesem Paar umgedreht (vorher abgelehnt, jetzt 19,00 + 14,00 =
+  33,00), und das gespiegelte Paar wird abgelehnt. Quellen, deren eigener Zeitraum über den Wechsel geht, lassen sich wieder zusammen berechnen.
+- **Kopie:** Ob ein Preis der des Artikels war, wird mit den Leistungstagen des Originals geprüft (Seite und `prepare` mit anderem Kontakt), nicht nur mit seinem Datum. So folgt er dem Satz der Kopie.
+- Eine Art ohne Leistungsdatum (Angebot, Auftrag) rechnet auch den Preis nach dem Belegdatum um, selbst wenn eine App einen Leistungstag schickt.
 
 **Zähler der Nummer**
 
@@ -95,6 +102,14 @@ Paket errechnet hat.
 - Setzt jemand den Zähler im selben Zeitraum zurück und wechselt das Muster, zählen beide Reihen als eine: Eine Lücke der zweiten kann unbemerkt bleiben, eine falsche entsteht nicht.
 - Belege von vorher haben keinen Wortlaut: Ist das Modul Steuer aus, zeigen sie weiter den Standardsatz.
 - Schon gebuchte Margen bleiben, wie sie sind.
+- Belege von vor R-07, deren Leistungstag einen anderen Satz hat als ihr Datum, haben einen Preis nach dem Belegdatum. In einem Entwurf oder einer Kopie davon gilt er als getippt und bleibt.
+- `prepare` mit `copyOf` ohne Kontakt gibt die Preise des Originals zurück, wie vor R-07. Erst die Seite lässt sie beim Speichern dem neuen Datum folgen.
+
+**Was die Tests belegen**
+
+- Mit herausgenommener Regel fallen durch: Kleinunternehmer (0 %), letzter Tag, Zähler am Beleg, Wortlaut am Beleg, Prüfung der Sammelrechnung (Tag und Quelle nur mit Ende), Kopie auf der Seite und
+  über `prepare`, Hinweis bei „Leistung bis" allein, Art ohne Leistungsdatum, `RateChanges`, Lücken nach Zähler, vier Nachkommastellen bei 0 %.
+- Tests, die nur prüfen, dass etwas gleich bleibt, fallen dabei nicht durch: Kunde im Ausland, Wert der alten Prüfsumme, alte Belege ohne Zähler.
 
 **Für die Steuerberatung**
 
