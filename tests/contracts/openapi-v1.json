@@ -27855,6 +27855,10 @@
           "currency": {
             "type": "string",
             "description": "The currency (ISO 4217, \u0060EUR\u0060)."
+          },
+          "smallBusiness": {
+            "type": "boolean",
+            "description": "A small business charges no tax: a client turns no price of an item between net and gross for it (R-07)."
           }
         },
         "description": "The company of the request."

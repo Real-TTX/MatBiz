@@ -55,7 +55,11 @@ public sealed record MeCompanyChoiceDto(Guid Id, string Name);
 /// <param name="Name">The name.</param>
 /// <param name="Country">The country (ISO 3166, <c>DE</c>).</param>
 /// <param name="Currency">The currency (ISO 4217, <c>EUR</c>).</param>
-public sealed record MeCompanyDto(Guid Id, string Name, string Country, string Currency);
+public sealed record MeCompanyDto(Guid Id, string Name, string Country, string Currency)
+{
+    /// <summary>A small business charges no tax: a client turns no price of an item between net and gross for it (R-07).</summary>
+    public bool SmallBusiness { get; init; }
+}
 
 /// <summary>A module of <see cref="MeDto"/>.</summary>
 /// <param name="Id">The id (the segment of its API).</param>

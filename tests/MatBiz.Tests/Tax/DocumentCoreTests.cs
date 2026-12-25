@@ -1,4 +1,5 @@
 using System.Text;
+using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Documents;
 using MatBiz.Contracts.Invoicing;
@@ -464,6 +465,18 @@ public sealed class DocumentCoreTests(TaxFactory app)
         var range = (await ranges.ListAsync()).Single(r => r.Key == Type);
         return await ranges.SaveAsync(range.Key, new NumberRangeInput(pattern), range.Revision);
     });
+
+    [DatabaseFact]
+    public async Task A_client_hears_whether_the_company_is_a_small_business()
+    {
+        foreach (var small in new[] { true, false })
+        {
+            var (_, admin, _) = await StartAsync(small);
+            using var client = app.ClientAs(admin);
+            var me = await client.GetJsonAsync<MeDto>("/api/apps/v1/me");
+            Assert.Equal(small, me.Company!.SmallBusiness);
+        }
+    }
 
     /// <summary>The gaps the check of <paramref name="period"/> names.</summary>
     private async Task<List<string>> GapsAsync(BizActor actor, TaxPeriod period) =>

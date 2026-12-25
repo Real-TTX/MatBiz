@@ -59,7 +59,7 @@ internal sealed class ClientSession(
         if (actor.CompanyId is not null)
         {
             var current = await companies.CurrentAsync(ct);
-            company = new MeCompanyDto(current.Id, current.Name, current.Country, current.Currency);
+            company = new MeCompanyDto(current.Id, current.Name, current.Country, current.Currency) { SmallBusiness = current.SmallBusiness };
             if (actor.PersonId is null)
             {
                 // a key of another program works in its one company

@@ -86,7 +86,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
   "device": { "id": "…", "client": "matbiz-desktop", "name": "ANNA-PC" },
   "server": { "name": "MatBiz", "version": "0.1.42-20261222", "time": "2026-12-22T08:00:00Z" },
   "companies": [ { "id": "…", "name": "Klangwerk HiFi GmbH" } ],
-  "company": { "id": "…", "name": "Klangwerk HiFi GmbH", "country": "DE", "currency": "EUR" },
+  "company": { "id": "…", "name": "Klangwerk HiFi GmbH", "country": "DE", "currency": "EUR", "smallBusiness": false },
   "rights": [ "contacts.read", "…" ],
   "modules": [ { "id": "contacts", "name": "Kontakte", "area": "sales", "icon": "users", "order": 10 } ],
   "features": [ "contacts.groups" ]
@@ -95,7 +95,7 @@ gespeichert ist (nur bei `409 conflict`, dazu `currentRevision`).
 
 `rights`, `modules` und `features` gelten für die Firma der Anfrage. Ein Modul, das aus ist oder in dem die Person kein Recht hat, kommt nicht
 vor, ebenso seine Features; ein Feature mit Bedingung (`Feature<TCondition>`, `IFeatureCondition`) nur, wenn sie erfüllt ist. Der Client
-zeigt, was hier steht.
+zeigt, was hier steht. Bei `smallBusiness` rechnet er Artikelpreise nicht zwischen netto und brutto um.
 
 ## `GET changes?since=<cursor>`
 

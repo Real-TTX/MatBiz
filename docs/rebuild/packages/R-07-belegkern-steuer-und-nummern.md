@@ -60,6 +60,7 @@ ein Leistungszeitraum über einen Satzwechsel bekommt den richtigen Satz, und ei
 - Nichts zu ändern war bei: Umrechnen vereinbarter Preise und Wechsel netto/brutto im Editor, Auswertungen, E-Rechnung und Einkauf (sie nehmen den Satz, den der Beleg hat, beim Kleinunternehmer 0),
   Konditionen (nur netto). Ein Einlesen von Artikelpreisen gibt es noch nicht.
 - Bei 0 % bleibt der Preis mit allen Nachkommastellen, wie er ist (`ItemMath.Convert` rundete ihn vorher auf Cent).
+- `GET me` nennt `company.smallBusiness`: Das Programm für Windows und Mac rechnet Artikelpreise selbst um und braucht die Angabe (`A_client_hears_whether_the_company_is_a_small_business`).
 - Ausland und steuerfreie Fälle zahlen wie bisher: Ein Bruttopreis wird dort mit dem Satz im Inland umgerechnet (`A_customer_abroad_pays_what_he_paid_before`).
 
 **Satz bei einem Leistungszeitraum**
