@@ -30,16 +30,22 @@ public sealed class InvoicingDemoTests
         Assert.Equal(("RE-2026-0431", DemoContext.Klangwerk.FirstCustomer, InvoiceStates.Issued), (mockup.Number, mockup.Contact?.Name, mockup.State));
         Assert.Equal((3250.00m, 617.50m, 3867.50m), (mockup.Totals.Net, mockup.Totals.Tax, mockup.Totals.Gross));
 
+        // the invoices of this demo; another module may write some of its own (used goods, E-01)
         var before = await StatesAsync();
-        var invoices = before.Where(s => s.StartsWith("invoicing.invoice ", StringComparison.Ordinal)).ToList();
+        var invoices = new List<string>();
+        foreach (var name in InvoicingDemo.Invoices)
+        {
+            invoices.Add((await DocsAsync(d => d.GetAsync(context.GetAppId("invoicing.invoice." + name))))!.State);
+        }
+
         Assert.Equal(12, invoices.Count);
         foreach (var state in new[] { InvoiceStates.Draft, InvoiceStates.Issued, InvoiceStates.PartiallyPaid, InvoiceStates.Paid, InvoiceStates.Cancelled })
         {
-            Assert.Contains(invoices, s => s.EndsWith(" " + state, StringComparison.Ordinal));
+            Assert.Contains(state, invoices);
         }
 
         // three are paid from the demo of the payments, one by the statement of the demo of the bank
-        Assert.Equal((2, 4), (invoices.Count(s => s.EndsWith(" draft", StringComparison.Ordinal)), invoices.Count(s => s.EndsWith(" paid", StringComparison.Ordinal))));
+        Assert.Equal((2, 4), (invoices.Count(s => s == InvoiceStates.Draft), invoices.Count(s => s == InvoiceStates.Paid)));
         var notes = (await DocsAsync(d => d.ListAsync(new DocumentQuery(InvoicingDocuments.CreditNote)))).Items;
         Assert.Equal([DocumentKind.Cancellation, DocumentKind.Correction], notes.Select(n => n.Kind).Order());
 

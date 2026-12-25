@@ -38,6 +38,10 @@ public sealed class InvoicingDemo(
 
     private const string Cafe = "Caf\u00e9 Elbblick";
 
+    /// <summary>Its twelve invoices: the context has each under <c>invoicing.invoice.&lt;name&gt;</c>. Other modules put invoices of their own beside them.</summary>
+    public static IReadOnlyList<string> Invoices { get; } =
+        ["shop", "turntable", "bar", "due", "terrace", "order", "breakfast", "subwoofer", "part", "mockup", "waiting", "repair"];
+
     public int Order => 220;
 
     public string Key => "invoicing";
@@ -60,6 +64,7 @@ public sealed class InvoicingDemo(
         await PaidAsync(context, "shop", await IssueAsync(await WriteAsync(context, Record, "Shop", Ago(61), [("A-00214", 4m), ("A-00118", 1m)], ct), ct), ct: ct);
         await PaidAsync(context, "turntable", await IssueAsync(await WriteAsync(context, Person, "Turntable", Ago(52), [("A-00045", 1m)], ct), ct), ct: ct);
         var wrong = await IssueAsync(await WriteAsync(context, hotel, "Bar", Ago(45), [("A-00142", 6m)], ct), ct);
+        context.Remember("invoicing.invoice.bar", wrong.Id);
         await documents.TransitionAsync(wrong.Id, InvoiceActions.Cancel, wrong.Revision, T("Bar.Reason"), ct);
 
         // nothing came in for this one: it is due for a reminder
@@ -72,20 +77,21 @@ public sealed class InvoicingDemo(
         }
 
         var breakfast = await IssueAsync(await WriteAsync(context, hotel, "Breakfast", Ago(21), [("A-00142", 10m), ("A-00063", 1m)], ct), ct);
+        context.Remember("invoicing.invoice.breakfast", breakfast.Id);
         var back = await documents.CreateCounterAsync(breakfast.Id, new CounterInput([new CounterLineInput(breakfast.Lines[0].Id, 2m)]), ct);
         await documents.TransitionAsync(back.Id, InvoiceActions.Issue, back.Revision, ct: ct);
         await PaidAsync(context, "subwoofer", await IssueAsync(await WriteAsync(context, Person, "Subwoofer", Ago(12), [("A-00118", 1m)], ct), ct), 200m, ct);
         if (await FromOrderAsync(OrderStates.Confirmed, Ago(9), all: false, ct) is { } part)
         {
-            await IssueAsync(part, ct);
+            context.Remember("invoicing.invoice.part", (await IssueAsync(part, ct)).Id);
         }
 
         // the invoice of the mockup (docs/rebuild/mockups/png/03-rechnungen.png)
         var mockup = await IssueAsync(await WriteAsync(context, hotel, "Lobby", Ago(2), [("A-00142", 12m), ("A-00063", 2m), ("A-00214", 3m), ("L-00004", 8m)], ct), ct);
         context.Remember("invoicing.invoice.mockup", mockup.Id);
 
-        await WriteAsync(context, Office, "Waiting", Ago(1), [("A-00142", 2m), ("L-00004", 2m)], ct);
-        await WriteAsync(context, Record, "Repair", context.Today, [("L-00004", 3m)], ct);
+        context.Remember("invoicing.invoice.waiting", (await WriteAsync(context, Office, "Waiting", Ago(1), [("A-00142", 2m), ("L-00004", 2m)], ct)).Id);
+        context.Remember("invoicing.invoice.repair", (await WriteAsync(context, Record, "Repair", context.Today, [("L-00004", 3m)], ct)).Id);
     }
 
     private async Task<DocumentDto> WriteAsync(DemoContext context, string customer, string text, DateOnly date, (string Number, decimal Quantity)[] lines, CancellationToken ct)
