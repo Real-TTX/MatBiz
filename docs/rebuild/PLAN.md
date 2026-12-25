@@ -253,6 +253,7 @@ Was die Prüfung fertiger Pakete gefunden hat und ein eigenes kleines Paket brau
 | Id | Paket | Größe | Braucht |
 |---|---|---|---|
 | [R-06](packages/R-06-belegkern-nachtrag.md) | Belegkern: falsche Entwürfe und Sperre der ganzen Kette | S | V-04 |
+| [R-07](packages/R-07-belegkern-steuer-und-nummern.md) | Belegkern: Preise des Kleinunternehmers, Satz, Zähler und Hinweistext | M | S-01, E-01 |
 
 ## Vorschläge
 
