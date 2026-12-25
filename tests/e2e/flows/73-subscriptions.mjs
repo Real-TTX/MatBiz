@@ -29,6 +29,15 @@ export default async function subscriptions({ page, base, view, check, shot, noO
     await go('dialog[open] button[value="ok"]');
   };
 
+  // the module is an extension: the demo switched it on beside the running app, which may not know it yet
+  await page.goto(`${base}/Settings/Modules`, { waitUntil: 'networkidle' });
+  const toggle = 'main form[data-module="subscriptions"] input[type="checkbox"]';
+  if (!(await page.locator(toggle).isChecked())) {
+    await go('main form[data-module="subscriptions"] .mat-switch');
+  }
+
+  check(await page.locator(toggle).isChecked(), 'the subscriptions are on');
+
   // the list: the demo has three, the next date first
   await open(list);
   check((await look(page)) === 'airy', `${list} has data-look="airy"`);
@@ -129,9 +138,13 @@ async function line(page, name, quantity, price) {
   await page.fill('#line-form [name="Line.UnitPrice"]', price);
 }
 
-/** Top of the page, no caret, no toast over it (for a picture). */
+/** Top of the page and of every box around it, no caret, no toast over it (for a picture). */
 async function calm(page) {
   await page.evaluate(() => {
+    for (let box = document.querySelector('h1'); box; box = box.parentElement) {
+      box.scrollTop = 0;
+    }
+
     window.scrollTo(0, 0);
     document.activeElement?.blur();
     document.querySelectorAll('.mat-toast').forEach(toast => toast.remove());

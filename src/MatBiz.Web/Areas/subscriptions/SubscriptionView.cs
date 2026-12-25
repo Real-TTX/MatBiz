@@ -1,8 +1,8 @@
 using System.Globalization;
 using MatBill.Domain.Billing;
+using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Subscriptions;
 using MatBiz.Domain.Documents;
-using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Texts;
 using MatBiz.Subscriptions;
 using MatBiz.Web.Documents;
@@ -62,7 +62,7 @@ public static class SubscriptionView
     public static string Edit(Guid id) => SubscriptionsModule.EditPage + "?id=" + id.ToString("D");
 
     /// <summary>The page of an invoice.</summary>
-    public static string Invoice(Guid id) => "/Open/" + DocumentRecord.Type + "/" + id.ToString("D");
+    public static string Invoice(Guid id) => "/Open/" + InvoicingDocuments.Invoice + "/" + id.ToString("D");
 
     private static string Counted(string key, int count) => count switch
     {

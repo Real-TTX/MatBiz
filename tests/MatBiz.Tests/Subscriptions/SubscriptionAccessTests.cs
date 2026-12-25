@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using MatBill.Domain.Billing;
+using MatBiz.Contracts.Invoicing;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Subscriptions;
 using MatBiz.Kernel.Modules;
@@ -193,7 +194,14 @@ public sealed class SubscriptionAccessTests(SubscriptionsFactory app)
         await PostAsync("Resume");
         await PostAsync("Run", ("Date", "2026-06-15"));
         var invoice = Assert.Single(await app.InvoicesAsync(admin));
-        Assert.Contains(invoice.Number!, await client.AssertPageAsync(details + "&tab=runs"), StringComparison.Ordinal);
+        var runs = await client.AssertPageAsync(details + "&tab=runs");
+        Assert.Contains(invoice.Number!, runs, StringComparison.Ordinal);
+        Assert.Contains($"/Open/{InvoicingDocuments.Invoice}/{invoice.Id}", runs, StringComparison.Ordinal);
+        using (var opened = await client.GetAsync(new Uri($"/Open/{InvoicingDocuments.Invoice}/{invoice.Id}", UriKind.Relative)))
+        {
+            Assert.Equal((HttpStatusCode.Redirect, $"/invoicing/Invoices/Details?id={invoice.Id}"), (opened.StatusCode, opened.Headers.Location?.ToString()));
+        }
+
         Assert.Contains("15.07.2026", await client.AssertPageAsync(details), StringComparison.Ordinal);
         await client.AssertPageAsync(details + "&tab=contract");
         Assert.Contains("endet am", await client.AssertPageAsync($"/subscriptions/Cancel?id={key}"), StringComparison.Ordinal);

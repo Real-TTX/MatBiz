@@ -14,8 +14,8 @@
         list,
         [
             BizTable.Column<SubscriptionDto>("name", @<a href="@SubscriptionView.Details(item.Id)">@item.Name</a>),
-            BizTable.Column<SubscriptionDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>, hideOnPhone: true),
-            BizTable.Column<SubscriptionDto>("interval", @<text>@SubscriptionView.Interval(item.Interval)</text>),
+            BizTable.Column<SubscriptionDto>("contact", @<text>@(item.ContactName ?? "\u2013")</text>),
+            BizTable.Column<SubscriptionDto>("interval", @<text>@SubscriptionView.Interval(item.Interval)</text>, hideOnPhone: true),
             BizTable.Column<SubscriptionDto>("next", @<span class="mat-nowrap">@SubscriptionView.Day(item.NextRunDate)</span>),
             BizTable.Column<SubscriptionDto>("amount", @<span class="mat-nowrap">@SubscriptionView.Money(item.GrossAmount, item.Currency)</span>),
             BizTable.Column<SubscriptionDto>("state", @<span class="@SubscriptionView.State(item).Css" data-state="@SubscriptionView.State(item).Key">@SubscriptionView.State(item).Label</span>),

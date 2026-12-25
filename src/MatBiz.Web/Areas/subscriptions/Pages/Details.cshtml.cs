@@ -64,7 +64,7 @@ public sealed class DetailsModel(SubscriptionService subscriptions, Subscription
             Tabs = await RecordView.TabsAsync(
                 contributions,
                 new RecordRef(SubscriptionsNames.SubscriptionRecord, Id),
-                [Own(TemplateTab, "file-text"), Own(ContractTab, "edit"), Own(RunsTab, "history")],
+                [Own(TemplateTab, "file-text"), Own(ContractTab, "edit"), Own(RunsTab, "clock")],
                 Tab,
                 ct);
             switch (Tab)

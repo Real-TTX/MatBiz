@@ -361,6 +361,13 @@ public sealed class SubscriptionsTests(SubscriptionsFactory app)
         Assert.Equal((invoice.Totals.Net, null, null), (made.NetAmount, made.PaymentTermDays, made.TaxCase));
         Assert.Equal(["Hosting", "Support"], made.Lines.Select(l => l.Name));
 
+        // the invoice of a subscription goes on without the period of that invoice in its subject
+        await app.StartedAsync(admin);
+        await app.PassAsync(company);
+        var own = (await app.InvoicesAsync(admin)).Single(i => i.Id != invoice.Id);
+        Assert.Equal("Wartungsvertrag \u00b7 15.06.2026 bis 14.07.2026", own.Subject);
+        Assert.Equal("Wartungsvertrag", (await app.SubsAsync(admin, s => s.PrepareFromInvoiceAsync(own.Id, new FromInvoiceInput()))).Title);
+
         Assert.Equal("subscription_source", await CodeAsync(async () => await app.SubsAsync(admin, async s => await s.FromInvoiceAsync((await app.DraftAsync(admin)).Id, new FromInvoiceInput()))));
         await app.CancelAsync(admin, invoice.Id);
         Assert.Equal("subscription_source", await CodeAsync(() => app.SubsAsync(admin, s => s.FromInvoiceAsync(invoice.Id, new FromInvoiceInput()))));

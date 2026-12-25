@@ -151,9 +151,37 @@ internal sealed class SubscriptionScope(IServiceProvider services, Subscriptions
             return subscription.Title;
         }
 
-        var period = Text.In(language, "subscriptions.Invoice.Period", Day(from, language), Day(to, language));
-        return subscription.Title is { } title ? title + " \u00b7 " + period : period;
+        var period = PeriodOf(from, to, language);
+        return subscription.Title is { } title ? title + PeriodMark + period : period;
     }
+
+    /// <summary>The subject of an invoice without the period a subscription wrote into it: the next invoice gets its own.</summary>
+    public static string? WithoutPeriod(DocumentDto invoice)
+    {
+        if (invoice is not { Subject: { } subject, SupplyDate: { } from, SupplyDateTo: { } to })
+        {
+            return invoice.Subject;
+        }
+
+        foreach (var period in BizLanguages.Codes.Select(l => PeriodOf(from, to, l)))
+        {
+            if (subject == period)
+            {
+                return null;
+            }
+
+            if (subject.EndsWith(PeriodMark + period, StringComparison.Ordinal))
+            {
+                return subject[..^(PeriodMark.Length + period.Length)];
+            }
+        }
+
+        return subject;
+    }
+
+    private const string PeriodMark = " \u00b7 ";
+
+    private static string PeriodOf(DateOnly from, DateOnly to, string language) => Text.In(language, "subscriptions.Invoice.Period", Day(from, language), Day(to, language));
 
     public static DocumentLineInput LineInput(SubscriptionLine line) => new()
     {

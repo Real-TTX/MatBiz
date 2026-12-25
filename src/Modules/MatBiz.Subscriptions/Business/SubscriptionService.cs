@@ -260,7 +260,7 @@ public sealed class SubscriptionService
             PaymentTermDays = ownTerms ? invoice.PaymentTermDays : null,
             CashDiscountPercent = ownTerms ? invoice.CashDiscountPercent : 0m,
             CashDiscountDays = ownTerms ? invoice.CashDiscountDays : 0,
-            Title = Cut(invoice.Subject, Subscription.TitleLength),
+            Title = Cut(SubscriptionScope.WithoutPeriod(invoice), Subscription.TitleLength),
             IntroText = invoice.IntroText,
             ClosingText = invoice.ClosingText,
             Currency = invoice.Currency,
