@@ -404,7 +404,7 @@
   "tax.Datev.Account.Hint": "{0} digits, empty for no account.",
   "tax.Datev.Account.Automatic": "Automatic account",
   "tax.Datev.Account.Automatic.Hint": "DATEV works out the tax from the account.",
-  "tax.Datev.Account.TaxKey.Usual": "Empty for {0}.",
+  "tax.Datev.Account.TaxKey.Usual": "Without one, {0} applies.",
   "tax.Datev.Account.TaxKey.Hint": "Only if your tax adviser names one.",
   "tax.Datev.SaveNext": "Save and next",
   "tax.Datev.Save": "Save",

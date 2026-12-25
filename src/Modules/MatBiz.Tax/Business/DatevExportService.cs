@@ -55,7 +55,7 @@ public sealed class DatevExportService
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<IReadOnlyList<DatevSource>> SourcesAsync(CancellationToken ct = default)
     {
-        _scope.Demand(TaxModule.Export);
+        DemandExport();
         List<DatevSource> sources = [];
         if (await _scope.ReadsAsync(InvoicingDocuments.Invoice, ct))
         {
@@ -136,7 +136,7 @@ public sealed class DatevExportService
     public async Task<PageResult<DatevExportDto>> ListAsync(PageQuery query, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        _scope.Demand(TaxModule.Export);
+        DemandExport();
         var page = query.Normalized();
         var total = await _scope.Db.DatevExport.CountAsync(ct);
         var rows = await _scope.Db.DatevExport.AsNoTracking().OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id).Skip(page.Skip).Take(page.PageSize).ToListAsync(ct);
@@ -147,7 +147,7 @@ public sealed class DatevExportService
     /// <exception cref="BizException"><c>forbidden</c>, <c>not_found</c>.</exception>
     public async Task<FileContent> FileAsync(Guid exportId, CancellationToken ct = default)
     {
-        _scope.Demand(TaxModule.Export);
+        DemandExport();
         var row = await _scope.Db.DatevExport.AsNoTracking().FirstOrDefaultAsync(e => e.AppId == exportId, ct) ?? throw TaxScope.NotFound();
         DemandSources(SourcesOf(row));
         return await _scope.Services.GetRequiredService<IFiles>().OpenAsync(row.FileId, ct) ?? throw TaxScope.NotFound();
@@ -310,13 +310,14 @@ public sealed class DatevExportService
 
                 // a rest that was written off goes out when there is an account for it, maybe later than the payment itself
                 outcome = outcome with { Bookings = [.. outcome.Bookings.Where(b => b.Kind == DatevRecordKind.WriteOff ? !wrote : !paid)] };
-                foreach (var (purpose, amount) in outcome.LeftOut)
+                foreach (var (purpose, amount) in outcome.LeftOut.Where(l => l.Purpose == DatevPurpose.Fee ? !paid : !wrote))
                 {
                     work.LeftOut.Add(new LeftOut(purpose == DatevPurpose.Fee ? "fee" : "write_off", payment.Id, number, payment.Date, payment.ContactName, amount, payment.Currency));
                 }
 
                 Book(DatevSource.Payments, outcome, paid ? 0m : payment.Amount);
-                if (!paid && outcome.LeftOut.All(l => l.Purpose != DatevPurpose.Fee))
+                // whatever is in the file never goes out again; a fee nothing was booked of waits for its account
+                if (!paid && (outcome.Bookings.Any(b => b.Kind == DatevRecordKind.Payment) || outcome.LeftOut.All(l => l.Purpose != DatevPurpose.Fee)))
                 {
                     Note(DatevRecordKind.Payment, payment.Id);
                 }
@@ -625,8 +626,8 @@ public sealed class DatevExportService
             var done = await ExportedAsync(earlier.Ids, ct);
             Add("earlier",
             [
-                .. earlier.Invoices.Where(i => i.Invoice.Currency == work.Currency && !done.Contains((DatevRecordKind.Invoice, i.Invoice.AppId))).Select(i => i.Invoice.Number),
-                .. earlier.Purchases.Where(p => p.Currency == work.Currency && !done.Contains((DatevRecordKind.SupplierInvoice, p.Id))).Select(p => p.Number),
+                .. earlier.Invoices.Where(i => i.Invoice.Currency == work.Currency && i.Invoice.Payable != 0m && !done.Contains((DatevRecordKind.Invoice, i.Invoice.AppId))).Select(i => i.Invoice.Number),
+                .. earlier.Purchases.Where(p => p.Currency == work.Currency && p.Gross != 0m && !done.Contains((DatevRecordKind.SupplierInvoice, p.Id))).Select(p => p.Number),
                 .. earlier.Payments.Where(p => p.Currency == work.Currency && p.Amount != 0m && !done.Contains((DatevRecordKind.Payment, p.Id))).Select(p => p.Allocations.Select(a => a.DocumentNumber).FirstOrDefault()),
                 .. earlier.SupplierPayments.Where(p => p.Currency == work.Currency && p.Amount != 0m && !done.Contains((DatevRecordKind.SupplierPayment, p.Id))).Select(p => p.InvoiceNumber),
             ]);
@@ -640,7 +641,7 @@ public sealed class DatevExportService
     private async Task<(DateOnly From, DateOnly To, IReadOnlyList<DatevSource> Sources)> CheckAsync(DatevRange range, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(range);
-        _scope.Demand(TaxModule.Export);
+        DemandExport();
         if (range.From.Year < 2000 || range.To < range.From || range.To >= range.From.AddYears(1))
         {
             throw new BizException("range_invalid", "tax.Datev.Error.Period") { Field = nameof(DatevRange.To) };
@@ -655,6 +656,13 @@ public sealed class DatevExportService
         DemandSources(range.Sources);
         IReadOnlyList<DatevSource> chosen = [.. allowed.Where(range.Sources.Contains)];
         return chosen.Count > 0 ? (range.From, range.To, chosen) : throw new BizException("sources_missing", "tax.Datev.Error.Sources") { Field = nameof(DatevRange.Sources) };
+    }
+
+    /// <summary>Exporting comes on top of seeing the taxes, as everywhere in the module.</summary>
+    private void DemandExport()
+    {
+        _scope.Demand(TaxModule.Read);
+        _scope.Demand(TaxModule.Export);
     }
 
     private void DemandSources(IEnumerable<DatevSource> sources)

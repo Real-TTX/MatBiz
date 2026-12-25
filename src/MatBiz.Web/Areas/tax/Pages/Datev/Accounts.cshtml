@@ -22,7 +22,8 @@
     <section class="mat-card" id="datev-template">
         <div class="mat-card__body mat-row mat-flex-wrap mat-gap-2">
             <span class="mat-flex-grow">@L["tax.Datev.Template"]</span>
-            @foreach (var chart in MatBiz.Web.Areas.Tax.Pages.Datev.AccountsModel.Templates)
+            <div class="mat-row mat-gap-2">
+                @foreach (var chart in MatBiz.Web.Areas.Tax.Pages.Datev.AccountsModel.Templates)
             {
                 var name = L["tax.Datev.Chart." + chart].Value;
                 <form method="post" asp-page-handler="Template" asp-route-chart="@chart">
@@ -36,6 +37,7 @@
                     }
                 </form>
             }
+            </div>
         </div>
     </section>
 }

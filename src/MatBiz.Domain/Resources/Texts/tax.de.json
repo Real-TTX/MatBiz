@@ -404,7 +404,7 @@
   "tax.Datev.Account.Hint": "{0} Ziffern, leer für kein Konto.",
   "tax.Datev.Account.Automatic": "Automatikkonto",
   "tax.Datev.Account.Automatic.Hint": "DATEV rechnet die Steuer aus dem Konto.",
-  "tax.Datev.Account.TaxKey.Usual": "Leer für {0}.",
+  "tax.Datev.Account.TaxKey.Usual": "Ohne Eingabe gilt {0}.",
   "tax.Datev.Account.TaxKey.Hint": "Nur wenn deine Steuerberatung einen nennt.",
   "tax.Datev.SaveNext": "Speichern und nächstes",
   "tax.Datev.Save": "Speichern",

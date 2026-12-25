@@ -63,6 +63,7 @@ public sealed class DatevSettingsService
     public async Task<DatevSettingsDto> SaveAsync(DatevSettingsInput input, long? revision = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
+        _scope.Demand(TaxModule.Read);
         _scope.Demand(TaxModule.Manage);
         if (input.Consultant is < 1001 or > 9_999_999)
         {
@@ -145,6 +146,7 @@ public sealed class DatevSettingsService
     public async Task<IReadOnlyList<DatevAccountDto>> SaveAccountsAsync(IReadOnlyList<DatevAccountInput> accounts, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(accounts);
+        _scope.Demand(TaxModule.Read);
         _scope.Demand(TaxModule.Manage);
         if (accounts.Count > MostRows)
         {
@@ -201,6 +203,7 @@ public sealed class DatevSettingsService
     /// <exception cref="BizException"><c>forbidden</c>.</exception>
     public async Task<IReadOnlyList<DatevAccountDto>> ApplyTemplateAsync(DatevChart chart, CancellationToken ct = default)
     {
+        _scope.Demand(TaxModule.Read);
         _scope.Demand(TaxModule.Manage);
         var profile = await _scope.ProfileAsync(ct);
         await using (var transaction = await _scope.Db.Database.BeginTransactionAsync(ct))
@@ -455,7 +458,8 @@ public sealed class DatevSettingsService
     /// <summary>Whoever exports sees what it goes by, and whoever changes it.</summary>
     private void DemandReading()
     {
-        if (_scope.RequireCompany() > 0 && !_scope.Actor.Has(TaxModule.Manage))
+        _scope.Demand(TaxModule.Read);
+        if (!_scope.Actor.Has(TaxModule.Manage))
         {
             _scope.Demand(TaxModule.Export);
         }

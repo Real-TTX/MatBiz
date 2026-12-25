@@ -1,5 +1,6 @@
 // The export for the tax adviser (S-02): the numbers of the adviser are entered, the template SKR03 fills the accounts, a gap leads to the account it misses, a month is exported and its ZIP holds
-// bookings and papers; what was exported is not taken again. The view of 1360 px sets up and exports the last month; the one of 390 px waits until the accounts are complete and exports the month before.
+// bookings and papers; what was exported is not taken again. The view of 1360 px sets up and exports the last month, the one
+// of 390 px the month before.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 
@@ -40,12 +41,12 @@ export default async function datev({ page, base, view, check, shot, noOverflow,
   if (!phone) {
     await go('#datev-settings-open');
     await fits('the settings');
+    await picture('datev-settings');
     await page.fill('[name="Consultant"]', '1000');
     await go('#datev-settings button[type="submit"]:not([formaction])');
     check((await page.textContent('main')).includes('Gib eine Beraternummer von 1001'), 'a number DATEV does not know is refused');
     await page.fill('[name="Consultant"]', '29098');
     await page.fill('[name="Client"]', '55003');
-    await picture('datev-settings');
     await go('#datev-settings button[type="submit"]:not([formaction])');
     check(new URL(page.url()).pathname === '/tax/Datev', 'saving goes back to the export');
 
@@ -60,37 +61,35 @@ export default async function datev({ page, base, view, check, shot, noOverflow,
     await fits('an account');
     await page.fill('[name="Account"]', '1360');
     await go('[data-save-next]');
-    check(new URL(page.url()).searchParams.get('key') === 'Money~~~~online', `"save and next" goes on (${page.url()})`);
-    await page.fill('[name="Account"]', '1360');
+    check(new URL(page.url()).searchParams.get('key') === 'Money~~~~cash', `"save and next" goes on to the next one to check (${page.url()})`);
     await go('[data-save]');
-    await open('/tax/Datev/Account?key=Revenue~taxable~19~~');
+    check(await page.getAttribute('[data-slot="Money~~~~cash"]', 'data-confirmed') === 'true', 'saving confirms an account of the template');
+    await open('/tax/Datev/Account?key=Revenue~export~~~');
     await picture('datev-account');
-    for (const [key, account] of [['Money~~~~-', '1200'], ['Expense~~~-~', '3200']]) {
-      await open(address);
-      if (await page.locator('[data-gap]').count() > 0) {
-        await picture('datev-gaps');
-      }
-
-      await open(`/tax/Datev/Account?key=${encodeURIComponent(key)}&period=${month}`);
+    for (const [key, account] of [['Money~~~~-', '1200'], ['Expense~~~-~', '3200'], ['Money~~~~transfer', '']]) {
+      await open(`/tax/Datev/Account?key=${encodeURIComponent(key)}`);
       await page.fill('[name="Account"]', account);
       await go('[data-save]');
     }
+
+    // without the account of the bank nothing is exported, and the gap leads to it
+    await open(address);
+    check(await page.locator('#datev-export').count() === 0, 'with a gap there is no export');
+    await picture('datev-gaps');
+    await go('[data-gap-key="Money~~~~transfer"] [data-gap-fix]');
+    await page.fill('[name="Account"]', '1200');
+    await go('[data-save]');
+    check(new URL(page.url()).pathname === '/tax/Datev' && await page.getAttribute('#tax-period', 'data-period') === month, 'saving goes back to the export of the month');
   } else {
     await open('/tax/Datev/Settings');
     await picture('datev-settings');
     await open('/tax/Datev/Accounts');
     await picture('datev-accounts');
-    await open('/tax/Datev/Account?key=Revenue~taxable~19~~');
+    await open('/tax/Datev/Account?key=Revenue~export~~~');
     await picture('datev-account');
   }
 
-  // the other view may still be filling the accounts
   await open(address);
-  for (let i = 0; i < 40 && await page.getAttribute('#datev-preview', 'data-ready') !== 'true'; i++) {
-    await page.waitForTimeout(1500);
-    await page.reload({ waitUntil: 'networkidle' });
-  }
-
   const gaps = await page.locator('[data-gap]').evaluateAll(rows => rows.map(r => `${r.dataset.gap} ${r.dataset.gapKey ?? ''}`.trim()));
   check(gaps.length === 0, `nothing is missing for ${month}${gaps.length ? ` (${gaps.join(', ')})` : ''}`);
   const bookings = Number(await page.getAttribute('#datev-preview', 'data-bookings'));

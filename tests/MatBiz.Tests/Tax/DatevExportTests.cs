@@ -303,6 +303,37 @@ public sealed class DatevExportTests(TaxFactory app)
         }
     }
 
+    [DatabaseFact]
+    public async Task A_fee_without_an_account_waits_for_it_and_its_payment_goes_out_once()
+    {
+        var (_, admin, contact) = await StartAsync();
+        var invoice = await app.InvoiceOnAsync(admin, contact, InMay(4), 100m);
+        var paid = await app.AsAsync(admin, async sp =>
+        {
+            var item = (await sp.GetRequiredService<OpenItemService>().ForDocumentAsync(invoice.Id))!.Item;
+            return await sp.GetRequiredService<PaymentService>().RecordAsync(new PaymentInput { Date = InMay(20), Amount = 124m, Method = "transfer", ContactId = contact, Allocations = [new AllocationInput(item.Id, 119m)] });
+        });
+        await app.AsAsync(admin, sp => sp.GetRequiredService<PaymentService>().BookFeeAsync(paid.Id, new FeeInput(5m)));
+        var both = new DatevRange(MayRange.From, JuneRange.To);
+
+        Assert.Equal(("fee", 5m), Assert.Single((await PreviewAsync(admin, both)).LeftOut.Select(l => (l.Code, l.Amount!.Value))));
+        using (var zip = await ZipAsync(admin, (await ExportAsync(admin, both)).Id))
+        {
+            Assert.Equal(["119,00", "119,00", "5,00"], Rows(zip).Select(r => r[0]).Order()); // the invoice, its money, and the five euros nobody owed
+        }
+
+        // now it has one: only the fee is left
+        Assert.Equal(0, (await PreviewAsync(admin, both)).Bookings);
+        await AccountAsync(admin, "Fee~~~~", "2650");
+        using (var zip = await ZipAsync(admin, (await ExportAsync(admin, both)).Id))
+        {
+            var fee = Assert.Single(Rows(zip));
+            Assert.Equal(("5,00", "S", "10000", "2650"), (fee[0], fee[1], fee[6], fee[7]));
+        }
+
+        Assert.Empty((await PreviewAsync(admin, both)).LeftOut);
+    }
+
     // ------------------------------------------------------------------------------------------------------------- settings, rights, API
 
     [DatabaseFact]
