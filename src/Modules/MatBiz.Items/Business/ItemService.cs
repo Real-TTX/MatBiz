@@ -50,9 +50,13 @@ public sealed partial class ItemService
     /// <summary>Today in the company (the default day of a price).</summary>
     public Task<DateOnly> TodayAsync(CancellationToken ct = default) => _context.TodayAsync(ct);
 
-    /// <summary>The rate class and price mode a new item starts with (the class one the country knows, X-04).</summary>
-    public async Task<(string RateClass, PriceMode PriceMode)> DefaultsAsync(CancellationToken ct = default) =>
-        (await _context.DefaultRateClassAsync(ct), _context.DefaultPriceMode);
+    /// <summary>What a new item starts with (the rate class one the country knows, X-04), and whether the company keeps purchase prices.</summary>
+    public async Task<ItemDefaultsDto> DefaultsAsync(CancellationToken ct = default) => new(
+        await _context.DefaultRateClassAsync(ct),
+        _context.DefaultPriceMode,
+        await _context.DefaultUnitAsync(ItemKind.Goods, ct),
+        await _context.DefaultUnitAsync(ItemKind.Service, ct),
+        _context.UsesPurchasePrices);
 
     /// <summary>The name of a rate class where the country of the company has one of its own (X-04); null for the general name.</summary>
     public Task<string?> RateClassNameAsync(string rateClass, CancellationToken ct = default) => _context.RateClassNameAsync(rateClass, ct);
@@ -472,9 +476,7 @@ public sealed partial class ItemService
                 return current;
             }
 
-            var preferred = kind == ItemKind.Service ? "stunde" : "stueck";
-            return units.FirstOrDefault(u => u.Active && u.Key == preferred)?.Key
-                   ?? units.FirstOrDefault(u => u.Active)?.Key
+            return await _context.DefaultUnitAsync(kind, ct)
                    ?? throw Error("unknown_unit", "items.Error.Unit", nameof(ItemInput.Unit));
         }
 

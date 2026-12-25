@@ -4,8 +4,11 @@ using System.Text.Json;
 using MatBiz.Contracts.Client;
 using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
+using MatBiz.Contracts.Settings;
+using MatBiz.Domain;
 using MatBiz.Items;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Settings;
 using MatBiz.Tests.Client;
 using MatBiz.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
@@ -111,4 +114,78 @@ public sealed class ItemsApiTests(ItemsFactory app)
         Assert.Equal("Kabel", entry.Record!.Value.GetProperty("name").GetString());
         Assert.Equal(item.Number, entry.Record.Value.GetProperty("number").GetString());
     }
+
+    [DatabaseFact]
+    public async Task Who_may_write_items_reads_what_a_new_one_starts_with()
+    {
+        var (company, admin) = await app.CompanyAsync("Vorgaben");
+        var staff = app.ClientAs(TestActors.Person(company.Id, ItemsFactory.Staff));
+        Assert.Equal(new ItemDefaultsDto("standard", PriceMode.Net, "stueck", "stunde", UsesPurchasePrices: true), await staff.GetJsonAsync<ItemDefaultsDto>(Api + "/defaults"));
+
+        await SetAsync(admin, (ItemsModule.PriceModeSetting, "Gross"), (ItemsModule.DefaultRateClass, "reduced"), (ItemsModule.UsePurchasePrices, "false"));
+        var defaults = await staff.GetJsonAsync<ItemDefaultsDto>(Api + "/defaults");
+        Assert.Equal(("reduced", PriceMode.Gross, false), (defaults.RateClass, defaults.PriceMode, defaults.UsesPurchasePrices));
+
+        // they are the ones the server takes itself for what nobody chose, and another company keeps its own
+        var made = await ItemsFactory.PostAsync(staff, new { name = "Beratung", kind = "Service" });
+        Assert.Equal((defaults.RateClass, defaults.PriceMode, defaults.ServiceUnit), (made.RateClass, made.PriceMode, made.Unit));
+        var (other, _) = await app.CompanyAsync("Vorgaben anderswo");
+        Assert.Equal(PriceMode.Net, (await app.ClientAs(TestActors.Person(other.Id, ItemsFactory.Staff)).GetJsonAsync<ItemDefaultsDto>(Api + "/defaults")).PriceMode);
+        using var nobody = await app.ClientAs(TestActors.Person(company.Id)).GetAsync(new Uri(Api + "/defaults", UriKind.Relative));
+        await nobody.ProblemAsync(HttpStatusCode.Forbidden, "forbidden");
+    }
+
+    [DatabaseFact]
+    public async Task Switching_the_purchase_prices_on_again_sends_every_item_anew()
+    {
+        var (_, admin) = await app.CompanyAsync("Einkaufspreise");
+        var client = app.ClientAs(admin);
+        var item = await ItemsFactory.PostAsync(client, new { name = "Kabel", purchasePrice = 14.50m });
+        var on = await ChangesAsync(client, null);
+        await SetAsync(admin, (ItemsModule.UsePurchasePrices, "false"));
+        var off = await ChangesAsync(client, on.Cursor);
+        Assert.Equal((true, JsonValueKind.Null), (off.Full, PriceIn(off)));
+        Assert.False((await ChangesAsync(client, off.Cursor)).Full);
+
+        // the item kept its revision: only the cursor can tell the client
+        await SetAsync(admin, (ItemsModule.UsePurchasePrices, "true"));
+        var again = await ChangesAsync(client, off.Cursor);
+        Assert.Equal((true, JsonValueKind.Number), (again.Full, PriceIn(again)));
+        Assert.Equal(item.Revision, again.Changes.Single(c => c.Id == item.Id).Revision);
+
+        JsonValueKind PriceIn(ChangesDto changes) => changes.Changes.Single(c => c.Id == item.Id).Record!.Value.TryGetProperty("purchasePrice", out var price) ? price.ValueKind : JsonValueKind.Null;
+    }
+
+    [DatabaseFact]
+    public async Task A_price_sent_again_with_its_id_stays_one()
+    {
+        var (_, admin) = await app.CompanyAsync("Preis einmal");
+        var client = app.ClientAs(admin);
+        var (item, other) = (await ItemsFactory.PostAsync(client, new { name = "Kabel" }), await ItemsFactory.PostAsync(client, new { name = "Stecker" }));
+        var id = Guid.NewGuid();
+        using (var first = await PostPriceAsync(item, 10m))
+        {
+            Assert.Equal((HttpStatusCode.Created, id), (first.StatusCode, (await first.Content.ReadFromJsonAsync<ItemPriceDto>(PageKit.Json))!.Id));
+        }
+
+        using (var again = await PostPriceAsync(item, 12m))
+        {
+            Assert.Equal((HttpStatusCode.OK, 10m), (again.StatusCode, (await again.Content.ReadFromJsonAsync<ItemPriceDto>(PageKit.Json))!.Price));
+        }
+
+        Assert.Equal(10m, Assert.Single(await client.GetJsonAsync<List<ItemPriceDto>>($"{Api}/{item.Id}/prices")).Price);
+
+        // the id of a price of another item is taken, and nothing of that price is told
+        using var foreign = await PostPriceAsync(other, 5m);
+        await foreign.ProblemAsync(HttpStatusCode.Conflict, "id_taken");
+
+        Task<HttpResponseMessage> PostPriceAsync(ItemDto to, decimal price) =>
+            client.PostAsJsonAsync(new Uri($"{Api}/{to.Id}/prices", UriKind.Relative), new { id, minQuantity = 10, price });
+    }
+
+    private static async Task<ChangesDto> ChangesAsync(HttpClient client, string? since) =>
+        (await client.JsonAsync(ClientKit.Api + "changes" + (since is null ? string.Empty : "?since=" + Uri.EscapeDataString(since)))).Deserialize<ChangesDto>(PageKit.Json)!;
+
+    private Task SetAsync(MatBiz.Kernel.Hosting.BizActor admin, params (string Key, string? Value)[] values) =>
+        app.AsAsync(admin, sp => sp.GetRequiredService<SettingsService>().SaveAsync(ModuleIds.Items, SettingScope.Company, new SettingsInput(values.ToDictionary(v => v.Key, v => v.Value))));
 }

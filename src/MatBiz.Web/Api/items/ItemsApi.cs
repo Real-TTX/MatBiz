@@ -44,6 +44,7 @@ public sealed class ItemsApi : IModuleApi
         }).RequireRight(ItemsModule.Delete);
 
         // ------------------------------------------------------------------------------------------------- items
+        module.MapGet("/defaults", (ItemService items, CancellationToken ct) => Ok(items.DefaultsAsync(ct))).RequireRight(ItemsModule.Read);
         module.MapGet(string.Empty, async (HttpRequest request, ItemService items, CancellationToken ct) =>
         {
             var definition = await items.ListDefinitionAsync(ct);
@@ -70,11 +71,13 @@ public sealed class ItemsApi : IModuleApi
         // ------------------------------------------------------------------------------------------------- further prices
         module.MapGet("/{id:guid}/prices", async (Guid id, ItemService items, ItemPriceService prices, CancellationToken ct) =>
             await items.GetAsync(id, ct) is null ? NotFound() : Results.Ok(await prices.ListAsync(id, ct))).RequireRight(ItemsModule.Read);
-        module.MapPost("/{id:guid}/prices", async (Guid id, ItemPriceInput input, ItemPriceService prices, CancellationToken ct) =>
-        {
-            var price = await prices.AddAsync(id, input, ct);
-            return Results.Created($"items/{id}/prices/{price.Id}", price);
-        }).RequireRight(ItemsModule.Write);
+        module.MapPost("/{id:guid}/prices", (Guid id, ItemPriceInput input, ItemPriceService prices, CancellationToken ct) =>
+            ApiRevision.CreateAsync(
+                input.Id,
+                async chosen => (await prices.ListAsync(id, ct)).FirstOrDefault(p => p.Id == chosen),
+                () => prices.AddAsync(id, input, ct),
+                p => $"items/{id}/prices/{p.Id}"))
+            .RequireRight(ItemsModule.Write);
         module.MapDelete("/{id:guid}/prices/{priceId:guid}", async (Guid id, Guid priceId, ItemPriceService prices, CancellationToken ct) =>
         {
             if ((await prices.ListAsync(id, ct)).All(p => p.Id != priceId))

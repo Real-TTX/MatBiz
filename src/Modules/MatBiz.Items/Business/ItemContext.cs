@@ -1,5 +1,6 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Fields;
+using MatBiz.Contracts.Items;
 using MatBiz.Contracts.Modules;
 using MatBiz.Domain;
 using MatBiz.Domain.Tax;
@@ -72,6 +73,14 @@ internal sealed class ItemContext(IServiceProvider services)
     /// <summary>Every unit of the company, inactive ones too (their labels are still shown).</summary>
     public async Task<IReadOnlyList<LookupValueDto>> UnitsAsync(CancellationToken ct) =>
         _units ??= await Lookups.ValuesAsync(ItemsModule.UnitList, includeInactive: true, ct);
+
+    /// <summary>The unit of a new item: piece or hour when the company has it, else its first active one; null when it has none.</summary>
+    public async Task<string?> DefaultUnitAsync(ItemKind kind, CancellationToken ct)
+    {
+        var units = await UnitsAsync(ct);
+        var preferred = kind == ItemKind.Service ? "stunde" : "stueck";
+        return (units.FirstOrDefault(u => u.Active && u.Key == preferred) ?? units.FirstOrDefault(u => u.Active))?.Key;
+    }
 
     /// <summary>The label of a unit; the key itself when the list does not know it.</summary>
     public async Task<string> UnitLabelAsync(string key, CancellationToken ct) =>

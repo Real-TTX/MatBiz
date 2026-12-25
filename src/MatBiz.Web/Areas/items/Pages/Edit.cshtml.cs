@@ -140,8 +140,8 @@ public sealed class EditModel(ItemService items, CategoryService categories, ICu
             return Page();
         }
 
-        (RateClass, var mode) = await items.DefaultsAsync(ct);
-        PriceMode = mode.ToString();
+        var defaults = await items.DefaultsAsync(ct);
+        (RateClass, PriceMode) = (defaults.RateClass, defaults.PriceMode.ToString());
         if (Request.Query.TryGetValue("kind", out var kind) && kind == nameof(ItemKind.Service))
         {
             Kind = nameof(ItemKind.Service);

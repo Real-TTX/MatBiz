@@ -35,9 +35,9 @@ public sealed class ItemPriceService
         return [.. rows.Select(p => Dto(p, groups))];
     }
 
-    /// <summary>Adds a further price to an item.</summary>
+    /// <summary>Adds a further price to an item, with <see cref="ItemPriceInput.Id"/> when the caller chose one.</summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>, <c>not_found</c>, <c>invalid</c> (<c>MinQuantity</c>),
-    /// <c>required</c>/<c>negative</c> (<c>Price</c>), <c>invalid</c> (<c>ValidTo</c>), <c>unknown_price_group</c>.</exception>
+    /// <c>required</c>/<c>negative</c> (<c>Price</c>), <c>invalid</c> (<c>ValidTo</c>), <c>unknown_price_group</c>, <c>id_taken</c>.</exception>
     public async Task<ItemPriceDto> AddAsync(Guid itemId, ItemPriceInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -68,7 +68,7 @@ public sealed class ItemPriceService
 
         var price = new ItemPrice
         {
-            AppId = Guid.CreateVersion7(),
+            AppId = input.Id is { } chosen && chosen != Guid.Empty ? chosen : Guid.CreateVersion7(),
             ItemId = item.Id,
             ItemAppId = item.AppId,
             MinQuantity = tier.MinQuantity,

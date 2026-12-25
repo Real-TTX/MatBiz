@@ -57,12 +57,14 @@ internal sealed class ItemSource : IRecordSource
     private static RecordSummaryDto Summary(Guid id, string number, string name) => new(new RecordRef(ItemsModule.ItemType, id), name, number, "tag");
 }
 
-/// <summary>The items for <c>GET changes</c> (K-16): the same DTO as <c>GET items/{id}</c>.</summary>
-internal sealed class ItemChangeRecords(ItemService items) : IChangeRecords
+/// <summary>The items for <c>GET changes</c> (K-16): the same DTO as <c>GET items/{id}</c>, without purchase prices when the company keeps none.</summary>
+internal sealed class ItemChangeRecords(ItemService items, ItemContext context) : IChangeRecords
 {
     public string RecordType => ItemsModule.ItemType;
 
     public string? ReadPermission => ItemsModule.Read;
+
+    public string? View => context.UsesPurchasePrices ? null : "no-purchase-prices";
 
     public async Task<IReadOnlyDictionary<Guid, object>> ReadAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
         (await items.ManyAsync(ids, ct)).ToDictionary(i => i.Id, i => (object)i);
