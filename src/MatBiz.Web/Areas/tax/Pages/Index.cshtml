@@ -102,7 +102,12 @@
                         <th scope="col" class="mat-num">@L["tax.Column.Tax"]</th>
                     </tr>
                 </thead>
-                @foreach (var (group, fields) in Model.Groups)
+                @{
+                    var groups = Model.Groups;
+                    var lastOutput = groups.LastOrDefault(g => g.Group.Side != VatFieldSide.Input).Group?.Key;
+                    var lastInput = groups.LastOrDefault(g => g.Group.Side == VatFieldSide.Input).Group?.Key;
+                }
+                @foreach (var (group, fields) in groups)
                 {
                     var input = group.Side == VatFieldSide.Input;
                     <tbody data-group="@group.Key">
@@ -112,17 +117,21 @@
                             <tr data-field="@f.Key" data-documents="@f.Documents" data-base="@HomeView.Invariant(f.Base)" data-tax="@HomeView.Invariant(f.Tax)">
                                 <td class="@(f.Number is null ? "mat-hide-sm" : null)" data-label="@L["tax.Column.Field"]">@if (f.Number is not null) { <span class="mat-pill mat-pill--plain">@f.Number</span> } else { <text>–</text> }</td>
                                 <td class="mat-table__primary" data-label="@L["tax.Column.Label"]">@if (f.Documents > 0) { <a href="@TaxView.Field(r.Period, f.Key)">@f.Label</a> } else { @f.Label }</td>
-                                <td class="mat-num@(f.Documents == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Documents"]">@if (f.Documents > 0) { <a href="@TaxView.Field(r.Period, f.Key)" aria-label="@L["tax.Field.Open", f.Label]">@f.Documents</a> } else { <text>–</text> }</td>
+                                <td class="mat-num mat-table__keep-label@(f.Documents == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Documents"]">@if (f.Documents > 0) { <a href="@TaxView.Field(r.Period, f.Key)" aria-label="@L["tax.Field.Open", f.Label]">@f.Documents</a> } else { <text>–</text> }</td>
                                 <td class="mat-num mat-nowrap mat-table__keep-label@(f.Content == VatFieldContent.Tax || f.Documents == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Base"]">@(f.Documents == 0 ? "\u2013" : TaxView.Base(f, r.Currency))</td>
                                 <td class="mat-num mat-nowrap mat-table__keep-label@(f.Content == VatFieldContent.Base || f.Documents == 0 ? " mat-hide-sm" : null)" data-label="@L["tax.Column.Tax"]">@(f.Documents == 0 ? "\u2013" : TaxView.Tax(f, r.Currency, input))</td>
                             </tr>
                         }
+                        @if (group.Key == lastOutput)
+                        {
+                            <tr data-sum="output"><td class="mat-hide-sm"></td><td colspan="3"><strong>@L["tax.Sum.Output"]</strong></td><td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(r.OutputTax)"><strong>@TaxView.Money(r.OutputTax, r.Currency)</strong></td></tr>
+                        }
+                        @if (group.Key == lastInput)
+                        {
+                            <tr data-sum="input"><td class="mat-hide-sm"></td><td colspan="3"><strong>@L["tax.Sum.Input"]</strong></td><td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(r.InputTax)"><strong>@TaxView.Money(-r.InputTax, r.Currency)</strong></td></tr>
+                        }
                     </tbody>
                 }
-                <tbody data-group="sums">
-                    <tr data-sum="output"><td class="mat-hide-sm"></td><td colspan="3"><strong>@L["tax.Sum.Output"]</strong></td><td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(r.OutputTax)"><strong>@TaxView.Money(r.OutputTax, r.Currency)</strong></td></tr>
-                    <tr data-sum="input"><td class="mat-hide-sm"></td><td colspan="3"><strong>@L["tax.Sum.Input"]</strong></td><td class="mat-num mat-nowrap" data-value="@HomeView.Invariant(r.InputTax)"><strong>@TaxView.Money(-r.InputTax, r.Currency)</strong></td></tr>
-                </tbody>
             </mat-table>
             <div class="mat-card__body mat-stack">
                 <div class="mat-alert mat-alert--info" id="tax-payable" data-value="@HomeView.Invariant(r.Payable)">
@@ -145,12 +154,12 @@
                         <strong class="mat-stat__value mat-nowrap">@TaxView.Money(Math.Abs(r.Payable), r.Currency)</strong>
                     </div>
                 </div>
-                <ul class="mat-stack" id="tax-notices">
+                <div class="mat-stack" id="tax-notices">
                     @foreach (var notice in r.Notices)
                     {
-                        <li class="mat-muted" data-notice="@notice.Code">@notice.Text</li>
+                        <p class="mat-muted" data-notice="@notice.Code">@notice.Text</p>
                     }
-                </ul>
+                </div>
                 @if (r.State != VatReturnState.Draft && Model.Has(TaxModule.Returns))
                 {
                     <div class="mat-row"><a class="mat-btn mat-btn--secondary" href="@TaxView.Of(TaxView.SubmittedPage, period)" id="tax-submit">@L[r.State == VatReturnState.Submitted ? "tax.Submitted.Change" : "tax.Submitted.Title"]</a></div>
@@ -166,7 +175,7 @@
                 <ul class="mat-itemlist">
                     @foreach (var point in check.Points)
                     {
-                        <li class="mat-item mat-item--wrap mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")">
+                        <li class="mat-item mat-item--top" data-check="@point.Code" data-passed="@(point.Passed ? "true" : "false")">
                             <span class="mat-item__lead"><span class="mat-item__tile mat-item__tile--@(point.Passed ? "ok" : "warn")">@UiHtml.Icon(point.Passed ? "check" : "alert")</span></span>
                             <span class="mat-item__body">
                                 <span class="mat-item__title">@point.Title</span>
@@ -225,7 +234,7 @@
                     @foreach (var c in Model.Cases)
                     {
                         var numbers = c.Fields.Count == 0 ? null : L["tax.Field.Number", string.Join(", ", c.Fields)].Value;
-                        <li class="mat-item mat-item--wrap" data-case="@c.Key" data-count="@c.Documents">
+                        <li class="mat-item" data-case="@c.Key" data-count="@c.Documents">
                             <span class="mat-item__body">
                                 <span class="mat-item__title">@c.Name</span>
                                 <span class="mat-item__text">@string.Join(" · ", new[] { c.Percent is { } percent ? TaxView.Percent(percent) : L["tax.Case.NoTax"].Value, numbers }.Where(t => t is not null))</span>
@@ -240,7 +249,7 @@
             <div class="mat-card__head"><h2 class="mat-card__title mat-flex-grow">@L["tax.EInvoice.Title"]</h2></div>
             <ul class="mat-itemlist">
                 @{ var share = TaxView.Share(Model.EInvoices.EInvoices, Model.EInvoices.Outgoing); }
-                <li class="mat-item mat-item--wrap" data-einvoices="@Model.EInvoices.EInvoices">
+                <li class="mat-item" data-einvoices="@Model.EInvoices.EInvoices">
                     <span class="mat-item__body">
                         <span class="mat-item__title">@L["tax.EInvoice.Share", Model.EInvoices.EInvoices, Model.EInvoices.Outgoing]</span>
                         <span class="mat-meter mat-d-block" role="meter" aria-label="@L["tax.EInvoice.Title"]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@share"><span class="mat-meter__fill mat-d-block" data-value="@share"></span></span>
@@ -248,7 +257,7 @@
                 </li>
                 @if (Model.EInvoices.Incoming is { } incoming)
                 {
-                    <li class="mat-item mat-item--wrap" data-incoming="@incoming">
+                    <li class="mat-item" data-incoming="@incoming">
                         <span class="mat-item__body"><span class="mat-item__title">@L[incoming == 1 ? "tax.EInvoice.Incoming.One" : "tax.EInvoice.Incoming.Many", incoming]</span></span>
                         @if (Model.SeesIncoming)
                         {
@@ -258,7 +267,7 @@
                 }
                 @if (Model.EInvoices.DutyFrom is { } duty)
                 {
-                    <li class="mat-item mat-item--wrap"><span class="mat-item__body"><span class="mat-item__text">@L["tax.EInvoice.Duty", TaxView.Day(duty)]</span></span></li>
+                    <li class="mat-item"><span class="mat-item__body"><span class="mat-item__text">@L["tax.EInvoice.Duty", TaxView.Day(duty)]</span></span></li>
                 }
             </ul>
         </section>

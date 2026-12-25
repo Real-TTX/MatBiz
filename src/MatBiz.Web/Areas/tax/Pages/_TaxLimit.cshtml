@@ -4,7 +4,7 @@
     var share = TaxView.Share(Model.Limit.Turnover, Model.Limit.Limit);
     var text = L["tax.Limit.Of", TaxView.Money(Model.Limit.Turnover, Model.Currency), TaxView.Money(Model.Limit.Limit, Model.Currency)].Value;
 }
-<li class="mat-item mat-item--wrap" data-limit="@Model.Limit.Year" data-level="@Model.Limit.Level">
+<li class="mat-item" data-limit="@Model.Limit.Year" data-level="@Model.Limit.Level">
     <span class="mat-item__body">
         <span class="mat-item__title">@Model.Label</span>
         <span class="mat-item__text">@text</span>

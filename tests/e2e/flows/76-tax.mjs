@@ -100,6 +100,7 @@ export default async function tax({ page, base, view, check, shot, noOverflow, l
 
   await agree('#tax-finalize button[type="submit"]');
   check(await page.getAttribute('#tax-return', 'data-state') === 'Final' && same(await number('#tax-payable', 'data-value'), payable), `the return is finalized with ${payable} €`);
+  const kept = await number('#tax-documents', 'data-count');
   await go('#tax-submit');
   await fits('the submission');
   await page.fill('[name="Reference"]', `E2E ${view.width}`);
@@ -118,6 +119,7 @@ export default async function tax({ page, base, view, check, shot, noOverflow, l
   await invoice(page, base, go, `${month}-21`, 'Nachzuegler', 100);
   await open(address);
   check(same(await number('#tax-payable', 'data-value'), payable), 'the finalized return keeps its figures');
+  check(await number('#tax-documents', 'data-count') === kept, `it says how many documents it was made of (${kept})`);
   check(same(await number('[data-difference-payable]', 'data-difference-payable'), 19), 'the late invoice is a difference of 19 €');
   await picture('tax-difference');
   await go('[data-difference="81"] a');

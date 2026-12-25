@@ -153,6 +153,7 @@ public sealed class VatReturnTests(TaxFactory app)
         var late = await app.InvoiceOnAsync(admin, contact, InMay(30), 100m, dated: Today);
         var now = await app.ReturnAsync(admin, May);
         Assert.Equal((1000m, 190m), Of(now, "81"));
+        Assert.Equal((1, 1), (kept.Documents, now.Documents)); // what it was made of, not what there is now
         Assert.Equal((190m, 19m, 19m), (now.Payable, now.Difference!.Payable, now.Difference.OutputTax));
         Assert.Equal(("81", 100m, 19m), now.Difference.Fields.Select(f => (f.Key, f.Base, f.Tax)).Single());
         Assert.Equal(first.Id, Assert.Single((await app.ReturnsAsync(admin, r => r.DocumentsAsync(May, "81"))).Documents.Items).DocumentId);
@@ -160,7 +161,7 @@ public sealed class VatReturnTests(TaxFactory app)
 
         // the corrected one beside the first, which stays as it was
         var corrected = await app.ReturnsAsync(admin, r => r.FinalizeAsync(May));
-        Assert.Equal((1, 209m), (corrected.Sequence, corrected.Payable));
+        Assert.Equal((1, 209m, 2), (corrected.Sequence, corrected.Payable, corrected.Documents));
         Assert.Null(corrected.Difference);
         var list = await app.ReturnsAsync(admin, r => r.ListAsync(2026));
         Assert.Equal([(1, 209m), (0, 190m)], list.Select(r => (r.Sequence, r.Payable)));

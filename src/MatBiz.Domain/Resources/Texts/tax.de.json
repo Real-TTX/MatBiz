@@ -173,7 +173,7 @@
   "tax.Fields.Which": "Stand der Belege",
   "tax.Fields.Kept": "Beim Abschluss",
   "tax.Fields.Now": "Aktuell",
-  "tax.Fields.Sum": "Summe aus {0}",
+  "tax.Fields.Sum": "Summe · {0}",
   "tax.Source.Invoice": "Rechnung",
   "tax.Source.CreditNote": "Gutschrift",
   "tax.Source.CashDiscount": "Skonto",

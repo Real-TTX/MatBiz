@@ -344,7 +344,11 @@ public sealed class VatReturnService
             InputTax = kept?.InputTax ?? now.InputTax,
             Payable = kept?.Payable ?? now.Payable,
             PayableNumber = form.PayableNumber,
-            Documents = data.Documents,
+            Documents = kept is null
+                ? now.Postings.Where(p => p.Entry.IsDocument).Select(p => p.Entry.DocumentId).Distinct().Count()
+                : await _scope.Db.ReturnEntry.AsNoTracking()
+                    .Where(e => e.ReturnId == kept.Id && e.Source != TaxEntrySource.CashDiscount && e.Source != TaxEntrySource.SupplierCashDiscount)
+                    .Select(e => e.DocumentAppId).Distinct().CountAsync(ct),
             Difference = difference.Count == 0 ? null : new VatDifferenceDto(
                 FieldDtos(form, difference, onlyGiven: true), now.OutputTax - kept!.OutputTax, now.InputTax - kept.InputTax, now.Payable - kept.Payable),
             Notices = Notices(now, data),
