@@ -1,0 +1,155 @@
+using System.Globalization;
+using System.Text.Json;
+using MatBiz.Contracts;
+using MatBiz.Contracts.Tracking;
+using MatBiz.Domain.Stock;
+using MatBiz.Domain.Tracking;
+
+namespace MatBiz.Tracking.Business;
+
+/// <summary>A row of batches as it was typed: any part of it may be missing.</summary>
+internal sealed record BatchRow(string? Number, decimal? Quantity, DateOnly? BestBefore);
+
+/// <summary>
+/// The numbers of a line under <see cref="TrackingNames.Numbers"/>. They are kept the way the form of a line has them, so that a page can show and change them:
+/// <c>serials</c> with a number in each line; <c>batch1</c>, <c>quantity1</c>, <c>bestBefore1</c>, <c>batch2</c> … A client and another module may send arrays as well.
+/// </summary>
+/// <param name="Item">The item they were typed for; null when nobody said.</param>
+/// <param name="Serials">The serial numbers, cleaned; one that was typed twice comes twice.</param>
+/// <param name="Batches">The rows of batches that say anything.</param>
+internal sealed record TrackingNumbers(Guid? Item, IReadOnlyList<string> Serials, IReadOnlyList<BatchRow> Batches)
+{
+    public const string ItemKey = "item";
+
+    public const string SerialsKey = "serials";
+
+    public const string BatchesKey = "batches";
+
+    public const string BatchKey = "batch";
+
+    public const string QuantityKey = "quantity";
+
+    public const string BestBeforeKey = "bestBefore";
+
+    /// <summary>The most rows of batches of one line.</summary>
+    public const int MaxRows = 100;
+
+    public static TrackingNumbers None { get; } = new(null, [], []);
+
+    /// <summary>Whether nothing is named.</summary>
+    public bool IsEmpty => Serials.Count == 0 && Batches.Count == 0;
+
+    /// <summary>Reads the data of a line, whatever wrote them; what cannot be read counts as missing.</summary>
+    public static TrackingNumbers Read(JsonElement? data)
+    {
+        if (data is not { ValueKind: JsonValueKind.Object } values)
+        {
+            return None;
+        }
+
+        var item = values.TryGetProperty(ItemKey, out var of) && of.ValueKind == JsonValueKind.String && of.TryGetGuid(out var id) ? id : (Guid?)null;
+        var serials = values.TryGetProperty(SerialsKey, out var listed)
+            ? listed.ValueKind switch
+            {
+                JsonValueKind.String => TrackingRules.Lines(listed.GetString()),
+                JsonValueKind.Array => [.. listed.EnumerateArray().Select(n => TrackingRules.Clean(Text(n))).OfType<string>()],
+                _ => [],
+            }
+            : [];
+        var rows = new List<BatchRow>();
+        if (values.TryGetProperty(BatchesKey, out var parts) && parts.ValueKind == JsonValueKind.Array)
+        {
+            rows.AddRange(parts.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).Take(MaxRows).Select(p => Row(p, "number", QuantityKey, BestBeforeKey)));
+        }
+
+        for (var row = 1; row <= MaxRows; row++)
+        {
+            var no = row.ToString(CultureInfo.InvariantCulture);
+            rows.Add(Row(values, BatchKey + no, QuantityKey + no, BestBeforeKey + no));
+        }
+
+        return new TrackingNumbers(item, serials, [.. rows.Where(r => r.Number is not null || r.Quantity is not null || r.BestBefore is not null)]);
+    }
+
+    /// <summary>The numbers of <paramref name="mode"/> for the line of <paramref name="item"/>, as they are kept; null when there are none.</summary>
+    public JsonElement? Write(Guid item, TrackingMode mode)
+    {
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal) { [ItemKey] = item };
+        if (mode == TrackingMode.Serial && Serials.Count > 0)
+        {
+            values[SerialsKey] = string.Join('\n', Serials);
+        }
+        else if (mode == TrackingMode.Batch)
+        {
+            for (var row = 0; row < Batches.Count; row++)
+            {
+                var no = (row + 1).ToString(CultureInfo.InvariantCulture);
+                var (number, quantity, bestBefore) = Batches[row];
+                if (number is not null)
+                {
+                    values[BatchKey + no] = number;
+                }
+
+                if (quantity is not null)
+                {
+                    values[QuantityKey + no] = quantity;
+                }
+
+                if (bestBefore is { } day)
+                {
+                    values[BestBeforeKey + no] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                }
+            }
+        }
+
+        return values.Count == 1 ? null : JsonSerializer.SerializeToElement(values, BizJson.Options);
+    }
+
+    /// <summary>
+    /// The parts of the batches for <paramref name="quantity"/> (its sign does not matter): the first row without a quantity takes what the others leave, any other
+    /// one without has nothing. What a row lacks shows in <see cref="TrackingRules.CheckBatches"/>.
+    /// </summary>
+    public IReadOnlyList<BatchPart> Parts(decimal quantity)
+    {
+        var rest = Math.Abs(quantity) - Batches.Sum(b => b.Quantity ?? 0m);
+        var parts = new List<BatchPart>();
+        foreach (var row in Batches)
+        {
+            var part = row.Quantity ?? Math.Max(0m, rest);
+            rest = row.Quantity is null ? 0m : rest;
+            parts.Add(new BatchPart(row.Number ?? string.Empty, StockRules.Round(part), row.BestBefore));
+        }
+
+        return parts;
+    }
+
+    private static BatchRow Row(JsonElement from, string number, string quantity, string bestBefore) =>
+        new(TrackingRules.Clean(Text(from, number)), Quantity(from, quantity), Day(Text(from, bestBefore)));
+
+    private static string? Text(JsonElement from, string key) => from.TryGetProperty(key, out var value) ? Text(value) : null;
+
+    private static string? Text(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number => value.GetRawText(),
+        _ => null,
+    };
+
+    private static decimal? Quantity(JsonElement from, string key)
+    {
+        if (!from.TryGetProperty(key, out var value))
+        {
+            return null;
+        }
+
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            return value.TryGetDecimal(out var number) ? number : null;
+        }
+
+        var text = Text(value)?.Trim();
+        return text is { Length: > 0 } && decimal.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var typed) ? typed : null;
+    }
+
+    private static DateOnly? Day(string? text) => DateOnly.TryParseExact(text?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+}
