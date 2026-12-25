@@ -10215,6 +10215,683 @@
         }
       }
     },
+    "/api/apps/v1/production/boms": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.getProductionBoms",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfBomDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/boms/where-used/{componentId}": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.getProductionBomsWhereUsedByComponentId",
+        "parameters": [
+          {
+            "name": "componentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BomUseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/boms/{itemId}": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.getProductionBomsByItemId",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.putProductionBomsByItemId",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.deleteProductionBomsByItemId",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.getProductionOrders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOfProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}": {
+      "get": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.getProductionOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.putProductionOrdersById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/components/{componentId}": {
+      "put": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.putProductionOrdersByIdComponentsByComponentId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "componentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualQuantityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/start": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrdersByIdStart",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/bom": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrdersByIdBom",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/complete": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrdersByIdComplete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CompleteInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/close": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrdersByIdClose",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrdersByIdCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProductionReasonInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/v1/production/orders/{id}/outputs/{outputId}/reverse": {
+      "post": {
+        "tags": [
+          "production"
+        ],
+        "operationId": "production.postProductionOrdersByIdOutputsByOutputIdReverse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "outputId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProductionReasonInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/v1/purchasing/orders": {
       "get": {
         "tags": [
@@ -16279,313 +16956,6 @@
         }
       }
     },
-    "/api/apps/v1/tax/datev/settings": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxDatevSettings",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatevSettingsDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.putTaxDatevSettings",
-        "parameters": [
-          {
-            "name": "revision",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatevSettingsInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatevSettingsDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/datev/accounts": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxDatevAccounts",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DatevAccountDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.putTaxDatevAccounts",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/DatevAccountInput"
-                }
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DatevAccountDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/datev/accounts/template": {
-      "post": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.postTaxDatevAccountsTemplate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatevTemplateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DatevAccountDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/datev/preview": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxDatevPreview",
-        "parameters": [
-          {
-            "name": "from",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "sources",
-            "in": "query",
-            "schema": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/DatevSource"
-              }
-            }
-          },
-          {
-            "name": "includeExported",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatevPreviewDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/datev/exports": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxDatevExports",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfDatevExportDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.postTaxDatevExports",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatevRange"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DatevExportDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/tax/datev/exports/{id}/file": {
-      "get": {
-        "tags": [
-          "tax"
-        ],
-        "operationId": "tax.getTaxDatevExportsByIdFile",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/apps/v1/reports/summary": {
       "get": {
         "tags": [
@@ -17317,728 +17687,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsProjects",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfProjectDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsProjects",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsProjectsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.putProjectsProjectsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.deleteProjectsProjectsById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ProjectRevisionInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}/milestones": {
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsProjectsByIdMilestones",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MilestoneInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}/milestones/{milestoneId}/toggle": {
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsProjectsByIdMilestonesByMilestoneIdToggle",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "milestoneId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}/milestones/{milestoneId}": {
-      "delete": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.deleteProjectsProjectsByIdMilestonesByMilestoneId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "milestoneId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}/billing/preview": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsProjectsByIdBillingPreview",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "grouping",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/TimeGrouping"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BillingPreviewDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}/bill": {
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsProjectsByIdBill",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/BillingInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BillingResultDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/projects/{id}/billing/runs": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsProjectsByIdBillingRuns",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BillingRunDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/times": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsTimes",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResultOfTimeEntryDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsTimes",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimeInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeEntryDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/times/week": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsTimesWeek",
-        "parameters": [
-          {
-            "name": "day",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "person",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeWeekDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/times/projects": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsTimesProjects",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ProjectChoiceDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/times/{id}": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsTimesById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeEntryDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.putProjectsTimesById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimeInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimeEntryDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.deleteProjectsTimesById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ProjectRevisionInput"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/timer": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.getProjectsTimer",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimerDto"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/timer/start": {
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsTimerStart",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TimerInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TimerDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/timer/stop": {
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsTimerStop",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TimeEntryDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/apps/v1/projects/timer/discard": {
-      "post": {
-        "tags": [
-          "projects"
-        ],
-        "operationId": "projects.postProjectsTimerDiscard",
         "responses": {
           "200": {
             "description": "OK"
@@ -19874,6 +19522,25 @@
         ],
         "description": "How a parameter of an action is entered."
       },
+      "ActualQuantityInput": {
+        "required": [
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Over the whole order; not less than what was taken already.",
+            "format": "double"
+          }
+        },
+        "description": "What an order really takes of a component."
+      },
       "AddressInput": {
         "type": "object",
         "properties": {
@@ -21020,274 +20687,194 @@
         },
         "description": "What is there of a batch at a location."
       },
-      "BillingInput": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "From this day; null for the first open entry.",
-            "format": "date"
-          },
-          "to": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Until this day; null for today.",
-            "format": "date"
-          },
-          "grouping": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "How they become lines; null for the setting.",
-                "$ref": "#/components/schemas/TimeGrouping"
-              }
-            ]
-          }
-        },
-        "description": "Which hours are billed, and how."
-      },
-      "BillingLineDto": {
+      "BomDto": {
         "required": [
-          "name",
-          "description",
-          "hours",
-          "unitPrice",
-          "amount"
+          "itemId"
         ],
         "type": "object",
         "properties": {
-          "name": {
+          "itemId": {
             "type": "string",
-            "description": "The name of the line as the invoice has it."
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What was done."
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The hours.",
-            "format": "double"
-          },
-          "unitPrice": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The price of an hour without tax.",
-            "format": "double"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The amount without tax.",
-            "format": "double"
-          }
-        },
-        "description": "A line of the invoice for hours."
-      },
-      "BillingPreviewDto": {
-        "required": [
-          "projectId",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
+            "description": "The article; the bill is found by it.",
             "format": "uuid"
           },
-          "grouping": {
-            "$ref": "#/components/schemas/TimeGrouping"
-          },
-          "from": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
-              "null",
+              "integer",
               "string"
             ],
-            "description": "The first day with hours; null when nothing is open.",
-            "format": "date"
+            "format": "int64"
           },
-          "to": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The last day with hours.",
-            "format": "date"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "rate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The price of an hour without tax; null when neither the project nor the settings have one.",
-            "format": "double"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The sum of the lines without tax.",
-            "format": "double"
-          },
-          "currency": {
+          "itemNumber": {
             "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The label of the unit of the article."
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "components": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many components it has; the list has no IReadOnlyList\u0026lt;BomLineDto\u0026gt; BomDto.Lines.",
+            "format": "int32"
           },
           "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BillingLineDto"
-            }
+              "$ref": "#/components/schemas/BomLineDto"
+            },
+            "description": "The components, for one piece of the article."
           },
-          "draftId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The draft that is there already: it is issued or deleted before the next hours are billed. Null for none.",
-            "format": "uuid"
-          }
-        },
-        "description": "What a run would bill now."
-      },
-      "BillingResultDto": {
-        "required": [
-          "run",
-          "existing"
-        ],
-        "type": "object",
-        "properties": {
-          "run": {
-            "description": "The run with its invoice.",
-            "$ref": "#/components/schemas/BillingRunDto"
-          },
-          "existing": {
-            "type": "boolean",
-            "description": "Whether the draft was there already: nothing new was made."
-          }
-        },
-        "description": "What billing the hours of a project did."
-      },
-      "BillingRunDto": {
-        "required": [
-          "id",
-          "projectId",
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "$ref": "#/components/schemas/BillingRunStatus"
-          },
-          "fromDate": {
-            "type": "string",
-            "description": "The first day with hours.",
-            "format": "date"
-          },
-          "toDate": {
-            "type": "string",
-            "description": "The last day with hours.",
-            "format": "date"
-          },
-          "grouping": {
-            "$ref": "#/components/schemas/TimeGrouping"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the hours came to without tax.",
-            "format": "double"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "documentId": {
-            "type": "string",
-            "description": "The invoice.",
-            "format": "uuid"
-          },
-          "documentNumber": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its number once it is issued."
-          },
-          "invoicedAmount": {
+          "unitCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [
               "null",
               "number",
               "string"
             ],
-            "description": "What the issued invoice asks for without tax: another amount than decimal BillingRunDto.Amount when somebody changed the draft. Null before.",
+            "description": "What a piece costs now by its components; null when the cost of one is not known, in the list, and for whoever may not see purchase prices.",
             "format": "double"
           },
-          "created": {
+          "updated": {
             "type": "string",
-            "description": "When it was made (UTC).",
             "format": "date-time"
           }
         },
-        "description": "A run: the hours that went onto one invoice."
+        "description": "What an article is made of (E-08): one bill of materials for each article."
       },
-      "BillingRunStatus": {
-        "enum": [
-          "Drafted",
-          "Issued",
-          "Discarded"
+      "BomInput": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BomLineInput"
+            }
+          }
+        },
+        "description": "A bill of materials as it is saved, all of it."
+      },
+      "BomLineDto": {
+        "required": [
+          "componentId"
         ],
-        "description": "Where a run stands."
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "componentNumber": {
+            "type": "string"
+          },
+          "componentName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much one piece of the article needs.",
+            "format": "double"
+          },
+          "hasBom": {
+            "type": "boolean",
+            "description": "Whether the component has a bill itself: it is made with an order of its own."
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a unit costs now; null when nobody knows, and for whoever may not see purchase prices.",
+            "format": "double"
+          }
+        },
+        "description": "A component of a bill of materials."
+      },
+      "BomLineInput": {
+        "required": [
+          "componentId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "description": "The article.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much one piece needs: more than 0, at most 1,000,000.",
+            "format": "double"
+          }
+        },
+        "description": "A component of BomInput."
+      },
+      "BomUseDto": {
+        "required": [
+          "itemId",
+          "itemNumber",
+          "itemName",
+          "unit",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "An article a component goes into."
       },
       "BookingInput": {
         "type": "object",
@@ -21853,6 +21440,64 @@
           }
         },
         "description": "What a page or a client sends to create or change a company. Empty texts are stored as nothing; string? CompanyInput.Slug empty means \u0022from the\r\nname\u0022 for a new company and \u0022as it is\u0022 for a change; string? CompanyInput.Country, string? CompanyInput.Currency, string? CompanyInput.Language and\r\nstring? CompanyInput.TimeZone empty take their defaults (\u0060DE\u0060, \u0060EUR\u0060, \u0060de\u0060, \u0060Europe/Berlin\u0060); an empty currency takes the one of the\r\ncountry\u0027s tax profile when MatBiz has one (\u0060CH\u0060: \u0060CHF\u0060, X-04)."
+      },
+      "CompleteComponentInput": {
+        "required": [
+          "componentId",
+          "extensions"
+        ],
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "description": "The article.",
+            "format": "uuid"
+          },
+          "extensions": {
+            "type": "object",
+            "description": "By the id of the extension of the line."
+          }
+        },
+        "description": "The serial numbers or batches taken of a component."
+      },
+      "CompleteInput": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the report: the same one twice is one. Null for any.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "How many; null for what is still open.",
+            "format": "double"
+          },
+          "isFinal": {
+            "type": "boolean",
+            "description": "Whether the order is done with it: everything the components still have is taken. False takes the share of the components and leaves the order open, unless\r\neverything that was ordered is made."
+          },
+          "extensions": {
+            "type": "object",
+            "description": "The serial numbers or batches of what was made, by the id of the extension of the line (\u0060tracking.numbers\u0060)."
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompleteComponentInput"
+            },
+            "description": "The numbers of the components that have some."
+          }
+        },
+        "description": "Pieces that are done."
       },
       "ConditionDto": {
         "required": [
@@ -22467,762 +22112,6 @@
           "Reference"
         ],
         "description": "The kind of a custom field; fixed once the field exists (the values in the records depend on it). In JSON as its name (\u0060Select\u0060)."
-      },
-      "DatevAccountDto": {
-        "required": [
-          "key",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "The place as one word (\u0060Revenue~taxable~19~~\u0060)."
-          },
-          "purpose": {
-            "$ref": "#/components/schemas/DatevPurpose"
-          },
-          "name": {
-            "type": "string",
-            "description": "What it is for, as people read it."
-          },
-          "caseKey": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the tax case; null for every one."
-          },
-          "percent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The rate; null for every one.",
-            "format": "double"
-          },
-          "costCategory": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the cost category; empty for lines without one, null when it is about none."
-          },
-          "paymentMethod": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key of the method of payment; empty for payments without one, null when it is about none."
-          },
-          "account": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The account; null while there is none."
-          },
-          "automatic": {
-            "type": "boolean",
-            "description": "DATEV works the tax out from the account itself."
-          },
-          "taxKey": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The tax key instead of the one of the tax case; null for that one."
-          },
-          "usualTaxKey": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The key a booking gets without a string? DatevAccountDto.TaxKey; null when it depends on the tax case, or when nobody knows one."
-          },
-          "confirmed": {
-            "type": "boolean",
-            "description": "Whether a person saved it; false for one of a template."
-          },
-          "source": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Where the number of the template was read; null for one a person entered."
-          },
-          "optional": {
-            "type": "boolean",
-            "description": "Whether the export goes on without it: something is left out then, or a wider place has the account."
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The revision; 0 while there never was an account.",
-            "format": "int64"
-          }
-        },
-        "description": "A place of the assignment with its account, or without one yet."
-      },
-      "DatevAccountInput": {
-        "required": [
-          "key",
-          "account"
-        ],
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "The place (string DatevAccountDto.Key)."
-          },
-          "account": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The account, digits only; null takes it away."
-          },
-          "automatic": {
-            "type": "boolean",
-            "description": "DATEV works the tax out from the account itself.",
-            "default": false
-          },
-          "taxKey": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The tax key instead of the one of the tax case; null for that one."
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision one saw (long DatevAccountDto.Revision, 0 when there was no account); null checks nothing.",
-            "format": "int64"
-          }
-        },
-        "description": "An account to save."
-      },
-      "DatevChart": {
-        "enum": [
-          "None",
-          "Skr03",
-          "Skr04"
-        ],
-        "description": "The chart of accounts of the tax adviser. Stored and sent as text."
-      },
-      "DatevExportDto": {
-        "required": [
-          "id",
-          "fileName",
-          "sha256"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "from": {
-            "type": "string",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "format": "date"
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DatevSource"
-            }
-          },
-          "bookings": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "records": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents and payments it has.",
-            "format": "int32"
-          },
-          "fileName": {
-            "type": "string",
-            "description": "The name of the file (ZIP)."
-          },
-          "size": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Its size in bytes.",
-            "format": "int64"
-          },
-          "sha256": {
-            "type": "string",
-            "description": "The SHA-256 of the file, lower case hex."
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdBy": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the one who made it; null for the system."
-          }
-        },
-        "description": "An export that was made. It never changes."
-      },
-      "DatevGapCode": {
-        "enum": [
-          "ConsultantMissing",
-          "ClientMissing",
-          "AccountMissing",
-          "KeyMissing",
-          "SumDiffers",
-          "NumberTwice",
-          "RangeFull",
-          "InputTaxUnclear"
-        ],
-        "description": "What keeps a record out of the file. While there is one, nothing is exported."
-      },
-      "DatevGapDto": {
-        "required": [
-          "code",
-          "text",
-          "key",
-          "count",
-          "examples"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "description": "What.",
-            "$ref": "#/components/schemas/DatevGapCode"
-          },
-          "text": {
-            "type": "string",
-            "description": "The same as a sentence."
-          },
-          "key": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The place whose account is missing (string DatevAccountDto.Key); null for something else."
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many records wait for it.",
-            "format": "int32"
-          },
-          "examples": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The numbers of the first of them."
-          }
-        },
-        "description": "Something that is missing."
-      },
-      "DatevLeftOutDto": {
-        "required": [
-          "code",
-          "text",
-          "count",
-          "amount",
-          "examples"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "\u0060currency\u0060, \u0060write_off\u0060, \u0060fee\u0060, \u0060prepaid\u0060, \u0060tax\u0060 (the tax does not fit the rate) or \u0060transfer\u0060 (an offset or an allocation joins two personal accounts; the list in the ZIP names both)."
-          },
-          "text": {
-            "type": "string",
-            "description": "Why, as a sentence."
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many records.",
-            "format": "int32"
-          },
-          "amount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What they add up to; null for several currencies.",
-            "format": "double"
-          },
-          "examples": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The numbers of the first of them."
-          }
-        },
-        "description": "Something that is in no file."
-      },
-      "DatevNoticeDto": {
-        "required": [
-          "code",
-          "text",
-          "count",
-          "examples"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "\u0060accounts_to_check\u0060, \u0060tax_differs\u0060, \u0060paper\u0060, \u0060tax_day\u0060, \u0060earlier\u0060 or \u0060earlier_by_hand\u0060."
-          },
-          "text": {
-            "type": "string",
-            "description": "The same as a sentence."
-          },
-          "count": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many it is about.",
-            "format": "int32"
-          },
-          "examples": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The numbers of the first of them."
-          }
-        },
-        "description": "Something one should know."
-      },
-      "DatevPartyMode": {
-        "enum": [
-          "Collective",
-          "Individual"
-        ],
-        "description": "Whether contacts have accounts of their own. Stored and sent as text."
-      },
-      "DatevPreviewDto": {
-        "required": [
-          "currency"
-        ],
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "format": "date"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DatevSourceDto"
-            },
-            "description": "What it takes, per source."
-          },
-          "bookings": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many bookings it has.",
-            "format": "int32"
-          },
-          "exported": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many records of the period an earlier export has already; they are not taken again.",
-            "format": "int32"
-          },
-          "gaps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DatevGapDto"
-            },
-            "description": "What is missing: nothing is exported while there is something."
-          },
-          "leftOut": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DatevLeftOutDto"
-            },
-            "description": "What stays out of the file and has to be booked by the tax adviser."
-          },
-          "notices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DatevNoticeDto"
-            },
-            "description": "What one should know; it stops nothing."
-          },
-          "canExport": {
-            "type": "boolean",
-            "description": "Whether it can be exported."
-          }
-        },
-        "description": "What an export would hold and what is missing for it."
-      },
-      "DatevPurpose": {
-        "enum": [
-          "Revenue",
-          "Expense",
-          "Money",
-          "DiscountGranted",
-          "DiscountReceived",
-          "DebtorCollective",
-          "CreditorCollective",
-          "Rounding",
-          "WriteOff",
-          "Fee"
-        ],
-        "description": "What an account of the assignment is for. Stored and sent as text."
-      },
-      "DatevRange": {
-        "required": [
-          "from",
-          "to"
-        ],
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "description": "The first day.",
-            "format": "date"
-          },
-          "to": {
-            "type": "string",
-            "description": "The last day: at most a year.",
-            "format": "date"
-          },
-          "sources": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/DatevSource"
-            },
-            "description": "What of it; null for everything the one who asks may read."
-          },
-          "includeExported": {
-            "type": "boolean",
-            "description": "Takes what an earlier export has once more.",
-            "default": false
-          }
-        },
-        "description": "What to export (\u0060POST datev/exports\u0060)."
-      },
-      "DatevSettingsDto": {
-        "type": "object",
-        "properties": {
-          "consultant": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The number of the tax adviser (\u0022Beraternummer\u0022); null while nobody entered it.",
-            "format": "int32"
-          },
-          "client": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The number of the client (\u0022Mandantennummer\u0022); null while nobody entered it.",
-            "format": "int32"
-          },
-          "fiscalYearStartMonth": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The month the fiscal year starts in, 1 to 12.",
-            "format": "int32"
-          },
-          "accountLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many digits an account has, 4 to 8; an account of a customer or supplier has one more.",
-            "format": "int32"
-          },
-          "chart": {
-            "description": "The chart the file names: that of the template the accounts were taken from (\u0060POST datev/accounts/template\u0060).",
-            "$ref": "#/components/schemas/DatevChart"
-          },
-          "partyMode": {
-            "$ref": "#/components/schemas/DatevPartyMode"
-          },
-          "debtorFrom": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The first number customers get when each has its own.",
-            "format": "int32"
-          },
-          "creditorFrom": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The first number suppliers get when each has its own.",
-            "format": "int32"
-          },
-          "taxDayColumns": {
-            "type": "boolean",
-            "description": "Whether a booking names the day its tax counts when that is another one than the date of the document."
-          },
-          "accounts": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many accounts are entered.",
-            "format": "int32"
-          },
-          "toCheck": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many of them come from a template and nobody confirmed them.",
-            "format": "int32"
-          },
-          "parties": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many customers and suppliers have a number of their own: while there are some, the length of the accounts stays.",
-            "format": "int32"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The revision; 0 while nothing was ever saved.",
-            "format": "int64"
-          },
-          "accountsRevision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Rises with every change of an account, for long? DatevTemplateInput.Revision.",
-            "format": "int64"
-          }
-        },
-        "description": "What the export for DATEV needs to know of the tax adviser and the company."
-      },
-      "DatevSettingsInput": {
-        "type": "object",
-        "properties": {
-          "consultant": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "1001 to 9999999; null for none.",
-            "format": "int32"
-          },
-          "client": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "1 to 99999; null for none.",
-            "format": "int32"
-          },
-          "fiscalYearStartMonth": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "1 to 12.",
-            "format": "int32"
-          },
-          "accountLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "4 to 8. The accounts entered already get zeros at their end, or lose them.",
-            "format": "int32"
-          },
-          "partyMode": {
-            "$ref": "#/components/schemas/DatevPartyMode"
-          },
-          "debtorFrom": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The first number of customers; null for the start of their range.",
-            "format": "int32"
-          },
-          "creditorFrom": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The first number of suppliers; null for the start of their range.",
-            "format": "int32"
-          },
-          "taxDayColumns": {
-            "type": "boolean"
-          }
-        },
-        "description": "The settings of the export (\u0060PUT datev/settings\u0060)."
-      },
-      "DatevSource": {
-        "enum": [
-          "Invoices",
-          "SupplierInvoices",
-          "Payments",
-          "SupplierPayments"
-        ],
-        "description": "What an export takes. Stored and sent as text."
-      },
-      "DatevSourceDto": {
-        "required": [
-          "source",
-          "records",
-          "bookings",
-          "total"
-        ],
-        "type": "object",
-        "properties": {
-          "source": {
-            "description": "The source.",
-            "$ref": "#/components/schemas/DatevSource"
-          },
-          "records": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many documents or payments.",
-            "format": "int32"
-          },
-          "bookings": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many bookings they give.",
-            "format": "int32"
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What the documents add up to, or the money that moved.",
-            "format": "double"
-          }
-        },
-        "description": "What a source gives."
-      },
-      "DatevTemplateInput": {
-        "required": [
-          "chart"
-        ],
-        "type": "object",
-        "properties": {
-          "chart": {
-            "description": "The template; DatevChart.None takes every account away.",
-            "$ref": "#/components/schemas/DatevChart"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The long DatevSettingsDto.AccountsRevision one saw; null checks nothing.",
-            "format": "int64"
-          }
-        },
-        "description": "Which template to take (\u0060POST datev/accounts/template\u0060)."
       },
       "DeliveryDto": {
         "required": [
@@ -30118,75 +29007,6 @@
         },
         "description": "The server of MeDto."
       },
-      "MilestoneDto": {
-        "required": [
-          "id",
-          "name",
-          "dueDate",
-          "doneDate"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The milestone.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it is planned for.",
-            "format": "date"
-          },
-          "doneDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it was reached; null while it is open.",
-            "format": "date"
-          }
-        },
-        "description": "A milestone of a project."
-      },
-      "MilestoneInput": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its name."
-          },
-          "dueDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day it is planned for.",
-            "format": "date"
-          },
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id the client chose: one the project has already is not added again. Null lets the server choose.",
-            "format": "uuid"
-          }
-        },
-        "description": "What makes a milestone."
-      },
       "ModuleEnableInput": {
         "required": [
           "withRequirements"
@@ -30996,6 +29816,83 @@
         },
         "description": "What is ordered, received and open of a line of an order; no price."
       },
+      "OrderComponentDto": {
+        "required": [
+          "componentId"
+        ],
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "componentNumber": {
+            "type": "string"
+          },
+          "componentName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the bill says for the ordered quantity.",
+            "format": "double"
+          },
+          "actualQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What it really takes, over the whole order.",
+            "format": "double"
+          },
+          "consumedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What was taken with what is done already.",
+            "format": "double"
+          },
+          "onHand": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What is in stock over every location; null for an article the stock keeps no count of.",
+            "format": "double"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What of it nobody else holds: this order may take it. Null like decimal? OrderComponentDto.OnHand.",
+            "format": "double"
+          },
+          "isShort": {
+            "type": "boolean",
+            "description": "Whether what is still needed is more than what is available."
+          },
+          "hasBom": {
+            "type": "boolean",
+            "description": "Whether the component has a bill of materials itself."
+          }
+        },
+        "description": "A component of an order: what it needs, what it took, what is there."
+      },
       "OrderInvoiceInput": {
         "type": "object",
         "properties": {
@@ -31318,7 +30215,7 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfDatevExportDto": {
+      "PageResultOfBomDto": {
         "required": [
           "items",
           "total",
@@ -31331,7 +30228,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DatevExportDto"
+              "$ref": "#/components/schemas/BomDto"
             },
             "description": "The rows of this page."
           },
@@ -31968,7 +30865,7 @@
         },
         "description": "One page of a list."
       },
-      "PageResultOfProjectDto": {
+      "PageResultOfProductionOrderDto": {
         "required": [
           "items",
           "total",
@@ -31981,7 +30878,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ProjectDto"
+              "$ref": "#/components/schemas/ProductionOrderDto"
             },
             "description": "The rows of this page."
           },
@@ -32567,71 +31464,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SupplierConditionDto"
-            },
-            "description": "The rows of this page."
-          },
-          "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "All rows the list has without a filter.",
-            "format": "int32"
-          },
-          "matching": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows that match the filter (equal to Total without one).",
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The page, from 1.",
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The rows of a page.",
-            "format": "int32"
-          },
-          "pages": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The pages of the matching rows (at least 1).",
-            "format": "int32"
-          }
-        },
-        "description": "One page of a list."
-      },
-      "PageResultOfTimeEntryDto": {
-        "required": [
-          "items",
-          "total",
-          "matching",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TimeEntryDto"
             },
             "description": "The rows of this page."
           },
@@ -33578,6 +32410,331 @@
         },
         "description": "A document in another price mode (\u0060POST price-mode\u0060)."
       },
+      "ProductionConsumptionDto": {
+        "required": [
+          "itemId",
+          "itemNumber",
+          "itemName",
+          "unit",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "numbers": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The serial numbers or batches that were taken, in words; null for none, and in an event."
+          }
+        },
+        "description": "What was taken of a component."
+      },
+      "ProductionOrderDto": {
+        "required": [
+          "id",
+          "number",
+          "itemId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemNumber": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much was ordered.",
+            "format": "double"
+          },
+          "completedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How much was made.",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductionStatus"
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "completedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "description": "Whether it is open and its day is over."
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a piece cost, over everything that was made; null when nobody knows, in the list, and for whoever may not see purchase prices.",
+            "format": "double"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cancelReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bomChanged": {
+            "type": "boolean",
+            "description": "Whether the bill of materials was changed since: a planned order can take it anew."
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderComponentDto"
+            },
+            "description": "The components; empty in the list."
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductionOutputDto"
+            },
+            "description": "What was reported as done, the oldest first; empty in the list."
+          }
+        },
+        "description": "An order to make an article from its components."
+      },
+      "ProductionOrderInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a new order; the same one twice makes one order. Null for any.",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The article; it needs a bill of materials and stays with the order.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plannedStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it has to be done; not before the start.",
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A new order, or the changes of a planned one."
+      },
+      "ProductionOutputDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "isFinal": {
+            "type": "boolean",
+            "description": "Whether it ended the order."
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What a piece cost by its components when it was booked; null when nobody knows, and for whoever may not see purchase prices.",
+            "format": "double"
+          },
+          "booksStock": {
+            "type": "boolean",
+            "description": "Whether the stock books it (the setting \u0060production.bookStock\u0060 when it was reported)."
+          },
+          "isBooked": {
+            "type": "boolean",
+            "description": "Whether the stock has it by now, also that it was taken back."
+          },
+          "reversedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day it was taken back; null while it stands.",
+            "format": "date"
+          },
+          "reverseReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numbers": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The serial numbers or batches of what was made, in words; null for none."
+          },
+          "consumed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductionConsumptionDto"
+            },
+            "description": "What it took of each component."
+          }
+        },
+        "description": "Pieces of an order that were reported as done."
+      },
+      "ProductionReasonInput": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Why an order is given up, or what was made is taken back."
+      },
+      "ProductionStatus": {
+        "enum": [
+          "Planned",
+          "Started",
+          "Completed",
+          "Cancelled"
+        ],
+        "description": "Where an order of the production stands."
+      },
       "ProfileInput": {
         "type": "object",
         "properties": {
@@ -33610,439 +32767,6 @@
           }
         },
         "description": "What a person sets of its own account (\u0060/Account/Profile\u0060, \u0060PUT account\u0060)."
-      },
-      "ProjectChoiceDto": {
-        "required": [
-          "id",
-          "number",
-          "name",
-          "contactName"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The project.",
-            "format": "uuid"
-          },
-          "number": {
-            "type": "string",
-            "description": "Its number."
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer; null for none, and for who may not read projects."
-          }
-        },
-        "description": "A project to book hours on, in short."
-      },
-      "ProjectDto": {
-        "required": [
-          "id",
-          "number",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The id of the project (its \u0060AppId\u0060).",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The revision: give it back when changing or deleting.",
-            "format": "int64"
-          },
-          "number": {
-            "type": "string",
-            "description": "The number (\u0060P-00001\u0060), given by the server."
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ProjectStatus"
-          },
-          "takesHours": {
-            "type": "boolean",
-            "description": "Whether hours can be booked on it now."
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer (a contact); null for a project of the company itself.",
-            "format": "uuid"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of the customer when the project was saved last."
-          },
-          "managerId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who leads it (\u0060BizActor.PersonId\u0060).",
-            "format": "int64"
-          },
-          "managerName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The name of who leads it; null when it is no member of the company any more."
-          },
-          "startDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "endDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "budgetHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The budget in hours; null for none.",
-            "format": "double"
-          },
-          "budgetAmount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The budget in money without tax; null for none, and for who does not see money.",
-            "format": "double"
-          },
-          "hourlyRate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The project\u0027s own price of an hour without tax; null for the one of the settings, and for who does not see money.",
-            "format": "double"
-          },
-          "rate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The price of an hour that counts: the project\u0027s own, else the one of the settings; null for none, and for who does not see money.",
-            "format": "double"
-          },
-          "itemId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The service whose name and tax rate a line of the invoice takes, its unit is always the hour; null for none.",
-            "format": "uuid"
-          },
-          "bookedHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "All hours booked.",
-            "format": "double"
-          },
-          "billableHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Those of them the customer pays.",
-            "format": "double"
-          },
-          "unbilledHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Billable hours that stand on no invoice and no draft.",
-            "format": "double"
-          },
-          "usedPercent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The booked hours in percent of the budget, cut off to whole ones; null without a budget of hours.",
-            "format": "int32"
-          },
-          "value": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What the billable hours are worth without tax; null without a rate, and for who does not see money.",
-            "format": "double"
-          },
-          "unbilledValue": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "What the unbilled hours are worth without tax; null like decimal? ProjectDto.Value.",
-            "format": "double"
-          },
-          "amountPercent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "decimal? ProjectDto.Value in percent of the budget in money, cut off to whole ones; null without one, and for who does not see money.",
-            "format": "int32"
-          },
-          "isOverBudget": {
-            "type": "boolean",
-            "description": "Whether a budget is used up and more (the one in money only for who sees money)."
-          },
-          "milestonesDone": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many milestones are done.",
-            "format": "int32"
-          },
-          "milestoneCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "How many milestones there are.",
-            "format": "int32"
-          },
-          "milestones": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MilestoneDto"
-            },
-            "description": "The milestones by their day; empty in a list."
-          },
-          "customFields": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The custom fields of the kind \u0060projects.project\u0060; null without values and in a list.",
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            ]
-          },
-          "created": {
-            "type": "string",
-            "description": "When the project was created (UTC).",
-            "format": "date-time"
-          },
-          "updated": {
-            "type": "string",
-            "description": "When the project last changed (UTC).",
-            "format": "date-time"
-          }
-        },
-        "description": "A project as pages and the API see it."
-      },
-      "ProjectInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id the client chose for a new project; null lets the server choose.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision the client saw; null does not check.",
-            "format": "int64"
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "status": {
-            "$ref": "#/components/schemas/ProjectStatus"
-          },
-          "contactId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The customer, a contact of the module contacts.",
-            "format": "uuid"
-          },
-          "managerId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who leads it: a member of the company.",
-            "format": "int64"
-          },
-          "startDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "endDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "budgetHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "budgetAmount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The budget in money, without tax.",
-            "format": "double"
-          },
-          "hourlyRate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "description": "The price of an hour without tax, more than 0; null for the one of the settings. Free hours are booked as not billable.",
-            "format": "double"
-          },
-          "itemId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The service a line of the invoice takes its name and tax rate from; its unit is always the hour.",
-            "format": "uuid"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "customFields": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The custom fields; left out, they stay as they are.",
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            ]
-          }
-        },
-        "description": "What makes a project: to create one (the server gives the number) or to change one."
-      },
-      "ProjectRevisionInput": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision that was read; null does not check.",
-            "format": "int64"
-          }
-        },
-        "description": "A change that was made against Revision."
-      },
-      "ProjectStatus": {
-        "enum": [
-          "Planned",
-          "Active",
-          "OnHold",
-          "Completed",
-          "Cancelled"
-        ],
-        "description": "Where a project stands."
       },
       "ProposedAllocationDto": {
         "required": [
@@ -36135,12 +34859,19 @@
             "type": "string",
             "format": "uuid"
           },
+          "referenceType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What holds the goods (E-08): an order (\u0060sales.order\u0060), an order of the production (\u0060production.order\u0060); null for whoever may not read it."
+          },
           "orderId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The order (\u0060sales.order\u0060); null for whoever may not read orders.",
+            "description": "The record of string? ReservationDto.ReferenceType; null for whoever may not read it.",
             "format": "uuid"
           },
           "orderNumber": {
@@ -40364,325 +39095,6 @@
         },
         "description": "An amount at one tax case and rate: of a document, or the part of a cash discount that belongs to it."
       },
-      "TimeDayDto": {
-        "required": [
-          "date",
-          "hours",
-          "entries"
-        ],
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "The day.",
-            "format": "date"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "Its hours.",
-            "format": "double"
-          },
-          "entries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TimeEntryDto"
-            },
-            "description": "Its entries in the order they were booked."
-          }
-        },
-        "description": "A day of a week."
-      },
-      "TimeEntryDto": {
-        "required": [
-          "id",
-          "projectId",
-          "projectNumber",
-          "projectName",
-          "personName"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectNumber": {
-            "type": "string"
-          },
-          "projectName": {
-            "type": "string"
-          },
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "personName": {
-            "type": "string"
-          },
-          "workDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "billable": {
-            "type": "boolean"
-          },
-          "state": {
-            "$ref": "#/components/schemas/TimeEntryState"
-          },
-          "canChange": {
-            "type": "boolean",
-            "description": "Whether the one who asks may change or remove it now."
-          }
-        },
-        "description": "Hours a person worked on a project on a day."
-      },
-      "TimeEntryState": {
-        "enum": [
-          "Open",
-          "NotBillable",
-          "Drafted",
-          "Billed"
-        ],
-        "description": "Where the hours of an entry stand."
-      },
-      "TimeGrouping": {
-        "enum": [
-          "Total",
-          "PerPerson",
-          "PerEntry"
-        ],
-        "description": "How the hours of a project become the lines of an invoice."
-      },
-      "TimeInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id the client chose for a new entry; null lets the server choose.",
-            "format": "uuid"
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The revision the client saw; null does not check.",
-            "format": "int64"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "workDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The day; null for today.",
-            "format": "date"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The hours in quarters, more than 0 and at most 24.",
-            "format": "double"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "billable": {
-            "type": "boolean",
-            "description": "Whether the customer pays them."
-          },
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Who worked them; null for the one who books. Somebody else\u0027s need the right \u0060projects.write\u0060.",
-            "format": "int64"
-          }
-        },
-        "description": "What makes an entry."
-      },
-      "TimerDto": {
-        "required": [
-          "projectId",
-          "projectNumber",
-          "projectName",
-          "started",
-          "hours",
-          "description",
-          "billable",
-          "isForgotten"
-        ],
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "description": "The project it runs on.",
-            "format": "uuid"
-          },
-          "projectNumber": {
-            "type": "string",
-            "description": "Its number."
-          },
-          "projectName": {
-            "type": "string",
-            "description": "Its name."
-          },
-          "started": {
-            "type": "string",
-            "description": "Since when it runs (UTC).",
-            "format": "date-time"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "What it would book now, in quarters of an hour.",
-            "format": "double"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What is done."
-          },
-          "billable": {
-            "type": "boolean",
-            "description": "Whether the customer pays it."
-          },
-          "isForgotten": {
-            "type": "boolean",
-            "description": "It runs longer than anybody works: the hours are booked by hand."
-          },
-          "day": {
-            "type": "string",
-            "description": "The day of the company it was started on.",
-            "format": "date"
-          }
-        },
-        "description": "The stopwatch of a person: at most one runs."
-      },
-      "TimerInput": {
-        "required": [
-          "projectId"
-        ],
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "description": "The project.",
-            "format": "uuid"
-          },
-          "description": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What is done."
-          },
-          "billable": {
-            "type": "boolean",
-            "description": "Whether the customer pays it.",
-            "default": true
-          }
-        },
-        "description": "What a stopwatch starts with."
-      },
-      "TimeWeekDto": {
-        "required": [
-          "personId",
-          "monday",
-          "hours",
-          "days"
-        ],
-        "type": "object",
-        "properties": {
-          "personId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "The person.",
-            "format": "int64"
-          },
-          "monday": {
-            "type": "string",
-            "description": "The first day.",
-            "format": "date"
-          },
-          "hours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "description": "The hours of the week.",
-            "format": "double"
-          },
-          "days": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TimeDayDto"
-            },
-            "description": "The seven days, also those without hours."
-          }
-        },
-        "description": "A week of a person: Monday to Sunday."
-      },
       "TodoInput": {
         "required": [
           "title"
@@ -42572,6 +40984,9 @@
       "name": "stock"
     },
     {
+      "name": "production"
+    },
+    {
       "name": "purchasing"
     },
     {
@@ -42591,9 +41006,6 @@
     },
     {
       "name": "documents"
-    },
-    {
-      "name": "projects"
     },
     {
       "name": "staff"

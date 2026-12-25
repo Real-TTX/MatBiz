@@ -17,8 +17,8 @@ internal sealed class ProductionDemo(BomService boms, ProductionOrderService ord
     /// <summary>The article that is made.</summary>
     internal const string Made = "A-00118";
 
-    /// <summary>What it is made of.</summary>
-    internal static readonly (string Number, decimal Quantity)[] Parts = [("A-00142", 2m), ("A-00300-01", 1m)];
+    /// <summary>What it is made of; of an article with variants the first one.</summary>
+    internal static readonly (string Number, decimal Quantity)[] Parts = [("A-00142", 2m), ("A-00300", 1m)];
 
     /// <summary>After the opening stock (250) and what the module tracking makes of it (255).</summary>
     public int Order => 265;
@@ -45,7 +45,7 @@ internal sealed class ProductionDemo(BomService boms, ProductionOrderService ord
         {
             if (await ItemAsync(number) is { } part)
             {
-                lines.Add(new BomLineInput(part, quantity));
+                lines.Add(new BomLineInput((await items.VariantsAsync(part, ct)).FirstOrDefault()?.AppId ?? part, quantity));
             }
         }
 

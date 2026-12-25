@@ -4,6 +4,7 @@ using MatBiz.Contracts.Lists;
 using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Production;
 using MatBiz.Kernel.Demo;
+using MatBiz.Kernel.Modules;
 using MatBiz.Production;
 using MatBiz.Production.Business;
 using MatBiz.Tests.Filing;
@@ -71,7 +72,7 @@ public sealed class ProductionAccessTests(ProductionFactory app)
         var order = await app.StartedAsync(admin, made, 2m);
         using var client = app.ClientAs(admin);
         Assert.Contains("/production", await client.AssertPageAsync("/"), StringComparison.Ordinal);
-        Assert.Equal("module_required", await CodeAsync(() => app.SwitchOffAsync(admin, ModuleIds.Stock)));
+        Assert.Equal("module_required_by", await CodeAsync(() => app.AsAsync(admin, sp => sp.GetRequiredService<ModuleSwitchService>().DisableAsync(ModuleIds.Stock))));
 
         await app.SwitchOffAsync(admin, ModuleIds.Production);
         await app.DispatchAsync();

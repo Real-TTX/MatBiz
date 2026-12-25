@@ -67,7 +67,7 @@ public sealed class BomRulesTests
     public void A_piece_costs_what_its_components_cost_or_nobody_knows()
     {
         Assert.Equal(17.5m, BomRules.UnitCost([(8m, 4m), (1m, 3m)], 2m));
-        Assert.Equal(0.3333m, BomRules.UnitCost([(1m, 1m)], 3m));
+        Assert.Equal(0.333333m, BomRules.UnitCost([(1m, 1m)], 3m));
         Assert.Null(BomRules.UnitCost([(8m, 4m), (1m, null)], 2m));
         Assert.Equal(16m, BomRules.UnitCost([(8m, 4m), (0m, null)], 2m));
         Assert.Null(BomRules.UnitCost([(8m, 4m)], 0m));

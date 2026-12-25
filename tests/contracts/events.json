@@ -2370,10 +2370,10 @@
     ]
   },
   {
-    "type": "projects.budget.reached",
+    "type": "production.order.cancelled",
     "version": 1,
-    "moduleId": "projects",
-    "descriptionKey": "projects.Event.BudgetReached",
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Cancelled",
     "fields": [
       {
         "name": "id",
@@ -2386,104 +2386,28 @@
         "nullable": false
       },
       {
-        "name": "name",
+        "name": "itemId",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "threshold",
-        "type": "integer",
-        "nullable": false
-      },
-      {
-        "name": "hoursPercent",
-        "type": "integer",
-        "nullable": true
-      },
-      {
-        "name": "amountPercent",
-        "type": "integer",
-        "nullable": true
-      }
-    ]
-  },
-  {
-    "type": "projects.project.billed",
-    "version": 1,
-    "moduleId": "projects",
-    "descriptionKey": "projects.Event.Billed",
-    "fields": [
-      {
-        "name": "id",
+        "name": "itemNumber",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "number",
+        "name": "itemName",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "name",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "runId",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "documentId",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "fromDate",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "toDate",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "hours",
+        "name": "quantity",
         "type": "number",
         "nullable": false
       },
       {
-        "name": "amount",
+        "name": "completedQuantity",
         "type": "number",
-        "nullable": false
-      },
-      {
-        "name": "currency",
-        "type": "string",
-        "nullable": false
-      }
-    ]
-  },
-  {
-    "type": "projects.project.completed",
-    "version": 1,
-    "moduleId": "projects",
-    "descriptionKey": "projects.Event.Completed",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "number",
-        "type": "string",
-        "nullable": false
-      },
-      {
-        "name": "name",
-        "type": "string",
         "nullable": false
       },
       {
@@ -2492,32 +2416,32 @@
         "nullable": false
       },
       {
-        "name": "contactId",
+        "name": "dueDate",
         "type": "string",
         "nullable": true
       },
       {
-        "name": "contactName",
+        "name": "outputId",
         "type": "string",
         "nullable": true
       },
       {
-        "name": "budgetHours",
+        "name": "outputQuantity",
         "type": "number",
-        "nullable": true
+        "nullable": false
       },
       {
-        "name": "bookedHours",
-        "type": "number",
+        "name": "consumed",
+        "type": "array",
         "nullable": false
       }
     ]
   },
   {
-    "type": "projects.project.created",
+    "type": "production.order.completed",
     "version": 1,
-    "moduleId": "projects",
-    "descriptionKey": "projects.Event.Created",
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Completed",
     "fields": [
       {
         "name": "id",
@@ -2530,8 +2454,28 @@
         "nullable": false
       },
       {
-        "name": "name",
+        "name": "itemId",
         "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "completedQuantity",
+        "type": "number",
         "nullable": false
       },
       {
@@ -2540,32 +2484,32 @@
         "nullable": false
       },
       {
-        "name": "contactId",
+        "name": "dueDate",
         "type": "string",
         "nullable": true
       },
       {
-        "name": "contactName",
+        "name": "outputId",
         "type": "string",
         "nullable": true
       },
       {
-        "name": "budgetHours",
+        "name": "outputQuantity",
         "type": "number",
-        "nullable": true
+        "nullable": false
       },
       {
-        "name": "bookedHours",
-        "type": "number",
+        "name": "consumed",
+        "type": "array",
         "nullable": false
       }
     ]
   },
   {
-    "type": "projects.project.updated",
+    "type": "production.order.created",
     "version": 1,
-    "moduleId": "projects",
-    "descriptionKey": "projects.Event.Updated",
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Created",
     "fields": [
       {
         "name": "id",
@@ -2578,8 +2522,28 @@
         "nullable": false
       },
       {
-        "name": "name",
+        "name": "itemId",
         "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "completedQuantity",
+        "type": "number",
         "nullable": false
       },
       {
@@ -2588,32 +2552,32 @@
         "nullable": false
       },
       {
-        "name": "contactId",
+        "name": "dueDate",
         "type": "string",
         "nullable": true
       },
       {
-        "name": "contactName",
+        "name": "outputId",
         "type": "string",
         "nullable": true
       },
       {
-        "name": "budgetHours",
+        "name": "outputQuantity",
         "type": "number",
-        "nullable": true
+        "nullable": false
       },
       {
-        "name": "bookedHours",
-        "type": "number",
+        "name": "consumed",
+        "type": "array",
         "nullable": false
       }
     ]
   },
   {
-    "type": "projects.time.booked",
+    "type": "production.order.produced",
     "version": 1,
-    "moduleId": "projects",
-    "descriptionKey": "projects.Event.TimeBooked",
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Produced",
     "fields": [
       {
         "name": "id",
@@ -2621,39 +2585,263 @@
         "nullable": false
       },
       {
-        "name": "projectId",
+        "name": "number",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "projectNumber",
+        "name": "itemId",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "personId",
-        "type": "integer",
-        "nullable": false
-      },
-      {
-        "name": "workDate",
+        "name": "itemNumber",
         "type": "string",
         "nullable": false
       },
       {
-        "name": "hours",
+        "name": "itemName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
         "type": "number",
         "nullable": false
       },
       {
-        "name": "billable",
-        "type": "boolean",
+        "name": "completedQuantity",
+        "type": "number",
         "nullable": false
       },
       {
-        "name": "description",
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
         "type": "string",
         "nullable": true
+      },
+      {
+        "name": "outputId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "consumed",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "production.order.reversed",
+    "version": 1,
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Reversed",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "completedQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "consumed",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "production.order.started",
+    "version": 1,
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Started",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "completedQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "consumed",
+        "type": "array",
+        "nullable": false
+      }
+    ]
+  },
+  {
+    "type": "production.order.updated",
+    "version": 1,
+    "moduleId": "production",
+    "descriptionKey": "production.Event.Updated",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "number",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemId",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemNumber",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "completedQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dueDate",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputId",
+        "type": "string",
+        "nullable": true
+      },
+      {
+        "name": "outputQuantity",
+        "type": "number",
+        "nullable": false
+      },
+      {
+        "name": "consumed",
+        "type": "array",
+        "nullable": false
       }
     ]
   },

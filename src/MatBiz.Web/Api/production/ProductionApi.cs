@@ -24,9 +24,8 @@ public sealed class ProductionApi : IModuleApi
     public void Map(RouteGroupBuilder module)
     {
         ArgumentNullException.ThrowIfNull(module);
-        var group = module.MapGroup("/production");
-        MapBoms(group.MapGroup("/boms"));
-        MapOrders(group.MapGroup("/orders"));
+        MapBoms(module.MapGroup("/boms"));
+        MapOrders(module.MapGroup("/orders"));
     }
 
     private static void MapBoms(RouteGroupBuilder group)
