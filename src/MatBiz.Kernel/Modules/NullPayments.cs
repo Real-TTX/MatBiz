@@ -25,6 +25,9 @@ public sealed class NullReceivablesReader : IReceivablesReader
 
     public Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsAsync(DateOnly from, DateOnly to, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ReceivedPaymentDto>>([]);
 
+    public Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsOfAsync(IReadOnlyCollection<Guid> documents, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<ReceivedPaymentDto>>([]);
+
     public Task<IReadOnlyList<OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<OpenItemDto>>([]);
 
     public Task<IReadOnlyDictionary<int, string>> DunningNamesAsync(CancellationToken ct = default) =>

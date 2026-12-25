@@ -2215,6 +2215,11 @@
         "nullable": false
       },
       {
+        "name": "bookedAt",
+        "type": "date-time",
+        "nullable": true
+      },
+      {
         "name": "amount",
         "type": "number",
         "nullable": false
@@ -2296,6 +2301,11 @@
         "name": "date",
         "type": "string",
         "nullable": false
+      },
+      {
+        "name": "bookedAt",
+        "type": "date-time",
+        "nullable": true
       },
       {
         "name": "amount",

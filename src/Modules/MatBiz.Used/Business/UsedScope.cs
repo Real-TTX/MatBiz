@@ -118,11 +118,23 @@ internal static class UsedError
     /// <summary>A line under the margin scheme with a quantity below zero.</summary>
     public const string MarginNegative = "used_margin_negative";
 
+    /// <summary>A line under the margin scheme on an export (a notice).</summary>
+    public const string MarginExport = "used_margin_export";
+
     /// <summary>A part of a single piece is taken back.</summary>
     public const string PartOfPiece = "used_part_of_piece";
 
     /// <summary>A voucher over a single piece another voucher brought in already.</summary>
     public const string PieceInStock = "used_piece_in_stock";
+
+    /// <summary>A voucher with another price for several of a kind under the margin scheme: their margins would no longer be right.</summary>
+    public const string OtherPrice = "used_other_price";
+
+    /// <summary>A voucher with a price below zero or beyond every amount.</summary>
+    public const string VoucherPrice = "used_voucher_price";
+
+    /// <summary>A voucher over a piece that cost nothing (a notice).</summary>
+    public const string VoucherWithoutPrice = "used_voucher_without_price";
 
     public static BizException Of(string code, string key, string? field, params object[] args) => new(code, key, args) { Field = field };
 

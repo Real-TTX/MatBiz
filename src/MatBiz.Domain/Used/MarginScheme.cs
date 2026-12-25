@@ -39,6 +39,13 @@ public sealed record MarginAmounts(decimal Quantity, decimal SalePrice, decimal 
             MarginNet - before.MarginNet,
             MarginVat - before.MarginVat);
     }
+
+    /// <summary>Both together.</summary>
+    public MarginAmounts Plus(MarginAmounts other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Less(Zero.Less(other));
+    }
 }
 
 /// <summary>

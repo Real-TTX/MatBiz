@@ -75,6 +75,7 @@ namespace MatBiz.Used.Data.Migrations
                     MarginNet = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     MarginVat = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     RatePercent = table.Column<decimal>(type: "numeric(9,4)", nullable: false),
+                    VoucherAppId = table.Column<Guid>(type: "uuid", nullable: true),
                     AppId = table.Column<Guid>(type: "uuid", nullable: false),
                     Revision = table.Column<long>(type: "bigint", nullable: false),
                     CreateDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -259,6 +260,13 @@ namespace MatBiz.Used.Data.Migrations
                 schema: "used",
                 table: "MarginRecord",
                 columns: new[] { "CompanyId", "SupplyDate" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MarginRecord_CompanyId_VoucherAppId",
+                schema: "used",
+                table: "MarginRecord",
+                columns: new[] { "CompanyId", "VoucherAppId" },
+                filter: "\"VoucherAppId\" IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessage_EventId",

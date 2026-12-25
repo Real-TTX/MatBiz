@@ -84,6 +84,9 @@ public sealed record ReceivedPaymentDto
     /// <summary>Its day.</summary>
     public DateOnly Date { get; init; }
 
+    /// <summary>When it was written (UTC); null in the event of the booking itself, whose envelope says it.</summary>
+    public DateTime? BookedAt { get; init; }
+
     /// <summary>The money: above zero when it came in, below when it was given back, zero when none moved.</summary>
     public decimal Amount { get; init; }
 

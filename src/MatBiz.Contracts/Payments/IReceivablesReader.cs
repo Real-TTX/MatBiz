@@ -18,6 +18,12 @@ public interface IReceivablesReader
     Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
 
     /// <summary>
+    /// Every booking that names one of <paramref name="documents"/> (invoices or credit notes), whole and in the order they were made, reversals with the other
+    /// signs; like <see cref="PaymentsAsync"/> without what was paid before the module was switched on.
+    /// </summary>
+    Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsOfAsync(IReadOnlyCollection<Guid> documents, CancellationToken ct = default);
+
+    /// <summary>
     /// What is open now of the documents dated until <paramref name="asOf"/> (null for all), credits with a negative amount, the oldest due first. It is the state
     /// of now, not that of the day.
     /// </summary>

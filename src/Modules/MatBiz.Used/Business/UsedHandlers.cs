@@ -6,6 +6,7 @@ using MatBiz.Contracts.Payments;
 using MatBiz.Contracts.Used;
 using MatBiz.Domain;
 using MatBiz.Domain.Documents;
+using MatBiz.Domain.Tax;
 using MatBiz.Kernel.Documents;
 using MatBiz.Kernel.Events;
 using MatBiz.Used.Models;
@@ -29,7 +30,7 @@ internal sealed class UsedIssueStep(UsedScope scope, MarginBook book) : IDocumen
 
         await using var db = await scope.JoinAsync(context.Connection, context.Transaction, ct);
         await MarginBook.HoldAsync(db, ct);
-        await book.DocumentAsync(db, context.Document, issuing: true, ct);
+        await book.IssuingAsync(db, context.Document, ct);
     }
 }
 
@@ -44,7 +45,7 @@ internal sealed class MarginHandler(MarginBook book) : IEventHandler
         ArgumentNullException.ThrowIfNull(envelope);
         return envelope.Type switch
         {
-            PaymentsEvents.PaymentRecorded or PaymentsEvents.PaymentReversed => book.PaymentAsync(envelope.DataAs<ReceivedPaymentDto>(), ct),
+            PaymentsEvents.PaymentRecorded or PaymentsEvents.PaymentReversed => book.PaymentAsync(envelope.DataAs<ReceivedPaymentDto>(), envelope.OccurredUtc, ct),
             UsedEvents.VoucherIssued => book.FillAsync(null, ct),
             _ => book.DocumentAsync(envelope.DataAs<InvoiceEvent>().AppId, ct),
         };
@@ -74,21 +75,39 @@ internal sealed class VoucherHandler(UsedScope scope) : IDocumentTypeHandler
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>What one piece of each item cost: the amounts of its lines after every discount, over their quantities.</summary>
-    internal static Dictionary<Guid, decimal> Prices(DocumentDto voucher)
+    /// <summary>What a voucher brings of an item.</summary>
+    /// <param name="Quantity">How many pieces.</param>
+    /// <param name="Amount">What they cost together, after every discount.</param>
+    internal readonly record struct Bought(decimal Quantity, decimal Amount)
+    {
+        /// <summary>What one of them cost.</summary>
+        public decimal Price => Rounding.Commercial(Amount / Quantity, 4);
+    }
+
+    /// <summary>What a voucher brings of each item.</summary>
+    internal static Dictionary<Guid, Bought> Items(DocumentDto voucher)
     {
         var nets = MarginBook.Items(voucher).Select(l => l.TaxCase).Distinct().SelectMany(c => MarginBook.NetOf(voucher, c)).ToDictionary();
         return MarginBook.Items(voucher).Where(l => l.ItemId is not null && l.Quantity > 0m).GroupBy(l => l.ItemId!.Value)
-            .ToDictionary(g => g.Key, g => Rounding.Commercial(g.Sum(l => nets[l.Id]) / g.Sum(l => l.Quantity), 4));
+            .ToDictionary(g => g.Key, g => new Bought(g.Sum(l => l.Quantity), g.Sum(l => nets[l.Id])));
     }
+
+    /// <summary>
+    /// Whether a voucher would bring another price for an item that is no single piece and is sold under the margin scheme. Nobody knows which of its pieces are sold next,
+    /// so they all have one price; another purchase is an item of its own. The known price is the same one when it gives the amount of the voucher, to the cent.
+    /// </summary>
+    internal static bool IsOtherPrice(UsedItem? piece, Bought bought) =>
+        HasOnePrice(piece) && TaxMath.Round(piece!.PurchasePrice!.Value * bought.Quantity) != bought.Amount;
+
+    private static bool HasOnePrice(UsedItem? piece) => piece is { MarginScheme: true, IsUnique: false, PurchasePrice: not null };
 
     private async Task IssueAsync(Data.UsedDbContext db, DocumentTransitionContext context, CancellationToken ct)
     {
         var voucher = context.Document;
-        var prices = Prices(voucher);
-        var goods = (await scope.Items.FindManyAsync([.. prices.Keys], ct)).Where(i => i.Kind == ItemKind.Goods).ToDictionary(i => i.AppId);
-        var pieces = await db.UsedItem.Where(i => prices.Keys.Contains(i.AppId)).ToDictionaryAsync(i => i.AppId, ct);
-        foreach (var (id, price) in prices.Where(p => goods.ContainsKey(p.Key)))
+        var items = Items(voucher);
+        var goods = (await scope.Items.FindManyAsync([.. items.Keys], ct)).Where(i => i.Kind == ItemKind.Goods).ToDictionary(i => i.AppId);
+        var pieces = await db.UsedItem.Where(i => items.Keys.Contains(i.AppId)).ToDictionaryAsync(i => i.AppId, ct);
+        foreach (var (id, bought) in items.Where(p => goods.ContainsKey(p.Key)))
         {
             if (!pieces.TryGetValue(id, out var piece))
             {
@@ -99,6 +118,10 @@ internal sealed class VoucherHandler(UsedScope scope) : IDocumentTypeHandler
             else if (piece is { IsUnique: true, Status: UsedItemStatus.Available, VoucherAppId: not null })
             {
                 throw UsedError.Of(UsedError.PieceInStock, "used.Error.PieceInStock", "Lines", goods[id].Name, piece.VoucherNumber ?? string.Empty);
+            }
+            else if (IsOtherPrice(piece, bought))
+            {
+                throw UsedError.Of(UsedError.OtherPrice, "used.Problem.OtherPrice", "Lines");
             }
 
             db.Add(new VoucherLine
@@ -111,7 +134,8 @@ internal sealed class VoucherHandler(UsedScope scope) : IDocumentTypeHandler
                 sale.ClosedByVoucherAppId = voucher.Id;
             }
 
-            (piece.PurchasePrice, piece.PurchaseDate, piece.VoucherAppId, piece.VoucherNumber) = (price, voucher.DocumentDate, voucher.Id, voucher.Number);
+            (piece.PurchasePrice, piece.PurchaseDate, piece.VoucherAppId, piece.VoucherNumber) =
+                (HasOnePrice(piece) ? piece.PurchasePrice : bought.Price, voucher.DocumentDate, voucher.Id, voucher.Number);
             await MarginBook.FollowAsync(db, piece, ct);
         }
 
@@ -124,34 +148,39 @@ internal sealed class VoucherHandler(UsedScope scope) : IDocumentTypeHandler
         {
             line.Cancelled = true;
             var piece = await db.UsedItem.SingleAsync(i => i.AppId == line.ItemAppId, ct);
+
+            // its price stands in an entry of the margins, also when the company bought the piece again since, or the piece is sold: the invoice goes first
+            if ((piece.VoucherAppId == voucher.Id && piece.Status == UsedItemStatus.Sold) || await IsUsedAsync(db, voucher.Id, piece.AppId, ct))
+            {
+                throw UsedError.Of(UsedError.PieceSold, "used.Error.VoucherSold", "Lines", MarginBook.Items(voucher).First(l => l.ItemId == piece.AppId).Name);
+            }
+
+            Guid? next = null;
             if (piece.VoucherAppId == voucher.Id)
             {
-                // its price stands in an entry of the margins: the invoice goes first
-                if (piece.Status == UsedItemStatus.Sold || (!piece.IsUnique && await SoldSinceAsync(db, line, ct)))
-                {
-                    throw UsedError.Of(UsedError.PieceSold, "used.Error.VoucherSold", "Lines", MarginBook.Items(voucher).First(l => l.ItemId == piece.AppId).Name);
-                }
-
                 (piece.PurchasePrice, piece.PurchaseDate, piece.VoucherAppId, piece.VoucherNumber) = (line.BeforePrice, line.BeforeDate, line.BeforeVoucherAppId, line.BeforeVoucherNumber);
             }
             else if (await db.VoucherLine.SingleOrDefaultAsync(l => l.ItemAppId == line.ItemAppId && !l.Cancelled && l.BeforeVoucherAppId == voucher.Id, ct) is { } later)
             {
                 // a later voucher gave the price of today: it no longer comes after this one
                 (later.BeforePrice, later.BeforeDate, later.BeforeVoucherAppId, later.BeforeVoucherNumber) = (line.BeforePrice, line.BeforeDate, line.BeforeVoucherAppId, line.BeforeVoucherNumber);
+                next = later.VoucherAppId;
             }
 
+            // a sale from before this voucher is open again, unless a later voucher brought the piece in
             foreach (var sale in await db.PieceSale.Where(s => s.ClosedByVoucherAppId == voucher.Id && s.ItemAppId == line.ItemAppId).ToListAsync(ct))
             {
-                sale.ClosedByVoucherAppId = null;
+                sale.ClosedByVoucherAppId = next;
             }
 
             await MarginBook.FollowAsync(db, piece, ct);
         }
     }
 
-    private static async Task<bool> SoldSinceAsync(Data.UsedDbContext db, VoucherLine line, CancellationToken ct)
+    /// <summary>Whether a sale that is not taken back completely was booked with the price of the voucher.</summary>
+    private static async Task<bool> IsUsedAsync(Data.UsedDbContext db, Guid voucher, Guid item, CancellationToken ct)
     {
-        var sold = await db.MarginRecord.Where(r => r.ItemAppId == line.ItemAppId && r.Kind == MarginRecordKind.Sale && r.CreateDate >= line.CreateDate).Select(r => r.LineAppId).ToListAsync(ct);
-        return await db.MarginRecord.Where(r => sold.Contains(r.LineAppId)).SumAsync(r => r.Quantity, ct) != 0m;
+        var lines = await db.MarginRecord.Where(r => r.VoucherAppId == voucher && r.ItemAppId == item).Select(r => r.LineAppId).ToListAsync(ct);
+        return lines.Count > 0 && await db.MarginRecord.Where(r => lines.Contains(r.LineAppId)).GroupBy(r => r.LineAppId).AnyAsync(g => g.Sum(r => r.Quantity) != 0m, ct);
     }
 }

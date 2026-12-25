@@ -887,12 +887,15 @@ public sealed class PaymentService
     }
 
     /// <summary>The bookings of <paramref name="which"/> with everything the read contract says of them.</summary>
-    internal async Task<IReadOnlyList<ReceivedPaymentDto>> ReceivedAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
-    [
-        .. (await LoadAsync(p => p.PaymentDate >= from && p.PaymentDate <= to && p.Kind != PaymentKind.Opening, ct))
-            .OrderBy(p => p.Id)
-            .Select(p => PaymentMap.ToEvent(p, p.Reverses?.AppId, p.Origin?.AppId)),
-    ];
+    internal Task<IReadOnlyList<ReceivedPaymentDto>> ReceivedAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        ReceivedAsync(p => p.PaymentDate >= from && p.PaymentDate <= to && p.Kind != PaymentKind.Opening, ct);
+
+    /// <summary>The bookings that name one of <paramref name="documents"/>.</summary>
+    internal Task<IReadOnlyList<ReceivedPaymentDto>> ReceivedAsync(IReadOnlyCollection<Guid> documents, CancellationToken ct) =>
+        ReceivedAsync(p => p.Kind != PaymentKind.Opening && p.Allocations.Any(a => documents.Contains(a.OpenItem.DocumentAppId)), ct);
+
+    private async Task<IReadOnlyList<ReceivedPaymentDto>> ReceivedAsync(System.Linq.Expressions.Expression<Func<Payment, bool>> which, CancellationToken ct) =>
+        [.. (await LoadAsync(which, ct)).OrderBy(p => p.Id).Select(p => PaymentMap.ToEvent(p, p.Reverses?.AppId, p.Origin?.AppId))];
 
     private async Task<List<PaymentDto>> ToDtosAsync(List<Payment> payments, CancellationToken ct)
     {

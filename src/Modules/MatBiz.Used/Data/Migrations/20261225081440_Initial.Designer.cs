@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MatBiz.Used.Data.Migrations
 {
     [DbContext(typeof(UsedDbContext))]
-    [Migration("20261225064726_Initial")]
+    [Migration("20261225081440_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -274,6 +274,9 @@ namespace MatBiz.Used.Data.Migrations
                     b.Property<long?>("UpdateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("VoucherAppId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AppId")
@@ -286,6 +289,9 @@ namespace MatBiz.Used.Data.Migrations
                     b.HasIndex("CompanyId", "InvoiceAppId");
 
                     b.HasIndex("CompanyId", "SupplyDate");
+
+                    b.HasIndex("CompanyId", "VoucherAppId")
+                        .HasFilter("\"VoucherAppId\" IS NOT NULL");
 
                     b.HasIndex("CompanyId", "LineAppId", "SourceAppId")
                         .IsUnique();

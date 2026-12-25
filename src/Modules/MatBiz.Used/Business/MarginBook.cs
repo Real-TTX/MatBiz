@@ -14,10 +14,11 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBiz.Used.Business;
 
 /// <summary>
-/// The one place that writes sales of single pieces and margins. An invoice, its credit notes and the cash discounts of its payments are one family: each of them adds,
-/// line by line, the difference between what counts with it and what the entries before it add up to (<see cref="MarginScheme.State"/>), so the order in which they
-/// arrive does not matter and nothing is worked out anew from what a piece costs today. Everything may be asked twice: a line and its source have one entry.
-/// Whoever writes here holds the lock of the company (<see cref="HoldAsync"/>), so of two invoices for one piece exactly one is issued.
+/// The one place that writes sales of single pieces and margins. An invoice, its credit notes and the cash discounts of its payments are one family, and whatever of it
+/// is reported, the whole family is gone through in the order in which it happened (<see cref="MarginFamily"/>) and only what is missing is added: what is booked at once
+/// and what is caught up later give the same figures, and everything may be asked twice. An entry is the difference between what counts with it and what the entries before
+/// it add up to (<see cref="MarginScheme.State"/>); nothing is worked out anew from what a piece costs today. Whoever writes here holds the lock of the company
+/// (<see cref="HoldAsync"/>), so of two invoices for one piece exactly one is issued.
 /// </summary>
 internal sealed class MarginBook(UsedScope scope)
 {
@@ -27,20 +28,39 @@ internal sealed class MarginBook(UsedScope scope)
     // ------------------------------------------------------------------------------------------------------------- documents
 
     /// <summary>
-    /// Books an issued invoice or credit note. <paramref name="issuing"/>: it is being issued right now, so a piece that is sold already stops it; afterwards the
-    /// sale has happened and is written as it is.
+    /// Books an invoice or a credit note in the transaction of its issue. A piece that is sold already stops it. With a credit note the family is brought up to date, so a
+    /// cash discount from before it is booked before it.
     /// </summary>
-    public async Task DocumentAsync(UsedDbContext db, DocumentDto document, bool issuing, CancellationToken ct)
+    public async Task IssuingAsync(UsedDbContext db, DocumentDto document, CancellationToken ct)
     {
-        if (document.TypeId == InvoicingDocuments.Invoice && document.Kind == DocumentKind.Regular)
+        await BookPiecesAsync(db, document, issuing: true, ct);
+        if (IsInvoice(document))
+        {
+            await FamilyAsync(db, new Family(document, [], []), issuing: true, ct);
+        }
+        else if (document.CounterOfId is { } invoice && (await db.MarginRecord.AnyAsync(r => r.InvoiceAppId == invoice, ct) || await db.MarginGap.AnyAsync(g => g.DocumentAppId == invoice, ct)))
+        {
+            using var system = scope.AsSystem();
+            var known = await scope.Documents.IssuedAsync(new IssuedDocumentQuery(Types, Ids: await FamilyIdsAsync([invoice], ct)), ct);
+            foreach (var family in await FamiliesAsync([.. known.Where(d => d.Id != document.Id), document], ct))
+            {
+                await FamilyAsync(db, family, issuing: false, ct);
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>What a document does to the single pieces on it.</summary>
+    private async Task BookPiecesAsync(UsedDbContext db, DocumentDto document, bool issuing, CancellationToken ct)
+    {
+        if (IsInvoice(document))
         {
             await SoldAsync(db, document, issuing, ct);
-            await SaleAsync(db, document, ct);
         }
-        else if (document.TypeId == InvoicingDocuments.CreditNote && document.CounterOfId is { } invoice)
+        else if (document.TypeId == InvoicingDocuments.CreditNote && document.CounterOfId is not null)
         {
             await TakenBackAsync(db, document, ct);
-            await CreditAsync(db, document, invoice, ct);
         }
 
         await db.SaveChangesAsync(ct);
@@ -87,29 +107,68 @@ internal sealed class MarginBook(UsedScope scope)
         }
     }
 
-    /// <summary>The margins of the lines of an invoice; a line whose margin cannot be worked out is noted as a gap.</summary>
-    private async Task SaleAsync(UsedDbContext db, DocumentDto invoice, CancellationToken ct)
+    // ------------------------------------------------------------------------------------------------------------- margins
+
+    /// <summary>
+    /// Adds what is missing of a family: the sales of the invoice whose purchase price is known, then what its credit notes and cash discounts changed at them.
+    /// </summary>
+    private async Task FamilyAsync(UsedDbContext db, Family family, bool issuing, CancellationToken ct)
     {
-        var lines = Items(invoice).Where(l => l.TaxCase == TaxCaseKeys.Margin).ToList();
+        var invoice = family.Invoice;
+        var lines = MarginLines(invoice).ToList();
         if (lines.Count == 0)
         {
             return;
         }
 
-        var known = await db.MarginRecord.Where(r => r.InvoiceAppId == invoice.Id && r.Kind == MarginRecordKind.Sale).Select(r => r.LineAppId).ToListAsync(ct);
+        var prices = NetOf(invoice, TaxCaseKeys.Margin);
+        var booked = await db.MarginRecord.AsNoTracking().Where(r => r.InvoiceAppId == invoice.Id).OrderBy(r => r.Id).ToListAsync(ct);
+        booked.AddRange(await SalesAsync(db, family, lines, prices, [.. booked.Where(r => r.Kind == MarginRecordKind.Sale).Select(r => r.LineAppId)], issuing, ct));
+        var sales = booked.Where(r => r.Kind == MarginRecordKind.Sale).ToDictionary(r => r.LineAppId);
+        var notes = family.Notes.ToDictionary(n => n.Id);
+        var payments = family.Payments.ToDictionary(p => p.Id);
+        var missing = MarginFamily.Missing(
+            [.. lines.Select(l => new MarginFamilyLine(l.Id, l.Quantity, prices[l.Id], sales.TryGetValue(l.Id, out var s) ? new MarginSale(s.Quantity, s.SalePrice, s.PurchasePrice, s.RatePercent) : null))],
+            Facts(family, booked),
+            [.. booked.Select(r => new MarginEntry(r.SourceAppId, r.LineAppId, r.Discount, new MarginAmounts(r.Quantity, r.SalePrice, r.PurchasePrice, r.Margin, r.MarginNet, r.MarginVat)))]);
+        foreach (var entry in missing)
+        {
+            var sale = sales[entry.Line];
+            db.Add(Entry(notes.TryGetValue(entry.Source, out var note) ? Of(note, sale) : Of(payments[entry.Source], sale), sale, entry.Discount, entry.Amounts));
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// The entries of the sales that have none yet; a line whose margin cannot be worked out is noted as a gap, unless nothing is left of it. <paramref name="issuing"/>:
+    /// the invoice is being issued right now, so the price at the piece is that of the piece sold, whatever its day.
+    /// </summary>
+    private async Task<List<MarginRecord>> SalesAsync(
+        UsedDbContext db, Family family, List<DocumentLineDto> lines, Dictionary<Guid, decimal> prices, HashSet<Guid> known, bool issuing, CancellationToken ct)
+    {
+        var sales = new List<MarginRecord>();
+        if (lines.TrueForAll(l => known.Contains(l.Id)))
+        {
+            return sales;
+        }
+
+        var invoice = family.Invoice;
         var gaps = await db.MarginGap.Where(g => g.DocumentAppId == invoice.Id).ToDictionaryAsync(g => g.LineAppId, ct);
         var items = await PiecesAsync(db, lines, ct);
-        var prices = NetOf(invoice, TaxCaseKeys.Margin);
         var profile = await scope.Taxes.ForCompanyAsync(ct);
-        var smallBusiness = await scope.IsSmallBusinessAsync(ct);
+
+        // what the company was on the day of the invoice, as the invoice has it: it may have changed since
+        var smallBusiness = invoice.Seller?.SmallBusiness ?? await scope.IsSmallBusinessAsync(ct);
         var currency = await scope.CurrencyAsync(ct);
         foreach (var line in lines.Where(l => !known.Contains(l.Id)))
         {
             var gap = gaps.GetValueOrDefault(line.Id);
             var item = line.ItemId is { } id ? items.GetValueOrDefault(id) : null;
 
-            // a price from after the sale is that of another purchase of the piece
-            var piece = gap?.PurchasePrice ?? (item is { PurchasePrice: { } price } && !(item.PurchaseDate > invoice.DocumentDate) ? price : null);
+            // afterwards a price from after the sale is that of another purchase of the piece
+            var own = item is { PurchasePrice: not null } && (issuing || !(item.PurchaseDate > invoice.DocumentDate)) ? item : null;
+            var piece = gap?.PurchasePrice ?? own?.PurchasePrice;
             decimal? rate = smallBusiness ? 0m : line.RateClass is { } rateClass ? profile.Rate(rateClass, invoice.SupplyDate ?? invoice.DocumentDate)?.Percent : null;
             MarginGapReason? missing = invoice.Currency != currency ? MarginGapReason.Currency
                 : piece is null ? line.ItemId is null ? MarginGapReason.Item : MarginGapReason.PurchasePrice
@@ -117,6 +176,16 @@ internal sealed class MarginBook(UsedScope scope)
                 : null;
             if (missing is { } reason)
             {
+                if (IsSettled(family, line, reason))
+                {
+                    if (gap is not null)
+                    {
+                        db.Remove(gap);
+                    }
+
+                    continue;
+                }
+
                 if (gap is null)
                 {
                     gap = new MarginGap { DocumentAppId = invoice.Id, LineAppId = line.Id };
@@ -135,100 +204,57 @@ internal sealed class MarginBook(UsedScope scope)
             }
 
             var sale = new MarginSale(line.Quantity, prices[line.Id], TaxMath.Round(piece!.Value * line.Quantity), rate!.Value);
-            db.Add(Entry(
-                new MarginRecord
-                {
-                    Kind = MarginRecordKind.Sale, SourceAppId = invoice.Id, InvoiceAppId = invoice.Id, LineAppId = line.Id, DocumentAppId = invoice.Id, DocumentType = invoice.TypeId,
-                    DocumentNumber = invoice.Number, DocumentDate = invoice.DocumentDate, SupplyDate = SupplyOf(invoice), ItemAppId = line.ItemId, ItemNumber = line.ItemNumber,
-                    Name = Short(line.Name), RatePercent = sale.RatePercent,
-                },
-                MarginScheme.State(sale, sale.Quantity)));
-        }
-    }
-
-    /// <summary>A credit note (also the one of a cancellation) takes the entries of its invoice back, for as much as it takes back.</summary>
-    private static async Task CreditAsync(UsedDbContext db, DocumentDto note, Guid invoice, CancellationToken ct)
-    {
-        var entries = await db.MarginRecord.Where(r => r.InvoiceAppId == invoice).ToListAsync(ct);
-        foreach (var line in Items(note).Where(l => l.SourceLineId is not null))
-        {
-            Add(db, [.. entries.Where(e => e.LineAppId == line.SourceLineId)], note.Id, line.Quantity, 0m, first => new MarginRecord
+            var entry = new MarginRecord
             {
-                Kind = MarginRecordKind.CreditNote, SourceAppId = note.Id, InvoiceAppId = invoice, LineAppId = first.LineAppId, DocumentAppId = note.Id, DocumentType = note.TypeId,
-                DocumentNumber = note.Number, DocumentDate = note.DocumentDate, SupplyDate = SupplyOf(note),
-            });
+                Kind = MarginRecordKind.Sale, SourceAppId = invoice.Id, InvoiceAppId = invoice.Id, LineAppId = line.Id, DocumentAppId = invoice.Id, DocumentType = invoice.TypeId,
+                DocumentNumber = invoice.Number, DocumentDate = invoice.DocumentDate, SupplyDate = SupplyOf(invoice), ItemAppId = line.ItemId, ItemNumber = line.ItemNumber,
+                Name = Short(line.Name), RatePercent = sale.RatePercent, VoucherAppId = gap?.PurchasePrice is null ? own?.VoucherAppId : null,
+            };
+            db.Add(Entry(entry, entry, 0m, MarginScheme.State(sale, sale.Quantity)));
+            sales.Add(entry);
         }
-    }
 
-    // ------------------------------------------------------------------------------------------------------------- cash discounts
+        return sales;
+    }
 
     /// <summary>
-    /// A cash discount lowers what the customer pays, and so the margin, on the day of its payment (to be checked by a tax adviser); taking it back raises it again.
-    /// The part of the discount that belongs to the margin scheme is spread over the lines that are still sold, by their price.
+    /// Whether nothing is missing at a line without a margin, because its credit notes took all of it back. When they lie in a later month the margin is missing in the month
+    /// of the invoice all the same and is taken back in theirs, so whoever can enter a price is still asked for it.
     /// </summary>
-    public static async Task PaymentAsync(UsedDbContext db, ReceivedPaymentDto payment, CancellationToken ct)
+    private static bool IsSettled(Family family, DocumentLineDto line, MarginGapReason reason)
     {
-        var parts = payment.Allocations.Where(a => a.Kind == AllocationKind.CashDiscount)
-            .Select(a => (a.DocumentAppId, Gross: a.Taxes.Where(t => t.TaxCase == TaxCaseKeys.Margin).Sum(t => t.Gross)))
-            .Where(p => p.Gross != 0m).ToList();
-        var ids = parts.Select(p => p.DocumentAppId).ToList();
-        if (ids.Count == 0)
-        {
-            return;
-        }
+        var notes = family.Notes.Where(n => Items(n).Any(l => l.SourceLineId == line.Id)).ToList();
+        return notes.Count > 0
+            && line.Quantity + notes.SelectMany(Items).Where(l => l.SourceLineId == line.Id).Sum(l => l.Quantity) == 0m
+            && (!MarginService.CanClose(reason) || notes.TrueForAll(n => SameMonth(n.DocumentDate, family.Invoice.DocumentDate) && SameMonth(SupplyOf(n), SupplyOf(family.Invoice))));
 
-        // the discount may stand at a credit note of the invoice
-        var invoices = await db.MarginRecord.Where(r => ids.Contains(r.DocumentAppId)).Select(r => new { r.DocumentAppId, r.InvoiceAppId }).Distinct().ToListAsync(ct);
-        foreach (var group in parts.Join(invoices, p => p.DocumentAppId, i => i.DocumentAppId, (p, i) => (i.InvoiceAppId, p.Gross)).GroupBy(p => p.InvoiceAppId))
-        {
-            var entries = await db.MarginRecord.Where(r => r.InvoiceAppId == group.Key).ToListAsync(ct);
-            var lines = entries.GroupBy(e => e.LineAppId).Select(g => g.OrderBy(e => e.Id).ToList()).Where(g => g[0].Kind == MarginRecordKind.Sale).OrderBy(g => g[0].Id).ToList();
-            var gross = group.Sum(p => p.Gross);
-            var shares = Shares(lines, payment, gross);
-            for (var i = 0; i < lines.Count; i++)
-            {
-                Add(db, lines[i], payment.Id, 0m, shares[i], first => new MarginRecord
-                {
-                    Kind = MarginRecordKind.CashDiscount, SourceAppId = payment.Id, InvoiceAppId = group.Key, LineAppId = first.LineAppId, DocumentAppId = first.DocumentAppId,
-                    DocumentType = first.DocumentType, DocumentNumber = first.DocumentNumber, DocumentDate = payment.Date, SupplyDate = payment.Date,
-                });
-            }
-        }
-
-        await db.SaveChangesAsync(ct);
+        static bool SameMonth(DateOnly a, DateOnly b) => (a.Year, a.Month) == (b.Year, b.Month);
     }
 
-    /// <summary>What of <paramref name="gross"/> each line has: the same as the payment that is taken back had, else by what is discounted (taking back) or still sold.</summary>
-    private static List<decimal> Shares(List<List<MarginRecord>> lines, ReceivedPaymentDto payment, decimal gross)
+    /// <summary>
+    /// What happened to the invoice. A cash discount lowers what the customer pays, and so the margin, on the day of its payment (to be checked by a tax adviser); taking it
+    /// back raises it again. It may stand at a credit note of the invoice.
+    /// </summary>
+    private static List<MarginFact> Facts(Family family, List<MarginRecord> booked)
     {
-        if (payment.ReversesId is { } reversed)
+        var documents = family.Notes.Select(n => n.Id).Append(family.Invoice.Id).ToHashSet();
+        var facts = family.Notes.Select(n => new MarginFact(n.Id, n.IssuedAt ?? DateTime.MaxValue)
         {
-            var before = lines.Select(l => -l.Where(e => e.SourceAppId == reversed).Sum(e => e.Discount)).ToList();
-            if (before.Sum() == gross)
-            {
-                return before;
-            }
-        }
+            Quantities = Items(n).Where(l => l.SourceLineId is not null).GroupBy(l => l.SourceLineId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity)),
+        }).ToList();
+        facts.AddRange(family.Payments.Select(p => new MarginFact(p.Id, p.BookedAt ?? DateTime.MaxValue) { Discount = DiscountOf(p, documents), Reverses = p.ReversesId }).Where(f => f.Discount != 0m));
 
-        var weights = lines.Select(l => gross < 0m ? l.Sum(e => e.Discount) : l.Sum(e => e.Quantity) / l[0].Quantity * l[0].SalePrice).ToList();
-        if (weights.Sum() == 0m)
-        {
-            weights = [.. lines.Select(l => l[0].SalePrice)];
-        }
-
-        var total = weights.Sum();
-        var shares = new List<decimal>();
-        decimal passed = 0m, given = 0m;
-        foreach (var weight in weights)
-        {
-            passed += weight;
-            var upTo = total == 0m ? 0m : TaxMath.Round(gross * passed / total);
-            shares.Add(upTo - given);
-            given = upTo;
-        }
-
-        return shares;
+        // a booking the payments do not tell of (their module is off now) counts as it was booked
+        var told = facts.Select(f => f.Source).ToHashSet();
+        facts.AddRange(booked.Where(r => r.Kind == MarginRecordKind.CashDiscount && !told.Contains(r.SourceAppId)).GroupBy(r => r.SourceAppId)
+            .Select(g => new MarginFact(g.Key, g.Min(r => r.CreateDate)) { Discount = g.Sum(r => r.Discount) }));
+        return facts;
     }
+
+    /// <summary>The part of the cash discount of a payment on <paramref name="documents"/> that belongs to the margin scheme.</summary>
+    private static decimal DiscountOf(ReceivedPaymentDto payment, HashSet<Guid> documents) => payment.Allocations
+        .Where(a => a.Kind == AllocationKind.CashDiscount && documents.Contains(a.DocumentAppId))
+        .Sum(a => a.Taxes.Where(t => t.TaxCase == TaxCaseKeys.Margin).Sum(t => t.Gross));
 
     // ------------------------------------------------------------------------------------------------------------- afterwards
 
@@ -236,23 +262,34 @@ internal sealed class MarginBook(UsedScope scope)
     public async Task DocumentAsync(Guid id, CancellationToken ct)
     {
         using var system = scope.AsSystem();
-        if (await scope.Documents.GetAsync(id, ct) is { IssuedAt: not null } document)
+        if (await scope.Documents.GetAsync(id, ct) is { IssuedAt: not null } document && (IsInvoice(document) ? document.Id : document.CounterOfId) is { } invoice)
         {
-            await InTransactionAsync(db => DocumentAsync(db, document, issuing: false, ct), ct);
+            await UpdateAsync([invoice], null, ct);
         }
     }
 
-    /// <summary>An event of the outbox: the cash discounts of a payment.</summary>
-    public Task PaymentAsync(ReceivedPaymentDto payment, CancellationToken ct) => InTransactionAsync(db => PaymentAsync(db, payment, ct), ct);
+    /// <summary>An event of the outbox: the cash discounts of a payment, written at <paramref name="at"/> (UTC).</summary>
+    public async Task PaymentAsync(ReceivedPaymentDto payment, DateTime at, CancellationToken ct)
+    {
+        var ids = payment.Allocations.Where(a => a.Kind == AllocationKind.CashDiscount && a.Taxes.Any(t => t.TaxCase == TaxCaseKeys.Margin && t.Gross != 0m)).Select(a => a.DocumentAppId).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        using var system = scope.AsSystem();
+        var documents = await scope.Documents.IssuedAsync(new IssuedDocumentQuery(Types, Ids: ids), ct);
+        await UpdateAsync([.. documents.Select(d => IsInvoice(d) ? d.Id : d.CounterOfId).OfType<Guid>().Distinct()], payment with { BookedAt = payment.BookedAt ?? at }, ct);
+    }
 
     /// <summary>
-    /// What happened while the module was off, or before it was ever on: every invoice and credit note in the order of their issue, then the cash discounts. What is
-    /// booked already changes nothing.
+    /// What happened while the module was off, or before it was ever on: every invoice with its credit notes and cash discounts. What is booked already changes nothing.
     /// </summary>
     public async Task CatchUpAsync(CancellationToken ct)
     {
         using var system = scope.AsSystem();
-        await FamiliesAsync(await scope.Documents.IssuedAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote]), ct), ct);
+        var documents = await scope.Documents.IssuedAsync(new IssuedDocumentQuery(Types), ct);
+        await InTransactionAsync(async db => await UpdateAsync(db, documents, await FamiliesAsync(documents, ct), ct), ct);
     }
 
     /// <summary>
@@ -262,48 +299,71 @@ internal sealed class MarginBook(UsedScope scope)
     public async Task FillAsync(Guid? item, CancellationToken ct)
     {
         var waiting = await scope.Db.MarginGap.AsNoTracking().Where(g => item == null || g.ItemAppId == item).Select(g => g.DocumentAppId).Distinct().ToListAsync(ct);
-        if (waiting.Count == 0)
+        using var system = scope.AsSystem();
+        await UpdateAsync(waiting, null, ct);
+    }
+
+    /// <summary>Brings the families of <paramref name="invoices"/> up to date. What they are is read while the lock is held, so nothing is booked from an older state.</summary>
+    private async Task UpdateAsync(IReadOnlyCollection<Guid> invoices, ReceivedPaymentDto? payment, CancellationToken ct)
+    {
+        if (invoices.Count == 0)
         {
             return;
         }
 
-        using var system = scope.AsSystem();
-        var ids = new List<Guid>(waiting);
-        foreach (var invoice in waiting)
+        await InTransactionAsync(
+            async db =>
+            {
+                var documents = await scope.Documents.IssuedAsync(new IssuedDocumentQuery(Types, Ids: await FamilyIdsAsync(invoices, ct)), ct);
+                await UpdateAsync(db, documents, await FamiliesAsync(documents, ct, payment), ct);
+            },
+            ct);
+    }
+
+    private async Task UpdateAsync(UsedDbContext db, IReadOnlyList<DocumentDto> documents, List<Family> families, CancellationToken ct)
+    {
+        foreach (var document in documents)
+        {
+            await BookPiecesAsync(db, document, issuing: false, ct);
+        }
+
+        foreach (var family in families)
+        {
+            await FamilyAsync(db, family, issuing: false, ct);
+        }
+    }
+
+    /// <summary>The invoices and their credit notes.</summary>
+    private async Task<List<Guid>> FamilyIdsAsync(IReadOnlyCollection<Guid> invoices, CancellationToken ct)
+    {
+        var ids = new List<Guid>(invoices);
+        foreach (var invoice in invoices)
         {
             ids.AddRange((await scope.Documents.ChainAsync(invoice, ct)).Counters.Select(c => c.Id));
         }
 
-        await FamiliesAsync(await scope.Documents.IssuedAsync(new IssuedDocumentQuery([InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote], Ids: ids), ct), ct);
+        return ids;
     }
 
-    private async Task FamiliesAsync(IReadOnlyList<DocumentDto> documents, CancellationToken ct)
+    /// <summary>The families with lines under the margin scheme among <paramref name="documents"/>, with their payments.</summary>
+    private async Task<List<Family>> FamiliesAsync(IReadOnlyList<DocumentDto> documents, CancellationToken ct, ReceivedPaymentDto? payment = null)
     {
-        if (documents.Count == 0)
+        var invoices = documents.Where(d => IsInvoice(d) && MarginLines(d).Any()).ToList();
+        var notes = documents.Where(d => !IsInvoice(d) && d.CounterOfId is not null).ToLookup(d => d.CounterOfId!.Value);
+        var ids = invoices.SelectMany(i => notes[i.Id].Append(i)).Select(d => d.Id).ToList();
+        List<ReceivedPaymentDto> payments = ids.Count > 0 && scope.Receivables is { Available: true } receivables ? [.. await receivables.PaymentsOfAsync(ids, ct)] : [];
+        if (payment is not null && payments.TrueForAll(p => p.Id != payment.Id))
         {
-            return;
+            payments.Add(payment);
         }
 
-        var ids = documents.Select(d => d.Id).ToHashSet();
-        var payments = scope.Receivables is { Available: true } receivables
-            ? (await receivables.PaymentsAsync(DateOnly.MinValue, DateOnly.MaxValue, ct)).Where(p => p.Allocations.Any(a => a.Kind == AllocationKind.CashDiscount && ids.Contains(a.DocumentAppId))).ToList()
-            : [];
-        await InTransactionAsync(
-            async db =>
-            {
-                foreach (var document in documents)
-                {
-                    await DocumentAsync(db, document, issuing: false, ct);
-                }
-
-                // a payment that takes another one back comes after it
-                foreach (var payment in payments.OrderBy(p => p.ReversesId is not null).ThenBy(p => p.Date))
-                {
-                    await PaymentAsync(db, payment, ct);
-                }
-            },
-            ct);
+        var byDocument = payments.SelectMany(p => p.Allocations.Where(a => a.Kind == AllocationKind.CashDiscount).Select(a => a.DocumentAppId).Distinct().Select(d => (Document: d, Payment: p)))
+            .ToLookup(p => p.Document, p => p.Payment);
+        return [.. invoices.Select(i => new Family(i, [.. notes[i.Id]], [.. notes[i.Id].Append(i).SelectMany(d => byDocument[d.Id]).DistinctBy(p => p.Id)]))];
     }
+
+    /// <summary>An invoice with its issued credit notes and the payments with a cash discount on one of them.</summary>
+    private sealed record Family(DocumentDto Invoice, IReadOnlyList<DocumentDto> Notes, IReadOnlyList<ReceivedPaymentDto> Payments);
 
     /// <summary>Runs <paramref name="work"/> on the module's own database, holding the lock.</summary>
     public async Task InTransactionAsync(Func<UsedDbContext, Task> work, CancellationToken ct)
@@ -358,6 +418,12 @@ internal sealed class MarginBook(UsedScope scope)
         return amounts;
     }
 
+    private static readonly string[] Types = [InvoicingDocuments.Invoice, InvoicingDocuments.CreditNote];
+
+    private static bool IsInvoice(DocumentDto document) => document.TypeId == InvoicingDocuments.Invoice && document.Kind == DocumentKind.Regular;
+
+    private static IEnumerable<DocumentLineDto> MarginLines(DocumentDto document) => Items(document).Where(l => l.TaxCase == TaxCaseKeys.Margin);
+
     public static IEnumerable<DocumentLineDto> Items(DocumentDto document) => document.Lines.Where(l => l.Kind == DocumentLineKind.Item);
 
     /// <summary>The day that puts a document into a period by its supply, as the readers of the core have it.</summary>
@@ -369,28 +435,21 @@ internal sealed class MarginBook(UsedScope scope)
         return await db.UsedItem.Where(i => ids.Contains(i.AppId)).ToDictionaryAsync(i => i.AppId, ct);
     }
 
-    /// <summary>
-    /// Adds what a source changes at a line: the difference between the state with it and what <paramref name="entries"/> add up to. Without the entry of the invoice
-    /// nothing is added (its margin is not known yet; <see cref="FillAsync"/> books everything then).
-    /// </summary>
-    private static void Add(UsedDbContext db, List<MarginRecord> entries, Guid source, decimal quantity, decimal discount, Func<MarginRecord, MarginRecord> make)
+    private static MarginRecord Of(DocumentDto note, MarginRecord sale) => new()
     {
-        if (entries.FirstOrDefault(e => e.Kind == MarginRecordKind.Sale) is not { } first || entries.Any(e => e.SourceAppId == source) || (quantity == 0m && discount == 0m))
-        {
-            return;
-        }
+        Kind = MarginRecordKind.CreditNote, SourceAppId = note.Id, InvoiceAppId = sale.InvoiceAppId, LineAppId = sale.LineAppId, DocumentAppId = note.Id, DocumentType = note.TypeId,
+        DocumentNumber = note.Number, DocumentDate = note.DocumentDate, SupplyDate = SupplyOf(note),
+    };
 
-        var sale = new MarginSale(first.Quantity, first.SalePrice, first.PurchasePrice, first.RatePercent);
-        var now = MarginScheme.State(sale, entries.Sum(e => e.Quantity) + quantity, entries.Sum(e => e.Discount) + discount);
-        var before = new MarginAmounts(
-            entries.Sum(e => e.Quantity), entries.Sum(e => e.SalePrice), entries.Sum(e => e.PurchasePrice), entries.Sum(e => e.Margin), entries.Sum(e => e.MarginNet), entries.Sum(e => e.MarginVat));
-        var entry = make(first);
-        (entry.ItemAppId, entry.ItemNumber, entry.Name, entry.RatePercent, entry.Discount) = (first.ItemAppId, first.ItemNumber, first.Name, first.RatePercent, discount);
-        db.Add(Entry(entry, now.Less(before)));
-    }
-
-    private static MarginRecord Entry(MarginRecord entry, MarginAmounts amounts)
+    private static MarginRecord Of(ReceivedPaymentDto payment, MarginRecord sale) => new()
     {
+        Kind = MarginRecordKind.CashDiscount, SourceAppId = payment.Id, InvoiceAppId = sale.InvoiceAppId, LineAppId = sale.LineAppId, DocumentAppId = sale.DocumentAppId, DocumentType = sale.DocumentType,
+        DocumentNumber = sale.DocumentNumber, DocumentDate = payment.Date, SupplyDate = payment.Date,
+    };
+
+    private static MarginRecord Entry(MarginRecord entry, MarginRecord sale, decimal discount, MarginAmounts amounts)
+    {
+        (entry.ItemAppId, entry.ItemNumber, entry.Name, entry.RatePercent, entry.Discount) = (sale.ItemAppId, sale.ItemNumber, sale.Name, sale.RatePercent, discount);
         (entry.Quantity, entry.SalePrice, entry.PurchasePrice) = (amounts.Quantity, amounts.SalePrice, amounts.PurchasePrice);
         (entry.Margin, entry.MarginNet, entry.MarginVat) = (amounts.Margin, amounts.MarginNet, amounts.MarginVat);
         return entry;

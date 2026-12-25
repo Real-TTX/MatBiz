@@ -57,6 +57,7 @@ internal sealed class UsedDbContext(DbContextOptions<UsedDbContext> options, Biz
             e.HasIndex(x => new { x.CompanyId, x.InvoiceAppId });
             e.HasIndex(x => new { x.CompanyId, x.SupplyDate });
             e.HasIndex(x => new { x.CompanyId, x.DocumentDate });
+            e.HasIndex(x => new { x.CompanyId, x.VoucherAppId }).HasFilter("\"VoucherAppId\" IS NOT NULL");
             e.Property(x => x.DocumentType).HasMaxLength(Models.MarginRecord.NumberLength);
             e.Property(x => x.DocumentNumber).HasMaxLength(Models.MarginRecord.NumberLength);
             e.Property(x => x.ItemNumber).HasMaxLength(Models.MarginRecord.NumberLength);

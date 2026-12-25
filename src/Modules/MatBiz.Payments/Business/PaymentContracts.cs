@@ -40,6 +40,9 @@ internal sealed class ReceivablesReader(PaymentScope scope, PaymentService payme
     public async Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
         scope.Actor.CompanyId is null ? [] : await payments.ReceivedAsync(from, to, ct);
 
+    public async Task<IReadOnlyList<ReceivedPaymentDto>> PaymentsOfAsync(IReadOnlyCollection<Guid> documents, CancellationToken ct = default) =>
+        scope.Actor.CompanyId is null || documents.Count == 0 ? [] : await payments.ReceivedAsync(documents, ct);
+
     public async Task<IReadOnlyList<OpenItemDto>> OpenAsync(DateOnly? asOf = null, CancellationToken ct = default)
     {
         if (scope.Actor.CompanyId is null)

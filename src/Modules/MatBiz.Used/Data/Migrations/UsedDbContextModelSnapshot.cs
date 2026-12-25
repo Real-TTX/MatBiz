@@ -271,6 +271,9 @@ namespace MatBiz.Used.Data.Migrations
                     b.Property<long?>("UpdateUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("VoucherAppId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AppId")
@@ -283,6 +286,9 @@ namespace MatBiz.Used.Data.Migrations
                     b.HasIndex("CompanyId", "InvoiceAppId");
 
                     b.HasIndex("CompanyId", "SupplyDate");
+
+                    b.HasIndex("CompanyId", "VoucherAppId")
+                        .HasFilter("\"VoucherAppId\" IS NOT NULL");
 
                     b.HasIndex("CompanyId", "LineAppId", "SourceAppId")
                         .IsUnique();

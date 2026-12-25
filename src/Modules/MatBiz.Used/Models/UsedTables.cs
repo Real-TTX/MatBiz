@@ -152,6 +152,9 @@ internal sealed class MarginRecord : CompanyEntity, INotAudited, INotInChangeLog
     public decimal MarginVat { get; set; }
 
     public decimal RatePercent { get; set; }
+
+    /// <summary>Of a sale: the voucher whose price it was booked with; null for a price written by hand.</summary>
+    public Guid? VoucherAppId { get; set; }
 }
 
 /// <summary>A line sold under the margin scheme whose margin cannot be worked out (table <c>used.MarginGap</c>); it goes when the entry is written.</summary>
