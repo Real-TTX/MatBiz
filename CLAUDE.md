@@ -116,6 +116,8 @@ Files of others are read only through `IInvoiceFileReader` (a child process with
 broken file becomes a draft, the original is only a download. Another way to recognise an invoice is an `IInvoiceRecognizer`, its result is never `Exact`.
 Tax and prices: the day of a rate comes only from `SupplyDay.Of(date, from, to)`, the day a document counts for the tax only from `TaxDay` (S-01); a stored price is
 turned between net and gross only with `ITaxProfiles.PriceRatesAsync(day)` (0 % for a small business). A setting of today never decides about a past period.
+Accounts for the bookkeeping come only from `IDatevAccounts` (S-02); no account number stands in code outside `DatevCharts`, and each one there names its source and is `ToCheck`.
+A file MatBiz makes itself is stored with `IFiles.SaveMadeAsync`; `SaveAsync` is for uploads.
 A new field in `DocumentHashContent` is nullable and written only when it is there: documents from before keep their hash. A record that keeps its number takes it with
 `INumbers.TakeAsync` and stores counter and period.
 Modules that act together: documents made on a schedule use `IDocuments.TogetherAsync` (document, number and the module's rows in one transaction with `JoinAsync`; lock
