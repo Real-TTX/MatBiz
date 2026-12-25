@@ -207,8 +207,8 @@ public sealed class StockService
         (await ReservationSpecAsync(ct)).Describe(_context.Actor.Language);
 
     /// <summary>
-    /// A page of what confirmed orders hold; of one item with <paramref name="itemId"/>. Whoever may not read orders sees that goods are held, not
-    /// for which order.
+    /// A page of what confirmed orders hold, and records of other modules (E-08); of one item with <paramref name="itemId"/>. Whoever may not read what holds
+    /// them sees that goods are held, not for which order.
     /// </summary>
     /// <exception cref="BizException"><c>forbidden</c>, <c>no_company</c>.</exception>
     public async Task<PageResult<ReservationDto>> ReservationsAsync(ListRequest request, Guid? itemId = null, CancellationToken ct = default)
@@ -221,7 +221,7 @@ public sealed class StockService
             query = query.Where(r => r.ItemId == item);
         }
 
-        var orders = SeesOrders;
+        var hidden = _context.HiddenDocuments();
         var page = await ListRunner.RunAsync(
             query,
             request,
@@ -229,9 +229,10 @@ public sealed class StockService
             r => new ReservationDto
             {
                 Id = r.AppId,
-                OrderId = orders ? r.OrderId : null,
-                OrderNumber = orders ? r.OrderNumber : null,
-                OrderLineId = orders ? r.OrderLineId : null,
+                ReferenceType = hidden.Contains(r.ReferenceType) ? null : r.ReferenceType,
+                OrderId = hidden.Contains(r.ReferenceType) ? null : r.OrderId,
+                OrderNumber = hidden.Contains(r.ReferenceType) ? null : r.OrderNumber,
+                OrderLineId = hidden.Contains(r.ReferenceType) ? null : r.OrderLineId,
                 ItemId = r.ItemId,
                 ItemNumber = r.ItemNumber,
                 ItemName = r.ItemName,
@@ -510,10 +511,7 @@ public sealed class StockService
         StockLists.MovementSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.SeesCosts, _context.HiddenDocuments());
 
     private async Task<ListSpec<StockReservation>> ReservationSpecAsync(CancellationToken ct) =>
-        StockLists.ReservationSpec(_context.Actor.Language, await _levels.SitesAsync(ct), SeesOrders);
-
-    /// <summary>Whether the actor may know which order holds goods.</summary>
-    private bool SeesOrders => !_context.HiddenDocuments().Contains(SalesDocuments.Order);
+        StockLists.ReservationSpec(_context.Actor.Language, await _levels.SitesAsync(ct), _context.HiddenDocuments());
 
     /// <summary>The line of the item on the stocktake that is open at a location, when it is counted there; the stocktake is held until the transaction ends.</summary>
     private async Task<StocktakeLine?> CountedLineAsync(long location, Guid item, CancellationToken ct)

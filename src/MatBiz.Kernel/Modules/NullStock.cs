@@ -15,6 +15,9 @@ public sealed class NullStockReader : IStockReader
     public Task<IReadOnlyList<StockLevelDto>> BelowReorderLevelAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<StockLevelDto>>([]);
 
     public Task<IReadOnlyList<LocationDto>> LocationsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<LocationDto>>([]);
+
+    public Task<IReadOnlyDictionary<Guid, decimal>> HeldByAsync(Guid referenceId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(new Dictionary<Guid, decimal>());
 }
 
 /// <summary>The empty <see cref="IStockJournal"/> while the module <c>stock</c> is off in the company (or not installed): nothing was booked.</summary>
@@ -38,4 +41,8 @@ public sealed class NullStockBooking : IStockBooking
 
     public Task<StockBookingResult> BookAsync(StockSource source, string key, IReadOnlyList<StockBookingLine> lines, CancellationToken ct = default) =>
         Task.FromResult(new StockBookingResult(false, []));
+
+    public Task<StockBookingResult> ReverseAsync(StockSource source, string key, CancellationToken ct = default) => Task.FromResult(new StockBookingResult(false, []));
+
+    public Task ReserveAsync(StockSource source, IReadOnlyList<StockHoldLine> lines, CancellationToken ct = default) => Task.CompletedTask;
 }

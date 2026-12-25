@@ -1,6 +1,5 @@
 @page
 @model MatBiz.Web.Areas.Stock.Pages.BookModel
-@using MatBiz.Contracts.Extensions
 @using MatBiz.Contracts.Stock
 @using MatBiz.Web.Areas.Stock.Pages
 @{
@@ -42,35 +41,7 @@
             }
             <mat-field name="MovementDate" kind="date-picker" label="@L["stock.Column.Date"]" value="@Model.MovementDate?.ToString("yyyy-MM-dd")" hint="@L["stock.Field.Date.Hint"]" optional max="today" />
             <mat-field name="Note" label="@L["stock.Field.Note"]" value="@Model.Note" maxlength="500" full />
-            @foreach (var (extension, field) in Model.Fields)
-            {
-                var name = "Ext[" + extension + "." + field.Key + "]";
-                var value = Model.Ext.TryGetValue(extension + "." + field.Key, out var posted) ? posted : field.Value;
-                switch (field.Type)
-                {
-                    case LineFieldType.Info:
-                        <div class="mat-field">
-                            <span class="mat-label">@field.Title</span>
-                            <span>@(string.IsNullOrWhiteSpace(field.Value) ? "\u2013" : field.Value)</span>
-                        </div>
-                        break;
-                    case LineFieldType.Bool:
-                        <mat-field name="@name" kind="switch" label="@field.Title" value="@value" />
-                        break;
-                    case LineFieldType.Select:
-                        <mat-field name="@name" kind="select" label="@field.Title" value="@value" hint="@field.Hint" full="@field.Wide" options="@(field.Options.Select(o => new Choice(o.Value, o.Label)).Prepend(new Choice(string.Empty, "\u2013")).ToList())" />
-                        break;
-                    case LineFieldType.Date:
-                        <mat-field name="@name" kind="date-picker" label="@field.Title" value="@value" optional="@(!field.Required)" hint="@field.Hint" full="@field.Wide" />
-                        break;
-                    case LineFieldType.Lines:
-                        <mat-field name="@name" kind="textarea" label="@field.Title" value="@value" rows="6" hint="@field.Hint" full />
-                        break;
-                    default:
-                        <mat-field name="@name" label="@field.Title" value="@value" maxlength="200" inputmode="@(field.Type == LineFieldType.Number ? "decimal" : null)" hint="@field.Hint" full="@field.Wide" />
-                        break;
-                }
-            }
+            <partial name="_LineFields" model="new MatBiz.Web.Documents.LineFieldsModel(Model.Fields, Model.Ext)" />
         </div>
     </div>
     <div class="mat-btn-row mat-btn-row--form">

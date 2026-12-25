@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module "Produktion" (id "production", E-08): bills of materials and the orders that turn components into an article. -->
+
+</Project>

@@ -221,9 +221,7 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
                 return Error("tracking_not_in_stock", "tracking.Error.SerialNotInStock", gone);
             }
 
-            return line.LocationId is { } from && named.FirstOrDefault(n => there[n] != from) is { } elsewhere
-                ? Error("tracking_not_in_stock", "tracking.Error.SerialElsewhere", elsewhere, there[elsewhere] is { } at && (await scope.PlacesAsync(ct)).TryGetValue(at, out var place) ? place : "\u2013")
-                : null;
+            return await ElsewhereAsync();
         }
 
         var taken = await claims.ForAsync(item, line.DocumentId, ct);
@@ -232,9 +230,15 @@ internal sealed class TrackingLineExtension(TrackingScope scope, AssignmentServi
             return Error("tracking_not_in_stock", "tracking.Error.SerialNotInStock", missing);
         }
 
-        return taken.Claims.FirstOrDefault(c => named.Contains(c.Number, StringComparer.Ordinal)) is not { } claim ? null
+        return taken.Claims.FirstOrDefault(c => named.Contains(c.Number, StringComparer.Ordinal)) is not { } claim ? await ElsewhereAsync()
             : scope.Sees(SalesDocuments.Delivery) && claim.DocumentNumber is { } note ? Error("tracking_not_in_stock", "tracking.Error.Claimed", claim.Number, note)
             : Error("tracking_not_in_stock", "tracking.Error.Claimed.Hidden", claim.Number);
+
+        // where the location is known already (a booking by hand, a production order), the piece has to lie there
+        async Task<LineFieldError?> ElsewhereAsync() =>
+            line.LocationId is { } from && named.FirstOrDefault(n => there.TryGetValue(n, out var at) && at != from) is { } elsewhere
+                ? Error("tracking_not_in_stock", "tracking.Error.SerialElsewhere", elsewhere, there[elsewhere] is { } other && (await scope.PlacesAsync(ct)).TryGetValue(other, out var place) ? place : "\u2013")
+                : null;
     }
 
     private async Task<(string Key, LineFieldError? Error)> BatchErrorAsync(LineContext line, Guid item, ItemTracking setup, TrackingNumbers numbers, bool isBooking, CancellationToken ct)

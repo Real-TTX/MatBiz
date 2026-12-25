@@ -267,7 +267,10 @@ internal sealed partial class JournalFollower(TrackingScope scope, LineClaims cl
             return (movement.Quantity, 0m);
         }
 
+        // a record that books several times (a production order in parts, E-08) says which of them it takes back
+        var reverses = movement.Reverses;
         var before = await Db.TrackingEntry.Include(t => t.Batch).Include(t => t.Serial)
+            .Where(t => reverses == null || t.Booking == reverses)
             .Where(t => t.ItemAppId == movement.ItemId && t.DocumentAppId == movement.DocumentId && t.DocumentType == movement.DocumentType && t.Booking != movement.Booking
                         && t.ReplacedById == null && t.ReversalOfId == null && t.State != TrackingEntryState.Offset
                         && (t.State != TrackingEntryState.Assigned || (mode == TrackingMode.Serial ? t.SerialId != null : t.BatchId != null)))

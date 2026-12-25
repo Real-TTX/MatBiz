@@ -183,7 +183,8 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             return;
         }
 
-        var orders = new HashSet<Guid>(await context.Db.StockReservation.AsNoTracking().Select(r => r.OrderId).Distinct().ToListAsync(ct));
+        var orders = new HashSet<Guid>(
+            await context.Db.StockReservation.AsNoTracking().Where(r => r.ReferenceType == SalesDocuments.Order).Select(r => r.OrderId).Distinct().ToListAsync(ct));
         for (var page = 1; ; page++)
         {
             var found = await documents.ListAsync(new DocumentQuery(SalesDocuments.Order, Page: new PageQuery(page, PageQuery.MaxPageSize)) { States = Holding }, ct);
@@ -215,7 +216,7 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             counted = await CountsAsync();
             differs = counted
                 ? await db.StockSetting.AnyAsync(s => s.ItemId == item && s.LeftOut, ct)
-                : await db.StockReservation.AnyAsync(r => r.ItemId == item, ct);
+                : await db.StockReservation.AnyAsync(r => r.ItemId == item && r.ReferenceType == SalesDocuments.Order, ct);
             await tx.CommitAsync(ct);
         }
 
@@ -531,8 +532,7 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             });
         }
 
-        var gone = held.Where(r => wanted.All(w => !Same(r, w))).ToList();
-        var added = wanted.Where(w => held.All(r => !Same(r, w))).ToList();
+        var (gone, added) = Holds.Difference(held, wanted);
         if (gone.Count == 0 && added.Count == 0 && next.Count == 0 && left.Count == 0)
         {
             return;
@@ -549,19 +549,8 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
             }
         }
 
-        // the old lines go first: a line that changed has the same key as before
-        db.StockReservation.RemoveRange(gone);
-        await db.SaveChangesAsync(ct);
-        db.StockReservation.AddRange(added);
-        await db.SaveChangesAsync(ct);
-        foreach (var (item, location) in changed.Select(r => (r.ItemId, r.LocationId)).Distinct().OrderBy(p => p.ItemId).ThenBy(p => p.LocationId))
-        {
-            await context.Sql.AddAsync(item, location, 0m, ct);
-        }
+        await Holds.WriteAsync(context, gone, added, ct);
     }
-
-    private static bool Same(StockReservation a, StockReservation b) =>
-        a.OrderLineId == b.OrderLineId && a.ItemId == b.ItemId && a.LocationId == b.LocationId && a.Quantity == b.Quantity && a.OrderNumber == b.OrderNumber;
 
     /// <summary>The items of <paramref name="lines"/> the stock keeps count of; a service, or an item that is gone, holds nothing.</summary>
     private async Task<IReadOnlyDictionary<Guid, ItemRef>> CountedAsync(IReadOnlyList<StockOrderLine> lines, CancellationToken ct) =>
@@ -569,6 +558,32 @@ internal sealed class OrderStock(StockContext context, IDocuments documents)
 
     private async Task<IReadOnlyList<ItemRef>> KnownAsync(IReadOnlyList<StockOrderLine> lines, CancellationToken ct) =>
         lines.Count == 0 ? [] : await context.Items.FindManyAsync([.. lines.Select(l => l.ItemId).Distinct()], ct);
+}
+
+/// <summary>How reservations change, whoever holds them; the locations and the items are locked before.</summary>
+internal static class Holds
+{
+    /// <summary>What <paramref name="held"/> has too much and what <paramref name="wanted"/> has new.</summary>
+    public static (List<StockReservation> Gone, List<StockReservation> Added) Difference(IReadOnlyList<StockReservation> held, IReadOnlyList<StockReservation> wanted) =>
+        ([.. held.Where(r => wanted.All(w => !Same(r, w)))], [.. wanted.Where(w => held.All(r => !Same(r, w)))]);
+
+    /// <summary>Writes the difference; a level whose reservation changed gets a new revision.</summary>
+    public static async Task WriteAsync(StockContext context, IReadOnlyList<StockReservation> gone, IReadOnlyList<StockReservation> added, CancellationToken ct)
+    {
+        // the old lines go first: a line that changed has the same key as before
+        var db = context.Db;
+        db.StockReservation.RemoveRange(gone);
+        await db.SaveChangesAsync(ct);
+        db.StockReservation.AddRange(added);
+        await db.SaveChangesAsync(ct);
+        foreach (var (item, location) in gone.Concat(added).Select(r => (r.ItemId, r.LocationId)).Distinct().OrderBy(p => p.ItemId).ThenBy(p => p.LocationId))
+        {
+            await context.Sql.AddAsync(item, location, 0m, ct);
+        }
+    }
+
+    private static bool Same(StockReservation a, StockReservation b) =>
+        a.OrderLineId == b.OrderLineId && a.ItemId == b.ItemId && a.LocationId == b.LocationId && a.Quantity == b.Quantity && a.OrderNumber == b.OrderNumber;
 }
 
 /// <summary>
@@ -589,16 +604,35 @@ internal sealed class StockItemHandler(OrderStock orders) : IEventHandler
 
 /// <summary>
 /// The module sales was switched on (K-07) after the stock: only now the orders can be asked what they hold. The other way round
-/// <see cref="StockModule.OnEnabledAsync"/> asks them.
+/// <see cref="StockModule.OnEnabledAsync"/> asks them. A module that was switched off holds nothing any more (E-08): nobody can end what holds the goods; switched
+/// on again it says anew what it holds.
 /// </summary>
-internal sealed class StockModuleHandler(OrderStock orders) : IEventHandler
+internal sealed class StockModuleHandler(OrderStock orders, StockContext context, StockBookingService booking) : IEventHandler
 {
     public async Task HandleAsync(EventEnvelope envelope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(envelope);
-        if (envelope.Data.ValueKind == JsonValueKind.Object && envelope.Data.Deserialize<ModuleEventPayload>(BizJson.Options)?.ModuleId == ModuleIds.Sales)
+        if (envelope.Data.ValueKind != JsonValueKind.Object || envelope.Data.Deserialize<ModuleEventPayload>(BizJson.Options)?.ModuleId is not { } module)
         {
-            await orders.RebuildAsync(ct);
+            return;
+        }
+
+        if (envelope.Type == ModuleEvents.Enabled)
+        {
+            if (module == ModuleIds.Sales)
+            {
+                await orders.RebuildAsync(ct);
+            }
+        }
+        else if (module != ModuleIds.Sales && !context.Modules.IsOn(module, context.Company))
+        {
+            var prefix = module + ".";
+            var holding = await context.Db.StockReservation.AsNoTracking().Where(r => r.ReferenceType.StartsWith(prefix))
+                .Select(r => new { r.ReferenceType, r.OrderId }).Distinct().ToListAsync(ct);
+            foreach (var record in holding)
+            {
+                await booking.ReserveAsync(new StockSource(record.ReferenceType, record.OrderId), [], ct);
+            }
         }
     }
 }

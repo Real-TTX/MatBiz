@@ -1,6 +1,7 @@
 using MatBiz.Contracts;
 using MatBiz.Contracts.Companies;
 using MatBiz.Contracts.Items;
+using MatBiz.Contracts.Modules;
 using MatBiz.Contracts.Purchasing;
 using MatBiz.Kernel.Companies;
 using MatBiz.Kernel.Documents;
@@ -8,6 +9,7 @@ using MatBiz.Kernel.Extensions;
 using MatBiz.Kernel.Home;
 using MatBiz.Kernel.Hosting;
 using MatBiz.Kernel.Modules;
+using MatBiz.Kernel.Records;
 using MatBiz.Kernel.Settings;
 using MatBiz.Stock.Data;
 using MatBiz.Stock.Models;
@@ -50,11 +52,14 @@ internal sealed class StockContext(IServiceProvider services)
     public bool SeesCosts => Items.SeesPurchasePrices;
 
     /// <summary>
-    /// The kinds of document the actor may not read: neither their numbers nor their ids are answered, found or sorted by. A reference that is no
-    /// document (a location, a stocktake) is never among them.
+    /// The kinds of document, and of record of another module (E-08), the actor may not read: neither their numbers nor their ids are answered, found or sorted
+    /// by. What belongs to the stock itself (a location, a stocktake) is never among them.
     /// </summary>
     public IReadOnlyList<string> HiddenDocuments() =>
-        [.. services.GetRequiredService<IDocumentTypes>().All.Where(t => !Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id)];
+    [
+        .. services.GetRequiredService<IDocumentTypes>().All.Where(t => !Actor.Has(t.Definition.ReadPermission)).Select(t => t.Definition.Id)
+            .Union(Modules.Contributions<RecordTypeDefinition>(Actor.CompanyId).Where(t => t is { Right: { } right } && t.ModuleId != ModuleIds.Stock && !Actor.Has(right)).Select(t => t.Type)),
+    ];
 
     public DateTime Now => Host.Clock.GetUtcNow().UtcDateTime;
 

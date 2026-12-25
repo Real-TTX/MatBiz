@@ -29,4 +29,7 @@ public interface IStockReader
 
     /// <summary>The locations that can be booked at, the default one first.</summary>
     Task<IReadOnlyList<LocationDto>> LocationsAsync(CancellationToken ct = default);
+
+    /// <summary>What a record holds now, by item (E-08): for itself that is available too.</summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> HeldByAsync(Guid referenceId, CancellationToken ct = default);
 }

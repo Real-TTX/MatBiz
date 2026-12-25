@@ -24,7 +24,28 @@ public interface IStockBooking
     /// <exception cref="BizException"><c>unknown_item</c>, <c>unknown_location</c> (also one of another company), <c>quantity</c>,
     /// <c>below_zero</c> (only without <see cref="StockSource.AllowNegative"/>).</exception>
     Task<StockBookingResult> BookAsync(StockSource source, string key, IReadOnlyList<StockBookingLine> lines, CancellationToken ct = default);
+
+    /// <summary>
+    /// Takes back what <see cref="BookAsync"/> booked for the same source and <paramref name="key"/> (E-08), exactly once: every movement the other way round, at the
+    /// location it was booked at (the default one when that is out of use), and what came in leaves the average cost with what it cost. A booking that did not
+    /// happen yet never will: whoever is late with it books nothing.
+    /// </summary>
+    /// <returns>Not booked when the same was taken back before.</returns>
+    Task<StockBookingResult> ReverseAsync(StockSource source, string key, CancellationToken ct = default);
+
+    /// <summary>
+    /// Makes the goods <paramref name="source"/> holds exactly <paramref name="lines"/> (E-08): what it held before and is not among them is let go of, none lets go of
+    /// all. Doing it twice changes nothing. Items the stock keeps no count of hold nothing. When the module of the source is switched off, its goods are let go of.
+    /// </summary>
+    /// <exception cref="BizException"><c>unknown_location</c>, <c>location_inactive</c>, <c>quantity</c>.</exception>
+    Task ReserveAsync(StockSource source, IReadOnlyList<StockHoldLine> lines, CancellationToken ct = default);
 }
+
+/// <summary>Goods a record holds until it takes them out (<see cref="IStockBooking.ReserveAsync"/>).</summary>
+/// <param name="LineId">The line of the record: each only once.</param>
+/// <param name="ItemId">The item.</param>
+/// <param name="Quantity">How much; nothing for less than one thousandth.</param>
+public sealed record StockHoldLine(Guid LineId, Guid ItemId, decimal Quantity);
 
 /// <summary>Where a booking comes from.</summary>
 /// <param name="ReferenceType">The kind of record (<c>production.order</c>); its page is linked in the journal.</param>

@@ -70,6 +70,9 @@ public sealed record StockJournalEntry
     /// <summary>What was booked together: the same for every movement of a booking, another one for what takes it back; null for one booked by hand.</summary>
     public Guid? Booking { get; init; }
 
+    /// <summary>The booking this one takes back (E-08); null when it takes none back, or the journal cannot say which.</summary>
+    public Guid? Reverses { get; init; }
+
     public string? Note { get; init; }
 
     /// <summary>The data of the extensions of the line (K-13), by the id of the extension.</summary>

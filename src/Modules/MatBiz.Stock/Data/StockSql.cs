@@ -53,13 +53,17 @@ internal sealed class StockSql(StockDbContext db, IBizHost host)
     /// Claims the key of a booking: true for the first, false for every other one. A second worker with the same key waits here until the first is
     /// done, and claims it when the first gave up.
     /// </summary>
-    public async Task<bool> ClaimAsync(Guid key, CancellationToken ct)
+    /// <param name="key">The key.</param>
+    /// <param name="reversalOf">The booking this one takes back; null for any other.</param>
+    /// <param name="ct">The cancellation.</param>
+    public async Task<bool> ClaimAsync(Guid key, CancellationToken ct, Guid? reversalOf = null)
     {
         await using var command = Command(
-            $"INSERT INTO {Table(nameof(StockBooking))} (\"AppId\", \"Revision\", \"CreateDate\", \"CreateUserId\", \"UpdateDate\", \"UpdateUserId\", \"CompanyId\", \"Key\") "
-            + "VALUES (@a, 1, @d, @u, @d, @u, @c, @k) ON CONFLICT (\"CompanyId\", \"Key\") DO NOTHING RETURNING \"Id\"");
+            $"INSERT INTO {Table(nameof(StockBooking))} (\"AppId\", \"Revision\", \"CreateDate\", \"CreateUserId\", \"UpdateDate\", \"UpdateUserId\", \"CompanyId\", \"Key\", \"ReversalOf\") "
+            + "VALUES (@a, 1, @d, @u, @d, @u, @c, @k, @r) ON CONFLICT (\"CompanyId\", \"Key\") DO NOTHING RETURNING \"Id\"");
         Stamp(command);
         Add(command, "k", key, DbType.Guid);
+        Add(command, "r", reversalOf, DbType.Guid);
         return await command.ExecuteScalarAsync(ct) is not null;
     }
 

@@ -151,16 +151,23 @@ internal sealed class StockBooking : BizEntity, ICompanyOwned, INotAudited, INot
     public long CompanyId { get; set; }
 
     public Guid Key { get; set; }
+
+    /// <summary>The key of the booking this one takes back (E-08); null for any other.</summary>
+    public Guid? ReversalOf { get; set; }
 }
 
 /// <summary>
-/// Goods a confirmed order holds (table <c>stock.StockReservation</c>), one row for each of its lines with goods. Derived from the order and
-/// rebuilt from it at any time, so it is neither audited nor in the change log (the level it belongs to is).
+/// Goods a confirmed order holds (table <c>stock.StockReservation</c>), one row for each of its lines with goods; since E-08 also what a record of another
+/// module holds (<c>IStockBooking.ReserveAsync</c>). Derived from the order and rebuilt from it at any time, so it is neither audited nor in the change log (the
+/// level it belongs to is).
 /// </summary>
 [RecordType("stock.reservation")]
 internal sealed class StockReservation : BizEntity, ICompanyOwned, INotAudited, INotInChangeLog
 {
     public long CompanyId { get; set; }
+
+    /// <summary>What holds the goods: a confirmed order, or the kind of record of another module.</summary>
+    public string ReferenceType { get; set; } = Contracts.Sales.SalesDocuments.Order;
 
     /// <summary>The order (its <c>AppId</c>).</summary>
     public Guid OrderId { get; set; }

@@ -148,6 +148,7 @@ public sealed class StockModule : BizModule
         .On<GoodsReceiptHandler>(PurchasingEvents.GoodsReversed)
         .On<StockItemHandler>(ItemUpdatedEvent)
         .On<StockModuleHandler>(ModuleEvents.Enabled)
+        .On<StockModuleHandler>(ModuleEvents.Disabled)
         .RecordType(LocationType, "stock.Record.Location", "pin", "/stock/Locations/Edit?id={id}", Manage)
         .RecordSource<LocationSource>()
         .RecordType(StocktakeType, "stock.Record.Stocktake", "list-checks", "/stock/Stocktakes/Edit?id={id}", Read)
@@ -171,7 +172,7 @@ public sealed class StockModule : BizModule
         services.AddScoped(sp => new GoodsStock(sp.GetRequiredService<StockContext>()));
         services.AddScoped(sp => new GoodsReceiptHandler(sp.GetRequiredService<GoodsStock>()));
         services.AddScoped(sp => new StockItemHandler(sp.GetRequiredService<OrderStock>()));
-        services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>()));
+        services.AddScoped(sp => new StockModuleHandler(sp.GetRequiredService<OrderStock>(), sp.GetRequiredService<StockContext>(), sp.GetRequiredService<StockBookingService>()));
         services.AddList(StockLists.Levels, "/stock", (sp, ct) => sp.GetRequiredService<StockService>().ListDefinitionAsync(ct));
         services.AddList(StockLists.Movements, "/stock/Movements", (sp, ct) => sp.GetRequiredService<StockService>().MovementDefinitionAsync(ct));
         services.AddList(StockLists.Stocktakes, "/stock/Stocktakes", (sp, ct) => sp.GetRequiredService<StocktakeService>().ListDefinitionAsync(ct));

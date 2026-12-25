@@ -108,6 +108,7 @@ internal sealed class StockDbContext(DbContextOptions<StockDbContext> options, B
             e.HasIndex(x => new { x.CompanyId, x.OrderId, x.OrderLineId }).IsUnique();
             e.HasIndex(x => new { x.CompanyId, x.ItemId });
             e.HasIndex(x => x.LocationId);
+            e.Property(x => x.ReferenceType).HasMaxLength(Models.StockMovement.ReferenceTypeLength).HasDefaultValue(Contracts.Sales.SalesDocuments.Order);
             e.Property(x => x.OrderNumber).HasMaxLength(100);
             e.Property(x => x.ItemNumber).HasMaxLength(Models.StockMovement.ItemNumberLength);
             e.Property(x => x.ItemName).HasMaxLength(Models.StockMovement.ItemNameLength);

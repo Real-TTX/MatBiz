@@ -1,0 +1,33 @@
+@model MatBiz.Web.Documents.LineFieldsModel
+@using MatBiz.Contracts.Extensions
+@* The fields other modules add to a line, inside the grid of a form (LineFieldsModel). *@
+@foreach (var (extension, field) in Model.Fields)
+{
+    var key = Model.KeyOf(extension, field);
+    var name = "Ext[" + key + "]";
+    var value = Model.Typed.TryGetValue(key, out var posted) ? posted : field.Value;
+    switch (field.Type)
+    {
+        case LineFieldType.Info:
+            <div class="mat-field">
+                <span class="mat-label">@field.Title</span>
+                <span>@(string.IsNullOrWhiteSpace(field.Value) ? "\u2013" : field.Value)</span>
+            </div>
+            break;
+        case LineFieldType.Bool:
+            <mat-field name="@name" kind="switch" label="@field.Title" value="@value" />
+            break;
+        case LineFieldType.Select:
+            <mat-field name="@name" kind="select" label="@field.Title" value="@value" hint="@field.Hint" full="@field.Wide" options="@(field.Options.Select(o => new Choice(o.Value, o.Label)).Prepend(new Choice(string.Empty, "\u2013")).ToList())" />
+            break;
+        case LineFieldType.Date:
+            <mat-field name="@name" kind="date-picker" label="@field.Title" value="@value" optional="@(!field.Required)" hint="@field.Hint" full="@field.Wide" />
+            break;
+        case LineFieldType.Lines:
+            <mat-field name="@name" kind="textarea" label="@field.Title" value="@value" rows="6" hint="@field.Hint" full />
+            break;
+        default:
+            <mat-field name="@name" label="@field.Title" value="@value" maxlength="200" inputmode="@(field.Type == LineFieldType.Number ? "decimal" : null)" hint="@field.Hint" full="@field.Wide" />
+            break;
+    }
+}

@@ -50,6 +50,8 @@ internal sealed class StockJournal(StockContext context, IDocuments documents) :
             {
                 m.Id, m.AppId, m.ItemId, Location = m.Location!.AppId, m.Kind, m.Quantity, m.MovementDate, m.ReferenceType, m.ReferenceId, m.ReferenceLabel, m.EventId, m.Note, m.Extensions,
             }).ToListAsync(ct);
+        var bookings = rows.Select(r => r.EventId).OfType<Guid>().Distinct().ToList();
+        var reverses = await context.Db.StockBooking.AsNoTracking().Where(b => b.ReversalOf != null && bookings.Contains(b.Key)).ToDictionaryAsync(b => b.Key, b => b.ReversalOf, ct);
         var receipts = await ReceiptsAsync([.. rows.Where(r => r.ReferenceType == PurchasingDocuments.Order && r.EventId != null).Select(r => r.ReferenceId).OfType<Guid>().Distinct()], company, ct);
         return
         [
@@ -72,6 +74,7 @@ internal sealed class StockJournal(StockContext context, IDocuments documents) :
                     DocumentType = receipt is null ? r.ReferenceType : PurchasingDocuments.Receipt,
                     DocumentId = receipt ?? r.ReferenceId,
                     Booking = r.EventId,
+                    Reverses = r.EventId is { } booking ? reverses.GetValueOrDefault(booking) : null,
                     Note = r.Note,
                     Extensions = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(r.Extensions, BizJson.Options) ?? [],
                 };

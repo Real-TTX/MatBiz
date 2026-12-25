@@ -144,9 +144,13 @@ internal static class StockLists
         return costs ? spec with { Columns = [.. spec.Columns, new ColumnSpec("cost", "stock.Column.Cost", Visible: false, Numeric: true)] } : spec;
     }
 
-    /// <summary>What confirmed orders hold; without <paramref name="orders"/> (the person may not read them) nothing finds, sorts or shows by the order.</summary>
-    public static ListSpec<StockReservation> ReservationSpec(string language, IReadOnlyList<StockSite> sites, bool orders)
+    /// <summary>
+    /// What confirmed orders and records of other modules hold; nothing finds, sorts or shows by the number of a kind among <paramref name="hidden"/> (the person may
+    /// not read it).
+    /// </summary>
+    public static ListSpec<StockReservation> ReservationSpec(string language, IReadOnlyList<StockSite> sites, IReadOnlyList<string> hidden)
     {
+        var orders = !hidden.Contains(Contracts.Sales.SalesDocuments.Order);
         var spec = new ListSpec<StockReservation>
         {
             Id = Reservations,
@@ -154,7 +158,7 @@ internal static class StockLists
             Search = (query, text) =>
             {
                 var pattern = SqlLike.Contains(text);
-                return query.Where(r => (orders && EF.Functions.ILike(r.OrderNumber, pattern, SqlLike.Escape)) || EF.Functions.ILike(r.ItemNumber, pattern, SqlLike.Escape)
+                return query.Where(r => (!hidden.Contains(r.ReferenceType) && EF.Functions.ILike(r.OrderNumber, pattern, SqlLike.Escape)) || EF.Functions.ILike(r.ItemNumber, pattern, SqlLike.Escape)
                                         || EF.Functions.ILike(r.ItemName, pattern, SqlLike.Escape));
             },
             Filters = [Location<StockReservation>(language, sites, (query, code) => query.Where(r => r.Location!.Code == code))],
@@ -176,7 +180,7 @@ internal static class StockLists
         return orders
             ? spec with
             {
-                Sorts = [SortSpec<StockReservation>.By("order", "stock.Sort.Order", r => r.OrderNumber), .. spec.Sorts],
+                Sorts = [SortSpec<StockReservation>.By("order", "stock.Sort.Order", r => hidden.Contains(r.ReferenceType) ? string.Empty : r.OrderNumber), .. spec.Sorts],
                 DefaultSort = "order",
                 Columns = [new ColumnSpec("order", "stock.Column.Order", Fixed: true), new ColumnSpec("item", "stock.Column.Item"), .. spec.Columns.Skip(1)],
             }

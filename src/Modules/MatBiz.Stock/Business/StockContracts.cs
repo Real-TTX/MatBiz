@@ -30,6 +30,12 @@ internal sealed class StockReader(StockContext context) : IStockReader
 
     public async Task<IReadOnlyList<LocationDto>> LocationsAsync(CancellationToken ct = default) =>
         context.Actor.CompanyId is null ? [] : await new LocationService(context).ReadAsync(null, all: false, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, decimal>> HeldByAsync(Guid referenceId, CancellationToken ct = default) =>
+        context.Actor.CompanyId is null
+            ? new Dictionary<Guid, decimal>()
+            : await context.Db.StockReservation.AsNoTracking().Where(r => r.OrderId == referenceId)
+                .GroupBy(r => r.ItemId).Select(g => new { g.Key, Sum = g.Sum(r => r.Quantity) }).ToDictionaryAsync(g => g.Key, g => g.Sum, ct);
 }
 
 /// <summary>
@@ -103,6 +109,106 @@ internal sealed class StockBookingService(StockContext context) : IStockBooking
             ct);
         await tx.CommitAsync(ct);
         return new StockBookingResult(true, [.. movements.Select(m => m.AppId)]);
+    }
+
+    public async Task<StockBookingResult> ReverseAsync(StockSource source, string key, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source.ReferenceType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        _ = context.Company;
+        var db = context.Db;
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var (done, back) = (KeyOf(source, key), KeyOf(source, "reverse\n" + key));
+        if (!await context.Sql.ClaimAsync(back, ct, reversalOf: done))
+        {
+            return new StockBookingResult(false, []);
+        }
+
+        if (await context.Sql.ClaimAsync(done, ct))
+        {
+            // it was never booked, and with its key taken never will be
+            await tx.CommitAsync(ct);
+            return new StockBookingResult(true, []);
+        }
+
+        var booked = await db.StockMovement.AsNoTracking().Where(m => m.EventId == done).OrderBy(m => m.LineNo)
+            .Select(m => new { m.ItemId, m.LocationId, m.Quantity, m.UnitCost, m.Note }).ToListAsync(ct);
+        IReadOnlyList<StockMovement> movements = [];
+        if (booked.Count > 0)
+        {
+            await context.Sql.ShareItemsAsync(booked.Select(b => b.ItemId), ct);
+            var items = (await context.Items.FindManyAsync([.. booked.Select(b => b.ItemId).Distinct()], ct)).ToDictionary(i => i.AppId);
+            var used = booked.Select(b => b.LocationId).Distinct().ToList();
+            var sites = await db.Location.AsNoTracking().Where(l => used.Contains(l.Id) && l.IsActive).ToDictionaryAsync(l => l.Id, ct);
+            var home = await context.DefaultLocationAsync(ct);
+            movements = await _ledger.BookAsync(
+                new LedgerSource(source.Date ?? await context.TodayAsync(ct), source.ReferenceType, source.ReferenceId, StockError.Clean(source.ReferenceLabel), back) { AllowNegative = true },
+                [
+                    .. booked.Where(b => items.ContainsKey(b.ItemId)).Select(b => new LedgerLine(
+                        items[b.ItemId], sites.GetValueOrDefault(b.LocationId) ?? home, b.Quantity > 0m ? StockMovementKind.Issue : StockMovementKind.Receipt, -b.Quantity)
+                    {
+                        CostBack = b.Quantity > 0m ? b.UnitCost : null, Note = b.Note,
+                    }),
+                ],
+                ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return new StockBookingResult(true, [.. movements.Select(m => m.AppId)]);
+    }
+
+    public async Task ReserveAsync(StockSource source, IReadOnlyList<StockHoldLine> lines, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source.ReferenceType);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(source.ReferenceType.Length, StockMovement.ReferenceTypeLength);
+        ArgumentNullException.ThrowIfNull(lines);
+        _ = context.Company;
+        if (lines.Any(l => l.Quantity is < 0m or > StockRules.MaxQuantity))
+        {
+            throw StockError.Of("quantity", "stock.Error.Quantity", nameof(StockHoldLine.Quantity), StockRules.MaxQuantity);
+        }
+
+        var db = context.Db;
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await context.Sql.LockOrderAsync(source.ReferenceId, ct);
+        await context.Sql.ShareItemsAsync(lines.Select(l => l.ItemId), ct);
+        var held = await db.StockReservation.Where(r => r.OrderId == source.ReferenceId && r.ReferenceType == source.ReferenceType).ToListAsync(ct);
+        var items = (await context.Items.FindManyAsync([.. lines.Select(l => l.ItemId).Distinct()], ct)).Where(i => i.TracksStock).ToDictionary(i => i.AppId);
+        var wanted = new List<StockReservation>();
+        foreach (var line in lines.Where(l => items.ContainsKey(l.ItemId) && StockRules.Round(l.Quantity) > 0m))
+        {
+            var item = items[line.ItemId];
+            wanted.Add(new StockReservation
+            {
+                ReferenceType = source.ReferenceType,
+                OrderId = source.ReferenceId,
+                OrderNumber = StockError.Clean(source.ReferenceLabel) ?? string.Empty,
+                OrderLineId = line.LineId,
+                ItemId = item.AppId,
+                ItemNumber = item.Number,
+                ItemName = item.Name,
+                LocationId = (await context.LocationAsync(source.LocationId, nameof(StockSource.LocationId), ct)).Id,
+                Quantity = StockRules.Round(line.Quantity),
+            });
+        }
+
+        var (gone, added) = Holds.Difference(held, wanted);
+        if (gone.Count > 0 || added.Count > 0)
+        {
+            await context.Sql.ShareLocationsAsync(gone.Concat(added).Select(r => r.LocationId), ct);
+            foreach (var item in gone.Concat(added).Select(r => r.ItemId).Distinct().Order())
+            {
+                await context.Sql.LockItemAsync(item, ct);
+            }
+
+            await Holds.WriteAsync(context, gone, added, ct);
+        }
+
+        await tx.CommitAsync(ct);
     }
 
     /// <summary>The id of a booking: always the same for the same source and key, in every process.</summary>
