@@ -1,5 +1,6 @@
 // Subscriptions (E-04): the head, two lines on their own page ("Speichern und nächste"), the start, "Jetzt ausführen", the invoice with its period in the PDF, the run in the tab "Läufe";
-// pause and go on, the notice of the contract; an issued invoice that goes on as a subscription; the list, the tab of the contact. In 1360 px and in 390 px; each run makes subscriptions of
+// pause and go on, the tax case with its reason, the notice of the contract with its day; an issued invoice that goes on as a subscription (the first date follows the interval);
+// the list, the tab of the contact. In 1360 px and in 390 px; each run makes subscriptions of
 // its own, so both views run side by side on one database.
 
 /** The README pictures of this flow (shots.mjs). */
@@ -18,6 +19,10 @@ export default async function subscriptions({ page, base, view, check, shot, noO
     check(response?.status() === 200, `${path} answers 200 (${response?.status()})`);
     check(await noOverflow(page), `${path} fits ${view.width} px`);
     check(await page.locator('table input:not([type="hidden"])').count() === 0, `${path}: nothing is typed inside a table`);
+  };
+  const pick = async (name, value) => {
+    await page.locator('.mat-field', { has: page.locator(`[name="${name}"]`) }).locator('.mat-picker__trigger').click();
+    await page.locator(`.mat-picker__option[data-value="${value}"]:visible`).first().click();
   };
   const picture = async name => {
     await calm(page);
@@ -58,6 +63,7 @@ export default async function subscriptions({ page, base, view, check, shot, noO
   check(new URL(page.url()).pathname === `${list}/Line`, `the first line follows (${page.url()})`);
   const id = new URL(page.url()).searchParams.get('id');
   await line(page, 'Klangpflege', '1', '150');
+  check((await text('#line-form')).includes('Einzelpreis (netto)'), 'the price of a line is named as net');
   check(await noOverflow(page), `the page of a line fits ${view.width} px`);
   await picture('subscriptions-line');
   await go('#line-form [data-line-next]');
@@ -106,12 +112,30 @@ export default async function subscriptions({ page, base, view, check, shot, noO
   await go('[data-subscription-resume]');
   check(await page.getAttribute('[data-upcoming]', 'data-upcoming') > next, 'it goes on with the next date');
 
+  // the form says from where a change goes on; the reason of a tax exemption is asked for with the case that needs it
+  await open(`${list}/Edit?id=${id}`);
+  check(await page.locator('[data-invoiced-to]').count() === 1, 'it says until when it is invoiced');
+  const reason = page.locator('[name="Form.ExemptionReason"]');
+  check(!(await reason.isVisible()), 'no reason is asked for');
+  await pick('Form.TaxCase', 'exempt');
+  check(await reason.isVisible(), 'a tax exemption asks for its reason');
+  await calm(page);
+  await reason.evaluate(field => field.scrollIntoView({ block: 'center' }));
+  await shot('subscriptions-edit-tax');
+
   // the contract: the notice of today
   await open(`${list}/Details?id=${id}&tab=contract`);
   await picture('subscriptions-contract');
   await go('[data-subscription-cancel]');
   check(await noOverflow(page), `the notice fits ${view.width} px`);
   await picture('subscriptions-cancel');
+  const today = await page.inputValue('[name="On"]');
+  await page.fill('[name="On"]', '');
+  await page.click('[data-cancel-do]');
+  check((await text('#On-error')) !== '', 'without a day nothing is cancelled');
+  await page.fill('[name="On"]', today);
+  await go('[data-cancel-check]');
+  check(await page.locator('[data-cancel-end]').count() === 1, 'the end is worked out from the day in the field');
   await go('[data-cancel-do]');
   check(await page.locator('[data-contract="end"]').count() === 1, 'the contract has its end');
   await picture('subscriptions-cancelled');
@@ -120,6 +144,10 @@ export default async function subscriptions({ page, base, view, check, shot, noO
   await page.goto(`${base}/invoicing/Invoices/Details?id=${invoice}`, { waitUntil: 'networkidle' });
   await go('[data-action="subscriptions.fromInvoice"]');
   check((await text('[data-subscription-source]')).includes('Ersatznadel'), 'the lines of the invoice are taken over');
+  const first = await page.inputValue('[name="Form.StartDate"]');
+  await pick('Form.Interval', 'Yearly');
+  const yearly = await page.inputValue('[name="Form.StartDate"]');
+  check(yearly > first, `the first date follows the interval (${first}, ${yearly})`);
   await picture('subscriptions-from');
   await page.fill('[name="Form.Name"]', `${name} b`);
   await go('#subscription-form button[type="submit"].mat-btn--primary');

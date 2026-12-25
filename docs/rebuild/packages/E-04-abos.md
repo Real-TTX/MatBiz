@@ -144,7 +144,17 @@ Schema `subscriptions`, Pflichtspalten aus ARCHITECTURE 5.1; Kunde und Artikel n
   das Abo auf „Erneut ausführen". Ein Versuch von Hand wird aufgeschrieben, zählt aber nicht. Eine Wartezeit, die länger ist als jede mögliche, stammt von einer verstellten Uhr und gilt nicht.
 - **Mail:** Der Lauf merkt sich mit der Rechnung, dass sie noch zu senden ist, und übergibt sie danach dem Versanddienst (`automatic: true`). `mail_sent`, `mail_waiting` und `mail_unclear` heißen: erledigt.
   Eine inzwischen stornierte Rechnung geht an niemanden. Hat der Kunde keine Adresse, scheitert der Lauf, bevor eine Rechnung entsteht.
-- **Modul aus und wieder ein:** Der nächste Termin liegt ab heute, die Termine dazwischen werden nicht nachgeholt; eine Mail von vorher bleibt einem Menschen überlassen.
+- **Modul aus und wieder ein:** Der nächste Termin liegt ab heute, die Termine dazwischen werden nicht nachgeholt; eine Mail von vorher bleibt einem Menschen überlassen. Das gilt aus dem
+  gespeicherten Stand: `ModuleSwitchService.OnSinceAsync` sagt, seit wann das Modul (und was es voraussetzt) ohne Pause an ist, und jeder Lauf sieht davor nach. Ein abgebrochenes
+  Einschalten, ein Absturz mittendrin oder ein schnellerer Zeitplaner stellt deshalb keine Rechnung der Aus-Zeit aus. Der Kern führt ein Einschalten, das begonnen hat, jetzt immer zu Ende.
+- **Termine:** `AnchorDate` ist der Tag, von dem gezählt wird, `InvoicedTo` der letzte berechnete Tag. Kein Termin liegt in schon berechneter Zeit. Ein neues Intervall beginnt am ersten Tag ohne
+  Rechnung (`SeriesAnchor`: ein Abo vom 31. bleibt am Monatsende), ein neuer erster Termin zählt nur, solange es keine Rechnung gibt. Aus einer Rechnung zählt das Abo ab deren Datum.
+- **Ende im Zeitraum:** Der Zeitraum endet mit dem Vertrag. Die verkürzte letzte Rechnung stellt niemand von selbst aus: Sie bleibt ein Entwurf, der Lauf sagt es, und unter „Zu erledigen" steht
+  ein Punkt, bis sie ausgestellt oder gelöscht ist. „Vertrag kündigen" sagt es vorher.
+- **Steuer:** Steuerfall und Grund der Befreiung stehen im Formular. Der Grund gilt unabhängig vom Steuerfall des Kopfes, kommt aber nur auf Rechnungen, die ihn brauchen. Fehlt er, startet ein Abo
+  nicht, das selbst ausstellt. Ohne Steuerfall am Kunden wird der einer Dienstleistung vorgeschlagen, nicht der einer Lieferung.
+- **Preise:** Ein neues Abo aus dem Formular hat netto oder brutto wie neue Rechnungen (`InvoicingDefaults`); die Seiten nennen es am Einzelpreis.
+- **Kunde weg oder gesperrt:** Ohne Kunden öffnet sich das Formular trotzdem, damit jemand einen anderen wählt. Ein gesperrter Kunde bekommt keine Rechnung mehr: Der Lauf scheitert mit eigenem Satz.
 - **Abweichung Zeitplaner:** Er ist ein `IModuleJob` (K-05, jede Minute), kein eigener Hintergrunddienst: So läuft er je Firma und nur, wo das Modul an ist.
 - **Abweichung Liste:** `ListAsync(ListRequest)` wie in allen Listen (K-12) statt einer eigenen `SubscriptionQuery`.
 - **Abweichung Start:** Ein Abo aus dem Formular ist erst „Noch nicht gestartet" (`Paused` ohne `Started`), weil es seine Positionen danach bekommt; „Abo starten" setzt es in Gang. Die API startet mit
@@ -162,5 +172,7 @@ Schema `subscriptions`, Pflichtspalten aus ARCHITECTURE 5.1; Kunde und Artikel n
 
 - **E-09, E-12:** `IDocuments.TogetherAsync` nimmt jeder, der aus einem Zeitplan Belege macht: im Rückruf den eigenen DbContext mit `JoinAsync(work.Connection, work.Transaction)` beitreten lassen,
   erst die eigene Zeile sperren, dann prüfen, dann den Beleg erstellen.
+- **Jedes Modul mit Zeitplan:** Was in der Aus-Zeit fällig war, erkennt man mit `ModuleSwitchService.OnSinceAsync(id)`, nicht an `OnEnabledAsync` allein: Der Zeitplaner kann schneller sein.
+- **Lager und Leistung (E-09):** Der Belegkern schlägt Steuerfälle weiter für Lieferungen vor; wer Leistungen berechnet, fragt `SituationAsync` mit `SupplyKind.Service` wie die Abos.
 - **B-02:** Die Vorgaben der Branche sind die Einstellungen `subscriptions.autoIssueDefault`, `.autoSendDefault`, `.noticeDays`, `.contractNoticeDays`.
 - **Automatisierung (K-09) und Webhooks:** `subscriptions.run.created` nennt Rechnung und Termin, `subscriptions.run.failed` den Grund und ob es von selbst weitergeht (`Retries`).

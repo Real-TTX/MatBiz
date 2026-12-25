@@ -407,7 +407,14 @@ Abo speichert oder ausführt, braucht dazu `invoicing.write`, und `invoicing.iss
 - `run` antwortet auch dann `200`, wenn keine Rechnung entstand: `error` sagt warum, und der Lauf steht als `Failed` in `runs`.
 - `mail` eines Laufs: `None`, `Pending` (geht noch an den Versand), `Handed` (übergeben; alles Weitere steht an der Rechnung), `Failed`.
 - Codes: `subscription_ended`, `subscription_not_active`, `subscription_no_dates`, `subscription_moved` (ein anderer Termin ist dran), `subscription_used`,
-  `subscription_source`, `no_lines`.
+  `subscription_source`, `no_lines`, `exemption_reason` (Feld `ExemptionReason`), `contact_locked` (Feld `ContactId`).
+- `invoicedTo` ist der letzte Tag, der schon berechnet ist. Kein Termin liegt davor; nach einem neuen `interval` geht es am Tag danach weiter, ein neues `startDate` ändert dann
+  keinen Termin mehr.
+- Endet der Vertrag mitten in einem Zeitraum, endet auch der Zeitraum der Rechnung dort, und sie bleibt ein Entwurf: `note` (bei `run`) und `message` (in `runs`) sagen, was zu tun ist.
+- `exemptionReason` steht unabhängig von `taxCase` im Abo und kommt nur auf eine Rechnung, deren Steuerfall (oder der einer Position) einen Grund braucht. Ohne eigenen Steuerfall gilt der
+  des Kunden, und hat auch der keinen, der Vorschlag für eine Dienstleistung.
+- `priceMode` ist `Net`, wenn nichts mitkommt, wie bei jedem Beleg; die Vorgabe der Firma setzt nur die Seite.
+- `subscriptions.run.failed` hört, wer `subscriptions.read` hat: Es nennt weder die Rechnung noch den Kunden.
 
 ### `stock` (Lager & Bestand, W-01)
 
