@@ -290,6 +290,27 @@ public sealed class SupplierInvoiceReviewTests(PurchasingFactory app)
         Assert.Null(other.Document.ContactId);
     }
 
+    [DatabaseFact]
+    public async Task The_company_is_the_buyer_however_its_own_uid_is_written()
+    {
+        var (_, admin) = await app.CompanyAsync();
+        await app.AsAsync(admin, async sp =>
+        {
+            var current = await sp.GetRequiredService<Contracts.Companies.ICompanyReader>().CurrentAsync();
+            return await sp.GetRequiredService<Kernel.Companies.CompanyService>().SaveAsync(current.Id, current.ToInput() with { VatId = "CHE-111.222.333 MWST" }, current.Revision);
+        });
+
+        foreach (var (number, vat, differs) in new[] { ("1", "CHE-111.222.333", false), ("2", "CHE-111.222.333 TVA", false), ("3", "CHE-111.222.334", true) })
+        {
+            var draft = await app.ImportAsync(admin, new SupplierPaper { Number = number, Buyer = "Anders geschrieben", BuyerVat = vat });
+            Assert.Equal((number, differs), (number, (await app.ChecksAsync(admin, draft.Id)).ContainsKey(InvoiceCheckCodes.BuyerDiffers)));
+        }
+
+        // on a PDF without data the first number that is not ours is the one of the supplier
+        var pdf = StrangerPdf.Invoice(null, "Alpen AG", "Ihre UID CHE-111.222.333", "Unsere UID CHE-123.456.789 MWST", "Rechnungsnummer: 2026/118", "Gesamtbetrag 119,00");
+        Assert.Equal("CHE-123.456.789", (await app.ImportAsync(admin, pdf, "rechnung.pdf")).Read!.Seller!.VatId);
+    }
+
     /// <summary>The form after the page took <paramref name="contact"/> (null: the picker was cleared), as the script posts it.</summary>
     private static async Task<Dictionary<string, string>> ChosenAsync(HttpClient client, Dictionary<string, string> fields, Guid? contact)
     {

@@ -46,6 +46,8 @@ public sealed record SupplierPaper
 
     public string Buyer { get; init; } = "Einkauf";
 
+    public string? BuyerVat { get; init; }
+
     public string? Order { get; init; }
 
     public string? Preceding { get; init; }
@@ -120,7 +122,7 @@ public sealed record SupplierPaper
             Add($"<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">{E(SellerVat)}</ram:ID></ram:SpecifiedTaxRegistration>");
         }
 
-        Add($"</ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>{E(Buyer)}</ram:Name></ram:BuyerTradeParty>");
+        Add($"</ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>{E(Buyer)}</ram:Name>{(BuyerVat is null ? null : $"<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">{E(BuyerVat)}</ram:ID></ram:SpecifiedTaxRegistration>")}</ram:BuyerTradeParty>");
         if (Order is not null)
         {
             Add($"<ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>{E(Order)}</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>");

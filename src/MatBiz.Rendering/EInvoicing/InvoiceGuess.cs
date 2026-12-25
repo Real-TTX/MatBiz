@@ -27,7 +27,7 @@ internal static partial class InvoiceGuess
             return null;
         }
 
-        var own = options.Own.Where(o => !string.IsNullOrWhiteSpace(o)).Select(Compact).ToHashSet(StringComparer.Ordinal);
+        var own = options.Own.Where(o => !string.IsNullOrWhiteSpace(o)).Select(Key).ToHashSet(StringComparer.Ordinal);
         var credit = text.Take(40).Any(l => CreditTitle().IsMatch(l));
         var sign = credit ? -1m : 1m;
         var gross = Gross(text);
@@ -43,9 +43,9 @@ internal static partial class InvoiceGuess
             IsCreditNote = credit,
             Seller = new ReadInvoiceParty
             {
-                Name = text.FirstOrDefault(l => l.Length is >= 3 and < 60 && LegalForm().IsMatch(l) && !own.Contains(Compact(l))),
-                VatId = text.SelectMany(l => VatIds().Matches(l).Select(m => Compact(m.Value))).FirstOrDefault(v => !own.Contains(v)),
-                Iban = text.SelectMany(l => Ibans().Matches(l).Select(m => Compact(m.Value))).FirstOrDefault(i => !own.Contains(i) && IsIban(i)),
+                Name = text.FirstOrDefault(l => l.Length is >= 3 and < 60 && LegalForm().IsMatch(l) && !own.Contains(Key(l))),
+                VatId = text.SelectMany(l => VatIds().Matches(l).Select(m => Compact(m.Value))).FirstOrDefault(v => !own.Contains(Key(v))),
+                Iban = text.SelectMany(l => Ibans().Matches(l).Select(m => Compact(m.Value))).FirstOrDefault(i => !own.Contains(Key(i)) && IsIban(i)),
             },
             Number = text.Select(l => Number().Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value.TrimEnd('.', '-', '/')).FirstOrDefault(n => n.Any(char.IsAsciiDigit)),
             InvoiceDate = date,
@@ -129,6 +129,9 @@ internal static partial class InvoiceGuess
         decimal.TryParse(text.Replace(".", string.Empty, StringComparison.Ordinal).Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) && amount < 1_000_000_000_000m
             ? amount
             : null;
+
+    /// <summary>What two spellings of one name or number have in common: a Swiss UID stands with hyphen and dots on the paper and without them in the company.</summary>
+    private static string Key(string text) => new([.. text.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
 
     private static string Compact(string text) => new([.. text.Where(c => !char.IsWhiteSpace(c)).Select(char.ToUpperInvariant)]);
 
